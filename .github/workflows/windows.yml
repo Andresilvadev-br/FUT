@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  statuses: write
 
 concurrency:
   group: brasfc-v2-${{ github.ref }}
@@ -41,13 +42,24 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
-            tag="$GITHUB_REF_NAME"
+          tag=v0.1.0
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then tag="$GITHUB_REF_NAME"; fi
+          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/SHA256SUMS.txt)
+          if gh release view "$tag" >/dev/null 2>&1; then
+            assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+            for file in "${files[@]}"; do
+              if ! grep -Fxq "$(basename "$file")" <<< "$assets"; then
+                gh release upload "$tag" "$file"
+              fi
+            done
           else
-            tag=v0.1.0
-            if gh release view "$tag" >/dev/null 2>&1; then
-              exit 0
-            fi
+            gh release create "$tag" --target "$GITHUB_SHA" --title "BRASFC V2 ${tag#v}" --generate-notes "${files[@]}"
           fi
-          gh release create "$tag" --target "$GITHUB_SHA" --title "BRASFC V2 ${tag#v}" --generate-notes \
-            dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/SHA256SUMS.txt
+          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          for file in "${files[@]}"; do
+            grep -Fxq "$(basename "$file")" <<< "$assets"
+          done
+          gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
+            -f state=success -f context=windows-release \
+            -f description="Pacote Windows e instalador disponíveis em $tag" \
+            -f target_url="https://github.com/$GITHUB_REPOSITORY/releases/tag/$tag"
