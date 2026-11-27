@@ -1,0 +1,114 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const test = require('node:test');
+const fs = require('node:fs/promises');
+require('../src/engine.js');
+require('../src/packs.js');
+
+const base = V2.defaultCatalog();
+const coaches = [
+  { name: 'Treinador A', clubId: 'bra-1-1' },
+  { name: 'Treinador B', clubId: 'bra-2-1' }
+];
+const newSave = (people = coaches) => V2.createCareer(base, ['BRA', 'ARG'], people, 'qa');
+
+test('calendários cobrem turno, returno e folgas em grupos ímpares', () => {
+  const even = V2.roundRobin(['a', 'b', 'c', 'd']);
+  assert.equal(even.length, 6);
+  assert.equal(new Set(even.flat().map(pair => pair.join(' '))).size, 12);
+  const odd = V2.roundRobin(['a', 'b', 'c', 'd', 'e'], false);
+  assert.equal(odd.length, 5);
+  assert.equal(new Set(odd.flat().map(pair => [...pair].sort().join(' '))).size, 10);
+  assert.ok(odd.every(pairs => new Set(pairs.flat()).size === pairs.length * 2));
+});
+
+test('a primeira rodada roda uma vez para um treinador', () => {
+  const state = newSave(coaches.slice(0, 1));
+  const result = V2.submitTurn(state);
+  assert.equal(result.week, 1);
+  assert.equal(result.matches.length, 1);
+  assert.equal(state.week, 2);
+  assert.equal(state.activeCoach, 0);
+  assert.equal(state.leagues['BRA-1'].table['bra-1-1'].games, 1);
+});
+
+test('o save entre turnos retoma na primeira rodada com dois treinadores', () => {
+  const start = newSave();
+  assert.equal(V2.submitTurn(start), null);
+  assert.equal(start.results.length, 0);
+  assert.equal(start.week, 1);
+  assert.equal(start.activeCoach, 1);
+  const restored = JSON.parse(JSON.stringify(start));
+  const result = V2.submitTurn(restored);
+  assert.equal(result.week, 1);
+  assert.equal(result.matches.length, 2);
+  assert.equal(restored.leagues['BRA-1'].table['bra-1-1'].games, 1);
+  assert.equal(restored.leagues['BRA-2'].table['bra-2-1'].games, 1);
+  assert.equal(restored.week, 2);
+  assert.deepEqual(restored.ready, []);
+});
+
+test('quatro turnos jogam uma partida compartilhada entre adversários uma única vez', () => {
+  const state = newSave([coaches[0], { name: 'B', clubId: 'bra-1-8' }, coaches[1], { name: 'D', clubId: 'arg-1-1' }]);
+  for (let i = 0; i < 3; i++) assert.equal(V2.submitTurn(state), null);
+  const result = V2.submitTurn(state);
+  assert.equal(result.matches.length, 3);
+  assert.equal(result.matches.filter(match => ['bra-1-1', 'bra-1-8'].includes(match.home) &&
+    ['bra-1-1', 'bra-1-8'].includes(match.away)).length, 1);
+  assert.equal(state.week, 2);
+});
+
+test('temporada contabiliza copas, títulos e acesso antes de recriar o calendário', () => {
+  const state = newSave(coaches.slice(0, 1));
+  while (!state.complete) V2.submitTurn(state);
+  assert.equal(Object.keys(state.cups).length, 3);
+  assert.ok(Object.values(state.cups).every(cup => cup.champion && cup.teams.length === 1));
+  const [promoted] = V2.sortTable(state.leagues['BRA-2'].table, state.clubs);
+  const relegated = V2.sortTable(state.leagues['BRA-1'].table, state.clubs).at(-1);
+  V2.nextSeason(state);
+  assert.equal(state.clubs[promoted.id].division, 1);
+  assert.equal(state.clubs[relegated.id].division, 2);
+  assert.equal(state.history[0].champions.length, 7);
+  assert.equal(state.year, 2027);
+  assert.equal(state.week, 1);
+  assert.equal(state.coaches[0].name, coaches[0].name);
+  assert.equal(Object.keys(state.leagues['BRA-1'].table).length, 8);
+});
+
+test('transferência move o jogador e conserva os valores negociados', () => {
+  const state = newSave();
+  const from = 'bra-1-3', to = state.coaches[0].clubId;
+  const a = state.clubs[from], b = state.clubs[to];
+  const player = a.players.find(entry => entry.position === 'ATA');
+  const total = a.budget + b.budget;
+  const sale = V2.transfer(state, from, to, player.id);
+  assert.ok(b.players.includes(player));
+  assert.ok(!a.players.includes(player));
+  assert.equal(a.budget + b.budget, total);
+  assert.equal(sale.price, V2.playerPrice(player));
+  assert.throws(() => V2.transfer(state, from, to, player.id), /já saiu/);
+});
+
+test('treino só pode ocorrer uma vez por clube e rodada', () => {
+  const state = newSave();
+  const club = state.clubs[coaches[0].clubId];
+  club.players[0].fitness = 70;
+  V2.train(state, club.id, 'Recuperação');
+  assert.equal(club.players[0].fitness, 81);
+  assert.throws(() => V2.train(state, club.id, 'Organização'), /já foi usado/);
+});
+
+test('importar ZIP de base e aplicar patch preserva id, csv e divisões', async () => {
+  const path = process.env.BRASFC_TEST_PACK;
+  assert.ok(path, 'Gere as amostras com tools/test-fixtures.py antes de rodar os testes.');
+  const baseZip = new Blob([await fs.readFile(path + '/base.zip')]);
+  const patchZip = new Blob([await fs.readFile(path + '/patch.zip')]);
+  const pack = await V2Packs.fromFiles([baseZip], null);
+  assert.deepEqual(pack.catalog.leagues.BRA.divisions.map(division => division.size), [2, 2]);
+  assert.equal(pack.catalog.clubs['bra/cobre'].players[0].name, 'Oliveira, João');
+  const patched = await V2Packs.fromFiles([patchZip], pack);
+  assert.equal(patched.catalog.clubs['bra/cobre'].players[0].name, 'Mário do Patch');
+  assert.equal(Object.keys(patched.catalog.clubs).length, 4);
+  await assert.rejects(V2Packs.fromFiles([new Blob(['arquivo inválido'])], null), /ZIP/);
+});

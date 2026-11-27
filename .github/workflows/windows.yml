@@ -1,0 +1,53 @@
+name: BRASFC V2 para Windows
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: brasfc-v2-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  windows:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Testar motor e importação
+        run: |
+          python3 tools/test-fixtures.py
+          BRASFC_TEST_PACK="$PWD/dist/test-fixtures" node --test tests/engine.test.cjs
+      - name: Compilar e empacotar Windows x64
+        run: |
+          bash tools/windows-build.sh
+          zip -j dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2.exe dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.html README.md
+          cd dist
+          sha256sum BRASFC-V2-Windows-x64.zip BRASFC-V2.exe BRASFC-V2-Setup.exe > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BRASFC-V2-Windows-x64
+          path: |
+            dist/BRASFC-V2-Windows-x64.zip
+            dist/SHA256SUMS.txt
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then
+            tag="$GITHUB_REF_NAME"
+          else
+            tag=v0.1.0
+            if gh release view "$tag" >/dev/null 2>&1; then
+              exit 0
+            fi
+          fi
+          gh release create "$tag" --target "$GITHUB_SHA" --title "BRASFC V2 ${tag#v}" --generate-notes \
+            dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/SHA256SUMS.txt

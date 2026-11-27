@@ -1,0 +1,288 @@
+'use strict';
+
+globalThis.V2Packs = (() => {
+  const textDecoder = new TextDecoder();
+  const MAX_COMPRESSED = 88 * 1024 * 1024;
+  const MAX_EXPANDED = 132 * 1024 * 1024;
+  const MAX_ENTRY = 2 * 1024 * 1024;
+  const OFFICIAL = 'https://raw.githubusercontent.com/Brasfoot-Next/database/pack/';
+  const safeKey = /^[a-z0-9][a-z0-9_-]{0,77}$/;
+  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml)$/;
+
+  function contentPath(name) {
+    const parts = name.replaceAll('\\', '/').split('/');
+    if (parts.some(part => part === '..') || parts.length > 5) return '';
+    if (parts.length > 1 && !['clubs', 'leagues'].includes(parts[0])) parts.shift();
+    const path = parts.join('/');
+    return packPaths.test(path) ? path : '';
+  }
+  async function inflate(bytes, expected) {
+    if (!globalThis.DecompressionStream) throw Error('Use uma versão atual do Edge, Chrome ou Firefox para importar ZIP.');
+    const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    let used = 0;
+    const output = new Uint8Array(expected);
+    try {
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        if (used + value.length > expected) throw Error('O tamanho de um arquivo compactado diverge do índice ZIP.');
+        output.set(value, used);
+        used += value.length;
+      }
+    } finally { await reader.cancel().catch(() => {}); }
+    if (used !== expected) throw Error('Arquivo compactado incompleto.');
+    return output;
+  }
+  function crc32(bytes) {
+    let crc = -1;
+    for (const byte of bytes) {
+      crc ^= byte;
+      for (let bit = 0; bit < 8; bit++) crc = (crc >>> 1) ^ (0xedb88320 & -(crc & 1));
+    }
+    return (crc ^ -1) >>> 0;
+  }
+  async function readZip(arrayBuffer, files, limits) {
+    const view = new DataView(arrayBuffer);
+    const bytes = new Uint8Array(arrayBuffer);
+    limits.compressed += bytes.length;
+    if (limits.compressed > MAX_COMPRESSED) throw Error('O pacote excede 88 MB compactados.');
+    if (view.byteLength < 22) throw Error('O arquivo não é um ZIP válido.');
+    let end = view.byteLength - 22;
+    while (end >= Math.max(0, view.byteLength - 65557) && view.getUint32(end, true) !== 0x06054b50) end--;
+    if (end < Math.max(0, view.byteLength - 65557) || end + 22 + view.getUint16(end + 20, true) !== view.byteLength) {
+      throw Error('O índice do ZIP não foi encontrado.');
+    }
+    const count = view.getUint16(end + 10, true);
+    let cursor = view.getUint32(end + 16, true);
+    const centralEnd = cursor + view.getUint32(end + 12, true);
+    if (count > 24000 || centralEnd > end || view.getUint16(end + 4, true)) throw Error('Estrutura ZIP incompatível.');
+    for (let i = 0; i < count; i++) {
+      if (cursor + 46 > centralEnd || view.getUint32(cursor, true) !== 0x02014b50) throw Error('Índice ZIP inválido.');
+      const flag = view.getUint16(cursor + 8, true), method = view.getUint16(cursor + 10, true);
+      const checksum = view.getUint32(cursor + 16, true), packed = view.getUint32(cursor + 20, true);
+      const length = view.getUint32(cursor + 24, true), nameLength = view.getUint16(cursor + 28, true);
+      const local = view.getUint32(cursor + 42, true);
+      if (cursor + 46 + nameLength > centralEnd) throw Error('Entrada ZIP incompleta.');
+      const path = contentPath(textDecoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength)));
+      cursor += 46 + nameLength + view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
+      if (!path) continue;
+      limits.expanded += length;
+      if (length > MAX_ENTRY || limits.expanded > MAX_EXPANDED) throw Error('O conteúdo descompactado excede o limite do importador.');
+      if (flag & 1 || ![0, 8].includes(method) || local + 30 > view.byteLength ||
+          view.getUint32(local, true) !== 0x04034b50) throw Error('Método ZIP incompatível.');
+      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
+      if (start + packed > view.byteLength || (method === 0 && packed !== length)) throw Error('Arquivo compactado truncado.');
+      const compressed = bytes.subarray(start, start + packed);
+      const data = method === 0 ? compressed.slice() : await inflate(compressed, length);
+      if (crc32(data) !== checksum) throw Error('O ZIP está corrompido em ' + path + '.');
+      files.set(path, data);
+    }
+  }
+  function uncomment(line) {
+    let quote = '', escaped = false;
+    for (let i = 0; i < line.length; i++) {
+      const ch = line[i];
+      if (escaped) escaped = false;
+      else if (quote === '"' && ch === '\\') escaped = true;
+      else if (quote && ch === quote) quote = '';
+      else if (!quote && (ch === '"' || ch === "'")) quote = ch;
+      else if (!quote && ch === '#') return line.slice(0, i);
+    }
+    return line;
+  }
+  function parseValue(value) {
+    const normalized = value.trim();
+    if (normalized.startsWith('"') || normalized.startsWith('[')) {
+      try { return JSON.parse(normalized); } catch { return normalized; }
+    }
+    if (normalized.startsWith("'") && normalized.endsWith("'")) return normalized.slice(1, -1);
+    if (normalized === 'true' || normalized === 'false') return normalized === 'true';
+    if (/^-?[0-9][0-9_]*$/.test(normalized)) return Number(normalized.replaceAll('_', ''));
+    return normalized;
+  }
+  function parseToml(content) {
+    const result = Object.create(null);
+    let current = result;
+    for (const rawLine of String(content).split(/\r?\n/)) {
+      const line = uncomment(rawLine).trim();
+      const arraySection = line.match(/^\[\[([a-z_]+)\]\]$/i);
+      const section = line.match(/^\[([a-z_]+)\]$/i);
+      const pair = line.match(/^([a-z0-9_-]+)\s*=\s*(.*)$/i);
+      if (arraySection) {
+        const name = arraySection[1];
+        if (!Array.isArray(result[name])) result[name] = [];
+        current = Object.create(null);
+        result[name].push(current);
+      } else if (section) {
+        const name = section[1];
+        result[name] = Object.create(null);
+        current = result[name];
+      } else if (pair) current[pair[1]] = parseValue(pair[2]);
+    }
+    return result;
+  }
+  function csvRows(content) {
+    const rows = [];
+    let row = [], value = '', quoted = false;
+    const input = content.replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+    for (let index = 0; index < input.length; index++) {
+      const ch = input[index];
+      if (quoted) {
+        if (ch === '"' && input[index + 1] === '"') { value += '"'; index++; }
+        else if (ch === '"') quoted = false;
+        else value += ch;
+      } else if (ch === '"' && !value) quoted = true;
+      else if (ch === ',' || ch === '\n') {
+        row.push(value);
+        value = '';
+        if (ch === '\n') { rows.push(row); row = []; }
+      } else value += ch;
+    }
+    if (row.length || value) rows.push([...row, value]);
+    const headers = rows.shift() || [];
+    return rows.filter(entry => entry.some(Boolean)).map(entry => Object.fromEntries(headers.map((key, index) => [key, entry[index] || ''])));
+  }
+  function png(bytes) {
+    if (!bytes?.length || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) return '';
+    let binary = '';
+    for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
+    return 'data:image/png;base64,' + btoa(binary);
+  }
+  function text(files, path) { return files.has(path) ? textDecoder.decode(files.get(path)) : ''; }
+  function safeString(value, fallback = '') { return typeof value === 'string' && value.trim() ? value.trim().slice(0, 110) : fallback; }
+  function numeric(value, fallback) { return Number.isFinite(value) ? value : fallback; }
+  function createPlayer(player, id, strength, index) {
+    const position = { GK: 'GOL', FB: 'DEF', CB: 'DEF', MF: 'MEI', FW: 'ATA' }[player.position] || 'MEI';
+    const result = V2.fictionalPlayer(id, index, strength + (player.world_class === 'true' ? 9 : player.star === 'true' ? 5 : 0), position);
+    result.name = safeString(player.name, result.name);
+    result.age = V2.clamp(Number(player.age) || result.age, 16, 48);
+    result.potential = V2.clamp(Number(player.potential) || 0, 0, 10);
+    return result;
+  }
+  function catalogFromFiles(input, previous, preferredManifest) {
+    const files = Object.fromEntries(input);
+    let manifest = preferredManifest || parseToml(text(input, 'manifest.toml'));
+    if (!Object.keys(manifest).length && previous?.files) manifest = previous.manifest;
+    if (!manifest || Number(manifest.format) !== 1 || !['base', 'patch'].includes(manifest.kind)) throw Error('O pacote não tem um manifest.toml compatível com o formato 1.');
+    let sources = files;
+    if (manifest.kind === 'patch') {
+      if (!previous?.files) throw Error('Importe primeiro a base correspondente a este patch.');
+      sources = { ...previous.files, ...files };
+      const removals = manifest.remove || {};
+      for (const id of Array.isArray(removals.clubs) ? removals.clubs : []) {
+        for (const path of Object.keys(sources).filter(key => key.startsWith('clubs/' + id + '/'))) delete sources[path];
+      }
+      for (const id of Array.isArray(removals.leagues) ? removals.leagues : []) delete sources['leagues/' + String(id).toLowerCase() + '.toml'];
+    }
+    const merged = new Map(Object.entries(sources));
+    const catalog = { name: safeString(manifest.name, 'Pacote importado'), version: safeString(manifest.version, 'local'),
+      source: safeString(manifest.id, 'Pacote local'), clubs: {}, leagues: {} };
+    const byCountry = {};
+    const definitions = {};
+    let skippedPlayers = 0;
+    for (const path of merged.keys()) {
+      const leagueMatch = path.match(/^leagues\/([a-z0-9-]+)\.toml$/);
+      if (leagueMatch) {
+        definitions[leagueMatch[1].toUpperCase()] = parseToml(text(merged, path));
+        continue;
+      }
+      const match = path.match(/^clubs\/([a-z0-9-]+)\/([a-z0-9_-]+)\/club\.toml$/);
+      if (!match || !safeKey.test(match[2])) continue;
+      const [, countryKey, slug] = match;
+      const code = countryKey.toUpperCase();
+      const folder = 'clubs/' + countryKey + '/' + slug + '/';
+      const config = parseToml(text(merged, path));
+      const level = V2.clamp(numeric(config.level, 10), 1, 25);
+      const strength = 36 + Math.round(level * 2.1);
+      const id = countryKey + '/' + slug;
+      const sourcePlayers = csvRows(text(merged, folder + 'squad.csv')).slice(0, 90);
+      const players = sourcePlayers.map((player, index) => createPlayer(player, id, strength, index));
+      const needed = [2, 5, 5, 3];
+      for (let index = 0; index < needed.length; index++) {
+        const pos = V2.positions[index];
+        const count = players.filter(player => player.position === pos).length;
+        for (let i = count; i < needed[index]; i++) {
+          players.push(V2.fictionalPlayer(id, players.length, strength - 7, pos));
+          skippedPlayers++;
+        }
+      }
+      const color = Array.isArray(config.colors) && /^#[0-9a-f]{6}$/i.test(config.colors[0]) ? config.colors[0] : '#1c7f6c';
+      const club = { id, country: code, division: 1, name: safeString(config.name, slug), city: safeString(config.city, ''),
+        stadium: safeString(config.stadium?.name, ''), state: safeString(config.state, ''), strength, color, players,
+        crest: png(merged.get(folder + 'crest.png')), kit: png(merged.get(folder + 'kit.png')) };
+      (byCountry[code] ||= []).push(club);
+    }
+    let simplified = 0;
+    for (const [country, clubs] of Object.entries(byCountry)) {
+      if (clubs.length < 2) continue;
+      const setup = definitions[country];
+      const ranking = clubs.sort((a, b) => b.strength - a.strength || a.name.localeCompare(b.name));
+      const divisions = [];
+      const options = Array.isArray(setup?.divisions) && setup.divisions.length ? setup.divisions : [{ teams: clubs.length }];
+      let remaining = ranking.length;
+      let offset = 0;
+      for (const option of options) {
+        if (remaining < 2) break;
+        const number = divisions.length + 1;
+        const last = number === options.length;
+        let count = Math.min(remaining, Math.max(2, numeric(option.teams, remaining)));
+        if (last || remaining - count === 1 || remaining - count > Math.max(2, (options.length - number) * 300)) count = remaining;
+        if (option.groups > 1 || option.knockout_teams > 0 || option.promotion_places > 0 || option.relegation_playoff > 0) simplified++;
+        divisions.push({ number, name: safeString(option.division_name, number + 'ª Divisão'), size: count,
+          twoRounds: option.two_rounds !== false, relegated: V2.clamp(numeric(option.relegated, 2), 0, Math.floor(count / 2)) });
+        for (const club of ranking.slice(offset, offset + count)) catalog.clubs[club.id] = { ...club, division: number };
+        remaining -= count;
+        offset += count;
+      }
+      if (divisions.length) catalog.leagues[country] = { country, name: V2.countryName(country), divisions };
+    }
+    if (!Object.keys(catalog.leagues).length) throw Error('Nenhum país tem pelo menos dois clubes válidos para montar uma liga.');
+    return { catalog, files: sources, manifest, simplified, reservePlayers: skippedPlayers };
+  }
+  async function fromFiles(archives, previous, progress = () => {}) {
+    if (!archives.length) throw Error('Escolha pelo menos um ZIP.');
+    if (archives.reduce((total, file) => total + file.size, 0) > MAX_COMPRESSED) throw Error('O pacote excede 88 MB compactados.');
+    const files = new Map(), limits = { compressed: 0, expanded: 0 };
+    for (let i = 0; i < archives.length; i++) {
+      progress('Lendo pacote ' + (i + 1) + '/' + archives.length + '…');
+      await readZip(await archives[i].arrayBuffer(), files, limits);
+    }
+    return catalogFromFiles(files, previous, null);
+  }
+  async function fetchOfficial(progress = () => {}, fetchFile = fetch) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 140000);
+    const request = async path => {
+      const result = await fetchFile(OFFICIAL + path, { signal: controller.signal, referrerPolicy: 'no-referrer' });
+      if (!result.ok) throw Error('O servidor do Brasfoot Next retornou ' + result.status + '.');
+      return result;
+    };
+    try {
+      progress('Consultando o banco oficial…');
+      const index = await (await request('index.json')).json();
+      if (index.format !== 1 || !Array.isArray(index.chunks) || !index.chunks.length || index.chunks.length > 40 ||
+          index.chunks.some(chunk => !/^[a-z0-9-]+\.zip$/.test(chunk.file) || !/^[0-9a-f]{64}$/.test(chunk.sha256))) {
+        throw Error('O índice oficial tem um formato inesperado.');
+      }
+      if (index.chunks.reduce((sum, chunk) => sum + Number(chunk.size), 0) > MAX_COMPRESSED) throw Error('O pacote oficial excede o limite de download.');
+      const files = new Map(), limits = { compressed: 0, expanded: 0 };
+      const chunks = index.chunks.filter(chunk => chunk.file.startsWith('clubs-') || chunk.file === 'data.zip');
+      for (let i = 0; i < chunks.length; i++) {
+        const chunk = chunks[i];
+        progress('Baixando banco oficial · ' + (i + 1) + '/' + chunks.length + '…');
+        const bytes = await (await request(chunk.file)).arrayBuffer();
+        if (crypto.subtle) {
+          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+          const hash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+          if (hash !== chunk.sha256) throw Error('O arquivo ' + chunk.file + ' falhou na verificação SHA-256.');
+        }
+        await readZip(bytes, files, limits);
+      }
+      return catalogFromFiles(files, null, index.manifest);
+    } finally {
+      controller.abort();
+      clearTimeout(timer);
+    }
+  }
+  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles };
+})();
