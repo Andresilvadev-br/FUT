@@ -1,0 +1,66 @@
+{
+ "origem": "Andresilvadev-br/BRASFC b5cda91 (TypeScript original, node --experimental-strip-types)",
+ "motor": "0.5.3",
+ "casos": [
+  {
+   "placar": "0x3",
+   "eventos": 2000,
+   "sha256": "6b70337418cff71119dda4250251bdc8efdb4fedd04f345f06386cba560e24d3"
+  },
+  {
+   "placar": "0x2",
+   "eventos": 2111,
+   "sha256": "124d6072f9479fc7b1e325ddb5a4124c6086df538582cee32c88478fb9afecb9"
+  },
+  {
+   "placar": "0x2",
+   "eventos": 2060,
+   "sha256": "6ca61874b2b7099bfbc0085ae4a79b898a97068b4ee066972efd9e868ad334c1"
+  },
+  {
+   "placar": "0x2",
+   "eventos": 2042,
+   "sha256": "7600eae30109431b5a12b1aa3a48e98747e0ba48a2e6f2576440453e9a35963b"
+  },
+  {
+   "placar": "1x0",
+   "eventos": 1953,
+   "sha256": "250c25a73b81bbb5d117e568a498eab32e77f653dd3493cdd961754df1a03f4d"
+  },
+  {
+   "placar": "3x0",
+   "eventos": 2112,
+   "sha256": "a855067fb46e39b5f4830df118d851cdbce34bbaf2b90f50f0fb8bc2890fd18f"
+  },
+  {
+   "placar": "5x1",
+   "eventos": 2022,
+   "sha256": "8232f4c6c0c9b6b24c34449e8159caca812be4ae9dd911a502a4716241b9b966"
+  },
+  {
+   "placar": "4x0",
+   "eventos": 2183,
+   "sha256": "8cb7b24ddda5c92f0d52483f5671c2dd03eec9d7bb91c810dba56ec549f34050"
+  },
+  {
+   "placar": "5x0",
+   "eventos": 2046,
+   "sha256": "14acbe0ac7ff01a1168a29cd6223806fd98c0d309307415f4f8245a0daa95873"
+  },
+  {
+   "placar": "17x0",
+   "eventos": 1912,
+   "sha256": "8907568f2d369a93c896b2eb8ca5888abd57d60dfa802764fc41abf035e7a507"
+  },
+  {
+   "placar": "6x0",
+   "eventos": 2070,
+   "sha256": "5823dfc820a5b18100b28f14e2a6ed8addd2289a783bc0e949cbba7cbdc43165"
+  },
+  {
+   "placar": "7x0",
+   "eventos": 2129,
+   "sha256": "ab49b0eab16f903b70f44ae3032e6a8aab7f456d5f31b1ea64001b9d0143c2b4"
+  }
+ ]
+}

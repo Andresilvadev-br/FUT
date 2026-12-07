@@ -1,0 +1,13 @@
+{
+  "name": "brasfc-v2",
+  "private": true,
+  "type": "commonjs",
+  "scripts": {
+    "motor": "node tools/bundle-motor.mjs",
+    "build": "node tools/build.mjs",
+    "test": "node --test tests/"
+  },
+  "devDependencies": {
+    "esbuild": "0.25.12"
+  }
+}
