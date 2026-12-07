@@ -6,10 +6,19 @@ Manager de futebol offline para Windows, com simulação própria e carreiras lo
 
 1. Extraia o ZIP da versão e abra `BRASFC-V2.exe`. Use `BRASFC-V2-Setup.exe` se preferir instalar para seu usuário e criar um atalho no menu Iniciar.
 2. Clique em **Novo jogo**, selecione os países, preencha os nomes dos treinadores e escolha os clubes.
-3. O banco que acompanha o jogo tem 10 países com duas divisões cada, 160 clubes e 3.520 jogadores fictícios.
+3. O banco que acompanha o jogo tem 10 países com duas divisões cada, 160 clubes e 3.520 jogadores fictícios. Para jogar com todas as ligas e times, clique em **Baixar banco completo** no menu inicial ou nas configurações iniciais, ou em **Importar arquivo** para usar um ZIP de patch.
 4. Use a tela **Carreiras** para exportar backups JSON. O save automático fica no perfil do navegador que abriu o jogo.
 
 O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um navegador atualizado. Use sempre o mesmo caminho e perfil para acessar os saves automáticos. Exporte um backup antes de trocar de navegador ou de mover a edição HTML.
+
+## Interface
+
+- Barra de ferramentas com Elenco, Escalação, Agenda, Tabelas, Times, Treino, Finanças, História e Opções.
+- Painel do clube com saldo, confiança da diretoria e da torcida, objetivos, próximo jogo e ficha do jogador selecionado.
+- Tabela de elenco com atributos (Gol, Des, Arm, Fin, Vel, Tec, Pas), energia, salário, valor e características, com ordenação por coluna.
+- Escalação no campo com troca entre titular e reserva, formação, estilo de jogo e marcação.
+- Rodada ao vivo com placares minuto a minuto, propostas de compra recebidas, ofertas e contrapropostas.
+- Tema claro e escuro.
 
 ## Carreiras
 

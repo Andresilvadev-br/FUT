@@ -51,6 +51,40 @@ globalThis.V2 = (() => {
     MEX: ['CF','Unión','CD','Atlético','Deportivo','Club','FC','Real']
   };
 
+  // Estilo de jogo: [bônus de ataque, bônus de defesa]
+  const styles = {
+    Equilibrada: [0, 0], Ofensiva: [5, -4], Defensiva: [-4, 5], 'Contra-ataque': [1, 3],
+    'Posse de bola': [2, 1], 'Pressão alta': [4, -1], 'Jogo direto': [3, -2]
+  };
+  const attributeKeys = ['gol', 'def', 'arm', 'fin', 'vel', 'tec', 'pas'];
+  const attributeNames = { gol: 'Goleiro', def: 'Desarme', arm: 'Armação', fin: 'Finalização', vel: 'Velocidade', tec: 'Técnica', pas: 'Passe' };
+  const profiles = {
+    GOL: { gol: 1, def: .1, arm: .1, fin: .08, vel: .42, tec: .42, pas: .4 },
+    DEF: { gol: .06, def: 1, arm: .42, fin: .16, vel: .58, tec: .5, pas: .55 },
+    MEI: { gol: .06, def: .45, arm: .96, fin: .5, vel: .6, tec: .9, pas: .95 },
+    ATA: { gol: .06, def: .16, arm: .45, fin: 1, vel: .86, tec: .84, pas: .6 }
+  };
+  const keeperTraits = ['Reflexo', 'Colocação', 'Saída do gol', 'Pênaltis'];
+  // Atributos derivados de forma determinística do id e da força: não alteram o formato dos saves.
+  function attributes(player) {
+    const rng = random(player.id + '|atributos');
+    const weights = profiles[player.position] || profiles.MEI;
+    const values = {};
+    for (const key of attributeKeys) {
+      const weight = weights[key];
+      const spread = weight > .3 ? 18 : 8;
+      values[key] = clamp(Math.round(player.skill * weight + rng() * spread - spread / 2), 1, 99);
+    }
+    const side = ['D', 'D', 'E', 'A'][Math.floor(rng() * 4)];
+    let traits;
+    if (player.position === 'GOL') {
+      const first = Math.floor(rng() * keeperTraits.length);
+      traits = [keeperTraits[first], keeperTraits[(first + 1 + Math.floor(rng() * 3)) % keeperTraits.length]];
+    } else {
+      traits = attributeKeys.filter(key => key !== 'gol').sort((a, b) => values[b] - values[a]).slice(0, 2).map(key => attributeNames[key]);
+    }
+    return { ...values, side, traits };
+  }
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
   function hash(value) {
     let result = 2166136261;
@@ -203,9 +237,8 @@ globalThis.V2 = (() => {
     };
     const attack = sum(['MEI', 'ATA']);
     const defense = sum(['DEF', 'GOL']);
-    const mentality = club.tactic.mentality;
-    return { attack: attack + (mentality === 'Ofensiva' ? 5 : mentality === 'Defensiva' ? -4 : 0),
-      defense: defense + (mentality === 'Defensiva' ? 5 : mentality === 'Ofensiva' ? -4 : 0),
+    const [up, down] = styles[club.tactic.mentality] || styles.Equilibrada;
+    return { attack: attack + up, defense: defense + down,
       boost: club.tactic.intensity === 'Alta' ? 3 : club.tactic.intensity === 'Baixa' ? -2 : 0, lineup };
   }
   function poisson(rng, expected) {
@@ -362,7 +395,7 @@ globalThis.V2 = (() => {
     return focus + ' concluído.';
   }
   function playerPrice(player) { return Math.max(100000, Math.round((player.skill ** 2 * (player.age < 26 ? 315 : 225)) / 10000) * 10000); }
-  function transfer(state, from, to, playerId, selling = false) {
+  function transfer(state, from, to, playerId, selling = false, agreed = null) {
     if (state.complete) throw Error('A janela reabre na próxima temporada.');
     const origin = state.clubs[from], destination = state.clubs[to];
     if (!origin || !destination || from === to) throw Error('Clubes da transferência inválidos.');
@@ -373,7 +406,7 @@ globalThis.V2 = (() => {
       throw Error('O clube de origem precisa manter cobertura no elenco.');
     }
     if (destination.players.length >= 35) throw Error('O clube de destino atingiu o limite do elenco.');
-    const price = selling ? Math.round(playerPrice(player) * 0.8) : playerPrice(player);
+    const price = Number.isFinite(agreed) && agreed > 0 ? Math.round(agreed) : selling ? Math.round(playerPrice(player) * 0.8) : playerPrice(player);
     if (destination.budget < price) throw Error('O clube de destino tem saldo insuficiente.');
     origin.players.splice(index, 1);
     origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
@@ -385,6 +418,6 @@ globalThis.V2 = (() => {
     return { player, price, origin, destination };
   }
 
-  return { YEAR, positions, formations, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+  return { YEAR, positions, formations, styles: Object.keys(styles), attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, lineUp, submitTurn, nextSeason, train, playerPrice, transfer };
 })();
