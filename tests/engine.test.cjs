@@ -100,7 +100,7 @@ test('treino só pode ocorrer uma vez por clube e rodada', () => {
 });
 
 test('importar ZIP de base e aplicar patch preserva id, csv e divisões', async () => {
-  const path = process.env.BRASFC_TEST_PACK;
+  const path = process.env.BRASFC_TEST_PACK || (require('node:fs').existsSync(__dirname + '/../dist/test-fixtures/base.zip') ? __dirname + '/../dist/test-fixtures' : '');
   assert.ok(path, 'Gere as amostras com tools/test-fixtures.py antes de rodar os testes.');
   const baseZip = new Blob([await fs.readFile(path + '/base.zip')]);
   const patchZip = new Blob([await fs.readFile(path + '/patch.zip')]);

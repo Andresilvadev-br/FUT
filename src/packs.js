@@ -157,6 +157,9 @@ globalThis.V2Packs = (() => {
     result.name = safeString(player.name, result.name);
     result.age = V2.clamp(Number(player.age) || result.age, 16, 48);
     result.potential = V2.clamp(Number(player.potential) || 0, 0, 10);
+    // Lateral (FB) e zagueiro (CB) do pacote viram posições detalhadas do motor do BRASFC.
+    if (player.position === 'CB') result.pos = 'ZAG';
+    else if (player.position === 'FB') result.pos = index % 2 ? 'LE' : 'LD';
     return result;
   }
   function catalogFromFiles(input, previous, preferredManifest) {

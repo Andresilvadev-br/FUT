@@ -1,12 +1,24 @@
 'use strict';
 
 globalThis.V2 = (() => {
+  // Motor de partidas do BRASFC original (vendor/brasfc-motor → src/motor-brasfc.js).
+  const M = globalThis.BRASFC_MOTOR || (typeof require === 'function' ? require('./motor-brasfc.js') : null);
+  if (!M) throw Error('Motor do BRASFC não carregado.');
   const YEAR = 2026;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
-  const formations = {
-    '4-4-2': [1, 4, 4, 2], '4-3-3': [1, 4, 3, 3], '4-2-3-1': [1, 4, 5, 1],
-    '3-5-2': [1, 3, 5, 2], '5-3-2': [1, 5, 3, 2]
-  };
+  // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
+  const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
+    const sector = { GOL: 0, LD: 1, ZAG: 1, LE: 1, VOL: 2, MC: 2, MEI: 2, PD: 3, PE: 3, ATA: 3 };
+    const counts = [0, 0, 0, 0];
+    M.FORMATIONS[id].forEach(slot => counts[sector[slot.position]]++);
+    return [id, counts];
+  }));
+  const slots = id => (M.FORMATIONS[id] || M.FORMATIONS['4-4-2']).map(slot => ({ ...slot }));
+  const mentalities = Object.fromEntries(M.MENTALITIES.map(id => [id, M.MENTALITY_LABELS[id]]));
+  const playStyles = Object.fromEntries(M.STYLES.map(id => [id, M.STYLE_LABELS[id]]));
+  const detailed = { GOL: 'Goleiro', LD: 'Lateral direito', ZAG: 'Zagueiro', LE: 'Lateral esquerdo', VOL: 'Volante', MC: 'Meio-campista', MEI: 'Meia ofensivo', PD: 'Ponta direita', PE: 'Ponta esquerda', ATA: 'Atacante' };
+  const coarseOf = { GOL: 'GOL', LD: 'DEF', ZAG: 'DEF', LE: 'DEF', VOL: 'MEI', MC: 'MEI', MEI: 'MEI', PD: 'ATA', PE: 'ATA', ATA: 'ATA' };
+  const detailCycle = { GOL: ['GOL'], DEF: ['ZAG', 'LD', 'ZAG', 'LE'], MEI: ['VOL', 'MC', 'MEI', 'MC'], ATA: ['ATA', 'PD', 'ATA', 'PE'] };
   const countries = {
     BRA: 'Brasil', ARG: 'Argentina', ENG: 'Inglaterra', ESP: 'Espanha', FRA: 'França',
     ITA: 'Itália', GER: 'Alemanha', POR: 'Portugal', NED: 'Países Baixos', MEX: 'México',
@@ -51,39 +63,42 @@ globalThis.V2 = (() => {
     MEX: ['CF','Unión','CD','Atlético','Deportivo','Club','FC','Real']
   };
 
-  // Estilo de jogo: [bônus de ataque, bônus de defesa]
-  const styles = {
-    Equilibrada: [0, 0], Ofensiva: [5, -4], Defensiva: [-4, 5], 'Contra-ataque': [1, 3],
-    'Posse de bola': [2, 1], 'Pressão alta': [4, -1], 'Jogo direto': [3, -2]
+  // Táticas antigas do V2 (estilo único) convertidas para mentalidade + estilo do motor original.
+  const legacyStyles = {
+    Equilibrada: ['equilibrada', 'posse'], Ofensiva: ['ofensiva', 'vertical'], Defensiva: ['defensiva', 'contra-ataque'],
+    'Contra-ataque': ['cautelosa', 'contra-ataque'], 'Posse de bola': ['equilibrada', 'posse'], 'Pressão alta': ['ofensiva', 'pressao'], 'Jogo direto': ['equilibrada', 'bola-longa']
   };
   const attributeKeys = ['gol', 'def', 'arm', 'fin', 'vel', 'tec', 'pas'];
   const attributeNames = { gol: 'Goleiro', def: 'Desarme', arm: 'Armação', fin: 'Finalização', vel: 'Velocidade', tec: 'Técnica', pas: 'Passe' };
-  const profiles = {
-    GOL: { gol: 1, def: .1, arm: .1, fin: .08, vel: .42, tec: .42, pas: .4 },
-    DEF: { gol: .06, def: 1, arm: .42, fin: .16, vel: .58, tec: .5, pas: .55 },
-    MEI: { gol: .06, def: .45, arm: .96, fin: .5, vel: .6, tec: .9, pas: .95 },
-    ATA: { gol: .06, def: .16, arm: .45, fin: 1, vel: .86, tec: .84, pas: .6 }
+  // Resumo de 7 colunas (tela de elenco) calculado dos 27 atributos do motor original.
+  const summary = {
+    gol: ['reflexos', 'posicionamentoGol', 'defesa', 'saidas', 'jogoAereo'], def: ['desarme', 'posicionamento', 'antecipacao', 'concentracao'],
+    arm: ['visao', 'passe', 'decisoes', 'trabalhoEquipe'], fin: ['finalizacao', 'compostura', 'cabeceio'], vel: ['velocidade', 'aceleracao', 'agilidade'],
+    tec: ['tecnica', 'drible', 'dominio'], pas: ['passe', 'cruzamento', 'visao']
   };
-  const keeperTraits = ['Reflexo', 'Colocação', 'Saída do gol', 'Pênaltis'];
-  // Atributos derivados de forma determinística do id e da força: não alteram o formato dos saves.
+  const engineCache = new Map();
+  // Atributos completos do motor (27, escala 1–99), gerados pelo próprio gerador do BRASFC a partir de
+  // id, posição e força: determinísticos e fora do save, então evoluem junto com a força do atleta.
+  function engineProfile(player) {
+    const pos = player.pos || detailCycle[player.position]?.[0] || 'MC';
+    const key = player.id + '|' + pos + '|' + player.skill;
+    let profile = engineCache.get(key);
+    if (!profile) {
+      const rng = M.createRng(M.deriveSeed(hash(player.id), 'atributos'));
+      const { attributes, archetype } = M.generateAttributes(pos, clamp(player.skill, 1, 99), rng);
+      profile = { pos, attributes, archetype, overall: M.computeOverall(attributes, pos) };
+      if (engineCache.size > 20000) engineCache.clear();
+      engineCache.set(key, profile);
+    }
+    return profile;
+  }
   function attributes(player) {
-    const rng = random(player.id + '|atributos');
-    const weights = profiles[player.position] || profiles.MEI;
-    const values = {};
-    for (const key of attributeKeys) {
-      const weight = weights[key];
-      const spread = weight > .3 ? 18 : 8;
-      values[key] = clamp(Math.round(player.skill * weight + rng() * spread - spread / 2), 1, 99);
-    }
-    const side = ['D', 'D', 'E', 'A'][Math.floor(rng() * 4)];
-    let traits;
-    if (player.position === 'GOL') {
-      const first = Math.floor(rng() * keeperTraits.length);
-      traits = [keeperTraits[first], keeperTraits[(first + 1 + Math.floor(rng() * 3)) % keeperTraits.length]];
-    } else {
-      traits = attributeKeys.filter(key => key !== 'gol').sort((a, b) => values[b] - values[a]).slice(0, 2).map(key => attributeNames[key]);
-    }
-    return { ...values, side, traits };
+    const { attributes: all, pos } = engineProfile(player);
+    const values = Object.fromEntries(attributeKeys.map(key => [key, Math.round(summary[key].reduce((total, name) => total + all[name], 0) / summary[key].length)]));
+    const side = pos === 'LE' || pos === 'PE' ? 'E' : pos === 'LD' || pos === 'PD' ? 'D' : (hash(player.id + '|pe') % 4 === 3 ? 'A' : 'D');
+    const best = M.ALL_ATTRIBUTES.filter(name => pos === 'GOL' ? M.GOALKEEPING.includes(name) : !M.GOALKEEPING.includes(name))
+      .sort((a, b) => all[b] - all[a]).slice(0, 2).map(name => M.ATTRIBUTE_LABELS[name]);
+    return { ...values, side, traits: best, all, pos };
   }
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
   function hash(value) {
@@ -218,62 +233,232 @@ globalThis.V2 = (() => {
     };
     for (const club of Object.values(state.clubs)) {
       const budget = Math.round(club.strength ** 2 * (club.division === 1 ? 2050 : 1300));
-      Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: '4-4-2', mentality: 'Equilibrada', intensity: 'Normal', starters: [] }, finances: [] });
+      Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: '4-4-2', mentality: 'equilibrada', style: 'posse', intensity: 'Normal', starters: [] }, finances: [] });
     }
-    return arrangeSeason(state);
+    return arrangeSeason(prepareState(state));
   }
+  /* ---------- elenco, tática e escalação (motor original) ---------- */
+  const aiProfiles = Object.keys(M.COACH_PROFILES);
+  // Distribui as posições detalhadas do motor (ZAG/LD/LE, VOL/MC/MEI, ATA/PD/PE) dentro de cada setor.
+  function assignPositions(club) {
+    const used = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
+    for (const player of club.players) {
+      if (player.pos && coarseOf[player.pos] === player.position) { used[player.position]++; continue; }
+      const cycle = detailCycle[player.position] || detailCycle.MEI;
+      player.pos = cycle[used[player.position]++ % cycle.length];
+    }
+  }
+  function normalizeTactic(tactic, club, human) {
+    const t = tactic || {};
+    if (!M.MENTALITIES.includes(t.mentality)) {
+      const [mentality, style] = legacyStyles[t.mentality] || legacyStyles.Equilibrada;
+      t.mentality = mentality;
+      t.style = M.STYLES.includes(t.style) ? t.style : style;
+    }
+    if (!M.STYLES.includes(t.style)) t.style = 'posse';
+    if (!M.FORMATIONS[t.formation]) t.formation = '4-4-2';
+    if (!['Baixa', 'Normal', 'Alta'].includes(t.intensity)) t.intensity = 'Normal';
+    if (!Array.isArray(t.starters)) t.starters = [];
+    if (!human && !t.coach) {
+      // Treinador da IA com perfil próprio (os sete perfis do BRASFC): diversidade tática entre os clubes.
+      const profile = M.COACH_PROFILES[aiProfiles[hash(club.id + '|perfil') % aiProfiles.length]];
+      Object.assign(t, { coach: profile.id, formation: profile.formations[hash(club.id + '|formacao') % profile.formations.length], mentality: profile.mentality, style: profile.style });
+    }
+    return t;
+  }
+  // Prepara um save (novo ou antigo) para o motor: posições detalhadas, tática completa, campos de jogo.
+  function prepareState(state) {
+    const humans = new Set((state.coaches || []).map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      assignPositions(club);
+      club.tactic = normalizeTactic(club.tactic, club, humans.has(club.id));
+      if (humans.has(club.id)) delete club.tactic.coach;
+      for (const player of club.players) {
+        player.injury ||= 0;
+        player.ban ||= 0;
+        player.yellows ||= 0;
+        player.assists ||= 0;
+        player.apps ||= 0;
+        player.ratingSum ||= 0;
+      }
+    }
+    state.engine = M.ENGINE_VERSION;
+    return state;
+  }
+  function available(player) { return !player.injury && !player.ban; }
+  function squadPlayer(player, index) {
+    const profile = engineProfile(player);
+    const parts = player.name.split(' ');
+    return { id: player.id, name: player.name, shortName: parts[parts.length - 1] || player.name, number: index + 1, position: profile.pos, age: player.age,
+      overall: player.skill, potential: player.potential, condition: player.fitness, attributes: profile.attributes };
+  }
+  // Onze em ordem de slot da formação. Titulares escolhidos pelo treinador vão para o melhor slot
+  // (algoritmo húngaro do BRASFC); vagas abertas por lesão, suspensão ou venda são preenchidas pelo
+  // melhor disponível. Sem escolha, é o "melhor 11" do motor original.
   function lineUp(club) {
-    const target = formations[club.tactic.formation] || formations['4-4-2'];
-    const preferred = club.tactic.starters;
-    return positions.flatMap((position, index) => club.players.filter(player => player.position === position)
-      .sort((a, b) => Number(preferred.includes(b.id)) - Number(preferred.includes(a.id)) ||
-        (b.skill * b.fitness - a.skill * a.fitness)).slice(0, target[index]));
+    const formation = M.FORMATIONS[club.tactic.formation] ? club.tactic.formation : '4-4-2';
+    const pool = club.players.filter(available);
+    const squad = pool.map(squadPlayer);
+    const byId = new Map(pool.map(player => [player.id, player]));
+    const chosen = squad.filter(player => club.tactic.starters.includes(player.id));
+    let ids;
+    if (chosen.length >= 11) ids = M.bestEleven(formation, chosen.slice(0, 11));
+    else if (chosen.length) {
+      ids = M.bestEleven(formation, chosen);
+      const shape = M.FORMATIONS[formation];
+      const rest = squad.filter(player => !ids.includes(player.id));
+      ids.forEach((id, slot) => {
+        if (id) return;
+        const pick = rest.filter(player => !ids.includes(player.id)).sort((a, b) => M.slotValue(b, shape[slot].position) - M.slotValue(a, shape[slot].position))[0];
+        if (pick) ids[slot] = pick.id;
+      });
+    } else ids = M.bestEleven(formation, squad);
+    return ids.map(id => byId.get(id)).filter(Boolean);
   }
-  function rating(club) {
+  function benchOf(club, lineup) {
+    const squad = club.players.filter(available).map(squadPlayer);
+    return M.bestBench(squad, lineup.map(player => player.id));
+  }
+  function strength(club) {
     const lineup = lineUp(club);
-    const sum = group => {
-      const players = lineup.filter(player => group.includes(player.position));
-      return players.length ? players.reduce((total, player) => total + player.skill * (0.72 + player.fitness / 355), 0) / players.length : 34;
-    };
-    const attack = sum(['MEI', 'ATA']);
-    const defense = sum(['DEF', 'GOL']);
-    const [up, down] = styles[club.tactic.mentality] || styles.Equilibrada;
-    return { attack: attack + up, defense: defense + down,
-      boost: club.tactic.intensity === 'Alta' ? 3 : club.tactic.intensity === 'Baixa' ? -2 : 0, lineup };
+    return lineup.reduce((total, player) => total + player.skill * (0.8 + player.fitness / 500), 0) / Math.max(1, lineup.length);
   }
-  function poisson(rng, expected) {
-    let n = -1, product = 1;
-    const limit = Math.exp(-expected);
-    do { product *= rng(); n++; } while (product > limit && n < 10);
-    return n;
+  function instructionsFor(tactic) {
+    if (tactic.intensity === 'Normal') return undefined;
+    const base = M.presetInstructions(tactic.mentality, tactic.style);
+    const step = tactic.intensity === 'Alta' ? 1 : -1;
+    return { ...base, pressao: clamp(base.pressao + step, 1, 5), agressividade: clamp(base.agressividade + step, 1, 5) };
+  }
+  function teamSetup(club) {
+    const lineup = lineUp(club);
+    const squad = club.players.filter(available).map(squadPlayer);
+    const instructions = instructionsFor(club.tactic);
+    return {
+      id: club.id, name: club.name, short: (club.short || club.name).slice(0, 3).toUpperCase(),
+      colors: { primary: club.color || '#1c7f6c', secondary: '#f4f4f4' },
+      players: squad.map(player => ({ id: player.id, name: player.name, shortName: player.shortName, number: player.number, position: player.position, attributes: player.attributes, condition: player.condition, age: player.age })),
+      tactic: { formation: club.tactic.formation, lineup: lineup.map(player => player.id), bench: benchOf(club, lineup), mentality: club.tactic.mentality, style: club.tactic.style, ...(instructions ? { instructions } : {}) },
+      ...(club.tactic.coach ? { coach: M.COACH_PROFILES[club.tactic.coach] } : {})
+    };
   }
   function cash(club, week, label, amount) {
     club.budget += amount;
     club.finances.unshift({ week, label, amount });
     club.finances = club.finances.slice(0, 24);
   }
-  function simulateMatch(state, fixture, refs) {
-    const home = state.clubs[fixture.home], away = state.clubs[fixture.away];
-    const h = refs.get(home.id) || rating(home), a = refs.get(away.id) || rating(away);
-    const rng = random(state.seed + '|' + state.year + '|' + fixture.id);
-    const expected = (side, other, local) => clamp((local ? 1.48 : 1.10) * Math.exp((side.attack + side.boost - other.defense) / 32), 0.35, 3.8);
-    const hg = poisson(rng, expected(h, a, true)), ag = poisson(rng, expected(a, h, false));
-    const events = [];
-    for (const [club, data, goals] of [[home, h, hg], [away, a, ag]]) {
-      const pool = data.lineup.filter(player => player.position === 'ATA' || player.position === 'MEI');
-      for (let i = 0; i < goals; i++) {
-        const scorer = (pool.length ? pool : data.lineup)[Math.floor(rng() * (pool.length || data.lineup.length))];
-        if (scorer) scorer.goals++;
-        events.push({ minute: 1 + Math.floor(rng() * 90), team: club.id, name: scorer?.name || 'Gol contra' });
-      }
-      for (const player of data.lineup) {
-        player.fitness = Math.max(48, player.fitness - (club.tactic.intensity === 'Alta' ? 12 : club.tactic.intensity === 'Baixa' ? 5 : 8));
+  function matchSeed(state, fixture) { return hash(state.seed + '|' + state.year + '|' + fixture.id); }
+  // Minuto oficial a partir do tick (1 tick = 1 s), como Match.minuteLabel do motor original.
+  function clockOf(tick, halfEnd) {
+    if (!halfEnd || tick < halfEnd) { const m = Math.floor(tick / 60) + 1; return { minute: Math.min(45, m), label: m > 45 ? '45+' + (m - 45) : String(m) }; }
+    const m = Math.floor((tick - halfEnd) / 60) + 46;
+    return { minute: Math.min(90, m), label: m > 90 ? '90+' + (m - 90) : String(m) };
+  }
+  // Partida com treinador humano: motor completo do BRASFC, segundo a segundo.
+  function fullMatch(state, fixture, home, away) {
+    const seed = matchSeed(state, fixture);
+    const result = M.simulateMatch({ home: teamSetup(home), away: teamSetup(away), seed, ai: { home: true, away: true }, ...(fixture.neutral ? { rules: { homeAdvantage: false } } : {}) });
+    const halfEnd = result.events.find(event => event.type === 'second_half')?.tick || 0;
+    const clubOf = side => side === 'home' ? home : away;
+    const find = (club, id) => club.players.find(player => player.id === id);
+    const events = [], moments = [];
+    for (const event of result.events) {
+      if (!['goal', 'yellow', 'red', 'injury', 'sub', 'penalty_miss', 'goal_disallowed'].includes(event.type)) continue;
+      const club = clubOf(event.side), player = find(club, event.player), when = clockOf(event.tick, halfEnd);
+      if (event.type === 'goal') {
+        const assist = event.other && find(club, event.other);
+        events.push({ minute: when.minute, label: when.label, team: club.id, pid: player?.id || null, name: player?.name || 'Gol contra', assist: assist?.name || null });
+      } else {
+        const other = event.other && find(club, event.other);
+        moments.push({ minute: when.minute, label: when.label, team: club.id, type: event.type, name: player?.name || '', other: other?.name || null });
       }
     }
+    const players = {};
+    for (const [id, stats] of Object.entries(result.players)) {
+      if (stats.minutes > 0) players[id] = { min: stats.minutes, rating: Math.round(stats.rating * 10) / 10, g: stats.goals, a: stats.assists, cond: Math.round(stats.condition) };
+    }
+    const stats = {};
+    for (const side of ['home', 'away']) {
+      const t = result.stats[side];
+      stats[side] = { shots: t.shots, onTarget: t.shotsOnTarget, xg: Math.round(t.xg * 100) / 100, passes: t.passes, passPct: t.passes ? Math.round(t.passesCompleted / t.passes * 100) : 0,
+        possession: 0, corners: t.corners, fouls: t.fouls, offsides: t.offsides, yellows: t.yellows, reds: t.reds };
+    }
+    const possession = M.possessionPct(result.stats);
+    stats.home.possession = possession.home; stats.away.possession = possession.away;
+    return { hg: result.homeGoals, ag: result.awayGoals, events, moments, players, stats, engine: 'completo', seed, injured: result.events.filter(event => event.type === 'injury').map(event => event.player),
+      sentOff: result.events.filter(event => event.type === 'red').map(event => event.player), booked: result.events.filter(event => event.type === 'yellow').map(event => event.player) };
+  }
+  // Demais partidas: modelo rápido do BRASFC (quick.ts), calibrado pelo motor completo.
+  function quickMatchOf(state, fixture, home, away, refs) {
+    const seed = matchSeed(state, fixture);
+    const r = M.quickMatch(refs.get(home.id), refs.get(away.id), seed, Boolean(fixture.neutral));
+    const rng = random(seed + '|autores');
+    const events = [];
+    for (const [club, goals] of [[home, r.homeGoals], [away, r.awayGoals]]) {
+      const lineup = lineUp(club);
+      // Autor do gol ponderado pela finalização (atributos do motor) e pela posição.
+      const weight = player => { const all = engineProfile(player).attributes; return Math.max(1, all.finalizacao + all.compostura - 70) * ({ ATA: 4, PD: 2.6, PE: 2.6, MEI: 2.2, MC: 1.2, VOL: .7, LD: .5, LE: .5, ZAG: .5, GOL: 0 }[engineProfile(player).pos] || 1); };
+      const total = lineup.reduce((sum, player) => sum + weight(player), 0);
+      for (let i = 0; i < goals; i++) {
+        let roll = rng() * total, scorer = null;
+        for (const player of lineup) { roll -= weight(player); if (roll <= 0) { scorer = player; break; } }
+        events.push({ minute: 1 + Math.floor(rng() * 90), team: club.id, pid: scorer?.id || null, name: scorer?.name || 'Gol contra' });
+      }
+    }
+    return { hg: r.homeGoals, ag: r.awayGoals, events, engine: 'rapido', seed };
+  }
+  function simulateMatch(state, fixture, refs, humans) {
+    const home = state.clubs[fixture.home], away = state.clubs[fixture.away];
+    const full = humans.has(home.id) || humans.has(away.id);
+    const played = full ? fullMatch(state, fixture, home, away) : quickMatchOf(state, fixture, home, away, refs);
+    played.events.sort((a, b) => a.minute - b.minute);
+    applyAftermath(state, played, home, away, full);
     const knockout = Boolean(fixture.cup);
-    const penaltyWinner = knockout && hg === ag ? (rng() < 0.5 ? home.id : away.id) : null;
-    return { ...fixture, hg, ag, events: events.sort((left, right) => left.minute - right.minute),
-      winner: penaltyWinner || (hg > ag ? home.id : hg < ag ? away.id : null), penaltyWinner };
+    let penaltyWinner = null, penalties = null;
+    if (knockout && played.hg === played.ag) {
+      const shootout = M.penaltyShootout(refs.get(home.id), refs.get(away.id), played.seed);
+      penaltyWinner = shootout.winner === 'home' ? home.id : away.id;
+      penalties = [shootout.home, shootout.away];
+    }
+    const { injured, sentOff, booked, ...stored } = played;
+    return { ...fixture, ...stored, winner: penaltyWinner || (played.hg > played.ag ? home.id : played.hg < played.ag ? away.id : null), penaltyWinner, penalties };
+  }
+  // Consequências da partida no elenco: gols, assistências, notas, energia, cartões, suspensões e lesões.
+  function applyAftermath(state, played, home, away, full) {
+    for (const club of [home, away]) {
+      const lineup = lineUp(club);
+      const ids = new Set(club.players.map(player => player.id));
+      for (const player of club.players) if (player.ban > 0 && !lineup.includes(player)) player.ban--;
+      for (const event of played.events) {
+        if (event.team !== club.id) continue;
+        const scorer = event.pid && club.players.find(player => player.id === event.pid);
+        if (scorer) scorer.goals++;
+      }
+      if (!full) {
+        for (const player of lineup) { player.fitness = Math.max(48, player.fitness - (club.tactic.intensity === 'Alta' ? 12 : club.tactic.intensity === 'Baixa' ? 5 : 8)); player.apps++; }
+        continue;
+      }
+      const rng = random(played.seed + '|departamento-medico|' + club.id);
+      for (const player of club.players) {
+        const line = played.players[player.id];
+        if (!line) continue;
+        player.apps++;
+        player.assists += line.a;
+        player.ratingSum += line.rating;
+        player.fitness = clamp(line.cond, 30, 100);
+      }
+      for (const id of played.booked) if (ids.has(id)) {
+        const player = club.players.find(entry => entry.id === id);
+        // Regulamento padrão do BRASFC: 3 amarelos = 1 jogo; vermelho = 1 jogo.
+        if (++player.yellows >= 3) { player.yellows = 0; player.ban = Math.max(player.ban, 1); }
+      }
+      for (const id of played.sentOff) if (ids.has(id)) { const player = club.players.find(entry => entry.id === id); player.ban = Math.max(1, player.ban); }
+      for (const id of played.injured) if (ids.has(id)) {
+        const player = club.players.find(entry => entry.id === id);
+        // Mesma faixa do BRASFC (7–18 dias, até 30 se esgotado), em rodadas semanais.
+        const days = 7 + Math.floor(rng() * ((player.fitness < 60 ? 30 : 18) - 7 + 1));
+        player.injury = Math.max(player.injury, Math.ceil(days / 7));
+      }
+    }
   }
   function updateTable(state, result) {
     const table = state.leagues[result.comp].table;
@@ -288,13 +473,14 @@ globalThis.V2 = (() => {
     }
   }
   function simulateWeek(state) {
-    for (const club of Object.values(state.clubs)) {
-      for (const player of club.players) player.fitness = Math.min(100, player.fitness + 7);
-    }
-    const refs = new Map(Object.values(state.clubs).map(club => [club.id, rating(club)]));
+    prepareState(state);
+    // Quem já estava lesionado antes desta rodada fica uma semana mais perto de voltar.
+    const healing = new Set(Object.values(state.clubs).flatMap(club => club.players.filter(player => player.injury > 0).map(player => player.id)));
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const refs = new Map(Object.values(state.clubs).map(club => [club.id, strength(club)]));
     const fixtures = state.fixtures.filter(fixture => fixture.week === state.week);
     const results = fixtures.map(fixture => {
-      const result = simulateMatch(state, fixture, refs);
+      const result = simulateMatch(state, fixture, refs, humans);
       updateTable(state, result);
       return result;
     });
@@ -306,7 +492,7 @@ globalThis.V2 = (() => {
       for (let i = byes; i < cup.teams.length; i += 2) {
         const [home, away] = [cup.teams[i], cup.teams[i + 1]];
         const result = simulateMatch(state, { id: cup.id + '-cup-' + cup.stage + '-' + home,
-          home, away, week: state.week, comp: cup.id, cup: true }, refs);
+          home, away, week: state.week, comp: cup.id, cup: true }, refs, humans);
         results.push(result);
         next.push(result.winner);
       }
@@ -324,6 +510,15 @@ globalThis.V2 = (() => {
     for (const club of Object.values(state.clubs)) {
       const wages = club.players.reduce((sum, player) => sum + player.salary, 0);
       cash(club, state.week, 'Folha e patrocínio', Math.round(club.strength * 1550) - wages);
+    }
+    for (const club of Object.values(state.clubs)) {
+      for (const player of club.players) {
+        if (healing.has(player.id) && player.injury > 0) player.injury--;
+        // Recuperação semanal do BRASFC (drills.ts · recoverFitness): ~30 pontos numa semana sem
+        // carga de treino, um pouco mais para quem tem resistência alta; mínimo 30.
+        const recovery = 30 * (0.85 + engineProfile(player).attributes.resistencia / 330);
+        player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
+      }
     }
     state.results.push(...results);
     const human = new Set(state.coaches.map(coach => coach.clubId));
@@ -371,7 +566,7 @@ globalThis.V2 = (() => {
         player.age++;
         player.skill = clamp(player.skill + (player.age < 25 ? 1 : player.age > 32 ? -1 : 0), 32, 96);
         player.fitness = 100;
-        player.goals = 0;
+        Object.assign(player, { goals: 0, assists: 0, apps: 0, ratingSum: 0, yellows: 0, ban: 0 });
       }
       cash(club, state.lastWeek, 'Cota da nova temporada', club.division === 1 ? 1200000 : 700000);
     }
@@ -418,6 +613,6 @@ globalThis.V2 = (() => {
     return { player, price, origin, destination };
   }
 
-  return { YEAR, positions, formations, styles: Object.keys(styles), attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, lineUp, submitTurn, nextSeason, train, playerPrice, transfer };
+  return { motor: M, engineVersion: M.ENGINE_VERSION, YEAR, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+    roundRobin, sortTable, createCareer, prepareState, lineUp, benchOf, available, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

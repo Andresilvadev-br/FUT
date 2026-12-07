@@ -5,7 +5,8 @@
   "scripts": {
     "motor": "node tools/bundle-motor.mjs",
     "build": "node tools/build.mjs",
-    "test": "node --test tests/"
+    "pretest": "python3 tools/test-fixtures.py",
+    "test": "node --test tests/*.test.*"
   },
   "devDependencies": {
     "esbuild": "0.25.12"
