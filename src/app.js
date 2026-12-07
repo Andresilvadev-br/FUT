@@ -9,6 +9,12 @@
   const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
   const key = 'brasfc-v2:';
   const posLetter = { GOL: 'G', DEF: 'D', MEI: 'M', ATA: 'A' };
+  // Posição detalhada do motor do BRASFC (ZAG, LD, VOL, PE…); a cor continua pelo setor.
+  const posCode = player => player.pos || posCode(player);
+  const posOrder = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
+  const statusOf = player => player.injury > 0 ? { cls: 'out', text: 'Lesionado · ' + player.injury + (player.injury > 1 ? ' rodadas' : ' rodada') } :
+    player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } : null;
+  const avgRating = player => player.apps && player.ratingSum ? (player.ratingSum / player.apps).toFixed(1) : '—';
   const posName = { GOL: 'Goleiro', DEF: 'Defensor', MEI: 'Meio-campo', ATA: 'Atacante' };
   const intensityLabel = { Baixa: 'Leve', Normal: 'Normal', Alta: 'Forte' };
   const sideLabel = { D: 'Direito', E: 'Esquerdo', A: 'Ambos' };
@@ -344,8 +350,8 @@
     const owner = career.clubs[selected.club], a = attrs(pick);
     const own = owner.id === club.id, human = isHuman(owner.id);
     const shown = pick.position === 'GOL' ? ['gol', 'vel', 'tec', 'pas'] : V2.attributeKeys.filter(k => k !== 'gol');
-    return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '">' + posLetter[pick.position] + '</span><b>' + esc(pick.name) + '</b></div>' +
-      '<small>' + posName[pick.position] + ' · ' + sideLabel[a.side] + ' · ' + pick.age + ' anos' + (own ? '' : ' · ' + esc(owner.name)) + '</small>' +
+    return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '">' + posCode(pick) + '</span><b>' + esc(pick.name) + '</b></div>' +
+      '<small>' + esc(V2.detailed[a.pos] || posName[pick.position]) + ' · ' + sideLabel[a.side] + ' · ' + pick.age + ' anos' + (own ? '' : ' · ' + esc(owner.name)) + '</small>' +
       '<div class="pc-grid"><span>Força</span><b>' + pick.skill + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário</span><b>' + short(pick.salary) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(a[k], 99) + '<b>' + a[k] + '</b></div>').join('') + '</div>' +
       '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' +
@@ -385,7 +391,7 @@
     ['skill', 'F'], ['fitness', 'Energia'], ['salary', 'Salário'], ['value', 'Valor'], ['traits', 'Car.'], ['age', 'Idade'], ['goals', 'G']
   ];
   function sortValue(player, keyName) {
-    if (keyName === 'pos') return V2.positions.indexOf(player.position) * 1000 - player.skill;
+    if (keyName === 'pos') return posOrder.indexOf(posCode(player)) * 1000 - player.skill;
     if (keyName === 'name') return player.name;
     if (keyName === 'value') return V2.playerPrice(player);
     if (keyName === 'side' || keyName === 'traits') return String(attrs(player)[keyName]);
@@ -408,13 +414,14 @@
       const a = attrs(player);
       const pick = selected?.club === club.id && selected?.id === player.id;
       return '<tr class="pos-' + player.position + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(club.id + '|' + player.id) + '" tabindex="0">' +
-        '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posLetter[player.position] + '</span></td>' +
+        '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num">' + a.side + '</td>' + V2.attributeKeys.map(k => '<td class="num attr' + (a[k] >= 70 ? ' hi' : a[k] < 25 ? ' lo' : '') + '">' + a[k] + '</td>').join('') +
         '<td class="num"><b>' + player.skill + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
         '<td class="num">' + short(player.salary) + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell">' + esc(a.traits.map(t => t.slice(0, 3)).join('/')) + '</td>' +
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
-        (options.own ? '<td>' + (lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') + '</td>' : '') + '</tr>';
+        (options.own ? '<td>' + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +
+          (player.yellows ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + player.yellows + '</span>' : '') + '</td>' : '') + '</tr>';
     }).join('');
     return '<div class="table-wrap squad-wrap"><table class="squad-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
@@ -427,40 +434,34 @@
       Math.round(lineup.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, lineup.length)) + '</b></span><span>Energia média <b>' + avg + '%</b></span><span>Valor do elenco <b>' +
       short(squadValue(club)) + '</b></span></div></div>' + playerTable(club, { own: true });
   }
-  function pitchRows(formation, lineup) {
-    const counts = V2.formations[formation] || V2.formations['4-4-2'];
-    const groups = V2.positions.map(position => lineup.filter(player => player.position === position));
-    const rows = [];
-    groups.forEach((players, index) => {
-      if (index === 2 && formation === '4-2-3-1' && players.length === 5) rows.push(players.slice(0, 2), players.slice(2));
-      else rows.push(players.slice(0, counts[index] || players.length));
-    });
-    return rows;
-  }
   function lineupView(club) {
     const lineup = V2.lineUp(club);
     const ids = new Set(lineup.map(player => player.id));
-    const rows = pitchRows(club.tactic.formation, lineup);
+    const shape = V2.slots(club.tactic.formation);
     const pickPlayer = swapPick && club.players.find(player => player.id === swapPick);
-    const spots = rows.map((players, r) => players.map((player, i) => {
-      const top = 88 - r * (76 / Math.max(1, rows.length - 1));
-      const left = (i + 1) * 100 / (players.length + 1);
-      return '<button type="button" class="spot' + (swapPick === player.id ? ' active' : '') + '" style="top:' + top + '%;left:' + left + '%" data-action="swap" data-value="' + esc(player.id) + '">' +
-        shirt(club, String(player.skill)) + '<span class="spot-name">' + esc(player.name) + '</span><small>' + posLetter[player.position] + ' · E:' + player.fitness + '</small></button>';
-    }).join('')).join('');
-    const bench = club.players.filter(player => !ids.has(player.id)).sort((a, b) => V2.positions.indexOf(a.position) - V2.positions.indexOf(b.position) || b.skill - a.skill);
+    const spots = lineup.map((player, i) => {
+      const slot = shape[i];
+      const off = posCode(player) !== slot.position;
+      return '<button type="button" class="spot' + (swapPick === player.id ? ' active' : '') + (off ? ' off-pos' : '') + '" style="top:' + (4 + slot.y * .88) + '%;left:' + slot.x + '%" data-action="swap" data-value="' + esc(player.id) + '"' +
+        (off ? ' title="Fora da posição de origem (' + esc(posCode(player)) + ')"' : '') + '>' +
+        shirt(club, String(player.skill)) + '<span class="spot-name">' + esc(player.name) + '</span><small>' + slot.position + (off ? ' ⚠' : '') + ' · E:' + player.fitness + '</small></button>';
+    }).join('');
+    const bench = club.players.filter(player => !ids.has(player.id)).sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
     const next = upcoming(club, 1)[0];
     const rival = next && career.clubs[next.home === club.id ? next.away : next.home];
-    return '<div class="board-head"><h1>Escalação</h1><p class="muted">' + (pickPlayer ? 'Agora escolha um reserva da mesma posição para entrar no lugar de <b>' + esc(pickPlayer.name) + '</b>.' :
-      'Clique em um titular no campo e depois em um reserva da mesma posição para trocar.') + '</p></div>' +
+    return '<div class="board-head"><h1>Escalação</h1><p class="muted">' + (pickPlayer ? 'Agora escolha um reserva para entrar no lugar de <b>' + esc(pickPlayer.name) + '</b>. Fora da posição de origem (⚠) ele rende menos.' :
+      'Clique em um titular no campo e depois em um reserva para trocar. Lesionados e suspensos não podem ser escalados.') + '</p></div>' +
       '<div class="lineup-grid"><div class="pitch-wrap"><div class="pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></div>' +
-      '<div class="lineup-side"><section class="bench"><h3>Reservas</h3><div class="bench-grid">' + bench.map(player =>
-        '<button type="button" class="bench-player' + (pickPlayer && pickPlayer.position === player.position ? ' eligible' : '') + '" data-action="swap" data-value="' + esc(player.id) + '"' +
-        (pickPlayer && pickPlayer.position !== player.position ? ' disabled' : '') + '>' + shirt(club, String(player.skill)) + '<span>' + esc(player.name) + '</span><small>' +
-        posLetter[player.position] + ' · E:' + player.fitness + '</small></button>').join('') + '</div></section>' +
+      '<div class="lineup-side"><section class="bench"><h3>Reservas</h3><div class="bench-grid">' + bench.map(player => {
+        const status = statusOf(player);
+        return '<button type="button" class="bench-player' + (pickPlayer && !status ? ' eligible' : '') + (status ? ' unavailable' : '') + '" data-action="swap" data-value="' + esc(player.id) + '"' +
+          (status ? ' disabled title="' + esc(status.text) + '"' : '') + '>' + shirt(club, String(player.skill)) + '<span>' + esc(player.name) + '</span><small>' +
+          posCode(player) + ' · ' + (status ? status.text : 'E:' + player.fitness) + '</small></button>';
+      }).join('') + '</div></section>' +
       '<section class="tactic-box"><div class="tactic-fields">' +
       '<label class="field">Formação<select data-input="tactic" data-name="formation">' + Object.keys(V2.formations).map(value => option(value, value, club.tactic.formation)).join('') + '</select></label>' +
-      '<label class="field">Estilo de jogo<select data-input="tactic" data-name="mentality">' + V2.styles.map(value => option(value, value, club.tactic.mentality)).join('') + '</select></label>' +
+      '<label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join('') + '</select></label>' +
+      '<label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.playStyles).map(([value, label]) => option(value, label, club.tactic.style)).join('') + '</select></label>' +
       '<label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join('') + '</select></label></div>' +
       '<div class="opponent">' + (rival ? crest(rival, 'large') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + '</small><b>' + esc(rival.name) + '</b><small>' + esc(compName(next)) + '</small></div>' :
         '<small class="muted">Sem adversário definido.</small>') + '</div>' +
@@ -575,17 +576,21 @@
       if (!player) { modal = null; return ''; }
       const a = attrs(player), owner = career.clubs[modal.club];
       title = player.name;
-      body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(player.skill)) + '<div><b>' + posName[player.position] + '</b><small>' + esc(owner.name) + '</small><small>' + player.age +
+      const groups = [['Técnicos', V2.motor.TECHNICAL], ['Físicos', V2.motor.PHYSICAL], ['Mentais', V2.motor.MENTAL], ['Goleiro', V2.motor.GOALKEEPING]];
+      const full = '<div class="sheet-full">' + groups.map(([label, keys]) => '<section><h4>' + label + '</h4>' + keys.map(key =>
+        '<div><span>' + esc(V2.motor.ATTRIBUTE_LABELS[key]) + '</span><b class="' + (a.all[key] >= 70 ? 'hi' : a.all[key] < 30 ? 'lo' : '') + '">' + Math.round(a.all[key]) + '</b></div>').join('') + '</section>').join('') + '</div>';
+      body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(player.skill)) + '<div><b>' + esc(V2.detailed[a.pos] || posName[player.position]) + '</b><small>' + esc(owner.name) + '</small><small>' + player.age +
         ' anos · Lado ' + sideLabel[a.side].toLowerCase() + '</small><small>' + esc(a.traits.join(' / ')) + '</small></div></div><div class="sheet-attrs">' +
         V2.attributeKeys.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(a[k], 99) + '<b>' + a[k] + '</b></div>').join('') +
         '</div><ul class="facts"><li><span>Força</span><b>' + player.skill + '</b></li><li><span>Potencial</span><b>' + '★'.repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + '</b></li><li><span>Energia</span><b>' + player.fitness +
-        '%</b></li><li><span>Gols na temporada</span><b>' + player.goals + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul></div>';
+        '%</b></li><li><span>Jogos · nota média</span><b>' + (player.apps || 0) + ' · ' + avgRating(player) + '</b></li><li><span>Gols · assistências</span><b>' + player.goals + ' · ' + (player.assists || 0) +
+        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (player.yellows ? player.yellows + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '</div>';
     } else if (modal.type === 'buy') {
       const player = findPlayer(modal.from, modal.id);
       if (!player) { modal = null; return ''; }
       const owner = career.clubs[modal.from];
       title = 'Fazer oferta';
-      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posLetter[player.position] + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) +
+      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) +
         ' · Força ' + player.skill + ' · ' + player.age + ' anos</small></div><ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) +
         '</b></li></ul><label class="field">Sua oferta (R$)<input type="number" min="0" step="10000" data-input="bid" value="' + (modal.bid || V2.playerPrice(player)) + '"></label>' +
         (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') + '<div class="actions spaced">' + btn('Enviar oferta', 'bid', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
@@ -596,7 +601,7 @@
       const a = attrs(player);
       title = 'Oferta de compra';
       body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[offer.buyer], 'tiny') + '<b>' + esc(career.clubs[offer.buyer].name) + '</b> oferece <b class="positive">' + money(offer.price) + '</b></p>' +
-        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posLetter[player.position] + '</span><b>' + esc(player.name) + '</b><small>' +
+        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' +
         V2.attributeKeys.filter(k => k !== 'gol' || player.position === 'GOL').map(k => k[0].toUpperCase() + k.slice(1) + ': ' + a[k]).join(' · ') + '</small></div>' +
         '<ul class="facts"><li><span>Idade</span><b>' + player.age + '</b></li><li><span>Gols</span><b>' + player.goals + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) +
         '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li></ul>' + (offer.countered ? '<p class="notice">Esta já é a proposta final do clube.</p>' : '') +
@@ -620,12 +625,25 @@
         '</span><b class="live-score">' + hg + ' – ' + ag + '</b><span class="club-label away">' + esc(career.clubs[match.away].name) + crest(career.clubs[match.away], 'tiny') + '</span>' +
         (finished && match.penaltyWinner ? '<small class="pens">Pênaltis: ' + esc(career.clubs[match.penaltyWinner].name) + '</small>' : '') + '</div>';
     });
-    const feed = live.matches.filter(match => live.own.includes(match.home) || live.own.includes(match.away)).flatMap(match => shown(match).map(event => ({ event, match })))
-      .sort((a, b) => b.event.minute - a.event.minute);
+    const ownMatches = live.matches.filter(match => live.own.includes(match.home) || live.own.includes(match.away));
+    const momentIcon = { yellow: '🟨', red: '🟥', injury: '✚', sub: '⇄', penalty_miss: '✗', goal_disallowed: '🚩' };
+    const momentText = moment => moment.type === 'sub' ? moment.name + ' entra' + (moment.other ? ' no lugar de ' + moment.other : '') :
+      moment.type === 'injury' ? moment.name + ' se lesiona' : moment.type === 'penalty_miss' ? moment.name + ' perde o pênalti' :
+      moment.type === 'goal_disallowed' ? 'Gol anulado de ' + moment.name : moment.name;
+    const feed = ownMatches.flatMap(match => [
+      ...shown(match).map(event => ({ minute: event.minute, html: '<b>' + (event.label || event.minute) + '′</b> ⚽ ' + esc(event.name) + (event.assist ? ' <small>(assist. ' + esc(event.assist) + ')</small>' : '') + ' <small>' + esc(career.clubs[event.team].name) + '</small>' })),
+      ...(match.moments || []).filter(moment => moment.minute <= minute).map(moment => ({ minute: moment.minute, html: '<b>' + moment.label + '′</b> ' + momentIcon[moment.type] + ' ' + esc(momentText(moment)) + ' <small>' + esc(career.clubs[moment.team].name) + '</small>' }))
+    ]).sort((a, b) => b.minute - a.minute);
+    const statRows = [['Posse de bola', 'possession', '%'], ['Finalizações', 'shots', ''], ['No alvo', 'onTarget', ''], ['xG', 'xg', ''], ['Passes certos', 'passPct', '%'], ['Escanteios', 'corners', ''], ['Faltas', 'fouls', ''], ['Cartões', 'cards', '']];
+    const statsBox = finished ? ownMatches.filter(match => match.stats).map(match => '<div class="live-stats"><h3>' + esc(career.clubs[match.home].name) + ' × ' + esc(career.clubs[match.away].name) + '</h3>' +
+      statRows.map(([label, key, unit]) => {
+        const value = side => key === 'cards' ? match.stats[side].yellows + '/' + match.stats[side].reds : match.stats[side][key] + unit;
+        return '<div><b>' + value('home') + '</b><span>' + label + '</span><b>' + value('away') + '</b></div>';
+      }).join('') + '</div>').join('') : '';
     return '<div class="live-back"><section class="live" aria-live="polite"><header><div><small>' + esc(live.title) + '</small><h2>Rodada ' + live.week + '</h2></div><span class="clock">' +
       (finished ? 'Fim de jogo' : minute + '′') + '</span></header><div class="live-progress"><i style="width:' + Math.round(minute / 90 * 100) + '%"></i></div>' +
-      '<div class="live-body"><div class="live-list">' + lines.join('') + '</div><aside class="live-feed"><h3>Lances do seu jogo</h3>' +
-      (feed.length ? feed.map(({ event }) => '<p><b>' + event.minute + '′</b> ⚽ ' + esc(event.name) + ' <small>' + esc(career.clubs[event.team].name) + '</small></p>').join('') : '<p class="muted">Sem gols até agora.</p>') +
+      '<div class="live-body"><div class="live-list">' + lines.join('') + '</div><aside class="live-feed"><h3>Lances do seu jogo</h3>' + statsBox +
+      (feed.length ? feed.map(item => '<p>' + item.html + '</p>').join('') : '<p class="muted">Nada de importante até agora.</p>') +
       '</aside></div><footer class="actions spaced">' + (finished ? btn('Continuar', 'live-close', '', 'primary') :
         [1, 2, 4].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') + btn('Pular', 'live-skip', '', 'small')) + '</footer></section></div>';
   }
@@ -647,7 +665,22 @@
   }
   function paintLive() {
     const node = document.querySelector('#live');
-    if (node) node.innerHTML = liveMarkup();
+    if (!node) return;
+    // Só o placar, o relógio e os lances mudam a cada quadro. Os botões são redesenhados apenas quando
+    // mudam (velocidade, fim de jogo): recriá-los a cada 60 ms engolia cliques em "Pular" e "2x".
+    const controls = live ? (live.minute >= 90) + '|' + live.speed : '';
+    const current = node.querySelector('.live');
+    if (!current || node.dataset.controls !== controls) {
+      node.innerHTML = liveMarkup();
+      node.dataset.controls = controls;
+      return;
+    }
+    const next = document.createElement('div');
+    next.innerHTML = liveMarkup();
+    for (const part of ['header', '.live-progress', '.live-body']) {
+      const fresh = next.querySelector('.live > ' + part), old = current.querySelector(':scope > ' + part);
+      if (fresh && old && fresh.innerHTML !== old.innerHTML) old.innerHTML = fresh.innerHTML;
+    }
   }
 
   /* ---------- propostas ---------- */
@@ -733,7 +766,7 @@
   async function loadCareer(target) {
     const value = target === saveId && career ? career : await storage('get', 'save:' + target);
     if (!validSave(value)) throw Error('A carreira salva está ausente ou usa um formato incompatível.');
-    career = value;
+    career = V2.prepareState(value);
     saveId = target;
     enterCareer();
   }
@@ -752,7 +785,7 @@
     let value;
     try { value = JSON.parse(await file.text()); } catch { throw Error('O arquivo selecionado não é um backup JSON válido.'); }
     if (!validSave(value)) throw Error('O arquivo não é uma carreira do BRASFC V2.');
-    career = value;
+    career = V2.prepareState(value);
     saveId = id();
     await remember();
     navigate('saves');
@@ -847,7 +880,8 @@
         if (starter) { swapPick = swapPick === value ? '' : value; render(); break; }
         if (!swapPick) throw Error('Primeiro clique no titular que vai sair.');
         const out = club.players.find(player => player.id === swapPick), incoming = club.players.find(player => player.id === value);
-        if (!out || !incoming || out.position !== incoming.position) throw Error('Troque por um jogador da mesma posição.');
+        if (!out || !incoming) throw Error('Jogador não encontrado.');
+        if (!V2.available(incoming)) throw Error(incoming.name + ' está ' + (incoming.injury ? 'lesionado' : 'suspenso') + '.');
         club.tactic.starters = lineup.map(player => player.id === out.id ? incoming.id : player.id);
         swapPick = '';
         await remember(); render(); announce(incoming.name + ' entra no lugar de ' + out.name + '.');

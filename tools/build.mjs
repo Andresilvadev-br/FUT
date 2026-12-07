@@ -7,6 +7,7 @@ const output = resolve(process.argv[2] || root + 'dist/BRASFC-V2.html');
 let html = await readFile(root + 'src/index.html', 'utf8');
 for (const [placeholder, name] of Object.entries({
   APP_STYLES: 'styles.css',
+  APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
   APP_PACKS: 'packs.js',
   APP_INTERFACE: 'app.js'

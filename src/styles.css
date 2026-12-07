@@ -224,7 +224,7 @@ tr.is-active, tr.is-active:hover { background: var(--accent-soft); }
 .squad-table tbody tr.picked, .squad-table tbody tr.picked:hover { background: color-mix(in srgb, var(--mid) 28%, transparent); }
 .squad-table tbody tr td:first-child { box-shadow: inset 3px 0 0 var(--pc, transparent); }
 tr.pos-GOL { --pc: var(--gk); } tr.pos-DEF { --pc: var(--df); } tr.pos-MEI { --pc: var(--mf); } tr.pos-ATA { --pc: var(--at); }
-.pos-tag { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 5px; font-size: .7rem; font-weight: 850; color: #fff; flex: none; }
+.pos-tag { display: inline-grid; place-items: center; min-width: 30px; height: 20px; padding: 0 3px; border-radius: 5px; font-size: .64rem; letter-spacing: .02em; font-weight: 850; color: #fff; flex: none; }
 .pos-tag.pos-GOL { background: var(--gk); } .pos-tag.pos-DEF { background: var(--df); } .pos-tag.pos-MEI { background: var(--mf); color: #241a00; } .pos-tag.pos-ATA { background: var(--at); }
 .name { font-weight: 600; }
 .star { display: inline-block; width: 16px; color: var(--mid); }
@@ -373,3 +373,22 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
   .dialog-head { grid-template-columns: 1fr auto; }
   .dialog-head .logo { display: none; }
 }
+
+/* ---------- motor do BRASFC original: disponibilidade, ficha completa e estatísticas ---------- */
+.chip.out { background: color-mix(in srgb, var(--low) 18%, transparent); color: var(--low); }
+.card-mark { display: inline-grid; place-items: center; width: 14px; height: 18px; border-radius: 2px; background: #f2c14e; color: #3a2a00; font-size: .66rem; font-weight: 800; vertical-align: middle; }
+.status-line { margin: 6px 0 0; color: var(--low); font-size: .78rem; font-weight: 700; }
+.bench-player.unavailable { opacity: .55; border-style: dashed; }
+.bench-player.unavailable small { color: var(--low); }
+.spot.off-pos small { color: var(--mid); }
+.sheet-full { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 16px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.sheet-full h4 { margin: 0 0 4px; font-size: .72rem; letter-spacing: .06em; text-transform: uppercase; color: var(--faint); }
+.sheet-full div { display: flex; justify-content: space-between; gap: 8px; font-size: .8rem; color: var(--dim); padding: 1px 0; }
+.sheet-full b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.sheet-full b.hi { color: var(--good); }
+.sheet-full b.lo { color: var(--low); }
+.live-stats { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.live-stats h3 { margin: 0 0 6px; font-size: .78rem; }
+.live-stats div { display: grid; grid-template-columns: 52px 1fr 52px; align-items: center; font-size: .78rem; padding: 2px 0; }
+.live-stats div span { text-align: center; color: var(--dim); }
+.live-stats div b:last-child { text-align: right; }
