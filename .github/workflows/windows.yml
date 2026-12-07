@@ -22,10 +22,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
-      - name: Testar motor e importação
+      - name: Baixar o BRASFC original (referência do motor)
         run: |
-          python3 tools/test-fixtures.py
-          BRASFC_TEST_PACK="$PWD/dist/test-fixtures" node --test tests/engine.test.cjs
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Testar motor, integração e importação
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm ci
+          npm test
       - name: Compilar e empacotar Windows x64
         run: |
           bash tools/windows-build.sh

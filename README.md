@@ -23,10 +23,47 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 ## Carreiras
 
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.
-- Tática, escalação, treino semanal, compras, vendas, finanças, calendário e classificação.
+- Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
 - Ligas em turno ou turno e returno, copas nacionais e uma copa entre clubes de vários países.
 - Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
 - Rodadas processadas depois que todos os treinadores confirmam seus turnos. Os saves persistem inclusive entre turnos.
+
+## Motor de partidas
+
+O BRASFC V2 usa o motor do **BRASFC original** ([Andresilvadev-br/BRASFC](https://github.com/Andresilvadev-br/BRASFC), versão 0.14.0, motor 0.5.3), sem reescrita. Os módulos estão em `vendor/brasfc-motor` como cópias sem alteração e são empacotados em `src/motor-brasfc.js`. A origem de cada arquivo está em [ORIGEM.md](vendor/brasfc-motor/ORIGEM.md).
+
+- **Jogos com treinador humano** rodam no motor completo, segundo a segundo. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
+- **Os demais jogos** usam o modelo rápido do próprio BRASFC (`quick.ts`). Esse modelo foi calibrado pelo motor completo. Pênaltis em copas usam a disputa do BRASFC.
+- **Atributos.** Os atributos completos vêm do gerador do BRASFC a partir da força, da posição detalhada (ZAG, LD, VOL, PE…) e do id de cada atleta. A tela de elenco mostra um resumo em 7 colunas e a ficha mostra os 27 atributos.
+- **Escalação.** A escalação usa o "melhor 11" do BRASFC, que encaixa os atletas nos slots da formação pelo algoritmo húngaro. Lesionados e suspensos ficam fora. Atleta fora da posição de origem rende menos.
+- **Consequências das partidas.**
+  - Três amarelos ou uma expulsão suspendem por um jogo, como no regulamento padrão do BRASFC.
+  - Lesões duram de 7 a 18 dias, ou até 30 com o atleta esgotado. No V2 isso vira rodadas semanais.
+  - A energia do atleta sai da condição final no motor. A recuperação semanal segue o BRASFC: cerca de 30 pontos, conforme a resistência.
+- **Clubes da IA.** Cada clube da IA recebe um dos sete perfis de treinador do BRASFC, com formação, mentalidade e estilo próprios e ajustes durante o jogo.
+
+Equivalência verificada pelos testes:
+- 12 partidas de referência saem idênticas às do TypeScript original, evento por evento.
+- Os arquivos de `vendor/` são comparados byte a byte com o commit de origem.
+- O pacote é reconstruído e comparado com o versionado.
+
+Medição em três temporadas com quatro treinadores e três países (193 jogos no motor completo, elencos do V2):
+
+| Métrica | Medido | Referência do BRASFC |
+|---|---|---|
+| Gols por jogo | 2,1 | ~2,3 |
+| Finalizações por time | 13,7 | ~12,5 |
+| Passes certos | 76% | ~78% |
+| Faltas por jogo | 22,9 | ~18 (real: 20–28) |
+| Vitórias do mandante | 44% | ~44% |
+
+Escanteios ficaram acima da referência: 13,8 por jogo, contra ~10,7. São 0,30 expulsão e 4,3 amarelos por jogo. A rodada leva cerca de 0,2 s por jogo de treinador humano.
+
+Ainda não ligado ao V2:
+- O motor aceita decisões durante a partida, mas o V2 ainda não tem interface para isso. O treinador automático faz as trocas pelos dois lados.
+- O domínio tático (`tactical.ts`) está incluído no pacote, mas não é usado: todos os times jogam com a execução de referência.
+- A suspensão é contada em todas as competições juntas.
+- Nos jogos do modelo rápido não há cartões nem lesões.
 
 ## Patches e dados
 
@@ -36,13 +73,24 @@ O importador usa clubes, elencos, escudos, camisas e configurações de divisõe
 
 ## Desenvolvimento
 
-A versão do jogo é uma página autônoma, gerada a partir dos arquivos em `src`. A interface, o motor, os escudos do banco fictício e o conteúdo inicial são implementados no projeto. O formato opcional de patches tem origem no Brasfoot Next.
+A versão do jogo é uma página autônoma, gerada a partir dos arquivos em `src`. O motor de partidas vem do BRASFC original (veja acima). A interface, a carreira, os escudos do banco fictício e o conteúdo inicial são implementados neste projeto. O formato opcional de patches tem origem no Brasfoot Next.
+
+```bash
+npm ci
+```
+
+```bash
+npm test
+```
 
 ```bash
 node tools/build.mjs
-python3 tools/test-fixtures.py
-BRASFC_TEST_PACK="$PWD/dist/test-fixtures" node --test tests/engine.test.cjs
+```
+
+```bash
 bash tools/windows-build.sh
 ```
+
+`npm test` gera as amostras de patch e roda os testes do motor, da integração e da importação. Para comparar `vendor/` com o original, aponte `BRASFC_ORIGINAL` para um clone do BRASFC no commit `b5cda91`. O CI faz isso automaticamente. Depois de atualizar os arquivos de `vendor/brasfc-motor`, rode `npm run motor` para regenerar `src/motor-brasfc.js`.
 
 A compilação dos lançadores PE32+ requer GCC x86-64, Python 3, Node.js e GNU binutils com suporte a `i386pep`. O instalador coloca o executável em `%LOCALAPPDATA%\Programs\BRASFC V2`. Para remover, exclua essa pasta e o atalho **BRASFC V2** da pasta de programas do menu Iniciar. Os backups e saves no perfil do navegador ficam disponíveis até serem removidos na tela **Carreiras** ou nas configurações do navegador.
