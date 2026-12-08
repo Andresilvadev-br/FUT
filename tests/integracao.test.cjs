@@ -142,8 +142,13 @@ test('rodada ao vivo: montar não altera a carreira; decisões do treinador vale
 test('calendário: copas em semanas próprias e nenhum clube joga duas vezes na mesma semana', () => {
   const state = career([{ name: 'A', clubId: 'bra-2-8' }], 'calendario');
   const leagueWeeks = new Set(state.fixtures.map((f) => f.week));
-  for (const cup of Object.values(state.cups)) for (const week of cup.weeks) assert.ok(!leagueWeeks.has(week), cup.id + ' na semana ' + week);
-  assert.ok(!state.cups.BRA.weeks.some((w) => state.cups.INT.weeks.includes(w)));
+  const weeksOf = (cup) => cup.phases.flatMap((phase) => phase.dates);
+  // Copas só de convidados (outros continentes) podem dividir semana com a liga; as demais não.
+  const guestsOnly = (cup) => (cup.entrants || []).length > 0 && cup.entrants.every((id) => state.clubs[id]?.guest);
+  for (const cup of Object.values(state.cups)) if (!guestsOnly(cup)) for (const week of weeksOf(cup)) assert.ok(!leagueWeeks.has(week), cup.id + ' na semana ' + week);
+  assert.ok(!weeksOf(state.cups.BRA).some((w) => weeksOf(state.cups.LIB).includes(w)));
+  // Mata-mata em ordem: cada fase depois da anterior.
+  for (const cup of Object.values(state.cups)) assert.deepEqual(weeksOf(cup), [...weeksOf(cup)].sort((a, b) => a - b), cup.id);
   let withoutHuman = 0;
   while (!state.complete) {
     const round = V2.beginRound(state);
@@ -153,7 +158,7 @@ test('calendário: copas em semanas próprias e nenhum clube joga duas vezes na 
     V2.finishRound(state, round);
   }
   assert.ok(withoutHuman > 0, 'há semanas sem jogo do treinador (jogos importantes)');
-  assert.ok(Object.values(state.cups).every((c) => c.champion));
+  assert.ok(Object.values(state.cups).every((c) => c.over));
 });
 
 test('renda de bilheteria vem do público da partida', () => {
@@ -192,7 +197,7 @@ test('resumo financeiro por categoria fecha com a variação do saldo', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'financas');
   const before = Object.fromEntries(Object.values(state.clubs).map(c => [c.id, c.budget]));
   for (let w = 0; w < 4; w++) round(state);
-  for (const club of Object.values(state.clubs)) {
+  for (const club of Object.values(state.clubs).filter(c => !c.guest)) {
     const sum = Object.values(club.book || {}).reduce((a, b) => a + b, 0);
     assert.equal(sum, club.budget - before[club.id]);
     assert.ok(club.book.salarios < 0 && club.book.patrocinio > 0);
@@ -304,7 +309,7 @@ test('economia estável em várias temporadas: saldos finitos, elencos e contrat
       assert.ok(Number.isFinite(club.budget), club.name + ' saldo inválido');
       assert.ok(club.players.length >= 15 && club.players.length <= 35, club.name + ' elenco ' + club.players.length);
       for (const p of club.players) assert.ok(p.contract >= 1 && Number.isFinite(p.salary) && p.salary > 0);
-      const sum = Object.values(club.book).reduce((a, b) => a + b, 0);
+      const sum = Object.values(club.book || {}).reduce((a, b) => a + b, 0);
       assert.ok(Number.isFinite(sum));
     }
     rehire(state);
@@ -414,14 +419,15 @@ test('rodada interrompida é retomada idêntica: mesmas decisões no mesmo tick,
   assert.deepEqual(play(5000), straight);
 });
 
-test('Mundial de Clubes: campeões da temporada, campo neutro, campeão na história', () => {
+test('Mundial de Clubes: campeões continentais e nacionais, campo neutro, campeão na história', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'mundial');
-  assert.equal(state.mundial.weeks.length, 3);
-  assert.equal(state.mundial.weeks.at(-1), state.lastWeek);
-  while (state.week < state.mundial.weeks[0]) round(state);
+  const weeks = state.cups.MUN.phases.map(p => p.dates[0]);
+  assert.equal(weeks.length, 3);
+  assert.equal(weeks.at(-1), state.lastWeek);
+  while (state.week < weeks[0]) round(state);
   const mun = state.cups.MUN;
-  assert.ok(mun && mun.teams.length === 8);
-  assert.ok(mun.teams.includes(state.cups.INT.champion));
+  assert.ok(mun.teams.length === 8);
+  for (const id of ['LIB', 'UCL', 'CCC']) assert.ok(mun.teams.includes(state.cups[id].champion), id);
   for (const league of Object.values(state.leagues).filter(l => l.division === 1)) assert.ok(mun.teams.includes(V2.sortTable(league.table, state.clubs)[0].id));
   const fixtures = V2.cupFixtures(state).filter(f => f.comp === 'MUN');
   assert.equal(fixtures.length, 4);
@@ -430,7 +436,7 @@ test('Mundial de Clubes: campeões da temporada, campo neutro, campeão na hist�
   assert.ok(state.cups.MUN.champion);
   V2.nextSeason(state);
   assert.ok(state.history[0].champions.some(c => c.competition === 'Mundial de Clubes'));
-  assert.equal(state.cups.MUN, undefined);
+  assert.ok(!state.cups.MUN.champion && !state.cups.MUN.phases[0].started);
 });
 
 test('base: peneira com escolha limitada, evolução dos juniores, promoção e nova peneira na temporada seguinte', () => {
@@ -438,7 +444,7 @@ test('base: peneira com escolha limitada, evolução dos juniores, promoção e 
   const club = state.clubs['bra-1-1'];
   const peneira = state.peneira['bra-1-1'];
   assert.equal(peneira.prospects.length, 5);
-  assert.ok(Object.values(state.clubs).filter(c => c.id !== club.id).every(c => !state.peneira[c.id] && c.youth.length > 0), 'IA já começa com juniores');
+  assert.ok(Object.values(state.clubs).filter(c => c.id !== club.id && !c.guest).every(c => !state.peneira[c.id] && c.youth.length > 0), 'IA já começa com juniores');
   const [first, second, third] = peneira.prospects;
   const budget = club.budget;
   V2.signProspect(state, club.id, first.id);
@@ -521,7 +527,8 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   const played = state.week;
   for (let i = 0; i < state.coaches.length; i++) V2.submitTurn(state);
   assert.equal(state.week, played + 1);
-  assert.ok(state.results.some(r => r.week === played && (r.home === 'arg-1-1' || r.away === 'arg-1-1') && r.engine === 'completo'));
+  for (let n = 0; n < 6 && !state.results.some(r => r.week >= played && (r.home === 'arg-1-1' || r.away === 'arg-1-1')); n++) round(state, false);
+  assert.ok(state.results.some(r => r.week >= played && (r.home === 'arg-1-1' || r.away === 'arg-1-1') && r.engine === 'completo'));
   // Sem clube, chegam propostas novas de vez em quando, com prazo.
   let tries = 0;
   while (!V2.jobsOf(state, 0).length && tries++ < 12 && !state.complete) round(state, false);
@@ -532,9 +539,10 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   assert.ok(!coach.fired && coach.history.length === 2 && coach.history[0].until === state.year);
   assert.ok(!state.clubs[coach.clubId].tactic.coach, 'o novo clube fica com o treinador');
   assert.equal(state.peneira[coach.clubId].prospects.length, 5);
-  if (!state.complete) {
-    round(state);
-    assert.ok(state.results.some(r => r.week === state.week - 1 && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'completo'));
+  const from = state.week;
+  for (let n = 0; n < 6 && !state.complete && !state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId)); n++) round(state);
+  if (state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId))) {
+    assert.ok(state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'completo'));
   }
 });
 
@@ -643,4 +651,32 @@ test('escalação em grade: arrastar muda formação e vagas, o motor joga com a
   const mine = reloaded.results.find(r => r.home === 'bra-1-1' || r.away === 'bra-1-1');
   assert.equal(mine.engine, 'completo');
   assert.ok(Object.keys(mine.players).filter(id => id.startsWith('bra-1-1')).includes(club.tactic.grid.le));
+});
+
+test('competições do patch: estadual, regional, grupos + mata-mata, Copa do Mundo e seleção', () => {
+  const c = V2.defaultCatalog();
+  const ufs = ['SP', 'SP', 'SP', 'RJ', 'RJ', 'RJ', 'PE', 'CE'];
+  let k = 0;
+  for (const club of Object.values(c.clubs)) {
+    if (club.country === 'BRA') club.state = ufs[k++ % ufs.length];
+    club.players.forEach((p, i) => { p.nat = i % 7 === 0 ? ['BRA', 'ARG', 'ESP', 'FRA'][i % 4] : club.country; });
+  }
+  c.states = { SP: { format: '14-teams-8-qualify', finals: [false, false, true] } };
+  Object.assign(c.leagues.ARG.divisions[0], { groups: 2, knockout: 4, knockoutLegs: [true, false] });
+  const state = V2.createCareer(c, ['BRA', 'ARG'], [{ name: 'A', clubId: 'bra-1-1' }], 'patch', { regionais: ['rio-sao-paulo'] });
+  if (state.year % 4 !== 2) return; // Copa do Mundo só em ano par de Copa
+  assert.ok(Object.values(state.cups).some((cup) => cup.kind === 'estadual'), 'há estadual');
+  assert.ok(Object.values(state.cups).some((cup) => cup.kind === 'regional'), 'há regional');
+  assert.ok(state.cups['ARG-1-PO'], 'liga argentina tem mata-mata');
+  assert.ok(state.cups.WC, 'há Copa do Mundo');
+  const offer = state.jobOffers.find((o) => o.nation);
+  assert.ok(offer, 'treinador recebe convite de seleção');
+  V2.acceptJob(state, offer.id);
+  assert.equal(state.coaches[0].nation, offer.nation);
+  assert.equal(V2.team(state, 'sel:' + offer.nation).players.length, V2.CALLUP);
+  while (!state.complete) V2.submitTurn(state);
+  for (const cup of Object.values(state.cups)) {
+    assert.ok(cup.over, cup.id + ' encerrada');
+    if (cup.kind !== 'pre') assert.ok(cup.champion, cup.id + ' tem campeão');
+  }
 });

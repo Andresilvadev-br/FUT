@@ -38,7 +38,13 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.
 - Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
-- Ligas em turno ou turno e returno, copas nacionais, uma copa entre clubes de vários países e o **Mundial de Clubes** nas últimas semanas da temporada (8 campeões com mais de um país ativo, 4 com um só país), em campo neutro. O calendário da liga alterna mando de campo: ninguém joga mais de duas rodadas seguidas em casa ou fora.
+- **Competições** (tela **Competições**, com tabelas de grupos e chaves de mata-mata):
+  - ligas em turno ou turno e returno ou no regulamento do patch (grupos, mata-mata do título, playoffs de acesso e rebaixamento);
+  - copas nacionais; estaduais antes da temporada e regionais opcionais (com patch);
+  - Libertadores, Pré-Libertadores e Sul-Americana; Champions, preliminar e Liga Europa; copas das outras confederações. Todos os clubes da base existem e jogam essas copas como convidados; os treinadores só dirigem clubes dos países escolhidos. Copas só de convidados correm nas mesmas semanas da liga;
+  - **Mundial de Clubes** no fim da temporada, em campo neutro;
+  - **Copa do Mundo** a cada 4 anos (com patch), com convite para treinar uma seleção, convocação e escalação próprias.
+- O calendário da liga alterna mando de campo: ninguém joga mais de duas rodadas seguidas em casa ou fora.
 - Economia:
   - **Receitas:** bilheteria (público × ingresso), cota de TV igual para a divisão (proporcional à folha típica da liga), patrocínio, premiação da liga pela colocação final (paga na última rodada), prêmio por fase de copa e cota de início de temporada.
   - **Despesas:** folha salarial, manutenção do estádio, obras e parcelas de empréstimo.
@@ -50,12 +56,12 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - **Aposentadoria:** veteranos anunciam que vão parar; o treinador pode tentar convencê-los com +15% ou +30% de salário. Os clubes da IA repõem o elenco com jogadores livres.
 - **Diretoria e mercado de treinadores:** confiança baixa por várias rodadas gera ultimato e depois demissão. Demitido, o treinador fica **sem clube**: a tela **Propostas** mostra cada clube interessado com elenco, força do time, saldo para gastar, folha e estádio, e o prazo para responder (3 rodadas). Dá para recusar tudo e seguir simulando: os outros treinadores jogam normalmente e novas propostas aparecem de tempos em tempos. Quem está empregado recebe sondagens raras durante a temporada e, no fim dela, 2 ou 3 propostas de clubes maiores, do mesmo nível ou menores, inclusive de clubes que subiram ou foram rebaixados. Só entram clubes dos países ativos. A tela História mostra a carreira de cada treinador.
 - **Empréstimos:** emprestar jogadores do elenco ou pedir jogadores de outros clubes até o fim da temporada, com divisão do salário e taxa.
-- Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
+- Acesso, descenso, campeões por temporada e vagas continentais pela tabela (vagas por país conforme o ranking da confederação).
 - Turnos em ordem, como no Brasfoot. Cada treinador escala, negocia e treina. **Passar a vez** leva ao próximo treinador e, depois do último, a rodada começa. Os saves persistem inclusive entre turnos.
 - Propostas entre treinadores:
   - quem oferece passa a tela para o dono do jogador, que aceita, recusa ou faz contraproposta;
   - a tela volta para quem ofereceu, que decide sobre a contraproposta.
-- Calendário com datas próprias para as copas nacionais e para a copa internacional, cuja final é depois da última rodada da liga.
+- Calendário com datas próprias para estaduais, copas nacionais, regionais e continentais, Copa do Mundo, playoffs e Mundial.
 - **Rodada ao vivo** no estilo Brasfoot.
   - **Jogo em destaque.** O jogo do treinador fica em cima, com estádio, público, placar, o último lance e estatísticas: posse, finalizações, no gol/fora, desarmes e passes errados.
   - **Lista de jogos.** Embaixo ficam os jogos das competições do país dos treinadores, cada um com estádio, público e último lance. A competição do jogo em destaque vem primeiro e a tela abre com esse jogo no meio, mesmo em divisões inferiores. O seletor **Ver** mostra outras competições.
@@ -98,7 +104,6 @@ Escanteios ficaram acima da referência: 13,8 por jogo, contra ~10,7. São 0,30 
 
 Limitações conhecidas:
 - O domínio tático (`tactical.ts`) está incluído no pacote, mas não é usado: todos os times jogam com a execução de referência.
-- Não há Copa do Mundo de seleções nem convocações.
 - Saves criados antes da versão 0.3.0 mantêm o calendário da temporada em andamento; a alternância de mando vale a partir da temporada seguinte ou de uma carreira nova.
 
 A comparação item a item com o Brasfoot está em [FEATURE_PARITY.md](FEATURE_PARITY.md).
@@ -107,7 +112,7 @@ A comparação item a item com o Brasfoot está em [FEATURE_PARITY.md](FEATURE_P
 
 A tela **Patches** aceita um ZIP local de base ou de atualização no [formato aberto do Brasfoot Next](https://github.com/Brasfoot-Next/brasfoot-next/blob/main/docs/patches.md) e também pode baixar o [banco opcional do projeto](https://github.com/Brasfoot-Next/database), cuja licença declarada é CC BY-SA 4.0. Esse download precisa de internet. O banco inicial distribuído com o BRASFC V2 é fictício. Os dados importados são usados em novas carreiras.
 
-O importador usa clubes, elencos, escudos, camisas e configurações de divisões. Clubes são classificados nas divisões por força quando o pacote traz quantidade por nível sem indicar membros. Grupos, mata-matas de liga e outras regras especiais são convertidos para pontos corridos. O jogo simula suas próprias copas. O formato legado do Brasfoot 22–23, o Megapatch 3.0 e saves de outros jogos exigem conversores ou adaptadores próprios.
+O importador usa clubes, elencos, escudos, camisas e configurações de divisões. Clubes são classificados nas divisões por força quando o pacote traz quantidade por nível sem indicar membros. Também usa os regulamentos das ligas (grupos, mata-mata, playoffs), os estaduais, a nacionalidade dos jogadores, o estado dos clubes e os escudos das seleções. As copas continentais, regionais e a Copa do Mundo são montadas pelo próprio jogo. O formato legado do Brasfoot 22–23, o Megapatch 3.0 e saves de outros jogos exigem conversores ou adaptadores próprios.
 
 ## Desenvolvimento
 

@@ -745,3 +745,35 @@ input.switch:checked::after { transform: translateX(18px); }
 .preset { display: inline-flex; align-items: center; gap: 2px; }
 .preset-save { display: flex; gap: 6px; }
 .preset-save input { flex: 1; min-width: 0; }
+
+/* competições: grupos, chaves do mata-mata e status do clube */
+tr.zone-sec { --zone: var(--warn, #e3b341); } .legend .zone-sec { --zone: var(--warn, #e3b341); }
+.legend { flex-wrap: wrap; }
+button.cup-row { width: 100%; text-align: left; background: none; border: 0; border-bottom: 1px solid var(--line); color: inherit; font: inherit; cursor: pointer; }
+button.cup-row:hover span { color: var(--accent); }
+.cup-row small { color: var(--dim); }
+.cup-head { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+.cup-head:empty { display: none; }
+.cup-phases { display: grid; gap: 12px; align-content: start; overflow: auto; }
+.cup-phase.current { border-color: var(--accent); }
+.cup-phase .group-head small { white-space: nowrap; }
+.group-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(420px, 1fr)); gap: 10px; }
+.group-grid.single { grid-template-columns: 1fr; }
+.group-box h4 { margin: 0 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+.ties { display: grid; grid-template-columns: repeat(auto-fill, minmax(380px, 1fr)); gap: 6px 14px; }
+.tie { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; padding: 6px 10px; background: var(--panel-2); border: 1px solid var(--line); border-radius: 10px; font-size: .86rem; }
+.tie > b { font-variant-numeric: tabular-nums; min-width: 44px; text-align: center; }
+.tie .tie-team:last-of-type { justify-self: end; }
+.tie .tie-team:last-of-type .club-label { flex-direction: row-reverse; }
+.tie .won { font-weight: 800; }
+.tie .lost { opacity: .55; }
+.tie > small { grid-column: 1 / -1; text-align: center; color: var(--dim); font-size: .72rem; margin-top: -2px; }
+.tie.bye { grid-template-columns: 1fr auto; }
+.tie .club-label.mine, .tie .club-label.mine .link { color: var(--accent); }
+.option-checks { display: flex; flex-wrap: wrap; gap: 8px 18px; }
+.option-checks label.check { display: inline-flex; align-items: center; gap: 6px; font-size: .9rem; }
+.option-checks label.check.off { opacity: .5; }
+.option-sub { margin: 12px 0 6px; font-size: .78rem; text-transform: uppercase; letter-spacing: .06em; color: var(--dim); }
+.board-head .tabs { display: flex; gap: 6px; margin-left: auto; }
+.board-head h1 .crest { vertical-align: middle; margin-right: 6px; }
+.job-offer.nation .job-main { border-left: 3px solid var(--accent); }

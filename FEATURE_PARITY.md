@@ -18,7 +18,7 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Objetivos da diretoria | Parcial | Os objetivos aparecem e são marcados como cumpridos; a cobrança vem pela confiança da diretoria. |
 | Confiança da diretoria e da torcida | Tem | Reagem a campanha, resultados, ingresso e dívida. Confiança baixa gera ultimato e demissão. |
 | Demissão e propostas de outros clubes | Tem | Ultimato e demissão pela confiança da diretoria. O demitido pode recusar tudo e ficar sem clube: a temporada segue e as propostas chegam com prazo de 3 rodadas. Propostas raras no meio da temporada e 2 a 4 no fim (clubes maiores, do mesmo nível ou menores, inclusive que subiram ou caíram), só de países ativos, com elenco, força e saldo à vista. |
-| Treinar seleção nacional | Não tem | |
+| Treinar seleção nacional | Tem | Com patch: convite de seleção em ano de Copa, convocação de 23 (automática ou manual), escalação própria. O treinador segue no clube. Seleção forte eliminada na fase de grupos demite o técnico. |
 | Histórico de campeões | Tem | Tela **História**. |
 
 ## Competições
@@ -26,11 +26,12 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Recurso | Estado | Observações |
 |---|---|---|
 | Ligas com acesso e descenso | Tem | Turno ou turno e returno, com mando de campo alternado (calendário de Berger). |
-| Copas nacionais | Tem | Mata-mata com pênaltis do BRASFC. |
-| Copa continental entre clubes | Parcial | É uma copa entre os países ativos, não uma Libertadores com grupos. |
-| Mundial de Clubes | Tem | Nas últimas semanas da temporada, em campo neutro, com 8 clubes (4 quando há um só país ativo). |
-| Copa do Mundo de seleções | Não tem | |
-| Regulamentos especiais (grupos, playoffs de liga) | Parcial | Patches importados são convertidos para pontos corridos. |
+| Copas nacionais | Tem | Mata-mata com pênaltis do BRASFC; ida e volta até 16 clubes, jogo único antes disso. |
+| Estaduais e regionais | Tem | Com patch: estaduais antes do Brasileirão no formato do patch (fase de pontos + mata-mata); Copa do Nordeste, Copa Verde, Sul-Minas e Rio-São Paulo opcionais. |
+| Copas continentais | Tem | Libertadores (com Pré-Libertadores) e Sul-Americana; Champions (com preliminar) e Liga Europa; copas da CONCACAF, África, Ásia e Oceania. Grupos de 4 em turno e returno, mata-mata em ida e volta, final única. Todos os clubes da base jogam como convidados; os treinadores só dirigem clubes dos países escolhidos. |
+| Mundial de Clubes | Tem | No fim da temporada, em campo neutro: campeões continentais primeiro, depois campeões nacionais (8 clubes, ou 4 com uma só copa continental). |
+| Copa do Mundo de seleções | Tem | Com patch, a cada 4 anos no meio da temporada: 32 seleções por cota de confederação, grupos de 4 e mata-mata em campo neutro. |
+| Regulamentos especiais (grupos, playoffs de liga) | Tem | Do patch: liga em grupos, mata-mata do título (ida e volta por fase), playoff de acesso e de rebaixamento. |
 | Artilharia, assistências e notas | Tem | Top 15 por competição. |
 
 ## Partida

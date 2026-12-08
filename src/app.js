@@ -56,9 +56,13 @@
     return index >= 0 ? index : career.activeCoach;
   }
   const selectedClub = () => career.clubs[career.coaches[actingIndex()].clubId];
+  // Seleção comandada pelo treinador da vez (acumula com o clube); a escalação usa a mesma tela do clube.
+  const myNation = () => { const code = career?.coaches[actingIndex()]?.nation; return code ? V2.team(career, 'sel:' + code) : null; };
+  const lineupTeam = () => view === 'nation' && myNation() ? myNation() : selectedClub();
   const clubName = coach => career.clubs[coach.clubId]?.name || 'Sem clube';
   const coachOf = clubId => career.coaches.find(coach => coach.clubId === clubId);
-  const isHuman = clubId => career.coaches.some(coach => coach.clubId === clubId);
+  const isHuman = clubId => career.coaches.some(coach => coach.clubId === clubId || (coach.nation && 'sel:' + coach.nation === clubId));
+  const teamOf = id => V2.team(career, id) || { id, name: '—', players: [] };
   const leagueOf = club => career.leagues[club.country + '-' + club.division];
 
   /* ---------- ícones ---------- */
@@ -233,7 +237,7 @@
   function startDraft() {
     const catalog = activeCatalog();
     const code = catalog.leagues.BRA ? 'BRA' : Object.keys(catalog.leagues)[0];
-    draft = { countries: [code], coaches: [{ name: '', country: code, clubId: '' }] };
+    draft = { countries: [code], coaches: [{ name: '', country: code, clubId: '' }], options: V2.defaultOptions() };
     navigate('setup');
   }
   /* ---------- seletor de time ---------- */
@@ -331,9 +335,23 @@
       [['Países', chosen.length], ['Divisões', chosen.reduce((sum, league) => sum + league.divisions.length, 0)], ['Clubes', clubs.length],
         ['Jogadores', clubs.reduce((sum, club) => sum + club.players.length, 0)]]
         .map(([label, value]) => '<li><span>' + label + '</span><b>' + fmt(value) + '</b></li>').join('') + '<li><span>Temporada de início</span><b>' + V2.YEAR + '</b></li>' +
-      '</ul><p class="hint">Copas nacionais de cada país ativo e, com dois ou mais países, uma copa internacional de clubes. Banco: ' + esc(catalog.name) + '.</p></section>';
+      '</ul><p class="hint">Banco: ' + esc(catalog.name) + '.</p></section>';
+    // Competições: as continentais e o Mundial sempre; estaduais, regionais e seleções só com patch que traga os dados.
+    const options = draft.options ||= V2.defaultOptions();
+    const withStates = clubs.some(club => club.state);
+    const withNations = Object.values(catalog.clubs).some(club => club.players.some(player => player.nat));
+    const check = (input, value, on, label, blocked) => '<label class="check' + (blocked ? ' off' : '') + '"><input type="checkbox" data-input="' + input + '" value="' + esc(value) + '"' +
+      (on && !blocked ? ' checked' : '') + (blocked ? ' disabled' : '') + '> ' + esc(label) + '</label>';
+    const competitions = '<section class="group"><h2>Competições</h2>' +
+      '<p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p>' +
+      '<div class="option-checks">' + check('opt-estaduais', '1', options.estaduais, 'Estaduais na pré-temporada', !withStates) +
+      check('opt-selecoes', '1', options.selecoes, 'Seleções e Copa do Mundo', !withNations) + '</div>' +
+      '<h3 class="option-sub">Regionais</h3><div class="option-checks">' + Object.entries(V2.REGIONAIS).map(([key, def]) =>
+        check('opt-regional', key, options.regionais.includes(key), def.name, !withStates)).join('') + '</div>' +
+      (!withStates || !withNations ? '<p class="hint">' + [!withStates && 'Estaduais e regionais precisam de um patch com o estado dos clubes', !withNations && 'seleções precisam da nacionalidade dos jogadores'].filter(Boolean).join('; ') +
+        ' (o banco oficial do Brasfoot Next traz os dois).</p>' : '') + '</section>';
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + '<h1>Configurações iniciais</h1>' + themeToggle() + '</header>' +
-      '<div class="setup-grid">' + '<div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + summary + '</div></div>' +
+      '<div class="setup-grid">' + '<div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div>' +
       '<footer class="dialog-foot">' + btn('« Voltar ao início', 'route', 'home') + btn('Iniciar jogo »', 'start', '', 'primary') + '</footer></section></main>';
   }
   function saveList() {
@@ -414,7 +432,11 @@
     else list.push({ text: 'Terminar entre os ' + target + ' primeiros', done: rank <= target });
     if (league.relegated) list.push({ text: 'Evitar o rebaixamento', done: rank <= size - league.relegated });
     const cup = career.cups[club.country];
-    if (cup) list.push({ text: 'Avançar na ' + cup.name.split(' · ')[0], done: cup.teams.includes(club.id) && cup.stage > 0 });
+    if (cup?.phases) list.push({ text: 'Avançar na ' + cup.name.split(' · ')[0], done: cupPhaseOf(cup, club.id) >= 1 || cup.champion === club.id });
+    else if (cup) list.push({ text: 'Avançar na ' + cup.name.split(' · ')[0], done: cup.teams.includes(club.id) && cup.stage > 0 });
+    // Copa continental: passar da fase de grupos (ou da primeira fase do mata-mata).
+    const continental = Object.values(career.cups).find(entry => ['continental', 'segunda'].includes(entry.kind) && (entry.entrants || []).includes(club.id));
+    if (continental) list.push({ text: 'Passar da primeira fase da ' + continental.name, done: cupPhaseOf(continental, club.id) >= 1 || continental.champion === club.id });
     return list;
   }
   function stars(club) {
@@ -428,16 +450,16 @@
 
   /* ---------- carreira: moldura ---------- */
   const views = {
-    squad: ['Elenco', 'squad'], lineup: ['Escalação', 'lineup'], agenda: ['Agenda', 'agenda'], tables: ['Tabelas', 'tables'],
+    squad: ['Elenco', 'squad'], lineup: ['Escalação', 'lineup'], agenda: ['Agenda', 'agenda'], tables: ['Competições', 'tables'],
     teams: ['Times', 'teams'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], history: ['História', 'history']
   };
   // Treinador sem clube: propostas, tabelas e história.
-  const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Tabelas', 'tables'], history: ['História', 'history'] };
+  const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Competições', 'tables'], history: ['História', 'history'] };
   function toolbar(club) {
     const ready = career.ready.length;
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal"><span class="mark">B</span></button>' +
-      '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? views : freeViews).map(([id, [title, ico]]) =>
+      '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
         '<button type="button" class="tool" data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span>' + title + '</span></button>').join('') +
       '<button type="button" class="tool" data-action="options">' + icon('options', 22) + '<span>Opções</span></button></nav>' +
@@ -577,7 +599,7 @@
       '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + posCode(player) + ' - F:' + player.skill + ' E:' + player.fitness + '</span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
   }
   function lineupView(club) {
-    const coming = upcoming(club, 1)[0] || null;
+    const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
     const grid = V2.gridOf(club, coming);
     const active = Object.keys(grid);
     const effective = Object.fromEntries(V2.gridSlots(active).map(slot => [slot.key, slot]));
@@ -596,7 +618,7 @@
     const rest = club.players.filter(player => !used.has(player.id)).sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
     const name = V2.formationName(active);
     const shapes = Object.keys(V2.SHAPES);
-    const next = coming, rival = next && career.clubs[next.home === club.id ? next.away : next.home];
+    const next = coming, rival = next && teamOf(next.home === club.id ? next.away : next.home);
     const presets = club.tactic.presets || [];
     const pick = gridPick && byId(gridPick);
     return '<div class="board-head"><h1>Escalação</h1><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
@@ -622,6 +644,31 @@
         '<small class="muted">Sem adversário definido.</small>') + '</div>' +
       '<div class="actions spaced">' + btn('Seleção automática', 'auto-lineup', '', '') + btn(icon('play', 16) + ' Jogar »', career.complete ? 'next-season' : 'advance', '', 'primary') + '</div></section></div></div>';
   }
+  // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
+  let nationTab = 'callup';
+  function nationView(club) {
+    const nation = myNation();
+    const code = nation.code, wc = career.cups.WC;
+    const inCup = wc && (wc.entrants || []).includes(nation.id);
+    const status = inCup ? cupStatus(wc, nation.id) : '';
+    const nextCup = career.year + ((2 - career.year % 4 + 4) % 4 || (wc ? 0 : 4));
+    const tabs = '<div class="tabs">' + btn('Convocação <small>' + nation.callup.length + '/' + V2.CALLUP + '</small>', 'nation-tab', 'callup', nationTab === 'callup' ? 'small primary' : 'small') +
+      btn('Escalação', 'nation-tab', 'lineup', nationTab === 'lineup' ? 'small primary' : 'small') + '</div>';
+    const head = '<div class="board-head"><h1>' + crest(nation, 'large') + ' Seleção ' + esc(nation.name) + '</h1><div class="head-facts"><span>Força <b>' + nation.strength + '</b></span>' +
+      '<span>' + (inCup ? esc(wc.name) + (status ? ' · <b>' + esc(status) + '</b>' : '') : wc ? 'Fora da ' + esc(wc.name) : 'Próxima Copa do Mundo em ' + nextCup) + '</span></div>' + tabs + '</div>';
+    if (nationTab === 'lineup') return head + lineupView(nation).replace(/^<div class="board-head">[\s\S]*?<\/div><\/div>/, '');
+    const callup = new Set(nation.callup);
+    const list = V2.nationCandidates(career, code);
+    const rows = list.map(({ player, club: owner }) => '<tr' + (callup.has(player.id) ? ' class="is-active"' : '') + '><td><input type="checkbox" data-action="callup-toggle" data-value="' + esc(player.id) + '"' +
+      (callup.has(player.id) ? ' checked' : '') + ' aria-label="Convocar ' + esc(player.name) + '"></td><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) +
+      '</td><td><span class="club-label">' + (owner ? crest(owner, 'tiny') + esc(owner.name) : '') + '</span></td><td class="num">' + player.age + '</td><td class="num"><b>' + player.skill + '</b></td><td>' +
+      (player.injury ? '<span class="chip warn">Lesionado · ' + player.injury + ' rod.</span>' : '') + '</td></tr>');
+    const counts = ['GOL', 'DEF', 'MEI', 'ATA'].map(pos => pos + ' ' + nation.players.filter(player => player.position === pos).length).join(' · ');
+    return head + '<section class="panel fill"><div class="group-head"><h3>Convocados <small>' + nation.callup.length + '/' + V2.CALLUP + ' · ' + counts + '</small></h3><div class="actions">' +
+      btn('Convocação automática', 'callup-auto', '', 'small') + btn('Deixar a seleção', 'nation-leave', '', 'small') + '</div></div>' +
+      '<p class="hint">Marque até ' + V2.CALLUP + ' jogadores com nacionalidade ' + esc(V2.countryName(code)) + '. Eles continuam no clube e voltam a ele depois da Copa (lesões e cansaço também voltam).</p>' +
+      tableMarkup(['', 'P', 'Jogador', 'Clube', 'Idade', 'Força', ''], rows, 'grid-table compact') + '</section>';
+  }
   function agenda(club) {
     const played = clubResults(club).map(match => ({ match, played: true }));
     const future = career.complete ? [] : career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id)).map(match => ({ match, played: false }));
@@ -638,44 +685,137 @@
       (rows.length ? '<div class="agenda-grid fill">' + tableMarkup(head, rows.slice(0, half), 'grid-table compact') +
         (rows.length > half ? tableMarkup(head, rows.slice(half), 'grid-table compact') : '') + '</div>' : '<p class="empty">Nenhuma partida.</p>');
   }
-  function tables(club) {
-    const own = club.country + '-' + club.division;
-    const league = career.leagues[currentCompetition] || career.leagues[own];
-    const all = Object.values(career.leagues).sort((a, b) =>
+  // Competições: ligas (com grupos, quando o regulamento pede) e copas (fases de grupos e chaves do mata-mata).
+  const CUP_KINDS = [['continental', 'Internacionais'], ['segunda', 'Internacionais'], ['pre', 'Internacionais'], ['mundial', 'Internacionais'], ['selecoes', 'Seleções'],
+    ['nacional', 'Copas nacionais'], ['estadual', 'Estaduais'], ['regional', 'Regionais'], ['playoff', 'Playoffs das ligas']];
+  function cupPhaseOf(cup, id) {
+    let found = -1;
+    (cup.phases || []).forEach((phase, p) => {
+      if (!phase.started) return;
+      const inside = phase.kind === 'groups' ? phase.groups?.some(group => group.ids.includes(id)) : phase.ties?.some(tie => tie.a === id || tie.b === id);
+      if (inside) found = p;
+    });
+    return found;
+  }
+  function cupStatus(cup, id) {
+    if (!cup.phases) return cup.teams?.includes(id) ? 'Segue vivo' : '';
+    if (cup.champion === id) return '🏆 Campeão';
+    const p = cupPhaseOf(cup, id);
+    if (p < 0) return (cup.entrants || []).includes(id) && !cup.phases[0].started ? 'Estreia na rodada ' + cup.phases[0].dates[0] : '';
+    const phase = cup.phases[p];
+    if (!phase.done) return phase.name;
+    if ((phase.qualified || []).includes(id) && p < cup.phases.length - 1) return 'Classificado · ' + (cup.phases[p + 1].name || 'próxima fase');
+    return (cup.over && p === cup.phases.length - 1 ? 'Vice' : 'Eliminado') + ' · ' + phase.name;
+  }
+  function clubCups(id) {
+    return Object.values(career.cups).filter(cup => cup.phases ? (cup.entrants || cup.teams || []).includes(id) || cupPhaseOf(cup, id) >= 0 : cup.teams?.includes(id));
+  }
+  function teamLabel(id, mine) {
+    const team = teamOf(id);
+    const name = team.nation ? esc(team.name) : '<button type="button" class="link" data-action="browse" data-value="' + esc(id) + '">' + esc(team.name) + '</button>';
+    return '<span class="club-label' + (mine ? ' mine' : '') + '">' + crest(team, 'tiny') + name + '</span>';
+  }
+  function standingsTable(rows, club, zone = () => '') {
+    return '<div class="table-wrap"><table class="grid-table standings"><thead><tr><th class="num">#</th><th>Clube</th><th class="num">Pts</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th>Últimos</th></tr></thead><tbody>' +
+      rows.map((entry, i) => {
+        const team = teamOf(entry.id);
+        const form = team.nation ? '' : clubResults(team).filter(result => !result.cup).slice(-5).map(result => '<i class="dot res-' + outcome(result, entry.id) + '"></i>').join('');
+        return '<tr class="' + zone(i) + (entry.id === club?.id ? ' is-active' : '') + '"><td class="num">' + (i + 1) + '</td><td>' + teamLabel(entry.id) + '</td><td class="num"><b>' + entry.points + '</b></td><td class="num">' + entry.games +
+          '</td><td class="num">' + entry.wins + '</td><td class="num">' + entry.draws + '</td><td class="num">' + entry.losses + '</td><td class="num">' + entry.gf + '</td><td class="num">' + entry.ga +
+          '</td><td class="num">' + (entry.gf - entry.ga) + '</td><td><span class="dots">' + form + '</span></td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function competitionSelect(selectedId) {
+    const leagues = Object.values(career.leagues).sort((a, b) =>
       career.definitions[a.country].name.localeCompare(career.definitions[b.country].name, 'pt-BR') || a.division - b.division);
+    const groups = [['Ligas', leagues.map(item => [item.id, career.definitions[item.country].name + ' · ' + item.name])]];
+    for (const [kind, label] of CUP_KINDS) {
+      const list = Object.values(career.cups).filter(cup => (cup.kind || 'nacional') === kind && (cup.phases ? cup.phases.length : true)).map(cup => [cup.id, cup.name]);
+      const group = groups.find(entry => entry[0] === label);
+      if (group) group[1].push(...list); else if (list.length) groups.push([label, list]);
+    }
+    return '<select data-input="competition">' + groups.filter(([, list]) => list.length).map(([label, list]) => '<optgroup label="' + esc(label) + '">' +
+      list.map(([id, name]) => option(id, name, selectedId)).join('') + '</optgroup>').join('') + '</select>';
+  }
+  function tieMarkup(tie, phase, club) {
+    if (!tie.b) return '<div class="tie bye">' + teamLabel(tie.a, tie.a === club?.id) + '<small>classificado direto</small></div>';
+    const played = tie.legs > 0;
+    const winner = tie.winner;
+    const side = id => '<span class="tie-team' + (winner === id ? ' won' : winner ? ' lost' : '') + '">' + teamLabel(id, id === club?.id) + '</span>';
+    const score = played ? '<b>' + tie.ga + ' – ' + tie.gb + '</b>' : '<b class="muted">×</b>';
+    const note = tie.pens ? 'pênaltis ' + tie.pens[0] + '–' + tie.pens[1] : phase.legs === 2 ? (tie.legs === 1 ? 'só a ida' : tie.legs === 2 ? 'agregado' : 'ida e volta') : '';
+    return '<div class="tie">' + side(tie.a) + score + side(tie.b) + (note ? '<small>' + note + '</small>' : '') + '</div>';
+  }
+  function cupView(club, cup) {
+    if (!cup.phases) {
+      return '<section class="panel"><h3>' + esc(cup.name) + '</h3><p class="muted">' + (cup.champion ? '🏆 ' + esc(teamOf(cup.champion).name) : count(cup.teams.length, 'clube vivo', 'clubes vivos')) + '</p></section>';
+    }
+    const phases = cup.phases.map((phase, p) => {
+      const range = phase.dates.length ? (phase.dates.length > 1 ? 'Rodadas ' + phase.dates[0] + '–' + phase.dates.at(-1) : 'Rodada ' + phase.dates[0]) : '';
+      const title = phase.name || (phase.kind === 'groups' ? (phase.G > 1 ? 'Fase de grupos' : 'Fase de classificação') : 'Mata-mata');
+      let body;
+      if (!phase.started) body = '<p class="muted">' + (p === 0 && cup.entrants?.length ? count(cup.entrants.length, 'participante', 'participantes') + ' · ' : '') + 'Sorteio na rodada ' + (phase.dates[0] || '—') + '.</p>';
+      else if (phase.kind === 'groups') {
+        const teams = V2.teamMap(career);
+        body = '<div class="group-grid' + (phase.groups.length === 1 ? ' single' : '') + '">' + phase.groups.map(group => {
+          const rows = V2.sortTable(group.table, teams);
+          const zone = i => i < phase.advance ? 'zone-up' : i === 2 && phase.thirdsTo ? 'zone-int' : '';
+          return '<div class="group-box">' + (phase.groups.length > 1 ? '<h4>Grupo ' + group.name + '</h4>' : '') + standingsTable(rows, club, zone) + '</div>';
+        }).join('') + '</div>';
+      } else body = '<div class="ties">' + phase.ties.map(tie => tieMarkup(tie, phase, club)).join('') + '</div>';
+      return '<section class="panel cup-phase' + (phase.started && !phase.done ? ' current' : '') + '"><div class="group-head"><h3>' + esc(title) + '</h3><small class="muted">' + range + (phase.done ? ' · encerrada' : '') + '</small></div>' + body + '</section>';
+    }).join('');
+    const champion = cup.champion ? '<span class="chip on">🏆 ' + esc(teamOf(cup.champion).name) + '</span>' : '';
+    const mine = club && cupStatus(cup, club.id);
+    return '<div class="cup-head">' + champion + (mine ? '<span class="chip">' + esc(club.name) + ': ' + esc(mine) + '</span>' : '') + '</div><div class="cup-phases fill">' + phases + '</div>';
+  }
+  function tables(club) {
+    const own = club ? club.country + '-' + club.division : Object.keys(career.leagues)[0];
+    const cup = career.cups[currentCompetition];
+    const head = '<div class="board-head"><h1>Competições</h1><label class="field inline">Competição' + competitionSelect(cup ? cup.id : (career.leagues[currentCompetition] ? currentCompetition : own)) + '</label></div>';
+    if (cup) return head + cupView(club, cup);
+    const league = career.leagues[currentCompetition] || career.leagues[own];
     const rows = V2.sortTable(league.table, career.clubs);
     const lower = career.leagues[league.country + '-' + (league.division + 1)];
     const upper = career.leagues[league.country + '-' + (league.division - 1)];
     const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
     const up = upper ? Math.min(upper.relegated, Math.floor(rows.length / 2)) : 0;
-    const zone = i => i < up ? 'zone-up' : league.division === 1 && i < 2 && career.countries.length > 1 ? 'zone-int' : i >= rows.length - down ? 'zone-down' : '';
+    // Vagas continentais da 1ª divisão (principal e segunda copa da confederação).
+    const seats = league.division === 1 ? V2.seatsOf(career, league.country) : { main: 0, second: 0 };
+    const conf = V2.CONTINENTAL[V2.confOf(league.country)];
+    const zone = i => i < up ? 'zone-up' : i < seats.main ? 'zone-int' : i < seats.main + seats.second ? 'zone-sec' : i >= rows.length - down ? 'zone-down' : '';
     const ids = new Set(Object.keys(league.table));
     const kinds = { goals: ['Artilharia', p => p.goals || 0], assists: ['Assistências', p => p.assists || 0],
       rating: ['Melhores notas', p => (p.apps || 0) >= 3 ? Math.round((p.ratingSum || 0) / p.apps * 10) / 10 : 0] };
     const [, metric] = kinds[leaderKind] || kinds.goals;
     const scorers = Object.values(career.clubs).filter(entry => ids.has(entry.id)).flatMap(entry => entry.players.filter(player => metric(player) > 0).map(player => ({ player, club: entry })))
       .sort((a, b) => metric(b.player) - metric(a.player) || a.player.name.localeCompare(b.player.name, 'pt-BR')).slice(0, 15);
-    return '<div class="board-head"><h1>Tabelas</h1><label class="field inline">Competição<select data-input="competition">' + all.map(item =>
-      option(item.id, career.definitions[item.country].name + ' · ' + item.name, league.id)).join('') + '</select></label></div>' +
-      '<div class="tables-grid fill"><section class="panel"><div class="table-wrap"><table class="grid-table standings"><thead><tr><th class="num">#</th><th>Clube</th><th class="num">Pts</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th>Últimos</th></tr></thead><tbody>' +
-      rows.map((entry, i) => {
-        const entryClub = career.clubs[entry.id];
-        const form = clubResults(entryClub).filter(result => !result.cup).slice(-5).map(result => '<i class="dot res-' + outcome(result, entry.id) + '"></i>').join('');
-        return '<tr class="' + zone(i) + (entry.id === club.id ? ' is-active' : '') + '"><td class="num">' + (i + 1) + '</td><td><span class="club-label">' + crest(entryClub, 'tiny') +
-          '<button type="button" class="link" data-action="browse" data-value="' + esc(entry.id) + '">' + esc(entryClub.name) + '</button></span></td><td class="num"><b>' + entry.points + '</b></td><td class="num">' + entry.games +
-          '</td><td class="num">' + entry.wins + '</td><td class="num">' + entry.draws + '</td><td class="num">' + entry.losses + '</td><td class="num">' + entry.gf + '</td><td class="num">' + entry.ga +
-          '</td><td class="num">' + (entry.gf - entry.ga) + '</td><td><span class="dots">' + form + '</span></td></tr>';
-      }).join('') + '</tbody></table></div><div class="legend">' + (up ? '<span class="zone-up">Acesso</span>' : '') +
-      (league.division === 1 && career.countries.length > 1 ? '<span class="zone-int">Copa internacional</span>' : '') + (down ? '<span class="zone-down">Rebaixamento</span>' : '') + '</div></section>' +
+    const tablesMarkup = league.groups?.length > 1 ? '<div class="group-grid">' + league.groups.map((group, g) => '<div class="group-box"><h4>Grupo ' + String.fromCharCode(65 + g) + '</h4>' +
+      standingsTable(V2.sortTable(Object.fromEntries(group.map(id => [id, league.table[id]])), career.clubs), club) + '</div>').join('') + '</div>' : standingsTable(rows, club, zone);
+    const extra = [league.playoff && 'Mata-mata do título depois dos pontos corridos', league.relegationPlayoff && 'Playoff de rebaixamento', league.promotionPlayoff && 'Playoff de acesso'].filter(Boolean);
+    const mineCups = club ? clubCups(club.id) : [];
+    return head + '<div class="tables-grid fill"><section class="panel">' + tablesMarkup + '<div class="legend">' + (up ? '<span class="zone-up">Acesso</span>' : '') +
+      (seats.main ? '<span class="zone-int">' + esc(conf.mainName) + '</span>' : '') + (seats.second ? '<span class="zone-sec">' + esc(conf.secondName) + '</span>' : '') +
+      (down ? '<span class="zone-down">Rebaixamento</span>' : '') + extra.map(text => '<span>' + esc(text) + '</span>').join('') + '</div></section>' +
       '<div class="stack"><section class="panel"><div class="group-head"><select data-input="leaders" aria-label="Ranking">' +
         Object.entries(kinds).map(([kind, [label]]) => option(kind, label + ' · top 15', leaderKind)).join('') + '</select></div>' +
       (scorers.length ? '<ol class="scorers">' + scorers.map(({ player, club: owner }, i) =>
         '<li><em>' + (i + 1) + '</em>' + crest(owner, 'tiny') + '<span class="who">' + esc(player.name) + '<small>' + esc(owner.name) + '</small></span><b>' + metric(player) + '</b></li>').join('') + '</ol>' :
         '<p class="muted">Ninguém pontuou ainda.</p>') + '</section>' +
-      '<section class="panel"><h3>Copas</h3>' + Object.values(career.cups).map(cup => '<div class="cup-row"><span>' + esc(cup.name) + '</span><small>' +
-        (cup.champion ? '🏆 ' + esc(career.clubs[cup.champion].name) : (cup.teams.includes(club.id) ? 'Seu time segue vivo · ' : '') + count(cup.teams.length, 'clube', 'clubes')) +
-        '</small></div>').join('') + (career.mundial && !career.cups.MUN ? '<div class="cup-row"><span>Mundial de Clubes</span><small>Campeões da temporada · semanas ' +
-        career.mundial.weeks[0] + '–' + career.mundial.weeks.at(-1) + '</small></div>' : '') + '</section></div></div>';
+      '<section class="panel"><h3>' + (club ? 'Copas do ' + esc(club.name) : 'Copas') + '</h3>' + (mineCups.length ? mineCups : Object.values(career.cups).filter(entry => ['continental', 'mundial', 'selecoes'].includes(entry.kind))).map(entry =>
+        '<button type="button" class="cup-row" data-action="competition-open" data-value="' + esc(entry.id) + '"><span>' + esc(entry.name) + '</span><small>' +
+        esc(entry.champion ? '🏆 ' + teamOf(entry.champion).name : club ? cupStatus(entry, club.id) || '—' : '') + '</small></button>').join('') + '</section></div></div>';
+  }
+  // Clubes dos países fora da carreira que disputam as copas continentais.
+  function guestTree(target) {
+    const byCountry = {};
+    for (const entry of Object.values(career.clubs)) if (entry.guest) (byCountry[entry.country] ||= []).push(entry);
+    const codes = Object.keys(byCountry).sort((a, b) => V2.countryName(a).localeCompare(V2.countryName(b), 'pt-BR'));
+    if (!codes.length) return '';
+    return '<details' + (target.guest ? ' open' : '') + '><summary>Convidados das copas</summary>' + codes.map(code => '<details' + (target.country === code ? ' open' : '') + '><summary>' +
+      esc(V2.countryName(code)) + '</summary><ul>' + byCountry[code].sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')).map(entry =>
+        '<li><button type="button" class="tree-club' + (entry.id === target.id ? ' on' : '') + '" data-action="browse" data-value="' + esc(entry.id) + '">' + crest(entry, 'tiny') + esc(entry.name) + '</button></li>').join('') +
+      '</ul></details>').join('') + '</details>';
   }
   function teams(club) {
     const target = career.clubs[browseClub] || career.clubs[Object.keys(career.clubs).find(id => id !== club.id)] || club;
@@ -686,12 +826,13 @@
         if (!members.length) return '';
         return '<details' + (target.country === code && target.division === division.number ? ' open' : '') + '><summary>' + esc(division.name) + '</summary><ul>' + members.map(entry =>
           '<li><button type="button" class="tree-club' + (entry.id === target.id ? ' on' : '') + '" data-action="browse" data-value="' + esc(entry.id) + '">' + crest(entry, 'tiny') + esc(entry.name) + '</button></li>').join('') + '</ul></details>';
-      }).join('') + '</details>').join('');
+      }).join('') + '</details>').join('') + guestTree(target);
     const coach = career.coaches.find(entry => entry.clubId === target.id);
-    const { rank } = standing(target);
+    const rank = target.guest ? 0 : standing(target).rank;
+    const where = target.guest ? 'Convidado · ' + V2.countryName(target.country) + ' · só copas continentais' : career.definitions[target.country].name + ' · ' + leagueOf(target).name + ' · ' + rank + 'º';
     const recent = career.marketLedger.filter(entry => entry.from === target.id || entry.to === target.id).slice(0, 6);
     return '<div class="teams-grid fill"><nav class="tree" aria-label="Países e clubes">' + tree + '</nav><div class="team-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'xl') +
-      '<div><h1>' + esc(target.name) + '</h1><small>' + esc(coach ? coach.name : 'Treinador da CPU') + ' · ' + esc(career.definitions[target.country].name) + ' · ' + esc(leagueOf(target).name) + ' · ' + rank + 'º</small>' +
+      '<div><h1>' + esc(target.name) + '</h1><small>' + esc(coach ? coach.name : 'Treinador da CPU') + ' · ' + esc(where) + '</small>' +
       '<small>Valor do elenco <b>' + short(squadValue(target)) + '</b> · Saldo ' + short(target.budget) + (target.stadium ? ' · ' + esc(target.stadium) : '') + '</small></div>' +
       (target.id === club.id ? '<span class="chip on">Seu clube</span>' : coach ? '<span class="chip">Outro treinador</span>' : '') + '</header>' +
       playerTable(target, { own: target.id === club.id }) +
@@ -908,7 +1049,7 @@
       if (fresh.length) {
         fresh.forEach(offer => { offer.seen = true; });
         const free = !career.coaches[index].clubId && !career.complete;
-        modal = fresh.length > 1 && !free ? { type: 'jobs', coach: index, focus: fresh[0].clubId, title: fresh[0].kind === 'fim' ? 'Propostas de fim de temporada' : 'Novas propostas' } :
+        modal = fresh.length > 1 && !free ? { type: 'jobs', coach: index, focus: offerKey(fresh[0]), title: fresh[0].nation ? 'Convites de seleções' : fresh[0].kind === 'fim' ? 'Propostas de fim de temporada' : 'Novas propostas' } :
           { type: 'job', id: fresh[0].id };
         return;
       }
@@ -927,12 +1068,25 @@
   }
   /* ---------- mercado de treinadores ---------- */
   const tierLabel = { maior: 'Clube maior', parecido: 'Do seu nível', menor: 'Clube menor' };
+  // Proposta de clube ou convite de seleção (o id 'sel:XXX' é a seleção).
+  const offerKey = offer => offer.nation ? 'sel:' + offer.nation : offer.clubId;
   function jobDeadline(offer) {
     const left = V2.jobDaysLeft(career, offer);
     if (left === null) return 'Vale até a 2ª rodada de ' + (career.year + 1);
+    if (offer.nation) return left <= 1 ? 'Responda até a estreia na Copa' : left + ' rodadas até a Copa do Mundo';
     return left <= 1 ? 'Última rodada para responder' : left + ' rodadas para responder';
   }
   function jobCard(offer, focus) {
+    if (offer.nation) {
+      const nation = teamOf(offerKey(offer));
+      const rank = V2.nationRatings(career).findIndex(item => item.code === offer.nation) + 1;
+      return '<article class="job-offer nation' + (focus ? ' focus' : '') + '"><button type="button" class="job-main" data-action="job-focus" data-value="' + offer.coach + '|' + offerKey(offer) + '">' + crest(nation, 'xl') +
+        '<span class="job-text"><b>Seleção ' + esc(nation.name) + '</b><small>' + esc(career.cups.WC?.name || 'Copa do Mundo') + (rank ? ' · ' + rank + 'ª força do mundo' : '') + '</small>' +
+        '<span class="job-chips"><span class="chip on">Seleção</span><span class="chip">Acumula com o clube</span></span><small class="job-reason">' + esc(offer.reason) + '</small></span>' +
+        '<span class="job-facts"><span><small>Força</small><b>' + nation.strength + '</b></span><span><small>Convocados</small><b>' + nation.callup.length + '</b></span></span></button>' +
+        '<div class="job-foot"><small class="job-deadline">' + icon('agenda', 13) + ' ' + jobDeadline(offer) + '</small><span class="actions">' + btn('Recusar', 'job-decline', offer.id, 'small') +
+        btn('Aceitar', 'job-accept', offer.id, 'small primary') + '</span></div></article>';
+    }
     const team = career.clubs[offer.clubId], league = leagueOf(team), place = standing(team);
     const chips = '<span class="chip tier-' + offer.tier + '">' + tierLabel[offer.tier] + '</span>' +
       (offer.move ? '<span class="chip ' + (offer.move === 'sobe' ? 'on' : 'warn') + '">' + (offer.move === 'sobe' ? 'Subiu' : 'Rebaixado') + '</span>' : '');
@@ -946,6 +1100,13 @@
   // Elenco do clube que fez a proposta: força, dinheiro e os jogadores.
   function jobSquad(team) {
     if (!team) return '<section class="panel job-squad"><p class="muted">Escolha uma proposta para ver o elenco.</p></section>';
+    if (team.nation) {
+      const players = [...team.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
+      return '<section class="panel job-squad"><div class="job-squad-head">' + crest(team, 'xl') + '<div><h3>Seleção ' + esc(team.name) + '</h3><small>Convocação atual · ' + players.length + ' jogadores</small></div></div>' +
+        '<div class="table-wrap job-table"><table class="grid-table compact"><thead><tr><th>P</th><th>Jogador</th><th>Clube</th><th class="num">Idade</th><th class="num">Força</th></tr></thead><tbody>' +
+        players.map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) + '</td><td>' + esc(V2.playerClub(career, player.id)?.name || '') +
+          '</td><td class="num">' + player.age + '</td><td class="num"><b>' + player.skill + '</b></td></tr>').join('') + '</tbody></table></div></section>';
+    }
     const players = [...team.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
     const eleven = V2.lineUp(team).map(player => player.id);
     const place = standing(team);
@@ -959,9 +1120,9 @@
   }
   function jobBoard(index, focusId) {
     const offers = V2.jobsOf(career, index);
-    const focus = offers.find(offer => offer.clubId === focusId) || offers[0];
+    const focus = offers.find(offer => offerKey(offer) === focusId) || offers[0];
     if (!offers.length) return '<section class="panel job-empty"><h3>Nenhuma proposta no momento</h3><p class="muted">Siga simulando as rodadas: os clubes procuram treinador de tempos em tempos, e no fim da temporada todos recebem propostas.</p></section>';
-    return '<div class="job-board"><div class="job-offers">' + offers.map(offer => jobCard(offer, offer === focus)).join('') + '</div>' + jobSquad(focus && career.clubs[focus.clubId]) + '</div>';
+    return '<div class="job-board"><div class="job-offers">' + offers.map(offer => jobCard(offer, offer === focus)).join('') + '</div>' + jobSquad(focus && teamOf(offerKey(focus))) + '</div>';
   }
   // Tela de quem está sem clube.
   let jobFocus = '';
@@ -969,7 +1130,7 @@
     const index = career.activeCoach, coach = career.coaches[index];
     if (!freeViews[view]) view = 'jobs';
     const last = career.clubs[coach.fired?.clubId || coach.history?.[coach.history.length - 1]?.clubId];
-    const context = last || Object.values(career.clubs)[0];
+    const context = last || Object.values(career.clubs).find(entry => !entry.guest);
     const offers = V2.jobsOf(career, index);
     const main = view === 'jobs' ? '<div class="board-head"><h1>Propostas</h1><div class="head-facts"><span>' + count(offers.length, 'proposta', 'propostas') + '</span></div></div>' + jobBoard(index, jobFocus) :
       view === 'tables' ? tables(context) : history(context);
@@ -1005,10 +1166,10 @@
       const offer = (career.jobOffers || []).find(entry => entry.id === modal.id);
       if (!offer) { modal = null; return ''; }
       const coach = career.coaches[offer.coach], from = career.clubs[coach.clubId];
-      title = 'Tem clube interessado em você';
-      body = '<div class="career-event"><p>' + (career.coaches.length > 1 ? '<b>' + esc(coach.name) + '</b>, o ' : 'O ') + '<b>' + esc(career.clubs[offer.clubId].name) + '</b> tem interesse em você.</p>' +
-        '<div class="job-list">' + jobCard(offer, false) + '</div><p class="muted">' + (from ? 'Se aceitar, você deixa o ' + esc(from.name) + ' na hora.' : 'Você pode aceitar agora ou comparar com as outras propostas.') + '</p>' +
-        '<div class="actions spaced">' + btn('Ver elenco e decidir', 'jobs-open', offer.coach + '|' + offer.clubId, 'primary') + btn('Depois', 'close-modal') + '</div></div>';
+      title = offer.nation ? 'Convite de seleção' : 'Tem clube interessado em você';
+      body = '<div class="career-event"><p>' + (career.coaches.length > 1 ? '<b>' + esc(coach.name) + '</b>, ' + (offer.nation ? 'a ' : 'o ') : offer.nation ? 'A ' : 'O ') + '<b>' + esc(offer.nation ? 'seleção ' + teamOf(offerKey(offer)).name : career.clubs[offer.clubId].name) + '</b> tem interesse em você.</p>' +
+        '<div class="job-list">' + jobCard(offer, false) + '</div><p class="muted">' + (offer.nation ? 'A seleção não tira você do clube: você comanda os dois.' : from ? 'Se aceitar, você deixa o ' + esc(from.name) + ' na hora.' : 'Você pode aceitar agora ou comparar com as outras propostas.') + '</p>' +
+        '<div class="actions spaced">' + btn(offer.nation ? 'Ver convocados e decidir' : 'Ver elenco e decidir', 'jobs-open', offer.coach + '|' + offerKey(offer), 'primary') + btn('Depois', 'close-modal') + '</div></div>';
     } else if (modal.type === 'jobs') {
       const coach = career.coaches[modal.coach];
       title = modal.title || 'Propostas de emprego';
@@ -1169,23 +1330,24 @@
   }
   function liveGroups() {
     const countries = new Set(career.coaches.filter(coach => coach.clubId).map(coach => career.clubs[coach.clubId].country));
-    const humanIds = new Set(career.coaches.map(coach => coach.clubId));
+    const humanIds = V2.humanTeams(career);
     const byComp = new Map();
     for (const entry of live.entries) (byComp.get(entry.fixture.comp) || byComp.set(entry.fixture.comp, []).get(entry.fixture.comp)).push(entry);
     const groups = [...byComp.entries()].map(([comp, entries]) => {
       const first = entries[0].fixture;
-      const country = first.cup ? (comp === 'INT' || comp === 'MUN' ? '' : comp) : career.leagues[comp]?.country;
       const human = entries.some(entry => humanIds.has(entry.fixture.home) || humanIds.has(entry.fixture.away));
-      const mine = comp === 'INT' || comp === 'MUN' ? entries.some(entry => countries.has(career.clubs[entry.fixture.home].country) || countries.has(career.clubs[entry.fixture.away].country)) : countries.has(country);
-      // A competição do jogo em destaque vem primeiro; depois as outras com treinador humano.
-      const weight = entries.includes(live.entries[live.focus]) ? -1 : human ? 0 : comp === 'MUN' ? .5 : comp === 'INT' ? 1 : first.cup ? 2 : 3 + (career.leagues[comp]?.division || 9);
+      const mine = entries.some(entry => countries.has(teamOf(entry.fixture.home).country) || countries.has(teamOf(entry.fixture.away).country));
+      // A competição do jogo em destaque vem primeiro; depois as outras com treinador humano, as internacionais e as nacionais.
+      const kind = first.cup ? career.cups[comp]?.kind : 'liga';
+      const order = { mundial: .3, selecoes: .4, continental: 1, segunda: 1.2, pre: 1.4, nacional: 2, estadual: 2.4, regional: 2.6, playoff: 2.8 };
+      const weight = entries.includes(live.entries[live.focus]) ? -1 : human ? 0 : first.cup ? order[kind] ?? 2 : 3 + (career.leagues[comp]?.division || 9);
       return { comp, title: compTitle(first), entries, human, mine, weight };
     }).sort((x, y) => x.weight - y.weight || x.title.localeCompare(y.title, 'pt-BR'));
     return groups;
   }
   function liveRows(groups, minute) {
     return groups.map(group => '<div class="bf-group"><h4>' + esc(group.title) + '</h4>' + group.entries.map(entry => {
-      const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away], state = entryState(entry, minute);
+      const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), state = entryState(entry, minute);
       const index = live.entries.indexOf(entry);
       const focusable = Boolean(entry.match);
       const mine = side => entry.match && !entry.match.finished && isHuman(entry.fixture[side]) ? index : null;
@@ -1206,7 +1368,7 @@
   function featuredMarkup() {
     const entry = live.entries[live.focus];
     if (!entry?.match) return '';
-    const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away];
+    const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
     const view = V2.liveView(entry.match);
     const humanSides = ['home', 'away'].filter(side => isHuman(entry.fixture[side]));
     const mine = side => humanSides.includes(side) && !entry.match.finished ? live.focus : null;
@@ -1214,16 +1376,16 @@
     const last = view.highlights.at(-1);
     const list = side => '<ul class="bf-events">' + (last && last.side === side ? highlightLine(last) : '') + '</ul>';
     const tabs = live.entries.filter(item => item.match).length > 1 ? '<div class="bf-tabs">' + live.entries.map((item, index) => item.match ?
-      btn(esc(career.clubs[item.fixture.home].name) + ' × ' + esc(career.clubs[item.fixture.away].name), 'live-focus', index, live.focus === index ? 'small primary' : 'small') : '').join('') + '</div>' : '';
+      btn(esc(teamOf(item.fixture.home).name) + ' × ' + esc(teamOf(item.fixture.away).name), 'live-focus', index, live.focus === index ? 'small primary' : 'small') : '').join('') + '</div>' : '';
     return tabs + '<section class="bf-feature"><div class="bf-feature-head"><b>' + esc(compTitle(entry.fixture)) + '</b></div>' +
       '<div class="bf-score-line"><span class="bf-venue big">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></span>' +
       crest(home, 'large') + teamBar(home, 'home', ' big', mine('home')) + '<b class="bf-score">' + view.home.goals + ' x ' + view.away.goals + '</b>' + teamBar(away, 'away', ' big', mine('away')) + crest(away, 'large') + statsTable(view) + '</div>' +
       '<div class="bf-feature-events">' + list('home') + list('away') + '</div>' +
       (humanSides.length && !entry.match.finished ? '<div class="bf-feature-actions">' + btn(icon('swap', 15) + ' Substituições e tática', 'live-subs', live.focus, 'small primary') +
-        '<small class="muted">Clique no seu time para abrir as substituições · ' + humanSides.map(side => esc(career.clubs[entry.fixture[side]].name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') + '</small></div>' : '') + '</section>';
+        '<small class="muted">Clique no seu time para abrir as substituições · ' + humanSides.map(side => esc(teamOf(entry.fixture[side]).name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') + '</small></div>' : '') + '</section>';
   }
   function subsSide(entry, side) {
-    const clubId = entry.fixture[side], club = career.clubs[clubId], human = isHuman(clubId);
+    const clubId = entry.fixture[side], club = teamOf(clubId), human = isHuman(clubId);
     const squad = V2.liveSquad(entry.match, side), score = V2.liveView(entry.match)[side].goals;
     const skill = id => club.players.find(player => player.id === id)?.skill ?? '';
     const pendingIn = new Set(squad.pending.filter(item => item.type === 'sub').map(item => item.inId)), pendingOut = new Set(squad.pending.filter(item => item.type === 'sub').map(item => item.outId));
@@ -1248,7 +1410,7 @@
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
-    const view = V2.liveView(entry.match), home = career.clubs[entry.fixture.home];
+    const view = V2.liveView(entry.match), home = teamOf(entry.fixture.home);
     return '<div class="bf-subs">' + subsSide(entry, 'home') + '<section class="bf-center"><div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
       '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' +
       '<ul class="bf-events center">' + view.highlights.map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' + statsTable(view) +
@@ -1409,7 +1571,8 @@
   function careerPage() {
     const club = selectedClub();
     if (!club) return freePage();
-    const pages = { squad, lineup: lineupView, agenda, tables, teams, training, base: baseView, finances, history };
+    const pages = { squad, lineup: lineupView, agenda, tables, teams, training, base: baseView, finances, history, nation: nationView };
+    if (view === 'nation' && !myNation()) view = 'squad';
     return '<div class="game">' + toolbar(club) + '<div class="game-body">' + clubPanel(club) + '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div></div>' +
       modalMarkup(club) + '<div id="live">' + liveMarkup() + '</div>';
   }
@@ -1588,7 +1751,7 @@
       case 'remove-coach': draft.coaches.splice(Number(value), 1); render(); break;
       case 'start':
         checkDraftCoaches();
-        career = V2.createCareer(activeCatalog(), draft.countries, draft.coaches);
+        career = V2.createCareer(activeCatalog(), draft.countries, draft.coaches, Date.now(), draft.options || V2.defaultOptions());
         career.offers = [];
         saveId = id();
         await remember();
@@ -1603,7 +1766,16 @@
         selected = { club, id: player };
         render(); break;
       }
-      case 'browse': browseClub = value; view = 'teams'; render(); break;
+      case 'browse': if (!career.clubs[value]) break; browseClub = value; view = selectedClub() ? 'teams' : view; render(); break;
+      case 'nation-tab': nationTab = value; render(); break;
+      case 'callup-toggle': {
+        const nation = myNation();
+        try { V2.toggleCallup(career, nation.code, value); } catch (error) { render(); throw error; }
+        await remember(); render(); break;
+      }
+      case 'callup-auto': { const nation = myNation(); V2.autoCallup(career, nation.code); nation.tactic.grid = null; delete nation.tactic.grid; delete nation.tactic.bench; await remember(); render(); announce('Convocação automática feita: os ' + nation.callup.length + ' melhores.'); break; }
+      case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; await remember(); render(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
+      case 'competition-open': currentCompetition = value; view = 'tables'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
       case 'check-update': await checkUpdate(true); break;
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
@@ -1632,7 +1804,7 @@
         break;
       }
       case 'auto-lineup': {
-        const club = selectedClub();
+        const club = lineupTeam();
         const before = chipRects();
         V2.autoGrid(career, club.id);
         delete club.tactic.bench;
@@ -1642,18 +1814,18 @@
         break;
       }
       case 'preset-save': {
-        const club = selectedClub();
+        const club = lineupTeam();
         const preset = V2.saveLineupPreset(career, club.id, document.querySelector('[data-input="preset-name"]')?.value);
         await remember(); render(); announce('Escalação "' + preset.name + '" salva.'); break;
       }
       case 'preset-load': {
-        const club = selectedClub();
+        const club = lineupTeam();
         const before = chipRects();
         const preset = V2.loadLineupPreset(career, club.id, Number(value));
         await remember(); render(); settle(before); announce('Escalação "' + preset.name + '" carregada.'); break;
       }
       case 'preset-delete': {
-        const club = selectedClub();
+        const club = lineupTeam();
         const preset = club.tactic.presets?.[Number(value)];
         if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
         V2.deleteLineupPreset(career, club.id, Number(value));
@@ -1807,6 +1979,11 @@
         if (!offer) throw Error('A proposta não está mais disponível.');
         const old = career.coaches[offer.coach].clubId;
         const team = V2.acceptJob(career, value);
+        if (offer.nation) {
+          modal = null; jobFocus = '';
+          if (offer.coach === career.activeCoach && career.coaches[offer.coach].clubId) view = 'nation';
+          await remember(); render(); announce('Você assumiu a seleção ' + team.name + '. Faça a convocação para a Copa.'); break;
+        }
         if (old) career.offers = (career.offers || []).filter(entry => entry.clubId !== old && entry.buyer !== old);
         career.alerts = (career.alerts || []).filter(entry => entry.coach !== offer.coach);
         modal = null; selected = null; jobFocus = '';
@@ -1817,7 +1994,7 @@
         const offer = (career.jobOffers || []).find(entry => entry.id === value);
         V2.declineJob(career, value);
         if (modal?.type === 'job') modal = null;
-        await remember(); render(); announce('Você recusou a proposta do ' + (offer ? career.clubs[offer.clubId].name : 'clube') + '.'); break;
+        await remember(); render(); announce(offer?.nation ? 'Você recusou o convite da seleção ' + teamOf(offerKey(offer)).name + '.' : 'Você recusou a proposta do ' + (offer ? career.clubs[offer.clubId].name : 'clube') + '.'); break;
       }
       case 'job-focus': {
         const [coach, clubId] = value.split('|');
@@ -2042,6 +2219,9 @@
             if (!draft.countries.includes(coach.country)) { coach.country = draft.countries[0] || ''; coach.clubId = ''; }
           }
           render(); break;
+        case 'opt-estaduais': draft.options.estaduais = field.checked; render(); break;
+        case 'opt-selecoes': draft.options.selecoes = field.checked; render(); break;
+        case 'opt-regional': draft.options.regionais = field.checked ? [...new Set([...draft.options.regionais, value])] : draft.options.regionais.filter(key => key !== value); render(); break;
         case 'coach-country': draft.coaches[index].country = value; draft.coaches[index].clubId = ''; render(); break;
         case 'coach-club': draft.coaches[index].clubId = value; render(); break;
         case 'pack': await importPack([...field.files]); break;
@@ -2050,7 +2230,7 @@
         case 'ledger': ledgerFilter = value; render(); break;
         case 'leaders': leaderKind = value; render(); break;
         case 'tactic': {
-          const club = selectedClub();
+          const club = lineupTeam();
           const name = field.dataset.name;
           if (name === 'formation') {
             if (!value) return;
@@ -2070,7 +2250,7 @@
   let drag = null;
   const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   function dropTargets(id) {
-    const club = selectedClub();
+    const club = lineupTeam();
     const grid = V2.gridOf(club, upcoming(club, 1)[0] || null);
     const from = Object.keys(grid).find(key => grid[key] === id);
     const chip = document.querySelector('[data-drag="' + CSS.escape(id) + '"]');
@@ -2109,7 +2289,7 @@
     }
   }
   async function gridMove(id, target, from = null) {
-    const club = selectedClub();
+    const club = lineupTeam();
     const player = club.players.find(entry => entry.id === id);
     const before = chipRects();
     const shape = V2.formationName(Object.keys(V2.gridOf(club)));

@@ -7,12 +7,13 @@ globalThis.V2Packs = (() => {
   const MAX_ENTRY = 2 * 1024 * 1024;
   const OFFICIAL = 'https://raw.githubusercontent.com/Brasfoot-Next/database/pack/';
   const safeKey = /^[a-z0-9][a-z0-9_-]{0,77}$/;
-  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml)$/;
+  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml|state-leagues\/[a-z]{2}\.toml|national-teams\/[a-z0-9]{3}\/crest\.png)$/;
+  const roots = ['clubs', 'leagues', 'state-leagues', 'national-teams'];
 
   function contentPath(name) {
     const parts = name.replaceAll('\\', '/').split('/');
     if (parts.some(part => part === '..') || parts.length > 5) return '';
-    if (parts.length > 1 && !['clubs', 'leagues'].includes(parts[0])) parts.shift();
+    if (parts.length > 1 && !roots.includes(parts[0])) parts.shift();
     const path = parts.join('/');
     return packPaths.test(path) ? path : '';
   }
@@ -158,6 +159,8 @@ globalThis.V2Packs = (() => {
     result.age = V2.clamp(Number(player.age) || result.age, 16, 48);
     result.potential = V2.clamp(Number(player.potential) || 0, 0, 10);
     // Lateral (FB) e zagueiro (CB) do pacote viram posições detalhadas do motor do BRASFC.
+    // Nacionalidade (trigrama da FIFA): monta as seleções e a Copa do Mundo.
+    if (/^[A-Z]{3}$/.test(player.country)) result.nat = player.country;
     if (player.position === 'CB') result.pos = 'ZAG';
     else if (player.position === 'FB') result.pos = index % 2 ? 'LE' : 'LD';
     return result;
@@ -176,10 +179,11 @@ globalThis.V2Packs = (() => {
         for (const path of Object.keys(sources).filter(key => key.startsWith('clubs/' + id + '/'))) delete sources[path];
       }
       for (const id of Array.isArray(removals.leagues) ? removals.leagues : []) delete sources['leagues/' + String(id).toLowerCase() + '.toml'];
+      for (const id of Array.isArray(removals.state_leagues) ? removals.state_leagues : []) delete sources['state-leagues/' + String(id).toLowerCase() + '.toml'];
     }
     const merged = new Map(Object.entries(sources));
     const catalog = { name: safeString(manifest.name, 'Pacote importado'), version: safeString(manifest.version, 'local'),
-      source: safeString(manifest.id, 'Pacote local'), clubs: {}, leagues: {} };
+      source: safeString(manifest.id, 'Pacote local'), clubs: {}, leagues: {}, states: {}, nations: {} };
     const byCountry = {};
     const definitions = {};
     let skippedPlayers = 0;
@@ -187,6 +191,20 @@ globalThis.V2Packs = (() => {
       const leagueMatch = path.match(/^leagues\/([a-z0-9-]+)\.toml$/);
       if (leagueMatch) {
         definitions[leagueMatch[1].toUpperCase()] = parseToml(text(merged, path));
+        continue;
+      }
+      // Estaduais: formato da 1ª divisão de cada estado (as outras divisões não têm clubes no jogo).
+      const stateMatch = path.match(/^state-leagues\/([a-z]{2})\.toml$/);
+      if (stateMatch) {
+        const first = (parseToml(text(merged, path)).divisions || []).find(item => Number(item.division) === 1);
+        if (first) catalog.states[stateMatch[1].toUpperCase()] = { format: safeString(first.format, ''), relegated: numeric(first.relegated, 2),
+          finals: Array.isArray(first.two_legged_finals) ? first.two_legged_finals.slice(0, 3).map(Boolean) : [false, false, true] };
+        continue;
+      }
+      const nationMatch = path.match(/^national-teams\/([a-z0-9]{3})\/crest\.png$/);
+      if (nationMatch) {
+        const image = png(merged.get(path));
+        if (image) catalog.nations[nationMatch[1].toUpperCase()] = { crest: image };
         continue;
       }
       const match = path.match(/^clubs\/([a-z0-9-]+)\/([a-z0-9_-]+)\/club\.toml$/);
@@ -211,7 +229,7 @@ globalThis.V2Packs = (() => {
       }
       const color = Array.isArray(config.colors) && /^#[0-9a-f]{6}$/i.test(config.colors[0]) ? config.colors[0] : '#1c7f6c';
       const club = { id, country: code, division: 1, name: safeString(config.name, slug), city: safeString(config.city, ''),
-        stadium: safeString(config.stadium?.name, ''), state: safeString(config.state, ''), strength, color, players,
+        stadium: safeString(config.stadium?.name, ''), state: /^[A-Z]{2}$/.test(config.state) ? config.state : '', strength, color, players,
         crest: png(merged.get(folder + 'crest.png')), kit: png(merged.get(folder + 'kit.png')) };
       (byCountry[code] ||= []).push(club);
     }
@@ -230,9 +248,19 @@ globalThis.V2Packs = (() => {
         const last = number === options.length;
         let count = Math.min(remaining, Math.max(2, numeric(option.teams, remaining)));
         if (last || remaining - count === 1 || remaining - count > Math.max(2, (options.length - number) * 300)) count = remaining;
-        if (option.groups > 1 || option.knockout_teams > 0 || option.promotion_places > 0 || option.relegation_playoff > 0) simplified++;
+        // Regulamento completo da divisão: grupos, mata-mata, acesso e rebaixamento por playoff.
+        const legs = (value, size) => Array.from({ length: size }, (_, i) => Array.isArray(value) ? value[i] === true : true);
+        const relegated = V2.clamp(numeric(option.relegated, 2), 0, Math.floor(count / 2));
         divisions.push({ number, name: safeString(option.division_name, number + 'ª Divisão'), size: count,
-          twoRounds: option.two_rounds !== false, relegated: V2.clamp(numeric(option.relegated, 2), 0, Math.floor(count / 2)) });
+          twoRounds: option.two_rounds !== false, relegated,
+          relegatedDirect: V2.clamp(numeric(option.relegated_directly, relegated), 0, relegated),
+          roundCount: V2.clamp(numeric(option.round_count, 0), 0, 4),
+          groups: V2.clamp(numeric(option.groups, 0), 0, 8),
+          knockout: V2.clamp(numeric(option.knockout_teams, 0), 0, 32),
+          knockoutLegs: legs(option.two_legged_knockout, 7),
+          overall: option.qualify_by_overall_table === true,
+          promotion: V2.clamp(numeric(option.promotion_places, 0), 0, 4),
+          promotionLegs: Array.isArray(option.two_legged_promotion_knockout) ? option.two_legged_promotion_knockout.slice(0, 3).map(Boolean) : [false, false, false] });
         for (const club of ranking.slice(offset, offset + count)) catalog.clubs[club.id] = { ...club, division: number };
         remaining -= count;
         offset += count;
@@ -269,7 +297,7 @@ globalThis.V2Packs = (() => {
       }
       if (index.chunks.reduce((sum, chunk) => sum + Number(chunk.size), 0) > MAX_COMPRESSED) throw Error('O pacote oficial excede o limite de download.');
       const files = new Map(), limits = { compressed: 0, expanded: 0 };
-      const chunks = index.chunks.filter(chunk => chunk.file.startsWith('clubs-') || chunk.file === 'data.zip');
+      const chunks = index.chunks.filter(chunk => chunk.file.startsWith('clubs-') || chunk.file === 'data.zip' || chunk.file === 'national-teams.zip');
       for (let i = 0; i < chunks.length; i++) {
         const chunk = chunks[i];
         progress('Baixando banco oficial · ' + (i + 1) + '/' + chunks.length + '…');

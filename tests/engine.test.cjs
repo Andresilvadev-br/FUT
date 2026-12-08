@@ -62,16 +62,17 @@ test('quatro turnos jogam uma partida compartilhada entre adversários uma únic
 test('temporada contabiliza copas, títulos e acesso antes de recriar o calendário', () => {
   const state = newSave(coaches.slice(0, 1));
   while (!state.complete) V2.submitTurn(state);
-  // Duas copas nacionais, a copa internacional e o Mundial de Clubes.
-  assert.equal(Object.keys(state.cups).length, 4);
-  assert.ok(state.cups.MUN);
-  assert.ok(Object.values(state.cups).every(cup => cup.champion && cup.teams.length === 1));
+  // Copas nacionais, continentais (com os convidados de fora da carreira) e o Mundial de Clubes, todas encerradas.
+  for (const id of ['BRA', 'ARG', 'LIB', 'SUL', 'UCL', 'UEL', 'MUN']) assert.ok(state.cups[id], id);
+  assert.ok(Object.values(state.cups).every(cup => cup.over && cup.phases.every(phase => phase.done)));
+  assert.ok(['BRA', 'ARG', 'LIB', 'UCL', 'MUN'].every(id => state.cups[id].champion));
+  const titles = Object.values(state.cups).filter(cup => cup.champion && !cup.league).length;
   const [promoted] = V2.sortTable(state.leagues['BRA-2'].table, state.clubs);
   const relegated = V2.sortTable(state.leagues['BRA-1'].table, state.clubs).at(-1);
   V2.nextSeason(state);
   assert.equal(state.clubs[promoted.id].division, 1);
   assert.equal(state.clubs[relegated.id].division, 2);
-  assert.equal(state.history[0].champions.length, 8);
+  assert.equal(state.history[0].champions.length, 4 + titles);
   assert.equal(state.year, 2027);
   assert.equal(state.week, 1);
   assert.equal(state.coaches[0].name, coaches[0].name);
