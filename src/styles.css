@@ -865,8 +865,8 @@ button.cup-row:hover span { color: var(--accent); }
 .market-filters select.on, .market-filters input:not(:placeholder-shown) { color: var(--ink); border-color: var(--accent); }
 .mk-clear { min-height: 30px; }
 .market-wrap { flex: none; overflow: hidden; }
-.market-table td { height: 29px; padding-top: 0; padding-bottom: 0; }
-.market-table .button.small { min-height: 22px; padding: 1px 10px; }
+.squad-table.market-table tbody td { height: 34px; padding-top: 0; padding-bottom: 0; }
+.market-table .button.small { min-height: 24px; padding: 2px 12px; }
 .pager { display: flex; align-items: center; gap: 10px; justify-content: flex-end; font-size: .8rem; color: var(--dim); }
 .pager span { margin-right: auto; }
 .pager b { color: var(--ink); font-variant-numeric: tabular-nums; }

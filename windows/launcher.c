@@ -599,11 +599,37 @@ static HResult close_requested(ComObject *self, ComObject *sender, ComObject *ar
     return 0;
 }
 
+/* Barra de título nas cores do jogo (escura, ou clara no tema claro) em vez da barra branca do Windows.
+ * Windows 11 aceita a cor exata; no Windows 10 vale o modo escuro; sem a dwmapi fica a barra padrão. */
+typedef HResult (*SetAttribute)(Handle, DWord, const void *, DWord);
+static SetAttribute window_attribute;
+static void paint_caption(Bool light)
+{
+    if (!window_attribute || !window) return;
+    Bool dark = !light;
+    if (window_attribute(window, 20, &dark, sizeof dark) < 0) window_attribute(window, 19, &dark, sizeof dark);
+    DWord caption = light ? 0x00F4F1EE : 0x0016110C; /* #eef1f4 / #0c1116 (BGR) */
+    DWord ink = light ? 0x0026190F : 0x00F7F3EE;     /* #0f1926 / #eef3f7 */
+    window_attribute(window, 35, &caption, sizeof caption); /* cor da barra */
+    window_attribute(window, 36, &ink, sizeof ink);         /* cor do título */
+    window_attribute(window, 34, &caption, sizeof caption); /* borda */
+}
+
+static Bool same(const WChar *a, const WChar *b);
+typedef HResult (*CallTextOut)(ComObject *, WChar **);
 static HResult message_received(ComObject *self, ComObject *sender, ComObject *args)
 {
     (void)self;
     (void)sender;
-    (void)args;
+    /* O jogo avisa o tema ("tema:claro"/"tema:escuro") e responde "fechar" quando terminou de gravar. */
+    WChar *message = 0;
+    if (args && METHOD(args, 5, CallTextOut)(args, &message) >= 0 && message) {
+        if (same(message, L"tema:claro")) paint_caption(1);
+        else if (same(message, L"tema:escuro")) paint_caption(0);
+        else if (closing) WIN(DestroyWindow)(window);
+        WIN(CoTaskMemFree)(message);
+        return 0;
+    }
     if (closing) WIN(DestroyWindow)(window);
     return 0;
 }
@@ -757,6 +783,9 @@ static Bool open_game(void)
     window = WIN(CreateWindowExW)(0, L"BRASFC.V2", L"BRASFC V2", 0x00CF0000, (int)0x80000000, 0, (int)0x80000000, 0,
         0, 0, instance, 0);
     if (!window) return 0;
+    Handle dwm = WIN(LoadLibraryW)(L"dwmapi.dll");
+    window_attribute = dwm ? (SetAttribute)WIN(GetProcAddress)(dwm, "DwmSetWindowAttribute") : 0;
+    paint_caption(0);
     WIN(ShowWindow)(window, 3); /* maximizada */
     const WChar *runtime = 0;
 #ifdef UPDATE_TEST

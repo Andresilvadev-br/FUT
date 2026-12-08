@@ -3,6 +3,35 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.1',
+    date: '2026-12-08',
+    title: 'Ajustes da 1.0',
+    summary: 'Correções do que vocês encontraram na 1.0: elenco que sumia, troca de posição no intervalo, gols do segundo treinador, força mais baixa na tela, mercado mais folgado e animações mais leves.',
+    highlights: [
+      { demo: 'shirts', title: 'Intervalo sem travas', text: 'Quem já vai ser substituído ainda pode trocar de posição arrastando, e a formação escolhida no intervalo vale na hora, sem desfazer as trocas.' },
+      { demo: 'profiles', title: 'Animações mais leves', text: 'O cenário da abertura e de "O início" agora é desenhado uma vez e reaproveitado; câmera, clarão e escurecimento ficam com a placa de vídeo.' },
+      { demo: 'window', title: 'Barra da janela nas cores do jogo', text: 'A barra de título do Windows deixou de ser branca: fica escura, ou clara no tema claro.' }
+    ],
+    novidades: [
+      'Barra de título da janela nas cores do jogo, acompanhando o tema claro ou escuro.'
+    ],
+    melhorias: [
+      'Força e atributos aparecem 12 pontos abaixo, mais perto da escala do Brasfoot (vale também para saves antigos; a economia e o motor não mudam).',
+      'Mercado com linhas mais folgadas e quantidade de linhas pelo espaço real da tela (inclusive com zoom do Windows).',
+      'Faixas de gol entram em fila quando saem gols ao mesmo tempo, e ficam legíveis em clubes de cor clara.',
+      'Placar preto em todos os jogos dos treinadores na rodada ao vivo.'
+    ],
+    otimizacoes: [
+      'Cenário da abertura e de "O início" guardado em imagem, com teto de resolução e sem brilho por sombra (shadowBlur).',
+      'Animações só com transformação e opacidade (sem desfoque, sombra animada ou filtro SVG).'
+    ],
+    correcoes: [
+      'Lista do elenco aparecia vazia depois de criar a carreira.',
+      'Troca de posição entre titulares no intervalo não funcionava com substituições marcadas.',
+      'Formação escolhida no intervalo desfazia as trocas de posição feitas depois.'
+    ]
+  },
+  {
     version: '1.0.0',
     date: '2026-12-08',
     title: 'Premium Motion',
