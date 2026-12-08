@@ -796,3 +796,13 @@ button.cup-row:hover span { color: var(--accent); }
 /* Campo estreito: a posição já está na grama e a energia só aparece quando está baixa (cor na bolinha). */
 @container (max-width: 520px) { .pitch .gp-p { display: none; } }
 @container (max-width: 420px) { .pitch .gp-e { display: none; } }
+/* Elenco enxuto: cabe na largura da tela, sem rolagem lateral. */
+.squad-table { width: 100%; table-layout: auto; }
+.squad-table td.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 170px; max-width: 240px; }
+.squad-table .ovr { font-size: .9rem; }
+.traits-cell { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 230px; }
+.trait { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-size: .7rem; line-height: 1.5; color: var(--text, inherit); }
+.squad-wrap { overflow-x: hidden; }
+.squad-wrap { container-type: inline-size; }
+@container (max-width: 760px) { .squad-table .col-traits { display: none; } }
+@container (max-width: 560px) { .squad-table .col-side, .squad-table td.col-side { display: none; } }

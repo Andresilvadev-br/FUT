@@ -535,9 +535,10 @@
   }
 
   /* ---------- carreira: tabela de jogadores ---------- */
+  // Elenco enxuto como no Brasfoot: posição, lado, overall, energia, valor, características, idade e gols.
+  // Os atributos detalhados ficam na ficha do jogador.
   const columns = [
-    ['pos', 'P'], ['name', 'Nome'], ['side', 'L'], ['gol', 'Gol'], ['def', 'Des'], ['arm', 'Arm'], ['fin', 'Fin'], ['vel', 'Vel'], ['tec', 'Tec'], ['pas', 'Pas'],
-    ['skill', 'F'], ['fitness', 'Energia'], ['salary', 'Salário'], ['value', 'Valor'], ['traits', 'Car.'], ['age', 'Idade'], ['goals', 'G']
+    ['pos', 'Pos'], ['name', 'Nome'], ['side', 'Lado'], ['skill', 'Overall'], ['fitness', 'Energia'], ['value', 'Valor'], ['traits', 'Características'], ['age', 'Idade'], ['goals', 'Gols']
   ];
   function sortValue(player, keyName) {
     if (keyName === 'pos') return posOrder.indexOf(posCode(player)) * 1000 - player.skill;
@@ -556,7 +557,7 @@
       const base = typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y;
       return (numericDesc ? -base : base) * sortDir;
     });
-    const head = columns.map(([id, label]) => '<th scope="col" class="' + (['name', 'traits'].includes(id) ? '' : 'num') + '"><button type="button" class="sort' +
+    const head = columns.map(([id, label]) => '<th scope="col" class="col-' + id + (['name', 'traits'].includes(id) ? '' : ' num') + '"><button type="button" class="sort' +
       (sortKey === id ? ' on' : '') + '" data-action="sort" data-value="' + id + '">' + label + (sortKey === id ? (sortDir === 1 ? ' ▾' : ' ▴') : '') + '</button></th>').join('') +
       (options.own ? '<th scope="col">Situação</th>' : '');
     const body = players.map(player => {
@@ -565,9 +566,9 @@
       return '<tr class="pos-' + player.position + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(club.id + '|' + player.id) + '" tabindex="0">' +
         '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
-        '<td class="num">' + a.side + '</td>' + V2.attributeKeys.map(k => '<td class="num attr' + (a[k] >= 70 ? ' hi' : a[k] < 25 ? ' lo' : '') + '">' + a[k] + '</td>').join('') +
-        '<td class="num"><b>' + player.skill + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
-        '<td class="num">' + short(player.salary) + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell">' + esc(a.traits.map(t => t.slice(0, 3)).join('/')) + '</td>' +
+        '<td class="num col-side">' + a.side + '</td>' +
+        '<td class="num"><b class="ovr">' + player.skill + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
+        '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits">' + a.traits.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
         (options.own ? '<td>' + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(career.clubs[player.loan.from]?.name || '') + '">Emprestado</span> ' : '') +
           (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : '') + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +
