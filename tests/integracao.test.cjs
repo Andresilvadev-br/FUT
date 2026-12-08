@@ -300,3 +300,122 @@ test('economia estável em várias temporadas: saldos finitos, elencos e contrat
   const budgets = Object.values(state.clubs).map(c => c.budget).sort((a, b) => a - b);
   assert.ok(budgets[Math.floor(budgets.length / 2)] > 0, 'mediana dos saldos positiva');
 });
+
+test('troca de formação durante o jogo chega ao motor e reposiciona quem está em campo', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'formacao');
+  const round0 = V2.beginRound(state);
+  const entry = round0.entries.find(e => e.match && (e.fixture.home === 'bra-1-1' || e.fixture.away === 'bra-1-1'));
+  const side = entry.fixture.home === 'bra-1-1' ? 'home' : 'away';
+  entry.match.teams[side].ai = false;
+  while (entry.match.tick < 1200) entry.match.step();
+  const before = entry.match.teams[side].tactic.formation;
+  const target = before === '4-3-3' ? '3-5-2' : '4-3-3';
+  V2.liveDecide(entry.match, side, { formation: target });
+  while (entry.match.tick < 3000 && entry.match.teams[side].tactic.formation !== target) entry.match.step();
+  assert.equal(entry.match.teams[side].tactic.formation, target);
+  const applied = entry.match.applied.filter(a => a.side === side && a.decision.type === 'formation');
+  assert.ok(applied.length && !applied[0].rejected, JSON.stringify(applied[0]));
+  V2.finishRound(state, round0);
+});
+
+test('suspensão separada por competição e cartões/lesões no modelo rápido', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'suspensao');
+  const club = state.clubs['bra-1-1'];
+  const p = V2.lineUp(club)[3];
+  p.ban = 1;
+  const cup = { comp: 'BRA', cup: true };
+  assert.equal(V2.available(p), false);
+  assert.equal(V2.available(p, cup), true, 'suspenso na liga joga a copa');
+  p.ban = 0; p.cupBans = { BRA: 1 };
+  assert.equal(V2.available(p), true);
+  assert.equal(V2.available(p, cup), false);
+  assert.ok(!V2.lineUp(club, cup).includes(p));
+  let cards = 0, reds = 0, injuries = 0, games = 0;
+  for (let w = 0; w < 8; w++) {
+    const r = V2.beginRound(state);
+    for (const e of r.entries) if (e.quick) { games++; cards += e.quick.booked.length; reds += e.quick.sentOff.length; injuries += e.quick.injured.length; }
+    V2.finishRound(state, r);
+  }
+  assert.ok(cards / games > 3 && cards / games < 7, 'amarelos por jogo ' + cards / games);
+  assert.ok(reds > 0 && injuries > 0);
+  const banned = Object.values(state.clubs).flatMap(c => c.players).filter(x => x.ban > 0 || Object.values(x.cupBans || {}).some(n => n > 0));
+  assert.ok(banned.length > 0, 'suspensões também vêm dos jogos rápidos');
+});
+
+test('diretoria da IA: ingresso pela ocupação, empréstimo no aperto e quitação na folga', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'ia-economia');
+  const full = state.clubs['bra-1-3'], empty = state.clubs['bra-1-4'], broke = state.clubs['bra-1-5'];
+  full.occupancy = [1, 1, 1, 1]; empty.occupancy = [.2, .2, .3]; full.budget = 1e5; broke.budget = -1e7;
+  round(state);
+  assert.ok(V2.ticketPrice(full) > V2.ticketBase(full), 'estádio cheio: ingresso sobe');
+  assert.ok(V2.ticketPrice(empty) < V2.ticketBase(empty), 'estádio vazio: ingresso desce');
+  assert.equal(broke.loans.length, 1, 'caixa negativo: empréstimo');
+  broke.budget = 1e9;
+  round(state);
+  assert.equal(broke.loans.length, 0, 'caixa folgado: quita');
+  assert.equal(state.clubs['bra-1-1'].loans, undefined, 'clube humano não é mexido');
+});
+
+test('negociação de patrocínio: aumento aceito vale na assinatura; recusa retira a proposta', () => {
+  let accepted = 0, refused = 0;
+  for (let i = 0; i < 12; i++) {
+    const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'negocia' + i);
+    const before = V2.sponsorOffers(state, state.clubs['bra-1-1'])[1];
+    const r = V2.negotiateSponsor(state, 'bra-1-1', 1, 20);
+    assert.throws(() => V2.negotiateSponsor(state, 'bra-1-1', 1, 10), /já foi/);
+    if (r.accepted) {
+      accepted++;
+      assert.equal(r.offer.perRound, Math.round(before.perRound * 1.2 / 1000) * 1000);
+      assert.equal(V2.chooseSponsor(state, 'bra-1-1', 1).perRound, r.offer.perRound);
+    } else {
+      refused++;
+      assert.throws(() => V2.chooseSponsor(state, 'bra-1-1', 1), /retirou/);
+    }
+  }
+  assert.ok(accepted > 0 && refused > 0, accepted + '/' + refused);
+});
+
+test('rodada interrompida é retomada idêntica: mesmas decisões no mesmo tick, mesmo resultado', () => {
+  const play = (stopAt) => {
+    const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'retoma');
+    const round = V2.beginRound(state);
+    const index = round.entries.findIndex(e => e.match);
+    const entry = round.entries[index];
+    const side = entry.fixture.home === 'bra-1-1' ? 'home' : 'away';
+    const log = { year: round.year, week: round.week, tick: 0, decisions: [] };
+    const decide = (change) => { V2.liveDecide(entry.match, side, change); log.decisions.push({ entry: index, side, change, tick: entry.match.tick }); };
+    const stepTo = t => { for (const e of round.entries) if (e.match) while (!e.match.finished && e.match.tick < t) e.match.step(); };
+    stepTo(900); decide({ assistant: false }); decide({ mentality: 'ofensiva' });
+    stepTo(2500); const bench = V2.liveSquad(entry.match, side).bench[0]; const out = V2.liveSquad(entry.match, side).onPitch.find(p => p.slotPos !== 'GOL');
+    decide({ sub: { out: out.id, in: bench.id } });
+    stepTo(3600); decide({ formation: '3-5-2' });
+    if (stopAt) {
+      stepTo(stopAt); log.tick = stopAt;
+      const resumed = V2.resumeRound(state, JSON.parse(JSON.stringify(log)));
+      return V2.finishRound(state, resumed).matches.map(m => [m.hg, m.ag, m.events.length]);
+    }
+    return V2.finishRound(state, round).matches.map(m => [m.hg, m.ag, m.events.length]);
+  };
+  const straight = play(0);
+  assert.deepEqual(play(4200), straight);
+  assert.deepEqual(play(5000), straight);
+});
+
+test('Mundial de Clubes: campeões da temporada, campo neutro, campeão na história', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'mundial');
+  assert.equal(state.mundial.weeks.length, 3);
+  assert.equal(state.mundial.weeks.at(-1), state.lastWeek);
+  while (state.week < state.mundial.weeks[0]) round(state);
+  const mun = state.cups.MUN;
+  assert.ok(mun && mun.teams.length === 8);
+  assert.ok(mun.teams.includes(state.cups.INT.champion));
+  for (const league of Object.values(state.leagues).filter(l => l.division === 1)) assert.ok(mun.teams.includes(V2.sortTable(league.table, state.clubs)[0].id));
+  const fixtures = V2.cupFixtures(state).filter(f => f.comp === 'MUN');
+  assert.equal(fixtures.length, 4);
+  assert.ok(fixtures.every(f => f.neutral));
+  while (!state.complete) round(state);
+  assert.ok(state.cups.MUN.champion);
+  V2.nextSeason(state);
+  assert.ok(state.history[0].champions.some(c => c.competition === 'Mundial de Clubes'));
+  assert.equal(state.cups.MUN, undefined);
+});
