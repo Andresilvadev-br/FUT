@@ -49,7 +49,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag=v0.1.0
+          tag="v$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then tag="$GITHUB_REF_NAME"; fi
           files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/SHA256SUMS.txt)
           if gh release view "$tag" >/dev/null 2>&1; then
@@ -60,7 +60,7 @@ jobs:
               fi
             done
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --title "BRASFC V2 ${tag#v}" --generate-notes "${files[@]}"
+            gh release create "$tag" --target "$GITHUB_SHA" --title "BRASFC V2 ${tag#v}" --latest --generate-notes "${files[@]}"
           fi
           assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
           for file in "${files[@]}"; do
