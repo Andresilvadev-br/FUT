@@ -5,7 +5,7 @@ Manager de futebol offline para Windows, com simulação própria e carreiras lo
 ## Jogar no Windows
 
 1. Abra `BRASFC-V2-Setup.exe`. Ele instala o jogo para seu usuário e cria atalhos na área de trabalho e no menu Iniciar. Quem preferir não instalar pode extrair o ZIP e abrir `BRASFC-V2.exe`.
-2. Clique em **Novo jogo**, selecione os países, preencha os nomes dos treinadores e escolha os clubes.
+2. Clique em **Novo jogo**, selecione os países e preencha os nomes dos treinadores. Em **Escolher time**, o seletor mostra cada clube com escudo, estrelas, força de ataque, meio e defesa, e o time titular na formação padrão. Use ◀ ▶ (ou as setas ← →) para trocar de clube, ↑ ↓ para trocar de divisão e Enter para escolher. O treinador começa com a formação padrão do clube.
 3. O banco que acompanha o jogo tem 10 países com duas divisões cada, 160 clubes e 3.520 jogadores fictícios. Para jogar com todas as ligas e times, clique em **Baixar banco completo** no menu inicial ou nas configurações iniciais, ou em **Importar arquivo** para usar um ZIP de patch.
 4. Use a tela **Carreiras** para exportar backups JSON. O save automático fica na pasta `%LOCALAPPDATA%\BRASFC V2\Perfil`.
 
@@ -53,7 +53,7 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - Calendário com datas próprias para as copas nacionais e para a copa internacional, cuja final é depois da última rodada da liga.
 - **Rodada ao vivo** no estilo Brasfoot.
   - **Jogo em destaque.** O jogo do treinador fica em cima, com estádio, público, placar, o último lance e estatísticas: posse, finalizações, no gol/fora, desarmes e passes errados.
-  - **Lista de jogos.** Embaixo ficam os jogos das competições do país dos treinadores, cada um com estádio, público e último lance. O seletor **Ver** mostra outras competições.
+  - **Lista de jogos.** Embaixo ficam os jogos das competições do país dos treinadores, cada um com estádio, público e último lance. A competição do jogo em destaque vem primeiro e a tela abre com esse jogo no meio, mesmo em divisões inferiores. O seletor **Ver** mostra outras competições.
   - **Substituições e tática.** Clique no seu time (no jogo em destaque ou na lista) ou no botão **Substituições e tática**. A tela pausa o jogo e mostra os dois campos, reservas com força e energia, formação, mentalidade, estilo, marcação e "concentrar ataques". As trocas entram na próxima parada. No intervalo, a tela abre sozinha nos jogos com treinador. A troca de formação reposiciona os jogadores em campo pelo "melhor 11" do BRASFC.
   - **Retomada.** O progresso da rodada ao vivo é salvo a cada poucos segundos, ao pausar e ao fechar a janela. Ao reabrir, a rodada volta no mesmo minuto, com o mesmo placar e as mesmas decisões.
   - **Assistente.** O assistente faz as trocas automáticas enquanto estiver ligado. Com ele desligado, uma lesão pausa o jogo e abre a tela de substituição.

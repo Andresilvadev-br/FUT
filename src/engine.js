@@ -261,7 +261,8 @@ globalThis.V2 = (() => {
     };
     for (const club of Object.values(state.clubs)) {
       const budget = Math.round(club.strength ** 2 * (club.division === 1 ? 2050 : 1300));
-      Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: '4-4-2', mentality: 'equilibrada', style: 'posse', intensity: 'Normal', starters: [] }, finances: [] });
+      // O treinador começa na formação padrão do clube, a mesma mostrada no seletor de time.
+      Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: defaultFormation(club), mentality: 'equilibrada', style: 'posse', intensity: 'Normal', starters: [] }, finances: [] });
     }
     return arrangeSeason(prepareState(state));
   }
@@ -276,6 +277,35 @@ globalThis.V2 = (() => {
       player.pos = cycle[used[player.position]++ % cycle.length];
     }
   }
+  // Perfil de treinador e formação "padrão" de cada clube (os mesmos que a IA usa no comando dele).
+  function clubProfile(club) { return M.COACH_PROFILES[aiProfiles[hash(club.id + '|perfil') % aiProfiles.length]]; }
+  function defaultFormation(club) {
+    const profile = clubProfile(club);
+    return profile.formations[hash(club.id + '|formacao') % profile.formations.length];
+  }
+  // Prévia de um clube para o seletor de time: formação padrão, onze titulares e força por setor.
+  function previewClub(club) {
+    const copy = { ...club, players: club.players.map(player => ({ ...player })) };
+    assignPositions(copy);
+    const formation = defaultFormation(club);
+    copy.tactic = { formation, starters: [] };
+    const shape = slots(formation);
+    const eleven = lineUp(copy).map((player, i) => ({ player, slot: shape[i] }));
+    const sector = { LD: 'DEF', ZAG: 'DEF', LE: 'DEF', VOL: 'MEI', MC: 'MEI', MEI: 'MEI', PD: 'ATA', PE: 'ATA', ATA: 'ATA' };
+    const ratings = {};
+    for (const key of ['ATA', 'MEI', 'DEF']) {
+      const group = eleven.filter(item => sector[item.slot.position] === key);
+      ratings[key] = group.length ? Math.round(group.reduce((sum, item) => sum + item.player.skill, 0) / group.length) : 0;
+    }
+    return { formation, eleven, ratings };
+  }
+  // Força rápida de um clube (os melhores por setor: 1 goleiro, 4 defensores, 4 meias e 2 atacantes), para comparar clubes.
+  function clubRating(club) {
+    const need = { GOL: 1, DEF: 4, MEI: 4, ATA: 2 };
+    const best = Object.entries(need).flatMap(([position, count]) =>
+      club.players.filter(player => player.position === position).map(player => player.skill).sort((a, b) => b - a).slice(0, count));
+    return best.length ? best.reduce((sum, value) => sum + value, 0) / best.length : 0;
+  }
   function normalizeTactic(tactic, club, human) {
     const t = tactic || {};
     if (!M.MENTALITIES.includes(t.mentality)) {
@@ -289,8 +319,8 @@ globalThis.V2 = (() => {
     if (!Array.isArray(t.starters)) t.starters = [];
     if (!human && !t.coach) {
       // Treinador da IA com perfil próprio (os sete perfis do BRASFC): diversidade tática entre os clubes.
-      const profile = M.COACH_PROFILES[aiProfiles[hash(club.id + '|perfil') % aiProfiles.length]];
-      Object.assign(t, { coach: profile.id, formation: profile.formations[hash(club.id + '|formacao') % profile.formations.length], mentality: profile.mentality, style: profile.style });
+      const profile = clubProfile(club);
+      Object.assign(t, { coach: profile.id, formation: defaultFormation(club), mentality: profile.mentality, style: profile.style });
     }
     return t;
   }
@@ -1092,7 +1122,7 @@ globalThis.V2 = (() => {
     return { player, price, origin, destination };
   }
 
-  return { motor: M, engineVersion: M.ENGINE_VERSION, YEAR, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+  return { motor: M, engineVersion: M.ENGINE_VERSION, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

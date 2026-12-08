@@ -234,7 +234,80 @@
     draft = { countries: [code], coaches: [{ name: '', country: code, clubId: '' }] };
     navigate('setup');
   }
+  /* ---------- seletor de time ---------- */
+  // Clubes de um país para o seletor: divisão por divisão, em ordem alfabética, sem os já escolhidos por outro treinador.
+  function pickList(code, index) {
+    const catalog = activeCatalog();
+    const taken = new Set(draft.coaches.filter((coach, j) => j !== index).map(coach => coach.clubId));
+    return (catalog.leagues[code]?.divisions || []).flatMap(division => Object.values(catalog.clubs)
+      .filter(club => club.country === code && club.division === division.number && !taken.has(club.id))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')));
+  }
+  const previews = new Map();
+  let ratingScale = null;
+  function preview(club) {
+    if (!previews.has(club.id)) previews.set(club.id, V2.previewClub(club));
+    return previews.get(club.id);
+  }
+  // Estrelas pela posição do clube entre todos os clubes do banco (de 1 a 5, de meia em meia).
+  function clubStars(club) {
+    const catalog = activeCatalog();
+    if (ratingScale?.catalog !== catalog) {
+      ratingScale = { catalog, values: Object.values(catalog.clubs).map(V2.clubRating).sort((a, b) => a - b) };
+      previews.clear();
+    }
+    const value = V2.clubRating(club), list = ratingScale.values;
+    const below = list.filter(item => item < value).length;
+    return Math.max(1, Math.min(5, Math.round((1 + 4 * below / Math.max(1, list.length - 1)) * 2) / 2));
+  }
+  function starRow(count) {
+    return '<span class="pick-stars" aria-label="' + String(count).replace('.', ',') + ' estrelas">' + [1, 2, 3, 4, 5].map(n =>
+      '<i class="' + (count >= n ? 'on' : count >= n - .5 ? 'half' : '') + '">★</i>').join('') + '</span>';
+  }
+  function pickChip(coach, index) {
+    const club = coach.clubId && activeCatalog().clubs[coach.clubId];
+    const division = club && activeCatalog().leagues[club.country]?.divisions.find(item => item.number === club.division);
+    return '<button type="button" class="pick-chip' + (club ? '' : ' empty') + '" data-action="pick-open" data-value="' + index + '">' +
+      (club ? crest(club, 'large') + '<span><b>' + esc(club.name) + '</b><small>' + esc(V2.countryName(club.country)) + ' · ' + esc(division?.name || '') + '</small></span><em>Trocar</em>' :
+        '<span><b>Escolher time</b><small>Abre o seletor de clubes</small></span><em>›</em>') + '</button>';
+  }
+  function pickCurrent() {
+    const p = draft.picker, list = pickList(p.country, p.index);
+    return { list, club: list.find(club => club.id === p.clubId) || list[0] || null };
+  }
+  function picker() {
+    const catalog = activeCatalog(), p = draft.picker, coach = draft.coaches[p.index];
+    const { list, club } = pickCurrent();
+    const league = catalog.leagues[p.country];
+    const division = club && league.divisions.find(item => item.number === club.division);
+    const arrow = (action, step, label) => btn(step < 0 ? '◀' : '▶', action, step, 'pick-arrow', false, ' aria-label="' + label + '"');
+    const many = draft.countries.length > 1;
+    let left, right;
+    if (!club) {
+      left = '<div class="pick-card team"><p class="muted">Nenhum clube livre neste país.</p></div>';
+      right = '';
+    } else {
+      const view = preview(club);
+      left = '<div class="pick-card team active"><h3>' + esc(club.name) + '</h3><div class="pick-crest-row">' + arrow('pick-club', -1, 'Clube anterior') +
+        crest(club, 'huge') + arrow('pick-club', 1, 'Próximo clube') + '</div>' + starRow(clubStars(club)) +
+        '<div class="pick-ratings">' + ['ATA', 'MEI', 'DEF'].map(key => '<span><small>' + key + '</small><b>' + view.ratings[key] + '</b></span>').join('') + '</div>' +
+        '<small class="pick-count">' + (list.indexOf(club) + 1) + ' de ' + list.length + ' · ' + esc(club.stadium || '') + '</small></div>' +
+        '<div class="pick-card league">' + arrow('pick-division', -1, 'Divisão anterior') + '<div><small>' + esc(league.name) + '</small><b>' + esc(division?.name || '') + '</b></div>' +
+        arrow('pick-division', 1, 'Próxima divisão') + '</div>';
+      const spots = view.eleven.map(({ player, slot }) => '<div class="pick-spot' + (slot.position === 'GOL' ? ' keeper' : '') + '" style="top:' + (6 + slot.y * .84) + '%;left:' + slot.x + '%">' +
+        shirt(slot.position === 'GOL' ? { ...club, kit: '', color: '#2b6cb0' } : club) + '<b>' + player.skill + '</b><span>' + esc(player.name.split(/[ ,]+/).filter(Boolean).pop()) + '</span></div>').join('');
+      right = '<section class="pick-panel"><h2>Padrão <span>' + esc(club.name) + '</span></h2><p class="pick-formation">' + esc(view.formation) + '</p>' +
+        '<div class="pick-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></section>';
+    }
+    return '<main class="menu-screen picker-screen"><section class="picker"><header class="picker-head">' + logo() + '<p>Treinador ' + (p.index + 1) +
+      (coach.name.trim() ? ' · <b>' + esc(coach.name.trim()) + '</b>' : '') + '</p>' + themeToggle() + '</header>' +
+      '<div class="picker-body"><div class="picker-left"><div class="pick-card country">' + (many ? arrow('pick-country', -1, 'País anterior') : '<span></span>') +
+      '<b>' + esc(league?.name || '') + '</b>' + (many ? arrow('pick-country', 1, 'Próximo país') : '<span></span>') + '</div>' + left + '</div>' + right + '</div>' +
+      '<footer class="picker-foot"><small class="muted">← → troca o clube · ↑ ↓ troca a divisão · Enter seleciona · Esc volta</small><div class="actions">' +
+      btn('Voltar', 'pick-cancel', '') + btn('Selecionar', 'pick-confirm', '', 'primary', !club) + '</div></footer></section></main>';
+  }
   function creation() {
+    if (draft.picker) return picker();
     const catalog = activeCatalog();
     const leagues = Object.values(catalog.leagues).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const chosen = draft.countries.map(code => catalog.leagues[code]).filter(Boolean);
@@ -250,14 +323,7 @@
       (draft.coaches.length < 4 && draft.coaches.length < clubs.length ? btn('+ Adicionar', 'add-coach', '', 'small') : '') + '</div>' +
       draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span>' +
         '<label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' +
-        '<label class="field">País<select data-input="coach-country" data-index="' + i + '">' +
-        chosen.map(league => option(league.country, league.name, coach.country)).join('') + '</select></label>' +
-        '<label class="field">Clube<select data-input="coach-club" data-index="' + i + '">' + option('', 'Escolha o clube', coach.clubId) +
-        (catalog.leagues[coach.country]?.divisions || []).map(division =>
-          '<optgroup label="' + esc(division.name) + '">' + clubs.filter(club => club.country === coach.country && club.division === division.number &&
-            !draft.coaches.some((other, j) => j !== i && other.clubId === club.id)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
-            .map(club => option(club.id, club.name, coach.clubId)).join('') + '</optgroup>').join('') +
-        '</select></label>' + (i ? btn(icon('close', 16), 'remove-coach', i, 'icon-only', false, ' aria-label="Remover treinador"') : '<span></span>') + '</div>').join('') +
+        pickChip(coach, i) + (i ? btn(icon('close', 16), 'remove-coach', i, 'icon-only', false, ' aria-label="Remover treinador"') : '<span></span>') + '</div>').join('') +
       '<p class="hint">Até quatro treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
     const summary = '<section class="group"><h2>Resumo</h2><ul class="facts">' +
       [['Países', chosen.length], ['Divisões', chosen.reduce((sum, league) => sum + league.divisions.length, 0)], ['Clubes', clubs.length],
@@ -890,7 +956,8 @@
       const country = first.cup ? (comp === 'INT' || comp === 'MUN' ? '' : comp) : career.leagues[comp]?.country;
       const human = entries.some(entry => humanIds.has(entry.fixture.home) || humanIds.has(entry.fixture.away));
       const mine = comp === 'INT' || comp === 'MUN' ? entries.some(entry => countries.has(career.clubs[entry.fixture.home].country) || countries.has(career.clubs[entry.fixture.away].country)) : countries.has(country);
-      const weight = human ? 0 : comp === 'MUN' ? .5 : comp === 'INT' ? 1 : first.cup ? 2 : 3 + (career.leagues[comp]?.division || 9);
+      // A competição do jogo em destaque vem primeiro; depois as outras com treinador humano.
+      const weight = entries.includes(live.entries[live.focus]) ? -1 : human ? 0 : comp === 'MUN' ? .5 : comp === 'INT' ? 1 : first.cup ? 2 : 3 + (career.leagues[comp]?.division || 9);
       return { comp, title: compTitle(first), entries, human, mine, weight };
     }).sort((x, y) => x.weight - y.weight || x.title.localeCompare(y.title, 'pt-BR'));
     return groups;
@@ -1067,13 +1134,27 @@
     const controls = live ? [live.done, live.speed, live.paused, live.subs].join('|') : '';
     const current = node.querySelector('.live');
     if (!current || node.dataset.controls !== controls) {
+      // Redesenho completo (pausa, velocidade, substituições): mantém a rolagem da lista de jogos.
+      if (current && !current.classList.contains('subs-mode')) live.listScroll = current.querySelector('.live-main')?.scrollTop || 0;
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
-      return;
+      const main = node.querySelector('.live-main');
+      if (main && live?.subs === null) main.scrollTop = live.listScroll || 0;
+    } else {
+      const main = current.querySelector('.live-main');
+      const fresh = liveMain();
+      if (main.innerHTML !== fresh) main.innerHTML = fresh;
     }
-    const main = current.querySelector('.live-main');
-    const fresh = liveMain();
-    if (main.innerHTML !== fresh) main.innerHTML = fresh;
+    centerLive();
+  }
+  // Ao abrir a rodada (e ao trocar o jogo em destaque), rola até o jogo do treinador, no meio da tela.
+  function centerLive() {
+    if (!live || live.subs !== null || live.centered === live.focus) return;
+    const main = document.querySelector('#live .live-main'), row = main?.querySelector('.bf-row.focus');
+    if (!row) return;
+    live.centered = live.focus;
+    const box = main.getBoundingClientRect(), place = row.getBoundingClientRect();
+    main.scrollTop += place.top - box.top - (box.height - place.height) / 2;
   }
 
   /* ---------- propostas ---------- */
@@ -1244,6 +1325,40 @@
           if (!draft.countries.includes(coach.country)) { coach.country = draft.countries[0] || ''; coach.clubId = ''; }
         }
         render(); break;
+      case 'pick-open': {
+        const coach = draft.coaches[Number(value)];
+        const country = draft.countries.includes(coach.country) ? coach.country : draft.countries[0];
+        if (!country) { announce('Marque pelo menos um país antes de escolher o time.', true); break; }
+        draft.picker = { index: Number(value), country, clubId: coach.clubId };
+        render(); break;
+      }
+      case 'pick-club': case 'pick-division': {
+        const { list, club } = pickCurrent();
+        if (!club) break;
+        let at = list.indexOf(club);
+        if (action === 'pick-club') at = (at + Number(value) + list.length) % list.length;
+        else {
+          // Primeiro clube da divisão vizinha (dá a volta entre a primeira e a última).
+          const divisions = [...new Set(list.map(item => item.division))];
+          const next = divisions[(divisions.indexOf(club.division) + Number(value) + divisions.length) % divisions.length];
+          at = list.findIndex(item => item.division === next);
+        }
+        draft.picker.clubId = list[at].id;
+        render(); break;
+      }
+      case 'pick-country': {
+        const codes = draft.countries;
+        draft.picker.country = codes[(codes.indexOf(draft.picker.country) + Number(value) + codes.length) % codes.length];
+        draft.picker.clubId = '';
+        render(); break;
+      }
+      case 'pick-confirm': {
+        const { club } = pickCurrent();
+        if (club) Object.assign(draft.coaches[draft.picker.index], { country: club.country, clubId: club.id });
+        draft.picker = null;
+        render(); break;
+      }
+      case 'pick-cancel': draft.picker = null; render(); break;
       case 'add-coach': draft.coaches.push({ name: '', country: draft.countries[0], clubId: '' }); render(); break;
       case 'remove-coach': draft.coaches.splice(Number(value), 1); render(); break;
       case 'start':
@@ -1528,7 +1643,7 @@
       }
     }
   }
-  const instant = ['route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
@@ -1549,6 +1664,11 @@
     handle(target);
   });
   document.addEventListener('keydown', event => {
+    if (route === 'setup' && draft?.picker && !event.target.matches('input, select, textarea')) {
+      const keys = { ArrowLeft: ['pick-club', -1], ArrowRight: ['pick-club', 1], ArrowUp: ['pick-division', -1], ArrowDown: ['pick-division', 1], Enter: ['pick-confirm', ''], Escape: ['pick-cancel', ''] };
+      const key = keys[event.key];
+      if (key && !(event.key === 'Enter' && event.target.matches('button'))) { event.preventDefault(); dispatch(key[0], String(key[1])).catch(fail); return; }
+    }
     if (event.key === 'Escape' && live?.subs !== null && live?.subs !== undefined && !modal) { handle(document.querySelector('[data-action="live-back"]')); return; }
     if (event.key === 'Escape' && modal && !career?.negotiation) { modal = null; render(); return; }
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-action]')) { event.preventDefault(); handle(event.target); }
