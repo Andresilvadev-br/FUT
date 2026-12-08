@@ -152,12 +152,31 @@ globalThis.V2Packs = (() => {
   function text(files, path) { return files.has(path) ? textDecoder.decode(files.get(path)) : ''; }
   function safeString(value, fallback = '') { return typeof value === 'string' && value.trim() ? value.trim().slice(0, 110) : fallback; }
   function numeric(value, fallback) { return Number.isFinite(value) ? value : fallback; }
+  // Força do clube pelo nível do banco (1 a 25), na escala de overall do Brasfoot: o topo da Europa perto de 88,
+  // clubes de nível intermediário na casa dos 70 e as divisões de baixo entre 40 e 55.
+  const LEVEL_CURVE = [[1, 38], [10, 54], [14, 62], [19, 71], [21, 76], [24, 85], [25, 88]];
+  // Ligas fora da Europa ficam um degrau abaixo da Europa do mesmo nível (Flamengo perto de Valencia e Athletic, não de Chelsea).
+  const LEVEL_OFFSET = { CONMEBOL: -2, CONCACAF: -2, CAF: -2, AFC: -2, OFC: -2 };
+  function levelStrength(level) {
+    for (let i = 1; i < LEVEL_CURVE.length; i++) {
+      const [x1, y1] = LEVEL_CURVE[i], [x0, y0] = LEVEL_CURVE[i - 1];
+      if (level <= x1) return y0 + (y1 - y0) * (Math.max(level, x0) - x0) / (x1 - x0);
+    }
+    return LEVEL_CURVE.at(-1)[1];
+  }
   function createPlayer(player, id, strength, index) {
     const position = { GK: 'GOL', FB: 'DEF', CB: 'DEF', MF: 'MEI', FW: 'ATA' }[player.position] || 'MEI';
-    const result = V2.fictionalPlayer(id, index, strength + (player.world_class === 'true' ? 9 : player.star === 'true' ? 5 : 0), position);
+    const result = V2.fictionalPlayer(id, index, strength, position);
     result.name = safeString(player.name, result.name);
     result.age = V2.clamp(Number(player.age) || result.age, 16, 48);
     result.potential = V2.clamp(Number(player.potential) || 0, 0, 10);
+    // Titular acima do nível do clube, reserva abaixo; craque e estrela mundial se destacam.
+    const starter = player.starter === 'true';
+    const bonus = player.world_class === 'true' ? 8 : player.star === 'true' ? 4 : 0;
+    const youth = !starter && result.age <= 20 ? -3 : 0;
+    const rng = V2.random(id + '|overall|' + index);
+    result.skill = V2.clamp(Math.round(strength + (starter ? 2 : -5) + bonus + youth + rng() * 6 - 3), 30, 95);
+    result.salary = Math.round(result.skill * result.skill * 2.8 / 100) * 100;
     // Lateral (FB) e zagueiro (CB) do pacote viram posições detalhadas do motor do BRASFC.
     // Nacionalidade (trigrama da FIFA): monta as seleções e a Copa do Mundo.
     if (/^[A-Z]{3}$/.test(player.country)) result.nat = player.country;
@@ -214,7 +233,7 @@ globalThis.V2Packs = (() => {
       const folder = 'clubs/' + countryKey + '/' + slug + '/';
       const config = parseToml(text(merged, path));
       const level = V2.clamp(numeric(config.level, 10), 1, 25);
-      const strength = 36 + Math.round(level * 2.1);
+      const strength = Math.round(levelStrength(V2.clamp(level + (LEVEL_OFFSET[V2.confOf(code)] || 0), 1, 25)));
       const id = countryKey + '/' + slug;
       const sourcePlayers = csvRows(text(merged, folder + 'squad.csv')).slice(0, 90);
       const players = sourcePlayers.map((player, index) => createPlayer(player, id, strength, index));
@@ -223,7 +242,7 @@ globalThis.V2Packs = (() => {
         const pos = V2.positions[index];
         const count = players.filter(player => player.position === pos).length;
         for (let i = count; i < needed[index]; i++) {
-          players.push(V2.fictionalPlayer(id, players.length, strength - 7, pos));
+          players.push(V2.fictionalPlayer(id, players.length, strength - 8, pos));
           skippedPlayers++;
         }
       }
