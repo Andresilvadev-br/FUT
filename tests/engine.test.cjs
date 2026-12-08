@@ -84,6 +84,7 @@ test('transferência move o jogador e conserva os valores negociados', () => {
   const from = 'bra-1-3', to = state.coaches[0].clubId;
   const a = state.clubs[from], b = state.clubs[to];
   const player = a.players.find(entry => entry.position === 'ATA');
+  b.budget += V2.playerPrice(player);
   const total = a.budget + b.budget;
   const sale = V2.transfer(state, from, to, player.id);
   assert.ok(b.players.includes(player));

@@ -183,7 +183,7 @@ globalThis.V2Packs = (() => {
     const traits = [player.trait1, player.trait2].map(name => TRAIT_CODES[name]).filter(Boolean);
     if (traits.length) result.traits = traits;
     result.skill = V2.clamp(Math.round(strength + (starter ? 2 : -5) + bonus + youth + rng() * 6 - 3), 30, 95);
-    result.salary = Math.round(result.skill * result.skill * 2.8 / 100) * 100;
+    result.salary = Math.round(V2.baseWage(result.skill) / 100) * 100;
     // Lateral (FB) e zagueiro (CB) do pacote viram posições detalhadas do motor do BRASFC.
     // Nacionalidade (trigrama da FIFA): monta as seleções e a Copa do Mundo.
     if (/^[A-Z]{3}$/.test(player.country)) result.nat = player.country;

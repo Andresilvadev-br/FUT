@@ -254,16 +254,36 @@ test('empréstimo: limite, parcelas por rodada, quitação com desconto', () => 
   assert.ok(limit >= 100000);
   assert.throws(() => V2.takeLoan(state, club.id, limit + 100000, 20), /não libera/);
   const loan = V2.takeLoan(state, club.id, 1000000, 20);
-  assert.equal(loan.interest, 100000);
-  assert.equal(V2.loanLimit(state, club), Math.max(0, Math.floor((club.players.reduce((s, p) => s + V2.playerPrice(p), 0) * .3 - 1100000) / 50000) * 50000));
+  assert.equal(loan.interest, 80000);
+  assert.equal(V2.loanLimit(state, club), Math.max(0, Math.floor((club.players.reduce((s, p) => s + V2.playerPrice(p), 0) * .6 + V2.typicalPayroll(club) * 40 - 1080000) / 50000) * 50000));
   round(state); round(state);
   assert.equal(club.loans[0].left, 18);
-  assert.equal(club.loans[0].principal + club.loans[0].interest, 1100000 - 2 * loan.installment);
+  assert.equal(club.loans[0].principal + club.loans[0].interest, 1080000 - 2 * loan.installment);
   club.budget += 5e6;
   const due = V2.loanPayoff(club.loans[0]);
   assert.ok(due < club.loans[0].principal + club.loans[0].interest);
   V2.repayLoan(state, club.id, club.loans[0].id);
   assert.equal(club.loans.length, 0);
+});
+
+test('economia: preço exponencial, contrato de TV e empréstimo grande', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'tv');
+  const club = state.clubs['bra-1-1'];
+  const p = (skill, age = 26) => V2.playerPrice({ skill, age });
+  assert.ok(p(90) > p(80) * 3.5 && p(80) > p(70) * 3.5, 'valor dobra a cada 5 pontos');
+  assert.ok(V2.salaryDemand({ skill: 90, age: 27 }) > V2.salaryDemand({ skill: 62, age: 27 }) * 10);
+  const offers = V2.tvOffers(state, club);
+  assert.deepEqual(offers.map(o => o.id), ['liga', 'ppv', 'longo']);
+  assert.equal(V2.tvIncome(state, club), state.leagues[club.country + '-' + club.division].tv);
+  V2.chooseTv(state, club.id, 'longo');
+  assert.equal(club.tvDeal.until, state.year + 2);
+  assert.equal(V2.tvIncome(state, club), offers[2].perRound);
+  assert.throws(() => V2.chooseTv(state, club.id, 'ppv'), /já está assinado/);
+  const budget = club.budget, limit = V2.loanLimit(state, club);
+  assert.ok(limit > V2.typicalPayroll(club) * 40 * .9, 'limite cobre um empréstimo grande');
+  V2.takeLoan(state, club.id, limit, 76);
+  assert.equal(club.budget, budget + Math.round(limit / 10000) * 10000);
+  assert.equal(club.loans[0].interest, Math.round(Math.round(limit / 10000) * 10000 * .28));
 });
 
 test('contratos: renovação, salário negociado na compra e saída ao fim do contrato', () => {

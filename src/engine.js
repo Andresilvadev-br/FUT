@@ -144,7 +144,7 @@ globalThis.V2 = (() => {
     return {
       id: clubId + ':j' + index, name: given[Math.floor(rng() * given.length)] + ' ' + family[Math.floor(rng() * family.length)],
       position, age: 18 + Math.floor(rng() * 15), skill, potential: 3 + Math.floor(rng() * 6),
-      fitness: 100, goals: 0, salary: Math.round(skill * skill * 2.8 / 100) * 100
+      fitness: 100, goals: 0, salary: Math.round(baseWage(skill) / 100) * 100
     };
   }
   function defaultCatalog() {
@@ -339,7 +339,7 @@ globalThis.V2 = (() => {
       state.nationCrests = Object.fromEntries(Object.entries(catalog.nations).filter(([code, info]) => counts[code] >= 16 && info.crest).map(([code, info]) => [code, info.crest]));
     }
     for (const club of Object.values(state.clubs)) {
-      const budget = Math.round(club.strength ** 2 * (club.division === 1 ? 2050 : 1300));
+      const budget = Math.round(typicalPayroll(club) * (club.division === 1 ? 22 : 16) / 10000) * 10000;
       // O treinador começa na formação padrão do clube, a mesma mostrada no seletor de time.
       Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: defaultFormation(club), mentality: 'equilibrada', style: 'posse', intensity: 'Normal', starters: [] }, finances: [] });
     }
@@ -423,6 +423,12 @@ globalThis.V2 = (() => {
         if (!(player.contract >= 1)) player.contract = 1 + hash(player.id + '|contrato') % 4;
       }
     }
+    // Economia 2 (curva exponencial do Brasfoot): saves antigos recebem salários e cota de TV na escala nova.
+    if ((state.economy || 1) < 2 && state.leagues) {
+      for (const club of Object.values(state.clubs)) for (const player of club.players) if (!player.youth) player.salary = salaryDemand(player);
+      for (const league of Object.values(state.leagues)) league.tv = 0;
+    }
+    state.economy = 2;
     for (const league of Object.values(state.leagues || {})) if (!league.tv) league.tv = leagueTv(state, league);
     const nationHumans = new Set((state.coaches || []).map(coach => coach.nation).filter(Boolean));
     for (const nation of Object.values(state.nations || {})) {
@@ -877,7 +883,8 @@ globalThis.V2 = (() => {
     club.works = { seats: option.seats, left: option.rounds, total: option.rounds };
     return club.works;
   }
-  function maintenanceOf(club) { return Math.round(capacityOf(club) * 1.2 / 100) * 100; }
+  // Manutenção: pelo tamanho do estádio, limitada a 10% da folha do clube (estádio grande de time pequeno não quebra o clube).
+  function maintenanceOf(club) { return Math.round(Math.min(capacityOf(club) * 1.2, Math.max(2000, wagesOf(club) * .1)) / 100) * 100; }
   // Folha do clube: emprestados recebidos entram só com a parte combinada do salário.
   function wagesOf(club) { return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0); }
   function median(values) {
@@ -887,15 +894,15 @@ globalThis.V2 = (() => {
   // Cota de TV por rodada, igual para a divisão inteira: proporcional à folha típica da liga.
   function leagueTv(state, league) {
     const ids = Object.keys(league.table);
-    return Math.round(median(ids.map(id => wagesOf(state.clubs[id]))) * .45 / 1000) * 1000;
+    return Math.round(median(ids.map(id => wagesOf(state.clubs[id]))) * .5 / 1000) * 1000;
   }
   const SPONSORS = ['Banco Horizonte', 'Rede Mercantil', 'Viação Estrela', 'Seguros Atlântico', 'Construtora Pilar', 'Telecom Aurora', 'Cervejaria Serra', 'Farmácias Vida',
     'Energia Delta', 'Supermercados Real', 'Aço Brasil Sul', 'Linhas Aéreas Rota', 'Café Planalto', 'Moto Veloz', 'Imobiliária Norte', 'Têxtil Garra'];
   function sponsorOffers(state, club) {
     const league = state.leagues[club.country + '-' + club.division];
     const tv = league?.tv || leagueTv(state, league || { table: { [club.id]: {} } });
-    const reputation = clamp(.6 + (club.strength - 55) / 40 + (club.division === 1 ? .15 : 0), .45, 1.6);
-    const base = Math.round(tv * .7 * reputation / 1000) * 1000;
+    // Patrocínio master: proporcional ao tamanho do clube (folha típica do nível dele), um pouco mais na elite.
+    const base = Math.round(Math.max(tv * .3, Math.max(typicalPayroll(club), wagesOf(club)) * (club.division === 1 ? .35 : .38) * clamp(.9 + .06 * audience(state, club), 1, 1.4)) / 1000) * 1000;
     const rng = random(state.seed + '|patrocinio|' + state.year + '|' + club.id);
     const names = [...SPONSORS].sort(() => rng() - .5);
     const talks = club.sponsorTalks?.year === state.year ? club.sponsorTalks : {};
@@ -906,7 +913,8 @@ globalThis.V2 = (() => {
     ].map(offer => {
       const talk = talks[offer.id];
       const raise = talk === 'up20' ? 1.2 : talk === 'up10' ? 1.1 : 1;
-      return { ...offer, perRound: Math.round(offer.perRound * raise / 1000) * 1000, winBonus: Math.round(offer.winBonus * raise / 1000) * 1000,
+      const k = value => Math.round(value / 1000) * 1000;
+      return { ...offer, perRound: k(k(offer.perRound) * raise), winBonus: k(k(offer.winBonus) * raise),
         talk: talk || null, withdrawn: talk === 'out' };
     });
   }
@@ -939,11 +947,44 @@ globalThis.V2 = (() => {
     club.sponsor = { name: offer.name, perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
     return club.sponsor;
   }
-  const LOAN_TERMS = { 10: .05, 20: .1, 38: .18 };
+  // Contrato de TV: o clube escolhe o modelo na temporada (o longo prende por três).
+  // Cota da liga: igual para todos. Pay-per-view: menos fixo, mais para quem tem torcida/força acima da média da liga.
+  // Audiência: a folha do clube comparada à da liga (clube grande tem mais torcida e mais estrelas).
+  function audience(state, club) {
+    const league = state.leagues[club.country + '-' + club.division];
+    const size = entry => Math.max(wagesOf(entry), typicalPayroll(entry));
+    const ids = league ? Object.keys(league.table) : [club.id];
+    return clamp(size(club) / Math.max(1, median(ids.map(id => size(state.clubs[id])))), .5, 8);
+  }
+  function tvOffers(state, club) {
+    const league = state.leagues[club.country + '-' + club.division];
+    const tv = league?.tv || 0;
+    const pull = audience(state, club);
+    return [
+      { id: 'liga', name: 'Cota da liga', perRound: tv, seasons: 1, note: 'Valor igual para todos os clubes da divisão.' },
+      { id: 'ppv', name: 'Pay-per-view', perRound: Math.round(tv * (.4 + .7 * pull) / 1000) * 1000, seasons: 1, note: 'Paga pela audiência: rende mais para clube grande, menos para pequeno.' },
+      { id: 'longo', name: 'Contrato longo', perRound: Math.round(tv * 1.1 / 1000) * 1000, seasons: 3, note: '10% acima da cota, mas preso por três temporadas.' }
+    ];
+  }
+  function tvIncome(state, club) {
+    const deal = club.tvDeal && club.tvDeal.until >= state.year ? club.tvDeal.id : 'liga';
+    return (tvOffers(state, club).find(offer => offer.id === deal) || tvOffers(state, club)[0]).perRound;
+  }
+  function chooseTv(state, clubId, id) {
+    const club = state.clubs[clubId];
+    if (club.tvDeal && club.tvDeal.until >= state.year) throw Error('O contrato de TV já está assinado até ' + club.tvDeal.until + '.');
+    const offer = tvOffers(state, club).find(entry => entry.id === id);
+    if (!offer) throw Error('Contrato de TV inválido.');
+    club.tvDeal = { id: offer.id, year: state.year, until: state.year + offer.seasons - 1 };
+    return offer;
+  }
+  // Empréstimo: o banco libera até 60% do valor do elenco mais 40 rodadas da folha típica.
+  // Dá para pegar valores grandes (dezenas de milhões em clube grande) e pagar em até duas temporadas.
+  const LOAN_TERMS = { 20: .08, 38: .15, 76: .28 };
   function loanLimit(state, club) {
     const value = club.players.reduce((sum, player) => sum + playerPrice(player), 0);
     const owed = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
-    return Math.max(0, Math.floor((value * .3 - owed) / 50000) * 50000);
+    return Math.max(0, Math.floor((value * .6 + typicalPayroll(club) * 40 - owed) / 50000) * 50000);
   }
   function takeLoan(state, clubId, amount, rounds) {
     const club = state.clubs[clubId];
@@ -976,8 +1017,12 @@ globalThis.V2 = (() => {
   function salaryDemand(player) {
     const age = player.age || 25;
     const factor = age <= 21 ? .85 : age <= 23 ? .95 : age <= 30 ? 1.08 : age <= 33 ? 1 : .85;
-    return Math.max(1000, Math.round(player.skill * player.skill * 2.8 / 100 * factor) * 100);
+    return Math.max(1000, Math.round(baseWage(player.skill) * factor / 100) * 100);
   }
+  // Salário por rodada: dobra a cada 7 pontos de força (62 ≈ 10 mil, 76 ≈ 40 mil, 90 ≈ 160 mil).
+  function baseWage(skill) { return 10000 * 2 ** ((skill - 62) / 7); }
+  // Folha típica de um elenco do nível do clube: base do patrocínio e do caixa inicial.
+  function typicalPayroll(club) { return baseWage((club.strength || 60) - 3) * 25; }
   function renewContract(state, clubId, playerId, years) {
     const club = state.clubs[clubId];
     const player = club?.players.find(entry => entry.id === playerId);
@@ -1007,12 +1052,16 @@ globalThis.V2 = (() => {
         const pick = chooseSponsor(state, club.id, 2);
         if (humans.has(club.id)) state.news.unshift({ week: state.week, text: club.name + ' assinou com ' + pick.name + ' (patrocínio automático).' });
       }
-      if (league?.tv) cash(club, state.week, 'Cota de TV', league.tv, 'tv');
+      if (league?.tv && !humans.has(club.id) && !(club.tvDeal && club.tvDeal.until >= state.year)) {
+        const best = tvOffers(state, club).reduce((a, b) => b.perRound > a.perRound ? b : a);
+        club.tvDeal = { id: best.id, year: state.year, until: state.year + best.seasons - 1 };
+      }
+      if (league?.tv) cash(club, state.week, club.tvDeal && club.tvDeal.until >= state.year && club.tvDeal.id !== 'liga' ? 'TV · ' + (club.tvDeal.id === 'ppv' ? 'pay-per-view' : 'contrato longo') : 'Cota de TV', tvIncome(state, club), 'tv');
       cash(club, state.week, 'Patrocínio · ' + club.sponsor.name, club.sponsor.perRound, 'patrocinio');
       if (wins[club.id] && club.sponsor.winBonus) cash(club, state.week, 'Bônus de vitória · ' + club.sponsor.name, club.sponsor.winBonus * wins[club.id], 'patrocinio');
       cash(club, state.week, 'Folha salarial', -wagesOf(club), 'salarios');
       if (owed[club.id]) cash(club, state.week, 'Salários de jogadores emprestados', -owed[club.id], 'salarios');
-      cash(club, state.week, 'Categorias de base', -ACADEMY_COST[club.academy || 1], 'base');
+      cash(club, state.week, 'Categorias de base', -academyCost(club, club.academy || 1), 'base');
       cash(club, state.week, 'Manutenção do estádio', -maintenanceOf(club), 'estadio');
       for (const loan of club.loans || []) {
         const pay = Math.min(loan.installment, loan.principal + loan.interest);
@@ -1055,7 +1104,7 @@ globalThis.V2 = (() => {
       const wages = wagesOf(club);
       if (club.budget < -wages * 2 && !(club.loans || []).length) {
         const amount = Math.min(loanLimit(state, club), Math.ceil(wages * 8 / 10000) * 10000);
-        if (amount >= 100000) takeLoan(state, club.id, amount, 20);
+        if (amount >= 100000) takeLoan(state, club.id, amount, 38);
       } else for (const loan of [...(club.loans || [])]) {
         if (club.budget > loanPayoff(loan) * 3 + wages * 4) repayLoan(state, club.id, loan.id);
       }
@@ -2093,7 +2142,10 @@ globalThis.V2 = (() => {
     }
     return focus + ' concluído.';
   }
-  function playerPrice(player) { return Math.max(100000, Math.round((player.skill ** 2 * (player.age < 26 ? 315 : 225)) / 10000) * 10000); }
+  // Valor de mercado na curva do Brasfoot: dobra a cada 5 pontos de força (62 ≈ 1 milhão, 72 ≈ 4 mi, 82 ≈ 16 mi, 90 ≈ 48 mi).
+  function skillValue(skill) { return 1e6 * 2 ** ((skill - 62) / 5); }
+  function ageValue(age) { return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? .7 : .45; }
+  function playerPrice(player) { return Math.max(50000, Math.round(skillValue(player.skill) * ageValue(player.age || 25) / 10000) * 10000); }
   function transfer(state, from, to, playerId, selling = false, agreed = null, terms = null) {
     if (state.complete) throw Error('A janela reabre na próxima temporada.');
     const origin = state.clubs[from], destination = state.clubs[to];
@@ -2123,6 +2175,8 @@ globalThis.V2 = (() => {
   /* ---------- categorias de base ---------- */
   // Investimento por rodada em cada nível da base: melhora a qualidade da peneira, a precisão do olheiro e a evolução dos juniores.
   const ACADEMY_COST = { 1: 8000, 2: 18000, 3: 32000, 4: 50000, 5: 75000 };
+  // Custo da base pelo porte do clube: clube pequeno paga menos pelo mesmo nível.
+  function academyCost(club, level) { return Math.round(ACADEMY_COST[level] * clamp(typicalPayroll(club) / 400000, .25, 1.5) / 100) * 100; }
   const YOUTH_LIMIT = 10, PENEIRA_PICKS = 2;
   const YOUTH_POSITIONS = ['GOL', 'DEF', 'DEF', 'MEI', 'MEI', 'ATA', 'ATA', 'DEF', 'MEI'];
   function ensureCareerFields(state) {
@@ -2316,7 +2370,7 @@ globalThis.V2 = (() => {
     const rng = random(state.seed + '|livre|' + state.year + '|' + club.id + '|' + index);
     const skill = clamp(Math.round((club.strength || 60) - 6 + rng() * 10), 38, 88);
     return { id: club.id + ':l' + state.year + '-' + index, name: playerName(rng), position, age: 21 + Math.floor(rng() * 9), skill,
-      potential: 3 + Math.floor(rng() * 5), fitness: 100, goals: 0, salary: Math.round(skill * skill * 2.8 / 100) * 100, contract: 2,
+      potential: 3 + Math.floor(rng() * 5), fitness: 100, goals: 0, salary: Math.round(baseWage(skill) / 100) * 100, contract: 2,
       injury: 0, ban: 0, yellows: 0, assists: 0, apps: 0, ratingSum: 0, cupBans: {}, cupYellows: {} };
   }
   function refillSquads(state) {
@@ -2672,5 +2726,5 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
-    LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    LOAN_TERMS, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

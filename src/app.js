@@ -590,6 +590,12 @@
   }
 
 
+  function loanReadout() {
+    const node = document.getElementById('loan-words'), field = document.querySelector('[data-input="loan-amount"]');
+    if (!node || !field) return;
+    const value = digits(field.value), rounds = Number(document.querySelector('[data-input="loan-term"]')?.value || 38), rate = V2.LOAN_TERMS[rounds] || 0;
+    node.innerHTML = value ? '= <b>' + words(value) + '</b> · parcela de ' + words(Math.ceil(value * (1 + rate) / rounds)) + ' por rodada' : 'Digite o valor';
+  }
   // Atualiza, sem redesenhar, o valor por extenso, o salário e a chance de o clube aceitar.
   function offerReadout() {
     const player = modal?.type === 'buy' && findPlayer(modal.from, modal.id);
@@ -1020,32 +1026,42 @@
     const league = leagueOf(club);
     const active = club.sponsor && club.sponsor.until >= career.year;
     const offers = active ? [] : V2.sponsorOffers(career, club);
-    return '<div class="finance-grid fill"><section class="panel"><h3>Patrocínio</h3>' + (active ?
-      '<ul class="facts"><li><span>Patrocinador</span><b>' + esc(club.sponsor.name) + '</b></li><li><span>Valor por rodada</span><b class="positive">' + money(club.sponsor.perRound) + '</b></li>' +
+    const perSeason = value => ' <small class="muted">≈ ' + words(Math.round(value * career.lastWeek / 10000) * 10000) + ' na temporada</small>';
+    const deal = club.tvDeal && club.tvDeal.until >= career.year ? club.tvDeal : null;
+    const tvs = V2.tvOffers(career, club);
+    return '<div class="finance-grid fill"><section class="panel"><h3>Patrocínio master</h3>' + (active ?
+      '<ul class="facts"><li><span>Patrocinador</span><b>' + esc(club.sponsor.name) + '</b></li><li><span>Valor por rodada</span><b class="positive">' + money(club.sponsor.perRound) + perSeason(club.sponsor.perRound) + '</b></li>' +
         '<li><span>Bônus por vitória</span><b>' + (club.sponsor.winBonus ? money(club.sponsor.winBonus) : '—') + '</b></li><li><span>Contrato até</span><b>' + club.sponsor.until + '</b></li></ul>' +
         '<p class="hint">Novas propostas chegam quando o contrato terminar.</p>' :
       '<p class="notice">O clube está sem patrocinador. Escolha uma proposta; se a rodada for jogada antes, a proposta equilibrada é assinada automaticamente.</p>' +
         '<div class="sponsor-list">' + offers.map(offer => '<div class="sponsor' + (offer.withdrawn ? ' gone' : '') + '"><b>' + esc(offer.name) + '</b><small>' +
-          esc(offer.withdrawn ? 'A empresa retirou a proposta depois do pedido de aumento.' : offer.note + (offer.talk ? ' Aumento aceito.' : '')) + '</small><span>' + money(offer.perRound) + ' por rodada' +
+          esc(offer.withdrawn ? 'A empresa retirou a proposta depois do pedido de aumento.' : offer.note + (offer.talk ? ' Aumento aceito.' : '')) + '</small><span>' + money(offer.perRound) + ' por rodada' + perSeason(offer.perRound) +
           (offer.winBonus ? ' + ' + money(offer.winBonus) + ' por vitória' : '') + ' · ' + count(offer.seasons, 'temporada', 'temporadas') + '</span>' +
           (offer.withdrawn ? '' : '<span class="sponsor-actions">' + btn('Assinar', 'choose-sponsor', String(offer.id), 'small primary', career.complete) +
             (offer.talk ? '' : btn('Pedir +10%', 'negotiate-sponsor', offer.id + '|10', 'small', career.complete) + btn('Pedir +20%', 'negotiate-sponsor', offer.id + '|20', 'small', career.complete)) + '</span>') +
           '</div>').join('') + '</div><p class="hint">Cada proposta aceita um pedido de aumento por temporada. +10% costuma passar; +20% é arriscado. Se a empresa recusar, retira a proposta.</p>') + '</section>' +
-      '<section class="panel"><h3>Televisão e premiação</h3><ul class="facts"><li><span>Cota de TV por rodada (' + esc(league.name) + ')</span><b class="positive">' + money(league.tv || 0) + '</b></li>' +
-      '<li><span>Premiação do campeão da liga</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .5 / 1000) * 1000) + '</b></li>' +
+      '<section class="panel"><h3>Contrato de TV</h3>' + (deal ?
+        '<ul class="facts"><li><span>Contrato</span><b>' + esc(tvs.find(offer => offer.id === deal.id)?.name || 'Cota da liga') + '</b></li><li><span>Valor por rodada</span><b class="positive">' + money(V2.tvIncome(career, club)) +
+          perSeason(V2.tvIncome(career, club)) + '</b></li><li><span>Válido até</span><b>' + deal.until + '</b></li></ul>' :
+        '<p class="notice">Escolha o contrato de TV. Sem escolha, o clube recebe a cota da liga.</p>') +
+        '<div class="sponsor-list">' + tvs.map(offer => '<div class="sponsor' + (deal?.id === offer.id ? ' chosen' : '') + '"><b>' + esc(offer.name) + '</b><small>' + esc(offer.note) + '</small><span>' + money(offer.perRound) + ' por rodada' +
+          perSeason(offer.perRound) + ' · ' + count(offer.seasons, 'temporada', 'temporadas') + '</span>' + (deal ? '' : '<span class="sponsor-actions">' + btn('Assinar', 'choose-tv', offer.id, 'small primary', career.complete) + '</span>') + '</div>').join('') + '</div>' +
+      '<ul class="facts"><li><span>Premiação do campeão da liga</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .5 / 1000) * 1000) + '</b></li>' +
       '<li><span>Premiação do último colocado</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .1 / 1000) * 1000) + '</b></li>' +
       '<li><span>Classificação em copa</span><b>prêmio dobra a cada fase</b></li></ul>' +
-      '<p class="hint">A cota de TV é igual para todos os clubes da divisão. A premiação da liga é paga na última rodada, pela colocação final.</p></section></div>';
+      '<p class="hint">Pay-per-view paga pela audiência: clube grande ganha mais que a cota, clube pequeno ganha menos. O contrato longo rende 10% a mais, mas prende por três temporadas. A premiação da liga é paga na última rodada.</p></section></div>';
   }
   function financeLoans(club) {
+    queueMicrotask(loanReadout);
     const limit = V2.loanLimit(career, club);
     const loans = club.loans || [];
     return '<div class="finance-grid fill"><section class="panel"><h3>Novo empréstimo</h3><ul class="facts"><li><span>Limite do banco</span><b>' + money(limit) + '</b></li></ul>' +
-      '<div class="inline-form"><label class="field">Valor (R$)<input type="number" min="100000" step="50000" data-input="loan-amount" value="' + Math.max(100000, Math.min(limit, 1000000)) + '"></label>' +
+      '<div class="inline-form"><label class="field money-field"><span>Valor</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="loan-amount" value="' + grouped.format(Math.max(100000, Math.round(limit / 2 / 50000) * 50000)) + '"></div><small class="readout" id="loan-words"></small></label>' +
       '<label class="field">Prazo<select data-input="loan-term">' + Object.entries(V2.LOAN_TERMS).map(([rounds, rate]) =>
-        option(rounds, rounds + ' rodadas · juros de ' + Math.round(rate * 100) + '%', '20')).join('') + '</select></label>' +
+        option(rounds, rounds + ' rodadas · juros de ' + Math.round(rate * 100) + '%', '38')).join('') + '</select></label>' +
       btn('Pegar empréstimo', 'take-loan', '', 'primary', limit < 100000 || loans.length >= 3 || career.complete) + '</div>' +
-      '<p class="hint">O limite é 30% do valor do elenco, menos o que já está devendo. As parcelas são descontadas a cada rodada. Dívida alta derruba a confiança da diretoria.</p></section>' +
+      '<div class="quick">' + [[.25, '¼ do limite'], [.5, 'Metade'], [1, 'Limite todo']].map(([k, label]) => btn(label, 'loan-quick', String(Math.floor(limit * k / 50000) * 50000), 'small')).join('') + '</div>' +
+      '<p class="hint">O banco libera até 60% do valor do elenco mais o equivalente a 40 rodadas da folha de um clube do seu porte, menos o que já está devendo. O saldo pode ficar negativo; o clube se recupera com receitas e vendas. As parcelas são descontadas a cada rodada. Dívida alta derruba a confiança da diretoria.</p></section>' +
       '<section class="panel"><h3>Empréstimos ativos</h3>' + (loans.length ? tableMarkup(['Parcela', 'Restam', 'Saldo devedor', 'Quitar agora', ''], loans.map(loan =>
         row([money(loan.installment), count(loan.left, 'rodada', 'rodadas'), money(loan.principal + loan.interest), money(V2.loanPayoff(loan)),
           btn('Quitar', 'repay-loan', loan.id, 'small', club.budget < V2.loanPayoff(loan))])), 'grid-table compact') :
@@ -1105,7 +1121,7 @@
     const dot = { peneira: left > 0 && peneira?.prospects.length };
     let body;
     if (tab === 'juniores') {
-      const levels = Object.entries(V2.ACADEMY_COST).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? ' on' : '') +
+      const levels = Object.keys(V2.ACADEMY_COST).map(level => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? ' on' : '') +
         '" data-action="set-academy" data-value="' + level + '"><b>' + '●'.repeat(Number(level)) + '<i>' + '●'.repeat(5 - Number(level)) + '</i></b><small>' + short(cost) + '/rodada</small></button>').join('');
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) +
         (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : '') + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + player.skill + '</b></td><td class="num evo">' +
@@ -1880,6 +1896,15 @@
         selected = { club, id: player };
         render(); break;
       }
+      case 'choose-tv': {
+        const offer = V2.chooseTv(career, selectedClub().id, value);
+        await remember(); render(); announce('Contrato de TV assinado: ' + offer.name + '.'); break;
+      }
+      case 'loan-quick': {
+        const field = document.querySelector('[data-input="loan-amount"]');
+        if (field) { field.value = grouped.format(Number(value)); loanReadout(); }
+        break;
+      }
       case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' }; render(); break;
       case 'bid-quick': {
         const player = modal && findPlayer(modal.from, modal.id);
@@ -2053,7 +2078,7 @@
       case 'base-tab': baseTab = value; render(); break;
       case 'set-academy': {
         const level = V2.setAcademy(career, selectedClub().id, value);
-        await remember(); render(); announce('Investimento na base: nível ' + level + ' (' + money(V2.ACADEMY_COST[level]) + ' por rodada).'); break;
+        await remember(); render(); announce('Investimento na base: nível ' + level + ' (' + money(V2.academyCost(selectedClub(), level)) + ' por rodada).'); break;
       }
       case 'sign-prospect': {
         const player = V2.signProspect(career, selectedClub().id, value);
@@ -2166,7 +2191,7 @@
         announce(accepted ? offer.name + ' aceitou: ' + money(offer.perRound) + ' por rodada.' : offer.name + ' não aceitou e retirou a proposta.', !accepted); break;
       }
       case 'take-loan': {
-        const loan = V2.takeLoan(career, selectedClub().id, document.querySelector('[data-input="loan-amount"]')?.value, Number(document.querySelector('[data-input="loan-term"]')?.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits(document.querySelector('[data-input="loan-amount"]')?.value), Number(document.querySelector('[data-input="loan-term"]')?.value));
         await remember(); render(); announce('Empréstimo de ' + money(loan.principal) + ' liberado. Parcela de ' + money(loan.installment) + ' por rodada.'); break;
       }
       case 'repay-loan': {
@@ -2323,6 +2348,10 @@
       market.q = event.target.value;
       clearTimeout(marketTimer);
       marketTimer = setTimeout(() => { const box = document.getElementById('market-results'); if (box && selectedClub()) box.innerHTML = marketRows(selectedClub()); }, 160);
+    } else if (name === 'loan-amount') {
+      const field = event.target, value = digits(field.value);
+      field.value = value ? grouped.format(value) : '';
+      loanReadout();
     } else if (name === 'bid' || name === 'bid-salary') {
       // Mantém os pontos de milhar enquanto digita (1.200.000) e atualiza o valor por extenso.
       const field = event.target, value = digits(field.value);
@@ -2338,6 +2367,7 @@
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'bid-years': offerReadout(); return;
+        case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':
           market[field.dataset.input.slice(3)] = value;
           if (field.dataset.input === 'mk-league') market.club = '';
