@@ -1694,7 +1694,9 @@
     const pitch = squad.onPitch.map(item => {
       const open = human && !pendingOut.has(item.id);
       return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="left:' + item.x + '%;top:' + (6 + item.y * .86) + '%"' +
-        (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
+        (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' :
+          // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
+          human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
         '<b>' + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' <i class="hurt-x">✚</i>' : '') + '</b><small>' +
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
@@ -2984,7 +2986,13 @@
     Object.assign(ghost.style, { width: rect.width + 'px', height: rect.height + 'px', left: rect.left + 'px', top: rect.top + 'px', transform: 'none' });
     document.body.append(ghost);
     Object.assign(ldrag, { ghost, side, where, offX: event.clientX - rect.left, offY: event.clientY - rect.top, origin: rect, started: true });
-    ldrag.targets = [...document.querySelectorAll('#live [data-ldrag]')].filter(el => { const [s2, , w2] = el.dataset.ldrag.split('|'); return el !== ldrag.el && s2 === side && (w2 !== where || where === 'pitch'); });
+    const leaving = Boolean(ldrag.el.dataset.leaving);
+    ldrag.targets = [...document.querySelectorAll('#live [data-ldrag]')].filter(el => {
+      const [s2, , w2] = el.dataset.ldrag.split('|');
+      if (el === ldrag.el || s2 !== side) return false;
+      if (where === 'bench') return w2 === 'pitch' && !el.dataset.leaving;
+      return w2 === 'pitch' || (!leaving && w2 === 'bench');
+    });
     ldrag.targets.forEach(el => el.classList.add('drop-ok'));
     ldrag.el.classList.add('drag-src');
     document.body.classList.add('is-dragging');

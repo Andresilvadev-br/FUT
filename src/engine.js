@@ -2102,7 +2102,14 @@ globalThis.V2 = (() => {
         const player = team.byId.get(state.id);
         return { ...player, overall: M.computeOverall(player.attributes, player.position), potential: 0, age: player.age || 25, condition: state.condition };
       });
-      match.submit(side, { type: 'formation', value: change.formation, lineup: M.bestEleven(change.formation, squad) });
+      const decision = { type: 'formation', value: change.formation, lineup: M.bestEleven(change.formation, squad) };
+      // No intervalo a formação vale na hora: o campo já mostra as vagas novas e as trocas de posição feitas depois não são desfeitas na volta.
+      if (match.phase === 'half_time') {
+        const problem = match.prepareInterval(side, decision);
+        if (problem) throw Error(problem + '.');
+        return;
+      }
+      match.submit(side, decision);
       return;
     }
     if (change.mentality) { match.submit(side, { type: 'mentality', value: change.mentality }); return; }
