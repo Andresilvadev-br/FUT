@@ -303,7 +303,9 @@ globalThis.V2 = (() => {
   }
   // Opções de competição da carreira (estaduais, regionais escolhidos e seleções); só valem quando o patch traz os dados.
   const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true });
-  function createCareer(catalog, selected, coaches, seed = Date.now(), options = {}) {
+  // Criação da carreira em etapas reais (a tela "O início" mostra cada uma quando termina de verdade).
+  // Cada yield devolve { step, ...números da etapa }; o valor final é o estado pronto.
+  function* careerSteps(catalog, selected, coaches, seed = Date.now(), options = {}) {
     const active = [...new Set(selected)].filter(code => catalog.leagues[code]);
     const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => active.includes(club.country)));
     if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > 10) throw Error('Selecione os países e cadastre de um a dez treinadores.');
@@ -338,12 +340,26 @@ globalThis.V2 = (() => {
       for (const club of Object.values(state.clubs)) for (const player of club.players) if (player.nat) counts[player.nat] = (counts[player.nat] || 0) + 1;
       state.nationCrests = Object.fromEntries(Object.entries(catalog.nations).filter(([code, info]) => counts[code] >= 16 && info.crest).map(([code, info]) => [code, info.crest]));
     }
-    for (const club of Object.values(state.clubs)) {
+    const allClubs = Object.values(state.clubs);
+    yield { step: 'universo', countries: active.length, clubs: allClubs.filter(club => !club.guest).length, guests: allClubs.filter(club => club.guest).length };
+    for (const club of allClubs) {
       const budget = Math.round(typicalPayroll(club) * (club.division === 1 ? 22 : 16) / 10000) * 10000;
       // O treinador começa na formação padrão do clube, a mesma mostrada no seletor de time.
       Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: defaultFormation(club), mentality: 'equilibrada', style: 'posse', intensity: 'Normal', starters: [] }, finances: [] });
     }
-    return arrangeSeason(prepareState(state));
+    prepareState(state);
+    yield { step: 'elencos', players: allClubs.reduce((sum, club) => sum + club.players.length, 0), youth: allClubs.reduce((sum, club) => sum + (club.youth?.length || 0), 0) };
+    arrangeSeason(state);
+    yield { step: 'calendario', fixtures: state.fixtures.length, leagues: Object.keys(state.leagues).length, cups: Object.keys(state.cups).length, weeks: state.lastWeek };
+    // Motor: escala o onze de cada clube humano pelo motor de partidas (o mesmo cálculo da rodada).
+    const lineups = state.coaches.map(coach => lineUp(state.clubs[coach.clubId]));
+    if (lineups.some(list => !list || list.length < 11)) throw Error('O motor não conseguiu escalar onze jogadores para um dos clubes escolhidos.');
+    yield { step: 'motor', engine: M.ENGINE_VERSION, lineups: lineups.length };
+    return state;
+  }
+  function createCareer(catalog, selected, coaches, seed = Date.now(), options = {}) {
+    const steps = careerSteps(catalog, selected, coaches, seed, options);
+    for (;;) { const next = steps.next(); if (next.done) return next.value; }
   }
 
   /* ---------- elenco, tática e escalação (motor original) ---------- */
@@ -2772,6 +2788,6 @@ globalThis.V2 = (() => {
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
+    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

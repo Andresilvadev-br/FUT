@@ -79,15 +79,17 @@
   /* ---------- Ultra Motion X ---------- */
   // Motor de movimento (molas no compositor). Com "reduzir movimento" no sistema ou se o motor falhar,
   // o jogo segue sem animação nenhuma.
+  const reducedMotion = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
   let umx = null, motionKey = '';
   try {
-    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && window.UltraMotionX?.createUltraMotionX) {
-      umx = window.UltraMotionX.createUltraMotionX({ bridge: false, intent: false, effects: false, monitor: false, accent: '#c6f36b' });
-      umx.bind(document);
+    if (window.UltraMotionX?.createUltraMotionX) {
+      // Efeitos (partículas) e monitor de quadros ligados: o orçamento reduz só a decoração se os quadros engasgarem.
+      umx = window.UltraMotionX.createUltraMotionX({ bridge: false, intent: false, effects: true, monitor: true, accent: '#c5fb79', profileKey: 'brasfc-v2:umx' });
+      if (!reducedMotion) umx.bind(document);
     }
   } catch { umx = null; }
   function motionEnter(el, spring = 'page', from = { y: 10, opacity: 0 }) {
-    if (!umx || !el) return;
+    if (!umx || !el || reducedMotion) return;
     try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from }); } catch { /* sem animação */ }
   }
   // Depois de redesenhar: anima só o que mudou de verdade (tela nova ou janela aberta), não cada clique.
@@ -222,6 +224,11 @@
   // Versão e repositório são gravados pelo tools/build.mjs. O BRASFC-V2.exe baixa a versão nova ao abrir;
   // aqui o jogo só confere se há uma versão mais nova e avisa.
   const APP_VERSION = '__BRASFC_VERSION__', UPDATE_REPO = '__BRASFC_REPO__';
+  /* ---------- Premium Motion (abertura, novidades, "O início", momentos, salvamento) ---------- */
+  const noCinema = { opening: async ({ ready } = {}) => { await ready; }, whatsNew: async () => {}, pendingNews: () => false, beginning: null, moment: async () => {}, goal() {}, saving: promise => promise,
+    closeGhost() {}, openSettings: async () => {}, gameActive() {}, sfx() {} };
+  let cinema = noCinema;
+  try { if (window.BrasfcCinema) cinema = window.BrasfcCinema.create({ umx, version: APP_VERSION, changelog: window.BRASFC_CHANGELOG || [], crest, shirt }); } catch { cinema = noCinema; }
   const releasesPage = 'https://github.com/' + UPDATE_REPO + '/releases/latest';
   let update = null;
   const versionParts = text => String(text || '').replace(/^v/, '').split('.').map(part => parseInt(part, 10) || 0);
@@ -263,6 +270,7 @@
       btn('Novo jogo', 'new', '', 'primary big') +
       (recent ? btn('Continuar <small>' + esc(recent.label) + ' · ' + recent.year + ' · R' + recent.week + '</small>', 'load', recent.id, 'big') : '') +
       btn('Carregar jogo', 'route', 'saves', 'big') + btn('Banco de dados e patches', 'route', 'packs', 'big') +
+      '<div class="menu-pair">' + btn('Novidades <small>versão ' + esc(APP_VERSION) + '</small>', 'news', '', 'big') + btn('Gráficos e animações', 'graphics', '', 'big') + '</div>' +
       '</nav>' + databaseBox() + '<div class="menu-stats">' + stats(catalog).map((n, i) => '<span><b>' + fmt(n) + '</b> ' + labels[i] + '</span>').join('') +
       '</div>' + updateBox() + '<small class="menu-foot">' + esc(catalog.name) + ' · ' + esc(catalog.source) + '</small></section></main>';
   }
@@ -1411,7 +1419,7 @@
     if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
-        btn('Voltar ao menu principal', 'route', 'home', 'big') + '</div>' + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
     } else if (modal.type === 'fired') {
       const coach = career.coaches[modal.coach];
       const offers = V2.jobsOf(career, modal.coach);
@@ -1799,6 +1807,18 @@
         announce('Jogador lesionado! Faça a substituição.');
       }
     }
+    // Gols dos times humanos: faixa de gol (sem parar o jogo).
+    for (const entry of live.entries) {
+      if (!entry.match || !entry.goalsSeen) continue;
+      for (const side of ['home', 'away']) {
+        const now = entry.match.score[side];
+        if (now > entry.goalsSeen[side] && isHuman(entry.fixture[side])) {
+          const goal = V2.liveView(entry.match).highlights.filter(item => item.type === 'goal' && item.side === side).at(-1);
+          cinema.goal({ club: teamOf(entry.fixture[side]), scorer: goal?.name || '', minute: goal?.minute || '' });
+        }
+        entry.goalsSeen[side] = now;
+      }
+    }
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
     saveLiveProgress();
@@ -1809,13 +1829,13 @@
     if (!career.liveLog) return;
     career.liveLog.decisions.push({ entry: live.entries.indexOf(entry), side, change, tick: entry.match.tick });
     career.liveLog.tick = live.tick;
-    remember().catch(() => {});
+    remember(true).catch(() => {});
   }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
     live.savedAt = Date.now();
     career.liveLog.tick = Math.min(live.tick, 6000);
-    remember().catch(() => {});
+    remember(true).catch(() => {});
   }
   // Ao esconder ou fechar a janela, grava o minuto atual da rodada (o resto já está no save).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
@@ -1853,9 +1873,19 @@
       if (!entries.some(entry => entry.match && !entry.match.finished) && resumeAt >= 90 * 60) live.done = true;
     } else {
       career.liveLog = { year: round.year, week: round.week, tick: 0, decisions: [] };
-      remember().catch(() => {});
+      remember(true).catch(() => {});
     }
     live.timer = setInterval(liveTick, 100);
+    cinema.gameActive(true);
+    // Entrada em campo do jogo em destaque (só numa rodada nova com treinador humano).
+    const featured = entries[live.focus];
+    if (!resumeAt && anyHuman && featured?.match) {
+      live.paused = true;
+      const home = teamOf(featured.fixture.home), away = teamOf(featured.fixture.away);
+      cinema.moment('matchday', { home, away, comp: compName(featured.fixture) + (fixtureRound(featured.fixture) ? ' · ' + fixtureRound(featured.fixture) : ''), venue: home.stadium || '' })
+        .then(() => { if (live && live.round === round && !live.subs) { live.paused = false; paintLive(); } });
+    }
+    for (const entry of entries) if (entry.match) entry.goalsSeen = { home: entry.match.score.home, away: entry.match.score.away };
   }
   function paintLive() {
     const node = document.querySelector('#live');
@@ -1931,6 +1961,8 @@
     if (route === 'career' && career) maybeShowOffer();
     const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage };
     const focus = document.activeElement?.dataset?.input === 'bid' ? 'bid' : '';
+    const closing = !modal && app.querySelector('.modal-back');
+    if (closing) cinema.closeGhost(closing);
     app.innerHTML = pages[route]();
     motionAfterRender();
     if (focus) document.querySelector('[data-input="bid"]')?.focus();
@@ -1951,7 +1983,11 @@
   function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; remember().catch(() => {}); } }
   window.addEventListener('pagehide', flushSave);
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
-  async function remember() {
+  function remember(quiet = false) {
+    const writing = write();
+    return quiet ? writing : cinema.saving(writing);
+  }
+  async function write() {
     clearTimeout(saveTimer); saveTimer = 0;
     const summary = saveSummary(saveId, career);
     const updated = [summary, ...saves.filter(save => save.id !== saveId)];
@@ -1973,7 +2009,7 @@
   function id() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2); }
   function validSave(value) {
     return value?.schema === 1 && Number.isInteger(value.year) && Number.isInteger(value.week) &&
-      Number.isInteger(value.lastWeek) && Array.isArray(value.coaches) && value.coaches.length >= 1 && value.coaches.length <= 4 &&
+      Number.isInteger(value.lastWeek) && Array.isArray(value.coaches) && value.coaches.length >= 1 && value.coaches.length <= 10 &&
       Number.isInteger(value.activeCoach) && value.activeCoach >= 0 && value.activeCoach < value.coaches.length &&
       value.coaches.every(coach => typeof coach.name === 'string' && (Object.hasOwn(value.clubs || {}, coach.clubId) || (coach.clubId === null && coach.fired))) &&
       Object.values(value.clubs || {}).every(club => typeof club.name === 'string' && typeof club.budget === 'number' &&
@@ -1992,6 +2028,8 @@
     career = V2.prepareState(value);
     saveId = target;
     enterCareer();
+    const coach = career.coaches[0], club = coach && career.clubs[coach.clubId];
+    if (!career.liveLog) cinema.moment('load', { club, label: saves.find(save => save.id === target)?.label || club?.name || '', when: 'Temporada ' + career.year + ' · semana ' + career.week });
     // Rodada que ficou pela metade: refaz até o minuto salvo, com as mesmas decisões, e espera o treinador.
     const round = career.liveLog && V2.resumeRound(career, career.liveLog);
     if (round) {
@@ -2053,6 +2091,61 @@
   function stopLive() {
     if (live) clearInterval(live.timer);
     live = null;
+    cinema.gameActive(false);
+  }
+
+  /* ---------- momentos: detectados comparando o estado real da carreira antes e depois ---------- */
+  const humanClubs = () => career.coaches.map(coach => coach.clubId).filter(Boolean);
+  const divisionLabel = (country, number) => (career.definitions[country]?.divisions.find(item => item.number === number)?.name) || number + 'ª divisão';
+  // Confrontos de mata-mata (jogo único ou ida) dos clubes humanos: um novo par é um sorteio.
+  function knockoutTies() {
+    const humans = new Set(humanClubs());
+    return new Map(V2.cupFixtures(career).filter(fixture => (humans.has(fixture.home) || humans.has(fixture.away)) && fixture.stage && !/rodada|volta/.test(fixture.stage))
+      .map(fixture => [fixture.comp + '|' + fixture.home + '|' + fixture.away + '|' + fixture.stage, fixture]));
+  }
+  function snapshot() {
+    return { ties: knockoutTies(), champions: Object.fromEntries(Object.entries(career.cups || {}).map(([key, cup]) => [key, cup.champion || null])), complete: career.complete,
+      divisions: Object.fromEntries(humanClubs().map(clubId => [clubId, career.clubs[clubId]?.division])), year: career.year };
+  }
+  function moments(before) {
+    if (!before || !career) return;
+    const list = [];
+    // Títulos de copa (inclusive continentais e Mundial) conquistados agora por um treinador humano.
+    for (const [key, cup] of Object.entries(career.cups || {})) {
+      if (cup.champion && cup.champion !== before.champions[key] && isHuman(cup.champion)) list.push(['title', { club: teamOf(cup.champion), competition: cup.name }]);
+    }
+    // Fim da temporada: campeões das ligas humanas e prêmios individuais de cada liga.
+    if (career.complete && !before.complete) {
+      const leagues = [...new Set(humanClubs().map(clubId => leagueOf(career.clubs[clubId])).filter(Boolean))];
+      for (const league of leagues) {
+        const rows = V2.sortTable(league.table, career.clubs);
+        const champion = league.champion || rows[0]?.id;
+        if (isHuman(champion)) list.push(['title', { club: career.clubs[champion], competition: (career.definitions[league.country]?.name ? career.definitions[league.country].name + ' · ' : '') + league.name }]);
+      }
+      for (const league of leagues.slice(0, 2)) {
+        const players = Object.keys(league.table).flatMap(clubId => (career.clubs[clubId]?.players || []).map(player => ({ player, club: career.clubs[clubId] })));
+        const scorer = players.reduce((best, entry) => !best || entry.player.goals > best.player.goals ? entry : best, null);
+        if (scorer?.player.goals) list.push(['award', { league: league.name, title: 'Artilheiro', player: scorer.player.name, club: scorer.club, value: count(scorer.player.goals, 'gol', 'gols') }]);
+        const most = Math.max(0, ...players.map(entry => entry.player.apps || 0));
+        const best = players.filter(entry => (entry.player.apps || 0) >= most * .5 && entry.player.apps)
+          .reduce((top, entry) => !top || entry.player.ratingSum / entry.player.apps > top.player.ratingSum / top.player.apps ? entry : top, null);
+        if (best) list.push(['award', { league: league.name, title: 'Craque da temporada', player: best.player.name, club: best.club, value: 'Nota média ' + (best.player.ratingSum / best.player.apps).toFixed(2).replace('.', ',') }]);
+      }
+    }
+    // Acesso e rebaixamento: a divisão do clube humano mudou na virada da temporada.
+    for (const [clubId, division] of Object.entries(before.divisions)) {
+      const club = career.clubs[clubId];
+      if (!club || !division || club.division === division || career.year === before.year) continue;
+      list.push([club.division < division ? 'promotion' : 'relegation', { club, from: divisionLabel(club.country, division), to: divisionLabel(club.country, club.division) }]);
+    }
+    if (career.year !== before.year) list.push(['season', { year: career.year }]);
+    // Sorteios: confrontos de mata-mata que acabaram de ser definidos.
+    let draws = 0;
+    for (const [key, fixture] of knockoutTies()) {
+      if (before.ties.has(key) || draws++ >= 3) continue;
+      list.push(['draw', { cup: compName(fixture), stage: fixture.stage.replace(/ · ida$/, ''), home: teamOf(fixture.home), away: teamOf(fixture.away), week: fixture.week }]);
+    }
+    for (const [kind, data] of list) cinema.moment(kind, data);
   }
 
   /* ---------- ações ---------- */
@@ -2108,15 +2201,53 @@
       case 'pick-cancel': draft.picker = null; render(); break;
       case 'add-coach': draft.coaches.push({ name: '', country: draft.countries[0], clubId: '' }); render(); break;
       case 'remove-coach': draft.coaches.splice(Number(value), 1); render(); break;
-      case 'start':
+      case 'start': {
         checkDraftCoaches();
-        career = V2.createCareer(activeCatalog(), draft.countries, draft.coaches, Date.now(), draft.options || V2.defaultOptions());
-        career.offers = [];
-        saveId = id();
-        await remember();
-        enterCareer();
+        const catalog = activeCatalog();
+        // "O início": cada etapa da criação só aparece concluída quando terminou de verdade.
+        const show = cinema.beginning?.({
+          year: V2.YEAR, countries: draft.countries.map(code => catalog.leagues[code]?.name || code),
+          coaches: draft.coaches.map(coach => {
+            const club = catalog.clubs[coach.clubId];
+            const league = catalog.leagues[club.country];
+            return { name: coach.name.trim(), club, color: club.color, country: league?.name || club.country, division: league?.divisions.find(item => item.number === club.division)?.name || club.division + 'ª divisão',
+              formation: V2.clubPreview ? V2.clubPreview(club)?.formation : '' };
+          })
+        });
+        const steps = V2.careerSteps(catalog, draft.countries, draft.coaches, Date.now(), draft.options || V2.defaultOptions());
+        const details = {
+          universo: step => fmt(step.clubs) + ' clubes · ' + count(step.countries, 'país', 'países'),
+          elencos: step => fmt(step.players) + ' jogadores',
+          calendario: step => step.leagues + ' ligas · ' + step.cups + ' copas · ' + fmt(step.fixtures) + ' jogos',
+          motor: step => 'onze titulares de ' + count(step.lineups, 'clube', 'clubes')
+        };
+        let state = null;
+        try {
+          for (;;) {
+            // Uma pausa curta entre as etapas deixa a tela respirar (as animações do compositor seguem durante o cálculo).
+            await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+            const next = steps.next();
+            if (next.done) { state = next.value; break; }
+            await show?.step(next.value.step, details[next.value.step](next.value));
+          }
+          career = state;
+          career.offers = [];
+          saveId = id();
+          await write();
+          // Validação do save: lê de volta o que foi gravado e confere o formato.
+          const back = await storage('get', 'save:' + saveId);
+          if (!validSave(back) || back.coaches.length !== career.coaches.length) throw Error('O save gravado não pôde ser conferido.');
+          await show?.step('save', 'gravado e conferido');
+        } catch (error) {
+          show?.fail(error);
+          await show?.close();
+          throw error;
+        }
+        if (show) await show.finish(() => enterCareer());
+        else enterCareer();
         announce('Bem-vindo! Confira o elenco e escale o time.');
         break;
+      }
       case 'sort':
         if (sortKey === value) sortDir = -sortDir; else { sortKey = value; sortDir = 1; }
         render(); break;
@@ -2164,6 +2295,8 @@
       case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; render(); rememberSoon(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
       case 'competition-open': currentCompetition = value; view = 'tables'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
+      case 'news': await cinema.whatsNew({ history: true }); break;
+      case 'graphics': await cinema.openSettings(); break;
       case 'check-update': await checkUpdate(true); break;
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
@@ -2224,6 +2357,7 @@
         if (outcome?.round && !outcome.round.entries.some(entry => entry.match)) {
           // Nenhum treinador joga: simula direto esta e as próximas semanas sem jogo humano e mostra o resumo.
           const first = outcome.round.week;
+          const before = snapshot();
           V2.finishRound(career, outcome.round);
           // Treinador sem clube segue rodada a rodada (esperando propostas de emprego).
           const weeks = [first, ...(career.coaches.every(coach => coach.clubId || coach.nation) ? V2.skipQuietWeeks(career) : [])];
@@ -2231,7 +2365,7 @@
           await remember();
           view = 'squad'; selected = null;
           modal = { type: 'skipped', weeks };
-          render(); break;
+          render(); moments(before); break;
         }
         if (outcome?.round) { modal = null; startLive(outcome.round); render(); break; }
         await remember();
@@ -2257,6 +2391,7 @@
         return;
       }
       case 'live-close': {
+        const before = snapshot();
         const latest = V2.finishRound(career, live.round);
         delete career.liveLog;
         stopLive();
@@ -2264,10 +2399,15 @@
         await remember();
         render();
         if (career.complete) announce('Temporada encerrada! Veja as tabelas e comece a próxima.');
+        moments(before);
         break;
       }
-      case 'next-season':
-        V2.nextSeason(career); career.offers = []; currentCompetition = ''; render(); rememberSoon(); announce('Temporada ' + career.year + ' iniciada.'); break;
+      case 'next-season': {
+        const before = snapshot();
+        V2.nextSeason(career); career.offers = []; currentCompetition = ''; render(); rememberSoon(); announce('Temporada ' + career.year + ' iniciada.');
+        moments(before);
+        break;
+      }
       case 'train': {
         const message = V2.train(career, selectedClub().id, value);
         render(); rememberSoon(); announce(message);
@@ -2310,10 +2450,12 @@
           modal.message = career.clubs[modal.from].name + ' recusou. ' + (amount < asking * .8 ? 'Pedem pelo menos ' + words(Math.round(asking * .9 / 10000) * 10000) + '.' : 'Tente subir um pouco a oferta.');
           render(); break;
         }
+        const seller = career.clubs[modal.from];
         const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, { salary: modal.salary, years: modal.years });
         modal = null;
         selected = { club: club.id, id: player.id };
         render(); rememberSoon(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
+        cinema.moment('transfer', { kind: 'compra', player: deal.player.name, from: seller, to: club, price: money(deal.price) });
         break;
       }
       case 'finance-tab': financeTab = value; render(); break;
@@ -2357,7 +2499,7 @@
         const player = findPlayer(modal.from, modal.id), owner = career.clubs[modal.from];
         const answer = V2.requestLoan(career, selectedClub().id, modal.from, modal.id, share, fee);
         await remember();
-        if (answer.accepted) { modal = null; selected = null; render(); announce('O ' + owner.name + ' aceitou: ' + player.name + ' joga no seu time até o fim da temporada.'); }
+        if (answer.accepted) { modal = null; selected = null; render(); announce('O ' + owner.name + ' aceitou: ' + player.name + ' joga no seu time até o fim da temporada.'); cinema.moment('transfer', { kind: 'emprestimo', player: player.name, from: owner, to: selectedClub(), price: 'até o fim da temporada' }); }
         else { modal.message = answer.reason; render(); }
         break;
       }
@@ -2507,6 +2649,7 @@
         career.offers = career.offers.filter(entry => entry.playerId !== offer.playerId);
         modal = null; selected = null;
         render(); rememberSoon(); announce(deal.player.name + ' vendido para ' + deal.destination.name + ' por ' + money(deal.price) + '.');
+        cinema.moment('transfer', { kind: 'venda', player: deal.player.name, from: career.clubs[offer.clubId], to: deal.destination, price: money(deal.price) });
         break;
       }
       case 'reject-offer':
@@ -2556,7 +2699,7 @@
     }
   }
   const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
     const action = target.dataset.action;
@@ -2887,13 +3030,24 @@
   // As telas calculam quantas linhas cabem na janela: ao redimensionar, desenha de novo.
   let resizeTimer = 0;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (route === 'career' && !live && !drag) render(); }, 160); });
+  // Abertura cinematográfica em paralelo ao carregamento real: segura no logotipo até o jogo estar pronto.
+  let loadingStep = 'Abrindo o armazenamento local';
   async function init() {
     document.documentElement.dataset.theme = theme;
+    const ready = load();
+    await cinema.opening({ ready, status: () => loadingStep });
+    await ready;
+    if (cinema.pendingNews()) await cinema.whatsNew();
+  }
+  async function load() {
     db = await connectStorage();
     try {
+      loadingStep = 'Lendo as carreiras salvas';
       saves = await storage('get', 'saves') || [];
+      loadingStep = 'Carregando o banco de dados';
       imported = await storage('get', 'pack') || null;
     } catch (error) { fail(error); }
+    loadingStep = 'Preparando o menu';
     // O BRASFC-V2.exe abre o jogo com #app, ou #atualizado=<versão> quando acabou de baixar uma versão nova.
     const hash = location.hash.slice(1);
     if (hash === 'app' || hash.startsWith('atualizado=')) {

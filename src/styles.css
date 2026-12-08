@@ -1012,3 +1012,7 @@ button.cup-row:hover span { color: var(--accent); }
 #app { user-select: none; -webkit-user-select: none; }
 #app input, #app textarea { user-select: text; -webkit-user-select: text; }
 img, svg { -webkit-user-drag: none; }
+
+/* menu: par de botões menores (novidades, gráficos) */
+.menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.menu-pair .button.big { min-height: 42px; font-size: .9rem; }
