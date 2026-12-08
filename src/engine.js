@@ -342,6 +342,10 @@ globalThis.V2 = (() => {
       }
     }
     for (const league of Object.values(state.leagues || {})) if (!league.tv) league.tv = leagueTv(state, league);
+    // Base, aposentadoria, emprego e empréstimos (saves antigos recebem os campos e a primeira peneira).
+    const fresh = !state.peneira;
+    ensureCareerFields(state);
+    if (fresh) for (const club of Object.values(state.clubs)) openPeneira(state, club, humans.has(club.id));
     state.engine = M.ENGINE_VERSION;
     return state;
   }
@@ -549,7 +553,8 @@ globalThis.V2 = (() => {
     return club.works;
   }
   function maintenanceOf(club) { return Math.round(capacityOf(club) * 1.2 / 100) * 100; }
-  function wagesOf(club) { return club.players.reduce((sum, player) => sum + player.salary, 0); }
+  // Folha do clube: emprestados recebidos entram só com a parte combinada do salário.
+  function wagesOf(club) { return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0); }
   function median(values) {
     const list = [...values].sort((a, b) => a - b);
     return list.length ? list[Math.floor(list.length / 2)] : 0;
@@ -669,6 +674,7 @@ globalThis.V2 = (() => {
       wins[winner] = (wins[winner] || 0) + 1;
     }
     const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const owed = loanWagesOwed(state);
     for (const club of Object.values(state.clubs)) {
       const league = state.leagues[club.country + '-' + club.division];
       if (!club.sponsor || club.sponsor.until < state.year) {
@@ -679,6 +685,8 @@ globalThis.V2 = (() => {
       cash(club, state.week, 'Patrocínio · ' + club.sponsor.name, club.sponsor.perRound, 'patrocinio');
       if (wins[club.id] && club.sponsor.winBonus) cash(club, state.week, 'Bônus de vitória · ' + club.sponsor.name, club.sponsor.winBonus * wins[club.id], 'patrocinio');
       cash(club, state.week, 'Folha salarial', -wagesOf(club), 'salarios');
+      if (owed[club.id]) cash(club, state.week, 'Salários de jogadores emprestados', -owed[club.id], 'salarios');
+      cash(club, state.week, 'Categorias de base', -ACADEMY_COST[club.academy || 1], 'base');
       cash(club, state.week, 'Manutenção do estádio', -maintenanceOf(club), 'estadio');
       for (const loan of club.loans || []) {
         const pay = Math.min(loan.installment, loan.principal + loan.interest);
@@ -737,18 +745,29 @@ globalThis.V2 = (() => {
       });
     }
   }
-  // Fim de contrato na virada da temporada: a IA renova; o clube de treinador perde quem não renovou.
+  // Renovação automática de contratos do treinador: ligada por padrão, desligável nas Opções.
+  function autoRenewOn(coach) { return coach?.autoRenew !== false; }
+  function setAutoRenew(state, coachIndex, on) {
+    const coach = state.coaches[coachIndex];
+    if (!coach) throw Error('Treinador não encontrado.');
+    coach.autoRenew = Boolean(on);
+    return coach.autoRenew;
+  }
+  // Fim de contrato na virada da temporada: a IA renova; o clube de treinador renova sozinho com a renovação
+  // automática ligada e, com ela desligada, perde quem não renovou.
   function expireContracts(state) {
     const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const automatic = new Set(state.coaches.filter(autoRenewOn).map(coach => coach.clubId));
     for (const club of Object.values(state.clubs)) {
       for (const player of [...club.players]) {
         player.contract = (player.contract || 1) - 1;
         if (player.contract > 0) continue;
         const coverage = club.players.length > 18 && club.players.filter(entry => entry.position === player.position).length > (player.position === 'GOL' ? 2 : 4);
-        if (!humans.has(club.id) || !coverage) {
+        if (!humans.has(club.id) || automatic.has(club.id) || !coverage) {
           player.salary = salaryDemand(player);
           player.contract = 1 + hash(player.id + '|' + state.year) % 3;
-          if (humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou por falta de reposição no elenco.' });
+          if (automatic.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou automaticamente até ' + (state.year + player.contract) + '.' });
+          else if (humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou por falta de reposição no elenco.' });
           continue;
         }
         const destinations = Object.values(state.clubs).filter(entry => !humans.has(entry.id) && entry.country === club.country && entry.players.length < 32);
@@ -948,6 +967,9 @@ globalThis.V2 = (() => {
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
       }
     }
+    youthGrowth(state);
+    if (state.week === retireWeek(state)) announceRetirements(state);
+    reviewCoaches(state, state.week === state.lastWeek);
     state.results.push(...results);
     const human = new Set(state.coaches.map(coach => coach.clubId));
     state.latest = { week: state.week, matches: results.filter(result => human.has(result.home) || human.has(result.away)), total: results.length };
@@ -1035,6 +1057,7 @@ globalThis.V2 = (() => {
     if (state.complete) throw Error('A temporada já terminou.');
     const coach = state.coaches[state.activeCoach];
     if (!coach || state.ready.includes(coach.clubId)) throw Error('Este treinador já apresentou o time.');
+    if (coach.fired) throw Error(coach.name + ' foi demitido e precisa escolher um novo clube antes da rodada.');
     if (state.ready.length + 1 === state.coaches.length) {
       if (options.live) return { round: beginRound(state) };
       state.ready.push(coach.clubId);
@@ -1046,6 +1069,8 @@ globalThis.V2 = (() => {
   }
   function nextSeason(state) {
     if (!state.complete) throw Error('Conclua a temporada para avançar.');
+    const unemployed = state.coaches.find(coach => coach.fired);
+    if (unemployed) throw Error(unemployed.name + ' foi demitido e precisa escolher um novo clube antes da próxima temporada.');
     const rankings = Object.values(state.leagues).map(league => ({ league, rows: sortTable(league.table, state.clubs) }));
     const champions = rankings.map(({ league, rows }) => ({ competition: state.definitions[league.country].name + ' · ' + league.name,
       club: state.clubs[rows[0].id].name }));
@@ -1064,12 +1089,17 @@ globalThis.V2 = (() => {
       below.rows.slice(0, count).forEach(row => moves.push([row.id, league.division]));
     }
     moves.forEach(([id, division]) => { state.clubs[id].division = division; });
+    returnLoans(state);
+    retirePlayers(state);
     expireContracts(state);
+    state.jobOffers = state.jobOffers.filter(offer => offer.kind === 'demissao');
     for (const club of Object.values(state.clubs)) {
       club.lastTrainingWeek = 0;
       for (const player of club.players) {
         player.age++;
-        player.skill = clamp(player.skill + (player.age < 25 ? 1 : player.age > 32 ? -1 : 0), 32, 96);
+        // Jovens evoluem mais com minutos em campo; vindos da base, até o teto deles. Veteranos perdem força.
+        const growth = player.age < 25 ? 1 + (player.age < 23 && player.apps >= 12 ? 1 : 0) : player.age >= 34 ? -2 : player.age > 32 ? -1 : 0;
+        player.skill = clamp(Math.min(player.skill + growth, growth > 0 && player.ceiling ? Math.max(player.skill, player.ceiling) : 96), 32, 96);
         player.fitness = 100;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
       }
@@ -1078,6 +1108,8 @@ globalThis.V2 = (() => {
       cash(club, state.lastWeek, 'Cota da nova temporada', club.division === 1 ? 1200000 : 700000, 'cotas');
     }
     state.year++;
+    youthSeason(state);
+    refillSquads(state);
     state.latest = null;
     return arrangeSeason(state);
   }
@@ -1104,6 +1136,7 @@ globalThis.V2 = (() => {
     const index = origin.players.findIndex(player => player.id === playerId);
     if (index < 0) throw Error('O jogador já saiu desse clube.');
     const player = origin.players[index];
+    if (player.loan) throw Error('Jogador emprestado não pode ser negociado.');
     if (origin.players.length <= 15 || origin.players.filter(entry => entry.position === player.position).length <= (player.position === 'GOL' ? 1 : 3)) {
       throw Error('O clube de origem precisa manter cobertura no elenco.');
     }
@@ -1122,7 +1155,427 @@ globalThis.V2 = (() => {
     return { player, price, origin, destination };
   }
 
-  return { motor: M, engineVersion: M.ENGINE_VERSION, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+  /* ---------- categorias de base ---------- */
+  // Investimento por rodada em cada nível da base: melhora a qualidade da peneira, a precisão do olheiro e a evolução dos juniores.
+  const ACADEMY_COST = { 1: 8000, 2: 18000, 3: 32000, 4: 50000, 5: 75000 };
+  const YOUTH_LIMIT = 10, PENEIRA_PICKS = 2;
+  const YOUTH_POSITIONS = ['GOL', 'DEF', 'DEF', 'MEI', 'MEI', 'ATA', 'ATA', 'DEF', 'MEI'];
+  function ensureCareerFields(state) {
+    state.peneira ||= {};
+    state.retireTalks ||= [];
+    state.jobOffers ||= [];
+    state.alerts ||= [];
+    for (const club of Object.values(state.clubs)) {
+      club.youth ||= [];
+      if (!(club.academy >= 1)) club.academy = club.division === 1 ? 2 : 1;
+    }
+    for (const coach of state.coaches) {
+      coach.history ||= [{ clubId: coach.clubId, from: state.year }];
+      coach.lowStreak ||= 0;
+    }
+  }
+  function playerName(rng) { return given[Math.floor(rng() * given.length)] + ' ' + family[Math.floor(rng() * family.length)]; }
+  // Um garoto da peneira. O teto (força máxima que ele pode alcançar) é escondido; o olheiro mostra uma estimativa,
+  // mais precisa quanto maior o investimento na base.
+  function youthProspect(state, club, tag) {
+    const rng = random(state.seed + '|base|' + club.id + '|' + state.year + '|' + tag);
+    const level = club.academy || 1;
+    const ceiling = clamp(Math.round(54 + level * 3.5 + rng() * 26 + ((club.strength || 60) - 60) * .25), 50, 94);
+    const skill = clamp(Math.round(ceiling * .55 + rng() * 9), 30, 70);
+    const error = Math.round((rng() * 2 - 1) * (14 - level * 2.4));
+    return {
+      id: club.id + ':b' + state.year + '-' + tag, name: playerName(rng), position: YOUTH_POSITIONS[Math.floor(rng() * YOUTH_POSITIONS.length)],
+      age: 15 + Math.floor(rng() * 3), skill, start: skill, ceiling, scouted: clamp(ceiling + error, 45, 96), potential: clamp(Math.round((ceiling - 40) / 7), 3, 8),
+      fitness: 100, goals: 0, salary: 0, youth: true
+    };
+  }
+  // Estrelas de potencial (1 a 5, de meia em meia) a partir da força máxima estimada.
+  function potentialStars(value) { return clamp(Math.round((value - 50) / 9 * 2) / 2 + .5, .5, 5); }
+  function openPeneira(state, club, human) {
+    const prospects = Array.from({ length: human ? 5 : 3 }, (_, index) => youthProspect(state, club, index));
+    if (human) { state.peneira[club.id] = { year: state.year, picks: 0, prospects }; return; }
+    prospects.sort((a, b) => b.ceiling - a.ceiling).slice(0, PENEIRA_PICKS).forEach(prospect => {
+      if (club.youth.length < YOUTH_LIMIT) club.youth.push(prospect);
+    });
+  }
+  function signProspect(state, clubId, prospectId) {
+    const club = state.clubs[clubId], peneira = state.peneira[clubId];
+    const prospect = peneira?.prospects.find(entry => entry.id === prospectId);
+    if (!prospect) throw Error('Esse garoto não está mais na peneira.');
+    if (peneira.picks >= PENEIRA_PICKS) throw Error('Você já escolheu ' + PENEIRA_PICKS + ' garotos nesta peneira.');
+    if (club.youth.length >= YOUTH_LIMIT) throw Error('A base já tem ' + YOUTH_LIMIT + ' juniores. Promova ou dispense alguém antes.');
+    const cost = 10000 * club.academy;
+    cash(club, state.week, 'Base · contratação de ' + prospect.name, -cost, 'base');
+    peneira.picks++;
+    peneira.prospects = peneira.prospects.filter(entry => entry !== prospect);
+    club.youth.push(prospect);
+    return prospect;
+  }
+  function setAcademy(state, clubId, level) {
+    const value = Number(level);
+    if (!ACADEMY_COST[value]) throw Error('Nível de investimento inválido.');
+    state.clubs[clubId].academy = value;
+    return value;
+  }
+  function releaseYouth(state, clubId, playerId) {
+    const club = state.clubs[clubId];
+    const player = club.youth.find(entry => entry.id === playerId);
+    if (!player) throw Error('Junior não encontrado.');
+    club.youth = club.youth.filter(entry => entry !== player);
+    return player;
+  }
+  function promoteYouth(state, clubId, playerId) {
+    const club = state.clubs[clubId];
+    const player = club.youth.find(entry => entry.id === playerId);
+    if (!player) throw Error('Junior não encontrado.');
+    if (player.age < 16) throw Error('Só juniores com 16 anos ou mais podem subir ao profissional.');
+    if (club.players.length >= 35) throw Error('O elenco profissional já tem 35 jogadores.');
+    club.youth = club.youth.filter(entry => entry !== player);
+    delete player.youth;
+    delete player.scouted;
+    Object.assign(player, { salary: Math.max(2000, Math.round(salaryDemand(player) * .6 / 100) * 100), contract: 3, fitness: 100,
+      injury: 0, ban: 0, yellows: 0, assists: 0, apps: 0, ratingSum: 0, goals: 0, cupBans: {}, cupYellows: {} });
+    club.players.push(player);
+    assignPositions(club);
+    return player;
+  }
+  // Evolução semanal dos juniores: mais rápida com investimento alto e longe do teto.
+  function youthGrowth(state) {
+    for (const club of Object.values(state.clubs)) {
+      for (const player of club.youth || []) {
+        if (player.skill >= player.ceiling) continue;
+        const rng = random(state.seed + '|evolucao|' + state.year + '|' + state.week + '|' + player.id);
+        if (rng() < .1 + club.academy * .035 + (player.ceiling - player.skill) / 260) player.skill++;
+      }
+    }
+  }
+  // Virada de temporada da base: juniores fazem aniversário; aos 19 sobem ou saem. A IA promove quem já tem nível.
+  function youthSeason(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      const human = humans.has(club.id);
+      for (const player of [...club.youth]) {
+        player.age++;
+        const weakest = Math.min(...club.players.filter(entry => entry.position === player.position).map(entry => entry.skill), 99);
+        if (!human && player.age >= 17 && (player.skill >= weakest || player.age >= 19) && player.skill >= weakest - 6 && club.players.length < 30) {
+          promoteYouth(state, club.id, player.id);
+          continue;
+        }
+        if (player.age >= 19) {
+          club.youth = club.youth.filter(entry => entry !== player);
+          if (human) state.news.unshift({ week: 1, text: player.name + ' completou 19 anos e deixou a base do ' + club.name + ' sem ser promovido.' });
+        }
+      }
+      delete state.peneira[club.id];
+      openPeneira(state, club, human);
+    }
+  }
+
+  /* ---------- aposentadoria ---------- */
+  function retireWeek(state) { return Math.max(2, Math.floor(state.lastWeek * .7)); }
+  function retireChance(player) {
+    if (player.age >= 38) return 1;
+    if (player.age < 33) return 0;
+    return Math.min(.95, (player.age - 32) * .17 + (player.skill < 62 ? .12 : 0));
+  }
+  // Na reta final da temporada, os veteranos anunciam a aposentadoria. No clube de treinador, ele pode tentar convencê-los.
+  function announceRetirements(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      for (const player of club.players) {
+        if (player.retiring || player.loan || !retireChance(player)) continue;
+        if (random(state.seed + '|aposentadoria|' + state.year + '|' + player.id)() >= retireChance(player)) continue;
+        player.retiring = state.year;
+        if (humans.has(club.id)) {
+          state.retireTalks.push({ id: player.id, clubId: club.id, year: state.year, done: false });
+          state.news.unshift({ week: state.week, text: player.name + ' (' + player.age + ' anos) anunciou que vai se aposentar no fim da temporada.' });
+        }
+      }
+    }
+  }
+  // Conversa para adiar a aposentadoria: uma tentativa por jogador, com aumento de 15% ou 30% e mais uma temporada de contrato.
+  function convinceToStay(state, clubId, playerId, raise) {
+    const talk = state.retireTalks.find(entry => entry.id === playerId && entry.clubId === clubId && !entry.done);
+    const player = state.clubs[clubId]?.players.find(entry => entry.id === playerId);
+    if (!talk || !player) throw Error('Não há conversa pendente com esse jogador.');
+    if (![.15, .3].includes(Number(raise))) throw Error('Aumento inválido.');
+    talk.done = true;
+    const chance = clamp(.2 + Number(raise) * 1.4 + (player.age <= 35 ? .18 : 0) - (player.age >= 37 ? .25 : 0) + (player.skill >= 70 ? .08 : 0), .05, .9);
+    const stays = random(state.seed + '|convencer|' + state.year + '|' + playerId)() < chance;
+    talk.result = stays ? 'ficou' : 'saiu';
+    if (stays) {
+      delete player.retiring;
+      player.salary = Math.round(player.salary * (1 + Number(raise)) / 100) * 100;
+      player.contract = Math.max(player.contract || 1, 2);
+    }
+    return { stays, chance };
+  }
+  function acceptRetirement(state, clubId, playerId) {
+    const talk = state.retireTalks.find(entry => entry.id === playerId && entry.clubId === clubId && !entry.done);
+    if (!talk) throw Error('Não há conversa pendente com esse jogador.');
+    talk.done = true;
+    talk.result = 'saiu';
+  }
+  function retirePlayers(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    state.retired = [];
+    for (const club of Object.values(state.clubs)) {
+      for (const player of club.players.filter(entry => entry.retiring)) {
+        club.players.splice(club.players.indexOf(player), 1);
+        club.tactic.starters = club.tactic.starters.filter(id => id !== player.id);
+        state.retired.push({ name: player.name, age: player.age, clubId: club.id, skill: player.skill });
+        if (humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' se aposentou no ' + club.name + '.' });
+      }
+    }
+    state.retireTalks = [];
+  }
+  // Mínimo por posição. A IA completa o elenco até 22 com juniores e jogadores sem clube; o clube de treinador só recebe
+  // reposição sem custo quando fica abaixo do mínimo.
+  const SQUAD_MIN = { GOL: 2, DEF: 6, MEI: 6, ATA: 4 };
+  function freeAgent(state, club, position, index) {
+    const rng = random(state.seed + '|livre|' + state.year + '|' + club.id + '|' + index);
+    const skill = clamp(Math.round((club.strength || 60) - 6 + rng() * 10), 38, 88);
+    return { id: club.id + ':l' + state.year + '-' + index, name: playerName(rng), position, age: 21 + Math.floor(rng() * 9), skill,
+      potential: 3 + Math.floor(rng() * 5), fitness: 100, goals: 0, salary: Math.round(skill * skill * 2.8 / 100) * 100, contract: 2,
+      injury: 0, ban: 0, yellows: 0, assists: 0, apps: 0, ratingSum: 0, cupBans: {}, cupYellows: {} };
+  }
+  function refillSquads(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      const human = humans.has(club.id);
+      let added = 0;
+      const need = () => Object.entries(SQUAD_MIN).find(([position, count]) => club.players.filter(player => player.position === position).length < count)?.[0];
+      for (let guard = 0; guard < 30; guard++) {
+        let position = need();
+        if (!position && (human || club.players.length >= 22)) break;
+        if (!position) position = ['DEF', 'MEI', 'ATA', 'MEI', 'DEF'][club.players.length % 5];
+        const junior = !human && club.youth.filter(player => player.position === position && player.age >= 16).sort((a, b) => b.skill - a.skill)[0];
+        if (junior) { promoteYouth(state, club.id, junior.id); continue; }
+        const player = freeAgent(state, club, position, added++);
+        club.players.push(player);
+        if (human) state.news.unshift({ week: 1, text: player.name + ' (' + position + ') chegou sem custo para completar o elenco do ' + club.name + '.' });
+      }
+      assignPositions(club);
+    }
+  }
+
+  /* ---------- diretoria, demissão e propostas de emprego ---------- */
+  function standingOf(state, club) {
+    const league = state.leagues[club.country + '-' + club.division];
+    if (!league) return null;
+    const rows = sortTable(league.table, state.clubs);
+    const rank = rows.findIndex(entry => entry.id === club.id) + 1;
+    const expected = Object.keys(league.table).map(id => state.clubs[id]).sort((a, b) => b.strength - a.strength).findIndex(entry => entry.id === club.id) + 1;
+    return { league, rows, rank, expected, size: rows.length, games: league.table[club.id]?.games || 0 };
+  }
+  // Confiança da diretoria (0–100): campanha contra o esperado pela força do elenco, saldo negativo e dívida bancária.
+  function boardConfidence(state, clubId) {
+    const club = state.clubs[clubId], standing = standingOf(state, club);
+    if (!standing) return 70;
+    const weight = Math.min(1, standing.games / Math.max(4, standing.size - 1));
+    const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
+    return Math.round(clamp(82 + (standing.expected - standing.rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0), 5, 100));
+  }
+  // Clubes que podem chamar o treinador: sem treinador humano, nos países ativos. Demitido recebe três clubes do mesmo
+  // nível ou menores; quem vai bem recebe um clube maior.
+  function jobCandidates(state, index, kind) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const current = state.clubs[state.coaches[index].clubId];
+    const pool = Object.values(state.clubs).filter(club => !humans.has(club.id) && state.countries.includes(club.country) && state.leagues[club.country + '-' + club.division]);
+    const rng = random(state.seed + '|emprego|' + state.year + '|' + state.week + '|' + index + '|' + kind);
+    const shuffle = list => list.map(club => [rng(), club]).sort((a, b) => a[0] - b[0]).map(([, club]) => club);
+    if (kind === 'demissao') {
+      const lower = shuffle(pool.filter(club => club.strength <= current.strength + 1));
+      return (lower.length >= 3 ? lower : shuffle(pool)).slice(0, 3);
+    }
+    const better = pool.filter(club => club.strength >= current.strength + 3 || (club.division < current.division && club.strength >= current.strength - 2));
+    return shuffle(better).slice(0, 1);
+  }
+  function offerJobs(state, index, kind, reason) {
+    const coach = state.coaches[index];
+    for (const club of jobCandidates(state, index, kind)) {
+      state.jobOffers.push({ id: state.year + '-' + state.week + '-' + index + '-' + club.id, coach: index, clubId: club.id, kind, year: state.year,
+        week: state.week, expires: kind === 'proposta' ? state.week + 3 : null, reason });
+    }
+    if (kind === 'proposta' && state.jobOffers.some(offer => offer.coach === index && offer.kind === 'proposta' && offer.week === state.week)) {
+      state.news.unshift({ week: state.week, text: 'O treinador ' + coach.name + ' recebeu uma proposta de emprego.' });
+    }
+  }
+  function fireCoach(state, index, reason) {
+    const coach = state.coaches[index], club = state.clubs[coach.clubId];
+    coach.fired = { year: state.year, week: state.week, clubId: club.id, reason };
+    state.jobOffers = state.jobOffers.filter(offer => offer.coach !== index);
+    state.news.unshift({ week: state.week, text: 'A diretoria do ' + club.name + ' demitiu o treinador ' + coach.name + '.' });
+    state.alerts.push({ coach: index, type: 'demissao', text: reason });
+    offerJobs(state, index, 'demissao', reason);
+  }
+  // Revisão da diretoria depois de cada rodada: três rodadas seguidas com confiança abaixo de 30 geram um ultimato;
+  // mais três depois dele, a demissão. No fim da temporada, confiança abaixo de 35 demite e acima de 78 atrai propostas.
+  function reviewCoaches(state, seasonEnd = false) {
+    state.jobOffers = state.jobOffers.filter(offer => offer.kind !== 'proposta' || offer.year !== state.year || offer.expires === null || offer.expires >= state.week || seasonEnd);
+    state.coaches.forEach((coach, index) => {
+      if (coach.fired) return;
+      const club = state.clubs[coach.clubId];
+      const board = boardConfidence(state, club.id);
+      const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * .3));
+      if (seasonEnd) {
+        if (board < 35) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); return; }
+        if (board >= 78 && random(state.seed + '|fim|' + state.year + '|' + index)() < .7) offerJobs(state, index, 'proposta', 'Grande temporada no ' + club.name + '.');
+        return;
+      }
+      coach.lowStreak = board < 30 && settled ? coach.lowStreak + 1 : 0;
+      if (board >= 45) coach.warned = null;
+      if (coach.lowStreak >= 3 && !coach.warned) {
+        coach.warned = { year: state.year, week: state.week };
+        state.alerts.push({ coach: index, type: 'ultimato', text: 'A diretoria do ' + club.name + ' está insatisfeita. Sem reação nas próximas rodadas, você será demitido.' });
+        state.news.unshift({ week: state.week, text: 'Ultimato: a diretoria do ' + club.name + ' cobra resultados de ' + coach.name + '.' });
+      } else if (coach.warned && coach.lowStreak >= 6) {
+        fireCoach(state, index, 'A campanha ficou abaixo do esperado mesmo depois do ultimato.');
+      } else if (settled && board >= 85 && state.week % 6 === 0 && !state.jobOffers.some(offer => offer.coach === index) &&
+        random(state.seed + '|sondagem|' + state.year + '|' + state.week + '|' + index)() < .35) {
+        offerJobs(state, index, 'proposta', 'Ótima campanha no ' + club.name + '.');
+      }
+    });
+  }
+  function switchClub(state, index, clubId) {
+    const coach = state.coaches[index];
+    const humans = new Set(state.coaches.map(entry => entry.clubId));
+    const target = state.clubs[clubId], old = state.clubs[coach.clubId];
+    if (!target || humans.has(clubId)) throw Error('Esse clube já tem treinador.');
+    const last = coach.history[coach.history.length - 1];
+    if (last && last.clubId === old.id && !last.until) last.until = state.year;
+    coach.history.push({ clubId, from: state.year });
+    coach.clubId = clubId;
+    Object.assign(coach, { fired: null, warned: null, lowStreak: 0 });
+    delete target.tactic.coach;
+    target.tactic.starters = [];
+    delete old.tactic.coach;
+    old.tactic = normalizeTactic(old.tactic, old, false);
+    old.tactic.starters = [];
+    state.jobOffers = state.jobOffers.filter(offer => offer.coach !== index && offer.clubId !== clubId);
+    state.retireTalks = state.retireTalks.filter(talk => talk.clubId !== old.id);
+    if (!state.peneira[clubId]) openPeneira(state, target, true);
+    delete state.peneira[old.id];
+  }
+  function acceptJob(state, offerId) {
+    const offer = state.jobOffers.find(entry => entry.id === offerId);
+    if (!offer) throw Error('A proposta não está mais disponível.');
+    const coach = state.coaches[offer.coach], from = state.clubs[coach.clubId];
+    switchClub(state, offer.coach, offer.clubId);
+    state.news.unshift({ week: state.week, text: coach.name + ' deixou o ' + from.name + ' e assumiu o ' + state.clubs[offer.clubId].name + '.' });
+    return state.clubs[offer.clubId];
+  }
+  function declineJob(state, offerId) {
+    const offer = state.jobOffers.find(entry => entry.id === offerId);
+    if (!offer) throw Error('A proposta não está mais disponível.');
+    if (offer.kind === 'demissao') throw Error('Depois da demissão é preciso escolher um dos clubes.');
+    state.jobOffers = state.jobOffers.filter(entry => entry !== offer);
+  }
+  // Treinador demitido escolhe o novo clube antes da próxima rodada.
+  function pendingJob(state, index) { return state.coaches[index]?.fired ? state.jobOffers.filter(offer => offer.coach === index) : []; }
+
+  /* ---------- empréstimo de jogadores ---------- */
+  const LOAN_SHARES = [.5, .75, 1];
+  // Clubes da IA interessados num jogador emprestado: seriam titulares com ele e têm espaço no elenco.
+  function loanSuitors(state, fromId, playerId) {
+    const origin = state.clubs[fromId];
+    const player = origin?.players.find(entry => entry.id === playerId);
+    if (!player) throw Error('Jogador não encontrado.');
+    loanCheck(state, origin, player);
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const rng = random(state.seed + '|interessados|' + state.year + '|' + state.week + '|' + playerId);
+    return Object.values(state.clubs).filter(club => !humans.has(club.id) && club.country === origin.country && club.players.length < 33)
+      .map(club => {
+        const peers = club.players.filter(entry => entry.position === player.position).map(entry => entry.skill).sort((a, b) => b - a);
+        const bar = peers[player.position === 'GOL' ? 0 : Math.min(peers.length - 1, 3)] ?? 0;
+        return { club, fit: player.skill - bar + rng() * 4 };
+      })
+      .filter(item => item.fit > -1).sort((a, b) => b.fit - a.fit).slice(0, 3)
+      .map(({ club, fit }) => {
+        const share = fit > 6 ? 1 : fit > 2 ? .75 : .5;
+        const fee = fit > 5 ? Math.round(playerPrice(player) * .05 / 10000) * 10000 : 0;
+        return { clubId: club.id, share, fee };
+      });
+  }
+  function loanCheck(state, origin, player) {
+    if (state.complete) throw Error('Os empréstimos reabrem na próxima temporada.');
+    if (player.loan) throw Error('Esse jogador já está emprestado.');
+    if (player.retiring) throw Error('O jogador vai se aposentar no fim da temporada.');
+    if (origin.players.length <= 16 || origin.players.filter(entry => entry.position === player.position).length <= (player.position === 'GOL' ? 2 : 4)) {
+      throw Error('O clube precisa manter cobertura nessa posição.');
+    }
+  }
+  // Move o jogador até o fim da temporada. Quem recebe paga a parte combinada do salário e a taxa; o dono paga o resto.
+  function lendPlayer(state, fromId, toId, playerId, share, fee = 0) {
+    const origin = state.clubs[fromId], destination = state.clubs[toId];
+    const player = origin?.players.find(entry => entry.id === playerId);
+    if (!player || !destination || fromId === toId) throw Error('Empréstimo inválido.');
+    if (!LOAN_SHARES.includes(Number(share))) throw Error('Parte do salário inválida.');
+    loanCheck(state, origin, player);
+    if (destination.players.length >= 35) throw Error('O clube de destino atingiu o limite do elenco.');
+    origin.players.splice(origin.players.indexOf(player), 1);
+    origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
+    destination.players.push(player);
+    player.loan = { from: fromId, share: Number(share), year: state.year, fee: Number(fee) || 0 };
+    if (fee > 0) {
+      cash(destination, state.week, 'Taxa de empréstimo · ' + player.name, -fee, 'compras');
+      cash(origin, state.week, 'Taxa de empréstimo · ' + player.name, fee, 'vendas');
+    }
+    state.marketLedger.unshift({ week: state.week, name: player.name, from: fromId, to: toId, price: fee, loan: true });
+    state.marketLedger = state.marketLedger.slice(0, 60);
+    return player;
+  }
+  // Pedido a um clube da IA. Ele não cede titulares; a chance cresce com a parte do salário assumida e com a taxa.
+  function requestLoan(state, toId, ownerId, playerId, share, fee = 0) {
+    const owner = state.clubs[ownerId];
+    const player = owner?.players.find(entry => entry.id === playerId);
+    if (!player) throw Error('Jogador não encontrado.');
+    if (state.coaches.some(coach => coach.clubId === ownerId)) throw Error('Empréstimos entre treinadores não estão disponíveis.');
+    loanCheck(state, owner, player);
+    state.loanTalks ||= {};
+    const key = state.year + '-' + state.week;
+    if (state.loanTalks[player.id] === key) throw Error('O ' + owner.name + ' já respondeu sobre esse jogador nesta rodada.');
+    state.loanTalks[player.id] = key;
+    if (lineUp(owner).some(entry => entry.id === player.id)) return { accepted: false, reason: 'O ' + owner.name + ' não empresta titulares.' };
+    const price = playerPrice(player);
+    const chance = clamp(.15 + Number(share) * .45 + (fee > 0 ? .12 + Math.min(.25, fee / price * 2) : 0) + (player.age <= 23 ? .1 : 0), .05, .95);
+    if (random(state.seed + '|pedido|' + key + '|' + player.id + '|' + share + '|' + fee)() >= chance) {
+      return { accepted: false, reason: 'O ' + owner.name + ' recusou. Ofereça uma parte maior do salário ou uma taxa.' };
+    }
+    if (fee > 0 && state.clubs[toId].budget < fee) throw Error('Saldo insuficiente para a taxa.');
+    lendPlayer(state, ownerId, toId, playerId, share, fee);
+    return { accepted: true };
+  }
+  // Fim da temporada: emprestados voltam ao clube de origem.
+  function returnLoans(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      for (const player of club.players.filter(entry => entry.loan)) {
+        const home = state.clubs[player.loan.from];
+        club.players.splice(club.players.indexOf(player), 1);
+        club.tactic.starters = club.tactic.starters.filter(id => id !== player.id);
+        delete player.loan;
+        if (!home) continue;
+        home.players.push(player);
+        if (humans.has(home.id) || humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' voltou do empréstimo ao ' + home.name + '.' });
+      }
+    }
+  }
+  // Parte do salário dos emprestados que fica com o clube dono (cobrada na folha dele a cada rodada).
+  function loanWagesOwed(state) {
+    const owed = {};
+    for (const club of Object.values(state.clubs)) for (const player of club.players) {
+      if (player.loan && player.loan.share < 1) owed[player.loan.from] = (owed[player.loan.from] || 0) + Math.round(player.salary * (1 - player.loan.share));
+    }
+    return owed;
+  }
+  function loanedOut(state, clubId) {
+    return Object.values(state.clubs).flatMap(club => club.players.filter(player => player.loan?.from === clubId).map(player => ({ player, club })));
+  }
+
+  return { ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
+    acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    motor: M, engineVersion: M.ENGINE_VERSION, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
-    LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

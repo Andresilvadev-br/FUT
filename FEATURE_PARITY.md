@@ -15,9 +15,9 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Carreira de treinador | Tem | Esse é o único modo de jogo. |
 | Vários treinadores locais | Tem | De 1 a 4 treinadores, em turnos. O save continua no meio dos turnos. |
 | Escolher clube em qualquer divisão | Tem | |
-| Objetivos da diretoria | Parcial | Os objetivos aparecem e são marcados como cumpridos, mas não têm consequência. |
-| Confiança da diretoria e da torcida | Parcial | Elas reagem a campanha, sequência de resultados, ingresso e dívida, mas só aparecem na tela. |
-| Demissão e propostas de outros clubes | Não tem | O treinador fica no clube enquanto durar a carreira. |
+| Objetivos da diretoria | Parcial | Os objetivos aparecem e são marcados como cumpridos; a cobrança vem pela confiança da diretoria. |
+| Confiança da diretoria e da torcida | Tem | Reagem a campanha, resultados, ingresso e dívida. Confiança baixa gera ultimato e demissão. |
+| Demissão e propostas de outros clubes | Tem | Ultimato depois de 3 rodadas com confiança abaixo de 30, demissão depois de 6 ou no fim da temporada. Bons trabalhos recebem propostas; o treinador demitido escolhe entre clubes mais fracos. |
 | Treinar seleção nacional | Não tem | |
 | Histórico de campeões | Tem | Tela **História**. |
 
@@ -56,11 +56,11 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Escalação e "melhor 11" automático | Tem | |
 | Comprar e vender jogadores | Tem | A compra inclui salário e duração do contrato. A IA também faz propostas. |
 | Propostas entre treinadores, com contraproposta | Tem | |
-| Contratos, renovação e saída no fim do contrato | Tem | |
-| Empréstimo de jogadores entre clubes | Não tem | |
-| Categorias de base e juniores | Não tem | |
-| Envelhecimento e evolução | Parcial | Uma vez por temporada: +1 de força até 24 anos e −1 depois dos 32. |
-| Aposentadoria e renovação de elencos | Não tem | Os elencos envelhecem, mas ninguém se aposenta e não surgem jogadores novos. |
+| Contratos, renovação e saída no fim do contrato | Tem | Renovação automática ligada por padrão; dá para desligar em **Opções** e renovar à mão em Finanças. |
+| Empréstimo de jogadores entre clubes | Tem | Até o fim da temporada, com divisão de salário (50%, 75% ou 100%) e taxa. A IA não cede titulares. |
+| Categorias de base e juniores | Tem | Peneira no início da temporada (2 escolhas), 5 níveis de investimento, evolução semanal e promoção ao profissional. |
+| Envelhecimento e evolução | Tem | Por temporada, conforme idade e teto de cada jogador; os juniores evoluem toda rodada. |
+| Aposentadoria e renovação de elencos | Tem | Veteranos anunciam a aposentadoria no meio da temporada; dá para tentar convencê-los com aumento. A IA repõe o elenco com jogadores novos. |
 | Treino | Parcial | Um foco por rodada: recuperação, finalização ou organização. |
 
 ## Finanças

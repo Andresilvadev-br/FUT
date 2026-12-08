@@ -6,7 +6,9 @@ require('../src/engine.js');
 
 const base = V2.defaultCatalog();
 const career = (coaches, seed = 'integra') => V2.createCareer(base, ['BRA', 'ARG'], coaches, seed);
-const round = (state) => { let latest = null; for (let i = 0; i < state.coaches.length; i++) latest = V2.submitTurn(state) || latest; return latest; };
+// Treinador demitido aceita a primeira oferta (como faria a janela obrigatória da interface).
+const rehire = (state) => state.coaches.forEach((coach, i) => { if (coach.fired) V2.acceptJob(state, V2.pendingJob(state, i)[0].id); });
+const round = (state) => { let latest = null; rehire(state); for (let i = 0; i < state.coaches.length; i++) latest = V2.submitTurn(state) || latest; return latest; };
 
 test('jogos com treinador humano usam o motor completo; os demais, o modelo rápido do BRASFC', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }]);
@@ -266,6 +268,7 @@ test('contratos: renovação, salário negociado na compra e saída ao fim do co
   const renew = club.players[5], leave = club.players.find(p => p.position === 'MEI');
   assert.throws(() => V2.renewContract(state, club.id, renew.id, 2), /longo/);
   renew.contract = 1; leave.contract = 1;
+  assert.equal(V2.autoRenewOn(state.coaches[0]), true, 'renovação automática ligada por padrão');
   V2.renewContract(state, club.id, renew.id, 2);
   assert.equal(V2.contractEnd(state, renew), state.year + 2);
   assert.ok(renew.salary >= Math.round(V2.salaryDemand(renew) * .9 / 100) * 100);
@@ -277,10 +280,19 @@ test('contratos: renovação, salário negociado na compra e saída ao fim do co
   while (!state.complete) round(state);
   const prizes = club.finances.filter(e => /^Premiação/.test(e.label));
   assert.equal(prizes.length, 1);
+  // Com a renovação automática ligada, ninguém sai ao fim do contrato.
+  const snapshot = JSON.stringify(state);
   V2.nextSeason(state);
-  assert.ok(club.players.includes(renew));
-  assert.ok(!club.players.includes(leave), 'quem não renovou sai');
-  assert.ok(state.marketLedger.some(e => e.free && e.name === leave.name));
+  assert.ok(club.players.includes(renew) && club.players.includes(leave), 'renovação automática mantém o elenco');
+  assert.ok(leave.contract >= 1 && leave.salary === V2.salaryDemand(leave));
+  // Desligada nas Opções: quem não renovou sai.
+  const manual = V2.prepareState(JSON.parse(snapshot));
+  V2.setAutoRenew(manual, 0, false);
+  const manualClub = manual.clubs['bra-1-1'];
+  V2.nextSeason(manual);
+  assert.ok(manualClub.players.some(p => p.id === renew.id));
+  assert.ok(!manualClub.players.some(p => p.id === leave.id), 'quem não renovou sai');
+  assert.ok(manual.marketLedger.some(e => e.free && e.name === leave.name));
 });
 
 test('economia estável em várias temporadas: saldos finitos, elencos e contratos válidos', () => {
@@ -295,6 +307,7 @@ test('economia estável em várias temporadas: saldos finitos, elencos e contrat
       const sum = Object.values(club.book).reduce((a, b) => a + b, 0);
       assert.ok(Number.isFinite(sum));
     }
+    rehire(state);
     V2.nextSeason(state);
   }
   const budgets = Object.values(state.clubs).map(c => c.budget).sort((a, b) => a - b);
@@ -418,4 +431,127 @@ test('Mundial de Clubes: campeões da temporada, campo neutro, campeão na hist�
   V2.nextSeason(state);
   assert.ok(state.history[0].champions.some(c => c.competition === 'Mundial de Clubes'));
   assert.equal(state.cups.MUN, undefined);
+});
+
+test('base: peneira com escolha limitada, evolução dos juniores, promoção e nova peneira na temporada seguinte', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'base');
+  const club = state.clubs['bra-1-1'];
+  const peneira = state.peneira['bra-1-1'];
+  assert.equal(peneira.prospects.length, 5);
+  assert.ok(Object.values(state.clubs).filter(c => c.id !== club.id).every(c => !state.peneira[c.id] && c.youth.length > 0), 'IA já começa com juniores');
+  const [first, second, third] = peneira.prospects;
+  const budget = club.budget;
+  V2.signProspect(state, club.id, first.id);
+  V2.signProspect(state, club.id, second.id);
+  assert.throws(() => V2.signProspect(state, club.id, third.id), /já escolheu/);
+  assert.equal(club.youth.length, 2);
+  assert.equal(club.budget, budget - 2 * 10000 * club.academy);
+  V2.setAcademy(state, club.id, 5);
+  const start = club.youth.map(p => p.skill);
+  while (!state.complete) round(state);
+  assert.ok(club.youth.some((p, i) => p.skill > start[i]), 'juniores evoluem durante a temporada');
+  assert.ok(club.youth.every(p => p.skill <= p.ceiling));
+  assert.ok(club.book.base < 0, 'investimento na base é cobrado');
+  const junior = club.youth.find(p => p.age >= 16) || Object.assign(club.youth[0], { age: 16 });
+  const players = club.players.length;
+  V2.promoteYouth(state, club.id, junior.id);
+  assert.equal(club.players.length, players + 1);
+  assert.ok(junior.salary > 0 && junior.contract === 3 && !junior.youth && junior.pos);
+  V2.nextSeason(state);
+  assert.equal(state.peneira['bra-1-1'].year, state.year);
+  assert.equal(state.peneira['bra-1-1'].picks, 0);
+  assert.ok(club.youth.every(p => p.age <= 18));
+});
+
+test('aposentadoria: veteranos anunciam, treinador tenta convencer, quem sai é reposto', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'aposenta');
+  const club = state.clubs['bra-1-1'];
+  // Veteranos garantidos no clube do treinador: um com 38 anos (sempre para) e dois com 36.
+  const [a, b, c] = club.players.filter(p => p.position !== 'GOL').slice(0, 3);
+  Object.assign(a, { age: 38 }); Object.assign(b, { age: 36 }); Object.assign(c, { age: 36 });
+  // O banco fictício começa sem ninguém acima de 32 anos: um veterano da IA para conferir o lado dela.
+  Object.assign(state.clubs['bra-1-4'].players[3], { age: 38 });
+  while (state.week <= V2.retireWeek(state)) round(state);
+  const talks = state.retireTalks.filter(t => t.clubId === club.id);
+  assert.ok(talks.some(t => t.id === a.id), 'o de 38 anos anuncia');
+  assert.ok(Object.values(state.clubs).some(cl => cl.id !== club.id && cl.players.some(p => p.retiring)), 'a IA também tem aposentadorias');
+  const talk = talks.find(t => t.id === a.id);
+  const salary = a.salary;
+  const answer = V2.convinceToStay(state, club.id, a.id, .3);
+  assert.equal(typeof answer.stays, 'boolean');
+  assert.throws(() => V2.convinceToStay(state, club.id, a.id, .3), /pendente/);
+  assert.ok(talk.done);
+  if (answer.stays) assert.ok(!a.retiring && a.salary > salary && a.contract >= 2);
+  for (const t of talks.filter(t => !t.done)) V2.acceptRetirement(state, club.id, t.id);
+  const leaving = Object.values(state.clubs).flatMap(cl => cl.players.filter(p => p.retiring).map(p => p.id));
+  while (!state.complete) round(state);
+  V2.nextSeason(state);
+  const everyone = new Set(Object.values(state.clubs).flatMap(cl => cl.players.map(p => p.id)));
+  assert.ok(leaving.length && leaving.every(id => !everyone.has(id)), 'aposentados saem dos elencos');
+  assert.ok(state.retired.length >= leaving.length);
+  for (const cl of Object.values(state.clubs)) {
+    for (const [pos, min] of Object.entries({ GOL: 2, DEF: 6, MEI: 6, ATA: 4 })) assert.ok(cl.players.filter(p => p.position === pos).length >= min, cl.name + ' ' + pos);
+  }
+});
+
+test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador escolhe outro clube', () => {
+  // O clube mais forte da liga: terminar em último fica muito abaixo do esperado.
+  const id = Object.values(base.clubs).filter(c => c.country === 'BRA' && c.division === 1).sort((x, y) => y.strength - x.strength)[0].id;
+  const state = career([{ name: 'A', clubId: id }, { name: 'B', clubId: 'arg-1-1' }], 'demite');
+  const league = state.leagues['BRA-1'];
+  // Campanha desastrosa: todos os rivais somam pontos a cada rodada e o caixa fica negativo.
+  let guard = 0;
+  while (!state.coaches[0].fired && guard++ < 30 && !state.complete) {
+    for (const row of Object.values(league.table)) if (row.id !== id) row.points += 3;
+    state.clubs[id].budget = -5e6;
+    for (let i = 0; i < state.coaches.length; i++) V2.submitTurn(state);
+    if (state.coaches[0].warned && !state.coaches[0].fired) assert.ok(state.alerts.some(a => a.coach === 0 && a.type === 'ultimato'));
+  }
+  const coach = state.coaches[0];
+  assert.ok(coach.fired, 'demitido');
+  assert.ok(state.alerts.some(a => a.coach === 0 && a.type === 'ultimato'), 'ultimato antes da demissão');
+  const offers = V2.pendingJob(state, 0);
+  assert.equal(offers.length, 3);
+  assert.ok(offers.every(o => !state.coaches.some(c => c.clubId === o.clubId) && state.clubs[o.clubId].strength <= state.clubs[id].strength + 1));
+  assert.throws(() => V2.declineJob(state, offers[0].id), /escolher/);
+  assert.throws(() => V2.submitTurn(state), /demitido/);
+  V2.acceptJob(state, offers[1].id);
+  assert.equal(coach.clubId, offers[1].clubId);
+  assert.ok(!coach.fired && coach.history.length === 2 && coach.history[0].until === state.year);
+  assert.ok(state.clubs[id].tactic.coach, 'o clube antigo volta para a IA');
+  assert.ok(!state.clubs[coach.clubId].tactic.coach, 'o novo clube fica com o treinador');
+  assert.equal(state.peneira[coach.clubId].prospects.length, 5);
+  round(state);
+  assert.ok(state.results.some(r => r.week === state.week - 1 && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'completo'));
+});
+
+test('empréstimo de jogadores: interessados, salário dividido, sem venda e volta no fim da temporada', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'emprestimo');
+  const club = state.clubs['bra-1-1'];
+  const reserve = [...club.players].filter(p => p.position === 'MEI').sort((a, b) => a.skill - b.skill)[0];
+  reserve.contract = 3; // contrato longo: na virada ele volta e continua no clube
+  const suitors = V2.loanSuitors(state, club.id, reserve.id);
+  assert.ok(suitors.length >= 1 && suitors.every(s => V2.LOAN_SHARES.includes(s.share)));
+  const deal = suitors[0], borrower = state.clubs[deal.clubId];
+  V2.lendPlayer(state, club.id, deal.clubId, reserve.id, .5, 0);
+  assert.ok(borrower.players.includes(reserve) && !club.players.includes(reserve));
+  assert.deepEqual(V2.loanedOut(state, club.id).map(x => x.player.id), [reserve.id]);
+  assert.equal(V2.loanWagesOwed(state)[club.id], Math.round(reserve.salary * .5));
+  assert.throws(() => V2.transfer(state, borrower.id, 'bra-1-2', reserve.id), /emprestado/);
+  assert.throws(() => V2.lendPlayer(state, borrower.id, 'bra-1-2', reserve.id, 1), /emprestado/);
+  round(state);
+  assert.ok(club.finances.some(f => f.label === 'Salários de jogadores emprestados' && f.amount === -Math.round(reserve.salary * .5)));
+  // Pedido a um clube da IA: titular é recusado; reserva pode ser cedido.
+  const owner = state.clubs['bra-1-3'];
+  const starter = V2.lineUp(owner)[5];
+  assert.equal(V2.requestLoan(state, club.id, owner.id, starter.id, 1, 0).accepted, false);
+  const bench = owner.players.filter(p => !V2.lineUp(owner).includes(p) && p.position !== 'GOL').sort((a, b) => a.skill - b.skill)[0];
+  const first = V2.requestLoan(state, club.id, owner.id, bench.id, 1, 200000);
+  // Uma resposta por jogador e rodada (se aceitou, o jogador já mudou de clube).
+  assert.throws(() => V2.requestLoan(state, club.id, owner.id, bench.id, 1, 200000), first.accepted ? /não encontrado/ : /já respondeu/);
+  if (first.accepted) assert.equal(bench.loan.from, owner.id);
+  while (!state.complete) round(state);
+  V2.nextSeason(state);
+  assert.ok(club.players.includes(reserve) && !reserve.loan, 'o emprestado volta');
+  if (first.accepted) assert.ok(owner.players.includes(bench) && !bench.loan);
 });

@@ -76,7 +76,8 @@
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
-    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'
+    mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
+    base: '<path d="M12 21v-9M12 12c0-4 3-6.5 7.5-6.5 0 4-3 6.5-7.5 6.5zM12 14.5c0-3.2-2.4-5.5-6.5-5.5 0 3.2 2.4 5.5 6.5 5.5z"/>'
   };
   const icon = (name, size = 20) => '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
 
@@ -399,7 +400,7 @@
     const weight = Math.min(1, games / Math.max(4, size - 1));
     const ticket = Math.max(-15, Math.min(8, (V2.ticketBase(club) / V2.ticketPrice(club) - 1) * 20));
     const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
-    const board = Math.round(Math.max(5, Math.min(100, 82 + (expected - rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0))));
+    const board = V2.boardConfidence(career, club.id);
     const fans = Math.round(Math.max(5, Math.min(100, 78 + formScore + (expected - rank) * 4 * weight + ticket)));
     return { board, fans };
   }
@@ -427,7 +428,7 @@
   /* ---------- carreira: moldura ---------- */
   const views = {
     squad: ['Elenco', 'squad'], lineup: ['Escalação', 'lineup'], agenda: ['Agenda', 'agenda'], tables: ['Tabelas', 'tables'],
-    teams: ['Times', 'teams'], training: ['Treino', 'training'], finances: ['Finanças', 'finances'], history: ['História', 'history']
+    teams: ['Times', 'teams'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], history: ['História', 'history']
   };
   function toolbar(club) {
     const ready = career.ready.length;
@@ -458,6 +459,7 @@
       '<div class="club-id">' + crest(club, 'xl') + '<div><h2>' + esc(club.name) + '</h2><small>' + esc(coach.name) + '</small></div></div>' +
       '<div class="club-money"><span>' + money(club.budget) + '</span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon('mail', 18) + '<b>' + offers + '</b></button></div>' +
       '<div class="club-league">' + esc(league.name) + ' · ' + esc(career.definitions[club.country].name) + ' · <b>' + rank + 'º</b></div>' +
+      (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : '') +
       '<div class="meters"><div><span>Confiança diretoria</span>' + bar(board) + '<b>' + board + '%</b></div><div><span>Confiança torcida</span>' + bar(fans) + '<b>' + fans + '%</b></div></div>' +
       '<details class="goals"><summary>Objetivos da temporada <b>' + goals.length + '</b></summary><ul>' +
       goals.map(goal => '<li class="' + (goal.done ? 'ok' : '') + '">' + esc(goal.text) + '</li>').join('') + '</ul></details>' + nextCard +
@@ -474,7 +476,9 @@
       '<div class="pc-grid"><span>Força</span><b>' + pick.skill + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário</span><b>' + short(pick.salary) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(a[k], 99) + '<b>' + a[k] + '</b></div>').join('') + '</div>' +
       '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' +
-      (own ? btn('Vender', 'sell', pick.id, 'small', career.complete) : btn(human ? 'Propor ao treinador' : 'Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete)) +
+      (pick.loan ? '<small class="loan-note">Emprestado ' + (own ? 'pelo ' + esc(career.clubs[pick.loan.from]?.name || '') : 'ao ' + esc(owner.name)) + ' até o fim da temporada</small>' :
+        own ? btn('Vender', 'sell', pick.id, 'small', career.complete) + btn('Emprestar', 'lend-open', pick.id, 'small', career.complete) :
+        btn(human ? 'Propor ao treinador' : 'Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete) + (human ? '' : btn('Pedir emprestado', 'borrow-open', owner.id + '|' + pick.id, 'small', career.complete))) +
       btn('Ficha', 'player-modal', owner.id + '|' + pick.id, 'small') + '</div></div>';
   }
   function infoPanel(club) {
@@ -539,7 +543,8 @@
         '<td class="num"><b>' + player.skill + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
         '<td class="num">' + short(player.salary) + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell">' + esc(a.traits.map(t => t.slice(0, 3)).join('/')) + '</td>' +
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
-        (options.own ? '<td>' + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +
+        (options.own ? '<td>' + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(career.clubs[player.loan.from]?.name || '') + '">Emprestado</span> ' : '') +
+          (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : '') + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +
           (player.yellows ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + player.yellows + '</span>' : '') + '</td>' : '') + '</tr>';
     }).join('');
     return '<div class="table-wrap squad-wrap"><table class="squad-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
@@ -781,7 +786,7 @@
   function financeContracts(club) {
     const players = [...club.players].sort((a, b) => (a.contract || 1) - (b.contract || 1) || b.skill - a.skill);
     const expiring = players.filter(player => (player.contract || 1) <= 1).length;
-    return '<p class="muted">' + (expiring ? '<b class="negative">' + count(expiring, 'contrato termina', 'contratos terminam') + ' nesta temporada.</b> Quem não renovar sai do clube na virada da temporada. ' : '') +
+    return '<p class="muted">' + (expiring ? '<b class="negative">' + count(expiring, 'contrato termina', 'contratos terminam') + ' nesta temporada.</b> ' + (V2.autoRenewOn(career.coaches[career.activeCoach]) ? 'A renovação automática está ligada: eles renovam sozinhos na virada da temporada (desligue em Opções). ' : 'Quem não renovar sai do clube na virada da temporada. ') : '') +
       'Renovação possível com duas temporadas ou menos de contrato; o salário passa a ser o pedido pelo jogador.</p>' +
       '<div class="table-wrap fill"><table class="grid-table compact finance-contracts"><thead><tr><th>Pos</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Salário</th><th>Pede</th><th>Contrato até</th><th>Renovar</th></tr></thead><tbody>' +
       players.map(player => {
@@ -812,10 +817,84 @@
       (career.history.length ? career.history.map(entry => '<section class="panel"><h3>Campeões · ' + entry.year + '</h3>' +
         tableMarkup(['Competição', 'Clube'], entry.champions.map(champion => row([esc(champion.competition), '<b>' + esc(champion.club) + '</b>'])), 'grid-table') + '</section>').join('') :
         '<section class="panel"><h3>Títulos por temporada</h3><p class="muted">Os campeões ficam registrados quando a temporada fecha.</p></section>') +
+      '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(['Treinador', 'Clube', 'Período'], career.coaches.flatMap(coach => (coach.history || []).map(entry =>
+        row([esc(coach.name), crest(career.clubs[entry.clubId], 'tiny') + ' ' + esc(career.clubs[entry.clubId]?.name || ''), entry.from + (entry.until ? '–' + entry.until : '–atual')]))), 'grid-table') + '</section>' +
       '</div><section class="panel"><div class="group-head"><h3>Últimas transferências</h3><select data-input="ledger" aria-label="Filtro">' + option('mine', 'Meu clube', ledgerFilter) + option('all', 'Todas', ledgerFilter) + '</select></div>' +
-      (ledger.length ? tableMarkup(['Rod.', 'Jogador', 'Origem', 'Destino', 'Valor'], ledger.slice(0, 40).map(entry => row([entry.week, esc(entry.name),
+      (ledger.length ? tableMarkup(['Rod.', 'Jogador', 'Origem', 'Destino', 'Valor'], ledger.slice(0, 40).map(entry => row([entry.week, esc(entry.name) + (entry.loan ? ' <small>(empréstimo)</small>' : ''),
         esc(career.clubs[entry.from]?.name || ''), esc(career.clubs[entry.to]?.name || ''), short(entry.price)], entry.from === club.id || entry.to === club.id)), 'grid-table') :
         '<p class="muted">Nenhuma transferência registrada.</p>') + '</section></div>';
+  }
+
+  /* ---------- base, empréstimos e carreira do treinador ---------- */
+  let baseTab = 'juniores';
+  const pct = value => Math.round(value * 100) + '%';
+  function baseView(club) {
+    const peneira = career.peneira?.[club.id];
+    const left = peneira ? Math.max(0, V2.PENEIRA_PICKS - peneira.picks) : 0;
+    const out = V2.loanedOut(career, club.id), inn = club.players.filter(player => player.loan);
+    const tabs = { juniores: 'Juniores', peneira: 'Peneira', emprestimos: 'Empréstimos' };
+    const tab = tabs[baseTab] ? baseTab : 'juniores';
+    const dot = { peneira: left > 0 && peneira?.prospects.length };
+    let body;
+    if (tab === 'juniores') {
+      const levels = Object.entries(V2.ACADEMY_COST).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? ' on' : '') +
+        '" data-action="set-academy" data-value="' + level + '"><b>' + '●'.repeat(Number(level)) + '<i>' + '●'.repeat(5 - Number(level)) + '</i></b><small>' + short(cost) + '/rodada</small></button>').join('');
+      const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) +
+        (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : '') + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + player.skill + '</b></td><td class="num evo">' +
+        (player.skill > (player.start ?? player.skill) ? '+' + (player.skill - player.start) : '—') + '</td><td>' + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' +
+        btn('Promover', 'promote-youth', player.id, 'small primary', player.age < 16) + btn('Dispensar', 'release-youth', player.id, 'small') + '</td></tr>').join('');
+      body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div>' +
+        '<p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section>' +
+        '<section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + ' de ' + V2.YOUTH_LIMIT + '</h3></div>' + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th>' +
+        '<th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
+        '<p class="empty">Nenhum junior. Contrate garotos na peneira.</p>') + '</section>';
+    } else if (tab === 'peneira') {
+      const cards = (peneira?.prospects || []).map(player => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + '</div><b>' + esc(player.name) + '</b><small>' +
+        posName[player.position] + ' · ' + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + player.skill + '</b></span><span><small>Potencial</small>' +
+        starRow(V2.potentialStars(player.scouted)) + '</span></div>' + btn('Contratar · ' + short(10000 * club.academy), 'sign-prospect', player.id, 'small primary', left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + '</article>').join('');
+      body = '<section class="panel fill"><div class="group-head"><h3>Peneira ' + career.year + '</h3><span class="chip' + (left ? ' on' : '') + '">' + left + ' de ' + V2.PENEIRA_PICKS + ' escolhas restantes</span></div>' +
+        (cards ? '<p class="hint">O olheiro estima o potencial de cada garoto. A estimativa melhora com o investimento na base.</p><div class="prospects">' + cards + '</div>' :
+          '<p class="empty">Nenhum garoto disponível. A próxima peneira abre na nova temporada.</p>') + '</section>';
+    } else {
+      const outRows = out.map(({ player, club: holder }) => row([esc(player.name), player.skill, crest(holder, 'tiny') + ' ' + esc(holder.name), pct(player.loan.share), money(Math.round(player.salary * (1 - player.loan.share)))]));
+      const inRows = inn.map(player => row([esc(player.name), player.skill, crest(career.clubs[player.loan.from], 'tiny') + ' ' + esc(career.clubs[player.loan.from].name), money(Math.round(player.salary * player.loan.share))]));
+      body = '<div class="tables-grid"><section class="panel"><h3>Cedidos</h3>' + (outRows.length ? tableMarkup(['Jogador', 'Força', 'Clube', 'Eles pagam', 'Você paga'], outRows, 'grid-table compact') : '<p class="muted">Nenhum jogador cedido.</p>') + '</section>' +
+        '<section class="panel"><h3>Recebidos</h3>' + (inRows.length ? tableMarkup(['Jogador', 'Força', 'Dono', 'Você paga'], inRows, 'grid-table compact') : '<p class="muted">Nenhum jogador recebido.</p>') + '</section></div>' +
+        '<p class="hint">Para emprestar, abra a ficha de um jogador seu e clique em <b>Emprestar</b>. Para pedir um jogador, abra a ficha dele em <b>Times</b> e clique em <b>Pedir emprestado</b>. Os empréstimos valem até o fim da temporada; clubes da IA não cedem titulares.</p>';
+    }
+    return '<div class="board-head"><h1>Base</h1><nav class="subtabs">' + Object.entries(tabs).map(([id, label]) => '<button type="button" class="subtab' + (id === tab ? ' on' : '') +
+      '" data-action="base-tab" data-value="' + id + '">' + label + (dot[id] ? '<i class="alert-dot"></i>' : '') + '</button>').join('') + '</nav></div>' + body;
+  }
+  // Janelas da carreira, na vez do treinador: demissão (obrigatória), ultimato, proposta de emprego, aposentadoria e peneira.
+  const lockedModals = new Set(['fired', 'retire', 'job']);
+  function careerEvent() {
+    if (modal || live || route !== 'career' || career.negotiation) return;
+    const fired = career.complete ? career.coaches.findIndex(coach => coach.fired) : career.coaches[career.activeCoach]?.fired ? career.activeCoach : -1;
+    if (fired >= 0) { career.activeCoach = fired; modal = { type: 'fired', coach: fired }; return; }
+    const index = career.activeCoach, coach = career.coaches[index];
+    const alert = (career.alerts || []).find(entry => entry.coach === index && entry.type === 'ultimato');
+    if (alert) { career.alerts = career.alerts.filter(entry => entry !== alert); modal = { type: 'alert', title: 'Ultimato da diretoria', text: alert.text }; return; }
+    const job = (career.jobOffers || []).find(offer => offer.coach === index && offer.kind === 'proposta' && !offer.seen);
+    if (job) { job.seen = true; modal = { type: 'job', id: job.id }; return; }
+    const talk = (career.retireTalks || []).find(entry => entry.clubId === coach.clubId && !entry.done);
+    if (talk) { modal = { type: 'retire', id: talk.id }; return; }
+    const peneira = career.peneira?.[coach.clubId];
+    if (peneira && !peneira.seen && peneira.prospects.length && !career.complete) {
+      peneira.seen = true;
+      modal = { type: 'alert', title: 'Peneira da base', text: peneira.prospects.length + ' garotos fizeram teste no ' + career.clubs[coach.clubId].name + '. Escolha até ' + V2.PENEIRA_PICKS + ' em Base › Peneira.', go: 'base' };
+    }
+  }
+  function clubOfferCard(clubId, action, label, extra = '') {
+    const team = career.clubs[clubId], league = career.leagues[team.country + '-' + team.division];
+    return '<article class="job-card">' + crest(team, 'xl') + '<div><b>' + esc(team.name) + '</b><small>' + esc(career.definitions[team.country].name) + ' · ' + esc(league?.name || '') +
+      '</small>' + starRow(clubStars(team)) + '<small>Saldo ' + money(team.budget) + ' · Estádio ' + V2.capacityOf(team).toLocaleString('pt-BR') + ' lugares</small></div>' + btn(label, action, extra || clubId, 'primary') + '</article>';
+  }
+
+  function optionToggles() {
+    const coach = career?.coaches[career.activeCoach];
+    if (!coach) return '';
+    return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. ' +
+      'Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? ' checked' : '') + '></label></div>';
   }
 
   /* ---------- janelas ---------- */
@@ -825,7 +904,52 @@
     if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
-        btn('Voltar ao menu principal', 'route', 'home', 'big') + '</div><p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+        btn('Voltar ao menu principal', 'route', 'home', 'big') + '</div>' + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+    } else if (modal.type === 'fired') {
+      const coach = career.coaches[modal.coach];
+      const offers = V2.pendingJob(career, modal.coach);
+      title = 'Você foi demitido';
+      body = '<div class="career-event"><p><b>' + esc(coach.name) + '</b>, ' + esc(coach.fired.reason) + '</p><p class="muted">Três clubes querem você. Escolha o novo time para continuar a carreira.</p>' +
+        '<div class="job-list">' + offers.map(offer => clubOfferCard(offer.clubId, 'job-accept', 'Assumir', offer.id)).join('') + '</div></div>';
+    } else if (modal.type === 'job') {
+      const offer = (career.jobOffers || []).find(entry => entry.id === modal.id);
+      if (!offer) { modal = null; return ''; }
+      title = 'Proposta de emprego';
+      body = '<div class="career-event"><p>' + esc(offer.reason) + ' O <b>' + esc(career.clubs[offer.clubId].name) + '</b> quer contratar você agora.</p>' +
+        '<div class="job-list">' + clubOfferCard(offer.clubId, 'job-accept', 'Aceitar e assumir', offer.id) + '</div><p class="muted">Se aceitar, você deixa o ' + esc(club.name) + ' imediatamente. A proposta vale por três rodadas.</p>' +
+        '<div class="actions spaced">' + btn('Recusar e ficar no ' + esc(club.name), 'job-decline', offer.id) + '</div></div>';
+    } else if (modal.type === 'retire') {
+      const talk = (career.retireTalks || []).find(entry => entry.id === modal.id);
+      const player = talk && club.players.find(entry => entry.id === talk.id);
+      if (!player) { modal = null; return ''; }
+      title = 'Aposentadoria anunciada';
+      body = '<div class="career-event"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + player.age + ' anos · Força ' + player.skill + ' · ' +
+        player.goals + ' gols na temporada</small></div><p>' + esc(player.name) + ' avisou que vai pendurar as chuteiras no fim da temporada. Você pode tentar convencê-lo a jogar mais um ano com um aumento.</p>' +
+        '<ul class="facts"><li><span>Salário atual</span><b>' + money(player.salary) + '</b></li><li><span>Com +15%</span><b>' + money(Math.round(player.salary * 1.15 / 100) * 100) + '</b></li><li><span>Com +30%</span><b>' +
+        money(Math.round(player.salary * 1.3 / 100) * 100) + '</b></li></ul><p class="muted">Só dá para tentar uma vez.</p><div class="actions spaced">' +
+        btn('Convencer com +15%', 'retire-convince', '0.15') + btn('Convencer com +30%', 'retire-convince', '0.3', 'primary') + btn('Aceitar a aposentadoria', 'retire-accept') + '</div></div>';
+    } else if (modal.type === 'alert') {
+      title = modal.title;
+      body = '<div class="career-event"><p>' + esc(modal.text) + '</p><div class="actions spaced">' + (modal.go ? btn('Ver agora', 'alert-ok', modal.go, 'primary') + btn('Depois', 'alert-ok') : btn('Entendi', 'alert-ok', '', 'primary')) + '</div></div>';
+    } else if (modal.type === 'lend') {
+      const player = club.players.find(entry => entry.id === modal.id);
+      if (!player) { modal = null; return ''; }
+      title = 'Emprestar ' + player.name;
+      body = '<div class="offer"><p class="muted">Clubes interessados até o fim da temporada. Eles pagam a parte combinada do salário; você paga o resto.</p><div class="loan-list">' +
+        modal.suitors.map((suitor, index) => '<div class="loan-row">' + crest(career.clubs[suitor.clubId], 'large') + '<div><b>' + esc(career.clubs[suitor.clubId].name) + '</b><small>' +
+          esc(leagueOf(career.clubs[suitor.clubId])?.name || '') + '</small></div><span><small>Pagam do salário</small><b>' + pct(suitor.share) + '</b></span><span><small>Taxa</small><b>' + (suitor.fee ? money(suitor.fee) : '—') +
+          '</b></span>' + btn('Emprestar', 'lend', index, 'small primary') + '</div>').join('') + '</div><div class="actions spaced">' + btn('Cancelar', 'close-modal') + '</div></div>';
+    } else if (modal.type === 'borrow') {
+      const player = findPlayer(modal.from, modal.id);
+      if (!player) { modal = null; return ''; }
+      const owner = career.clubs[modal.from];
+      title = 'Pedir emprestado';
+      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) + ' · Força ' + player.skill + ' · ' + player.age +
+        ' anos</small></div><ul class="facts"><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) + '</b></li></ul>' +
+        '<div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map(share => option(share, pct(share) + ' · ' + money(Math.round(player.salary * share)), modal.share)).join('') + '</select></label>' +
+        '<label class="field">Taxa de empréstimo (R$)<input type="number" min="0" step="10000" data-input="borrow-fee" value="' + (modal.fee || 0) + '"></label></div>' +
+        '<p class="muted">Até o fim da temporada. O ' + esc(owner.name) + ' não cede titulares e responde uma vez por rodada.</p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') +
+        '<div class="actions spaced">' + btn('Enviar pedido', 'borrow-send', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
     } else if (modal.type === 'turn') {
       const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
       title = 'Próximo treinador';
@@ -899,8 +1023,9 @@
         '<div class="actions spaced">' + btn('Vender', 'accept-offer', offer.id, 'primary') + btn('Recusar proposta', 'reject-offer', offer.id) +
         (offer.countered ? '' : btn('Contraproposta (+20%)', 'counter-offer', offer.id)) + '</div></div>';
     }
-    return '<div class="modal-back" data-action="close-modal"><div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><header><h2>' + esc(title) + '</h2>' +
-      '<button type="button" class="icon-only" data-action="close-modal" aria-label="Fechar">' + icon('close', 18) + '</button></header>' + body + '</div></div>';
+    const locked = lockedModals.has(modal.type);
+    return '<div class="modal-back"' + (locked ? '' : ' data-action="close-modal"') + '><div class="modal' + (locked ? ' locked' : '') + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><header><h2>' + esc(title) + '</h2>' +
+      (locked ? '' : '<button type="button" class="icon-only" data-action="close-modal" aria-label="Fechar">' + icon('close', 18) + '</button>') + '</header>' + body + '</div></div>';
   }
   /* ---------- rodada ao vivo (estilo Brasfoot, motor do BRASFC) ---------- */
   const TICKS_PER_FRAME = 9; // 1x: 90 ticks (segundos de jogo) por segundo real ≈ 1 min por partida
@@ -1165,7 +1290,7 @@
       const club = career.clubs[coach.clubId];
       const rng = V2.random(career.seed + '|oferta|' + career.year + '|' + week + '|' + club.id);
       if (rng() > .38) continue;
-      const candidates = club.players.filter(player => player.position !== 'GOL' && club.players.filter(entry => entry.position === player.position).length > 3);
+      const candidates = club.players.filter(player => !player.loan && !player.retiring && player.position !== 'GOL' && club.players.filter(entry => entry.position === player.position).length > 3);
       if (!candidates.length || club.players.length <= 15) continue;
       const player = candidates.sort((a, b) => b.skill - a.skill)[Math.floor(rng() * Math.min(8, candidates.length))];
       const price = Math.round(V2.playerPrice(player) * (0.8 + rng() * 0.45) / 10000) * 10000;
@@ -1185,7 +1310,7 @@
   /* ---------- montagem ---------- */
   function careerPage() {
     const club = selectedClub();
-    const pages = { squad, lineup: lineupView, agenda, tables, teams, training, finances, history };
+    const pages = { squad, lineup: lineupView, agenda, tables, teams, training, base: baseView, finances, history };
     return '<div class="game">' + toolbar(club) + '<div class="game-body">' + clubPanel(club) + '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div></div>' +
       modalMarkup(club) + '<div id="live">' + liveMarkup() + '</div>';
   }
@@ -1193,6 +1318,7 @@
     document.documentElement.dataset.theme = theme;
     if (route === 'career' && career?.negotiation && career.negotiation.step !== 'done' && !(career.offers || []).some(entry => entry.id === career.negotiation.offerId)) delete career.negotiation;
     if (route === 'career' && career?.negotiation && (!modal || !['handoff', 'negotiation'].includes(modal.type)) && !live) modal = { type: 'handoff' };
+    if (route === 'career' && career) careerEvent();
     if (route === 'career' && career) maybeShowOffer();
     const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage };
     const focus = document.activeElement?.dataset?.input === 'bid' ? 'bid' : '';
@@ -1381,7 +1507,7 @@
       case 'browse': browseClub = value; view = 'teams'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
       case 'check-update': await checkUpdate(true); break;
-      case 'close-modal': if (career?.negotiation) break; modal = null; render(); break;
+      case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
         modal = { type: 'player', club, id: player }; render(); break;
@@ -1502,6 +1628,69 @@
         break;
       }
       case 'finance-tab': financeTab = value; render(); break;
+      case 'base-tab': baseTab = value; render(); break;
+      case 'set-academy': {
+        const level = V2.setAcademy(career, selectedClub().id, value);
+        await remember(); render(); announce('Investimento na base: nível ' + level + ' (' + money(V2.ACADEMY_COST[level]) + ' por rodada).'); break;
+      }
+      case 'sign-prospect': {
+        const player = V2.signProspect(career, selectedClub().id, value);
+        await remember(); render(); announce(player.name + ' chegou à base do ' + selectedClub().name + '.'); break;
+      }
+      case 'promote-youth': {
+        const player = V2.promoteYouth(career, selectedClub().id, value);
+        await remember(); render(); announce(player.name + ' subiu ao time profissional com contrato de três temporadas.'); break;
+      }
+      case 'release-youth': {
+        const player = selectedClub().youth.find(entry => entry.id === value);
+        if (!player || !confirm('Dispensar ' + player.name + ' da base?')) break;
+        V2.releaseYouth(career, selectedClub().id, value);
+        await remember(); render(); announce(player.name + ' foi dispensado da base.'); break;
+      }
+      case 'lend-open': {
+        const suitors = V2.loanSuitors(career, selectedClub().id, value);
+        if (!suitors.length) { announce('Nenhum clube se interessou por esse jogador agora.', true); break; }
+        modal = { type: 'lend', id: value, suitors }; render(); break;
+      }
+      case 'lend': {
+        const suitor = modal.suitors[Number(value)], club = selectedClub();
+        const player = V2.lendPlayer(career, club.id, suitor.clubId, modal.id, suitor.share, suitor.fee);
+        modal = null; selected = null;
+        await remember(); render(); announce(player.name + ' foi emprestado ao ' + career.clubs[suitor.clubId].name + ' até o fim da temporada.'); break;
+      }
+      case 'borrow-open': {
+        const [from, id] = value.split('|');
+        modal = { type: 'borrow', from, id, share: 0.75, fee: 0 }; render(); break;
+      }
+      case 'borrow-send': {
+        const share = Number(document.querySelector('[data-input="borrow-share"]').value), fee = Math.max(0, Math.round(Number(document.querySelector('[data-input="borrow-fee"]').value) || 0));
+        Object.assign(modal, { share, fee });
+        const player = findPlayer(modal.from, modal.id), owner = career.clubs[modal.from];
+        const answer = V2.requestLoan(career, selectedClub().id, modal.from, modal.id, share, fee);
+        await remember();
+        if (answer.accepted) { modal = null; selected = null; render(); announce('O ' + owner.name + ' aceitou: ' + player.name + ' joga no seu time até o fim da temporada.'); }
+        else { modal.message = answer.reason; render(); }
+        break;
+      }
+      case 'retire-convince': case 'retire-accept': {
+        const talk = career.retireTalks.find(entry => entry.id === modal.id), club = selectedClub();
+        const player = club.players.find(entry => entry.id === talk.id);
+        modal = null;
+        if (action === 'retire-accept') { V2.acceptRetirement(career, club.id, talk.id); await remember(); render(); announce(player.name + ' se despede no fim da temporada.'); break; }
+        const answer = V2.convinceToStay(career, club.id, talk.id, Number(value));
+        await remember(); render();
+        announce(answer.stays ? player.name + ' aceitou jogar mais uma temporada!' : player.name + ' agradeceu, mas manteve a decisão de se aposentar.', !answer.stays); break;
+      }
+      case 'alert-ok': modal = null; if (value) view = value; if (value === 'base') baseTab = 'peneira'; render(); break;
+      case 'job-accept': {
+        const old = selectedClub().id;
+        const team = V2.acceptJob(career, value);
+        career.offers = (career.offers || []).filter(offer => offer.clubId !== old && offer.buyer !== old);
+        career.alerts = (career.alerts || []).filter(entry => entry.coach !== career.activeCoach);
+        modal = null; selected = null; view = 'squad';
+        await remember(); render(); announce('Bem-vindo ao ' + team.name + '! Monte o time e confira a base.'); break;
+      }
+      case 'job-decline': V2.declineJob(career, value); modal = null; await remember(); render(); announce('Proposta recusada. A diretoria gostou da lealdade.'); break;
       case 'set-ticket': {
         const club = selectedClub();
         const price = V2.setTicket(career, club.id, document.querySelector('[data-input="ticket"]')?.value);
@@ -1643,7 +1832,7 @@
       }
     }
   }
-  const instant = ['pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
@@ -1670,7 +1859,7 @@
       if (key && !(event.key === 'Enter' && event.target.matches('button'))) { event.preventDefault(); dispatch(key[0], String(key[1])).catch(fail); return; }
     }
     if (event.key === 'Escape' && live?.subs !== null && live?.subs !== undefined && !modal) { handle(document.querySelector('[data-action="live-back"]')); return; }
-    if (event.key === 'Escape' && modal && !career?.negotiation) { modal = null; render(); return; }
+    if (event.key === 'Escape' && modal && !career?.negotiation && !lockedModals.has(modal.type)) { modal = null; render(); return; }
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-action]')) { event.preventDefault(); handle(event.target); }
   });
   app.addEventListener('input', event => {
@@ -1682,6 +1871,11 @@
     try {
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
+        case 'auto-renew': {
+          V2.setAutoRenew(career, career.activeCoach, field.checked);
+          await remember(); render();
+          announce(field.checked ? 'Renovação automática ligada.' : 'Renovação automática desligada: renove os contratos em Finanças.'); return;
+        }
         case 'live-assistant': {
           const entry = live.entries[live.subs];
           decide(entry, field.dataset.side, { assistant: field.checked });

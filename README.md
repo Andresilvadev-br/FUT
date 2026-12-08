@@ -29,7 +29,8 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
   - **Resumo:** receitas e despesas da temporada por categoria, gráfico do saldo rodada a rodada e extrato.
   - **Estádio e ingresso:** preço do ingresso com público e renda estimados por faixa de preço, e ampliação do estádio (+2.000, +5.000 ou +10.000 lugares, paga na hora, pronta em 6 a 16 rodadas). A manutenção cresce com a capacidade.
   - **Patrocínio e TV:** três propostas de patrocínio por contrato (fixo maior, fixo menor com bônus por vitória, ou equilibrado), cota de TV por rodada e premiação da liga. Cada proposta aceita um pedido de aumento por temporada: +10% costuma passar, +20% é arriscado, e a recusa retira a proposta.
-  - **Empréstimos:** até 30% do valor do elenco, em 10, 20 ou 38 rodadas (juros de 5%, 10% ou 18%), com parcelas por rodada e quitação antecipada com desconto.
+  - **Renovação automática de contratos** ligada por padrão: na virada da temporada, quem está em fim de contrato renova sozinho. Dá para desligar em **Opções**; aí sai quem não for renovado em Finanças.
+- **Empréstimos:** até 30% do valor do elenco, em 10, 20 ou 38 rodadas (juros de 5%, 10% ou 18%), com parcelas por rodada e quitação antecipada com desconto.
   - **Contratos:** fim de contrato de cada jogador, salário pedido e renovação por mais 1 a 3 temporadas.
 - Tema claro e escuro.
 
@@ -45,6 +46,10 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
   - **Clubes da IA:** ajustam o ingresso pela ocupação do estádio, ampliam o estádio quando lota e há caixa, pegam empréstimo quando o saldo fica muito negativo e quitam quando sobra dinheiro.
   - **Confiança:** ingresso acima da referência baixa a confiança da torcida; dívida bancária alta baixa a da diretoria.
   - **Calibragem:** em três temporadas simuladas, a 1ª divisão fechou com saldo positivo de 6% a 44% da folha (mediana) e a 2ª perto do zero a zero, com alguns clubes no vermelho. Um teste de 30 temporadas confere saldos, elencos e contratos válidos.
+- **Base:** peneira no começo de cada temporada com garotos de 15 a 17 anos (o olheiro estima o potencial), investimento em 5 níveis, evolução a cada rodada e promoção ao profissional.
+- **Aposentadoria:** veteranos anunciam que vão parar; o treinador pode tentar convencê-los com +15% ou +30% de salário. Os clubes da IA repõem o elenco com jogadores livres.
+- **Diretoria:** confiança baixa por várias rodadas gera ultimato e depois demissão. O treinador demitido escolhe um novo clube entre as propostas; bons trabalhos também recebem propostas durante a temporada. A tela História mostra a carreira de cada treinador.
+- **Empréstimos:** emprestar jogadores do elenco ou pedir jogadores de outros clubes até o fim da temporada, com divisão do salário e taxa.
 - Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
 - Turnos em ordem, como no Brasfoot. Cada treinador escala, negocia e treina. **Passar a vez** leva ao próximo treinador e, depois do último, a rodada começa. Os saves persistem inclusive entre turnos.
 - Propostas entre treinadores:
