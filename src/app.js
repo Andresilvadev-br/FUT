@@ -596,7 +596,7 @@
     return '<div class="gp ' + (slot ? fitClass(fit) : '') + (status ? ' out' : '') + picked + '" data-drag="' + esc(player.id) + '"' + (slot ? '' : ' data-drop="p:' + esc(player.id) + '"') +
       (status && player.injury > 0 ? ' data-injured="1"' : '') + ' tabindex="0" role="button" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
       shirt(player.position === 'GOL' ? { color: '#2e3238' } : club) + (slot ? '' : '<i class="gp-pos">' + posCode(player) + '</i>') + '<span class="gp-name">' + esc(player.name) + '</span>' +
-      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + posCode(player) + ' - F:' + player.skill + ' E:' + player.fitness + '</span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
+      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + '<span class="gp-p">' + posCode(player) + ' - </span>F:' + player.skill + '<span class="gp-e"> E:' + player.fitness + '</span></span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
   }
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
@@ -1145,6 +1145,12 @@
       (career.news?.length ? '<section><h3>Notícias</h3><ul class="news">' + career.news.slice(0, 6).map(item => '<li><small>R' + item.week + '</small> ' + esc(item.text) + '</li>').join('') + '</ul></section>' : '') + '</aside>';
     return '<div class="game">' + toolbar(null) + '<div class="game-body">' + side + '<main class="board">' + main + '</main>' + info + '</div></div>' +
       modalMarkup(null) + '<div id="live">' + liveMarkup() + '</div>';
+  }
+  function optionToggles() {
+    const coach = career?.coaches[career.activeCoach];
+    if (!coach) return '';
+    return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. ' +
+      'Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? ' checked' : '') + '></label></div>';
   }
   /* ---------- janelas ---------- */
   function modalMarkup(club) {
