@@ -10,6 +10,8 @@ for (const [placeholder, name] of Object.entries({
   APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
   APP_PACKS: 'packs.js',
+  // Ultra Motion X 1.3.0 (Andresilvadev-br/ULTRA-MOTION-X, commit 25344fb), pacote pronto sem dependências.
+  APP_MOTION: 'vendor/ultra-motion-x.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');

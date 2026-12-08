@@ -76,6 +76,30 @@
   const teamOf = id => V2.team(career, id) || { id, name: '—', players: [] };
   const leagueOf = club => career.leagues[club.country + '-' + club.division];
 
+  /* ---------- Ultra Motion X ---------- */
+  // Motor de movimento (molas no compositor). Com "reduzir movimento" no sistema ou se o motor falhar,
+  // o jogo segue sem animação nenhuma.
+  let umx = null, motionKey = '';
+  try {
+    if (!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches && window.UltraMotionX?.createUltraMotionX) {
+      umx = window.UltraMotionX.createUltraMotionX({ bridge: false, intent: false, effects: false, monitor: false, accent: '#c6f36b' });
+      umx.bind(document);
+    }
+  } catch { umx = null; }
+  function motionEnter(el, spring = 'page', from = { y: 10, opacity: 0 }) {
+    if (!umx || !el) return;
+    try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from }); } catch { /* sem animação */ }
+  }
+  // Depois de redesenhar: anima só o que mudou de verdade (tela nova ou janela aberta), não cada clique.
+  function motionAfterRender() {
+    const key = route + '|' + (route === 'career' ? view : '') + '|' + (modal?.type || '');
+    if (key === motionKey) return;
+    const [lastRoute, lastView, lastModal] = motionKey.split('|');
+    motionKey = key;
+    if (modal && modal.type !== lastModal) motionEnter(document.querySelector('.modal'), 'snappy', { y: 14, scale: .97, opacity: 0 });
+    else if (!modal && (route !== lastRoute || view !== lastView)) motionEnter(document.querySelector(route === 'career' ? '.board' : '#app > *'), 'page');
+  }
+
   /* ---------- ícones ---------- */
   const paths = {
     squad: '<path d="M8 4l4 2 4-2 4 3-2 4-2-1v10H8V10l-2 1-2-4z"/>',
@@ -140,7 +164,7 @@
 
   /* ---------- componentes ---------- */
   function btn(title, action, data = '', style = '', blocked = false, extra = '') {
-    return '<button type="button" class="button ' + style + '" data-action="' + action + '" data-value="' + esc(data) + '"' +
+    return '<button type="button" class="button ' + style + '" data-umx-press data-action="' + action + '" data-value="' + esc(data) + '"' +
       (blocked ? ' disabled' : '') + extra + '>' + title + '</button>';
   }
   function option(value, label, expected) {
@@ -472,7 +496,7 @@
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal"><span class="mark">B</span></button>' +
       '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
-        '<button type="button" class="tool" data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
+        '<button type="button" class="tool" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span>' + title + '</span></button>').join('') +
       '<button type="button" class="tool" data-action="options">' + icon('options', 22) + '<span>Opções</span></button></nav>' +
       '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Rodada ' + career.week + ' de ' + career.lastWeek) + '</span>' +
@@ -1736,6 +1760,7 @@
     const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage };
     const focus = document.activeElement?.dataset?.input === 'bid' ? 'bid' : '';
     app.innerHTML = pages[route]();
+    motionAfterRender();
     if (focus) document.querySelector('[data-input="bid"]')?.focus();
   }
 
@@ -1744,7 +1769,18 @@
     return { id, updated: Date.now(), year: state.year, week: state.week, coaches: state.coaches.length,
       label: state.coaches.map(coach => state.clubs[coach.clubId]?.name || coach.name + ' (sem clube)').join(' / ') };
   }
+  // Salvar o save inteiro custa caro com o banco completo: a tela redesenha primeiro e o salvamento vem
+  // logo depois, juntando várias ações seguidas (arrastar jogadores, mexer na tática) num salvamento só.
+  let saveTimer = 0;
+  function rememberSoon(delay = 600) {
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(() => { saveTimer = 0; remember().catch(fail); }, delay);
+  }
+  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; remember().catch(() => {}); } }
+  window.addEventListener('pagehide', flushSave);
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
   async function remember() {
+    clearTimeout(saveTimer); saveTimer = 0;
     const summary = saveSummary(saveId, career);
     const updated = [summary, ...saves.filter(save => save.id !== saveId)];
     if (db) {
@@ -1919,7 +1955,7 @@
       }
       case 'choose-tv': {
         const offer = V2.chooseTv(career, selectedClub().id, value);
-        await remember(); render(); announce('Contrato de TV assinado: ' + offer.name + '.'); break;
+        render(); rememberSoon(); announce('Contrato de TV assinado: ' + offer.name + '.'); break;
       }
       case 'loan-quick': {
         const field = document.querySelector('[data-input="loan-amount"]');
@@ -1948,10 +1984,10 @@
       case 'callup-toggle': {
         const nation = myNation();
         try { V2.toggleCallup(career, nation.code, value); } catch (error) { render(); throw error; }
-        await remember(); render(); break;
+        render(); rememberSoon(); break;
       }
-      case 'callup-auto': { const nation = myNation(); V2.autoCallup(career, nation.code); nation.tactic.grid = null; delete nation.tactic.grid; delete nation.tactic.bench; await remember(); render(); announce('Convocação automática feita: os ' + nation.callup.length + ' melhores.'); break; }
-      case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; await remember(); render(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
+      case 'callup-auto': { const nation = myNation(); V2.autoCallup(career, nation.code); nation.tactic.grid = null; delete nation.tactic.grid; delete nation.tactic.bench; render(); rememberSoon(); announce('Convocação automática feita: os ' + nation.callup.length + ' melhores.'); break; }
+      case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; render(); rememberSoon(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
       case 'competition-open': currentCompetition = value; view = 'tables'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
       case 'check-update': await checkUpdate(true); break;
@@ -1977,7 +2013,7 @@
         if (!V2.available(incoming, coming)) throw Error(incoming.name + ' está ' + (incoming.injury ? 'lesionado' : 'suspenso') + '.');
         club.tactic.starters = lineup.map(player => player.id === out.id ? incoming.id : player.id);
         swapPick = '';
-        await remember(); render(); announce(incoming.name + ' entra no lugar de ' + out.name + '.');
+        render(); rememberSoon(); announce(incoming.name + ' entra no lugar de ' + out.name + '.');
         break;
       }
       case 'auto-lineup': {
@@ -1986,27 +2022,27 @@
         V2.autoGrid(career, club.id);
         delete club.tactic.bench;
         swapPick = ''; gridPick = '';
-        await remember(); render(); settle(before);
+        render(); rememberSoon(); settle(before);
         announce('Time escalado com os melhores disponíveis na formação ' + V2.formationName(Object.keys(club.tactic.grid)) + '.');
         break;
       }
       case 'preset-save': {
         const club = lineupTeam();
         const preset = V2.saveLineupPreset(career, club.id, document.querySelector('[data-input="preset-name"]')?.value);
-        await remember(); render(); announce('Escalação "' + preset.name + '" salva.'); break;
+        render(); rememberSoon(); announce('Escalação "' + preset.name + '" salva.'); break;
       }
       case 'preset-load': {
         const club = lineupTeam();
         const before = chipRects();
         const preset = V2.loadLineupPreset(career, club.id, Number(value));
-        await remember(); render(); settle(before); announce('Escalação "' + preset.name + '" carregada.'); break;
+        render(); rememberSoon(); settle(before); announce('Escalação "' + preset.name + '" carregada.'); break;
       }
       case 'preset-delete': {
         const club = lineupTeam();
         const preset = club.tactic.presets?.[Number(value)];
         if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
         V2.deleteLineupPreset(career, club.id, Number(value));
-        await remember(); render(); announce('Escalação apagada.'); break;
+        render(); rememberSoon(); announce('Escalação apagada.'); break;
       }
       case 'advance': {
         swapPick = '';
@@ -2062,10 +2098,10 @@
         break;
       }
       case 'next-season':
-        V2.nextSeason(career); career.offers = []; currentCompetition = ''; await remember(); render(); announce('Temporada ' + career.year + ' iniciada.'); break;
+        V2.nextSeason(career); career.offers = []; currentCompetition = ''; render(); rememberSoon(); announce('Temporada ' + career.year + ' iniciada.'); break;
       case 'train': {
         const message = V2.train(career, selectedClub().id, value);
-        await remember(); render(); announce(message);
+        render(); rememberSoon(); announce(message);
         break;
       }
       case 'offer': {
@@ -2097,7 +2133,7 @@
           career.offers = [...(career.offers || []).filter(entry => entry.id !== offer.id), offer];
           career.negotiation = { offerId: offer.id, step: 'seller' };
           modal = { type: 'handoff' };
-          await remember(); render(); break;
+          render(); rememberSoon(); break;
         }
         const rng = V2.random(career.seed + '|lance|' + career.week + '|' + player.id + '|' + amount);
         const chance = amount >= asking ? 1 : amount < asking * .8 ? 0 : (amount / asking - .8) / .2;
@@ -2108,28 +2144,28 @@
         const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, { salary: modal.salary, years: modal.years });
         modal = null;
         selected = { club: club.id, id: player.id };
-        await remember(); render(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
+        render(); rememberSoon(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
         break;
       }
       case 'finance-tab': financeTab = value; render(); break;
       case 'base-tab': baseTab = value; render(); break;
       case 'set-academy': {
         const level = V2.setAcademy(career, selectedClub().id, value);
-        await remember(); render(); announce('Investimento na base: nível ' + level + ' (' + money(V2.academyCost(selectedClub(), level)) + ' por rodada).'); break;
+        render(); rememberSoon(); announce('Investimento na base: nível ' + level + ' (' + money(V2.academyCost(selectedClub(), level)) + ' por rodada).'); break;
       }
       case 'sign-prospect': {
         const player = V2.signProspect(career, selectedClub().id, value);
-        await remember(); render(); announce(player.name + ' chegou à base do ' + selectedClub().name + '.'); break;
+        render(); rememberSoon(); announce(player.name + ' chegou à base do ' + selectedClub().name + '.'); break;
       }
       case 'promote-youth': {
         const player = V2.promoteYouth(career, selectedClub().id, value);
-        await remember(); render(); announce(player.name + ' subiu ao time profissional com contrato de três temporadas.'); break;
+        render(); rememberSoon(); announce(player.name + ' subiu ao time profissional com contrato de três temporadas.'); break;
       }
       case 'release-youth': {
         const player = selectedClub().youth.find(entry => entry.id === value);
         if (!player || !confirm('Dispensar ' + player.name + ' da base?')) break;
         V2.releaseYouth(career, selectedClub().id, value);
-        await remember(); render(); announce(player.name + ' foi dispensado da base.'); break;
+        render(); rememberSoon(); announce(player.name + ' foi dispensado da base.'); break;
       }
       case 'lend-open': {
         const suitors = V2.loanSuitors(career, selectedClub().id, value);
@@ -2140,7 +2176,7 @@
         const suitor = modal.suitors[Number(value)], club = selectedClub();
         const player = V2.lendPlayer(career, club.id, suitor.clubId, modal.id, suitor.share, suitor.fee);
         modal = null; selected = null;
-        await remember(); render(); announce(player.name + ' foi emprestado ao ' + career.clubs[suitor.clubId].name + ' até o fim da temporada.'); break;
+        render(); rememberSoon(); announce(player.name + ' foi emprestado ao ' + career.clubs[suitor.clubId].name + ' até o fim da temporada.'); break;
       }
       case 'borrow-open': {
         const [from, id] = value.split('|');
@@ -2160,9 +2196,9 @@
         const talk = career.retireTalks.find(entry => entry.id === modal.id), club = selectedClub();
         const player = club.players.find(entry => entry.id === talk.id);
         modal = null;
-        if (action === 'retire-accept') { V2.acceptRetirement(career, club.id, talk.id); await remember(); render(); announce(player.name + ' se despede no fim da temporada.'); break; }
+        if (action === 'retire-accept') { V2.acceptRetirement(career, club.id, talk.id); render(); rememberSoon(); announce(player.name + ' se despede no fim da temporada.'); break; }
         const answer = V2.convinceToStay(career, club.id, talk.id, Number(value));
-        await remember(); render();
+        render(); rememberSoon();
         announce(answer.stays ? player.name + ' aceitou jogar mais uma temporada!' : player.name + ' agradeceu, mas manteve a decisão de se aposentar.', !answer.stays); break;
       }
       case 'alert-ok': modal = null; if (value) view = value; if (value === 'base') baseTab = 'peneira'; render(); break;
@@ -2174,19 +2210,19 @@
         if (offer.nation) {
           modal = null; jobFocus = '';
           if (offer.coach === career.activeCoach && career.coaches[offer.coach].clubId) view = 'nation';
-          await remember(); render(); announce('Você assumiu a seleção ' + team.name + '. Faça a convocação para a Copa.'); break;
+          render(); rememberSoon(); announce('Você assumiu a seleção ' + team.name + '. Faça a convocação para a Copa.'); break;
         }
         if (old) career.offers = (career.offers || []).filter(entry => entry.clubId !== old && entry.buyer !== old);
         career.alerts = (career.alerts || []).filter(entry => entry.coach !== offer.coach);
         modal = null; selected = null; jobFocus = '';
         if (offer.coach === career.activeCoach) view = 'squad';
-        await remember(); render(); announce((career.coaches.length > 1 ? career.coaches[offer.coach].name + ': b' : 'B') + 'em-vindo ao ' + team.name + '! Monte o time e confira a base.'); break;
+        render(); rememberSoon(); announce((career.coaches.length > 1 ? career.coaches[offer.coach].name + ': b' : 'B') + 'em-vindo ao ' + team.name + '! Monte o time e confira a base.'); break;
       }
       case 'job-decline': {
         const offer = (career.jobOffers || []).find(entry => entry.id === value);
         V2.declineJob(career, value);
         if (modal?.type === 'job') modal = null;
-        await remember(); render(); announce(offer?.nation ? 'Você recusou o convite da seleção ' + teamOf(offerKey(offer)).name + '.' : 'Você recusou a proposta do ' + (offer ? career.clubs[offer.clubId].name : 'clube') + '.'); break;
+        render(); rememberSoon(); announce(offer?.nation ? 'Você recusou o convite da seleção ' + teamOf(offerKey(offer)).name + '.' : 'Você recusou a proposta do ' + (offer ? career.clubs[offer.clubId].name : 'clube') + '.'); break;
       }
       case 'job-focus': {
         const [coach, clubId] = value.split('|');
@@ -2210,35 +2246,35 @@
       case 'set-ticket': {
         const club = selectedClub();
         const price = V2.setTicket(career, club.id, document.querySelector('[data-input="ticket"]')?.value);
-        await remember(); render(); announce('Ingresso a ' + money(price) + ' a partir do próximo jogo em casa.'); break;
+        render(); rememberSoon(); announce('Ingresso a ' + money(price) + ' a partir do próximo jogo em casa.'); break;
       }
       case 'expand-stadium': {
         const club = selectedClub();
         const works = V2.expandStadium(career, club.id, value);
-        await remember(); render(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
+        render(); rememberSoon(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
       }
       case 'choose-sponsor': {
         const sponsor = V2.chooseSponsor(career, selectedClub().id, value);
-        await remember(); render(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
+        render(); rememberSoon(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
       }
       case 'negotiate-sponsor': {
         const [index, pct] = value.split('|');
         const { accepted, offer } = V2.negotiateSponsor(career, selectedClub().id, index, pct);
-        await remember(); render();
+        render(); rememberSoon();
         announce(accepted ? offer.name + ' aceitou: ' + money(offer.perRound) + ' por rodada.' : offer.name + ' não aceitou e retirou a proposta.', !accepted); break;
       }
       case 'take-loan': {
         const loan = V2.takeLoan(career, selectedClub().id, digits(document.querySelector('[data-input="loan-amount"]')?.value), Number(document.querySelector('[data-input="loan-term"]')?.value));
-        await remember(); render(); announce('Empréstimo de ' + money(loan.principal) + ' liberado. Parcela de ' + money(loan.installment) + ' por rodada.'); break;
+        render(); rememberSoon(); announce('Empréstimo de ' + money(loan.principal) + ' liberado. Parcela de ' + money(loan.installment) + ' por rodada.'); break;
       }
       case 'repay-loan': {
         const paid = V2.repayLoan(career, selectedClub().id, value);
-        await remember(); render(); announce('Empréstimo quitado por ' + money(paid) + '.'); break;
+        render(); rememberSoon(); announce('Empréstimo quitado por ' + money(paid) + '.'); break;
       }
       case 'renew': {
         const [playerId, years] = value.split('|');
         const player = V2.renewContract(career, selectedClub().id, playerId, Number(years));
-        await remember(); render(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(player.salary) + ' por rodada.'); break;
+        render(); rememberSoon(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(player.salary) + ' por rodada.'); break;
       }
       case 'sell': {
         const club = selectedClub(), player = club.players.find(entry => entry.id === value);
@@ -2256,7 +2292,7 @@
         if (career.negotiation.step === 'done') {
           const note = career.negotiation.note;
           delete career.negotiation; modal = null;
-          await remember(); render(); announce(note); break;
+          render(); rememberSoon(); announce(note); break;
         }
         modal = { type: 'negotiation' }; render(); break;
       }
@@ -2270,20 +2306,20 @@
           note = done.player.name + ' foi vendido por ' + career.clubs[deal.clubId].name + ' a ' + career.clubs[deal.buyer].name + ' por ' + money(done.price) + '.';
         } catch (error) { note = 'Negociação de ' + (player?.name || 'jogador') + ' cancelada: ' + error.message; }
         career.offers = career.offers.filter(entry => entry.id !== deal.id);
-        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; await remember(); render(); announce(note); break; }
+        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; render(); rememberSoon(); announce(note); break; }
         career.negotiation = { offerId: null, step: 'done', note, back: deal.buyer };
         modal = { type: 'handoff' }; selected = null;
-        await remember(); render(); break;
+        render(); rememberSoon(); break;
       }
       case 'negotiation-refuse': {
         const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
         const player = findPlayer(deal.clubId, deal.playerId);
         const note = career.negotiation.step === 'seller' ? coachOf(deal.clubId).name + ' recusou a proposta por ' + (player?.name || 'o jogador') + '.' : coachOf(deal.buyer).name + ' não aceitou a contraproposta por ' + (player?.name || 'o jogador') + '.';
         career.offers = career.offers.filter(entry => entry.id !== deal.id);
-        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; await remember(); render(); announce(note); break; }
+        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; render(); rememberSoon(); announce(note); break; }
         career.negotiation = { offerId: null, step: 'done', note, back: deal.buyer };
         modal = { type: 'handoff' };
-        await remember(); render(); break;
+        render(); rememberSoon(); break;
       }
       case 'negotiation-counter': {
         const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
@@ -2292,19 +2328,19 @@
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: 'buyer' };
         modal = { type: 'handoff' };
-        await remember(); render(); break;
+        render(); rememberSoon(); break;
       }
       case 'accept-offer': {
         const offer = career.offers.find(entry => entry.id === value);
         const deal = V2.transfer(career, offer.clubId, offer.buyer, offer.playerId, true, offer.price);
         career.offers = career.offers.filter(entry => entry.playerId !== offer.playerId);
         modal = null; selected = null;
-        await remember(); render(); announce(deal.player.name + ' vendido para ' + deal.destination.name + ' por ' + money(deal.price) + '.');
+        render(); rememberSoon(); announce(deal.player.name + ' vendido para ' + deal.destination.name + ' por ' + money(deal.price) + '.');
         break;
       }
       case 'reject-offer':
         career.offers = career.offers.filter(entry => entry.id !== value);
-        modal = null; await remember(); render(); announce('Proposta recusada.'); break;
+        modal = null; render(); rememberSoon(); announce('Proposta recusada.'); break;
       case 'counter-offer': {
         const offer = career.offers.find(entry => entry.id === value);
         const rng = V2.random(career.seed + '|contra|' + offer.id);
@@ -2317,7 +2353,7 @@
           modal = null;
           announce(career.clubs[offer.buyer].name + ' desistiu da negociação.');
         }
-        await remember(); render(); break;
+        render(); rememberSoon(); break;
       }
       case 'load': await loadCareer(value); break;
       case 'backup': await backup(value); break;
@@ -2411,7 +2447,7 @@
           render(); return;
         case 'auto-renew': {
           V2.setAutoRenew(career, career.activeCoach, field.checked);
-          await remember(); render();
+          render(); rememberSoon();
           announce(field.checked ? 'Renovação automática ligada.' : 'Renovação automática desligada: renove os contratos em Finanças.'); return;
         }
         case 'live-assistant': {
@@ -2451,10 +2487,10 @@
             const before = chipRects();
             V2.applyShape(career, club.id, value);
             gridPick = '';
-            await remember(); render(); settle(before); announce('Formação ' + value + ': os titulares foram para as vagas em que mais rendem.'); break;
+            render(); rememberSoon(); settle(before); announce('Formação ' + value + ': os titulares foram para as vagas em que mais rendem.'); break;
           }
           club.tactic[name] = name === 'corridor' ? Number(value) : value;
-          await remember(); render(); break;
+          render(); rememberSoon(); break;
         }
       }
     } catch (error) { fail(error); }
@@ -2498,6 +2534,7 @@
       const now = el.getBoundingClientRect();
       const dx = old.left + old.width / 2 - (now.left + now.width / 2), dy = old.top + old.height / 2 - (now.top + now.height / 2);
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      if (umx) { try { umx.flip(el, old, { spring: id === moved ? 'snappy' : 'gentle' }); continue; } catch { /* cai no WAAPI */ } }
       el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' + (id === moved ? ' scale(1.08)' : '') }, { transform: 'none' }],
         { duration: id === moved ? 260 : 320, easing: 'cubic-bezier(.2,1.25,.4,1)' });
     }
@@ -2509,7 +2546,7 @@
     const shape = V2.formationName(Object.keys(V2.gridOf(club)));
     try { V2.moveInGrid(career, club.id, id, target); } catch (error) { gridPick = ''; render(); fail(error); return false; }
     gridPick = '';
-    await remember(); render(); settle(before, id, from);
+    render(); rememberSoon(); settle(before, id, from);
     const now = V2.formationName(Object.keys(club.tactic.grid));
     const slot = V2.gridSlots(Object.keys(club.tactic.grid)).find(entry => club.tactic.grid[entry.key] === id);
     announce(player.name + (slot ? ' na vaga de ' + slot.label : target === 'banco' ? ' no banco' : ' fora da relação') + (now !== shape ? '. Formação: ' + now + '.' : '.'));
@@ -2556,13 +2593,17 @@
     drag = { id: chip?.dataset.drag || '', chip, drop, x: event.clientX, y: event.clientY, started: false };
     if (chip) event.preventDefault();
   });
+  // Movimento do arrasto processado no máximo uma vez por quadro (elementFromPoint força cálculo de layout).
+  let dragFrame = 0, dragEvent = null;
   window.addEventListener('pointermove', event => {
     if (!drag?.chip) return;
     if (!drag.started) { if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return; startDrag(event); }
-    dragOver(event);
-  });
-  window.addEventListener('pointerup', async () => {
+    dragEvent = event;
+    if (!dragFrame) dragFrame = requestAnimationFrame(() => { dragFrame = 0; if (drag?.started && dragEvent) dragOver(dragEvent); });
+  }, { passive: true });
+  window.addEventListener('pointerup', async event => {
     if (!drag) return;
+    if (drag.started && dragFrame) { cancelAnimationFrame(dragFrame); dragFrame = 0; dragOver(event); }
     const d = drag; drag = null;
     if (!d.started) { await gridClick(d.id, d.chip, d.drop); return; }
     cleanDrag(d);
