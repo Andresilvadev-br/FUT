@@ -76,6 +76,29 @@ globalThis.V2 = (() => {
     arm: ['visao', 'passe', 'decisoes', 'trabalhoEquipe'], fin: ['finalizacao', 'compostura', 'cabeceio'], vel: ['velocidade', 'aceleracao', 'agilidade'],
     tec: ['tecnica', 'drible', 'dominio'], pas: ['passe', 'cruzamento', 'visao']
   };
+  // Características no estilo Brasfoot: só estas, e só nas duplas de cada posição.
+  const traitInfo = {
+    REF: ['Reflexo', ['reflexos']], COL: ['Colocação', ['posicionamentoGol']], PEN: ['Defesa de pênalti', ['defesa']],
+    MAR: ['Marcação', ['posicionamento', 'antecipacao']], DES: ['Desarme', ['desarme']], CAB: ['Cabeceio', ['cabeceio']],
+    VEL: ['Velocidade', ['velocidade', 'aceleracao']], RES: ['Resistência', ['resistencia']], PAS: ['Passe', ['passe']],
+    ARM: ['Armação', ['visao', 'decisoes']], DRI: ['Drible', ['drible']], FIN: ['Finalização', ['finalizacao']]
+  };
+  const traitPairs = {
+    GOL: [['REF', 'COL'], ['PEN', 'REF']],
+    ZAG: [['MAR', 'DES'], ['MAR', 'CAB'], ['DES', 'CAB'], ['MAR', 'VEL']],
+    LAT: [['MAR', 'VEL'], ['MAR', 'RES']],
+    VOL: [['MAR', 'PAS'], ['DES', 'PAS'], ['DES', 'CAB'], ['MAR', 'DES']],
+    MEI: [['ARM', 'PAS'], ['ARM', 'DRI'], ['ARM', 'FIN'], ['FIN', 'PAS']],
+    ATA: [['FIN', 'VEL'], ['FIN', 'CAB'], ['DRI', 'FIN'], ['DRI', 'PAS']]
+  };
+  const traitGroup = { GOL: 'GOL', ZAG: 'ZAG', LD: 'LAT', LE: 'LAT', VOL: 'VOL', MC: 'MEI', MEI: 'MEI', PD: 'ATA', PE: 'ATA', ATA: 'ATA' };
+  function pickTraits(player, pos, all) {
+    const pairs = traitPairs[traitGroup[pos] || 'MEI'];
+    const given = player.traits || [];
+    // A dupla do banco vale primeiro; fora da lista, a dupla permitida que mais aproveita o banco e depois os atributos.
+    const score = code => (given.includes(code) ? 1000 : 0) + traitInfo[code][1].reduce((total, name) => total + (all[name] || 0), 0) / traitInfo[code][1].length;
+    return pairs.reduce((best, pair) => score(pair[0]) + score(pair[1]) > score(best[0]) + score(best[1]) ? pair : best);
+  }
   const engineCache = new Map();
   // Atributos completos do motor (27, escala 1–99), gerados pelo próprio gerador do BRASFC a partir de
   // id, posição e força: determinísticos e fora do save, então evoluem junto com a força do atleta.
@@ -96,9 +119,8 @@ globalThis.V2 = (() => {
     const { attributes: all, pos } = engineProfile(player);
     const values = Object.fromEntries(attributeKeys.map(key => [key, Math.round(summary[key].reduce((total, name) => total + all[name], 0) / summary[key].length)]));
     const side = pos === 'LE' || pos === 'PE' ? 'E' : pos === 'LD' || pos === 'PD' ? 'D' : (hash(player.id + '|pe') % 4 === 3 ? 'A' : 'D');
-    const best = M.ALL_ATTRIBUTES.filter(name => pos === 'GOL' ? M.GOALKEEPING.includes(name) : !M.GOALKEEPING.includes(name))
-      .sort((a, b) => all[b] - all[a]).slice(0, 2).map(name => M.ATTRIBUTE_LABELS[name]);
-    return { ...values, side, traits: best, all, pos };
+    const best = pickTraits(player, pos, all);
+    return { ...values, side, traits: best.map(code => traitInfo[code][0]), traitsShort: best, all, pos };
   }
   function clamp(n, min, max) { return Math.max(min, Math.min(max, n)); }
   function hash(value) {

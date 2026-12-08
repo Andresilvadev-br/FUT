@@ -152,6 +152,11 @@ globalThis.V2Packs = (() => {
   function text(files, path) { return files.has(path) ? textDecoder.decode(files.get(path)) : ''; }
   function safeString(value, fallback = '') { return typeof value === 'string' && value.trim() ? value.trim().slice(0, 110) : fallback; }
   function numeric(value, fallback) { return Number.isFinite(value) ? value : fallback; }
+  // Características do banco (inglês) → siglas do jogo; as que o Brasfoot não usa são descartadas.
+  const TRAIT_CODES = {
+    reflexes: 'REF', positioning: 'COL', 'penalty-saving': 'PEN', marking: 'MAR', tackling: 'DES', heading: 'CAB',
+    pace: 'VEL', stamina: 'RES', passing: 'PAS', playmaking: 'ARM', dribbling: 'DRI', finishing: 'FIN'
+  };
   // Força do clube pelo nível do banco (1 a 25), na escala de overall do Brasfoot: o topo da Europa perto de 88,
   // clubes de nível intermediário na casa dos 70 e as divisões de baixo entre 40 e 55.
   const LEVEL_CURVE = [[1, 38], [10, 54], [14, 62], [19, 71], [21, 76], [24, 85], [25, 88]];
@@ -175,13 +180,23 @@ globalThis.V2Packs = (() => {
     const bonus = player.world_class === 'true' ? 8 : player.star === 'true' ? 4 : 0;
     const youth = !starter && result.age <= 20 ? -3 : 0;
     const rng = V2.random(id + '|overall|' + index);
+    const traits = [player.trait1, player.trait2].map(name => TRAIT_CODES[name]).filter(Boolean);
+    if (traits.length) result.traits = traits;
     result.skill = V2.clamp(Math.round(strength + (starter ? 2 : -5) + bonus + youth + rng() * 6 - 3), 30, 95);
     result.salary = Math.round(result.skill * result.skill * 2.8 / 100) * 100;
     // Lateral (FB) e zagueiro (CB) do pacote viram posições detalhadas do motor do BRASFC.
     // Nacionalidade (trigrama da FIFA): monta as seleções e a Copa do Mundo.
     if (/^[A-Z]{3}$/.test(player.country)) result.nat = player.country;
     if (player.position === 'CB') result.pos = 'ZAG';
-    else if (player.position === 'FB') result.pos = index % 2 ? 'LE' : 'LD';
+    else if (player.position === 'FB') result.pos = player.side === 'L' ? 'LE' : player.side === 'R' ? 'LD' : index % 2 ? 'LE' : 'LD';
+    // Meio e ataque pelas características do banco: criativo é meia, marcador é volante, driblador é ponta.
+    else if (player.position === 'MF' && traits.length) {
+      const has = code => traits.includes(code);
+      result.pos = has('ARM') || has('DRI') || has('FIN') ? 'MEI' : has('MAR') || has('DES') ? 'VOL' : 'MC';
+    } else if (player.position === 'FW' && traits.length) {
+      const wide = traits.includes('DRI') || (traits.includes('VEL') && !traits.includes('FIN') && !traits.includes('CAB'));
+      result.pos = wide ? (player.side === 'L' ? 'PE' : 'PD') : 'ATA';
+    }
     return result;
   }
   function catalogFromFiles(input, previous, preferredManifest) {

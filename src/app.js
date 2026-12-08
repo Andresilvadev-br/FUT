@@ -538,7 +538,7 @@
   // Elenco enxuto como no Brasfoot: posição, lado, overall, energia, valor, características, idade e gols.
   // Os atributos detalhados ficam na ficha do jogador.
   const columns = [
-    ['pos', 'Pos'], ['name', 'Nome'], ['side', 'Lado'], ['skill', 'Overall'], ['fitness', 'Energia'], ['value', 'Valor'], ['traits', 'Características'], ['age', 'Idade'], ['goals', 'Gols']
+    ['pos', 'Pos'], ['name', 'Nome'], ['side', 'Lado'], ['skill', 'Overall'], ['fitness', 'Energia'], ['value', 'Valor'], ['traits', 'Caract.'], ['age', 'Idade'], ['goals', 'Gols']
   ];
   function sortValue(player, keyName) {
     if (keyName === 'pos') return posOrder.indexOf(posCode(player)) * 1000 - player.skill;
@@ -568,7 +568,7 @@
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num col-side">' + a.side + '</td>' +
         '<td class="num"><b class="ovr">' + player.skill + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
-        '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits">' + a.traits.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
+        '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
         (options.own ? '<td>' + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(career.clubs[player.loan.from]?.name || '') + '">Emprestado</span> ' : '') +
           (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : '') + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +

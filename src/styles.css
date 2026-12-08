@@ -804,5 +804,18 @@ button.cup-row:hover span { color: var(--accent); }
 .trait { display: inline-block; padding: 0 6px; margin-right: 4px; border-radius: 6px; background: var(--panel-2); border: 1px solid var(--line); font-size: .7rem; line-height: 1.5; color: var(--text, inherit); }
 .squad-wrap { overflow-x: hidden; }
 .squad-wrap { container-type: inline-size; }
-@container (max-width: 760px) { .squad-table .col-traits { display: none; } }
-@container (max-width: 560px) { .squad-table .col-side, .squad-table td.col-side { display: none; } }
+@container (max-width: 470px) { .squad-table .col-traits { display: none; } }
+@container (max-width: 420px) { .squad-table .col-side, .squad-table td.col-side { display: none; } }
+/* Características em siglas: coluna estreita, sem cortar. */
+.traits-cell { max-width: none; overflow: visible; }
+.trait { font-family: ui-monospace, Consolas, monospace; font-weight: 600; letter-spacing: .02em; padding: 0 5px; margin-right: 3px; }
+/* Tabela estreita (aba Times): compacta para caber lado e características. */
+@container (max-width: 720px) {
+  .squad-table th, .squad-table td { padding-left: 4px; padding-right: 4px; }
+  .squad-table td.name { min-width: 100px; max-width: 128px; }
+  .squad-table th { letter-spacing: 0; }
+  .squad-table td.energy small { display: none; }
+  .squad-table td.energy { min-width: 0; }
+  .squad-table td.energy .bar { width: 36px; flex: none; }
+  .squad-table .trait { padding: 0 3px; margin-right: 2px; font-size: .64rem; }
+}
