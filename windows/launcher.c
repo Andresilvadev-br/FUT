@@ -18,6 +18,7 @@ typedef struct { void **methods; } ComObject;
 #define WIN(name) (*__imp_##name)
 
 IMPORT(DWord, GetEnvironmentVariableW, const WChar *, WChar *, DWord);
+IMPORT(DWord, GetFileAttributesW, const WChar *);
 IMPORT(Bool, CreateDirectoryW, const WChar *, void *);
 IMPORT(Handle, CreateFileW, const WChar *, DWord, DWord, void *, DWord, DWord, Handle);
 IMPORT(Bool, WriteFile, Handle, const void *, DWord, DWord *, void *);
@@ -39,6 +40,10 @@ IMPORT(void, CoUninitialize, void);
 
 #define PATH_CAPACITY 1024
 static WChar base[PATH_CAPACITY], page[PATH_CAPACITY], temp[PATH_CAPACITY];
+static WChar browser[PATH_CAPACITY], profile[PATH_CAPACITY];
+#define ARGS_CAPACITY 8192
+static WChar arguments[ARGS_CAPACITY];
+static unsigned int used;
 #ifdef INSTALLER
 static WChar installed[PATH_CAPACITY], executable[PATH_CAPACITY], shortcut[PATH_CAPACITY];
 #endif
@@ -135,6 +140,78 @@ static void install_if_needed(void)
 }
 #endif
 
+/* Janela própria do jogo: Edge (incluso no Windows) ou Chrome em modo aplicativo. */
+static Bool found(const WChar *variable, const WChar *tail)
+{
+    if (!environment(browser, variable) || !join(browser, browser, tail)) return 0;
+    const DWord attributes = WIN(GetFileAttributesW)(browser);
+    return attributes != 0xFFFFFFFF && !(attributes & 0x10);
+}
+
+static Bool find_browser(void)
+{
+    return found(L"ProgramFiles(x86)", L"\\Microsoft\\Edge\\Application\\msedge.exe") ||
+        found(L"ProgramFiles", L"\\Microsoft\\Edge\\Application\\msedge.exe") ||
+        found(L"LOCALAPPDATA", L"\\Microsoft\\Edge\\Application\\msedge.exe") ||
+        found(L"ProgramFiles", L"\\Google\\Chrome\\Application\\chrome.exe") ||
+        found(L"ProgramFiles(x86)", L"\\Google\\Chrome\\Application\\chrome.exe") ||
+        found(L"LOCALAPPDATA", L"\\Google\\Chrome\\Application\\chrome.exe");
+}
+
+static Bool put(WChar value)
+{
+    if (used >= ARGS_CAPACITY - 1) return 0;
+    arguments[used++] = value;
+    arguments[used] = 0;
+    return 1;
+}
+
+static Bool text(const WChar *value)
+{
+    while (*value) if (!put(*value++)) return 0;
+    return 1;
+}
+
+static Bool escaped(unsigned int byte)
+{
+    static const WChar digits[] = L"0123456789ABCDEF";
+    return put(L'%') && put(digits[(byte >> 4) & 15]) && put(digits[byte & 15]);
+}
+
+/* Caminho do Windows -> URL file:/// com UTF-8 percent-encoded. */
+static Bool file_url(const WChar *path)
+{
+    if (!text(L"file:///")) return 0;
+    for (unsigned int i = 0; path[i]; ++i) {
+        unsigned int c = path[i];
+        if (c >= 0xD800 && c <= 0xDBFF && path[i + 1] >= 0xDC00 && path[i + 1] <= 0xDFFF) {
+            c = 0x10000 + ((c - 0xD800) << 10) + (path[i + 1] - 0xDC00);
+            ++i;
+        }
+        Bool ok;
+        if (c == '\\') ok = put(L'/');
+        else if ((c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') || (c >= '0' && c <= '9') ||
+                 c == '-' || c == '.' || c == '_' || c == '~' || c == ':' || c == '/') ok = put((WChar)c);
+        else if (c < 0x80) ok = escaped(c);
+        else if (c < 0x800) ok = escaped(0xC0 | (c >> 6)) && escaped(0x80 | (c & 63));
+        else if (c < 0x10000) ok = escaped(0xE0 | (c >> 12)) && escaped(0x80 | ((c >> 6) & 63)) && escaped(0x80 | (c & 63));
+        else ok = escaped(0xF0 | (c >> 18)) && escaped(0x80 | ((c >> 12) & 63)) &&
+            escaped(0x80 | ((c >> 6) & 63)) && escaped(0x80 | (c & 63));
+        if (!ok) return 0;
+    }
+    return 1;
+}
+
+static Bool open_window(void)
+{
+    if (!find_browser() || !join(profile, base, L"\\Perfil")) return 0;
+    used = 0;
+    arguments[0] = 0;
+    if (!text(L"--app=\"") || !file_url(page) || !text(L"\" --user-data-dir=\"") || !text(profile) ||
+        !text(L"\" --no-first-run --no-default-browser-check --disable-sync --window-size=1440,900")) return 0;
+    return (UIntPtr)WIN(ShellExecuteW)(0, L"open", browser, arguments, base, 3) > 32;
+}
+
 void entry(void)
 {
 #ifdef INSTALLER
@@ -144,6 +221,7 @@ void entry(void)
         !join(page, base, L"\\BRASFC-V2.html")) stop(L"Não foi possível localizar a pasta local do jogo.", 1);
     WIN(CreateDirectoryW)(base, 0);
     if (!save_page()) stop(L"Não foi possível gravar os arquivos locais do jogo.", 1);
+    if (open_window()) stop(0, 0);
     if ((UIntPtr)WIN(ShellExecuteW)(0, L"open", page, 0, base, 1) <= 32) {
         stop(L"Não foi possível abrir o jogo no navegador padrão.", 1);
     }

@@ -7,7 +7,7 @@ from sys import argv
 
 DLLS = {
     "KERNEL32.dll": (
-        "GetEnvironmentVariableW", "CreateDirectoryW", "CreateFileW", "WriteFile",
+        "GetEnvironmentVariableW", "GetFileAttributesW", "CreateDirectoryW", "CreateFileW", "WriteFile",
         "CloseHandle", "MoveFileExW", "DeleteFileW", "GetCurrentProcessId",
         "GetModuleFileNameW", "CopyFileW", "lstrcmpiW", "ExitProcess",
     ),

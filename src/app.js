@@ -232,7 +232,7 @@
       '<footer class="dialog-foot">' + btn('« Voltar ao início', 'route', 'home') + btn('Iniciar jogo »', 'start', '', 'primary') + '</footer></section></main>';
   }
   function saveList() {
-    return frame('Carregar jogo', '<div class="group"><div class="group-head"><h2>Jogos salvos neste navegador</h2><div class="actions">' +
+    return frame('Carregar jogo', '<div class="group"><div class="group-head"><h2>Jogos salvos neste computador</h2><div class="actions">' +
       btn('Importar backup', 'choose-backup', '', 'small') + btn('Novo jogo', 'new', '', 'small primary') + '</div></div>' +
       '<input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' +
       (saves.length ? '<div class="save-list">' + saves.map(save =>
@@ -240,7 +240,7 @@
         count(save.coaches, 'treinador', 'treinadores') + ' · ' + esc(new Date(save.updated).toLocaleString('pt-BR')) +
         '</small></div><div class="actions">' + btn('Jogar', 'load', save.id, 'primary small') + btn('Exportar', 'backup', save.id, 'small') +
         btn('Excluir', 'delete', save.id, 'small danger') + '</div></div>').join('') + '</div>' :
-        '<p class="empty">Nenhuma carreira salva neste navegador.</p>') + '</div>');
+        '<p class="empty">Nenhuma carreira salva neste computador.</p>') + '</div>');
   }
   function patches() {
     const catalog = activeCatalog();

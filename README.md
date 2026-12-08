@@ -1,13 +1,17 @@
 # BRASFC V2
 
-Manager de futebol offline para Windows, com simulação própria e carreiras locais de um a quatro treinadores. O jogo abre no navegador padrão e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
+Manager de futebol offline para Windows, com simulação própria e carreiras locais de um a quatro treinadores. O jogo abre em uma janela própria, sem abas nem barra de endereço, e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
 
 ## Jogar no Windows
 
 1. Extraia o ZIP da versão e abra `BRASFC-V2.exe`. Use `BRASFC-V2-Setup.exe` se preferir instalar para seu usuário e criar um atalho no menu Iniciar.
 2. Clique em **Novo jogo**, selecione os países, preencha os nomes dos treinadores e escolha os clubes.
 3. O banco que acompanha o jogo tem 10 países com duas divisões cada, 160 clubes e 3.520 jogadores fictícios. Para jogar com todas as ligas e times, clique em **Baixar banco completo** no menu inicial ou nas configurações iniciais, ou em **Importar arquivo** para usar um ZIP de patch.
-4. Use a tela **Carreiras** para exportar backups JSON. O save automático fica no perfil do navegador que abriu o jogo.
+4. Use a tela **Carreiras** para exportar backups JSON. O save automático fica na pasta `%LOCALAPPDATA%\BRASFC V2\Perfil`.
+
+O `BRASFC-V2.exe` usa o Microsoft Edge, que já vem no Windows 10 e 11, em modo aplicativo, com um perfil só do jogo. Sem o Edge, ele usa o Google Chrome. Sem nenhum dos dois, abre no navegador padrão.
+
+Quem jogou a versão 0.1.0 tem os saves no navegador padrão. Para trazer uma carreira para a janela do jogo, abra `BRASFC-V2.html` no navegador antigo, exporte o backup na tela **Carreiras** e importe-o na janela do jogo.
 
 O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um navegador atualizado. Use sempre o mesmo caminho e perfil para acessar os saves automáticos. Exporte um backup antes de trocar de navegador ou de mover a edição HTML.
 
@@ -43,7 +47,7 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 
 O BRASFC V2 usa o motor do **BRASFC original** ([Andresilvadev-br/BRASFC](https://github.com/Andresilvadev-br/BRASFC), versão 0.14.0, motor 0.5.3), sem reescrita. Os módulos estão em `vendor/brasfc-motor` como cópias sem alteração e são empacotados em `src/motor-brasfc.js`. A origem de cada arquivo está em [ORIGEM.md](vendor/brasfc-motor/ORIGEM.md).
 
-- **Jogos com treinador humano** rodam no motor completo, segundo a segundo, ao vivo no navegador. As decisões tomadas durante o jogo vão para o motor, e o placar gravado é o da partida assistida. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
+- **Jogos com treinador humano** rodam no motor completo, segundo a segundo, ao vivo. As decisões tomadas durante o jogo vão para o motor, e o placar gravado é o da partida assistida. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
 - **Os demais jogos** usam o modelo rápido do próprio BRASFC (`quick.ts`). Esse modelo foi calibrado pelo motor completo. Pênaltis em copas usam a disputa do BRASFC.
 - **Atributos.** Os atributos completos vêm do gerador do BRASFC a partir da força, da posição detalhada (ZAG, LD, VOL, PE…) e do id de cada atleta. A tela de elenco mostra um resumo em 7 colunas e a ficha mostra os 27 atributos.
 - **Escalação.** A escalação usa o "melhor 11" do BRASFC, que encaixa os atletas nos slots da formação pelo algoritmo húngaro. Lesionados e suspensos ficam fora. Atleta fora da posição de origem rende menos.
@@ -104,4 +108,4 @@ bash tools/windows-build.sh
 
 `npm test` gera as amostras de patch e roda os testes do motor, da integração e da importação. Para comparar `vendor/` com o original, aponte `BRASFC_ORIGINAL` para um clone do BRASFC no commit `b5cda91`. O CI faz isso automaticamente. Depois de atualizar os arquivos de `vendor/brasfc-motor`, rode `npm run motor` para regenerar `src/motor-brasfc.js`.
 
-A compilação dos lançadores PE32+ requer GCC x86-64, Python 3, Node.js e GNU binutils com suporte a `i386pep`. O instalador coloca o executável em `%LOCALAPPDATA%\Programs\BRASFC V2`. Para remover, exclua essa pasta e o atalho **BRASFC V2** da pasta de programas do menu Iniciar. Os backups e saves no perfil do navegador ficam disponíveis até serem removidos na tela **Carreiras** ou nas configurações do navegador.
+A compilação dos lançadores PE32+ requer GCC x86-64, Python 3, Node.js e GNU binutils com suporte a `i386pep`. O instalador coloca o executável em `%LOCALAPPDATA%\Programs\BRASFC V2`. Para remover, exclua essa pasta e o atalho **BRASFC V2** da pasta de programas do menu Iniciar. Os saves ficam em `%LOCALAPPDATA%\BRASFC V2\Perfil` até serem removidos na tela **Carreiras** ou com a exclusão dessa pasta.
