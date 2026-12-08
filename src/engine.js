@@ -306,7 +306,7 @@ globalThis.V2 = (() => {
   function createCareer(catalog, selected, coaches, seed = Date.now(), options = {}) {
     const active = [...new Set(selected)].filter(code => catalog.leagues[code]);
     const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => active.includes(club.country)));
-    if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > 4) throw Error('Selecione os países e cadastre de um a quatro treinadores.');
+    if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > 10) throw Error('Selecione os países e cadastre de um a dez treinadores.');
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
@@ -2012,6 +2012,17 @@ globalThis.V2 = (() => {
     return state.latest;
   }
   function simulateWeek(state) { return finishRound(state, beginRound(state)); }
+  // A semana atual tem jogo de algum treinador humano (clube ou seleção)?
+  function humanPlays(state) {
+    const humans = humanTeams(state);
+    return [...state.fixtures.filter(fixture => fixture.week === state.week), ...cupFixtures(state)].some(fixture => humans.has(fixture.home) || humans.has(fixture.away));
+  }
+  // Simula de uma vez as semanas sem jogo humano, até o próximo jogo de algum treinador ou o fim da temporada.
+  function skipQuietWeeks(state, limit = 300) {
+    const weeks = [];
+    while (!state.complete && weeks.length < limit && !humanPlays(state)) { weeks.push(state.week); simulateWeek(state); }
+    return weeks;
+  }
   /* ---------- partida ao vivo (motor completo) ---------- */
   const highlightTypes = new Set(['goal', 'yellow', 'red', 'injury', 'sub', 'penalty_miss', 'goal_disallowed']);
   // Minuto oficial e tempo de jogo ("24'", "45+2'", "1º tempo"), como Match.minuteLabel do original.
@@ -2747,5 +2758,5 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
-    LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

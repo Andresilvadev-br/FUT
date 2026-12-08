@@ -338,7 +338,7 @@
         (draft.countries.includes(league.country) ? ' checked' : '') + '></td><td>' + esc(league.name) + '</td><td class="num">' + league.divisions.length +
         '</td><td class="num">' + clubCount(league.country) + '</td></tr>').join('') + '</tbody></table></div></section>';
     const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' +
-      (draft.coaches.length < 4 && draft.coaches.length < clubs.length ? btn('+ Adicionar', 'add-coach', '', 'small') : '') + '</div>' +
+      (draft.coaches.length < 10 && draft.coaches.length < clubs.length ? btn('+ Adicionar', 'add-coach', '', 'small') : '') + '</div>' +
       draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span>' +
         '<label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' +
         pickChip(coach, i) + (i ? btn(icon('close', 16), 'remove-coach', i, 'icon-only', false, ' aria-label="Remover treinador"') : '<span></span>') + '</div>').join('') +
@@ -1331,6 +1331,20 @@
         '<label class="field">Taxa de empréstimo (R$)<input type="number" min="0" step="10000" data-input="borrow-fee" value="' + (modal.fee || 0) + '"></label></div>' +
         '<p class="muted">Até o fim da temporada. O ' + esc(owner.name) + ' não cede titulares e responde uma vez por rodada.</p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') +
         '<div class="actions spaced">' + btn('Enviar pedido', 'borrow-send', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
+    } else if (modal.type === 'skipped') {
+      const weeks = modal.weeks;
+      title = weeks.length > 1 ? 'Rodadas simuladas' : 'Rodada simulada';
+      const lines = career.coaches.map(coach => {
+        const team = career.clubs[coach.clubId];
+        if (!team) return '<li><b>' + esc(coach.name) + '</b><small>Sem clube</small></li>';
+        const { rank, league } = standing(team);
+        const next = upcoming(team, 1)[0];
+        const rival = next && career.clubs[next.home === team.id ? next.away : next.home];
+        return '<li>' + crest(team, 'tiny') + '<b>' + esc(team.name) + '</b><small>' + rank + 'º na ' + esc(league.name) + (next && rival ? ' · próximo jogo: R' + next.week + ' contra ' + esc(rival.name) : '') + '</small></li>';
+      }).join('');
+      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? 'Rodadas ' + weeks[0] + ' a ' + weeks.at(-1) : 'Rodada ' + weeks[0]) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p>' +
+        '<ul class="skip-list">' + lines + '</ul><p class="muted">' + (career.complete ? 'A temporada terminou.' : 'Os resultados estão em Competições e na Agenda.') + '</p>' +
+        '<div class="actions spaced">' + btn('Ver competições', 'skip-tables', '', '') + btn('Continuar', 'skip-close', '', 'primary') + '</div></div>';
     } else if (modal.type === 'turn') {
       const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
       title = 'Próximo treinador';
@@ -1912,6 +1926,8 @@
         if (field) { field.value = grouped.format(Number(value)); loanReadout(); }
         break;
       }
+      case 'skip-close': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; render(); break;
+      case 'skip-tables': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; view = 'tables'; render(); break;
       case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' }; render(); break;
       case 'bid-quick': {
         const player = modal && findPlayer(modal.from, modal.id);
@@ -1995,6 +2011,18 @@
       case 'advance': {
         swapPick = '';
         const outcome = V2.submitTurn(career, { live: true });
+        if (outcome?.round && !outcome.round.entries.some(entry => entry.match)) {
+          // Nenhum treinador joga: simula direto esta e as próximas semanas sem jogo humano e mostra o resumo.
+          const first = outcome.round.week;
+          V2.finishRound(career, outcome.round);
+          // Treinador sem clube segue rodada a rodada (esperando propostas de emprego).
+          const weeks = [first, ...(career.coaches.every(coach => coach.clubId || coach.nation) ? V2.skipQuietWeeks(career) : [])];
+          generateOffers(career.complete ? weeks.at(-1) : career.week - 1);
+          await remember();
+          view = 'squad'; selected = null;
+          modal = { type: 'skipped', weeks };
+          render(); break;
+        }
         if (outcome?.round) { modal = null; startLive(outcome.round); render(); break; }
         await remember();
         view = 'squad';

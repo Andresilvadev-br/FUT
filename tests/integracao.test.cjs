@@ -266,6 +266,22 @@ test('empréstimo: limite, parcelas por rodada, quitação com desconto', () => 
   assert.equal(club.loans.length, 0);
 });
 
+test('semanas sem jogo humano são simuladas de uma vez; até dez treinadores', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'pular');
+  let guard = 0;
+  while (!state.complete && V2.humanPlays(state) && guard++ < 200) V2.submitTurn(state);
+  if (!state.complete) {
+    const week = state.week, weeks = V2.skipQuietWeeks(state);
+    assert.ok(weeks.length >= 1 && weeks[0] === week);
+    assert.ok(state.complete || V2.humanPlays(state), 'para no próximo jogo humano');
+    assert.equal(state.week, state.complete ? state.week : weeks.at(-1) + 1);
+  }
+  const clubs = Object.keys(V2.defaultCatalog().clubs).filter(id => id.startsWith('bra-')).slice(0, 11);
+  const ten = career(clubs.slice(0, 10).map((clubId, i) => ({ name: 'T' + i, clubId })), 'dez');
+  assert.equal(ten.coaches.length, 10);
+  assert.throws(() => career(clubs.map((clubId, i) => ({ name: 'T' + i, clubId })), 'onze'), /um a dez/);
+});
+
 test('economia: preço exponencial, contrato de TV e empréstimo grande', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'tv');
   const club = state.clubs['bra-1-1'];
