@@ -4,6 +4,7 @@ cd "$(dirname "$0")/.."
 node tools/build.mjs
 mkdir -p dist/windows-build
 python3 tools/windows-imports.py dist/windows-build/imports.obj
+python3 tools/windows-icon.py windows/brasfc.ico dist/windows-build/icon.obj
 python3 - <<'PY'
 from pathlib import Path
 source = Path('dist/BRASFC-V2.html').read_bytes()
@@ -26,6 +27,6 @@ for name in "${names[@]}"; do
     -ffreestanding -mno-red-zone -fno-stack-protector -fno-asynchronous-unwind-tables \
     -fno-unwind-tables -I dist/windows-build "${args[@]}" -c windows/launcher.c -o dist/windows-build/launcher.o
   ld -mi386pep --subsystem windows --high-entropy-va --dynamicbase --nxcompat --no-insert-timestamp -s \
-    -e entry -o "dist/$name.exe" dist/windows-build/launcher.o dist/windows-build/imports.obj
+    -e entry -o "dist/$name.exe" dist/windows-build/launcher.o dist/windows-build/imports.obj dist/windows-build/icon.obj
   objdump -p "dist/$name.exe" | awk '/DLL Name:/{print $3}' | sort -u
 done

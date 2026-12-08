@@ -65,6 +65,15 @@ IMPORT(Bool, WinHttpCloseHandle, Handle);
 #define PATH_CAPACITY 1024
 static WChar base[PATH_CAPACITY], page[PATH_CAPACITY], temp[PATH_CAPACITY], version_file[PATH_CAPACITY];
 static WChar browser[PATH_CAPACITY], profile[PATH_CAPACITY];
+static WChar self_path[PATH_CAPACITY], self_new[PATH_CAPACITY], self_old[PATH_CAPACITY];
+/* Nome, na release, do próprio lançador (cada variante se atualiza com a mesma variante). */
+#if defined(UPDATE_TEST)
+#define SELF_NAME L"BRASFC-V2-teste.exe"
+#elif defined(INSTALLER)
+#define SELF_NAME L"BRASFC-V2-Setup.exe"
+#else
+#define SELF_NAME L"BRASFC-V2.exe"
+#endif
 #define ARGS_CAPACITY 8192
 static WChar arguments[ARGS_CAPACITY];
 static unsigned int used;
@@ -196,6 +205,7 @@ static Bool write_local_version(const char *version)
 
 /* GET https://<UPDATE_HOST><UPDATE_PATH><name>. Com output, guarda até capacity bytes;
  * com file, grava o corpo no arquivo. Devolve o total de bytes, ou -1 em erro. */
+static Bool expect_exe;
 static long long download(const WChar *name, char *output, DWord capacity, Handle file, int receive_timeout)
 {
     static WChar object[PATH_CAPACITY];
@@ -220,8 +230,9 @@ static long long download(const WChar *name, char *output, DWord capacity, Handl
                     for (DWord i = 0; i < read && total < capacity; ++i) output[total++] = chunk[i];
                 } else {
                     DWord written = 0;
-                    /* O arquivo precisa começar como o jogo publicado. */
-                    if (total == 0 && (read < 15 || chunk[0] != '<' || chunk[1] != '!' || (chunk[2] | 32) != 'd' || (chunk[3] | 32) != 'o')) { total = -1; break; }
+                    /* O arquivo precisa começar como o jogo publicado (ou como um executável, na autoatualização). */
+                    if (total == 0 && expect_exe && (read < 64 || chunk[0] != 'M' || chunk[1] != 'Z')) { total = -1; break; }
+                    if (total == 0 && !expect_exe && (read < 15 || chunk[0] != '<' || chunk[1] != '!' || (chunk[2] | 32) != 'd' || (chunk[3] | 32) != 'o')) { total = -1; break; }
                     if (!WIN(WriteFile)(file, chunk, read, &written, 0) || written != read) { total = -1; break; }
                     total += read;
                 }
@@ -236,12 +247,37 @@ static long long download(const WChar *name, char *output, DWord capacity, Handl
     return total;
 }
 
+/* Autoatualização do próprio .exe: baixa a versão nova ao lado, renomeia o .exe em uso para .old
+ * (o Windows permite renomear um executável aberto) e põe o novo no lugar. O .old some na próxima abertura. */
+static Bool locate_self(void)
+{
+    const DWord length = WIN(GetModuleFileNameW)(0, self_path, PATH_CAPACITY);
+    return length && length < PATH_CAPACITY && join(self_new, self_path, L".new") && join(self_old, self_path, L".old");
+}
+
+static void update_self(void)
+{
+    if (!locate_self()) return;
+    Handle file = WIN(CreateFileW)(self_new, 0x40000000, 0, 0, 2, 0x80, 0);
+    if (file == (Handle)(UIntPtr)-1) return;
+    expect_exe = 1;
+    const long long size = download(SELF_NAME, 0, 0, file, 20000);
+    expect_exe = 0;
+    WIN(CloseHandle)(file);
+    if (size > 20000 && WIN(MoveFileExW)(self_path, self_old, 1)) {
+        if (WIN(MoveFileExW)(self_new, self_path, 1)) return;
+        WIN(MoveFileExW)(self_old, self_path, 1);
+    }
+    WIN(DeleteFileW)(self_new);
+}
+
 /* Baixa a última versão publicada, se for mais nova que a local. Sem internet, segue com a local. */
 static Bool update_page(void)
 {
     char buffer[VERSION_CAPACITY];
     const long long length = download(L"versao.txt", buffer, sizeof(buffer) - 1, 0, 6000);
     if (length <= 0 || !parse_version(latest_version, buffer, (DWord)length)) return 0;
+    if (compare_versions(latest_version, APP_VERSION) > 0) update_self();
     if (compare_versions(latest_version, local_version) <= 0 || !temp_name()) return 0;
     Handle file = WIN(CreateFileW)(temp, 0x40000000, 0, 0, 2, 0x80, 0);
     if (file == (Handle)(UIntPtr)-1) return 0;
@@ -381,6 +417,7 @@ void entry(void)
         !join(page, base, L"\\BRASFC-V2.html") || !join(version_file, base, L"\\versao.txt"))
         stop(L"Não foi possível localizar a pasta local do jogo.", 1);
     WIN(CreateDirectoryW)(base, 0);
+    if (locate_self()) WIN(DeleteFileW)(self_old); /* sobra da última autoatualização */
     /* O jogo embutido substitui o local, a menos que o local seja uma versão mais nova já baixada. */
     if (!read_local_version() || compare_versions(APP_VERSION, local_version) >= 0) {
         if (!save_page()) stop(L"Não foi possível gravar os arquivos locais do jogo.", 1);

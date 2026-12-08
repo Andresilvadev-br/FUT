@@ -115,6 +115,22 @@ jobs:
           Run dist/BRASFC-V2-teste.exe
           if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne $version) { throw 'sem servidor, o lançador não gravou a versão embutida' }
           Close
+
+          # 5. Autoatualização do .exe: com versão nova no servidor, o lançador troca o próprio executável
+          #    e, na abertura seguinte, apaga o antigo (.old).
+          $jogo = Join-Path $env:TEMP 'BRASFC-auto'
+          New-Item -ItemType Directory -Force $jogo | Out-Null
+          Copy-Item dist/BRASFC-V2-teste.exe "$jogo/BRASFC-V2-teste.exe"
+          Copy-Item dist/BRASFC-V2.exe "$server/BRASFC-V2-teste.exe"
+          $http = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory srv -PassThru
+          Start-Sleep -Seconds 3
+          Run "$jogo/BRASFC-V2-teste.exe"
+          if ((Get-FileHash "$jogo/BRASFC-V2-teste.exe").Hash -ne (Get-FileHash dist/BRASFC-V2.exe).Hash) { throw 'o .exe não se atualizou' }
+          Close
+          Stop-Process $http -Force
+          Run "$jogo/BRASFC-V2-teste.exe"
+          if (Test-Path "$jogo/BRASFC-V2-teste.exe.old") { throw 'o .exe antigo não foi apagado' }
+          Close
           Write-Host 'Lançador e atualização ok.'
 
   publicar:
@@ -133,8 +149,8 @@ jobs:
         run: |
           tag="v$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then tag="$GITHUB_REF_NAME"; fi
-          # BRASFC-V2.html e versao.txt são os arquivos que o jogo instalado baixa para se atualizar.
-          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.html dist/versao.txt dist/SHA256SUMS.txt)
+          # BRASFC-V2.html, versao.txt e os .exe são os arquivos que o jogo instalado baixa para se atualizar.
+          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.exe dist/BRASFC-V2.html dist/versao.txt dist/SHA256SUMS.txt)
           if gh release view "$tag" >/dev/null 2>&1; then
             assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
             for file in "${files[@]}"; do
