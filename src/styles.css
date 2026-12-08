@@ -651,3 +651,42 @@ input.switch { appearance: none; -webkit-appearance: none; flex: none; width: 40
 input.switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: #fff; transition: transform .18s; }
 input.switch:checked { background: var(--accent); }
 input.switch:checked::after { transform: translateX(18px); }
+
+/* Mercado de treinadores */
+.modal.wide { width: min(1120px, 100%); }
+.job-cta { width: 100%; justify-content: center; border-color: var(--accent); color: var(--accent); }
+.job-cta b { margin-left: 4px; }
+.job-board { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.1fr); gap: 14px; align-items: start; min-height: 0; }
+.job-offers { display: grid; gap: 10px; align-content: start; }
+.job-offer { border: 1px solid var(--line); border-radius: 12px; background: var(--panel-2, #ffffff06); overflow: hidden; transition: border-color .15s, background .15s; }
+.job-offer.focus { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 7%, transparent); }
+.job-main { all: unset; box-sizing: border-box; cursor: pointer; display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; width: 100%; }
+.job-main:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.job-text { display: grid; gap: 3px; min-width: 0; }
+.job-text small { color: var(--muted, #9aa); font-size: .76rem; }
+.job-reason { font-style: italic; }
+.job-chips { display: flex; gap: 5px; flex-wrap: wrap; }
+.chip.tier-maior { background: #3fb95033; color: #7ee08d; }
+.chip.tier-parecido { background: #ffffff14; }
+.chip.tier-menor { background: #e8a44a26; color: #f0bf7a; }
+.job-facts { display: grid; gap: 6px; text-align: right; }
+.job-facts span { display: grid; }
+.job-facts small { color: var(--muted, #9aa); font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; }
+.job-facts b { font-size: 1.05rem; }
+.job-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 14px; border-top: 1px solid var(--line); }
+.job-deadline { display: inline-flex; align-items: center; gap: 5px; color: var(--muted, #9aa); }
+.job-foot .actions { display: flex; gap: 6px; margin: 0; }
+.job-squad { display: grid; gap: 10px; align-content: start; }
+.job-squad-head { display: flex; gap: 12px; align-items: center; }
+.job-squad-head h3 { margin: 0; font-size: 1.05rem; text-transform: none; letter-spacing: 0; color: inherit; }
+.job-squad-head small { color: var(--muted, #9aa); display: block; margin-bottom: 3px; }
+.job-money { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 16px; }
+.job-table { max-height: 46vh; overflow: auto; }
+.job-table tr.starter td:nth-child(2) { font-weight: 600; }
+.job-empty { max-width: 560px; }
+.free-panel .crest-free { display: grid; place-items: center; width: 56px; height: 56px; border-radius: 14px; background: #ffffff14; }
+.free-note { font-size: .82rem; line-height: 1.4; opacity: .85; margin: 0; }
+.free-history h3 { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; margin: 4px 0 6px; opacity: .8; }
+.free-history ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.free-history li { display: grid; grid-template-columns: auto 1fr auto; gap: 8px; align-items: center; font-size: .85rem; }
+@media (max-width: 1100px) { .job-board { grid-template-columns: 1fr; } }

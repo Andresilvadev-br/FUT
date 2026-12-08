@@ -7,8 +7,8 @@ require('../src/engine.js');
 const base = V2.defaultCatalog();
 const career = (coaches, seed = 'integra') => V2.createCareer(base, ['BRA', 'ARG'], coaches, seed);
 // Treinador demitido aceita a primeira oferta (como faria a janela obrigatória da interface).
-const rehire = (state) => state.coaches.forEach((coach, i) => { if (coach.fired) V2.acceptJob(state, V2.pendingJob(state, i)[0].id); });
-const round = (state) => { let latest = null; rehire(state); for (let i = 0; i < state.coaches.length; i++) latest = V2.submitTurn(state) || latest; return latest; };
+const rehire = (state) => state.coaches.forEach((coach, i) => { const offer = !coach.clubId && V2.jobsOf(state, i)[0]; if (offer) V2.acceptJob(state, offer.id); });
+const round = (state, hire = true) => { let latest = null; if (hire) rehire(state); for (let i = 0; i < state.coaches.length; i++) latest = V2.submitTurn(state) || latest; return latest; };
 
 test('jogos com treinador humano usam o motor completo; os demais, o modelo rápido do BRASFC', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }]);
@@ -510,19 +510,55 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   const coach = state.coaches[0];
   assert.ok(coach.fired, 'demitido');
   assert.ok(state.alerts.some(a => a.coach === 0 && a.type === 'ultimato'), 'ultimato antes da demissão');
-  const offers = V2.pendingJob(state, 0);
-  assert.equal(offers.length, 3);
-  assert.ok(offers.every(o => !state.coaches.some(c => c.clubId === o.clubId) && state.clubs[o.clubId].strength <= state.clubs[id].strength + 1));
-  assert.throws(() => V2.declineJob(state, offers[0].id), /escolher/);
-  assert.throws(() => V2.submitTurn(state), /demitido/);
-  V2.acceptJob(state, offers[1].id);
-  assert.equal(coach.clubId, offers[1].clubId);
-  assert.ok(!coach.fired && coach.history.length === 2 && coach.history[0].until === state.year);
+  assert.equal(coach.clubId, null, 'sem clube');
   assert.ok(state.clubs[id].tactic.coach, 'o clube antigo volta para a IA');
+  const offers = V2.jobsOf(state, 0);
+  assert.ok(offers.length >= 2 && offers.length <= 3);
+  assert.ok(offers.every(o => o.clubId !== id && !state.coaches.some(c => c.clubId === o.clubId) && state.countries.includes(state.clubs[o.clubId].country)));
+  assert.ok(offers.every(o => V2.jobDaysLeft(state, o) === 3 && o.reason));
+  // Recusar todas e seguir sem clube: a temporada continua e o outro treinador joga.
+  offers.forEach(o => V2.declineJob(state, o.id));
+  const played = state.week;
+  for (let i = 0; i < state.coaches.length; i++) V2.submitTurn(state);
+  assert.equal(state.week, played + 1);
+  assert.ok(state.results.some(r => r.week === played && (r.home === 'arg-1-1' || r.away === 'arg-1-1') && r.engine === 'completo'));
+  // Sem clube, chegam propostas novas de vez em quando, com prazo.
+  let tries = 0;
+  while (!V2.jobsOf(state, 0).length && tries++ < 12 && !state.complete) round(state, false);
+  const fresh = V2.jobsOf(state, 0);
+  assert.ok(fresh.length >= 1, 'proposta nova para quem está sem clube');
+  V2.acceptJob(state, fresh[0].id);
+  assert.equal(coach.clubId, fresh[0].clubId);
+  assert.ok(!coach.fired && coach.history.length === 2 && coach.history[0].until === state.year);
   assert.ok(!state.clubs[coach.clubId].tactic.coach, 'o novo clube fica com o treinador');
   assert.equal(state.peneira[coach.clubId].prospects.length, 5);
-  round(state);
-  assert.ok(state.results.some(r => r.week === state.week - 1 && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'completo'));
+  if (!state.complete) {
+    round(state);
+    assert.ok(state.results.some(r => r.week === state.week - 1 && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'completo'));
+  }
+});
+
+test('mercado de treinadores: propostas no fim da temporada, de várias faixas, e o prazo expira', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }, { name: 'B', clubId: 'bra-2-1' }], 'mercado');
+  while (!state.complete) round(state, false);
+  const all = [0, 1].flatMap(i => state.coaches[i].clubId ? V2.jobsOf(state, i) : V2.jobsOf(state, i));
+  assert.ok(V2.jobsOf(state, 0).length >= 1 && V2.jobsOf(state, 1).length >= 1, 'todos recebem propostas no fim da temporada');
+  assert.ok(all.every(o => o.kind === 'fim' && V2.jobDaysLeft(state, o) === null && !state.coaches.some(c => c.clubId === o.clubId)));
+  // Somando várias carreiras, aparecem clubes maiores, parecidos e menores, e clubes que subiram ou caíram.
+  const tiers = new Set(), moves = new Set();
+  for (let i = 0; i < 3; i++) {
+    const other = career([{ name: 'A', clubId: ['bra-1-4', 'bra-1-8', 'bra-2-5'][i] }], 'mercado' + i);
+    while (!other.complete) round(other, false);
+    for (const o of V2.jobsOf(other, 0)) { tiers.add(o.tier); if (o.move) moves.add(o.move); }
+  }
+  assert.ok(tiers.size >= 2, [...tiers].join());
+  assert.ok(moves.size >= 1, 'proposta de clube que subiu ou caiu');
+  // As propostas do fim valem até a 2ª rodada da temporada seguinte.
+  V2.nextSeason(state);
+  const keep = V2.jobsOf(state, 0)[0];
+  assert.equal(V2.jobDaysLeft(state, keep), 2);
+  round(state, false); round(state, false);
+  assert.ok(!state.jobOffers.some(o => o.id === keep.id), 'proposta expirou');
 });
 
 test('empréstimo de jogadores: interessados, salário dividido, sem venda e volta no fim da temporada', () => {

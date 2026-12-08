@@ -17,7 +17,7 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Escolher clube em qualquer divisão | Tem | |
 | Objetivos da diretoria | Parcial | Os objetivos aparecem e são marcados como cumpridos; a cobrança vem pela confiança da diretoria. |
 | Confiança da diretoria e da torcida | Tem | Reagem a campanha, resultados, ingresso e dívida. Confiança baixa gera ultimato e demissão. |
-| Demissão e propostas de outros clubes | Tem | Ultimato depois de 3 rodadas com confiança abaixo de 30, demissão depois de 6 ou no fim da temporada. Bons trabalhos recebem propostas; o treinador demitido escolhe entre clubes mais fracos. |
+| Demissão e propostas de outros clubes | Tem | Ultimato e demissão pela confiança da diretoria. O demitido pode recusar tudo e ficar sem clube: a temporada segue e as propostas chegam com prazo de 3 rodadas. Propostas raras no meio da temporada e 2 a 4 no fim (clubes maiores, do mesmo nível ou menores, inclusive que subiram ou caíram), só de países ativos, com elenco, força e saldo à vista. |
 | Treinar seleção nacional | Não tem | |
 | Histórico de campeões | Tem | Tela **História**. |
 

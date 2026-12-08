@@ -1056,22 +1056,20 @@ globalThis.V2 = (() => {
   function submitTurn(state, options = {}) {
     if (state.complete) throw Error('A temporada já terminou.');
     const coach = state.coaches[state.activeCoach];
-    if (!coach || state.ready.includes(coach.clubId)) throw Error('Este treinador já apresentou o time.');
-    if (coach.fired) throw Error(coach.name + ' foi demitido e precisa escolher um novo clube antes da rodada.');
+    if (!coach || turnDone(state, state.activeCoach)) throw Error('Este treinador já apresentou o time.');
+    const key = turnKey(state, state.activeCoach);
     if (state.ready.length + 1 === state.coaches.length) {
       if (options.live) return { round: beginRound(state) };
-      state.ready.push(coach.clubId);
+      state.ready.push(key);
       return simulateWeek(state);
     }
-    state.ready.push(coach.clubId);
+    state.ready.push(key);
     state.activeCoach++;
     return null;
   }
   function nextSeason(state) {
     if (!state.complete) throw Error('Conclua a temporada para avançar.');
-    const unemployed = state.coaches.find(coach => coach.fired);
-    if (unemployed) throw Error(unemployed.name + ' foi demitido e precisa escolher um novo clube antes da próxima temporada.');
-    const rankings = Object.values(state.leagues).map(league => ({ league, rows: sortTable(league.table, state.clubs) }));
+    const { rankings, moves } = seasonMoves(state);
     const champions = rankings.map(({ league, rows }) => ({ competition: state.definitions[league.country].name + ' · ' + league.name,
       club: state.clubs[rows[0].id].name }));
     for (const cup of Object.values(state.cups)) {
@@ -1079,20 +1077,10 @@ globalThis.V2 = (() => {
     }
     state.history.unshift({ year: state.year, champions });
     state.qualifiers = rankings.filter(({ league }) => league.division === 1).flatMap(({ rows }) => rows.slice(0, 2).map(row => row.id));
-    const moves = [];
-    for (const { league, rows } of rankings) {
-      const below = rankings.find(entry => entry.league.country === league.country && entry.league.division === league.division + 1);
-      if (!below) continue;
-      const count = Math.min(Math.max(0, league.relegated), Math.floor(rows.length / 2), Math.floor(below.rows.length / 2));
-      if (!count) continue;
-      rows.slice(-count).forEach(row => moves.push([row.id, below.league.division]));
-      below.rows.slice(0, count).forEach(row => moves.push([row.id, league.division]));
-    }
-    moves.forEach(([id, division]) => { state.clubs[id].division = division; });
+    moves.forEach((move, id) => { state.clubs[id].division = move.division; });
     returnLoans(state);
     retirePlayers(state);
     expireContracts(state);
-    state.jobOffers = state.jobOffers.filter(offer => offer.kind === 'demissao');
     for (const club of Object.values(state.clubs)) {
       club.lastTrainingWeek = 0;
       for (const player of club.players) {
@@ -1169,9 +1157,22 @@ globalThis.V2 = (() => {
       club.youth ||= [];
       if (!(club.academy >= 1)) club.academy = club.division === 1 ? 2 : 1;
     }
-    for (const coach of state.coaches) {
-      coach.history ||= [{ clubId: coach.clubId, from: state.year }];
+    state.coaches.forEach((coach, index) => {
+      coach.history ||= coach.clubId ? [{ clubId: coach.clubId, from: state.year }] : [];
       coach.lowStreak ||= 0;
+      // Saves da 0.7: o demitido ainda apontava para o clube antigo.
+      if (coach.fired && coach.clubId) {
+        const ready = state.ready.indexOf(coach.clubId);
+        if (ready >= 0) state.ready[ready] = 'livre:' + index;
+        releaseClub(state, state.clubs[coach.clubId]);
+        coach.clubId = null;
+      }
+    });
+    for (const offer of state.jobOffers) {
+      if (offer.deadline) continue;
+      offer.deadline = stamp(state.year, offer.expires || state.week + JOB_DAYS);
+      offer.kind = offer.kind === 'demissao' ? 'livre' : offer.kind;
+      offer.tier ||= 'parecido';
     }
   }
   function playerName(rng) { return given[Math.floor(rng() * given.length)] + ' ' + family[Math.floor(rng() * family.length)]; }
@@ -1376,51 +1377,141 @@ globalThis.V2 = (() => {
     const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
     return Math.round(clamp(82 + (standing.expected - standing.rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0), 5, 100));
   }
-  // Clubes que podem chamar o treinador: sem treinador humano, nos países ativos. Demitido recebe três clubes do mesmo
-  // nível ou menores; quem vai bem recebe um clube maior.
-  function jobCandidates(state, index, kind) {
-    const humans = new Set(state.coaches.map(coach => coach.clubId));
-    const current = state.clubs[state.coaches[index].clubId];
-    const pool = Object.values(state.clubs).filter(club => !humans.has(club.id) && state.countries.includes(club.country) && state.leagues[club.country + '-' + club.division]);
-    const rng = random(state.seed + '|emprego|' + state.year + '|' + state.week + '|' + index + '|' + kind);
-    const shuffle = list => list.map(club => [rng(), club]).sort((a, b) => a[0] - b[0]).map(([, club]) => club);
-    if (kind === 'demissao') {
-      const lower = shuffle(pool.filter(club => club.strength <= current.strength + 1));
-      return (lower.length >= 3 ? lower : shuffle(pool)).slice(0, 3);
+  // Mercado de treinadores. Toda proposta tem prazo em rodadas; quem está sem clube recebe propostas com mais frequência.
+  // Os clubes vêm só dos países ativos e sem treinador humano. A faixa (maior, parecido, menor) depende da reputação.
+  const stamp = (year, week) => year * 100 + week;
+  const JOB_DAYS = 3;
+  function seasonMoves(state) {
+    const rankings = Object.values(state.leagues).map(league => ({ league, rows: sortTable(league.table, state.clubs) }));
+    const moves = new Map();
+    for (const { league, rows } of rankings) {
+      const below = rankings.find(entry => entry.league.country === league.country && entry.league.division === league.division + 1);
+      if (!below) continue;
+      const count = Math.min(Math.max(0, league.relegated), Math.floor(rows.length / 2), Math.floor(below.rows.length / 2));
+      if (!count) continue;
+      rows.slice(-count).forEach(row => moves.set(row.id, { division: below.league.division, kind: 'cai' }));
+      below.rows.slice(0, count).forEach(row => moves.set(row.id, { division: league.division, kind: 'sobe' }));
     }
-    const better = pool.filter(club => club.strength >= current.strength + 3 || (club.division < current.division && club.strength >= current.strength - 2));
-    return shuffle(better).slice(0, 1);
+    return { rankings, moves };
   }
-  function offerJobs(state, index, kind, reason) {
+  function turnKey(state, index) { return state.coaches[index].clubId || 'livre:' + index; }
+  function turnDone(state, index) { return state.ready.includes(turnKey(state, index)); }
+  // Referência do treinador: o clube atual ou o último, e a reputação (0–100) construída pelas campanhas.
+  function coachStanding(state, index) {
     const coach = state.coaches[index];
-    for (const club of jobCandidates(state, index, kind)) {
-      state.jobOffers.push({ id: state.year + '-' + state.week + '-' + index + '-' + club.id, coach: index, clubId: club.id, kind, year: state.year,
-        week: state.week, expires: kind === 'proposta' ? state.week + 3 : null, reason });
+    const club = state.clubs[coach.clubId || coach.fired?.clubId || coach.history?.[coach.history.length - 1]?.clubId];
+    const reputation = coach.reputation ?? (coach.clubId ? boardConfidence(state, coach.clubId) : 50);
+    // A reputação desloca a faixa: demitido de um clube grande passa a ser procurado por clubes um pouco menores.
+    return { club, reputation, rating: (club ? clubRating(club) : 60) + (reputation - 55) / 8 };
+  }
+  function jobCandidates(state, index, count, kind) {
+    const coach = state.coaches[index];
+    const { club: base, reputation, rating } = coachStanding(state, index);
+    const humans = new Set(state.coaches.map(entry => entry.clubId));
+    const taken = new Set(state.jobOffers.filter(offer => offer.coach === index).map(offer => offer.clubId));
+    const pool = Object.values(state.clubs).filter(club => !humans.has(club.id) && !taken.has(club.id) && club.id !== coach.fired?.clubId &&
+      state.countries.includes(club.country) && state.leagues[club.country + '-' + club.division]);
+    const rng = random(state.seed + '|emprego|' + state.year + '|' + state.week + '|' + index + '|' + kind + '|' + state.jobOffers.length);
+    const pickFrom = list => list.length ? list[Math.floor(rng() * list.length)] : null;
+    const moves = kind === 'fim' ? seasonMoves(state).moves : new Map();
+    const chosen = [];
+    for (let n = 0; n < count; n++) {
+      // Quanto melhor a reputação, mais chance de um clube maior; sempre existe chance para os três lados.
+      const roll = rng(), better = .22 + reputation / 100 * .33, similar = better + .4;
+      const tier = roll < better ? 'maior' : roll < similar ? 'parecido' : 'menor';
+      const abroad = rng() < .25;
+      const local = pool.filter(club => !chosen.some(pick => pick.club === club) && (abroad || !base || club.country === base.country));
+      const options = local.length ? local : pool.filter(club => !chosen.some(pick => pick.club === club));
+      const gap = club => clubRating(club) - rating;
+      let list = options.filter(club => tier === 'maior' ? gap(club) >= 1.5 && gap(club) <= 12 : tier === 'menor' ? gap(club) <= -1.5 && gap(club) >= -12 : Math.abs(gap(club)) < 2.5);
+      // Fim de temporada: metade das vezes vem um clube com história (subiu, caiu ou meio de tabela).
+      if (kind === 'fim' && rng() < .5) {
+        const story = list.filter(club => moves.has(club.id));
+        if (story.length) list = story;
+      }
+      if (!list.length) list = [...options].sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b))).slice(0, 8);
+      const club = pickFrom(list);
+      if (club) chosen.push({ club, tier: gap(club) >= 1.5 ? 'maior' : gap(club) <= -1.5 ? 'menor' : 'parecido', move: moves.get(club.id)?.kind || null });
     }
-    if (kind === 'proposta' && state.jobOffers.some(offer => offer.coach === index && offer.kind === 'proposta' && offer.week === state.week)) {
-      state.news.unshift({ week: state.week, text: 'O treinador ' + coach.name + ' recebeu uma proposta de emprego.' });
+    return chosen;
+  }
+  function jobReason(state, club, tier, move, kind) {
+    const league = state.leagues[club.country + '-' + club.division];
+    const standing = standingOf(state, club);
+    if (move === 'sobe') return 'Acabou de subir e quer um treinador para a nova divisão.';
+    if (move === 'cai') return 'Foi rebaixado e quer voltar logo com você.';
+    if (kind === 'fim' && standing?.games) {
+      if (standing.rank === 1) return 'Campeão da ' + league.name + ', quer seguir vencendo com você.';
+      if (standing.rank <= 3) return 'Terminou em ' + standing.rank + 'º na ' + league.name + ' e quer brigar pelo título.';
+      if (standing.rank > standing.size * .7) return 'Sofreu na ' + league.name + ' e quer uma temporada mais tranquila.';
+      return 'Terminou no meio da tabela e quer subir de patamar.';
     }
+    if (standing && standing.games && standing.rank > standing.size * .7) return 'Está em ' + standing.rank + 'º na ' + league.name + ' e precisa de uma reação.';
+    if (standing && standing.games && standing.rank <= 3) return 'Briga lá em cima na ' + league.name + ' e quer um treinador à altura.';
+    return tier === 'maior' ? 'Gostou do seu trabalho e quer dar um passo maior com você.' : tier === 'menor' ? 'Oferece um projeto para você comandar com tranquilidade.' :
+      'Quer um treinador do seu perfil para a próxima fase.';
+  }
+  function offerJobs(state, index, count, kind) {
+    const deadline = kind === 'fim' ? stamp(state.year + 1, 2) : stamp(state.year, state.week + JOB_DAYS);
+    const made = [];
+    for (const { club, tier, move } of jobCandidates(state, index, count, kind)) {
+      const offer = { id: state.year + '-' + state.week + '-' + index + '-' + club.id, coach: index, clubId: club.id, kind, tier, move, year: state.year,
+        week: state.week, deadline, reason: jobReason(state, club, tier, move, kind), seen: false };
+      state.jobOffers.push(offer);
+      made.push(offer);
+    }
+    if (made.length) state.news.unshift({ week: state.week, text: state.coaches[index].name + ' recebeu ' + (made.length === 1 ? 'uma proposta' : made.length + ' propostas') + ' de emprego.' });
+    return made;
+  }
+  // Rodadas que ainda restam para responder (a proposta vale até a rodada do prazo, inclusive).
+  function jobDaysLeft(state, offer) {
+    const now = stamp(state.year, state.complete ? state.lastWeek + 1 : state.week);
+    if (Math.floor(offer.deadline / 100) > state.year) return null;
+    return Math.max(0, offer.deadline - now + 1);
   }
   function fireCoach(state, index, reason) {
     const coach = state.coaches[index], club = state.clubs[coach.clubId];
+    const board = boardConfidence(state, club.id);
+    coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .6 + board * .4, 10, 95));
     coach.fired = { year: state.year, week: state.week, clubId: club.id, reason };
+    const last = coach.history[coach.history.length - 1];
+    if (last && last.clubId === club.id && !last.until) last.until = state.year;
+    releaseClub(state, club);
+    coach.clubId = null;
+    Object.assign(coach, { warned: null, lowStreak: 0 });
     state.jobOffers = state.jobOffers.filter(offer => offer.coach !== index);
     state.news.unshift({ week: state.week, text: 'A diretoria do ' + club.name + ' demitiu o treinador ' + coach.name + '.' });
     state.alerts.push({ coach: index, type: 'demissao', text: reason });
-    offerJobs(state, index, 'demissao', reason);
+    if (!state.complete && state.week < state.lastWeek) offerJobs(state, index, 2 + (random(state.seed + '|demitido|' + state.year + '|' + index)() < .5 ? 1 : 0), 'livre');
   }
-  // Revisão da diretoria depois de cada rodada: três rodadas seguidas com confiança abaixo de 30 geram um ultimato;
-  // mais três depois dele, a demissão. No fim da temporada, confiança abaixo de 35 demite e acima de 78 atrai propostas.
+  // O clube sem treinador humano volta para a IA.
+  function releaseClub(state, club) {
+    delete club.tactic.coach;
+    club.tactic = normalizeTactic(club.tactic, club, false);
+    club.tactic.starters = [];
+    state.retireTalks = state.retireTalks.filter(talk => talk.clubId !== club.id);
+    delete state.peneira[club.id];
+  }
+  // Revisão depois de cada rodada: prazos das propostas, ultimato e demissão, sondagens de outros clubes e, para quem
+  // está sem clube, propostas novas de vez em quando. No fim da temporada todos recebem propostas.
   function reviewCoaches(state, seasonEnd = false) {
-    state.jobOffers = state.jobOffers.filter(offer => offer.kind !== 'proposta' || offer.year !== state.year || offer.expires === null || offer.expires >= state.week || seasonEnd);
+    const now = stamp(state.year, state.week);
+    state.jobOffers = state.jobOffers.filter(offer => seasonEnd ? false : offer.deadline > now);
     state.coaches.forEach((coach, index) => {
-      if (coach.fired) return;
+      const rng = random(state.seed + '|mercado|' + state.year + '|' + state.week + '|' + index);
+      if (!coach.clubId) {
+        if (seasonEnd) { offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
+        const open = state.jobOffers.filter(offer => offer.coach === index).length;
+        if (open < 4 && rng() < (open ? .22 : .5)) offerJobs(state, index, 1, 'livre');
+        return;
+      }
       const club = state.clubs[coach.clubId];
       const board = boardConfidence(state, club.id);
       const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * .3));
       if (seasonEnd) {
-        if (board < 35) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); return; }
-        if (board >= 78 && random(state.seed + '|fim|' + state.year + '|' + index)() < .7) offerJobs(state, index, 'proposta', 'Grande temporada no ' + club.name + '.');
+        coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .5 + board * .5, 10, 95));
+        if (board < 35) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
+        offerJobs(state, index, 2 + (rng() < .5 ? 1 : 0), 'fim');
         return;
       }
       coach.lowStreak = board < 30 && settled ? coach.lowStreak + 1 : 0;
@@ -1431,9 +1522,11 @@ globalThis.V2 = (() => {
         state.news.unshift({ week: state.week, text: 'Ultimato: a diretoria do ' + club.name + ' cobra resultados de ' + coach.name + '.' });
       } else if (coach.warned && coach.lowStreak >= 6) {
         fireCoach(state, index, 'A campanha ficou abaixo do esperado mesmo depois do ultimato.');
-      } else if (settled && board >= 85 && state.week % 6 === 0 && !state.jobOffers.some(offer => offer.coach === index) &&
-        random(state.seed + '|sondagem|' + state.year + '|' + state.week + '|' + index)() < .35) {
-        offerJobs(state, index, 'proposta', 'Ótima campanha no ' + club.name + '.');
+      } else if (settled && state.week < state.lastWeek - 1 && !state.jobOffers.some(offer => offer.coach === index) &&
+        rng() < .05 + (board >= 80 ? .05 : 0)) {
+        // Sondagem no meio da temporada: rara, de qualquer faixa.
+        coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .7 + board * .3, 10, 95));
+        offerJobs(state, index, 1, 'proposta');
       }
     });
   }
@@ -1443,36 +1536,32 @@ globalThis.V2 = (() => {
     const target = state.clubs[clubId], old = state.clubs[coach.clubId];
     if (!target || humans.has(clubId)) throw Error('Esse clube já tem treinador.');
     const last = coach.history[coach.history.length - 1];
-    if (last && last.clubId === old.id && !last.until) last.until = state.year;
+    if (old && last && last.clubId === old.id && !last.until) last.until = state.year;
     coach.history.push({ clubId, from: state.year });
     coach.clubId = clubId;
     Object.assign(coach, { fired: null, warned: null, lowStreak: 0 });
     delete target.tactic.coach;
     target.tactic.starters = [];
-    delete old.tactic.coach;
-    old.tactic = normalizeTactic(old.tactic, old, false);
-    old.tactic.starters = [];
+    if (old) releaseClub(state, old);
     state.jobOffers = state.jobOffers.filter(offer => offer.coach !== index && offer.clubId !== clubId);
-    state.retireTalks = state.retireTalks.filter(talk => talk.clubId !== old.id);
     if (!state.peneira[clubId]) openPeneira(state, target, true);
-    delete state.peneira[old.id];
   }
   function acceptJob(state, offerId) {
     const offer = state.jobOffers.find(entry => entry.id === offerId);
     if (!offer) throw Error('A proposta não está mais disponível.');
     const coach = state.coaches[offer.coach], from = state.clubs[coach.clubId];
     switchClub(state, offer.coach, offer.clubId);
-    state.news.unshift({ week: state.week, text: coach.name + ' deixou o ' + from.name + ' e assumiu o ' + state.clubs[offer.clubId].name + '.' });
+    state.news.unshift({ week: state.week, text: coach.name + (from ? ' deixou o ' + from.name + ' e' : '') + ' assumiu o ' + state.clubs[offer.clubId].name + '.' });
     return state.clubs[offer.clubId];
   }
   function declineJob(state, offerId) {
     const offer = state.jobOffers.find(entry => entry.id === offerId);
     if (!offer) throw Error('A proposta não está mais disponível.');
-    if (offer.kind === 'demissao') throw Error('Depois da demissão é preciso escolher um dos clubes.');
     state.jobOffers = state.jobOffers.filter(entry => entry !== offer);
   }
-  // Treinador demitido escolhe o novo clube antes da próxima rodada.
-  function pendingJob(state, index) { return state.coaches[index]?.fired ? state.jobOffers.filter(offer => offer.coach === index) : []; }
+  function jobsOf(state, index) { return state.jobOffers.filter(offer => offer.coach === index); }
+  // Compatibilidade: propostas de quem está sem clube.
+  function pendingJob(state, index) { return state.coaches[index]?.clubId ? [] : jobsOf(state, index); }
 
   /* ---------- empréstimo de jogadores ---------- */
   const LOAN_SHARES = [.5, .75, 1];
@@ -1574,7 +1663,7 @@ globalThis.V2 = (() => {
   }
 
   return { ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
