@@ -1474,8 +1474,10 @@ globalThis.V2 = (() => {
     return { grouped: format.includes('groups'), qualify: Math.min(qualify, pow2Floor(n - 1)), finals: def?.finals || [false, false, true] };
   }
   // Estaduais: clubes do estado (todas as divisões); turno único (ou ida e volta com até 6 clubes) e mata-mata.
+  // Estaduais e regionais desligados: o banco traz o estado de poucos clubes e as copas ficavam incompletas.
+  const STATE_CUPS = false;
   function stateCups(state) {
-    if (state.options?.estaduais === false) return [];
+    if (!STATE_CUPS || state.options?.estaduais === false) return [];
     const byState = {};
     for (const club of Object.values(state.clubs)) if (!club.guest && club.state && state.countries.includes(club.country)) (byState[club.state] ||= []).push(club);
     const cups = [];
@@ -1496,7 +1498,7 @@ globalThis.V2 = (() => {
     return cups;
   }
   function regionalCups(state) {
-    const chosen = state.options?.regionais || [];
+    const chosen = STATE_CUPS ? state.options?.regionais || [] : [];
     const cups = [];
     for (const key of chosen) {
       const def = REGIONAIS[key];

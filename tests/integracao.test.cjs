@@ -689,7 +689,7 @@ test('escalação em grade: arrastar muda formação e vagas, o motor joga com a
   assert.ok(Object.keys(mine.players).filter(id => id.startsWith('bra-1-1')).includes(club.tactic.grid.le));
 });
 
-test('competições do patch: estadual, regional, grupos + mata-mata, Copa do Mundo e seleção', () => {
+test('competições do patch: sem estaduais e regionais, grupos + mata-mata, Copa do Mundo e seleção', () => {
   const c = V2.defaultCatalog();
   const ufs = ['SP', 'SP', 'SP', 'RJ', 'RJ', 'RJ', 'PE', 'CE'];
   let k = 0;
@@ -701,8 +701,7 @@ test('competições do patch: estadual, regional, grupos + mata-mata, Copa do Mu
   Object.assign(c.leagues.ARG.divisions[0], { groups: 2, knockout: 4, knockoutLegs: [true, false] });
   const state = V2.createCareer(c, ['BRA', 'ARG'], [{ name: 'A', clubId: 'bra-1-1' }], 'patch', { regionais: ['rio-sao-paulo'] });
   if (state.year % 4 !== 2) return; // Copa do Mundo só em ano par de Copa
-  assert.ok(Object.values(state.cups).some((cup) => cup.kind === 'estadual'), 'há estadual');
-  assert.ok(Object.values(state.cups).some((cup) => cup.kind === 'regional'), 'há regional');
+  assert.ok(!Object.values(state.cups).some((cup) => cup.kind === 'estadual' || cup.kind === 'regional'), 'estaduais e regionais desligados');
   assert.ok(state.cups['ARG-1-PO'], 'liga argentina tem mata-mata');
   assert.ok(state.cups.WC, 'há Copa do Mundo');
   const offer = state.jobOffers.find((o) => o.nation);

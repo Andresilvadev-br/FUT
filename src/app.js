@@ -374,18 +374,13 @@
       '</ul><p class="hint">Banco: ' + esc(catalog.name) + '.</p></section>';
     // Competições: as continentais e o Mundial sempre; estaduais, regionais e seleções só com patch que traga os dados.
     const options = draft.options ||= V2.defaultOptions();
-    const withStates = clubs.some(club => club.state);
     const withNations = Object.values(catalog.clubs).some(club => club.players.some(player => player.nat));
     const check = (input, value, on, label, blocked) => '<label class="check' + (blocked ? ' off' : '') + '"><input type="checkbox" data-input="' + input + '" value="' + esc(value) + '"' +
       (on && !blocked ? ' checked' : '') + (blocked ? ' disabled' : '') + '> ' + esc(label) + '</label>';
     const competitions = '<section class="group"><h2>Competições</h2>' +
       '<p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p>' +
-      '<div class="option-checks">' + check('opt-estaduais', '1', options.estaduais, 'Estaduais na pré-temporada', !withStates) +
-      check('opt-selecoes', '1', options.selecoes, 'Seleções e Copa do Mundo', !withNations) + '</div>' +
-      '<h3 class="option-sub">Regionais</h3><div class="option-checks">' + Object.entries(V2.REGIONAIS).map(([key, def]) =>
-        check('opt-regional', key, options.regionais.includes(key), def.name, !withStates)).join('') + '</div>' +
-      (!withStates || !withNations ? '<p class="hint">' + [!withStates && 'Estaduais e regionais precisam de um patch com o estado dos clubes', !withNations && 'seleções precisam da nacionalidade dos jogadores'].filter(Boolean).join('; ') +
-        ' (o banco oficial do Brasfoot Next traz os dois).</p>' : '') + '</section>';
+      '<div class="option-checks">' + check('opt-selecoes', '1', options.selecoes, 'Seleções e Copa do Mundo', !withNations) + '</div>' +
+      (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : '') + '</section>';
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + '<h1>Configurações iniciais</h1>' + themeToggle() + '</header>' +
       '<div class="setup-grid">' + '<div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div>' +
       '<footer class="dialog-foot">' + btn('« Voltar ao início', 'route', 'home') + btn('Iniciar jogo »', 'start', '', 'primary') + '</footer></section></main>';
