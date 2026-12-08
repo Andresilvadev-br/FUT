@@ -23,7 +23,12 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - Escalação no campo com troca entre titular e reserva, formação, estilo de jogo e marcação.
 - Rodada ao vivo com placares minuto a minuto, propostas de compra recebidas, ofertas e contrapropostas.
 - Telas sem rolagem da página em 1920×960 ou maior: elenco de até 30 jogadores, agenda em duas colunas, classificação de 20 clubes com os rankings da competição (artilharia, assistências e notas, top 15), times, escalação e finanças. Em telas menores, só a lista mais longa de cada tela rola por dentro.
-- Finanças com resumo da temporada por categoria (bilheteria, patrocínio e TV, cotas, prêmios, vendas, folha salarial, compras), público médio, preço do ingresso e extrato com as últimas movimentações.
+- Finanças em cinco abas:
+  - **Resumo:** receitas e despesas da temporada por categoria, gráfico do saldo rodada a rodada e extrato.
+  - **Estádio e ingresso:** preço do ingresso com público e renda estimados por faixa de preço, e ampliação do estádio (+2.000, +5.000 ou +10.000 lugares, paga na hora, pronta em 6 a 16 rodadas). A manutenção cresce com a capacidade.
+  - **Patrocínio e TV:** três propostas de patrocínio por contrato (fixo maior, fixo menor com bônus por vitória, ou equilibrado), cota de TV por rodada e premiação da liga.
+  - **Empréstimos:** até 30% do valor do elenco, em 10, 20 ou 38 rodadas (juros de 5%, 10% ou 18%), com parcelas por rodada e quitação antecipada com desconto.
+  - **Contratos:** fim de contrato de cada jogador, salário pedido e renovação por mais 1 a 3 temporadas.
 - Tema claro e escuro.
 
 ## Carreiras
@@ -31,6 +36,12 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.
 - Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
 - Ligas em turno ou turno e returno, copas nacionais e uma copa entre clubes de vários países. O calendário da liga alterna mando de campo: ninguém joga mais de duas rodadas seguidas em casa ou fora.
+- Economia:
+  - **Receitas:** bilheteria (público × ingresso), cota de TV igual para a divisão (proporcional à folha típica da liga), patrocínio, premiação da liga pela colocação final (paga na última rodada), prêmio por fase de copa e cota de início de temporada.
+  - **Despesas:** folha salarial, manutenção do estádio, obras e parcelas de empréstimo.
+  - **Contratos:** na compra, o treinador oferece salário e duração do contrato; o jogador recusa salário abaixo do que pede. Quem não renova sai do clube de treinador na virada da temporada. Os clubes da IA renovam.
+  - **Confiança:** ingresso acima da referência baixa a confiança da torcida; dívida bancária alta baixa a da diretoria.
+  - **Calibragem:** em três temporadas simuladas, a 1ª divisão fechou com saldo positivo de 6% a 44% da folha (mediana) e a 2ª perto do zero a zero, com alguns clubes no vermelho. Um teste de 30 temporadas confere saldos, elencos e contratos válidos.
 - Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
 - Turnos em ordem, como no Brasfoot. Cada treinador escala, negocia e treina. **Passar a vez** leva ao próximo treinador e, depois do último, a rodada começa. Os saves persistem inclusive entre turnos.
 - Propostas entre treinadores:
@@ -80,9 +91,8 @@ Ainda não ligado ao V2:
 - A troca de formação durante a partida ainda não tem interface. O motor aceita essa decisão.
 - O domínio tático (`tactical.ts`) está incluído no pacote, mas não é usado: todos os times jogam com a execução de referência.
 - A suspensão é contada em todas as competições juntas.
-- Nos jogos do modelo rápido não há cartões nem lesões.
-
-Ainda não implementado nas finanças: preço do ingresso ajustável, ampliação do estádio, empréstimos, contratos com duração e renovação, patrocínio negociado e premiação por colocação. A receita fixa de patrocínio e TV ainda não acompanha a folha dos elencos grandes importados.
+- Nos jogos do modelo rápido não há cartões nem lesões.- Os clubes da IA não mexem no ingresso, não ampliam estádio e não pegam empréstimo.
+- O patrocínio é escolhido entre propostas prontas, sem negociação de valores.
 
 ## Patches e dados
 

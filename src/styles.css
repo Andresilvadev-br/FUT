@@ -519,3 +519,34 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
 .book { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: .88rem; }
 .book .book-total { border-top: 1px solid var(--line); padding-top: 6px; font-weight: 800; }
 .tile small { color: var(--dim); font-size: .74rem; }
+.subtabs { display: flex; gap: 4px; flex-wrap: wrap; }
+.subtab { position: relative; border: 1px solid var(--line); background: var(--panel); color: var(--dim); border-radius: 8px; padding: 6px 12px; font-size: .82rem; font-weight: 650; }
+.subtab:hover { color: var(--ink); border-color: var(--line-2); }
+.subtab.on { background: var(--accent-soft); color: var(--accent); border-color: var(--accent); }
+.alert-dot { position: absolute; top: 3px; right: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--low); }
+.tiles .tile { padding-block: 10px; }
+.inline-form { display: flex; gap: 10px; align-items: end; flex-wrap: wrap; margin: 6px 0 10px; }
+.inline-form .field { min-width: 160px; }
+.finance-grid > .panel, .finance-grid .stack > .panel { display: grid; gap: 8px; align-content: start; }
+.finance-grid h4 { margin: 6px 0 0; font-size: .8rem; color: var(--dim); text-transform: uppercase; letter-spacing: .05em; }
+.works { display: grid; gap: 6px; padding: 10px; border-radius: 10px; background: var(--panel-2); border: 1px solid var(--line); }
+.sponsor-list { display: grid; gap: 8px; }
+.sponsor { display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2); }
+.sponsor small { grid-column: 1; color: var(--dim); }
+.sponsor span { grid-column: 1; font-size: .86rem; font-weight: 650; }
+.sponsor .button { grid-column: 2; grid-row: 1 / span 3; align-self: center; }
+.renew { display: inline-flex; gap: 4px; }
+.renew .button { padding: 2px 8px; min-height: 0; }
+tr.is-warn td:first-child { box-shadow: inset 3px 0 0 var(--low); }
+.cash-chart { width: 100%; height: auto; display: block; }
+.cash-chart polyline { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+.cash-chart .zero { stroke: var(--line-2); stroke-width: 1; stroke-dasharray: 3 3; }
+.cash-chart text { fill: var(--dim); font-size: 11px; }
+.cash-chart .hit rect { fill: transparent; }
+.cash-chart .hit circle { fill: var(--accent); stroke: var(--panel); stroke-width: 2; opacity: 0; }
+.cash-chart .hit:hover circle { opacity: 1; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.grid-table.compact.finance-contracts td { padding: 0 8px; height: 21px; font-size: .78rem; }
+.finance-contracts .pos-tag { height: 17px; }
+.finance-contracts th { padding-block: 4px; }
+.finance-contracts .renew .button { padding: 0 7px; height: 19px; font-size: .72rem; border-radius: 6px; }

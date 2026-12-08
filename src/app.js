@@ -26,7 +26,7 @@
 
   let route = 'home', view = 'squad', draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
-  let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals';
+  let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals', financeTab = 'resumo';
   let theme = localStorage.getItem(key + 'theme') || 'dark';
 
   const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -294,8 +294,10 @@
     const form = clubResults(club).slice(-5).map(result => outcome(result, club.id));
     const formScore = form.reduce((sum, item) => sum + (item === 'V' ? 6 : item === 'E' ? 1 : -6), 0);
     const weight = Math.min(1, games / Math.max(4, size - 1));
-    const board = Math.round(Math.max(5, Math.min(100, 82 + (expected - rank) * 7 * weight + (club.budget < 0 ? -15 : 0))));
-    const fans = Math.round(Math.max(5, Math.min(100, 78 + formScore + (expected - rank) * 4 * weight)));
+    const ticket = Math.max(-15, Math.min(8, (V2.ticketBase(club) / V2.ticketPrice(club) - 1) * 20));
+    const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
+    const board = Math.round(Math.max(5, Math.min(100, 82 + (expected - rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0))));
+    const fans = Math.round(Math.max(5, Math.min(100, 78 + formScore + (expected - rank) * 4 * weight + ticket)));
     return { board, fans };
   }
   function objectives(club) {
@@ -567,34 +569,134 @@
         btn('Treinar ' + focus.toLowerCase(), 'train', focus, 'primary', used || career.complete) + '</section>').join('') + '</div>';
   }
   const bookKinds = {
-    bilheteria: 'Bilheteria', patrocinio: 'Patrocínio e TV', cotas: 'Cotas da temporada', premios: 'Prêmios', vendas: 'Venda de jogadores',
-    salarios: 'Folha salarial', compras: 'Compra de jogadores', outros: 'Outros'
+    bilheteria: 'Bilheteria', tv: 'Cota de TV', patrocinio: 'Patrocínio', cotas: 'Cotas da temporada', premios: 'Prêmios', vendas: 'Venda de jogadores',
+    emprestimos: 'Empréstimos', salarios: 'Folha salarial', estadio: 'Estádio', compras: 'Compra de jogadores', outros: 'Outros'
   };
-  function finances(club) {
-    const wages = club.players.reduce((sum, player) => sum + player.salary, 0);
-    const book = club.book || {};
-    const kindOf = entry => entry.kind || (/^Bilheteria/.test(entry.label) ? 'bilheteria' : /^Venda/.test(entry.label) ? 'vendas' : /^Contrata/.test(entry.label) ? 'compras' :
+  const financeTabs = { resumo: 'Resumo', estadio: 'Estádio e ingresso', patrocinio: 'Patrocínio e TV', emprestimos: 'Empréstimos', contratos: 'Contratos' };
+  function kindOf(entry) {
+    return entry.kind || (/^Bilheteria/.test(entry.label) ? 'bilheteria' : /^Venda/.test(entry.label) ? 'vendas' : /^Contrata/.test(entry.label) ? 'compras' :
       /^Prêmio/.test(entry.label) ? 'premios' : /^Cota/.test(entry.label) ? 'cotas' : 'outros');
+  }
+  // Saldo ao longo da temporada: uma série, linha de 2px, eixo zero discreto, valor ao passar o mouse.
+  function cashChart(club) {
+    const points = (club.cashflow || []).filter(point => point.year === career.year);
+    if (points.length < 2) return '<p class="muted">O gráfico aparece depois de duas rodadas da temporada.</p>';
+    const w = 560, h = 150, pad = { l: 8, r: 8, t: 14, b: 22 };
+    const values = points.map(point => point.budget);
+    const min = Math.min(...values), max = Math.max(...values), margin = Math.max((max - min) * .12, Math.abs(max) * .02, 1000);
+    const lo = min - margin, hi = max + margin, span = hi - lo;
+    const maxWeek = Math.max(...points.map(point => point.week)), minWeek = Math.min(...points.map(point => point.week));
+    const x = week => pad.l + (week - minWeek) / Math.max(1, maxWeek - minWeek) * (w - pad.l - pad.r);
+    const y = value => pad.t + (hi - value) / span * (h - pad.t - pad.b);
+    const line = points.map(point => x(point.week).toFixed(1) + ',' + y(point.budget).toFixed(1)).join(' ');
+    const last = points[points.length - 1];
+    return '<svg class="cash-chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Saldo por rodada">' +
+      (lo < 0 && hi > 0 ? '<line class="zero" x1="' + pad.l + '" x2="' + (w - pad.r) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>' : '') +
+      '<text x="' + pad.l + '" y="' + (pad.t + 2) + '">' + short(max) + '</text><text x="' + pad.l + '" y="' + (h - pad.b - 2) + '">' + short(min) + '</text>' +
+      '<polyline points="' + line + '"/>' +
+      points.map(point => '<g class="hit"><rect x="' + (x(point.week) - 8) + '" y="0" width="16" height="' + h + '"/><circle cx="' + x(point.week) + '" cy="' + y(point.budget) +
+        '" r="4"/><title>Rodada ' + point.week + ' · ' + money(point.budget) + '</title></g>').join('') +
+      '<text x="' + pad.l + '" y="' + (h - 4) + '">R' + minWeek + '</text><text x="' + (w - pad.r) + '" y="' + (h - 4) + '" text-anchor="end">R' + maxWeek + ' · ' + short(last.budget) + '</text></svg>' +
+      '<table class="sr-only"><tr><th>Rodada</th><th>Saldo</th></tr>' + points.map(point => '<tr><td>' + point.week + '</td><td>' + money(point.budget) + '</td></tr>').join('') + '</table>';
+  }
+  function financeSummary(club) {
+    const book = club.book || {};
     const lines = Object.entries(bookKinds).filter(([kind]) => book[kind]).map(([kind, label]) => ({ kind, label, amount: book[kind] }));
-    const income = lines.filter(line => line.amount > 0), costs = lines.filter(line => line.amount < 0);
     const total = list => list.reduce((sum, line) => sum + line.amount, 0);
-    const homeGames = career.results.filter(result => result.home === club.id && result.crowd);
-    const avgCrowd = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
+    const income = lines.filter(line => line.amount > 0), costs = lines.filter(line => line.amount < 0);
     const bookTable = (title, list) => '<section class="panel"><h3>' + title + '</h3>' + (list.length ? '<div class="book">' + list.map(line =>
       '<span>' + esc(line.label) + '</span><b class="' + (line.amount < 0 ? 'negative' : 'positive') + '">' + money(line.amount) + '</b>').join('') +
       '<span class="book-total">Total</span><b class="book-total ' + (total(list) < 0 ? 'negative' : 'positive') + '">' + money(total(list)) + '</b></div>' :
       '<p class="muted">Nada nesta temporada.</p>') + '</section>';
-    const recent = club.finances.slice(0, 14);
-    return '<div class="board-head"><h1>Finanças</h1><p class="muted">Temporada ' + career.year + '</p></div>' +
-      '<div class="tiles"><div class="tile"><span>Saldo</span><b class="' + (club.budget < 0 ? 'negative' : '') + '">' + money(club.budget) + '</b></div>' +
-      '<div class="tile"><span>Resultado da temporada</span><b class="' + (total(lines) < 0 ? 'negative' : 'positive') + '">' + money(total(lines)) + '</b></div>' +
-      '<div class="tile"><span>Folha por rodada</span><b>' + money(wages) + '</b></div>' +
-      '<div class="tile"><span>Público médio em casa</span><b>' + (avgCrowd ? avgCrowd.toLocaleString('pt-BR') : '—') + '</b><small>Ingresso ' + money(V2.ticketPrice(club)) + '</small></div>' +
-      '<div class="tile"><span>Valor do elenco</span><b>' + money(squadValue(club)) + '</b></div></div>' +
-      '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
+    const recent = club.finances.slice(0, 8);
+    return '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
+      '<div class="stack"><section class="panel"><h3>Saldo na temporada</h3>' + cashChart(club) + '</section>' +
       '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Rod.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
         row([entry.week, esc(bookKinds[kindOf(entry)]), esc(entry.label), '<span class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + money(entry.amount) + '</span>'])), 'grid-table compact') :
-        '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section></div>';
+        '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section></div></div>';
+  }
+  function financeStadium(club) {
+    const homeGames = career.results.filter(result => result.home === club.id && result.crowd);
+    const capacity = V2.capacityOf(club);
+    const avg = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
+    const price = V2.ticketPrice(club), base = V2.ticketBase(club);
+    const preview = [...new Set([Math.round(base * .6), Math.round(base * .8), base, Math.round(base * 1.25), Math.round(base * 1.6), price])].sort((a, b) => a - b);
+    const works = club.works;
+    return '<div class="finance-grid fill"><section class="panel"><h3>Ingresso</h3>' +
+      '<ul class="facts"><li><span>Preço atual</span><b>' + money(price) + '</b></li><li><span>Preço de referência da divisão</span><b>' + money(base) + '</b></li>' +
+      '<li><span>Público médio em casa</span><b>' + (avg ? avg.toLocaleString('pt-BR') + ' (' + Math.round(avg / capacity * 100) + '%)' : '—') + '</b></li></ul>' +
+      '<div class="inline-form"><label class="field">Novo preço (R$)<input type="number" min="5" max="300" step="1" data-input="ticket" value="' + price + '"></label>' +
+      btn('Definir preço', 'set-ticket', '', 'primary') + '</div>' +
+      tableMarkup(['Ingresso', 'Público estimado', 'Renda por jogo'], preview.map(value => row([money(value), V2.expectedCrowd(club, value).toLocaleString('pt-BR'),
+        money(V2.expectedCrowd(club, value) * value)], value === price)), 'grid-table compact') +
+      '<p class="hint">Estimativa para um jogo comum. Clássicos e decisões lotam mais. Ingresso caro afasta o público e irrita a torcida; barato enche o estádio e agrada.</p></section>' +
+      '<section class="panel"><h3>Estádio</h3><ul class="facts"><li><span>Nome</span><b>' + esc(club.stadium || 'Estádio') + '</b></li><li><span>Capacidade</span><b>' +
+      capacity.toLocaleString('pt-BR') + ' lugares</b></li><li><span>Manutenção por rodada</span><b class="negative">' + money(-V2.maintenanceOf(club)) + '</b></li></ul>' +
+      (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString('pt-BR') + ' lugares</b>' + bar(works.total - works.left, works.total, 'good') +
+        '<small>Faltam ' + count(works.left, 'rodada', 'rodadas') + '.</small></div>' :
+        '<h4>Ampliação</h4>' + tableMarkup(['Lugares', 'Custo', 'Prazo', ''], V2.worksOptions(club).map(option => row(['+' + option.seats.toLocaleString('pt-BR'), money(option.cost),
+          count(option.rounds, 'rodada', 'rodadas'), btn('Construir', 'expand-stadium', String(option.seats), 'small', club.budget < option.cost || career.complete)])), 'grid-table compact') +
+        '<p class="hint">A obra é paga na hora. A capacidade nova vale quando a obra termina; a manutenção cresce com o estádio.</p>') + '</section></div>';
+  }
+  function financeSponsor(club) {
+    const league = leagueOf(club);
+    const active = club.sponsor && club.sponsor.until >= career.year;
+    const offers = active ? [] : V2.sponsorOffers(career, club);
+    return '<div class="finance-grid fill"><section class="panel"><h3>Patrocínio</h3>' + (active ?
+      '<ul class="facts"><li><span>Patrocinador</span><b>' + esc(club.sponsor.name) + '</b></li><li><span>Valor por rodada</span><b class="positive">' + money(club.sponsor.perRound) + '</b></li>' +
+        '<li><span>Bônus por vitória</span><b>' + (club.sponsor.winBonus ? money(club.sponsor.winBonus) : '—') + '</b></li><li><span>Contrato até</span><b>' + club.sponsor.until + '</b></li></ul>' +
+        '<p class="hint">Novas propostas chegam quando o contrato terminar.</p>' :
+      '<p class="notice">O clube está sem patrocinador. Escolha uma proposta; se a rodada for jogada antes, a proposta equilibrada é assinada automaticamente.</p>' +
+        '<div class="sponsor-list">' + offers.map(offer => '<div class="sponsor"><b>' + esc(offer.name) + '</b><small>' + esc(offer.note) + '</small><span>' + money(offer.perRound) + ' por rodada' +
+          (offer.winBonus ? ' + ' + money(offer.winBonus) + ' por vitória' : '') + ' · ' + count(offer.seasons, 'temporada', 'temporadas') + '</span>' +
+          btn('Assinar', 'choose-sponsor', String(offer.id), 'small primary', career.complete) + '</div>').join('') + '</div>') + '</section>' +
+      '<section class="panel"><h3>Televisão e premiação</h3><ul class="facts"><li><span>Cota de TV por rodada (' + esc(league.name) + ')</span><b class="positive">' + money(league.tv || 0) + '</b></li>' +
+      '<li><span>Premiação do campeão da liga</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .5 / 1000) * 1000) + '</b></li>' +
+      '<li><span>Premiação do último colocado</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .1 / 1000) * 1000) + '</b></li>' +
+      '<li><span>Classificação em copa</span><b>prêmio dobra a cada fase</b></li></ul>' +
+      '<p class="hint">A cota de TV é igual para todos os clubes da divisão. A premiação da liga é paga na última rodada, pela colocação final.</p></section></div>';
+  }
+  function financeLoans(club) {
+    const limit = V2.loanLimit(career, club);
+    const loans = club.loans || [];
+    return '<div class="finance-grid fill"><section class="panel"><h3>Novo empréstimo</h3><ul class="facts"><li><span>Limite do banco</span><b>' + money(limit) + '</b></li></ul>' +
+      '<div class="inline-form"><label class="field">Valor (R$)<input type="number" min="100000" step="50000" data-input="loan-amount" value="' + Math.max(100000, Math.min(limit, 1000000)) + '"></label>' +
+      '<label class="field">Prazo<select data-input="loan-term">' + Object.entries(V2.LOAN_TERMS).map(([rounds, rate]) =>
+        option(rounds, rounds + ' rodadas · juros de ' + Math.round(rate * 100) + '%', '20')).join('') + '</select></label>' +
+      btn('Pegar empréstimo', 'take-loan', '', 'primary', limit < 100000 || loans.length >= 3 || career.complete) + '</div>' +
+      '<p class="hint">O limite é 30% do valor do elenco, menos o que já está devendo. As parcelas são descontadas a cada rodada. Dívida alta derruba a confiança da diretoria.</p></section>' +
+      '<section class="panel"><h3>Empréstimos ativos</h3>' + (loans.length ? tableMarkup(['Parcela', 'Restam', 'Saldo devedor', 'Quitar agora', ''], loans.map(loan =>
+        row([money(loan.installment), count(loan.left, 'rodada', 'rodadas'), money(loan.principal + loan.interest), money(V2.loanPayoff(loan)),
+          btn('Quitar', 'repay-loan', loan.id, 'small', club.budget < V2.loanPayoff(loan))])), 'grid-table compact') :
+        '<p class="muted">Nenhum empréstimo.</p>') + '<p class="hint">Quitar antes do prazo dá desconto de metade dos juros restantes.</p></section></div>';
+  }
+  function financeContracts(club) {
+    const players = [...club.players].sort((a, b) => (a.contract || 1) - (b.contract || 1) || b.skill - a.skill);
+    const expiring = players.filter(player => (player.contract || 1) <= 1).length;
+    return '<p class="muted">' + (expiring ? '<b class="negative">' + count(expiring, 'contrato termina', 'contratos terminam') + ' nesta temporada.</b> Quem não renovar sai do clube na virada da temporada. ' : '') +
+      'Renovação possível com duas temporadas ou menos de contrato; o salário passa a ser o pedido pelo jogador.</p>' +
+      '<div class="table-wrap fill"><table class="grid-table compact finance-contracts"><thead><tr><th>Pos</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Salário</th><th>Pede</th><th>Contrato até</th><th>Renovar</th></tr></thead><tbody>' +
+      players.map(player => {
+        const end = V2.contractEnd(career, player), demand = V2.salaryDemand(player);
+        const can = (player.contract || 1) <= 2 && !career.complete;
+        return '<tr' + (end === career.year ? ' class="is-warn"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) + '</td><td class="num">' + player.age +
+          '</td><td class="num">' + player.skill + '</td><td>' + money(player.salary) + '</td><td class="' + (demand > player.salary ? 'negative' : '') + '">' + money(demand) + '</td><td>' + end + '</td><td>' +
+          (can ? '<span class="renew">' + [1, 2, 3].map(years => btn('+' + years, 'renew', player.id + '|' + years, 'small', false, ' title="Renovar por mais ' + years + ' temporada(s)"')).join('') + '</span>' : '<span class="muted">—</span>') + '</td></tr>';
+      }).join('') + '</tbody></table></div>';
+  }
+  function finances(club) {
+    const book = club.book || {};
+    const result = Object.values(book).reduce((sum, value) => sum + value, 0);
+    const views = { resumo: financeSummary, estadio: financeStadium, patrocinio: financeSponsor, emprestimos: financeLoans, contratos: financeContracts };
+    const tab = views[financeTab] ? financeTab : 'resumo';
+    const alerts = { patrocinio: !(club.sponsor && club.sponsor.until >= career.year), contratos: club.players.some(player => (player.contract || 1) <= 1) };
+    return '<div class="board-head"><h1>Finanças</h1><nav class="subtabs">' + Object.entries(financeTabs).map(([id, label]) =>
+      '<button type="button" class="subtab' + (id === tab ? ' on' : '') + '" data-action="finance-tab" data-value="' + id + '">' + label + (alerts[id] ? '<i class="alert-dot"></i>' : '') + '</button>').join('') + '</nav></div>' +
+      '<div class="tiles"><div class="tile"><span>Saldo</span><b class="' + (club.budget < 0 ? 'negative' : '') + '">' + money(club.budget) + '</b></div>' +
+      '<div class="tile"><span>Resultado da temporada</span><b class="' + (result < 0 ? 'negative' : 'positive') + '">' + money(result) + '</b></div>' +
+      '<div class="tile"><span>Folha por rodada</span><b>' + money(V2.wagesOf(club)) + '</b></div>' +
+      '<div class="tile"><span>Dívida bancária</span><b>' + money((club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0)) + '</b></div>' +
+      '<div class="tile"><span>Valor do elenco</span><b>' + money(squadValue(club)) + '</b></div></div>' + views[tab](club);
   }
   function history(club) {
     const ledger = career.marketLedger.filter(entry => ledgerFilter === 'all' || entry.from === club.id || entry.to === club.id);
@@ -662,7 +764,7 @@
         V2.attributeKeys.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(a[k], 99) + '<b>' + a[k] + '</b></div>').join('') +
         '</div><ul class="facts"><li><span>Força</span><b>' + player.skill + '</b></li><li><span>Potencial</span><b>' + '★'.repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + '</b></li><li><span>Energia</span><b>' + player.fitness +
         '%</b></li><li><span>Jogos · nota média</span><b>' + (player.apps || 0) + ' · ' + avgRating(player) + '</b></li><li><span>Gols · assistências</span><b>' + player.goals + ' · ' + (player.assists || 0) +
-        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (player.yellows ? player.yellows + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '</div>';
+        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (player.yellows ? player.yellows + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '</div>';
     } else if (modal.type === 'buy') {
       const player = findPlayer(modal.from, modal.id);
       if (!player) { modal = null; return ''; }
@@ -670,7 +772,10 @@
       title = 'Fazer oferta';
       body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) +
         ' · Força ' + player.skill + ' · ' + player.age + ' anos</small></div><ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) +
-        '</b></li></ul><label class="field">Sua oferta (R$)<input type="number" min="0" step="10000" data-input="bid" value="' + (modal.bid || V2.playerPrice(player)) + '"></label>' +
+        '</b></li><li><span>Salário atual · pede</span><b>' + money(player.salary) + ' · ' + money(V2.salaryDemand(player)) + '</b></li></ul>' +
+        '<div class="two-col"><label class="field">Sua oferta ao clube (R$)<input type="number" min="0" step="10000" data-input="bid" value="' + (modal.bid || V2.playerPrice(player)) + '"></label>' +
+        '<label class="field">Salário por rodada (R$)<input type="number" min="0" step="500" data-input="bid-salary" value="' + (modal.salary || Math.max(player.salary, V2.salaryDemand(player))) + '"></label></div>' +
+        '<label class="field">Contrato<select data-input="bid-years">' + [1, 2, 3, 4].map(years => option(years, count(years, 'temporada', 'temporadas') + ' além desta', modal.years || 3)).join('') + '</select></label>' +
         (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') + '<div class="actions spaced">' + btn('Enviar oferta', 'bid', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
     } else if (modal.type === 'incoming') {
       const offer = (career.offers || []).find(entry => entry.id === modal.id);
@@ -1156,6 +1261,13 @@
         const amount = Math.round(Number(document.querySelector('[data-input="bid"]')?.value || 0));
         if (!player) throw Error('O jogador já saiu desse clube.');
         modal.bid = amount;
+        modal.salary = Math.round(Number(document.querySelector('[data-input="bid-salary"]')?.value || 0));
+        modal.years = Number(document.querySelector('[data-input="bid-years"]')?.value || 3);
+        const demand = V2.salaryDemand(player) * (modal.years >= 3 ? 1.05 : 1);
+        if (modal.salary < Math.round(demand * .95)) {
+          modal.message = player.name + ' não aceita esse salário. Ele pede pelo menos ' + money(Math.round(demand * .95 / 100) * 100) + ' por rodada' + (modal.years >= 3 ? ' num contrato longo' : '') + '.';
+          render(); break;
+        }
         const asking = V2.playerPrice(player);
         if (!(amount > 0)) throw Error('Informe um valor.');
         if (amount > club.budget) { modal.message = 'Saldo insuficiente para essa oferta.'; render(); break; }
@@ -1173,11 +1285,39 @@
           modal.message = career.clubs[modal.from].name + ' recusou. ' + (amount < asking * .8 ? 'Pedem pelo menos ' + money(Math.round(asking * .9 / 10000) * 10000) + '.' : 'Tente subir um pouco a oferta.');
           render(); break;
         }
-        const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount);
+        const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, { salary: modal.salary, years: modal.years });
         modal = null;
         selected = { club: club.id, id: player.id };
         await remember(); render(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
         break;
+      }
+      case 'finance-tab': financeTab = value; render(); break;
+      case 'set-ticket': {
+        const club = selectedClub();
+        const price = V2.setTicket(career, club.id, document.querySelector('[data-input="ticket"]')?.value);
+        await remember(); render(); announce('Ingresso a ' + money(price) + ' a partir do próximo jogo em casa.'); break;
+      }
+      case 'expand-stadium': {
+        const club = selectedClub();
+        const works = V2.expandStadium(career, club.id, value);
+        await remember(); render(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
+      }
+      case 'choose-sponsor': {
+        const sponsor = V2.chooseSponsor(career, selectedClub().id, value);
+        await remember(); render(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
+      }
+      case 'take-loan': {
+        const loan = V2.takeLoan(career, selectedClub().id, document.querySelector('[data-input="loan-amount"]')?.value, Number(document.querySelector('[data-input="loan-term"]')?.value));
+        await remember(); render(); announce('Empréstimo de ' + money(loan.principal) + ' liberado. Parcela de ' + money(loan.installment) + ' por rodada.'); break;
+      }
+      case 'repay-loan': {
+        const paid = V2.repayLoan(career, selectedClub().id, value);
+        await remember(); render(); announce('Empréstimo quitado por ' + money(paid) + '.'); break;
+      }
+      case 'renew': {
+        const [playerId, years] = value.split('|');
+        const player = V2.renewContract(career, selectedClub().id, playerId, Number(years));
+        await remember(); render(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(player.salary) + ' por rodada.'); break;
       }
       case 'sell': {
         const club = selectedClub(), player = club.players.find(entry => entry.id === value);
@@ -1287,7 +1427,7 @@
       }
     }
   }
-  const instant = ['route', 'view', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'theme', 'live-speed', 'live-skip', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
