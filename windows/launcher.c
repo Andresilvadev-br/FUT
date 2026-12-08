@@ -22,6 +22,7 @@ IMPORT(DWord, GetFileAttributesW, const WChar *);
 IMPORT(Bool, CreateDirectoryW, const WChar *, void *);
 IMPORT(Handle, CreateFileW, const WChar *, DWord, DWord, void *, DWord, DWord, Handle);
 IMPORT(Bool, WriteFile, Handle, const void *, DWord, DWord *, void *);
+IMPORT(Bool, ReadFile, Handle, void *, DWord, DWord *, void *);
 IMPORT(Bool, CloseHandle, Handle);
 IMPORT(Bool, MoveFileExW, const WChar *, const WChar *, DWord);
 IMPORT(Bool, DeleteFileW, const WChar *);
@@ -35,17 +36,40 @@ IMPORT(Handle, ShellExecuteW, Handle, const WChar *, const WChar *, const WChar 
 IMPORT(HResult, CoInitializeEx, void *, DWord);
 IMPORT(HResult, CoCreateInstance, const Guid *, void *, DWord, const Guid *, void **);
 IMPORT(void, CoUninitialize, void);
+IMPORT(HResult, SHGetFolderPathW, Handle, int, Handle, DWord, WChar *);
+IMPORT(Handle, WinHttpOpen, const WChar *, DWord, const WChar *, const WChar *, DWord);
+IMPORT(Bool, WinHttpSetTimeouts, Handle, int, int, int, int);
+IMPORT(Handle, WinHttpConnect, Handle, const WChar *, unsigned short, DWord);
+IMPORT(Handle, WinHttpOpenRequest, Handle, const WChar *, const WChar *, const WChar *, const WChar *, const WChar **, DWord);
+IMPORT(Bool, WinHttpSendRequest, Handle, const WChar *, DWord, void *, DWord, DWord, UIntPtr);
+IMPORT(Bool, WinHttpReceiveResponse, Handle, void *);
+IMPORT(Bool, WinHttpQueryHeaders, Handle, DWord, const WChar *, void *, DWord *, DWord *);
+IMPORT(Bool, WinHttpReadData, Handle, void *, DWord, DWord *);
+IMPORT(Bool, WinHttpCloseHandle, Handle);
 
 #include "payload.h"
+#include "version.h"
+#ifdef UPDATE_TEST
+/* Variante de teste do CI: atualiza a partir de um servidor HTTP local. */
+#define UPDATE_HOST L"127.0.0.1"
+#define UPDATE_PORT 8765
+#define UPDATE_FLAGS 0
+#undef UPDATE_PATH
+#define UPDATE_PATH L"/x/releases/latest/download/"
+#else
+#define UPDATE_HOST L"github.com"
+#define UPDATE_PORT 443
+#define UPDATE_FLAGS 0x00800000 /* WINHTTP_FLAG_SECURE */
+#endif
 
 #define PATH_CAPACITY 1024
-static WChar base[PATH_CAPACITY], page[PATH_CAPACITY], temp[PATH_CAPACITY];
+static WChar base[PATH_CAPACITY], page[PATH_CAPACITY], temp[PATH_CAPACITY], version_file[PATH_CAPACITY];
 static WChar browser[PATH_CAPACITY], profile[PATH_CAPACITY];
 #define ARGS_CAPACITY 8192
 static WChar arguments[ARGS_CAPACITY];
 static unsigned int used;
 #ifdef INSTALLER
-static WChar installed[PATH_CAPACITY], executable[PATH_CAPACITY], shortcut[PATH_CAPACITY];
+static WChar installed[PATH_CAPACITY], executable[PATH_CAPACITY], shortcut[PATH_CAPACITY], desktop[PATH_CAPACITY];
 #endif
 
 static Bool join(WChar *output, const WChar *parent, const WChar *tail)
@@ -73,9 +97,8 @@ static void stop(const WChar *reason, DWord code)
     WIN(ExitProcess)(code);
 }
 
-static Bool save_page(void)
+static Bool temp_name(void)
 {
-    DWord written = 0;
     WChar suffix[] = L"\\BRASFC-V2-00000000.tmp";
     DWord pid = WIN(GetCurrentProcessId)();
     for (int i = 18; i >= 11; --i) {
@@ -83,7 +106,13 @@ static Bool save_page(void)
         suffix[i] = digits[pid & 15];
         pid >>= 4;
     }
-    if (!join(temp, base, suffix)) return 0;
+    return join(temp, base, suffix);
+}
+
+static Bool save_page(void)
+{
+    DWord written = 0;
+    if (!temp_name()) return 0;
     Handle file = WIN(CreateFileW)(temp, 0x40000000, 0, 0, 2, 0x80, 0);
     if (file == (Handle)(UIntPtr)-1) return 0;
     const Bool ok = WIN(WriteFile)(file, payload, sizeof(payload), &written, 0);
@@ -93,8 +122,138 @@ static Bool save_page(void)
     return 0;
 }
 
+/* ---------- versão local e atualização ----------
+ * Pasta do jogo: BRASFC-V2.html (o jogo) e versao.txt (a versão desse arquivo).
+ * Ao abrir, o lançador grava o jogo embutido se ele for igual ou mais novo que o local e depois
+ * confere a última versão publicada: se for mais nova, baixa o BRASFC-V2.html dela. */
+#define VERSION_CAPACITY 24
+static char local_version[VERSION_CAPACITY], latest_version[VERSION_CAPACITY];
+
+static Bool valid_version(const char *text)
+{
+    unsigned int digits = 0, dots = 0, i = 0;
+    for (; text[i]; ++i) {
+        if (text[i] >= '0' && text[i] <= '9') ++digits;
+        else if (text[i] == '.') ++dots;
+        else return 0;
+    }
+    return digits && dots == 2 && i < VERSION_CAPACITY;
+}
+
+/* Compara "a.b.c": >0 se a for mais nova, 0 se igual, <0 se mais velha. */
+static int compare_versions(const char *a, const char *b)
+{
+    for (int part = 0; part < 3; ++part) {
+        unsigned int x = 0, y = 0;
+        while (*a >= '0' && *a <= '9') x = x * 10 + (unsigned int)(*a++ - '0');
+        while (*b >= '0' && *b <= '9') y = y * 10 + (unsigned int)(*b++ - '0');
+        if (x != y) return x > y ? 1 : -1;
+        if (*a == '.') ++a;
+        if (*b == '.') ++b;
+    }
+    return 0;
+}
+
+static void copy_version(char *output, const char *input)
+{
+    unsigned int i = 0;
+    while (input[i] && i < VERSION_CAPACITY - 1) { output[i] = input[i]; ++i; }
+    output[i] = 0;
+}
+
+/* Lê uma versão de um texto curto, ignorando espaços e quebras de linha no fim. */
+static Bool parse_version(char *output, const char *input, DWord length)
+{
+    DWord i = 0;
+    while (i < length && i < VERSION_CAPACITY - 1 && input[i] > ' ') { output[i] = input[i]; ++i; }
+    output[i] = 0;
+    return valid_version(output);
+}
+
+static Bool read_local_version(void)
+{
+    char buffer[VERSION_CAPACITY];
+    DWord read = 0;
+    if (WIN(GetFileAttributesW)(page) == 0xFFFFFFFF) return 0;
+    Handle file = WIN(CreateFileW)(version_file, 0x80000000, 1, 0, 3, 0x80, 0);
+    if (file == (Handle)(UIntPtr)-1) return 0;
+    const Bool ok = WIN(ReadFile)(file, buffer, sizeof(buffer) - 1, &read, 0);
+    WIN(CloseHandle)(file);
+    return ok && parse_version(local_version, buffer, read);
+}
+
+static Bool write_local_version(const char *version)
+{
+    DWord written = 0, length = 0;
+    while (version[length]) ++length;
+    Handle file = WIN(CreateFileW)(version_file, 0x40000000, 0, 0, 2, 0x80, 0);
+    if (file == (Handle)(UIntPtr)-1) return 0;
+    const Bool ok = WIN(WriteFile)(file, version, length, &written, 0) && written == length;
+    WIN(CloseHandle)(file);
+    if (ok) copy_version(local_version, version);
+    return ok;
+}
+
+/* GET https://<UPDATE_HOST><UPDATE_PATH><name>. Com output, guarda até capacity bytes;
+ * com file, grava o corpo no arquivo. Devolve o total de bytes, ou -1 em erro. */
+static long long download(const WChar *name, char *output, DWord capacity, Handle file, int receive_timeout)
+{
+    static WChar object[PATH_CAPACITY];
+    static char chunk[65536];
+    long long total = -1;
+    Handle session = 0, connection = 0, request = 0;
+    if (!join(object, UPDATE_PATH, name)) return -1;
+    session = WIN(WinHttpOpen)(L"BRASFC-V2/" APP_VERSION_WIDE, 4, 0, 0, 0);
+    if (!session) session = WIN(WinHttpOpen)(L"BRASFC-V2/" APP_VERSION_WIDE, 0, 0, 0, 0);
+    if (!session) return -1;
+    WIN(WinHttpSetTimeouts)(session, 4000, 4000, 4000, receive_timeout);
+    connection = WIN(WinHttpConnect)(session, UPDATE_HOST, UPDATE_PORT, 0);
+    if (connection) request = WIN(WinHttpOpenRequest)(connection, L"GET", object, 0, 0, 0, UPDATE_FLAGS);
+    if (request && WIN(WinHttpSendRequest)(request, 0, 0, 0, 0, 0, 0) && WIN(WinHttpReceiveResponse)(request, 0)) {
+        DWord status = 0, size = sizeof(status);
+        if (WIN(WinHttpQueryHeaders)(request, 19 | 0x20000000, 0, &status, &size, 0) && status == 200) {
+            DWord read = 0;
+            Bool ok;
+            total = 0;
+            while ((ok = WIN(WinHttpReadData)(request, chunk, sizeof(chunk), &read)) && read) {
+                if (output) {
+                    for (DWord i = 0; i < read && total < capacity; ++i) output[total++] = chunk[i];
+                } else {
+                    DWord written = 0;
+                    /* O arquivo precisa começar como o jogo publicado. */
+                    if (total == 0 && (read < 15 || chunk[0] != '<' || chunk[1] != '!' || (chunk[2] | 32) != 'd' || (chunk[3] | 32) != 'o')) { total = -1; break; }
+                    if (!WIN(WriteFile)(file, chunk, read, &written, 0) || written != read) { total = -1; break; }
+                    total += read;
+                }
+                read = 0;
+            }
+            if (!ok) total = -1; /* a conexão caiu no meio da leitura */
+        }
+    }
+    if (request) WIN(WinHttpCloseHandle)(request);
+    if (connection) WIN(WinHttpCloseHandle)(connection);
+    WIN(WinHttpCloseHandle)(session);
+    return total;
+}
+
+/* Baixa a última versão publicada, se for mais nova que a local. Sem internet, segue com a local. */
+static Bool update_page(void)
+{
+    char buffer[VERSION_CAPACITY];
+    const long long length = download(L"versao.txt", buffer, sizeof(buffer) - 1, 0, 6000);
+    if (length <= 0 || !parse_version(latest_version, buffer, (DWord)length)) return 0;
+    if (compare_versions(latest_version, local_version) <= 0 || !temp_name()) return 0;
+    Handle file = WIN(CreateFileW)(temp, 0x40000000, 0, 0, 2, 0x80, 0);
+    if (file == (Handle)(UIntPtr)-1) return 0;
+    const long long size = download(L"BRASFC-V2.html", 0, 0, file, 20000);
+    WIN(CloseHandle)(file);
+    if (size > 100000 && WIN(MoveFileExW)(temp, page, 1)) return write_local_version(latest_version);
+    WIN(DeleteFileW)(temp);
+    return 0;
+}
+
 #ifdef INSTALLER
-static Bool create_shortcut(void)
+static Bool create_shortcut(const WChar *path)
 {
     static const Guid clsid = {0x00021401, 0, 0, {0xc0,0,0,0,0,0,0,0x46}};
     static const Guid iid_shell_link = {0x000214f9, 0, 0, {0xc0,0,0,0,0,0,0,0x46}};
@@ -106,13 +265,11 @@ static Bool create_shortcut(void)
     ComObject *link = 0, *persist = 0;
     Bool ok = 0;
 
-    if (!environment(shortcut, L"APPDATA") ||
-        !join(shortcut, shortcut, L"\\Microsoft\\Windows\\Start Menu\\Programs\\BRASFC V2.lnk")) return 0;
     if (WIN(CoInitializeEx)(0, 2) < 0) return 0;
     if (WIN(CoCreateInstance)(&clsid, 0, 1, &iid_shell_link, (void **)&link) >= 0) {
         if (((SetPath)link->methods[20])(link, installed) >= 0 &&
             ((QueryInterface)link->methods[0])(link, &iid_persist_file, (void **)&persist) >= 0) {
-            ok = ((SaveFile)persist->methods[6])(persist, shortcut, 1) >= 0;
+            ok = ((SaveFile)persist->methods[6])(persist, path, 1) >= 0;
             ((Release)persist->methods[2])(persist);
         }
         ((Release)link->methods[2])(link);
@@ -134,7 +291,10 @@ static void install_if_needed(void)
     if (WIN(lstrcmpiW)(executable, installed) == 0) return;
     if (WIN(MessageBoxW)(0, L"Instalar o BRASFC V2 para seu usuário?", L"BRASFC V2", 0x24) != 6) stop(0, 0);
     if (!WIN(CopyFileW)(executable, installed, 0)) stop(L"Não foi possível copiar o jogo para a pasta de programas.", 1);
-    if (!create_shortcut()) {
+    /* Atalho na área de trabalho (CSIDL_DESKTOPDIRECTORY) e no menu Iniciar. */
+    if (WIN(SHGetFolderPathW)(0, 0x10, 0, 0, desktop) >= 0 && join(desktop, desktop, L"\\BRASFC V2.lnk")) create_shortcut(desktop);
+    if (!environment(shortcut, L"APPDATA") ||
+        !join(shortcut, shortcut, L"\\Microsoft\\Windows\\Start Menu\\Programs\\BRASFC V2.lnk") || !create_shortcut(shortcut)) {
         WIN(MessageBoxW)(0, L"Jogo instalado. Abra BRASFC-V2.exe em AppData > Local > Programs > BRASFC V2.", L"BRASFC V2", 0x30);
     }
 }
@@ -202,12 +362,12 @@ static Bool file_url(const WChar *path)
     return 1;
 }
 
-static Bool open_window(void)
+static Bool open_window(const WChar *hash)
 {
     if (!find_browser() || !join(profile, base, L"\\Perfil")) return 0;
     used = 0;
     arguments[0] = 0;
-    if (!text(L"--app=\"") || !file_url(page) || !text(L"\" --user-data-dir=\"") || !text(profile) ||
+    if (!text(L"--app=\"") || !file_url(page) || !text(hash) || !text(L"\" --user-data-dir=\"") || !text(profile) ||
         !text(L"\" --no-first-run --no-default-browser-check --disable-sync --window-size=1440,900")) return 0;
     return (UIntPtr)WIN(ShellExecuteW)(0, L"open", browser, arguments, base, 3) > 32;
 }
@@ -218,10 +378,23 @@ void entry(void)
     install_if_needed();
 #endif
     if (!environment(base, L"LOCALAPPDATA") || !join(base, base, L"\\BRASFC V2") ||
-        !join(page, base, L"\\BRASFC-V2.html")) stop(L"Não foi possível localizar a pasta local do jogo.", 1);
+        !join(page, base, L"\\BRASFC-V2.html") || !join(version_file, base, L"\\versao.txt"))
+        stop(L"Não foi possível localizar a pasta local do jogo.", 1);
     WIN(CreateDirectoryW)(base, 0);
-    if (!save_page()) stop(L"Não foi possível gravar os arquivos locais do jogo.", 1);
-    if (open_window()) stop(0, 0);
+    /* O jogo embutido substitui o local, a menos que o local seja uma versão mais nova já baixada. */
+    if (!read_local_version() || compare_versions(APP_VERSION, local_version) >= 0) {
+        if (!save_page()) stop(L"Não foi possível gravar os arquivos locais do jogo.", 1);
+        write_local_version(APP_VERSION);
+    }
+    static WChar hash[48];
+    if (update_page()) {
+        unsigned int i = 0;
+        join(hash, L"#atualizado=", L"");
+        while (hash[i]) ++i;
+        for (unsigned int j = 0; latest_version[j] && i < 47; ++j) hash[i++] = (WChar)latest_version[j];
+        hash[i] = 0;
+    } else join(hash, L"#app", L"");
+    if (open_window(hash)) stop(0, 0);
     if ((UIntPtr)WIN(ShellExecuteW)(0, L"open", page, 0, base, 1) <= 32) {
         stop(L"Não foi possível abrir o jogo no navegador padrão.", 1);
     }

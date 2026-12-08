@@ -7,13 +7,17 @@ from sys import argv
 
 DLLS = {
     "KERNEL32.dll": (
-        "GetEnvironmentVariableW", "GetFileAttributesW", "CreateDirectoryW", "CreateFileW", "WriteFile",
+        "GetEnvironmentVariableW", "GetFileAttributesW", "CreateDirectoryW", "CreateFileW", "WriteFile", "ReadFile",
         "CloseHandle", "MoveFileExW", "DeleteFileW", "GetCurrentProcessId",
         "GetModuleFileNameW", "CopyFileW", "lstrcmpiW", "ExitProcess",
     ),
     "USER32.dll": ("MessageBoxW",),
-    "SHELL32.dll": ("ShellExecuteW",),
+    "SHELL32.dll": ("ShellExecuteW", "SHGetFolderPathW"),
     "OLE32.dll": ("CoInitializeEx", "CoCreateInstance", "CoUninitialize"),
+    "WINHTTP.dll": (
+        "WinHttpOpen", "WinHttpSetTimeouts", "WinHttpConnect", "WinHttpOpenRequest", "WinHttpSendRequest",
+        "WinHttpReceiveResponse", "WinHttpQueryHeaders", "WinHttpReadData", "WinHttpCloseHandle",
+    ),
 }
 
 sections = OrderedDict((name, (bytearray(), [])) for name in (

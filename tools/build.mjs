@@ -15,6 +15,10 @@ for (const [placeholder, name] of Object.entries({
   const source = await readFile(root + 'src/' + name, 'utf8');
   html = html.replace('/* ' + placeholder + ' */', () => source.replace(/<\/script/gi, '<\\/script'));
 }
+// Versão do jogo e repositório de onde vêm as atualizações (o mesmo usado pelo BRASFC-V2.exe).
+const { version } = JSON.parse(await readFile(root + 'package.json', 'utf8'));
+const repo = process.env.BRASFC_UPDATE_REPO || 'Andresilvadev-br/FUT';
+html = html.replace("'__BRASFC_VERSION__'", JSON.stringify(version)).replace("'__BRASFC_REPO__'", JSON.stringify(repo));
 await mkdir(dirname(output), { recursive: true });
 await writeFile(output, html);
 process.stdout.write(output + '\n');

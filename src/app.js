@@ -176,6 +176,42 @@
       btn('Importar arquivo', 'choose-pack', '', 'small', importing) + '</div>' + busy +
       '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
+  /* ---------- atualização ---------- */
+  // Versão e repositório são gravados pelo tools/build.mjs. O BRASFC-V2.exe baixa a versão nova ao abrir;
+  // aqui o jogo só confere se há uma versão mais nova e avisa.
+  const APP_VERSION = '__BRASFC_VERSION__', UPDATE_REPO = '__BRASFC_REPO__';
+  const releasesPage = 'https://github.com/' + UPDATE_REPO + '/releases/latest';
+  let update = null;
+  const versionParts = text => String(text || '').replace(/^v/, '').split('.').map(part => parseInt(part, 10) || 0);
+  function newerVersion(a, b) {
+    const x = versionParts(a), y = versionParts(b);
+    for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0);
+    return false;
+  }
+  async function checkUpdate(manual = false) {
+    update = { checking: true };
+    if (manual) render();
+    try {
+      const response = await fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      if (!response.ok) throw Error('HTTP ' + response.status);
+      const latest = String((await response.json()).tag_name || '').replace(/^v/, '');
+      update = { latest, newer: newerVersion(latest, APP_VERSION) };
+      if (manual) announce(update.newer ? updateText() : 'Você já está na versão mais recente (' + APP_VERSION + ').');
+    } catch (error) {
+      update = { error: true };
+      if (manual) announce('Não foi possível verificar atualizações. Confira a conexão com a internet.', true);
+    }
+    render();
+  }
+  const fromLauncher = () => sessionStorage.getItem('brasfc-launcher') === '1';
+  function updateText() {
+    return 'Versão ' + update.latest + ' disponível. ' + (fromLauncher() ? 'Feche e abra o jogo para atualizar.' : 'Abra pelo BRASFC-V2.exe para atualizar.');
+  }
+  function updateBox() {
+    const label = update?.checking ? 'Verificando…' : 'Verificar atualização';
+    const notice = update?.newer ? '<p class="update-note">' + esc(updateText()) + (fromLauncher() ? '' : ' <a href="' + releasesPage + '" target="_blank" rel="noopener">Página de downloads</a>') + '</p>' : '';
+    return '<div class="update-box"><span>Versão ' + APP_VERSION + '</span>' + btn(label, 'check-update', '', 'small', update?.checking) + '</div>' + notice;
+  }
   function home() {
     const recent = saves[0];
     const catalog = activeCatalog();
@@ -186,7 +222,7 @@
       (recent ? btn('Continuar <small>' + esc(recent.label) + ' · ' + recent.year + ' · R' + recent.week + '</small>', 'load', recent.id, 'big') : '') +
       btn('Carregar jogo', 'route', 'saves', 'big') + btn('Banco de dados e patches', 'route', 'packs', 'big') +
       '</nav>' + databaseBox() + '<div class="menu-stats">' + stats(catalog).map((n, i) => '<span><b>' + fmt(n) + '</b> ' + labels[i] + '</span>').join('') +
-      '</div><small class="menu-foot">' + esc(catalog.name) + ' · ' + esc(catalog.source) + '</small></section></main>';
+      '</div>' + updateBox() + '<small class="menu-foot">' + esc(catalog.name) + ' · ' + esc(catalog.source) + '</small></section></main>';
   }
   function frame(title, body, back = 'home') {
     return '<main class="menu-screen"><section class="dialog-page"><header class="dialog-head">' + logo() + '<h1>' + esc(title) + '</h1>' + themeToggle() +
@@ -723,7 +759,7 @@
     if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
-        btn('Voltar ao menu principal', 'route', 'home', 'big') + '</div><p class="hint">O jogo salva automaticamente depois de cada ação.</p>';
+        btn('Voltar ao menu principal', 'route', 'home', 'big') + '</div><p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
     } else if (modal.type === 'turn') {
       const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
       title = 'Próximo treinador';
@@ -808,9 +844,11 @@
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
     return r * .299 + g * .587 + b * .114 > 150 ? '#111' : '#fff';
   };
-  function teamBar(club, side, extra = '') {
+  // Com index, o time é de um treinador humano: clicar nele abre a tela de substituições daquele jogo.
+  function teamBar(club, side, extra = '', index = null) {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    return '<span class="bf-team ' + side + extra + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' + crest(club, 'tiny') + '<span>' + esc(club.name) + '</span></span>';
+    const action = index === null ? '' : ' data-action="live-subs" data-value="' + index + '" role="button" tabindex="0" title="Substituições e tática"';
+    return '<span class="bf-team ' + side + extra + (action ? ' mine' : '') + '"' + action + ' style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' + crest(club, 'tiny') + '<span>' + esc(club.name) + '</span></span>';
   }
   function compTitle(fixture) {
     if (fixture.cup) return (career.cups[fixture.comp]?.name || 'Copa') + ' · ' + (fixture.stage || '');
@@ -862,9 +900,10 @@
       const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away], state = entryState(entry, minute);
       const index = live.entries.indexOf(entry);
       const focusable = Boolean(entry.match);
+      const mine = side => entry.match && !entry.match.finished && isHuman(entry.fixture[side]) ? index : null;
       return '<div class="bf-row' + (entry.match ? ' human' : '') + (live.focus === index ? ' focus' : '') + '"' + (focusable ? ' data-action="live-focus" data-value="' + index + '" role="button" tabindex="0"' : '') + '>' +
-        '<span class="bf-venue">' + esc(home.stadium || 'Estádio') + ' | ' + entry.crowd.toLocaleString('pt-BR') + '</span>' + teamBar(home, 'home') +
-        '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away') + lastEvent(state.last) + '</div>';
+        '<span class="bf-venue">' + esc(home.stadium || 'Estádio') + ' | ' + entry.crowd.toLocaleString('pt-BR') + '</span>' + teamBar(home, 'home', '', mine('home')) +
+        '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away', '', mine('away')) + lastEvent(state.last) + '</div>';
     }).join('') + '</div>').join('');
   }
   function statsTable(view) {
@@ -882,6 +921,7 @@
     const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away];
     const view = V2.liveView(entry.match);
     const humanSides = ['home', 'away'].filter(side => isHuman(entry.fixture[side]));
+    const mine = side => humanSides.includes(side) && !entry.match.finished ? live.focus : null;
     // Só o último lance do jogo, no lado do time que o fez: a lista inteira fazia o quadro crescer a cada evento.
     const last = view.highlights.at(-1);
     const list = side => '<ul class="bf-events">' + (last && last.side === side ? highlightLine(last) : '') + '</ul>';
@@ -889,10 +929,10 @@
       btn(esc(career.clubs[item.fixture.home].name) + ' × ' + esc(career.clubs[item.fixture.away].name), 'live-focus', index, live.focus === index ? 'small primary' : 'small') : '').join('') + '</div>' : '';
     return tabs + '<section class="bf-feature"><div class="bf-feature-head"><b>' + esc(compTitle(entry.fixture)) + '</b></div>' +
       '<div class="bf-score-line"><span class="bf-venue big">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></span>' +
-      crest(home, 'large') + teamBar(home, 'home', ' big') + '<b class="bf-score">' + view.home.goals + ' x ' + view.away.goals + '</b>' + teamBar(away, 'away', ' big') + crest(away, 'large') + statsTable(view) + '</div>' +
+      crest(home, 'large') + teamBar(home, 'home', ' big', mine('home')) + '<b class="bf-score">' + view.home.goals + ' x ' + view.away.goals + '</b>' + teamBar(away, 'away', ' big', mine('away')) + crest(away, 'large') + statsTable(view) + '</div>' +
       '<div class="bf-feature-events">' + list('home') + list('away') + '</div>' +
       (humanSides.length && !entry.match.finished ? '<div class="bf-feature-actions">' + btn(icon('swap', 15) + ' Substituições e tática', 'live-subs', live.focus, 'small primary') +
-        '<small class="muted">' + humanSides.map(side => esc(career.clubs[entry.fixture[side]].name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') + '</small></div>' : '') + '</section>';
+        '<small class="muted">Clique no seu time para abrir as substituições · ' + humanSides.map(side => esc(career.clubs[entry.fixture[side]].name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') + '</small></div>' : '') + '</section>';
   }
   function subsSide(entry, side) {
     const clubId = entry.fixture[side], club = career.clubs[clubId], human = isHuman(clubId);
@@ -946,7 +986,7 @@
   function liveMarkup() {
     if (!live) return '';
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
-      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8, 16].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('');
+      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('');
     return '<div class="live-back"><section class="live bf' + (live.subs !== null ? ' subs-mode' : '') + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
   function liveTick() {
@@ -1003,7 +1043,7 @@
     // Em destaque: o jogo do primeiro treinador que joga nesta rodada (os outros ficam nas abas).
     const focus = humanIds.map(id => entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id))).find(index => index >= 0) ?? -1;
     const anyHuman = entries.some(entry => entry.match);
-    live = { round, week: round.week, entries, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 16, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
+    live = { round, week: round.week, entries, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
     if (!anyHuman) {
       // Nenhum treinador humano joga: mostra os jogos mais importantes da semana (copa internacional,
       // copas nacionais, primeira divisão), com seletor de competição e simulação rápida.
@@ -1225,6 +1265,7 @@
       }
       case 'browse': browseClub = value; view = 'teams'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
+      case 'check-update': await checkUpdate(true); break;
       case 'close-modal': if (career?.negotiation) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
@@ -1565,7 +1606,15 @@
       saves = await storage('get', 'saves') || [];
       imported = await storage('get', 'pack') || null;
     } catch (error) { fail(error); }
+    // O BRASFC-V2.exe abre o jogo com #app, ou #atualizado=<versão> quando acabou de baixar uma versão nova.
+    const hash = location.hash.slice(1);
+    if (hash === 'app' || hash.startsWith('atualizado=')) {
+      sessionStorage.setItem('brasfc-launcher', '1');
+      window.history.replaceState(null, '', location.pathname + location.search);
+    }
     render();
+    if (hash.startsWith('atualizado=')) announce('Jogo atualizado para a versão ' + decodeURIComponent(hash.slice(11)) + '.');
+    checkUpdate();
   }
   init();
 })();

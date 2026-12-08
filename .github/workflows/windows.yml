@@ -5,6 +5,11 @@ on:
     branches: [main]
     tags: ['v*']
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar a release depois dos testes
+        type: boolean
+        default: true
 
 permissions:
   contents: write
@@ -34,24 +39,102 @@ jobs:
           npm ci
           npm test
       - name: Compilar e empacotar Windows x64
+        env:
+          BRASFC_UPDATE_TEST: '1'
         run: |
           bash tools/windows-build.sh
           zip -j dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2.exe dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.html README.md
           cd dist
-          sha256sum BRASFC-V2-Windows-x64.zip BRASFC-V2.exe BRASFC-V2-Setup.exe > SHA256SUMS.txt
+          sha256sum BRASFC-V2-Windows-x64.zip BRASFC-V2.exe BRASFC-V2-Setup.exe BRASFC-V2.html > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: BRASFC-V2-Windows-x64
           path: |
             dist/BRASFC-V2-Windows-x64.zip
+            dist/BRASFC-V2.exe
+            dist/BRASFC-V2-Setup.exe
+            dist/BRASFC-V2-teste.exe
+            dist/BRASFC-V2.html
+            dist/versao.txt
             dist/SHA256SUMS.txt
+
+  # Roda o lançador num Windows de verdade: grava o jogo local e baixa uma versão mais nova de um servidor local.
+  teste-windows:
+    needs: windows
+    runs-on: windows-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRASFC-V2-Windows-x64
+          path: dist
+      - name: Testar o lançador e a atualização
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $local = Join-Path $env:LOCALAPPDATA 'BRASFC V2'
+          $version = (Get-Content dist/versao.txt -Raw).Trim()
+          function Run($exe) {
+            $process = Start-Process -FilePath $exe -PassThru
+            if (-not $process.WaitForExit(60000)) { throw "$exe não terminou em 60 s" }
+            Start-Sleep -Seconds 3
+          }
+          function Edge() { (Get-CimInstance Win32_Process -Filter "name='msedge.exe'" | Where-Object CommandLine -like '*--app=*BRASFC-V2.html*' | Select-Object -First 1).CommandLine }
+          function Close() { Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep -Seconds 2 }
+
+          # 1. Sem atualização acessível: grava o jogo embutido e a versão dele, e abre o Edge em modo aplicativo.
+          Run dist/BRASFC-V2.exe
+          if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne $version) { throw 'versao.txt local errado' }
+          if ((Get-FileHash "$local/BRASFC-V2.html").Hash -ne (Get-FileHash dist/BRASFC-V2.html).Hash) { throw 'jogo local diferente do embutido' }
+          $line = Edge; Write-Host "Edge: $line"
+          if ($line -notlike '*BRASFC-V2.html#app*' -or $line -notlike '*--user-data-dir=*Perfil*') { throw 'Edge não abriu o jogo em modo aplicativo' }
+          Close
+
+          # 2. Servidor local com a versão 9.9.9: o lançador de teste baixa e abre a versão nova.
+          $server = 'srv/x/releases/latest/download'
+          New-Item -ItemType Directory -Force $server | Out-Null
+          Set-Content -NoNewline "$server/versao.txt" "9.9.9`n"
+          (Get-Content dist/BRASFC-V2.html -Raw).Replace('<title>', '<title>ATUALIZADO ') | Set-Content -NoNewline "$server/BRASFC-V2.html"
+          $http = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory srv -PassThru
+          Start-Sleep -Seconds 3
+          Run dist/BRASFC-V2-teste.exe
+          if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne '9.9.9') { throw 'a atualização não gravou a versão nova' }
+          if (-not (Select-String -Quiet -SimpleMatch 'ATUALIZADO' "$local/BRASFC-V2.html")) { throw 'a atualização não trocou o jogo' }
+          $line = Edge; Write-Host "Edge: $line"
+          if ($line -notlike '*#atualizado=9.9.9*') { throw 'o jogo não recebeu o aviso de atualização' }
+          Close
+
+          # 3. Abrir de novo o lançador normal (0.x) não volta para a versão embutida, mais velha.
+          Stop-Process $http -Force
+          Run dist/BRASFC-V2.exe
+          if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne '9.9.9') { throw 'o lançador sobrescreveu a versão baixada' }
+          if (-not (Select-String -Quiet -SimpleMatch 'ATUALIZADO' "$local/BRASFC-V2.html")) { throw 'o lançador sobrescreveu o jogo baixado' }
+          Close
+
+          # 4. Servidor fora do ar com versão local mais velha: segue com a embutida.
+          Set-Content -NoNewline "$local/versao.txt" '0.0.1'
+          Run dist/BRASFC-V2-teste.exe
+          if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne $version) { throw 'sem servidor, o lançador não gravou a versão embutida' }
+          Close
+          Write-Host 'Lançador e atualização ok.'
+
+  publicar:
+    needs: [windows, teste-windows]
+    if: github.event_name != 'workflow_dispatch' || inputs.publicar
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRASFC-V2-Windows-x64
+          path: dist
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(node -p "require('./package.json').version")"
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then tag="$GITHUB_REF_NAME"; fi
-          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/SHA256SUMS.txt)
+          # BRASFC-V2.html e versao.txt são os arquivos que o jogo instalado baixa para se atualizar.
+          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.html dist/versao.txt dist/SHA256SUMS.txt)
           if gh release view "$tag" >/dev/null 2>&1; then
             assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
             for file in "${files[@]}"; do
