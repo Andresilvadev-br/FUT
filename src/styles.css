@@ -860,16 +860,16 @@ button.cup-row:hover span { color: var(--accent); }
 .market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .market .board-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .market .board-head h1 { margin: 0; }
-.market-filters { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 10px; align-items: end; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); }
-.market-filters .field { display: flex; flex-direction: column; gap: 4px; margin: 0; font-size: .74rem; }
-.market-filters .field > span { color: var(--dim); font-weight: 600; text-transform: uppercase; letter-spacing: .03em; font-size: .66rem; }
-.market-filters .mk-name { grid-column: span 2; }
-.market-filters input, .market-filters select { width: 100%; min-width: 0; }
-.mk-clear { height: 36px; }
-.market-count { margin: 0; font-size: .78rem; color: var(--dim); }
-.market-wrap { flex: 1; min-height: 0; overflow: auto; }
-.market-table td.club-cell { display: flex; align-items: center; gap: 6px; white-space: nowrap; max-width: 190px; overflow: hidden; text-overflow: ellipsis; }
-.market-table td.club-cell span { overflow: hidden; text-overflow: ellipsis; }
+.market-filters { display: grid; grid-template-columns: 2fr 1fr 1.6fr 1.6fr 1.2fr; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
+.market-filters input, .market-filters select { width: 100%; min-width: 0; min-height: 30px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--bg-2); color: var(--dim); font-size: .82rem; }
+.market-filters select.on, .market-filters input:not(:placeholder-shown) { color: var(--ink); border-color: var(--accent); }
+.mk-clear { min-height: 30px; }
+.market-wrap { flex: none; overflow: hidden; }
+.market-table td { height: 29px; padding-top: 0; padding-bottom: 0; }
+.market-table .button.small { min-height: 22px; padding: 1px 10px; }
+.pager { display: flex; align-items: center; gap: 10px; justify-content: flex-end; font-size: .8rem; color: var(--dim); }
+.pager span { margin-right: auto; }
+.pager b { color: var(--ink); font-variant-numeric: tabular-nums; }
 .market-table tbody tr { cursor: pointer; }
 .market-empty { padding: 24px; text-align: center; }
 @container (max-width: 640px) { .market-table .col-traits { display: none; } }
@@ -996,3 +996,5 @@ button.cup-row:hover span { color: var(--accent); }
 .bf-lineup .opponent { margin-top: 0; padding: 6px 10px; }
 .bf-lineup .opponent > div { flex: 1; }
 
+.squad-wrap { overflow: hidden; align-self: start; }
+.squad-table tbody td { height: clamp(17px, calc((100vh - 200px) / var(--n, 30)), 24px); padding-top: 0; padding-bottom: 0; }

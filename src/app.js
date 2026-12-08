@@ -617,7 +617,8 @@
           (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : '') + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +
           (player.yellows ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + player.yellows + '</span>' : '') + '</td>' : '') + '</tr>';
     }).join('');
-    return '<div class="table-wrap squad-wrap"><table class="squad-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
+    // A altura das linhas se ajusta ao tamanho do elenco para caber na tela sem rolar.
+    return '<div class="table-wrap squad-wrap" style="--n:' + players.length + '"><table class="squad-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
   }
 
 
@@ -656,7 +657,10 @@
     ['VEL', 'Velocidade'], ['RES', 'Resistência'], ['PAS', 'Passe'], ['ARM', 'Armação'], ['DRI', 'Drible'], ['FIN', 'Finalização']];
   const marketPrices = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
-  const MARKET_LIMIT = 60;
+  const MARKET_LIMIT = 600;
+  let marketPage = 0;
+  // Quantas linhas de tabela cabem na área central sem rolar (altura da janela menos cabeçalhos e filtros).
+  const rowsThatFit = (reserved, row = 29) => Math.max(6, Math.floor((window.innerHeight - reserved) / row));
   function marketSearch(club) {
     const q = plain(market.q.trim()), ovr = Number(market.ovr) || 0, age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [];
@@ -682,36 +686,40 @@
   function marketRows(club) {
     const { list, total } = marketSearch(club);
     if (!list.length) return '<p class="muted market-empty">Nenhum jogador com esses filtros. Tente afrouxar a busca.</p>';
-    return '<p class="market-count">' + (total > list.length ? 'Mostrando os ' + list.length + ' melhores de ' + grouped.format(total) + ' jogadores' : grouped.format(total) + (total > 1 ? ' jogadores' : ' jogador')) + '</p>' +
-      '<div class="table-wrap market-wrap"><table class="squad-table market-table"><thead><tr><th class="num">Pos</th><th>Nome</th><th>Clube</th><th class="num">Overall</th><th class="num">Idade</th>' +
-      '<th class="num">Valor</th><th class="col-traits">Caract.</th><th></th></tr></thead><tbody>' + list.map(([player, owner]) => {
+    const per = rowsThatFit(318), pages = Math.ceil(list.length / per);
+    marketPage = Math.min(marketPage, pages - 1);
+    const shown = list.slice(marketPage * per, marketPage * per + per);
+    const pager = '<div class="pager"><span>' + (total > list.length ? 'Os ' + list.length + ' melhores de ' + grouped.format(total) : grouped.format(total) + (total > 1 ? ' jogadores' : ' jogador')) + '</span>' +
+      (pages > 1 ? btn('‹', 'market-page', marketPage - 1, 'small', marketPage === 0) + '<b>' + (marketPage + 1) + ' / ' + pages + '</b>' + btn('›', 'market-page', marketPage + 1, 'small', marketPage >= pages - 1) : '') + '</div>';
+    return '<div class="table-wrap market-wrap"><table class="squad-table market-table"><thead><tr><th class="num">Pos</th><th>Nome</th><th>Clube</th><th class="num">Overall</th><th class="num">Idade</th>' +
+      '<th class="num">Valor</th><th class="col-traits">Caract.</th><th></th></tr></thead><tbody>' + shown.map(([player, owner]) => {
         const a = attrs(player), pick = selected?.club === owner.id && selected?.id === player.id, human = isHuman(owner.id);
         return '<tr class="pos-' + player.position + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(owner.id + '|' + player.id) + '" tabindex="0">' +
           '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + esc(player.name) + '</td>' +
-          '<td class="club-cell">' + crest(owner, 'tiny') + '<span>' + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + player.skill + '</b></td>' +
+          '<td><span class="club-label">' + crest(owner, 'tiny') + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + player.skill + '</b></td>' +
           '<td class="num">' + player.age + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td>' +
           '<td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + t + '</span>').join('') + '</td>' +
           '<td class="num">' + btn(human ? 'Propor' : 'Oferta', 'offer', owner.id + '|' + player.id, 'small primary', career.complete) + '</td></tr>';
-      }).join('') + '</tbody></table></div>';
+      }).join('') + '</tbody></table></div>' + pager;
   }
   function marketView(club) {
     const leagues = Object.entries(career.leagues).filter(([id]) => career.definitions[id.split('-')[0]])
       .sort(([a, x], [b, y]) => career.definitions[a.split('-')[0]].name.localeCompare(career.definitions[b.split('-')[0]].name, 'pt-BR') || x.number - y.number || a.localeCompare(b));
     const clubs = market.league ? Object.values(career.clubs).filter(entry => entry.country + '-' + entry.division === market.league && entry.id !== club.id)
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) : [];
-    const select = (name, label, first, items) => '<label class="field"><span>' + label + '</span><select data-input="mk-' + name + '">' + '<option value="">' + first + '</option>' +
-      items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
+    const select = (name, label, first, items) => '<select data-input="mk-' + name + '" aria-label="' + label + '" class="' + (market[name] ? 'on' : '') + '"><option value="">' + first + '</option>' +
+      items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select>';
     const filters = '<div class="market-filters">' +
-      '<label class="field mk-name"><span>Nome do jogador</span><input type="search" data-input="mk-q" placeholder="Ex.: Pedro, Arrascaeta…" value="' + esc(market.q) + '" autocomplete="off"></label>' +
-      select('pos', 'Posição', 'Todas', marketPositions) +
-      select('league', 'Liga', 'Todas as ligas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
-      select('club', 'Clube', market.league ? 'Todos os clubes' : 'Escolha a liga', clubs.map(entry => [entry.id, entry.name])) +
-      select('trait', 'Característica', 'Qualquer', marketTraits) +
-      select('ovr', 'Overall mínimo', 'Qualquer', [50, 55, 60, 65, 70, 75, 80, 85].map(n => [n, n + ' ou mais'])) +
-      select('age', 'Idade máxima', 'Qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
-      select('price', 'Valor máximo', 'Qualquer', marketPrices.map(n => [n, 'Até ' + words(n)])) +
-      '<button type="button" class="ghost small mk-clear" data-action="market-clear">Limpar filtros</button></div>';
-    return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><small>Seu saldo <b>' + money(club.budget) + '</b> · clique no jogador para ver a ficha ao lado</small></header>' +
+      '<input type="search" class="mk-name" data-input="mk-q" placeholder="Nome do jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off">' +
+      select('pos', 'Posição', 'Posição: todas', marketPositions) +
+      select('league', 'Liga', 'Liga: todas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
+      select('club', 'Clube', market.league ? 'Clube: todos' : 'Clube: escolha a liga', clubs.map(entry => [entry.id, entry.name])) +
+      select('trait', 'Característica', 'Característica', marketTraits) +
+      select('ovr', 'Overall mínimo', 'Overall: qualquer', [50, 55, 60, 65, 70, 75, 80, 85].map(n => [n, 'Overall ' + n + '+'])) +
+      select('age', 'Idade máxima', 'Idade: qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
+      select('price', 'Valor máximo', 'Valor: qualquer', marketPrices.map(n => [n, 'Até ' + words(n)])) +
+      btn('Limpar', 'market-clear', '', 'small mk-clear') + '</div>';
+    return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><small>Seu saldo <b>' + money(club.budget) + '</b> · clique no jogador para ver a ficha</small></header>' +
       filters + '<div id="market-results">' + marketRows(club) + '</div></div>';
   }
 
@@ -1824,11 +1832,9 @@
     const focus = humanIds.map(id => entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id))).find(index => index >= 0) ?? -1;
     const anyHuman = entries.some(entry => entry.match);
     live = { round, week: round.week, entries, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
-    if (!anyHuman) {
-      // Nenhum treinador humano joga: mostra os jogos mais importantes da semana (copa internacional,
-      // copas nacionais, primeira divisão), com seletor de competição e simulação rápida.
-      live.filter = liveGroups()[0]?.comp || 'todos';
-    }
+    // Abre na competição do jogo em destaque (ou na mais importante da semana): a lista cabe na tela,
+    // e o seletor mostra as outras competições.
+    live.filter = liveGroups()[0]?.comp || 'todos';
     if (!entries.length) live.done = true;
     if (resumeAt) {
       live.tick = resumeAt; live.paused = true;
@@ -2119,7 +2125,8 @@
       }
       case 'skip-close': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; render(); break;
       case 'skip-tables': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; view = 'tables'; render(); break;
-      case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' }; render(); break;
+      case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' }; marketPage = 0; render(); break;
+      case 'market-page': marketPage = Math.max(0, Number(value) || 0); { const box = document.getElementById('market-results'); if (box) box.innerHTML = marketRows(selectedClub()); } break;
       case 'bid-quick': {
         const player = modal && findPlayer(modal.from, modal.id);
         const field = document.querySelector('[data-input="bid"]');
@@ -2538,7 +2545,7 @@
     }
   }
   const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
     const action = target.dataset.action;
@@ -2583,7 +2590,7 @@
     const name = event.target.dataset.input;
     if (name === 'coach-name') draft.coaches[Number(event.target.dataset.index)].name = event.target.value;
     else if (name === 'mk-q') {
-      market.q = event.target.value;
+      market.q = event.target.value; marketPage = 0;
       clearTimeout(marketTimer);
       marketTimer = setTimeout(() => { const box = document.getElementById('market-results'); if (box && selectedClub()) box.innerHTML = marketRows(selectedClub()); }, 160);
     } else if (name === 'loan-amount') {
@@ -2607,7 +2614,7 @@
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':
-          market[field.dataset.input.slice(3)] = value;
+          market[field.dataset.input.slice(3)] = value; marketPage = 0;
           if (field.dataset.input === 'mk-league') market.club = '';
           render(); return;
         case 'auto-renew': {
@@ -2864,6 +2871,9 @@
     ldrag = null;
   });
 
+  // As telas calculam quantas linhas cabem na janela: ao redimensionar, desenha de novo.
+  let resizeTimer = 0;
+  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (route === 'career' && !live && !drag) render(); }, 160); });
   async function init() {
     document.documentElement.dataset.theme = theme;
     db = await connectStorage();
