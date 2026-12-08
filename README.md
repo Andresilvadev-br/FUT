@@ -1,6 +1,6 @@
 # BRASFC V2
 
-Manager de futebol offline para Windows, com simulação própria e carreiras locais de um a quatro treinadores. O jogo abre em uma janela própria, sem abas nem barra de endereço, e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
+Manager de futebol offline para Windows, com simulação própria e carreiras locais de um a dez treinadores. O jogo abre em uma janela própria, sem abas nem barra de endereço, e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
 
 ## Jogar no Windows
 

@@ -366,7 +366,7 @@
       draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span>' +
         '<label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' +
         pickChip(coach, i) + (i ? btn(icon('close', 16), 'remove-coach', i, 'icon-only', false, ' aria-label="Remover treinador"') : '<span></span>') + '</div>').join('') +
-      '<p class="hint">Até quatro treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
+      '<p class="hint">Até dez treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
     const summary = '<section class="group"><h2>Resumo</h2><ul class="facts">' +
       [['Países', chosen.length], ['Divisões', chosen.reduce((sum, league) => sum + league.divisions.length, 0)], ['Clubes', clubs.length],
         ['Jogadores', clubs.reduce((sum, club) => sum + club.players.length, 0)]]
@@ -1616,7 +1616,7 @@
       '<label>Concentrar ataques<select data-input="live-tactic" data-name="corridor" data-side="' + side + '">' + [[1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(value, label, squad.instructions.corredor)).join('') + '</select></label>' +
       '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad.ai ? ' checked' : '') + '> Assistente faz as trocas</label></div>' :
       '<div class="bf-controls muted"><small>Treinador da IA · ' + esc(V2.mentalities[squad.mentality] || '') + ' · ' + esc(V2.playStyles[squad.style] || '') + '</small></div>';
-    return '<section class="bf-side ' + side + '"><header>' + '<small>' + squad.formation + '</small>' + teamBar(club, side, ' big') + '<b class="bf-side-score">' + score + '</b></header>' +
+    return '<section class="bf-side ' + side + '"><header>' + '<small>' + esc(String(squad.formation).startsWith('grade:') ? V2.formationName(String(squad.formation).slice(6).split(',')) : squad.formation) + '</small>' + teamBar(club, side, ' big') + '<b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench"><small>Reservas · ' + squad.subsLeft + ' trocas</small>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
       '<div class="bf-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + selects + '</section>';
   }
