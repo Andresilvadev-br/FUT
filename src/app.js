@@ -1209,9 +1209,9 @@
   function financeContracts(club) {
     const players = [...club.players].sort((a, b) => (a.contract || 1) - (b.contract || 1) || b.skill - a.skill);
     const expiring = players.filter(player => (player.contract || 1) <= 1).length;
-    return '<p class="muted">' + (expiring ? '<b class="negative">' + count(expiring, 'contrato termina', 'contratos terminam') + ' nesta temporada.</b> ' + (V2.autoRenewOn(career.coaches[career.activeCoach]) ? 'A renovação automática está ligada: eles renovam sozinhos na virada da temporada (desligue em Opções). ' : 'Quem não renovar sai do clube na virada da temporada. ') : '') +
-      'Renovação possível com duas temporadas ou menos de contrato; o salário passa a ser o pedido pelo jogador.</p>' +
-      '<div class="table-wrap fill"><table class="grid-table compact finance-contracts"><thead><tr><th>Pos</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Salário</th><th>Pede</th><th>Contrato até</th><th>Renovar</th></tr></thead><tbody>' +
+    return '<p class="muted">' + (expiring ? '<b class="negative">' + count(expiring, 'contrato termina', 'contratos terminam') + ' nesta temporada.</b> ' + (V2.autoRenewOn(career.coaches[career.activeCoach]) ? 'Renovação automática ligada (Opções). ' : 'Quem não renovar sai na virada da temporada. ') : '') +
+      'Renova quem tem até duas temporadas de contrato, pelo salário pedido.</p>' +
+      '<div class="table-wrap fill fit-rows" style="--n:' + club.players.length + '"><table class="grid-table compact finance-contracts"><thead><tr><th>Pos</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Salário</th><th>Pede</th><th>Contrato até</th><th>Renovar</th></tr></thead><tbody>' +
       players.map(player => {
         const end = V2.contractEnd(career, player), demand = V2.salaryDemand(player);
         const can = (player.contract || 1) <= 2 && !career.complete;
@@ -1832,9 +1832,10 @@
     const focus = humanIds.map(id => entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id))).find(index => index >= 0) ?? -1;
     const anyHuman = entries.some(entry => entry.match);
     live = { round, week: round.week, entries, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
-    // Abre na competição do jogo em destaque (ou na mais importante da semana): a lista cabe na tela,
-    // e o seletor mostra as outras competições.
-    live.filter = liveGroups()[0]?.comp || 'todos';
+    if (!anyHuman) {
+      // Nenhum treinador humano joga: mostra os jogos mais importantes da semana, com seletor de competição.
+      live.filter = liveGroups()[0]?.comp || 'todos';
+    }
     if (!entries.length) live.done = true;
     if (resumeAt) {
       live.tick = resumeAt; live.paused = true;
@@ -2871,6 +2872,8 @@
     ldrag = null;
   });
 
+  // Jogo, não página: sem o menu do botão direito do navegador (a não ser em campos de texto).
+  document.addEventListener('contextmenu', event => { if (!event.target.closest?.('input, textarea')) event.preventDefault(); });
   // As telas calculam quantas linhas cabem na janela: ao redimensionar, desenha de novo.
   let resizeTimer = 0;
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (route === 'career' && !live && !drag) render(); }, 160); });
