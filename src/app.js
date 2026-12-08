@@ -390,7 +390,7 @@
       btn('Importar backup', 'choose-backup', '', 'small') + btn('Novo jogo', 'new', '', 'small primary') + '</div></div>' +
       '<input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' +
       (saves.length ? '<div class="save-list">' + saves.map(save =>
-        '<div class="save-row"><div><b>' + esc(save.label) + '</b><small>Temporada ' + save.year + ' · Rodada ' + save.week + ' · ' +
+        '<div class="save-row"><div><b>' + esc(save.label) + '</b><small>Temporada ' + save.year + ' · Semana ' + save.week + ' · ' +
         count(save.coaches, 'treinador', 'treinadores') + ' · ' + esc(new Date(save.updated).toLocaleString('pt-BR')) +
         '</small></div><div class="actions">' + btn('Jogar', 'load', save.id, 'primary small') + btn('Exportar', 'backup', save.id, 'small') +
         btn('Excluir', 'delete', save.id, 'small danger') + '</div></div>').join('') + '</div>' :
@@ -431,6 +431,18 @@
     if (career.complete) return [];
     return [...V2.cupFixtures(career), ...career.fixtures].filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))
       .sort((a, b) => a.week - b.week).slice(0, limit);
+  }
+  // Rodada da competição (não a semana do calendário): na liga, conta as datas da liga até o jogo; na copa, a fase.
+  const leagueWeeks = new Map();
+  function fixtureRound(match) {
+    if (match.cup) return match.stage || '';
+    let weeks = leagueWeeks.get(match.comp);
+    if (!weeks || weeks.year !== career.year || weeks.state !== career) {
+      weeks = [...new Set(career.fixtures.filter(entry => entry.comp === match.comp).map(entry => entry.week))].sort((a, b) => a - b);
+      weeks.year = career.year; weeks.state = career; leagueWeeks.set(match.comp, weeks);
+    }
+    const index = weeks.indexOf(match.week);
+    return index >= 0 ? (index + 1) + 'ª rodada' : '';
   }
   function compName(match) {
     return match.cup ? career.cups[match.comp]?.name || 'Copa' : career.leagues[match.comp]?.name || '';
@@ -494,7 +506,7 @@
         '<button type="button" class="tool" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span>' + title + '</span></button>').join('') +
       '<button type="button" class="tool" data-action="options">' + icon('options', 22) + '<span>Opções</span></button></nav>' +
-      '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Rodada ' + career.week + ' de ' + career.lastWeek) + '</span>' +
+      '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Semana ' + career.week + ' de ' + career.lastWeek) + '</span>' +
       '<span class="market-chip' + (career.complete ? ' closed' : '') + '">' + (career.complete ? 'Mercado fechado' : 'Mercado aberto') + '</span></div>' +
       themeToggle() + btn(icon('play', 16) + ' ' + label, career.complete ? 'next-season' : 'advance', '', 'primary play') + '</header>';
   }
@@ -509,7 +521,7 @@
     if (next) {
       const home = next.home === club.id, rival = career.clubs[home ? next.away : next.home];
       nextCard = '<div class="next-match"><div class="next-head">Próximo jogo · ' + (home ? 'Casa' : 'Fora') + '</div><div class="next-body">' + crest(rival, 'large') +
-        '<div><b>' + esc(rival.name) + '</b><small>' + esc(compName(next)) + ' · ' + next.week + 'ª rodada</small></div></div></div>';
+        '<div><b>' + esc(rival.name) + '</b><small>' + esc(compName(next)) + (fixtureRound(next) ? ' · ' + esc(fixtureRound(next)) : '') + '</small></div></div></div>';
     }
     return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
       '<div class="club-id">' + crest(club, 'xl') + '<div><h2>' + esc(club.name) + '</h2><small>' + esc(coach.name) + '</small></div></div>' +
@@ -548,7 +560,7 @@
     const best = [...club.players].sort((a, b) => b.skill - a.skill)[0];
     const fixtureLine = (match, played) => {
       const home = match.home === club.id, rival = career.clubs[home ? match.away : match.home];
-      const score = played ? (home ? match.hg + '–' + match.ag : match.ag + '–' + match.hg) : 'R' + match.week;
+      const score = played ? (home ? match.hg + '–' + match.ag : match.ag + '–' + match.hg) : (match.cup ? 'Copa' : fixtureRound(match).replace(' rodada', '') || 'S' + match.week);
       return '<li>' + (played ? '<span class="res res-' + outcome(match, club.id) + '">' + outcome(match, club.id) + '</span>' : '<span class="venue">' + (home ? 'C' : 'F') + '</span>') +
         crest(rival, 'tiny') + '<span class="rival">' + esc(rival.name) + '</span><b>' + score + '</b></li>';
     };
@@ -715,15 +727,22 @@
   const fitClass = fit => fit >= .92 ? 'fit-ok' : fit >= .6 ? 'fit-mid' : 'fit-bad';
   const fitText = fit => fit >= .92 ? 'Na posição' : fit >= .6 ? 'Adaptado (' + Math.round(fit * 100) + '%)' : 'Improvisado (' + Math.round(fit * 100) + '%)';
   // Camisa com nome e "POS - F:66 E:100", como no Brasfoot. No campo e nos blocos de reservas.
+  // Nome curto para o campo (como no Brasfoot): o último sobrenome, ou os dois últimos nomes quando o último é Júnior, Filho, Neto...
+  function shortName(name) {
+    const parts = String(name).trim().split(/\s+/);
+    if (parts.length < 2) return parts[0] || '';
+    const last = parts.at(-1);
+    return /^(jr\.?|júnior|junior|filho|neto|sobrinho|ii|iii)$/i.test(last) ? parts.slice(-2).join(' ') : last;
+  }
   function playerChip(club, player, coming, where, slot) {
     const status = !V2.available(player, coming) ? (player.injury ? statusOf(player) : { text: coming?.cup ? 'Suspenso na copa' : statusOf(player)?.text || 'Suspenso' }) : null;
     const fit = slot ? V2.slotFit(player, slot.position) : 1;
     const picked = gridPick === player.id ? ' picked' : '';
     const title = player.name + ' · ' + posCode(player) + (slot ? ' jogando de ' + slot.label + ' · ' + fitText(fit) : '') + (status ? ' · ' + status.text : '');
-    return '<div class="gp ' + (slot ? fitClass(fit) : '') + (status ? ' out' : '') + picked + '" data-drag="' + esc(player.id) + '"' + (slot ? '' : ' data-drop="p:' + esc(player.id) + '"') +
+    return '<div class="gp ' + (slot ? fitClass(fit) : '') + (status ? ' out' : '') + (player.fitness < 85 ? ' tired' : '') + picked + '" data-drag="' + esc(player.id) + '"' + (slot ? '' : ' data-drop="p:' + esc(player.id) + '"') +
       (status && player.injury > 0 ? ' data-injured="1"' : '') + ' tabindex="0" role="button" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
-      shirt(player.position === 'GOL' ? { color: '#2e3238' } : club) + (slot ? '' : '<i class="gp-pos">' + posCode(player) + '</i>') + '<span class="gp-name">' + esc(player.name) + '</span>' +
-      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + '<span class="gp-p">' + posCode(player) + ' - </span>F:' + player.skill + '<span class="gp-e"> E:' + player.fitness + '</span></span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
+      shirt(player.position === 'GOL' ? { color: '#2e3238' } : club) + (slot ? '' : '<i class="gp-pos">' + posCode(player) + '</i>') + '<span class="gp-name">' + esc(shortName(player.name)) + '</span>' +
+      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + '<span class="gp-p">' + posCode(player) + ' - </span><span class="gp-f">F:</span>' + player.skill + '<span class="gp-e"> E:' + player.fitness + '</span></span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
   }
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
@@ -748,10 +767,10 @@
     const next = coming, rival = next && teamOf(next.home === club.id ? next.away : next.home);
     const presets = club.tactic.presets || [];
     const pick = gridPick && byId(gridPick);
-    return '<div class="board-head"><h1>Escalação</h1><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
+    return '<div class="board-head"><h1>Escalação</h1><small class="lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b> (vaga, jogador ou banco). Esc cancela.' :
+        'Arraste ou clique no jogador e depois no destino.') + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
       '<span>Força dos titulares <b>' + Math.round(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span></div></div>' +
-      '<p class="muted lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b>: uma posição do campo, outro jogador ou o banco. Esc cancela.' :
-        'Arraste ou clique: jogador e depois o destino. Soltar sobre outro jogador troca os dois.') + '</p>' +
+      
       '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + '"><div class="pitch-wrap"><div class="pitch" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
       '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
       '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' +
@@ -766,10 +785,10 @@
       '<label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, 'Segue o estilo'], [1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join('') + '</select></label>' +
       '<div class="field presets"><span>Escalações salvas</span><div class="preset-row">' +
         (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), 'preset-load', index, 'small') + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon('close', 12) + '</button></span>').join('') : '<small class="muted">Nenhuma ainda.</small>') +
-        '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome (ex.: ' + esc(name) + ' ofensivo)">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
-      '<div class="opponent">' + (rival ? crest(rival, 'large') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + '</small><b>' + esc(rival.name) + '</b><small>' + esc(compName(next)) + '</small></div>' :
-        '<small class="muted">Sem adversário definido.</small>') + '</div>' +
-      '<div class="actions spaced">' + btn('Seleção automática', 'auto-lineup', '', '') + btn(icon('play', 16) + ' Jogar »', career.complete ? 'next-season' : 'advance', '', 'primary') + '</div></section></div></div>';
+        '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
+      '<div class="opponent">' + (rival ? crest(rival, '') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + ' · ' + esc(compName(next)) + '</small><b>' + esc(rival.name) + '</b></div>' :
+        '<small class="muted">Sem adversário definido.</small>') +
+      btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
   }
   // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
   let nationTab = 'callup';
@@ -796,21 +815,36 @@
       '<p class="hint">Marque até ' + V2.CALLUP + ' jogadores com nacionalidade ' + esc(V2.countryName(code)) + '. Eles continuam no clube e voltam a ele depois da Copa (lesões e cansaço também voltam).</p>' +
       tableMarkup(['', 'P', 'Jogador', 'Clube', 'Idade', 'Força', ''], rows, 'grid-table compact') + '</section>';
   }
+  // Agenda: a temporada inteira numa tela só, em duas colunas que se ajustam à altura (sem rolagem e sem nada cortado).
+  function compTag(match) {
+    if (!match.cup) return ['liga', 'Liga'];
+    const kind = career.cups[match.comp]?.kind;
+    return kind === 'nacional' ? ['copa', 'Copa'] : kind === 'estadual' || kind === 'regional' ? ['copa', 'Est.'] : kind === 'selecoes' ? ['intl', 'Sel.'] : ['intl', 'Intl'];
+  }
   function agenda(club) {
+    const cupsNow = V2.cupFixtures(career).filter(match => match.home === club.id || match.away === club.id);
     const played = clubResults(club).map(match => ({ match, played: true }));
-    const future = career.complete ? [] : career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id)).map(match => ({ match, played: false }));
-    const rows = [...played, ...future].map(({ match, played: done }) => {
+    const future = career.complete ? [] : [...cupsNow, ...career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))]
+      .sort((x, y) => x.week - y.week).map(match => ({ match, played: false }));
+    const games = [...played, ...future];
+    if (!games.length) return '<div class="board-head"><h1>Agenda</h1></div><p class="empty">Nenhuma partida.</p>';
+    const comps = [...new Map(games.map(({ match }) => [compTag(match)[1], compName(match)])).entries()];
+    const rows = games.map(({ match, played: done }) => {
       const home = match.home === club.id, rival = career.clubs[home ? match.away : match.home];
+      const [cls, tag] = compTag(match);
       const result = done ? outcome(match, club.id) : '';
-      return row([match.week, esc(compName(match)), home ? 'Casa' : 'Fora', '<span class="club-label">' + crest(rival, 'tiny') + esc(rival.name) + '</span>',
-        done ? '<b>' + match.hg + ' – ' + match.ag + '</b>' + (match.penaltyWinner ? ' <small>(pên.)</small>' : '') : '<span class="muted">a jogar</span>',
-        done ? '<span class="res res-' + result + '">' + result + '</span>' : ''], !done && match.week === career.week);
+      const next = !done && match.week === career.week;
+      return '<div class="ag-row' + (done ? ' done' : '') + (next ? ' next' : '') + '" title="' + esc(compName(match) + (fixtureRound(match) ? ' · ' + fixtureRound(match) : '') + ' · semana ' + match.week) + '">' +
+        '<span class="ag-week">' + match.week + '</span><span class="ag-comp ' + cls + '">' + tag + '</span><span class="ag-where">' + (home ? 'C' : 'F') + '</span>' +
+        '<span class="ag-club">' + crest(rival, 'tiny') + esc(rival.name) + '</span>' +
+        (done ? '<b class="ag-score">' + match.hg + '–' + match.ag + (match.penaltyWinner ? '<small>p</small>' : '') + '</b><span class="res res-' + result + '">' + result + '</span>' :
+          '<span class="ag-score muted">' + (next ? 'próximo' : '–') + '</span><span></span>') + '</div>';
     });
-    const half = Math.ceil(rows.length / 2);
-    const head = ['Rod.', 'Competição', 'Local', 'Adversário', 'Placar', ''];
-    return '<div class="board-head"><h1>Agenda</h1><p class="muted">Temporada ' + career.year + ' · jogos de liga e copa do ' + esc(club.name) + '</p></div>' +
-      (rows.length ? '<div class="agenda-grid fill">' + tableMarkup(head, rows.slice(0, half), 'grid-table compact') +
-        (rows.length > half ? tableMarkup(head, rows.slice(half), 'grid-table compact') : '') + '</div>' : '<p class="empty">Nenhuma partida.</p>');
+    const per = Math.max(10, Math.ceil(rows.length / 2));
+    const wins = played.filter(({ match }) => outcome(match, club.id) === 'V').length, draws = played.filter(({ match }) => outcome(match, club.id) === 'E').length;
+    return '<div class="board-head"><h1>Agenda</h1><div class="head-facts"><span>' + games.length + ' jogos</span><span>Feitos <b>' + played.length + '</b> · ' + wins + 'V ' + draws + 'E ' + (played.length - wins - draws) + 'D</span>' +
+      comps.map(([tag, name]) => '<span><b>' + tag + '</b> ' + esc(name) + '</span>').join('') + '<span><b>C</b> casa · <b>F</b> fora</span></div></div>' +
+      '<div class="agenda-list fill" style="--rows:' + per + '">' + rows.join('') + '</div>';
   }
   // Competições: ligas (com grupos, quando o regulamento pede) e copas (fases de grupos e chaves do mata-mata).
   const CUP_KINDS = [['continental', 'Internacionais'], ['segunda', 'Internacionais'], ['pre', 'Internacionais'], ['mundial', 'Internacionais'], ['selecoes', 'Seleções'],
@@ -878,7 +912,7 @@
       return '<section class="panel"><h3>' + esc(cup.name) + '</h3><p class="muted">' + (cup.champion ? '🏆 ' + esc(teamOf(cup.champion).name) : count(cup.teams.length, 'clube vivo', 'clubes vivos')) + '</p></section>';
     }
     const phases = cup.phases.map((phase, p) => {
-      const range = phase.dates.length ? (phase.dates.length > 1 ? 'Rodadas ' + phase.dates[0] + '–' + phase.dates.at(-1) : 'Rodada ' + phase.dates[0]) : '';
+      const range = phase.dates.length ? (phase.dates.length > 1 ? 'Semanas ' + phase.dates[0] + '–' + phase.dates.at(-1) : 'Semana ' + phase.dates[0]) : '';
       const title = phase.name || (phase.kind === 'groups' ? (phase.G > 1 ? 'Fase de grupos' : 'Fase de classificação') : 'Mata-mata');
       let body;
       if (!phase.started) body = '<p class="muted">' + (p === 0 && cup.entrants?.length ? count(cup.entrants.length, 'participante', 'participantes') + ' · ' : '') + 'Sorteio na rodada ' + (phase.dates[0] || '—') + '.</p>';
@@ -944,28 +978,59 @@
         '<li><button type="button" class="tree-club' + (entry.id === target.id ? ' on' : '') + '" data-action="browse" data-value="' + esc(entry.id) + '">' + crest(entry, 'tiny') + esc(entry.name) + '</button></li>').join('') +
       '</ul></details>').join('') + '</details>';
   }
+  // Times: país e divisão em listas de seleção, os clubes da divisão numa coluna e, à direita, elenco ou escalação do clube escolhido.
+  // Tudo cabe na tela: nada de árvore com rolagem.
+  let teamsTab = 'squad';
+  function teamsLineup(target) {
+    const grid = V2.gridOf(target);
+    const slots = V2.gridSlots(Object.keys(grid));
+    const byId = id => target.players.find(player => player.id === id);
+    const men = slots.map(slot => {
+      const player = byId(grid[slot.key]);
+      if (!player) return '';
+      return '<span class="bf-man" style="left:' + slot.x + '%;top:' + (4 + (slot.y - 10) * 1.0).toFixed(1) + '%">' + shirt(player.position === 'GOL' ? { color: '#2e3238' } : target) +
+        '<b>' + esc(player.shortName || player.name.split(' ').at(-1)) + '</b><small>' + slot.label + ' · F' + player.skill + '</small></span>';
+    }).join('');
+    const bench = V2.benchList(target).map(byId).filter(Boolean);
+    const formation = V2.formationName(Object.keys(grid));
+    const mine = target.id === selectedClub()?.id;
+    return '<div class="tv-lineup"><div class="bf-pitch tv-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + men + '</div>' +
+      '<div class="tv-side"><div class="tv-facts"><span><small>Formação</small>' + esc(formation) + '</span><span><small>Mentalidade</small>' + esc(V2.mentalities[target.tactic.mentality] || '—') + '</span>' +
+      '<span><small>Estilo</small>' + esc(V2.playStyles[target.tactic.style] || '—') + '</span></div><h3>Banco</h3><div class="tv-bench">' +
+      bench.map(player => '<div class="tv-row"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><span>' + esc(player.name) + '</span><b>' + player.skill + '</b></div>').join('') + '</div>' +
+      (mine ? btn(icon('lineup', 15) + ' Editar escalação', 'view', 'lineup', 'primary') : '') + '</div></div>';
+  }
+  function teamsSquad(target) {
+    const top = stars(target);
+    const players = [...target.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
+    const rows = Math.ceil(players.length / 2);
+    return '<div class="tv-squad" style="--rows:' + rows + '">' + players.map(player => {
+      const pick = selected?.club === target.id && selected?.id === player.id;
+      return '<div class="tv-player' + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(target.id + '|' + player.id) + '" tabindex="0" role="button">' +
+        '<span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><span class="tv-name">' + (player.skill >= top ? '<i class="star">★</i>' : '') + esc(player.name) + '</span>' +
+        '<b>' + player.skill + '</b><span class="tv-age">' + player.age + '</span><span class="tv-value">' + short(V2.playerPrice(player)) + '</span></div>';
+    }).join('') + '</div>';
+  }
   function teams(club) {
-    const target = career.clubs[browseClub] || career.clubs[Object.keys(career.clubs).find(id => id !== club.id)] || club;
-    const tree = [...career.countries].sort((a, b) => career.definitions[a].name.localeCompare(career.definitions[b].name, 'pt-BR')).map(code =>
-      '<details' + (target.country === code ? ' open' : '') + '><summary>' + esc(career.definitions[code].name) + '</summary>' +
-      career.definitions[code].divisions.map(division => {
-        const members = Object.values(career.clubs).filter(entry => entry.country === code && entry.division === division.number).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
-        if (!members.length) return '';
-        return '<details' + (target.country === code && target.division === division.number ? ' open' : '') + '><summary>' + esc(division.name) + '</summary><ul>' + members.map(entry =>
-          '<li><button type="button" class="tree-club' + (entry.id === target.id ? ' on' : '') + '" data-action="browse" data-value="' + esc(entry.id) + '">' + crest(entry, 'tiny') + esc(entry.name) + '</button></li>').join('') + '</ul></details>';
-      }).join('') + '</details>').join('') + guestTree(target);
+    const target = career.clubs[browseClub] || club || career.clubs[Object.keys(career.clubs)[0]];
+    const guestCodes = [...new Set(Object.values(career.clubs).filter(entry => entry.guest).map(entry => entry.country))];
+    const countryList = [...career.countries.map(code => [code, career.definitions[code].name]), ...guestCodes.filter(code => !career.countries.includes(code)).map(code => [code, V2.countryName(code) + ' (convidados)'])]
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    const divisions = target.guest ? [] : career.definitions[target.country].divisions.filter(division => Object.values(career.clubs).some(entry => entry.country === target.country && entry.division === division.number && !entry.guest));
+    const members = Object.values(career.clubs).filter(entry => entry.country === target.country && (target.guest ? entry.guest : !entry.guest && entry.division === target.division))
+      .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+    const list = '<nav class="tv-clubs" style="--rows:' + members.length + '" aria-label="Clubes">' + members.map(entry =>
+      '<button type="button" class="tv-club' + (entry.id === target.id ? ' on' : '') + (entry.id === club?.id ? ' mine' : '') + '" data-action="browse" data-value="' + esc(entry.id) + '">' + crest(entry, 'tiny') + '<span>' + esc(entry.name) + '</span></button>').join('') + '</nav>';
     const coach = career.coaches.find(entry => entry.clubId === target.id);
     const rank = target.guest ? 0 : standing(target).rank;
-    const where = target.guest ? 'Convidado · ' + V2.countryName(target.country) + ' · só copas continentais' : career.definitions[target.country].name + ' · ' + leagueOf(target).name + ' · ' + rank + 'º';
-    const recent = career.marketLedger.filter(entry => entry.from === target.id || entry.to === target.id).slice(0, 6);
-    return '<div class="teams-grid fill"><nav class="tree" aria-label="Países e clubes">' + tree + '</nav><div class="team-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'xl') +
-      '<div><h1>' + esc(target.name) + '</h1><small>' + esc(coach ? coach.name : 'Treinador da CPU') + ' · ' + esc(where) + '</small>' +
-      '<small>Valor do elenco <b>' + short(squadValue(target)) + '</b> · Saldo ' + short(target.budget) + (target.stadium ? ' · ' + esc(target.stadium) : '') + '</small></div>' +
-      (target.id === club.id ? '<span class="chip on">Seu clube</span>' : coach ? '<span class="chip">Outro treinador</span>' : '') + '</header>' +
-      playerTable(target, { own: target.id === club.id }) +
-      (recent.length ? '<section class="panel"><h3>Últimas transferências</h3>' + recent.map(entry => '<div class="ledger-line"><span>' + esc(entry.name) + '</span><small>' +
-        esc(career.clubs[entry.from]?.name || '') + ' → ' + esc(career.clubs[entry.to]?.name || '') + '</small><b>' + short(entry.price) + '</b></div>').join('') + '</section>' : '') +
-      '</div></div>';
+    const where = target.guest ? 'Convidado · só copas continentais' : leagueOf(target).name + ' · ' + rank + 'º';
+    const tab = (id, label) => btn(label, 'teams-tab', id, teamsTab === id ? 'small primary' : 'small');
+    return '<div class="tv fill"><aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join('') + '</select></label>' +
+      (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map(division => option(String(division.number), division.name, String(target.division))).join('') + '</select></label>' : '') + list + '</aside>' +
+      '<section class="tv-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'large') +
+      '<div><h1>' + esc(target.name) + (target.id === club?.id ? ' <span class="chip on">Seu clube</span>' : coach ? ' <span class="chip">Outro treinador</span>' : '') + '</h1><small>' + esc(coach ? coach.name : 'Treinador da CPU') + ' · ' + esc(where) +
+      ' · Elenco ' + short(squadValue(target)) + ' · Saldo ' + short(target.budget) + '</small></div><div class="tabs">' + tab('squad', 'Elenco') + tab('lineup', 'Escalação') + '</div></header>' +
+      (teamsTab === 'lineup' ? teamsLineup(target) : teamsSquad(target)) + '</section></div>';
   }
   function training(club) {
     const used = club.lastTrainingWeek === career.week;
@@ -1019,7 +1084,7 @@
     const recent = club.finances.slice(0, 8);
     return '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
       '<div class="stack"><section class="panel"><h3>Saldo na temporada</h3>' + cashChart(club) + '</section>' +
-      '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Rod.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
+      '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Sem.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
         row([entry.week, esc(bookKinds[kindOf(entry)]), esc(entry.label), '<span class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + money(entry.amount) + '</span>'])), 'grid-table compact') :
         '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section></div></div>';
   }
@@ -1170,7 +1235,7 @@
       '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(['Treinador', 'Clube', 'Período'], career.coaches.flatMap(coach => (coach.history || []).map(entry =>
         row([esc(coach.name), crest(career.clubs[entry.clubId], 'tiny') + ' ' + esc(career.clubs[entry.clubId]?.name || ''), entry.from + (entry.until ? '–' + entry.until : '–atual')]))), 'grid-table') + '</section>' +
       '</div><section class="panel"><div class="group-head"><h3>Últimas transferências</h3><select data-input="ledger" aria-label="Filtro">' + option('mine', 'Meu clube', ledgerFilter) + option('all', 'Todas', ledgerFilter) + '</select></div>' +
-      (ledger.length ? tableMarkup(['Rod.', 'Jogador', 'Origem', 'Destino', 'Valor'], ledger.slice(0, 40).map(entry => row([entry.week, esc(entry.name) + (entry.loan ? ' <small>(empréstimo)</small>' : ''),
+      (ledger.length ? tableMarkup(['Sem.', 'Jogador', 'Origem', 'Destino', 'Valor'], ledger.slice(0, 40).map(entry => row([entry.week, esc(entry.name) + (entry.loan ? ' <small>(empréstimo)</small>' : ''),
         esc(career.clubs[entry.from]?.name || ''), esc(career.clubs[entry.to]?.name || ''), short(entry.price)], entry.from === club.id || entry.to === club.id)), 'grid-table') :
         '<p class="muted">Nenhuma transferência registrada.</p>') + '</section></div>';
   }
@@ -1403,7 +1468,7 @@
         const rival = next && career.clubs[next.home === team.id ? next.away : next.home];
         return '<li>' + crest(team, 'tiny') + '<b>' + esc(team.name) + '</b><small>' + rank + 'º na ' + esc(league.name) + (next && rival ? ' · próximo jogo: R' + next.week + ' contra ' + esc(rival.name) : '') + '</small></li>';
       }).join('');
-      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? 'Rodadas ' + weeks[0] + ' a ' + weeks.at(-1) : 'Rodada ' + weeks[0]) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p>' +
+      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? 'Semanas ' + weeks[0] + ' a ' + weeks.at(-1) : 'Semana ' + weeks[0]) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p>' +
         '<ul class="skip-list">' + lines + '</ul><p class="muted">' + (career.complete ? 'A temporada terminou.' : 'Os resultados estão em Competições e na Agenda.') + '</p>' +
         '<div class="actions spaced">' + btn('Ver competições', 'skip-tables', '', '') + btn('Continuar', 'skip-close', '', 'primary') + '</div></div>';
     } else if (modal.type === 'turn') {
@@ -1507,7 +1572,7 @@
   // Com index, o time é de um treinador humano: clicar nele abre a tela de substituições daquele jogo.
   function teamBar(club, side, extra = '', index = null) {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    const action = index === null ? '' : ' data-action="live-subs" data-value="' + index + '" role="button" tabindex="0" title="Substituições e tática"';
+    const action = index === null ? '' : ' data-action="live-subs" data-value="' + index + '" role="button" tabindex="0" title="' + (isHuman(club.id) ? 'Substituições e tática' : 'Ver escalação') + '"';
     return '<span class="bf-team ' + side + extra + (action ? ' mine' : '') + '"' + action + ' style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' + crest(club, 'tiny') + '<span>' + esc(club.name) + '</span></span>';
   }
   function compTitle(fixture) {
@@ -1562,7 +1627,7 @@
       const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), state = entryState(entry, minute);
       const index = live.entries.indexOf(entry);
       const focusable = Boolean(entry.match);
-      const mine = side => entry.match && !entry.match.finished && isHuman(entry.fixture[side]) ? index : null;
+      const mine = () => entry.match ? index : null;
       return '<div class="bf-row' + (entry.match ? ' human' : '') + (live.focus === index ? ' focus' : '') + '"' + (focusable ? ' data-action="live-focus" data-value="' + index + '" role="button" tabindex="0"' : '') + '>' +
         '<span class="bf-venue">' + esc(home.stadium || 'Estádio') + ' | ' + entry.crowd.toLocaleString('pt-BR') + '</span>' + teamBar(home, 'home', '', mine('home')) +
         '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away', '', mine('away')) + lastEvent(state.last) + '</div>';
@@ -1583,7 +1648,7 @@
     const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
     const view = V2.liveView(entry.match);
     const humanSides = ['home', 'away'].filter(side => isHuman(entry.fixture[side]));
-    const mine = side => humanSides.includes(side) && !entry.match.finished ? live.focus : null;
+    const mine = () => live.focus;
     // Só o último lance do jogo, no lado do time que o fez: a lista inteira fazia o quadro crescer a cada evento.
     const last = view.highlights.at(-1);
     const list = side => '<ul class="bf-events">' + (last && last.side === side ? highlightLine(last) : '') + '</ul>';
@@ -1593,41 +1658,94 @@
       '<div class="bf-score-line"><span class="bf-venue big">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></span>' +
       crest(home, 'large') + teamBar(home, 'home', ' big', mine('home')) + '<b class="bf-score">' + view.home.goals + ' x ' + view.away.goals + '</b>' + teamBar(away, 'away', ' big', mine('away')) + crest(away, 'large') + statsTable(view) + '</div>' +
       '<div class="bf-feature-events">' + list('home') + list('away') + '</div>' +
-      (humanSides.length && !entry.match.finished ? '<div class="bf-feature-actions">' + btn(icon('swap', 15) + ' Substituições e tática', 'live-subs', live.focus, 'small primary') +
-        '<small class="muted">Clique no seu time para abrir as substituições · ' + humanSides.map(side => esc(teamOf(entry.fixture[side]).name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') + '</small></div>' : '') + '</section>';
+      '<div class="bf-feature-actions">' + btn(icon('swap', 15) + (humanSides.length && !entry.match.finished ? ' Substituições e tática' : ' Ver escalações'), 'live-subs', live.focus, 'small primary') +
+        '<small class="muted">Clique em qualquer time para ver a escalação' + (humanSides.length && !entry.match.finished ? ' · ' + humanSides.map(side => esc(teamOf(entry.fixture[side]).name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') : '') + '</small></div>' + '</section>';
+  }
+  // Substituições: titulares no campo, reservas em lista ao lado. Arrastar um sobre o outro (ou clicar em um e depois no outro) faz a troca.
+  // Times da CPU aparecem só para consulta (escalação, banco e tática).
+  function liveFormationName(value) {
+    return String(value).startsWith('grade:') ? V2.formationName(String(value).slice(6).split(',')) : String(value);
   }
   function subsSide(entry, side) {
-    const clubId = entry.fixture[side], club = teamOf(clubId), human = isHuman(clubId);
+    const clubId = entry.fixture[side], club = teamOf(clubId), human = isHuman(clubId) && !entry.match.finished;
     const squad = V2.liveSquad(entry.match, side), score = V2.liveView(entry.match)[side].goals;
     const skill = id => club.players.find(player => player.id === id)?.skill ?? '';
-    const pendingIn = new Set(squad.pending.filter(item => item.type === 'sub').map(item => item.inId)), pendingOut = new Set(squad.pending.filter(item => item.type === 'sub').map(item => item.outId));
-    const pitch = squad.onPitch.map(item => '<button type="button" class="bf-man' + (live.pick === item.id ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + '" style="left:' + item.x + '%;top:' + (4 + item.y * .86) + '%"' +
-      (human ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id) + '"' : ' disabled') + '>' + shirt(club) + '<b>' + esc(item.player.shortName || item.player.name) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' ✚' : '') + '</b><small>' +
-      (item.slotPos || '') + ' - F:' + skill(item.id) + ' E:' + item.condition + '</small></button>').join('');
-    const bench = squad.bench.map(item => '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + '"' + (human && live.pick && live.pickSide === side && !pendingIn.has(item.id) ? ' data-action="live-sub" data-value="' + esc(side + '|' + item.id) + '"' : ' disabled') + '>' +
-      shirt(club) + '<b>' + esc(item.player.shortName || item.player.name) + '</b><small>' + item.player.position + ' - F:' + skill(item.id) + ' E:' + item.condition + '</small></button>').join('');
-    const selects = human ? '<div class="bf-controls">' +
-      '<label>Formação<select data-input="live-tactic" data-name="formation" data-side="' + side + '">' + Object.keys(V2.formations).map(value =>
-        option(value, value, (squad.pending.find(d => d.type === 'formation') || {}).value || squad.formation)).join('') + '</select></label>' +
-      '<label>Mentalidade<select data-input="live-tactic" data-name="mentality" data-side="' + side + '">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, squad.mentality)).join('') + '</select></label>' +
-      '<label>Estilo de jogo<select data-input="live-tactic" data-name="style" data-side="' + side + '">' + Object.entries(V2.playStyles).map(([value, label]) => option(value, label, squad.style)).join('') + '</select></label>' +
-      '<label>Marcação<select data-input="live-tactic" data-name="intensity" data-side="' + side + '">' + [['Baixa', 'Leve'], ['Normal', 'Normal'], ['Alta', 'Forte']].map(([value, label]) =>
-        option(value, label, squad.instructions.agressividade >= 4 ? 'Alta' : squad.instructions.agressividade <= 2 ? 'Baixa' : 'Normal')).join('') + '</select></label>' +
-      '<label>Concentrar ataques<select data-input="live-tactic" data-name="corridor" data-side="' + side + '">' + [[1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(value, label, squad.instructions.corredor)).join('') + '</select></label>' +
+    const subs = squad.pending.filter(item => item.type === 'sub');
+    const pendingIn = new Set(subs.map(item => item.inId)), pendingOut = new Set(subs.map(item => item.outId));
+    const left = squad.subsLeft - subs.length;
+    const picked = id => live.pick === id && live.pickSide === side;
+    const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    const pitch = squad.onPitch.map(item => {
+      const open = human && !pendingOut.has(item.id);
+      return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="left:' + item.x + '%;top:' + (6 + item.y * .86) + '%"' +
+        (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
+        '<b>' + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' <i class="hurt-x">✚</i>' : '') + '</b><small>' +
+        'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
+    }).join('');
+    const bench = squad.bench.map(item => {
+      const open = human && !pendingIn.has(item.id) && left > 0;
+      return '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + (picked(item.id) ? ' active' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' && open ? ' can' : '') + '"' +
+        (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|bench') + '" data-ldrag="' + esc(side + '|' + item.id + '|bench') + '"' : ' tabindex="-1"') + '>' +
+        shirt(item.player.position === 'GOL' ? { color: '#2e3238' } : club) + '<b>' + esc(shortName(item.player.name)) + '</b><small>' + esc(item.player.position) + ' · F' + skill(item.id) +
+        ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
+    }).join('');
+    const current = (squad.pending.find(d => d.type === 'formation') || {}).value || squad.formation;
+    const shapes = Object.keys(V2.formations);
+    const select = (label, name, options, value) => '<label>' + label + '<select data-input="live-tactic" data-name="' + name + '" data-side="' + side + '">' + options.map(([key, text]) => option(String(key), text, String(value))).join('') + '</select></label>';
+    const controls = human ? '<div class="bf-controls">' +
+      select('Formação', 'formation', [...(shapes.includes(current) ? [] : [[current, liveFormationName(current) + ' (atual)']]), ...shapes.map(value => [value, value])], current) +
+      select('Mentalidade', 'mentality', Object.entries(V2.mentalities), squad.mentality) +
+      select('Estilo', 'style', Object.entries(V2.playStyles), squad.style) +
+      select('Marcação', 'intensity', [['Baixa', 'Leve'], ['Normal', 'Normal'], ['Alta', 'Forte']], squad.instructions.agressividade >= 4 ? 'Alta' : squad.instructions.agressividade <= 2 ? 'Baixa' : 'Normal') +
+      select('Ataques', 'corridor', [[1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']], squad.instructions.corredor) +
       '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad.ai ? ' checked' : '') + '> Assistente faz as trocas</label></div>' :
-      '<div class="bf-controls muted"><small>Treinador da IA · ' + esc(V2.mentalities[squad.mentality] || '') + ' · ' + esc(V2.playStyles[squad.style] || '') + '</small></div>';
-    return '<section class="bf-side ' + side + '"><header>' + '<small>' + esc(String(squad.formation).startsWith('grade:') ? V2.formationName(String(squad.formation).slice(6).split(',')) : squad.formation) + '</small>' + teamBar(club, side, ' big') + '<b class="bf-side-score">' + score + '</b></header>' +
-      '<div class="bf-side-body"><div class="bf-bench"><small>Reservas · ' + squad.subsLeft + ' trocas</small>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + selects + '</section>';
+      '<div class="bf-controls readonly"><span><small>Treinador</small>' + (isHuman(clubId) ? 'Humano' : 'CPU') + '</span><span><small>Mentalidade</small>' + esc(V2.mentalities[squad.mentality] || '—') + '</span><span><small>Estilo</small>' + esc(V2.playStyles[squad.style] || '—') + '</span></div>';
+    return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
+      '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
+      '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
+      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + controls + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
     const view = V2.liveView(entry.match), home = teamOf(entry.fixture.home);
+    const humanHere = ['home', 'away'].some(side => isHuman(entry.fixture[side]) && !entry.match.finished);
+    const pickName = live.pick ? entry.match.player(live.pick)?.name || '' : '';
+    const hint = !humanHere ? 'Escalações e banco dos dois times. Só o treinador do time pode mexer.' :
+      live.pick ? (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, ou em outro titular para trocar de posição.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.') :
+        'Arraste a camisa de um reserva sobre um titular para substituir, ou um titular sobre outro para trocar de posição.';
     return '<div class="bf-subs">' + subsSide(entry, 'home') + '<section class="bf-center"><div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
-      '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' +
-      '<ul class="bf-events center">' + view.highlights.map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' + statsTable(view) +
-      (live.pick ? '<p class="hint">Escolha um reserva para entrar no lugar de <b>' + esc(entry.match.player(live.pick)?.name || '') + '</b>. A troca acontece na próxima parada.</p>' : '<p class="hint">Clique num titular e depois num reserva para substituir.</p>') +
-      btn('⚽ Voltar ao jogo', 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
+      '<div class="bf-scoreboard"><span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span></div>' +
+      '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' + statsTable(view) +
+      '<ul class="bf-events center">' + view.highlights.slice(-8).map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' +
+      '<p class="hint">' + hint + '</p>' + btn('⚽ Voltar ao jogo', 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
+  }
+  function liveSwap(side, outId, inId) {
+    const entry = live.entries[live.subs];
+    const leaving = entry.match.player(outId)?.name, coming = entry.match.player(inId)?.name;
+    live.pick = null; live.pickSide = null; live.pickWhere = null;
+    try { decide(entry, side, { sub: { out: outId, in: inId } }); announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.'); }
+    catch (error) { fail(error); }
+    paintLive();
+  }
+  function livePlace(side, a, b) {
+    const entry = live.entries[live.subs];
+    const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
+    const one = entry.match.player(a)?.name, two = entry.match.player(b)?.name;
+    live.pick = null; live.pickSide = null; live.pickWhere = null;
+    try { decide(entry, side, { swap: [a, b] }); announce(one + ' e ' + two + ' trocaram de posição.'); paintLive(); settleLive(before); }
+    catch (error) { fail(error); }
+    paintLive();
+  }
+  // Os dois jogadores deslizam para as vagas novas.
+  function settleLive(before) {
+    if (reduceMotion()) return;
+    for (const el of document.querySelectorAll('#live .bf-man[data-ldrag]')) {
+      const old = before.get(el.dataset.ldrag);
+      if (!old) continue;
+      const now = el.getBoundingClientRect(), dx = old.left - now.left, dy = old.top - now.top;
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      el.animate([{ translate: dx + 'px ' + dy + 'px' }, { translate: '0 0' }], { duration: 300, easing: 'cubic-bezier(.2,1.25,.4,1)' });
+    }
   }
   function liveMain() {
     if (live.subs !== null) return subsMarkup();
@@ -1785,7 +1903,7 @@
     if (!club) return freePage();
     const pages = { squad, lineup: lineupView, agenda, tables, teams, market: marketView, training, base: baseView, finances, history, nation: nationView };
     if (view === 'nation' && !myNation()) view = 'squad';
-    return '<div class="game">' + toolbar(club) + '<div class="game-body">' + clubPanel(club) + '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div></div>' +
+    return '<div class="game">' + toolbar(club) + '<div class="game-body' + (view === 'squad' ? ' with-info' : '') + '">' + clubPanel(club) + '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div></div>' +
       modalMarkup(club) + '<div id="live">' + liveMarkup() + '</div>';
   }
   function render() {
@@ -2016,6 +2134,7 @@
         field.value = grouped.format(Math.ceil(dealTerms(player, modal.from).demand * 4 * Number(value) / 1000) * 1000);
         offerReadout(); break;
       }
+      case 'teams-tab': teamsTab = value === 'lineup' ? 'lineup' : 'squad'; render(); break;
       case 'browse': if (!career.clubs[value]) break; browseClub = value; view = selectedClub() ? 'teams' : view; render(); break;
       case 'nation-tab': nationTab = value; render(); break;
       case 'callup-toggle': {
@@ -2110,17 +2229,12 @@
       case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
       case 'live-back': if (live) { live.subs = null; live.pick = null; live.pickSide = null; live.paused = false; paintLive(); } return;
       case 'live-pick': {
-        const [side, id] = value.split('|');
-        if (live) { live.pick = live.pick === id ? null : id; live.pickSide = side; paintLive(); }
-        return;
-      }
-      case 'live-sub': {
-        const [side, id] = value.split('|');
-        const entry = live.entries[live.subs];
-        const leaving = entry.match.player(live.pick)?.name, coming = entry.match.player(id)?.name;
-        decide(entry, side, { sub: { out: live.pick, in: id } });
-        live.pick = null; live.pickSide = null;
-        announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.');
+        const [side, id, where] = value.split('|');
+        if (!live) return;
+        if (live.pick && live.pick !== id && live.pickSide === side && live.pickWhere === 'pitch' && where === 'pitch') { livePlace(side, live.pick, id); return; }
+        if (live.pick && live.pickSide === side && live.pickWhere !== where) { liveSwap(side, live.pickWhere === 'pitch' ? live.pick : id, live.pickWhere === 'pitch' ? id : live.pick); return; }
+        if (live.pick === id) { live.pick = null; live.pickSide = null; live.pickWhere = null; }
+        else { live.pick = id; live.pickSide = side; live.pickWhere = where; }
         paintLive();
         return;
       }
@@ -2424,7 +2538,7 @@
     }
   }
   const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
+    'player-modal', 'teams-tab', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
     const action = target.dataset.action;
@@ -2438,7 +2552,19 @@
       if (target.isConnected && target.tagName === 'BUTTON') target.disabled = false;
     }
   }
+  // Na rodada ao vivo o quadro é redesenhado várias vezes por segundo, e um clique (apertar e soltar) podia cair num elemento
+  // que já tinha sido trocado. Os comandos da partida respondem ao apertar o botão do mouse.
+  let ignoreClickUntil = 0;
+  app.addEventListener('pointerdown', event => {
+    if (!live || live.subs !== null || event.button !== 0) return;
+    const target = event.target.closest('[data-action]');
+    if (!target || !target.closest('.live') || target.matches('select, input, label, option')) return;
+    ignoreClickUntil = performance.now() + 700;
+    event.preventDefault();
+    handle(target);
+  });
   app.addEventListener('click', event => {
+    if (performance.now() < ignoreClickUntil) { ignoreClickUntil = 0; return; }
     const target = event.target.closest('[data-action]');
     if (target?.classList.contains('modal-back') && event.target !== target) return;
     handle(target);
@@ -2516,6 +2642,19 @@
         case 'pack': await importPack([...field.files]); break;
         case 'backup': await importBackup(field.files[0]); break;
         case 'competition': currentCompetition = value; render(); break;
+        case 'teams-country': {
+          const pool = Object.values(career.clubs).filter(entry => entry.country === value);
+          const home = pool.filter(entry => !entry.guest).sort((a, b) => a.division - b.division || a.name.localeCompare(b.name, 'pt-BR'));
+          const first = home[0] || pool.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))[0];
+          if (first) { browseClub = first.id; render(); }
+          break;
+        }
+        case 'teams-division': {
+          const target = career.clubs[browseClub] || selectedClub();
+          const first = Object.values(career.clubs).filter(entry => entry.country === target.country && !entry.guest && entry.division === Number(value)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))[0];
+          if (first) { browseClub = first.id; render(); }
+          break;
+        }
         case 'ledger': ledgerFilter = value; render(); break;
         case 'leaders': leaderKind = value; render(); break;
         case 'tactic': {
@@ -2665,6 +2804,65 @@
     await gridClick(id, chip, drop);
     document.querySelector('[data-drag="' + CSS.escape(gridPick || id) + '"]')?.focus();
   }, true);
+
+  /* ---------- substituições ao vivo: arrastar e soltar ---------- */
+  let ldrag = null, ldragFrame = 0, ldragEvent = null;
+  app.addEventListener('pointerdown', event => {
+    if (!live || live.subs === null || event.button !== 0) return;
+    const el = event.target.closest('[data-ldrag]');
+    if (!el) return;
+    ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
+    event.preventDefault();
+  });
+  function ldragStart(event) {
+    const [side, , where] = ldrag.key.split('|');
+    const rect = ldrag.el.getBoundingClientRect();
+    const ghost = ldrag.el.cloneNode(true);
+    ghost.classList.add('drag-ghost', 'bf-ghost');
+    ghost.removeAttribute('data-ldrag'); ghost.removeAttribute('data-action');
+    Object.assign(ghost.style, { width: rect.width + 'px', height: rect.height + 'px', left: rect.left + 'px', top: rect.top + 'px', transform: 'none' });
+    document.body.append(ghost);
+    Object.assign(ldrag, { ghost, side, where, offX: event.clientX - rect.left, offY: event.clientY - rect.top, origin: rect, started: true });
+    ldrag.targets = [...document.querySelectorAll('#live [data-ldrag]')].filter(el => { const [s2, , w2] = el.dataset.ldrag.split('|'); return el !== ldrag.el && s2 === side && (w2 !== where || where === 'pitch'); });
+    ldrag.targets.forEach(el => el.classList.add('drop-ok'));
+    ldrag.el.classList.add('drag-src');
+    document.body.classList.add('is-dragging');
+  }
+  function ldragOver(event) {
+    ldrag.ghost.style.transform = 'translate(' + (event.clientX - ldrag.offX - ldrag.origin.left) + 'px,' + (event.clientY - ldrag.offY - ldrag.origin.top) + 'px) scale(1.06)';
+    let hover = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-ldrag]') || null;
+    if (hover && !ldrag.targets.includes(hover)) hover = null;
+    if (hover !== ldrag.hover) { ldrag.hover?.classList.remove('drop-hover'); hover?.classList.add('drop-hover'); ldrag.hover = hover; }
+  }
+  window.addEventListener('pointermove', event => {
+    if (!ldrag) return;
+    if (!ldrag.started) { if (Math.hypot(event.clientX - ldrag.x, event.clientY - ldrag.y) < 6) return; ldragStart(event); }
+    ldragEvent = event;
+    if (!ldragFrame) ldragFrame = requestAnimationFrame(() => { ldragFrame = 0; if (ldrag?.started && ldragEvent) ldragOver(ldragEvent); });
+  }, { passive: true });
+  window.addEventListener('pointerup', event => {
+    if (!ldrag) return;
+    const d = ldrag; ldrag = null;
+    if (!d.started) return; // clique simples: segue para o evento de clique
+    if (ldragFrame) { cancelAnimationFrame(ldragFrame); ldragFrame = 0; }
+    ldrag = d; ldragOver(event); ldrag = null;
+    d.targets.forEach(el => el.classList.remove('drop-ok', 'drop-hover'));
+    d.el.classList.remove('drag-src');
+    document.body.classList.remove('is-dragging');
+    ignoreClickUntil = performance.now() + 400;
+    if (d.hover) {
+      d.ghost.remove();
+      const [, other, place] = d.hover.dataset.ldrag.split('|'), mine = d.key.split('|')[1];
+      if (d.where === 'pitch' && place === 'pitch') livePlace(d.side, mine, other);
+      else liveSwap(d.side, d.where === 'pitch' ? mine : other, d.where === 'pitch' ? other : mine);
+      return;
+    }
+    d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,1.3,.5,1)' }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
+  });
+  window.addEventListener('pointercancel', () => {
+    if (ldrag?.started) { ldrag.targets.forEach(el => el.classList.remove('drop-ok', 'drop-hover')); ldrag.el.classList.remove('drag-src'); document.body.classList.remove('is-dragging'); ldrag.ghost.remove(); }
+    ldrag = null;
+  });
 
   async function init() {
     document.documentElement.dataset.theme = theme;

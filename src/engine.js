@@ -408,6 +408,10 @@ globalThis.V2 = (() => {
   }
   // Prepara um save (novo ou antigo) para o motor: posições detalhadas, tática completa, campos de jogo.
   function prepareState(state) {
+    // Saves antigos: copas nacionais chamadas "Copa · País".
+    for (const cup of Object.values(state.cups || {})) {
+      if (cup.kind === 'nacional' && /^Copa · /.test(cup.name || '')) cup.name = nationalCupName(cup.country || cup.id, cup.name.slice(7));
+    }
     const humans = new Set((state.coaches || []).map(coach => coach.clubId));
     for (const club of Object.values(state.clubs)) {
       assignPositions(club);
@@ -1460,10 +1464,13 @@ globalThis.V2 = (() => {
     return built;
   }
   // Copa nacional: todos os clubes do país em sorteio; jogo único até as oitavas, depois ida e volta.
+  const NATIONAL_CUPS = { BRA: 'Copa do Brasil', ARG: 'Copa Argentina', ESP: 'Copa do Rei', ENG: 'Copa da Inglaterra', FRA: 'Copa da França', ITA: 'Copa da Itália',
+    GER: 'Copa da Alemanha', POR: 'Taça de Portugal', NED: 'Copa da Holanda', URU: 'Copa AUF Uruguai', CHI: 'Copa Chile', COL: 'Copa Colômbia', MEX: 'Copa México', USA: 'US Open Cup' };
+  function nationalCupName(code, country) { return NATIONAL_CUPS[code] || 'Copa nacional · ' + country; }
   function nationalCup(state, code) {
     const ids = Object.values(state.clubs).filter(club => club.country === code && !club.guest).map(club => club.id);
     if (ids.length < 2) return null;
-    const cup = newCup(code, 'Copa · ' + state.definitions[code].name, 'nacional', { entrants: ids, draw: true, country: code });
+    const cup = newCup(code, nationalCupName(code, state.definitions[code].name), 'nacional', { entrants: ids, draw: true, country: code });
     const rounds = Math.ceil(Math.log2(ids.length));
     cup.phases = Array.from({ length: rounds }, (_, i) => koPhase(2 ** (rounds - i) <= 16 ? 2 : 1, { name: cupStageName(2 ** (rounds - i)) }));
     return cup;
@@ -2064,6 +2071,12 @@ globalThis.V2 = (() => {
     if (change.sub) {
       if (match.subsLeft(side) - match.pending(side).filter(d => d.type === 'sub').length <= 0) throw Error('Sem substituições restantes.');
       match.submit(side, { type: 'sub', outId: change.sub.out, inId: change.sub.in });
+      return;
+    }
+    // Troca de posição entre dois titulares (arrastar um sobre o outro no campo): vale na hora, sem gastar substituição.
+    if (change.swap) {
+      const problem = match.swapPositions(side, change.swap[0], change.swap[1]);
+      if (problem) throw Error(problem + '.');
       return;
     }
     if (change.formation) {
@@ -2754,7 +2767,7 @@ globalThis.V2 = (() => {
     return Object.values(state.clubs).flatMap(club => club.players.filter(player => player.loan?.from === clubId).map(player => ({ player, club })));
   }
 
-  return { CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
+  return { nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
