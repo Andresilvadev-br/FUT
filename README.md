@@ -50,9 +50,9 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
   - a tela volta para quem ofereceu, que decide sobre a contraproposta.
 - Calendário com datas próprias para as copas nacionais e para a copa internacional, cuja final é depois da última rodada da liga.
 - **Rodada ao vivo** no estilo Brasfoot.
-  - **Jogo em destaque.** O jogo do treinador fica em cima, com estádio, público, placar, lances (gols, cartões) e estatísticas: posse, finalizações, no gol/fora, desarmes e passes errados.
+  - **Jogo em destaque.** O jogo do treinador fica em cima, com estádio, público, placar, o último lance e estatísticas: posse, finalizações, no gol/fora, desarmes e passes errados.
   - **Lista de jogos.** Embaixo ficam os jogos das competições do país dos treinadores, cada um com estádio, público e último lance. O seletor **Ver** mostra outras competições.
-  - **Substituições e tática.** A tela pausa o jogo e mostra os dois campos, reservas com força e energia, formação, mentalidade, estilo, marcação e "concentrar ataques". As trocas entram na próxima parada. A troca de formação reposiciona os jogadores em campo pelo "melhor 11" do BRASFC.
+  - **Substituições e tática.** A tela pausa o jogo e mostra os dois campos, reservas com força e energia, formação, mentalidade, estilo, marcação e "concentrar ataques". As trocas entram na próxima parada. No intervalo, a tela abre sozinha nos jogos com treinador. A troca de formação reposiciona os jogadores em campo pelo "melhor 11" do BRASFC.
   - **Retomada.** O progresso da rodada ao vivo é salvo a cada poucos segundos, ao pausar e ao fechar a janela. Ao reabrir, a rodada volta no mesmo minuto, com o mesmo placar e as mesmas decisões.
   - **Assistente.** O assistente faz as trocas automáticas enquanto estiver ligado. Com ele desligado, uma lesão pausa o jogo e abre a tela de substituição.
   - **Sem jogo do treinador.** Na semana em que nenhum treinador joga, a tela mostra os **jogos importantes** (copas, copa internacional) em simulação rápida (16x).

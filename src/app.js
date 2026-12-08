@@ -882,7 +882,9 @@
     const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away];
     const view = V2.liveView(entry.match);
     const humanSides = ['home', 'away'].filter(side => isHuman(entry.fixture[side]));
-    const list = side => '<ul class="bf-events">' + view.highlights.filter(item => item.side === side && item.type !== 'sub').map(highlightLine).join('') + '</ul>';
+    // Só o último lance do jogo, no lado do time que o fez: a lista inteira fazia o quadro crescer a cada evento.
+    const last = view.highlights.at(-1);
+    const list = side => '<ul class="bf-events">' + (last && last.side === side ? highlightLine(last) : '') + '</ul>';
     const tabs = live.entries.filter(item => item.match).length > 1 ? '<div class="bf-tabs">' + live.entries.map((item, index) => item.match ?
       btn(esc(career.clubs[item.fixture.home].name) + ' × ' + esc(career.clubs[item.fixture.away].name), 'live-focus', index, live.focus === index ? 'small primary' : 'small') : '').join('') + '</div>' : '';
     return tabs + '<section class="bf-feature"><div class="bf-feature-head"><b>' + esc(compTitle(entry.fixture)) + '</b></div>' +
@@ -944,7 +946,7 @@
   function liveMarkup() {
     if (!live) return '';
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
-      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8, 16].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') + btn('Pular para o fim', 'live-skip', '', 'small');
+      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8, 16].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('');
     return '<div class="live-back"><section class="live bf' + (live.subs !== null ? ' subs-mode' : '') + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
   function liveTick() {
@@ -952,7 +954,15 @@
     live.tick += TICKS_PER_FRAME * live.speed;
     for (const entry of live.entries) {
       if (!entry.match) continue;
-      while (!entry.match.finished && entry.match.tick < live.tick) entry.match.step();
+      // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
+      const stopAtBreak = () => entry.match.phase === 'half_time' && !entry.halftime && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
+      while (!entry.match.finished && entry.match.tick < live.tick && !stopAtBreak()) entry.match.step();
+      if (stopAtBreak() && live.subs === null) {
+        entry.halftime = true;
+        live.subs = live.entries.indexOf(entry); live.pick = null; live.pickSide = null; live.paused = true;
+        announce('Intervalo! Faça as substituições e ajustes para o segundo tempo.');
+        continue;
+      }
       // Lesão num time comandado por humano (assistente desligado): pausa e abre a tela de substituição.
       const injuries = entry.match.events.filter(event => event.type === 'injury' && isHuman(entry.fixture[event.side]) && !entry.match.teams[event.side].ai).length;
       if (injuries > (entry.injuries || 0)) {
@@ -1260,9 +1270,6 @@
       }
       case 'live-speed': if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
       case 'live-pause': if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
-      case 'live-skip':
-        if (live) { for (const entry of live.entries) if (entry.match && !entry.match.finished) entry.match.runToEnd(); live.tick = 6000; live.done = true; live.paused = false; if (career.liveLog) { career.liveLog.tick = 6000; remember().catch(() => {}); } paintLive(); }
-        return;
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
       case 'live-back': if (live) { live.subs = null; live.pick = null; live.pickSide = null; live.paused = false; paintLive(); } return;
@@ -1481,7 +1488,7 @@
     }
   }
   const instant = ['route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'theme', 'live-speed', 'live-skip', 'menu', 'all-countries', 'offer', 'show-offer'];
+    'player-modal', 'theme', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
   async function handle(target) {
     if (!target || pending) return;
     const action = target.dataset.action;
