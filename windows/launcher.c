@@ -36,6 +36,28 @@ IMPORT(Handle, ShellExecuteW, Handle, const WChar *, const WChar *, const WChar 
 IMPORT(HResult, CoInitializeEx, void *, DWord);
 IMPORT(HResult, CoCreateInstance, const Guid *, void *, DWord, const Guid *, void **);
 IMPORT(void, CoUninitialize, void);
+IMPORT(void, CoTaskMemFree, void *);
+IMPORT(Handle, LoadLibraryW, const WChar *);
+IMPORT(void *, GetProcAddress, Handle, const char *);
+IMPORT(Handle, GetModuleHandleW, const WChar *);
+IMPORT(Bool, SetEnvironmentVariableW, const WChar *, const WChar *);
+IMPORT(Handle, FindFirstFileW, const WChar *, void *);
+IMPORT(Bool, FindNextFileW, Handle, void *);
+IMPORT(Bool, FindClose, Handle);
+IMPORT(unsigned short, RegisterClassExW, const void *);
+IMPORT(Handle, CreateWindowExW, DWord, const WChar *, const WChar *, DWord, int, int, int, int, Handle, Handle, Handle, void *);
+IMPORT(long long, DefWindowProcW, Handle, unsigned int, UIntPtr, long long);
+IMPORT(Bool, ShowWindow, Handle, int);
+IMPORT(Bool, DestroyWindow, Handle);
+IMPORT(int, GetMessageW, void *, Handle, unsigned int, unsigned int);
+IMPORT(Bool, TranslateMessage, const void *);
+IMPORT(long long, DispatchMessageW, const void *);
+IMPORT(void, PostQuitMessage, int);
+IMPORT(Bool, GetClientRect, Handle, void *);
+IMPORT(Handle, LoadIconW, Handle, const WChar *);
+IMPORT(Handle, LoadCursorW, Handle, const WChar *);
+IMPORT(Bool, SetProcessDPIAware, void);
+IMPORT(UIntPtr, SetTimer, Handle, UIntPtr, unsigned int, void *);
 IMPORT(HResult, SHGetFolderPathW, Handle, int, Handle, DWord, WChar *);
 IMPORT(Handle, WinHttpOpen, const WChar *, DWord, const WChar *, const WChar *, DWord);
 IMPORT(Bool, WinHttpSetTimeouts, Handle, int, int, int, int);
@@ -48,6 +70,7 @@ IMPORT(Bool, WinHttpReadData, Handle, void *, DWord, DWord *);
 IMPORT(Bool, WinHttpCloseHandle, Handle);
 
 #include "payload.h"
+#include "webview2loader.h"
 #include "version.h"
 #ifdef UPDATE_TEST
 /* Variante de teste do CI: atualiza a partir de um servidor HTTP local. */
@@ -118,17 +141,23 @@ static Bool temp_name(void)
     return join(temp, base, suffix);
 }
 
-static Bool save_page(void)
+/* Grava um arquivo inteiro: primeiro num temporário, depois troca pelo definitivo. */
+static Bool save_file(const WChar *path, const void *data, DWord size)
 {
     DWord written = 0;
     if (!temp_name()) return 0;
     Handle file = WIN(CreateFileW)(temp, 0x40000000, 0, 0, 2, 0x80, 0);
     if (file == (Handle)(UIntPtr)-1) return 0;
-    const Bool ok = WIN(WriteFile)(file, payload, sizeof(payload), &written, 0);
+    const Bool ok = WIN(WriteFile)(file, data, size, &written, 0);
     WIN(CloseHandle)(file);
-    if (ok && written == sizeof(payload) && WIN(MoveFileExW)(temp, page, 1)) return 1;
+    if (ok && written == size && WIN(MoveFileExW)(temp, path, 1)) return 1;
     WIN(DeleteFileW)(temp);
     return 0;
+}
+
+static Bool save_page(void)
+{
+    return save_file(page, payload, sizeof(payload));
 }
 
 /* ---------- versão local e atualização ----------
@@ -398,14 +427,349 @@ static Bool file_url(const WChar *path)
     return 1;
 }
 
-static Bool open_window(const WChar *hash)
+/* Endereço do jogo (file:///...BRASFC-V2.html#...), montado uma vez e usado pela janela e pelo Edge. */
+static WChar address[ARGS_CAPACITY];
+
+static Bool build_address(const WChar *hash)
+{
+    used = 0;
+    arguments[0] = 0;
+    if (!file_url(page) || !text(hash)) return 0;
+    for (unsigned int i = 0; i <= used; ++i) address[i] = arguments[i];
+    return 1;
+}
+
+/* aberto.txt: como o jogo foi aberto ("janela" ou "edge") e o endereço. Serve para o teste do CI e para suporte. */
+static void report(const char *mode)
+{
+    static char line[ARGS_CAPACITY + 16];
+    static WChar opened[PATH_CAPACITY];
+    unsigned int n = 0;
+    while (*mode) line[n++] = *mode++;
+    line[n++] = ' ';
+    for (unsigned int i = 0; address[i] && n < sizeof(line) - 2; ++i) line[n++] = (char)address[i];
+    line[n++] = '\n';
+    if (join(opened, base, L"\\aberto.txt")) save_file(opened, line, n);
+}
+
+static Bool open_window(void)
 {
     if (!find_browser() || !join(profile, base, L"\\Perfil")) return 0;
     used = 0;
     arguments[0] = 0;
-    if (!text(L"--app=\"") || !file_url(page) || !text(hash) || !text(L"\" --user-data-dir=\"") || !text(profile) ||
+    if (!text(L"--app=\"") || !text(address) || !text(L"\" --user-data-dir=\"") || !text(profile) ||
         !text(L"\" --no-first-run --no-default-browser-check --disable-sync --window-size=1440,900")) return 0;
-    return (UIntPtr)WIN(ShellExecuteW)(0, L"open", browser, arguments, base, 3) > 32;
+    if ((UIntPtr)WIN(ShellExecuteW)(0, L"open", browser, arguments, base, 3) <= 32) return 0;
+    report("edge");
+    return 1;
+}
+
+/* ---------- janela própria: Win32 + WebView2 (o motor do Edge, sem a moldura do navegador) ----------
+ * O WebView2Loader.dll vai embutido no .exe e é gravado na pasta local. Sem o runtime WebView2
+ * (Windows antigo), o jogo abre no Edge/Chrome em modo aplicativo, como antes. */
+typedef struct { int left, top, right, bottom; } Rect;
+typedef struct { unsigned char a, r, g, b; } Color;
+typedef struct { Handle window; unsigned int message; UIntPtr wparam; long long lparam; DWord time; int x, y; DWord extra; } Message;
+typedef long long (*WindowProcedure)(Handle, unsigned int, UIntPtr, long long);
+typedef struct {
+    unsigned int size, style;
+    WindowProcedure procedure;
+    int class_extra, window_extra;
+    Handle instance, icon, cursor, background;
+    const WChar *menu, *name;
+    Handle small_icon;
+} WindowClass;
+typedef struct { DWord attributes, times[6], size_high, size_low, reserved[2]; WChar name[260], short_name[14]; } FindData;
+
+typedef HResult (*CreateEnvironment)(const WChar *, const WChar *, void *, void *);
+typedef HResult (*CallPointer)(ComObject *, void *);
+typedef HResult (*CallPointers)(ComObject *, void *, void *);
+typedef HResult (*CallInt)(ComObject *, int);
+typedef HResult (*CallBounds)(ComObject *, Rect);
+typedef HResult (*CallColor)(ComObject *, Color);
+typedef HResult (*CallText)(ComObject *, const WChar *);
+typedef DWord (*CallRelease)(ComObject *);
+#define METHOD(object, index, type) ((type)(object)->methods[index])
+
+static Handle window;
+static ComObject *controller, *webview;
+static Bool use_edge, reported, closing;
+static long long token;
+static WChar loader[PATH_CAPACITY], window_data[PATH_CAPACITY], from[PATH_CAPACITY], to[PATH_CAPACITY];
+
+static void resize(void)
+{
+    Rect bounds;
+    if (controller && WIN(GetClientRect)(window, &bounds)) METHOD(controller, 6, CallBounds)(controller, bounds);
+}
+
+static long long window_procedure(Handle handle, unsigned int message, UIntPtr wparam, long long lparam)
+{
+    switch (message) {
+    case 0x0005: /* WM_SIZE */
+        resize();
+        return 0;
+    case 0x0003: /* WM_MOVE: listas (select) abrem no lugar certo */
+        if (controller) METHOD(controller, 23, CallRelease)(controller);
+        break;
+    case 0x0007: /* WM_SETFOCUS */
+        if (controller) METHOD(controller, 12, CallInt)(controller, 0);
+        return 0;
+    case 0x0024: { /* WM_GETMINMAXINFO: tamanho mínimo da janela */
+        int *info = (int *)lparam;
+        info[6] = 1024;
+        info[7] = 640;
+        return 0;
+    }
+    case 0x0010: /* WM_CLOSE: o jogo grava o save e responde "fechar" (ou desiste em 6 s) */
+        if (webview && !closing && METHOD(webview, 33, CallText)(webview, L"fechar") >= 0) {
+            closing = 1;
+            WIN(ShowWindow)(handle, 0);
+            WIN(SetTimer)(handle, 1, 6000, 0);
+            return 0;
+        }
+        break;
+    case 0x0113: /* WM_TIMER */
+        WIN(DestroyWindow)(handle);
+        return 0;
+    case 0x0002: /* WM_DESTROY */
+        if (controller) METHOD(controller, 24, CallRelease)(controller);
+        controller = 0;
+        WIN(PostQuitMessage)(0);
+        return 0;
+    }
+    return WIN(DefWindowProcW)(handle, message, wparam, lparam);
+}
+
+/* Os retornos assíncronos do WebView2 são objetos COM mínimos: um vtable com QueryInterface,
+ * AddRef, Release e Invoke. São estáticos, então AddRef/Release não contam nada. */
+static HResult handler_query(ComObject *self, const Guid *iid, void **output)
+{
+    (void)iid;
+    *output = self;
+    return 0;
+}
+
+static DWord handler_count(ComObject *self)
+{
+    (void)self;
+    return 1;
+}
+
+static void give_up(void)
+{
+    use_edge = 1;
+    WIN(DestroyWindow)(window);
+}
+
+static HResult navigation_completed(ComObject *self, ComObject *sender, ComObject *args)
+{
+    (void)self;
+    (void)sender;
+    Bool success = 0;
+    if (!reported && METHOD(args, 3, CallPointer)(args, &success) >= 0 && success) {
+        reported = 1;
+        report("janela");
+    }
+    return 0;
+}
+
+/* Links externos (página de downloads, fonte do banco) abrem no navegador padrão. */
+static HResult new_window_requested(ComObject *self, ComObject *sender, ComObject *args)
+{
+    (void)self;
+    (void)sender;
+    WChar *uri = 0;
+    if (METHOD(args, 3, CallPointer)(args, &uri) >= 0 && uri) {
+        if ((uri[0] | 32) == 'h' && (uri[1] | 32) == 't' && (uri[2] | 32) == 't' && (uri[3] | 32) == 'p') {
+            WIN(ShellExecuteW)(0, L"open", uri, 0, 0, 1);
+        }
+        WIN(CoTaskMemFree)(uri);
+    }
+    METHOD(args, 6, CallInt)(args, 1);
+    return 0;
+}
+
+static HResult close_requested(ComObject *self, ComObject *sender, ComObject *args)
+{
+    (void)self;
+    (void)sender;
+    (void)args;
+    WIN(DestroyWindow)(window);
+    return 0;
+}
+
+static HResult message_received(ComObject *self, ComObject *sender, ComObject *args)
+{
+    (void)self;
+    (void)sender;
+    (void)args;
+    if (closing) WIN(DestroyWindow)(window);
+    return 0;
+}
+
+static void *message_methods[] = {handler_query, handler_count, handler_count, message_received};
+static ComObject message_handler = {message_methods};
+static void *navigation_methods[] = {handler_query, handler_count, handler_count, navigation_completed};
+static void *new_window_methods[] = {handler_query, handler_count, handler_count, new_window_requested};
+static void *close_methods[] = {handler_query, handler_count, handler_count, close_requested};
+static ComObject navigation_handler = {navigation_methods}, new_window_handler = {new_window_methods}, close_handler = {close_methods};
+
+static HResult controller_ready(ComObject *self, HResult result, ComObject *created)
+{
+    static const Guid iid_settings3 = {0xfdb5ab74, 0xaf33, 0x4854, {0x84,0xf0,0x0a,0x63,0x1d,0xeb,0x5e,0xba}};
+    static const Guid iid_controller2 = {0xc979903e, 0xd4ca, 0x4228, {0x92,0xeb,0x47,0xee,0x3f,0xa9,0x6e,0xab}};
+    ComObject *settings = 0, *settings3 = 0, *controller2 = 0;
+    (void)self;
+    if (result < 0 || !created || !window) {
+        give_up();
+        return 0;
+    }
+    controller = created;
+    METHOD(controller, 1, CallRelease)(controller);
+    if (METHOD(controller, 25, CallPointer)(controller, &webview) < 0 || !webview) {
+        give_up();
+        return 0;
+    }
+    /* Fundo escuro do jogo enquanto a página carrega (sem clarão branco). */
+    if (METHOD(controller, 0, CallPointers)(controller, (void *)&iid_controller2, &controller2) >= 0 && controller2) {
+        const Color background = {255, 0x0c, 0x11, 0x16};
+        METHOD(controller2, 27, CallColor)(controller2, background);
+        METHOD(controller2, 2, CallRelease)(controller2);
+    }
+    /* Sem cara de navegador: sem menu de contexto, DevTools, barra de status, zoom e atalhos (F5, Ctrl+P...). */
+    if (METHOD(webview, 3, CallPointer)(webview, &settings) >= 0 && settings) {
+        METHOD(settings, 10, CallInt)(settings, 0);
+        METHOD(settings, 12, CallInt)(settings, 0);
+        METHOD(settings, 14, CallInt)(settings, 0);
+        METHOD(settings, 18, CallInt)(settings, 0);
+        if (METHOD(settings, 0, CallPointers)(settings, (void *)&iid_settings3, &settings3) >= 0 && settings3) {
+            METHOD(settings3, 24, CallInt)(settings3, 0);
+            METHOD(settings3, 2, CallRelease)(settings3);
+        }
+        METHOD(settings, 2, CallRelease)(settings);
+    }
+    METHOD(webview, 15, CallPointers)(webview, &navigation_handler, &token);
+    METHOD(webview, 44, CallPointers)(webview, &new_window_handler, &token);
+    METHOD(webview, 59, CallPointers)(webview, &close_handler, &token);
+    METHOD(webview, 34, CallPointers)(webview, &message_handler, &token);
+    resize();
+    if (METHOD(webview, 5, CallText)(webview, address) < 0) {
+        give_up();
+        return 0;
+    }
+    METHOD(controller, 12, CallInt)(controller, 0);
+    return 0;
+}
+
+static void *controller_methods[] = {handler_query, handler_count, handler_count, controller_ready};
+static ComObject controller_handler = {controller_methods};
+
+static HResult environment_ready(ComObject *self, HResult result, ComObject *environment)
+{
+    (void)self;
+    if (result < 0 || !environment || !window ||
+        METHOD(environment, 3, CallPointers)(environment, window, &controller_handler) < 0) give_up();
+    return 0;
+}
+
+static void *environment_methods[] = {handler_query, handler_count, handler_count, environment_ready};
+static ComObject environment_handler = {environment_methods};
+
+static Bool same(const WChar *a, const WChar *b)
+{
+    while (*a && *a == *b) ++a, ++b;
+    return *a == *b;
+}
+
+/* Copia uma pasta (from -> to) recursivamente, sem os caches; não sobrescreve nada. */
+static void copy_tree(unsigned int from_length, unsigned int to_length)
+{
+    static const WChar *skipped[] = {L".", L"..", L"Cache", L"Code Cache", L"GPUCache", L"DawnCache",
+        L"DawnGraphiteCache", L"DawnWebGPUCache", L"GrShaderCache", L"ShaderCache", L"Crashpad"};
+    FindData data;
+    WIN(CreateDirectoryW)(to, 0);
+    if (!join(from + from_length, L"\\*", L"")) return;
+    Handle search = WIN(FindFirstFileW)(from, &data);
+    from[from_length] = 0;
+    if (search == (Handle)(UIntPtr)-1) return;
+    do {
+        Bool skip = 0;
+        for (unsigned int i = 0; i < sizeof(skipped) / sizeof(*skipped); ++i) skip |= same(data.name, skipped[i]);
+        if (skip) continue;
+        unsigned int a = from_length, b = to_length;
+        from[a++] = L'\\';
+        to[b++] = L'\\';
+        for (unsigned int i = 0; data.name[i] && a < PATH_CAPACITY - 4 && b < PATH_CAPACITY - 4; ++i) {
+            from[a++] = data.name[i];
+            to[b++] = data.name[i];
+        }
+        from[a] = 0;
+        to[b] = 0;
+        if (data.attributes & 0x10) copy_tree(a, b);
+        else WIN(CopyFileW)(from, to, 1);
+        from[from_length] = 0;
+        to[to_length] = 0;
+    } while (WIN(FindNextFileW)(search, &data));
+    WIN(FindClose)(search);
+}
+
+/* Os saves das versões anteriores ficaram no perfil do Edge (Perfil\Default); na primeira abertura
+ * na janela própria, eles são copiados para o perfil do WebView2 (Janela\EBWebView\Default). */
+static void bring_saves(void)
+{
+    if (!join(from, base, L"\\Perfil\\Default") || WIN(GetFileAttributesW)(from) == 0xFFFFFFFF) return;
+    if (!join(to, window_data, L"\\EBWebView")) return;
+    WIN(CreateDirectoryW)(window_data, 0);
+    WIN(CreateDirectoryW)(to, 0);
+    if (!join(to, to, L"\\Default") || WIN(GetFileAttributesW)(to) != 0xFFFFFFFF) return;
+    unsigned int a = 0, b = 0;
+    while (from[a]) ++a;
+    while (to[b]) ++b;
+    copy_tree(a, b);
+}
+
+static Bool open_game(void)
+{
+    static WChar flags[64];
+    if (!join(loader, base, L"\\" WEBVIEW2_LOADER_NAME) || !join(window_data, base, L"\\Janela")) return 0;
+    if (WIN(GetFileAttributesW)(loader) == 0xFFFFFFFF && !save_file(loader, webview2_loader, sizeof(webview2_loader))) return 0;
+    Handle library = WIN(LoadLibraryW)(loader);
+    CreateEnvironment create = library ? (CreateEnvironment)WIN(GetProcAddress)(library, "CreateCoreWebView2EnvironmentWithOptions") : 0;
+    if (!create) return 0;
+    bring_saves();
+    /* PCs antigos (como as Intel HD 2000/3000) ficam fora da lista de GPUs do Chromium e desenham tudo
+     * no processador; com a GPU liberada as animações ficam fluidas. Quem definir a variável manda nela. */
+    if (!WIN(GetEnvironmentVariableW)(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", flags, 64))
+        WIN(SetEnvironmentVariableW)(L"WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS", L"--ignore-gpu-blocklist");
+    /* Nitidez em telas com escala (125%, 150%): por monitor (Windows 10+) ou do sistema. */
+    typedef Bool (*SetAwareness)(Handle);
+    Handle user32 = WIN(GetModuleHandleW)(L"user32.dll");
+    SetAwareness aware = user32 ? (SetAwareness)WIN(GetProcAddress)(user32, "SetProcessDpiAwarenessContext") : 0;
+    if (!aware || !aware((Handle)(long long)-4)) WIN(SetProcessDPIAware)();
+    if (WIN(CoInitializeEx)(0, 2) < 0) return 0;
+
+    Handle instance = WIN(GetModuleHandleW)(0);
+    WindowClass kind = {sizeof(WindowClass), 3, window_procedure, 0, 0, instance,
+        WIN(LoadIconW)(instance, (const WChar *)(UIntPtr)1), WIN(LoadCursorW)(0, (const WChar *)(UIntPtr)32512),
+        (Handle)(UIntPtr)(8 + 1), 0, L"BRASFC.V2", 0};
+    if (!WIN(RegisterClassExW)(&kind)) return 0;
+    window = WIN(CreateWindowExW)(0, L"BRASFC.V2", L"BRASFC V2", 0x00CF0000, (int)0x80000000, 0, (int)0x80000000, 0,
+        0, 0, instance, 0);
+    if (!window) return 0;
+    WIN(ShowWindow)(window, 3); /* maximizada */
+    if (create(0, window_data, 0, &environment_handler) < 0) {
+        Handle closing = window;
+        window = 0;
+        WIN(DestroyWindow)(closing);
+        return 0;
+    }
+    Message message;
+    while (WIN(GetMessageW)(&message, 0, 0, 0) > 0) {
+        WIN(TranslateMessage)(&message);
+        WIN(DispatchMessageW)(&message);
+    }
+    return !use_edge;
 }
 
 void entry(void)
@@ -431,7 +795,8 @@ void entry(void)
         for (unsigned int j = 0; latest_version[j] && i < 47; ++j) hash[i++] = (WChar)latest_version[j];
         hash[i] = 0;
     } else join(hash, L"#app", L"");
-    if (open_window(hash)) stop(0, 0);
+    if (!build_address(hash)) stop(L"O caminho do jogo é muito longo.", 1);
+    if (open_game() || open_window()) stop(0, 0);
     if ((UIntPtr)WIN(ShellExecuteW)(0, L"open", page, 0, base, 1) <= 32) {
         stop(L"Não foi possível abrir o jogo no navegador padrão.", 1);
     }

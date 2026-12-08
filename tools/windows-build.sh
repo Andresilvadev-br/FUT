@@ -11,6 +11,24 @@ source = Path('dist/BRASFC-V2.html').read_bytes()
 lines = [', '.join(str(value) for value in source[start:start + 24]) for start in range(0, len(source), 24)]
 Path('dist/windows-build/payload.h').write_text('static const unsigned char payload[] = {\n' + ',\n'.join(lines) + '\n};\n')
 PY
+# WebView2Loader.dll (Microsoft, licença BSD em windows/TERCEIROS.txt): abre o jogo numa janela própria.
+loader_version=1.0.4370.26
+loader_sha=1c0dacac84b70109b3fd42f90c53a0ba942abc3a87590d7a4e0ccd86e4a06cf4
+package="dist/windows-build/webview2-$loader_version.nupkg"
+if [[ ! -f "$package" ]] || ! echo "$loader_sha  $package" | sha256sum -c --quiet; then
+  curl -fsSL --retry 4 -o "$package" "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$loader_version/microsoft.web.webview2.$loader_version.nupkg"
+  echo "$loader_sha  $package" | sha256sum -c --quiet
+fi
+python3 - "$package" "$loader_version" <<'PY'
+from pathlib import Path
+from sys import argv
+from zipfile import ZipFile
+dll = ZipFile(argv[1]).read('build/native/x64/WebView2Loader.dll')
+lines = [', '.join(str(value) for value in dll[start:start + 24]) for start in range(0, len(dll), 24)]
+Path('dist/windows-build/webview2loader.h').write_text(
+    '#define WEBVIEW2_LOADER_NAME L"WebView2Loader-%s.dll"\nstatic const unsigned char webview2_loader[] = {\n' % argv[2] +
+    ',\n'.join(lines) + '\n};\n')
+PY
 # Versão embutida e endereço das atualizações (última release do repositório).
 version=$(node -p "require('./package.json').version")
 repo="${BRASFC_UPDATE_REPO:-Andresilvadev-br/FUT}"

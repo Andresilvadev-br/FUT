@@ -10,10 +10,16 @@ DLLS = {
         "GetEnvironmentVariableW", "GetFileAttributesW", "CreateDirectoryW", "CreateFileW", "WriteFile", "ReadFile",
         "CloseHandle", "MoveFileExW", "DeleteFileW", "GetCurrentProcessId",
         "GetModuleFileNameW", "CopyFileW", "lstrcmpiW", "ExitProcess",
+        "LoadLibraryW", "GetProcAddress", "GetModuleHandleW", "SetEnvironmentVariableW",
+        "FindFirstFileW", "FindNextFileW", "FindClose",
     ),
-    "USER32.dll": ("MessageBoxW",),
+    "USER32.dll": (
+        "MessageBoxW", "RegisterClassExW", "CreateWindowExW", "DefWindowProcW", "ShowWindow", "DestroyWindow",
+        "GetMessageW", "TranslateMessage", "DispatchMessageW", "PostQuitMessage", "GetClientRect",
+        "LoadIconW", "LoadCursorW", "SetProcessDPIAware", "SetTimer",
+    ),
     "SHELL32.dll": ("ShellExecuteW", "SHGetFolderPathW"),
-    "OLE32.dll": ("CoInitializeEx", "CoCreateInstance", "CoUninitialize"),
+    "OLE32.dll": ("CoInitializeEx", "CoCreateInstance", "CoUninitialize", "CoTaskMemFree"),
     "WINHTTP.dll": (
         "WinHttpOpen", "WinHttpSetTimeouts", "WinHttpConnect", "WinHttpOpenRequest", "WinHttpSendRequest",
         "WinHttpReceiveResponse", "WinHttpQueryHeaders", "WinHttpReadData", "WinHttpCloseHandle",

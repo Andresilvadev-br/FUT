@@ -1820,6 +1820,16 @@
   // Ao esconder ou fechar a janela, grava o minuto atual da rodada (o resto já está no save).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
   window.addEventListener('pagehide', () => saveLiveProgress(true));
+  // Janela própria (BRASFC-V2.exe com WebView2): ao fechar, o lançador pede para gravar e espera a resposta.
+  window.chrome?.webview?.addEventListener('message', event => {
+    if (event.data !== 'fechar') return;
+    let pending = Promise.resolve();
+    if (career && (saveTimer || live)) {
+      if (live && career.liveLog) career.liveLog.tick = Math.min(live.tick, 6000);
+      pending = remember();
+    }
+    pending.catch(() => {}).finally(() => window.chrome.webview.postMessage('fechar'));
+  });
   function decide(entry, side, change) {
     V2.liveDecide(entry.match, side, change);
     logDecision(entry, side, change);
