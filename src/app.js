@@ -590,6 +590,11 @@
   }
 
 
+  // Preço que o dono pede e salário que o jogador pede para vir (null: não aceita o seu clube).
+  function dealTerms(player, from) {
+    const club = selectedClub(), appeal = V2.moveAppeal(career, player, club.id);
+    return { asking: isHuman(from) ? V2.playerPrice(player) : V2.askingPrice(career, player, from), appeal, demand: appeal ? Math.round(V2.salaryDemand(player) * appeal / 100) * 100 : 0 };
+  }
   function loanReadout() {
     const node = document.getElementById('loan-words'), field = document.querySelector('[data-input="loan-amount"]');
     if (!node || !field) return;
@@ -602,13 +607,13 @@
     if (!player) return;
     const bid = digits(document.querySelector('[data-input="bid"]')?.value), monthly = digits(document.querySelector('[data-input="bid-salary"]')?.value);
     const years = Number(document.querySelector('[data-input="bid-years"]')?.value || 3);
-    const asking = V2.playerPrice(player), club = selectedClub();
+    const { asking, demand } = dealTerms(player, modal.from), club = selectedClub();
     const set = (id, html) => { const node = document.getElementById(id); if (node) node.innerHTML = html; };
     set('bid-words', bid ? '= <b>' + words(bid) + '</b>' + (bid > club.budget ? ' · <span class="negative">acima do seu saldo</span>' : '') : 'Digite o valor');
-    const need = Math.round(V2.salaryDemand(player) * (years >= 3 ? 1.05 : 1) * .95 * 4 / 100) * 100;
+    const need = Math.round(demand * (years >= 3 ? 1.05 : 1) * .95 * 4 / 100) * 100;
     set('salary-words', monthly ? '= <b>' + words(monthly) + ' por mês</b> · ' + words(monthly * 12) + ' por ano' + (monthly < need ? ' · <span class="negative">ele quer pelo menos ' + words(need) + '</span>' : '') : 'Digite o salário');
     const ratio = asking ? bid / asking : 0;
-    const [cls, text] = isHuman(modal.from) ? ['mid', 'Quem decide é o outro treinador.'] : ratio >= 1 ? ['high', 'O clube aceita esse valor.'] : ratio >= .9 ? ['mid', 'Chance média: o clube pode aceitar.'] :
+    const [cls, text] = !dealTerms(player, modal.from).appeal ? ['none', 'Negócio impossível: o jogador não quer vir.'] : isHuman(modal.from) ? ['mid', 'Quem decide é o outro treinador.'] : ratio >= 1 ? ['high', 'O clube aceita esse valor.'] : ratio >= .9 ? ['mid', 'Chance média: o clube pode aceitar.'] :
       ratio >= .8 ? ['low', 'Chance baixa: o clube deve recusar.'] : ['none', 'Valor baixo demais: o clube recusa.'];
     set('bid-chance', '<span class="chance-' + cls + '">' + text + '</span>');
   }
@@ -1378,13 +1383,15 @@
       if (!player) { modal = null; return ''; }
       const owner = career.clubs[modal.from];
       title = 'Fazer oferta';
-      const a = attrs(player), asking = V2.playerPrice(player), demand = V2.salaryDemand(player);
+      const a = attrs(player), { asking, appeal, demand } = dealTerms(player, modal.from), market = V2.playerPrice(player);
       const bid = modal.bid || asking, salary = modal.salary || Math.max(player.salary, demand);
-      const quick = [[.8, '−20%'], [.9, '−10%'], [1, 'Valor de mercado'], [1.1, '+10%'], [1.25, '+25%']];
+      const quick = [[.85, '−15%'], [.95, '−5%'], [1, 'Preço pedido'], [1.1, '+10%'], [1.25, '+25%']];
       body = '<div class="offer"><div class="offer-player big">' + crest(owner, 'large') + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b></div>' +
         '<small>' + esc(owner.name) + ' · ' + player.age + ' anos · ' + esc(a.traits.join(' / ')) + '</small></div><b class="op-ovr">' + player.skill + '</b></div>' +
-        '<ul class="facts"><li><span>Valor de mercado</span><b>' + words(asking) + '</b></li><li><span>Seu saldo</span><b>' + words(club.budget) + '</b></li>' +
-        '<li><span>Salário que ele pede</span><b>' + words(demand * 4) + ' por mês</b></li></ul>' +
+        '<ul class="facts"><li><span>Valor de mercado</span><b>' + words(market) + '</b></li><li><span>O ' + esc(owner.name) + ' pede</span><b>' + words(asking) + '</b></li><li><span>Seu saldo</span><b>' + words(club.budget) + '</b></li>' +
+        '<li><span>Salário que ele pede para vir</span><b>' + (appeal ? words(demand * 4) + ' por mês' : '—') + '</b></li></ul>' +
+        (!appeal ? '<p class="notice">' + esc(player.name) + ' não aceita jogar no ' + esc(club.name) + ': o time é fraco demais para ele.</p>' :
+          appeal > 1.05 ? '<p class="hint">Seu time é mais fraco do que ele está acostumado: ele pede ' + Math.round((appeal - 1) * 100) + '% a mais de salário para vir.</p>' : '') +
         '<label class="field money-field"><span>Quanto você paga ao ' + esc(owner.name) + '</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid" value="' + grouped.format(bid) + '"></div>' +
         '<small class="readout" id="bid-words"></small></label>' +
         '<div class="quick">' + quick.map(([k, label]) => btn(label, 'bid-quick', k, 'small')).join('') + '</div>' +
@@ -1394,7 +1401,7 @@
         '<small class="readout">Contrato de 3 ou mais temporadas: ele pede 5% a mais.</small></label></div>' +
         '<div class="quick">' + btn('Dar o que ele pede', 'salary-quick', 1, 'small') + btn('+10% de salário', 'salary-quick', 1.1, 'small') + '</div>' +
         '<p class="chance" id="bid-chance"></p>' +
-        (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') + '<div class="actions spaced">' + btn('Enviar oferta', 'bid', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
+        (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') + '<div class="actions spaced">' + btn('Enviar oferta', 'bid', '', 'primary', !appeal) + btn('Cancelar', 'close-modal') + '</div></div>';
       queueMicrotask(offerReadout);
     } else if (modal.type === 'incoming') {
       const offer = (career.offers || []).find(entry => entry.id === modal.id);
@@ -1910,14 +1917,14 @@
         const player = modal && findPlayer(modal.from, modal.id);
         const field = document.querySelector('[data-input="bid"]');
         if (!player || !field) break;
-        field.value = grouped.format(Math.round(V2.playerPrice(player) * Number(value) / 10000) * 10000);
+        field.value = grouped.format(Math.round(dealTerms(player, modal.from).asking * Number(value) / 10000) * 10000);
         offerReadout(); break;
       }
       case 'salary-quick': {
         const player = modal && findPlayer(modal.from, modal.id);
         const field = document.querySelector('[data-input="bid-salary"]');
         if (!player || !field) break;
-        field.value = grouped.format(Math.ceil(V2.salaryDemand(player) * 4 * Number(value) / 1000) * 1000);
+        field.value = grouped.format(Math.ceil(dealTerms(player, modal.from).demand * 4 * Number(value) / 1000) * 1000);
         offerReadout(); break;
       }
       case 'browse': if (!career.clubs[value]) break; browseClub = value; view = selectedClub() ? 'teams' : view; render(); break;
@@ -2046,12 +2053,14 @@
         // A tela mostra salário mensal; o jogo paga por rodada (quatro rodadas por mês).
         modal.salary = Math.round(digits(document.querySelector('[data-input="bid-salary"]')?.value) / 4);
         modal.years = Number(document.querySelector('[data-input="bid-years"]')?.value || 3);
-        const demand = V2.salaryDemand(player) * (modal.years >= 3 ? 1.05 : 1);
+        const terms = dealTerms(player, modal.from);
+        if (!terms.appeal) { modal.message = player.name + ' não aceita jogar no ' + club.name + '.'; render(); break; }
+        const demand = terms.demand * (modal.years >= 3 ? 1.05 : 1);
         if (modal.salary < Math.round(demand * .95)) {
           modal.message = player.name + ' não aceita esse salário. Ele pede pelo menos ' + words(Math.round(demand * .95 * 4 / 100) * 100) + ' por mês' + (modal.years >= 3 ? ' num contrato longo' : '') + '.';
           render(); break;
         }
-        const asking = V2.playerPrice(player);
+        const asking = terms.asking;
         if (!(amount > 0)) throw Error('Informe um valor.');
         if (amount > club.budget) { modal.message = 'Saldo insuficiente para essa oferta.'; render(); break; }
         if (isHuman(modal.from)) {
@@ -2065,7 +2074,7 @@
         const rng = V2.random(career.seed + '|lance|' + career.week + '|' + player.id + '|' + amount);
         const chance = amount >= asking ? 1 : amount < asking * .8 ? 0 : (amount / asking - .8) / .2;
         if (rng() >= chance) {
-          modal.message = career.clubs[modal.from].name + ' recusou. ' + (amount < asking * .8 ? 'Pedem pelo menos ' + money(Math.round(asking * .9 / 10000) * 10000) + '.' : 'Tente subir um pouco a oferta.');
+          modal.message = career.clubs[modal.from].name + ' recusou. ' + (amount < asking * .8 ? 'Pedem pelo menos ' + words(Math.round(asking * .9 / 10000) * 10000) + '.' : 'Tente subir um pouco a oferta.');
           render(); break;
         }
         const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, { salary: modal.salary, years: modal.years });

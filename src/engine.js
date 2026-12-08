@@ -2145,6 +2145,27 @@ globalThis.V2 = (() => {
   // Valor de mercado na curva do Brasfoot: dobra a cada 5 pontos de força (62 ≈ 1 milhão, 72 ≈ 4 mi, 82 ≈ 16 mi, 90 ≈ 48 mi).
   function skillValue(skill) { return 1e6 * 2 ** ((skill - 62) / 5); }
   function ageValue(age) { return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? .7 : .45; }
+  // Preço pedido pelo clube dono: destaque do elenco e contrato longo custam bem acima do valor de mercado.
+  function askingPrice(state, player, ownerId) {
+    const owner = state.clubs[ownerId];
+    let factor = 1;
+    if (owner) {
+      const rank = [...owner.players].sort((a, b) => b.skill - a.skill).findIndex(entry => entry.id === player.id);
+      factor = rank >= 0 && rank < 3 ? 1.6 : rank >= 0 && rank < 11 ? 1.3 : 1.05;
+      if (owner.budget > playerPrice(player) * 3) factor *= 1.1;
+    }
+    const contract = player.contract || 2;
+    factor *= contract >= 3 ? 1.15 : contract <= 1 ? .8 : 1;
+    return Math.round(playerPrice(player) * factor / 10000) * 10000;
+  }
+  // Quanto a mais o jogador pede para jogar num time mais fraco (null: não aceita de jeito nenhum).
+  function moveAppeal(state, player, buyerId) {
+    const buyer = state.clubs[buyerId];
+    if (!buyer) return 1;
+    const gap = player.skill - (buyer.strength || 60) - 4 + (buyer.division - 1) * 3;
+    if (gap > 18) return null;
+    return 1 + Math.max(0, gap) * .07;
+  }
   function playerPrice(player) { return Math.max(50000, Math.round(skillValue(player.skill) * ageValue(player.age || 25) / 10000) * 10000); }
   function transfer(state, from, to, playerId, selling = false, agreed = null, terms = null) {
     if (state.complete) throw Error('A janela reabre na próxima temporada.');
@@ -2726,5 +2747,5 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
-    LOAN_TERMS, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();
