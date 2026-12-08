@@ -22,13 +22,15 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - Tabela de elenco com atributos (Gol, Des, Arm, Fin, Vel, Tec, Pas), energia, salário, valor e características, com ordenação por coluna.
 - Escalação no campo com troca entre titular e reserva, formação, estilo de jogo e marcação.
 - Rodada ao vivo com placares minuto a minuto, propostas de compra recebidas, ofertas e contrapropostas.
+- Telas sem rolagem da página em 1920×960 ou maior: elenco de até 30 jogadores, agenda em duas colunas, classificação de 20 clubes com os rankings da competição (artilharia, assistências e notas, top 15), times, escalação e finanças. Em telas menores, só a lista mais longa de cada tela rola por dentro.
+- Finanças com resumo da temporada por categoria (bilheteria, patrocínio e TV, cotas, prêmios, vendas, folha salarial, compras), público médio, preço do ingresso e extrato com as últimas movimentações.
 - Tema claro e escuro.
 
 ## Carreiras
 
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.
 - Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
-- Ligas em turno ou turno e returno, copas nacionais e uma copa entre clubes de vários países.
+- Ligas em turno ou turno e returno, copas nacionais e uma copa entre clubes de vários países. O calendário da liga alterna mando de campo: ninguém joga mais de duas rodadas seguidas em casa ou fora.
 - Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
 - Turnos em ordem, como no Brasfoot. Cada treinador escala, negocia e treina. **Passar a vez** leva ao próximo treinador e, depois do último, a rodada começa. Os saves persistem inclusive entre turnos.
 - Propostas entre treinadores:
@@ -79,6 +81,8 @@ Ainda não ligado ao V2:
 - O domínio tático (`tactical.ts`) está incluído no pacote, mas não é usado: todos os times jogam com a execução de referência.
 - A suspensão é contada em todas as competições juntas.
 - Nos jogos do modelo rápido não há cartões nem lesões.
+
+Ainda não implementado nas finanças: preço do ingresso ajustável, ampliação do estádio, empréstimos, contratos com duração e renovação, patrocínio negociado e premiação por colocação. A receita fixa de patrocínio e TV ainda não acompanha a folha dos elencos grandes importados.
 
 ## Patches e dados
 

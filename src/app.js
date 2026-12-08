@@ -26,7 +26,7 @@
 
   let route = 'home', view = 'squad', draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
-  let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', modal = null, live = null, ledgerFilter = 'mine';
+  let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals';
   let theme = localStorage.getItem(key + 'theme') || 'dark';
 
   const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -465,12 +465,12 @@
     const rival = next && career.clubs[next.home === club.id ? next.away : next.home];
     return '<div class="board-head"><h1>Escalação</h1><p class="muted">' + (pickPlayer ? 'Agora escolha um reserva para entrar no lugar de <b>' + esc(pickPlayer.name) + '</b>. Fora da posição de origem (⚠) ele rende menos.' :
       'Clique em um titular no campo e depois em um reserva para trocar. Lesionados e suspensos não podem ser escalados.') + '</p></div>' +
-      '<div class="lineup-grid"><div class="pitch-wrap"><div class="pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></div>' +
+      '<div class="lineup-grid fill"><div class="pitch-wrap"><div class="pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></div>' +
       '<div class="lineup-side"><section class="bench"><h3>Reservas</h3><div class="bench-grid">' + bench.map(player => {
         const status = statusOf(player);
         return '<button type="button" class="bench-player' + (pickPlayer && !status ? ' eligible' : '') + (status ? ' unavailable' : '') + '" data-action="swap" data-value="' + esc(player.id) + '"' +
-          (status ? ' disabled title="' + esc(status.text) + '"' : '') + '>' + shirt(club, String(player.skill)) + '<span>' + esc(player.name) + '</span><small>' +
-          posCode(player) + ' · ' + (status ? status.text : 'E:' + player.fitness) + '</small></button>';
+          (status ? ' disabled title="' + esc(status.text) + '"' : '') + '><i class="pos-tag pos-' + esc(player.position) + '">' + posCode(player) + '</i><b>' + player.skill + '</b><span>' + esc(player.name) + '</span><small>' +
+          (status ? status.text : 'E:' + player.fitness) + '</small></button>';
       }).join('') + '</div></section>' +
       '<section class="tactic-box"><div class="tactic-fields">' +
       '<label class="field">Formação<select data-input="tactic" data-name="formation">' + Object.keys(V2.formations).map(value => option(value, value, club.tactic.formation)).join('') + '</select></label>' +
@@ -491,8 +491,11 @@
         done ? '<b>' + match.hg + ' – ' + match.ag + '</b>' + (match.penaltyWinner ? ' <small>(pên.)</small>' : '') : '<span class="muted">a jogar</span>',
         done ? '<span class="res res-' + result + '">' + result + '</span>' : ''], !done && match.week === career.week);
     });
+    const half = Math.ceil(rows.length / 2);
+    const head = ['Rod.', 'Competição', 'Local', 'Adversário', 'Placar', ''];
     return '<div class="board-head"><h1>Agenda</h1><p class="muted">Temporada ' + career.year + ' · jogos de liga e copa do ' + esc(club.name) + '</p></div>' +
-      (rows.length ? tableMarkup(['Rodada', 'Competição', 'Local', 'Adversário', 'Placar', ''], rows, 'grid-table') : '<p class="empty">Nenhuma partida.</p>');
+      (rows.length ? '<div class="agenda-grid fill">' + tableMarkup(head, rows.slice(0, half), 'grid-table compact') +
+        (rows.length > half ? tableMarkup(head, rows.slice(half), 'grid-table compact') : '') + '</div>' : '<p class="empty">Nenhuma partida.</p>');
   }
   function tables(club) {
     const own = club.country + '-' + club.division;
@@ -506,11 +509,14 @@
     const up = upper ? Math.min(upper.relegated, Math.floor(rows.length / 2)) : 0;
     const zone = i => i < up ? 'zone-up' : league.division === 1 && i < 2 && career.countries.length > 1 ? 'zone-int' : i >= rows.length - down ? 'zone-down' : '';
     const ids = new Set(Object.keys(league.table));
-    const scorers = Object.values(career.clubs).filter(entry => ids.has(entry.id)).flatMap(entry => entry.players.filter(player => player.goals > 0).map(player => ({ player, club: entry })))
-      .sort((a, b) => b.player.goals - a.player.goals).slice(0, 10);
+    const kinds = { goals: ['Artilharia', p => p.goals || 0], assists: ['Assistências', p => p.assists || 0],
+      rating: ['Melhores notas', p => (p.apps || 0) >= 3 ? Math.round((p.ratingSum || 0) / p.apps * 10) / 10 : 0] };
+    const [, metric] = kinds[leaderKind] || kinds.goals;
+    const scorers = Object.values(career.clubs).filter(entry => ids.has(entry.id)).flatMap(entry => entry.players.filter(player => metric(player) > 0).map(player => ({ player, club: entry })))
+      .sort((a, b) => metric(b.player) - metric(a.player) || a.player.name.localeCompare(b.player.name, 'pt-BR')).slice(0, 15);
     return '<div class="board-head"><h1>Tabelas</h1><label class="field inline">Competição<select data-input="competition">' + all.map(item =>
       option(item.id, career.definitions[item.country].name + ' · ' + item.name, league.id)).join('') + '</select></label></div>' +
-      '<div class="tables-grid"><section class="panel"><div class="table-wrap"><table class="grid-table standings"><thead><tr><th class="num">#</th><th>Clube</th><th class="num">Pts</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th>Últimos</th></tr></thead><tbody>' +
+      '<div class="tables-grid fill"><section class="panel"><div class="table-wrap"><table class="grid-table standings"><thead><tr><th class="num">#</th><th>Clube</th><th class="num">Pts</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th>Últimos</th></tr></thead><tbody>' +
       rows.map((entry, i) => {
         const entryClub = career.clubs[entry.id];
         const form = clubResults(entryClub).filter(result => !result.cup).slice(-5).map(result => '<i class="dot res-' + outcome(result, entry.id) + '"></i>').join('');
@@ -520,8 +526,11 @@
           '</td><td class="num">' + (entry.gf - entry.ga) + '</td><td><span class="dots">' + form + '</span></td></tr>';
       }).join('') + '</tbody></table></div><div class="legend">' + (up ? '<span class="zone-up">Acesso</span>' : '') +
       (league.division === 1 && career.countries.length > 1 ? '<span class="zone-int">Copa internacional</span>' : '') + (down ? '<span class="zone-down">Rebaixamento</span>' : '') + '</div></section>' +
-      '<div class="stack"><section class="panel"><h3>Artilharia</h3>' + (scorers.length ? '<ol class="scorers">' + scorers.map(({ player, club: owner }) =>
-        '<li>' + crest(owner, 'tiny') + '<span>' + esc(player.name) + '</span><b>' + player.goals + '</b></li>').join('') + '</ol>' : '<p class="muted">Nenhum gol ainda.</p>') + '</section>' +
+      '<div class="stack"><section class="panel"><div class="group-head"><select data-input="leaders" aria-label="Ranking">' +
+        Object.entries(kinds).map(([kind, [label]]) => option(kind, label + ' · top 15', leaderKind)).join('') + '</select></div>' +
+      (scorers.length ? '<ol class="scorers">' + scorers.map(({ player, club: owner }, i) =>
+        '<li><em>' + (i + 1) + '</em>' + crest(owner, 'tiny') + '<span class="who">' + esc(player.name) + '<small>' + esc(owner.name) + '</small></span><b>' + metric(player) + '</b></li>').join('') + '</ol>' :
+        '<p class="muted">Ninguém pontuou ainda.</p>') + '</section>' +
       '<section class="panel"><h3>Copas</h3>' + Object.values(career.cups).map(cup => '<div class="cup-row"><span>' + esc(cup.name) + '</span><small>' +
         (cup.champion ? '🏆 ' + esc(career.clubs[cup.champion].name) : (cup.teams.includes(club.id) ? 'Seu time segue vivo · ' : '') + count(cup.teams.length, 'clube', 'clubes')) +
         '</small></div>').join('') + '</section></div></div>';
@@ -539,14 +548,14 @@
     const coach = career.coaches.find(entry => entry.clubId === target.id);
     const { rank } = standing(target);
     const recent = career.marketLedger.filter(entry => entry.from === target.id || entry.to === target.id).slice(0, 6);
-    return '<div class="teams-grid"><nav class="tree" aria-label="Países e clubes">' + tree + '</nav><div class="team-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'xl') +
+    return '<div class="teams-grid fill"><nav class="tree" aria-label="Países e clubes">' + tree + '</nav><div class="team-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'xl') +
       '<div><h1>' + esc(target.name) + '</h1><small>' + esc(coach ? coach.name : 'Treinador da CPU') + ' · ' + esc(career.definitions[target.country].name) + ' · ' + esc(leagueOf(target).name) + ' · ' + rank + 'º</small>' +
       '<small>Valor do elenco <b>' + short(squadValue(target)) + '</b> · Saldo ' + short(target.budget) + (target.stadium ? ' · ' + esc(target.stadium) : '') + '</small></div>' +
       (target.id === club.id ? '<span class="chip on">Seu clube</span>' : coach ? '<span class="chip">Outro treinador</span>' : '') + '</header>' +
       playerTable(target, { own: target.id === club.id }) +
       (recent.length ? '<section class="panel"><h3>Últimas transferências</h3>' + recent.map(entry => '<div class="ledger-line"><span>' + esc(entry.name) + '</span><small>' +
         esc(career.clubs[entry.from]?.name || '') + ' → ' + esc(career.clubs[entry.to]?.name || '') + '</small><b>' + short(entry.price) + '</b></div>').join('') + '</section>' : '') +
-      '<p class="hint">Selecione um jogador para ver a ficha no painel da esquerda e fazer uma oferta.</p></div></div>';
+      '</div></div>';
   }
   function training(club) {
     const used = club.lastTrainingWeek === career.week;
@@ -557,13 +566,35 @@
       '<div class="train-grid">' + Object.entries(trainingInfo).map(([focus, text]) => '<section class="panel train-card"><h3>' + focus + '</h3><p class="muted">' + text + '</p>' +
         btn('Treinar ' + focus.toLowerCase(), 'train', focus, 'primary', used || career.complete) + '</section>').join('') + '</div>';
   }
+  const bookKinds = {
+    bilheteria: 'Bilheteria', patrocinio: 'Patrocínio e TV', cotas: 'Cotas da temporada', premios: 'Prêmios', vendas: 'Venda de jogadores',
+    salarios: 'Folha salarial', compras: 'Compra de jogadores', outros: 'Outros'
+  };
   function finances(club) {
     const wages = club.players.reduce((sum, player) => sum + player.salary, 0);
-    return '<div class="board-head"><h1>Finanças</h1></div><div class="tiles"><div class="tile"><span>Saldo</span><b class="' + (club.budget < 0 ? 'negative' : '') + '">' + money(club.budget) +
-      '</b></div><div class="tile"><span>Folha por rodada</span><b>' + money(wages) + '</b></div><div class="tile"><span>Valor do elenco</span><b>' + money(squadValue(club)) + '</b></div></div>' +
-      '<section class="panel"><h3>Movimentações</h3>' + (club.finances.length ? tableMarkup(['Rodada', 'Descrição', 'Valor'], club.finances.map(entry =>
-        row([entry.week, esc(entry.label), '<span class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + money(entry.amount) + '</span>']))) :
-        '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section>';
+    const book = club.book || {};
+    const kindOf = entry => entry.kind || (/^Bilheteria/.test(entry.label) ? 'bilheteria' : /^Venda/.test(entry.label) ? 'vendas' : /^Contrata/.test(entry.label) ? 'compras' :
+      /^Prêmio/.test(entry.label) ? 'premios' : /^Cota/.test(entry.label) ? 'cotas' : 'outros');
+    const lines = Object.entries(bookKinds).filter(([kind]) => book[kind]).map(([kind, label]) => ({ kind, label, amount: book[kind] }));
+    const income = lines.filter(line => line.amount > 0), costs = lines.filter(line => line.amount < 0);
+    const total = list => list.reduce((sum, line) => sum + line.amount, 0);
+    const homeGames = career.results.filter(result => result.home === club.id && result.crowd);
+    const avgCrowd = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
+    const bookTable = (title, list) => '<section class="panel"><h3>' + title + '</h3>' + (list.length ? '<div class="book">' + list.map(line =>
+      '<span>' + esc(line.label) + '</span><b class="' + (line.amount < 0 ? 'negative' : 'positive') + '">' + money(line.amount) + '</b>').join('') +
+      '<span class="book-total">Total</span><b class="book-total ' + (total(list) < 0 ? 'negative' : 'positive') + '">' + money(total(list)) + '</b></div>' :
+      '<p class="muted">Nada nesta temporada.</p>') + '</section>';
+    const recent = club.finances.slice(0, 14);
+    return '<div class="board-head"><h1>Finanças</h1><p class="muted">Temporada ' + career.year + '</p></div>' +
+      '<div class="tiles"><div class="tile"><span>Saldo</span><b class="' + (club.budget < 0 ? 'negative' : '') + '">' + money(club.budget) + '</b></div>' +
+      '<div class="tile"><span>Resultado da temporada</span><b class="' + (total(lines) < 0 ? 'negative' : 'positive') + '">' + money(total(lines)) + '</b></div>' +
+      '<div class="tile"><span>Folha por rodada</span><b>' + money(wages) + '</b></div>' +
+      '<div class="tile"><span>Público médio em casa</span><b>' + (avgCrowd ? avgCrowd.toLocaleString('pt-BR') : '—') + '</b><small>Ingresso ' + money(V2.ticketPrice(club)) + '</small></div>' +
+      '<div class="tile"><span>Valor do elenco</span><b>' + money(squadValue(club)) + '</b></div></div>' +
+      '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
+      '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Rod.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
+        row([entry.week, esc(bookKinds[kindOf(entry)]), esc(entry.label), '<span class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + money(entry.amount) + '</span>'])), 'grid-table compact') :
+        '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section></div>';
   }
   function history(club) {
     const ledger = career.marketLedger.filter(entry => ledgerFilter === 'all' || entry.from === club.id || entry.to === club.id);
@@ -1315,6 +1346,7 @@
         case 'backup': await importBackup(field.files[0]); break;
         case 'competition': currentCompetition = value; render(); break;
         case 'ledger': ledgerFilter = value; render(); break;
+        case 'leaders': leaderKind = value; render(); break;
         case 'tactic': {
           const club = selectedClub();
           club.tactic[field.dataset.name] = value;
