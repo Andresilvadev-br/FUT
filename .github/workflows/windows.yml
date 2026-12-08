@@ -92,7 +92,7 @@ jobs:
           # 2. Servidor local com a versão 9.9.9: o lançador de teste baixa e abre a versão nova.
           $server = 'srv/x/releases/latest/download'
           New-Item -ItemType Directory -Force $server | Out-Null
-          Set-Content -NoNewline "$server/versao.txt" "9.9.9`n"
+          Set-Content -NoNewline -Path "$server/versao.txt" -Value "9.9.9`n"
           (Get-Content dist/BRASFC-V2.html -Raw).Replace('<title>', '<title>ATUALIZADO ') | Set-Content -NoNewline "$server/BRASFC-V2.html"
           $http = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory srv -PassThru
           Start-Sleep -Seconds 3
@@ -111,7 +111,7 @@ jobs:
           Close
 
           # 4. Servidor fora do ar com versão local mais velha: segue com a embutida.
-          Set-Content -NoNewline "$local/versao.txt" '0.0.1'
+          Set-Content -NoNewline -Path "$local/versao.txt" -Value "0.0.1"
           Run dist/BRASFC-V2-teste.exe
           if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne $version) { throw 'sem servidor, o lançador não gravou a versão embutida' }
           Close
