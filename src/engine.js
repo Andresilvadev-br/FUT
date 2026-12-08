@@ -197,6 +197,7 @@ globalThis.V2 = (() => {
       const definition = state.definitions[club.country];
       const division = definition.divisions.find(item => item.number === club.division);
       state.leagues[id] = { id, country: club.country, division: club.division, name: division.name, table: resetTable(ids), relegated: division.relegated };
+      state.leagues[id].tv = leagueTv(state, state.leagues[id]);
       const rounds = roundRobin(ids, division.twoRounds);
       rounds.forEach((pairs, index) => {
         pairs.forEach(([home, away]) => state.fixtures.push({ id: id + '-' + index + '-' + home, home, away, week: index + 1, comp: id }));
@@ -302,8 +303,10 @@ globalThis.V2 = (() => {
         player.assists ||= 0;
         player.apps ||= 0;
         player.ratingSum ||= 0;
+        if (!(player.contract >= 1)) player.contract = 1 + hash(player.id + '|contrato') % 4;
       }
     }
+    for (const league of Object.values(state.leagues || {})) if (!league.tv) league.tv = leagueTv(state, league);
     state.engine = M.ENGINE_VERSION;
     return state;
   }
@@ -437,14 +440,219 @@ globalThis.V2 = (() => {
   }
   // Público e renda: ocupação do estádio pela força e pela fase do mandante (determinística).
   function attendance(state, fixture, home, away) {
-    const capacity = home.capacity || Math.round(((home.division === 1 ? 14000 : home.division === 2 ? 6000 : 3000) + Math.max(0, home.strength - 40) ** 2 * 24) / 100) * 100;
+    const capacity = capacityOf(home);
     const rng = random(matchSeed(state, fixture) + '|publico');
     const row = state.leagues[home.country + '-' + home.division]?.table[home.id];
     const form = row && row.games ? (row.points / (row.games * 3) - .45) * .5 : 0;
-    const occupancy = clamp(.42 + form + (away.strength - 55) / 160 + (fixture.cup ? .12 : 0) + rng() * .28, .18, 1);
+    const interest = .42 + form + (away.strength - 55) / 160 + (fixture.cup ? .12 : 0) + rng() * .28;
+    const occupancy = clamp(clamp(interest, .18, 1.15) * priceEffect(home, ticketPrice(home)), .05, 1);
     return { capacity, crowd: Math.round(capacity * occupancy) };
   }
-  function ticketPrice(club) { return club.ticket || (club.division === 1 ? 9 : club.division === 2 ? 6 : 4); }
+
+  /* ---------- economia: ingresso, estádio, TV, patrocínio, empréstimos, contratos ---------- */
+  const TICKET_BASE = { 1: 15, 2: 15 };
+  function ticketBase(club) { return TICKET_BASE[club.division] || 10; }
+  function ticketPrice(club) { return club.ticket || ticketBase(club); }
+  // Ingresso acima do preço de referência afasta o público mais do que a renda sobe; abaixo, enche o estádio.
+  function priceEffect(club, price) {
+    const ratio = ticketBase(club) / Math.max(1, price);
+    return ratio >= 1 ? Math.min(1.35, ratio ** .6) : ratio ** 1.45;
+  }
+  function baseCapacity(club) {
+    return Math.round(((club.division === 1 ? 14000 : club.division === 2 ? 6000 : 3000) + Math.max(0, club.strength - 40) ** 2 * 24) / 100) * 100;
+  }
+  function capacityOf(club) { return club.capacity || baseCapacity(club); }
+  // Público esperado num jogo comum em casa (adversário médio, campanha neutra), para a tela de ingresso.
+  function expectedCrowd(club, price = ticketPrice(club)) {
+    return Math.round(capacityOf(club) * clamp(clamp(.56, .18, 1.15) * priceEffect(club, price), .05, 1));
+  }
+  function setTicket(state, clubId, price) {
+    const club = state.clubs[clubId];
+    const value = Math.round(Number(price));
+    if (!club || !(value >= 5 && value <= 300)) throw Error('O ingresso deve custar entre R$ 5 e R$ 300.');
+    club.ticket = value;
+    return value;
+  }
+  const WORKS = { 2000: 6, 5000: 10, 10000: 16 };
+  const SEAT_COST = 850;
+  const MAX_CAPACITY = 100000;
+  function worksOptions(club) {
+    return Object.entries(WORKS).map(([seats, rounds]) => ({ seats: Number(seats), rounds, cost: Number(seats) * SEAT_COST }))
+      .filter(option => capacityOf(club) + option.seats <= MAX_CAPACITY);
+  }
+  function expandStadium(state, clubId, seats) {
+    const club = state.clubs[clubId];
+    const option = worksOptions(club).find(entry => entry.seats === Number(seats));
+    if (!option) throw Error('Ampliação indisponível para este estádio.');
+    if (club.works) throw Error('Já existe uma obra em andamento.');
+    if (club.budget < option.cost) throw Error('Saldo insuficiente para a obra.');
+    cash(club, state.week, 'Obra · ampliação de ' + option.seats.toLocaleString('pt-BR') + ' lugares', -option.cost, 'estadio');
+    club.works = { seats: option.seats, left: option.rounds, total: option.rounds };
+    return club.works;
+  }
+  function maintenanceOf(club) { return Math.round(capacityOf(club) * 1.2 / 100) * 100; }
+  function wagesOf(club) { return club.players.reduce((sum, player) => sum + player.salary, 0); }
+  function median(values) {
+    const list = [...values].sort((a, b) => a - b);
+    return list.length ? list[Math.floor(list.length / 2)] : 0;
+  }
+  // Cota de TV por rodada, igual para a divisão inteira: proporcional à folha típica da liga.
+  function leagueTv(state, league) {
+    const ids = Object.keys(league.table);
+    return Math.round(median(ids.map(id => wagesOf(state.clubs[id]))) * .45 / 1000) * 1000;
+  }
+  const SPONSORS = ['Banco Horizonte', 'Rede Mercantil', 'Viação Estrela', 'Seguros Atlântico', 'Construtora Pilar', 'Telecom Aurora', 'Cervejaria Serra', 'Farmácias Vida',
+    'Energia Delta', 'Supermercados Real', 'Aço Brasil Sul', 'Linhas Aéreas Rota', 'Café Planalto', 'Moto Veloz', 'Imobiliária Norte', 'Têxtil Garra'];
+  function sponsorOffers(state, club) {
+    const league = state.leagues[club.country + '-' + club.division];
+    const tv = league?.tv || leagueTv(state, league || { table: { [club.id]: {} } });
+    const reputation = clamp(.6 + (club.strength - 55) / 40 + (club.division === 1 ? .15 : 0), .45, 1.6);
+    const base = Math.round(tv * .7 * reputation / 1000) * 1000;
+    const rng = random(state.seed + '|patrocinio|' + state.year + '|' + club.id);
+    const names = [...SPONSORS].sort(() => rng() - .5);
+    return [
+      { id: 0, name: names[0], perRound: Math.round(base * 1.12 / 1000) * 1000, winBonus: 0, seasons: 1, note: 'Valor fixo maior, só nesta temporada.' },
+      { id: 1, name: names[1], perRound: Math.round(base * .8 / 1000) * 1000, winBonus: Math.round(base * 1.1 / 1000) * 1000, seasons: 2, note: 'Fixo menor e bônus por vitória, por duas temporadas.' },
+      { id: 2, name: names[2], perRound: Math.round(base / 1000) * 1000, winBonus: Math.round(base * .35 / 1000) * 1000, seasons: 3, note: 'Equilibrado, por três temporadas.' }
+    ];
+  }
+  function chooseSponsor(state, clubId, index) {
+    const club = state.clubs[clubId];
+    if (club.sponsor && club.sponsor.until >= state.year) throw Error('O clube já tem patrocinador nesta temporada.');
+    const offer = sponsorOffers(state, club)[Number(index)];
+    if (!offer) throw Error('Proposta de patrocínio inválida.');
+    club.sponsor = { name: offer.name, perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
+    return club.sponsor;
+  }
+  const LOAN_TERMS = { 10: .05, 20: .1, 38: .18 };
+  function loanLimit(state, club) {
+    const value = club.players.reduce((sum, player) => sum + playerPrice(player), 0);
+    const owed = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
+    return Math.max(0, Math.floor((value * .3 - owed) / 50000) * 50000);
+  }
+  function takeLoan(state, clubId, amount, rounds) {
+    const club = state.clubs[clubId];
+    const value = Math.round(Number(amount) / 10000) * 10000;
+    const rate = LOAN_TERMS[rounds];
+    if (rate === undefined) throw Error('Prazo de empréstimo inválido.');
+    if (!(value >= 100000)) throw Error('O empréstimo mínimo é de R$ 100.000.');
+    if (value > loanLimit(state, club)) throw Error('O banco não libera esse valor para o clube.');
+    if ((club.loans || []).length >= 3) throw Error('O clube já tem três empréstimos ativos.');
+    const interest = Math.round(value * rate);
+    const loan = { id: state.year + '-' + state.week + '-' + ((club.loans || []).length + 1), principal: value, interest, rounds: Number(rounds), left: Number(rounds),
+      installment: Math.ceil((value + interest) / Number(rounds)) };
+    club.loans = [...(club.loans || []), loan];
+    cash(club, state.week, 'Empréstimo bancário', value, 'emprestimos');
+    return loan;
+  }
+  // Quitação antecipada: paga o saldo devedor com desconto de metade dos juros restantes.
+  function loanPayoff(loan) { return loan.principal + Math.round(loan.interest / 2); }
+  function repayLoan(state, clubId, loanId) {
+    const club = state.clubs[clubId];
+    const loan = (club.loans || []).find(entry => entry.id === loanId);
+    if (!loan) throw Error('Empréstimo não encontrado.');
+    const due = loanPayoff(loan);
+    if (club.budget < due) throw Error('Saldo insuficiente para quitar.');
+    cash(club, state.week, 'Quitação de empréstimo', -due, 'emprestimos');
+    club.loans = club.loans.filter(entry => entry !== loan);
+    return due;
+  }
+  // Salário pedido pelo jogador: força e idade (auge entre 24 e 30 anos).
+  function salaryDemand(player) {
+    const age = player.age || 25;
+    const factor = age <= 21 ? .85 : age <= 23 ? .95 : age <= 30 ? 1.08 : age <= 33 ? 1 : .85;
+    return Math.max(1000, Math.round(player.skill * player.skill * 2.8 / 100 * factor) * 100);
+  }
+  function renewContract(state, clubId, playerId, years) {
+    const club = state.clubs[clubId];
+    const player = club?.players.find(entry => entry.id === playerId);
+    const span = Number(years);
+    if (!player) throw Error('Jogador não encontrado.');
+    if (![1, 2, 3, 4].includes(span)) throw Error('Escolha de 1 a 4 temporadas.');
+    if (player.contract > 2) throw Error('O contrato ainda é longo; renove quando faltarem duas temporadas ou menos.');
+    player.salary = Math.max(Math.round(player.salary * .9 / 100) * 100, Math.round(salaryDemand(player) * (span >= 3 ? 1.05 : 1) / 100) * 100);
+    player.contract = span + 1;
+    return player;
+  }
+  function contractEnd(state, player) { return state.year + Math.max(1, player.contract || 1) - 1; }
+  // Receitas e despesas de cada rodada (chamado ao fechar a rodada).
+  function roundEconomy(state, results) {
+    const wins = {};
+    for (const result of results) {
+      if (result.hg === result.ag && !result.winner) continue;
+      const winner = result.winner || (result.hg > result.ag ? result.home : result.away);
+      wins[winner] = (wins[winner] || 0) + 1;
+    }
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      const league = state.leagues[club.country + '-' + club.division];
+      if (!club.sponsor || club.sponsor.until < state.year) {
+        const pick = chooseSponsor(state, club.id, 2);
+        if (humans.has(club.id)) state.news.unshift({ week: state.week, text: club.name + ' assinou com ' + pick.name + ' (patrocínio automático).' });
+      }
+      if (league?.tv) cash(club, state.week, 'Cota de TV', league.tv, 'tv');
+      cash(club, state.week, 'Patrocínio · ' + club.sponsor.name, club.sponsor.perRound, 'patrocinio');
+      if (wins[club.id] && club.sponsor.winBonus) cash(club, state.week, 'Bônus de vitória · ' + club.sponsor.name, club.sponsor.winBonus * wins[club.id], 'patrocinio');
+      cash(club, state.week, 'Folha salarial', -wagesOf(club), 'salarios');
+      cash(club, state.week, 'Manutenção do estádio', -maintenanceOf(club), 'estadio');
+      for (const loan of club.loans || []) {
+        const pay = Math.min(loan.installment, loan.principal + loan.interest);
+        const interestPart = Math.min(loan.interest, Math.round(pay * loan.interest / (loan.principal + loan.interest)));
+        loan.interest -= interestPart;
+        loan.principal -= pay - interestPart;
+        loan.left--;
+        cash(club, state.week, 'Parcela de empréstimo', -pay, 'emprestimos');
+      }
+      if (club.loans) club.loans = club.loans.filter(loan => loan.left > 0 && loan.principal + loan.interest > 0);
+      if (club.works && --club.works.left <= 0) {
+        club.capacity = capacityOf(club) + club.works.seats;
+        if (humans.has(club.id)) state.news.unshift({ week: state.week, text: 'Obra concluída: o estádio do ' + club.name + ' agora tem ' + club.capacity.toLocaleString('pt-BR') + ' lugares.' });
+        delete club.works;
+      }
+      if (humans.has(club.id)) {
+        club.cashflow = [...(club.cashflow || []).filter(point => point.year === state.year), { year: state.year, week: state.week, budget: club.budget }];
+      }
+    }
+  }
+  // Premiação da liga pela colocação final: do campeão (meia cota de TV por semana da temporada) ao último (um décimo).
+  function payLeaguePrizes(state) {
+    for (const league of Object.values(state.leagues)) {
+      const rows = sortTable(league.table, state.clubs);
+      rows.forEach((row, index) => {
+        const share = state.lastWeek * (rows.length > 1 ? .5 - .4 * index / (rows.length - 1) : .5);
+        cash(state.clubs[row.id], state.week, 'Premiação · ' + (index + 1) + 'º lugar', Math.round(league.tv * share / 1000) * 1000, 'premios');
+      });
+    }
+  }
+  // Fim de contrato na virada da temporada: a IA renova; o clube de treinador perde quem não renovou.
+  function expireContracts(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      for (const player of [...club.players]) {
+        player.contract = (player.contract || 1) - 1;
+        if (player.contract > 0) continue;
+        const coverage = club.players.length > 18 && club.players.filter(entry => entry.position === player.position).length > (player.position === 'GOL' ? 2 : 4);
+        if (!humans.has(club.id) || !coverage) {
+          player.salary = salaryDemand(player);
+          player.contract = 1 + hash(player.id + '|' + state.year) % 3;
+          if (humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou por falta de reposição no elenco.' });
+          continue;
+        }
+        const destinations = Object.values(state.clubs).filter(entry => !humans.has(entry.id) && entry.country === club.country && entry.players.length < 32);
+        const destination = destinations[hash(player.id + '|livre|' + state.year) % Math.max(1, destinations.length)];
+        club.players.splice(club.players.indexOf(player), 1);
+        club.tactic.starters = club.tactic.starters.filter(id => id !== player.id);
+        if (destination) {
+          player.salary = salaryDemand(player);
+          player.contract = 2;
+          destination.players.push(player);
+        }
+        state.marketLedger.unshift({ week: state.lastWeek, name: player.name, from: club.id, to: destination?.id || '', price: 0, free: true });
+        state.news.unshift({ week: 1, text: player.name + ' saiu do ' + club.name + ' ao fim do contrato.' });
+      }
+    }
+    state.news = state.news.slice(0, 12);
+  }
   function settleFixture(state, entry, refs) {
     const { fixture } = entry;
     const home = state.clubs[fixture.home], away = state.clubs[fixture.away];
@@ -550,23 +758,23 @@ globalThis.V2 = (() => {
       if (cup.champion || (cup.weeks || [])[cup.stage] !== state.week) continue;
       const bracketSize = 2 ** Math.ceil(Math.log2(cup.teams.length));
       const next = cup.teams.slice(0, bracketSize - cup.teams.length);
-      for (const result of results) if (result.comp === cup.id) next.push(result.winner);
+      for (const result of results) if (result.comp === cup.id) {
+        next.push(result.winner);
+        const prize = Math.round((state.leagues[state.clubs[result.winner].country + '-1']?.tv || 300000) * .5 * 2 ** Math.min(cup.stage, 5) / 1000) * 1000;
+        cash(state.clubs[result.winner], state.week, 'Copa · classificação (' + cup.name + ')', prize, 'premios');
+      }
       cup.stage++;
       cup.teams = next;
       if (next.length === 1) {
         cup.champion = next[0];
-        cash(state.clubs[cup.champion], state.week, 'Prêmio · ' + cup.name, 750000, 'premios');
+        cash(state.clubs[cup.champion], state.week, 'Título · ' + cup.name, Math.round((state.leagues[state.clubs[cup.champion].country + '-1']?.tv || 300000) * 6 / 1000) * 1000, 'premios');
       }
     }
     for (const result of results) {
       const club = state.clubs[result.home];
       cash(club, state.week, 'Bilheteria · ' + result.crowd.toLocaleString('pt-BR') + ' torcedores', Math.round(result.crowd * ticketPrice(club)), 'bilheteria');
     }
-    for (const club of Object.values(state.clubs)) {
-      const wages = club.players.reduce((sum, player) => sum + player.salary, 0);
-      cash(club, state.week, 'Patrocínio e TV', Math.round(club.strength * 1550), 'patrocinio');
-      cash(club, state.week, 'Folha salarial', -wages, 'salarios');
-    }
+    roundEconomy(state, results);
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players) {
         if (healing.has(player.id) && player.injury > 0) player.injury--;
@@ -583,8 +791,11 @@ globalThis.V2 = (() => {
     state.news = state.news.slice(0, 12);
     state.ready = [];
     state.activeCoach = 0;
-    if (state.week === state.lastWeek) state.complete = true;
-    else state.week++;
+    if (state.week === state.lastWeek) {
+      payLeaguePrizes(state);
+      for (const club of Object.values(state.clubs)) if (club.cashflow?.length) club.cashflow[club.cashflow.length - 1].budget = club.budget;
+      state.complete = true;
+    } else state.week++;
     return state.latest;
   }
   function simulateWeek(state) { return finishRound(state, beginRound(state)); }
@@ -676,6 +887,7 @@ globalThis.V2 = (() => {
       below.rows.slice(0, count).forEach(row => moves.push([row.id, league.division]));
     }
     moves.forEach(([id, division]) => { state.clubs[id].division = division; });
+    expireContracts(state);
     for (const club of Object.values(state.clubs)) {
       club.lastTrainingWeek = 0;
       for (const player of club.players) {
@@ -685,6 +897,7 @@ globalThis.V2 = (() => {
         Object.assign(player, { goals: 0, assists: 0, apps: 0, ratingSum: 0, yellows: 0, ban: 0 });
       }
       club.book = {};
+      club.cashflow = [];
       cash(club, state.lastWeek, 'Cota da nova temporada', club.division === 1 ? 1200000 : 700000, 'cotas');
     }
     state.year++;
@@ -707,7 +920,7 @@ globalThis.V2 = (() => {
     return focus + ' concluído.';
   }
   function playerPrice(player) { return Math.max(100000, Math.round((player.skill ** 2 * (player.age < 26 ? 315 : 225)) / 10000) * 10000); }
-  function transfer(state, from, to, playerId, selling = false, agreed = null) {
+  function transfer(state, from, to, playerId, selling = false, agreed = null, terms = null) {
     if (state.complete) throw Error('A janela reabre na próxima temporada.');
     const origin = state.clubs[from], destination = state.clubs[to];
     if (!origin || !destination || from === to) throw Error('Clubes da transferência inválidos.');
@@ -723,6 +936,8 @@ globalThis.V2 = (() => {
     origin.players.splice(index, 1);
     origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
     destination.players.push(player);
+    player.salary = terms?.salary ? Math.round(terms.salary / 100) * 100 : Math.max(player.salary, salaryDemand(player));
+    player.contract = terms?.years ? Number(terms.years) + 1 : 3;
     cash(origin, state.week, 'Venda · ' + player.name, price, 'vendas');
     cash(destination, state.week, 'Contratação · ' + player.name, -price, 'compras');
     state.marketLedger.unshift({ week: state.week, name: player.name, from, to, price });
@@ -731,5 +946,6 @@ globalThis.V2 = (() => {
   }
 
   return { motor: M, engineVersion: M.ENGINE_VERSION, YEAR, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, lineUp, benchOf, available, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor,
+    LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, lineUp, benchOf, available, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

@@ -197,3 +197,106 @@ test('resumo financeiro por categoria fecha com a variação do saldo', () => {
   }
   assert.ok(Object.values(state.clubs).some(c => c.book.bilheteria > 0));
 });
+
+test('ingresso: preço de referência rende mais que muito barato ou muito caro; preço muda o público', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'ingresso');
+  const club = state.clubs['bra-1-1'];
+  const base = V2.ticketBase(club);
+  const income = price => V2.expectedCrowd(club, price) * price;
+  assert.ok(income(base) > income(base * .5) && income(base) > income(base * 2.5));
+  assert.ok(V2.expectedCrowd(club, base * .5) > V2.expectedCrowd(club, base * 2));
+  assert.throws(() => V2.setTicket(state, club.id, 2));
+  assert.equal(V2.setTicket(state, club.id, base * 2), base * 2);
+  assert.equal(V2.ticketPrice(club), base * 2);
+});
+
+test('estádio: obra paga na hora e capacidade nova só ao terminar', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'estadio');
+  const club = state.clubs['bra-1-1'];
+  club.budget = 50e6;
+  const before = V2.capacityOf(club), budget = club.budget;
+  const works = V2.expandStadium(state, club.id, 2000);
+  assert.equal(club.budget, budget - 2000 * 850);
+  assert.throws(() => V2.expandStadium(state, club.id, 5000), /andamento/);
+  for (let i = 0; i < works.total - 1; i++) round(state);
+  assert.equal(V2.capacityOf(club), before);
+  round(state);
+  assert.equal(V2.capacityOf(club), before + 2000);
+  assert.equal(club.works, undefined);
+});
+
+test('patrocínio: escolha do treinador vale; sem escolha, assina o equilibrado; bônus por vitória pago', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }, { name: 'B', clubId: 'bra-1-2' }], 'patrocinio');
+  const offers = V2.sponsorOffers(state, state.clubs['bra-1-1']);
+  assert.equal(offers.length, 3);
+  V2.chooseSponsor(state, 'bra-1-1', 1);
+  assert.throws(() => V2.chooseSponsor(state, 'bra-1-1', 0), /já tem/);
+  for (let i = 0; i < 6; i++) round(state);
+  assert.equal(state.clubs['bra-1-1'].sponsor.name, offers[1].name);
+  assert.equal(state.clubs['bra-1-1'].sponsor.until, state.year + 1);
+  assert.ok(state.clubs['bra-1-2'].sponsor, 'patrocínio automático');
+  const wins = state.results.filter(r => r.winner === 'bra-1-1').length;
+  const bonus = state.clubs['bra-1-1'].finances.filter(e => /^Bônus de vitória/.test(e.label)).reduce((a, e) => a + e.amount, 0);
+  assert.equal(bonus, wins * offers[1].winBonus);
+});
+
+test('empréstimo: limite, parcelas por rodada, quitação com desconto', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'emprestimo');
+  const club = state.clubs['bra-1-1'];
+  const limit = V2.loanLimit(state, club);
+  assert.ok(limit >= 100000);
+  assert.throws(() => V2.takeLoan(state, club.id, limit + 100000, 20), /não libera/);
+  const loan = V2.takeLoan(state, club.id, 1000000, 20);
+  assert.equal(loan.interest, 100000);
+  assert.equal(V2.loanLimit(state, club), Math.max(0, Math.floor((club.players.reduce((s, p) => s + V2.playerPrice(p), 0) * .3 - 1100000) / 50000) * 50000));
+  round(state); round(state);
+  assert.equal(club.loans[0].left, 18);
+  assert.equal(club.loans[0].principal + club.loans[0].interest, 1100000 - 2 * loan.installment);
+  club.budget += 5e6;
+  const due = V2.loanPayoff(club.loans[0]);
+  assert.ok(due < club.loans[0].principal + club.loans[0].interest);
+  V2.repayLoan(state, club.id, club.loans[0].id);
+  assert.equal(club.loans.length, 0);
+});
+
+test('contratos: renovação, salário negociado na compra e saída ao fim do contrato', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'contratos');
+  const club = state.clubs['bra-1-1'];
+  club.players.forEach(p => { p.contract = 3; });
+  const renew = club.players[5], leave = club.players.find(p => p.position === 'MEI');
+  assert.throws(() => V2.renewContract(state, club.id, renew.id, 2), /longo/);
+  renew.contract = 1; leave.contract = 1;
+  V2.renewContract(state, club.id, renew.id, 2);
+  assert.equal(V2.contractEnd(state, renew), state.year + 2);
+  assert.ok(renew.salary >= Math.round(V2.salaryDemand(renew) * .9 / 100) * 100);
+  const other = state.clubs['bra-1-5'];
+  const target = other.players.find(p => p.position === 'ATA');
+  V2.transfer(state, other.id, club.id, target.id, false, 1, { salary: 12345, years: 2 });
+  assert.equal(target.salary, 12300);
+  assert.equal(V2.contractEnd(state, target), state.year + 2);
+  while (!state.complete) round(state);
+  const prizes = club.finances.filter(e => /^Premiação/.test(e.label));
+  assert.equal(prizes.length, 1);
+  V2.nextSeason(state);
+  assert.ok(club.players.includes(renew));
+  assert.ok(!club.players.includes(leave), 'quem não renovou sai');
+  assert.ok(state.marketLedger.some(e => e.free && e.name === leave.name));
+});
+
+test('economia estável em várias temporadas: saldos finitos, elencos e contratos válidos', () => {
+  const seasons = Number(process.env.TEMPORADAS || 6);
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }, { name: 'B', clubId: 'arg-2-3' }], 'longo');
+  for (let season = 0; season < seasons; season++) {
+    while (!state.complete) round(state);
+    for (const club of Object.values(state.clubs)) {
+      assert.ok(Number.isFinite(club.budget), club.name + ' saldo inválido');
+      assert.ok(club.players.length >= 15 && club.players.length <= 35, club.name + ' elenco ' + club.players.length);
+      for (const p of club.players) assert.ok(p.contract >= 1 && Number.isFinite(p.salary) && p.salary > 0);
+      const sum = Object.values(club.book).reduce((a, b) => a + b, 0);
+      assert.ok(Number.isFinite(sum));
+    }
+    V2.nextSeason(state);
+  }
+  const budgets = Object.values(state.clubs).map(c => c.budget).sort((a, b) => a - b);
+  assert.ok(budgets[Math.floor(budgets.length / 2)] > 0, 'mediana dos saldos positiva');
+});
