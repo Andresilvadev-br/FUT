@@ -34,6 +34,16 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
   - **Contratos:** fim de contrato de cada jogador, salário pedido e renovação por mais 1 a 3 temporadas.
 - Tema claro e escuro.
 
+### Premium Motion
+
+Animações feitas com o Ultra Motion X (incluído no jogo, funciona offline), com molas naturais e na taxa real do monitor, de 60 a 500 Hz.
+
+- **Abertura cinematográfica (cerca de 7 s):** o estádio acende aos poucos, as linhas do campo e a prancheta tática se desenham, o logo aparece com som e luz e voa para o menu. Ela roda enquanto o jogo carrega de verdade. Pula com clique, Esc, Enter ou espaço, e pode ser desligada.
+- **Novidades:** aparecem sozinhas na primeira vez que cada versão abre, com destaques animados e listas de novidades, melhorias, otimizações e correções. O histórico de versões fica no menu e em Opções.
+- **O Início:** a criação da carreira apresenta cada treinador com seu clube, escudo, cores e formação, um de cada vez. As cinco etapas (universo, elencos, calendário, motor e save) só são marcadas quando terminam de verdade, e o save é relido e conferido antes de a carreira abrir.
+- **Momentos do jogo:** entrada da partida, faixa de gol, transferências, sorteios de mata-mata, títulos com confete, acesso e rebaixamento, prêmios da temporada (artilheiro e craque), virada de temporada e carreira carregada. Os avisos de "Salvando…" e "Salvo" só aparecem depois de o save ser gravado.
+- **Gráficos e animações** (menu e Opções): perfis Econômico, Equilibrado, Premium e Ultra Cinematic, além de ajustes de partículas, efeitos, intensidade, limite de FPS (30 a 240 ou a taxa do monitor), sons, volume e abertura. Na primeira vez, o perfil é escolhido pelo hardware. Com "reduzir movimento" ligado no sistema, o jogo usa o Econômico.
+
 ## Carreiras
 
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.

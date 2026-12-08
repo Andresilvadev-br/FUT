@@ -186,7 +186,7 @@
 .cine-begin.rush > *:not(.cine-canvas) { transition: opacity .35s; opacity: 0; }
 
 /* momentos */
-.cine-moment { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.cine-moment { position: fixed; inset: 0; z-index: 9300; display: grid; place-items: center; pointer-events: none; }
 .cine-moment.blocking { pointer-events: auto; cursor: pointer; }
 .cine-moment.dim { background: radial-gradient(70% 70% at 50% 50%, #000a, #000d); }
 .cine-moment.right { place-items: end end; padding: 0 26px 74px 0; }
@@ -258,8 +258,8 @@
 .mo-load b { font-size: 1.1rem; } .mo-load span { color: #9fb0c2; font-size: .84rem; }
 
 /* gol */
-.cine-goal { position: fixed; left: 0; right: 0; top: 38%; display: grid; place-items: center; pointer-events: none; }
-.cine-goal .band { display: flex; align-items: center; gap: 18px; padding: 12px 60px; color: #fff; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--club) 92%, #000) 18%, color-mix(in srgb, var(--club) 92%, #000) 82%, transparent);
+.cine-goal { position: fixed; z-index: 9300; left: 0; right: 0; top: 38%; display: grid; place-items: center; pointer-events: none; }
+.cine-goal .band { display: flex; align-items: center; gap: 18px; padding: 12px 60px; color: #fff; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--club) 58%, #000) 18%, color-mix(in srgb, var(--club) 58%, #000) 82%, transparent);
   box-shadow: 0 0 60px color-mix(in srgb, var(--glow) 45%, transparent); }
 .cine-goal .band b { font-size: 3.2rem; font-weight: 900; font-style: italic; letter-spacing: -.02em; text-shadow: 0 3px 0 #0006, 0 0 30px var(--glow); }
 .cine-goal .band span { font-weight: 750; font-size: 1.05rem; text-shadow: 0 2px 0 #0006; }

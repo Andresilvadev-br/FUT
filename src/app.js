@@ -1812,7 +1812,7 @@
       if (!entry.match || !entry.goalsSeen) continue;
       for (const side of ['home', 'away']) {
         const now = entry.match.score[side];
-        if (now > entry.goalsSeen[side] && isHuman(entry.fixture[side])) {
+        if (now > entry.goalsSeen[side] && (isHuman(entry.fixture.home) || isHuman(entry.fixture.away))) {
           const goal = V2.liveView(entry.match).highlights.filter(item => item.type === 'goal' && item.side === side).at(-1);
           cinema.goal({ club: teamOf(entry.fixture[side]), scorer: goal?.name || '', minute: goal?.minute || '' });
         }
