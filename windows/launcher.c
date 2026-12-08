@@ -758,7 +758,13 @@ static Bool open_game(void)
         0, 0, instance, 0);
     if (!window) return 0;
     WIN(ShowWindow)(window, 3); /* maximizada */
-    if (create(0, window_data, 0, &environment_handler) < 0) {
+    const WChar *runtime = 0;
+#ifdef UPDATE_TEST
+    /* Teste do CI: BRASFC_TESTE_RUNTIME aponta para uma pasta sem WebView2 e simula um Windows sem o runtime. */
+    static WChar missing[PATH_CAPACITY];
+    if (environment(missing, L"BRASFC_TESTE_RUNTIME")) runtime = missing;
+#endif
+    if (create(runtime, window_data, 0, &environment_handler) < 0) {
         Handle closing = window;
         window = 0;
         WIN(DestroyWindow)(closing);

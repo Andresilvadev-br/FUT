@@ -154,9 +154,9 @@ jobs:
           if (-not (Select-String -Quiet -SimpleMatch 'save antigo' "$local/Janela/EBWebView/Default/Teste/marca.txt")) { throw 'os saves do Edge não foram copiados' }
           if (Test-Path "$local/Janela/EBWebView/Default/Cache/marca.txt") { throw 'o cache do Edge foi copiado' }
           Close
-          $env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER = 'C:\nao-existe'
-          $line = Run dist/BRASFC-V2.exe
-          Remove-Item Env:WEBVIEW2_BROWSER_EXECUTABLE_FOLDER
+          $env:BRASFC_TESTE_RUNTIME = 'C:\nao-existe'
+          $line = Run dist/BRASFC-V2-teste.exe
+          Remove-Item Env:BRASFC_TESTE_RUNTIME
           if ($line -notlike 'edge *BRASFC-V2.html#app') { throw 'sem WebView2, o jogo não abriu no Edge' }
           $edge = (Get-CimInstance Win32_Process -Filter "name='msedge.exe'" | Where-Object CommandLine -like '*--app=*BRASFC-V2.html*' | Select-Object -First 1).CommandLine
           if ($edge -notlike '*--user-data-dir=*Perfil*') { throw 'Edge não abriu o jogo em modo aplicativo' }
