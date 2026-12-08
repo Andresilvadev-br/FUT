@@ -13,7 +13,8 @@
   const posCode = player => player.pos || posCode(player);
   const posOrder = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
   const statusOf = player => player.injury > 0 ? { cls: 'out', text: 'Lesionado · ' + player.injury + (player.injury > 1 ? ' rodadas' : ' rodada') } :
-    player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } : null;
+    player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } :
+    Object.entries(player.cupBans || {}).some(([, n]) => n > 0) ? { cls: 'out', text: 'Suspenso na copa', cup: true } : null;
   const avgRating = player => player.apps && player.ratingSum ? (player.ratingSum / player.apps).toFixed(1) : '—';
   const posName = { GOL: 'Goleiro', DEF: 'Defensor', MEI: 'Meio-campo', ATA: 'Atacante' };
   const intensityLabel = { Baixa: 'Leve', Normal: 'Normal', Alta: 'Forte' };
@@ -275,7 +276,7 @@
   }
   function upcoming(club, limit = 3) {
     if (career.complete) return [];
-    return career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))
+    return [...V2.cupFixtures(career), ...career.fixtures].filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))
       .sort((a, b) => a.week - b.week).slice(0, limit);
   }
   function compName(match) {
@@ -451,7 +452,8 @@
       short(squadValue(club)) + '</b></span></div></div>' + playerTable(club, { own: true });
   }
   function lineupView(club) {
-    const lineup = V2.lineUp(club);
+    const coming = upcoming(club, 1)[0] || null;
+    const lineup = V2.lineUp(club, coming);
     const ids = new Set(lineup.map(player => player.id));
     const shape = V2.slots(club.tactic.formation);
     const pickPlayer = swapPick && club.players.find(player => player.id === swapPick);
@@ -469,7 +471,7 @@
       'Clique em um titular no campo e depois em um reserva para trocar. Lesionados e suspensos não podem ser escalados.') + '</p></div>' +
       '<div class="lineup-grid fill"><div class="pitch-wrap"><div class="pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></div>' +
       '<div class="lineup-side"><section class="bench"><h3>Reservas</h3><div class="bench-grid">' + bench.map(player => {
-        const status = statusOf(player);
+        const status = !V2.available(player, coming) ? (player.injury ? statusOf(player) : { cls: 'out', text: coming?.cup ? 'Suspenso na copa' : statusOf(player)?.text || 'Suspenso' }) : null;
         return '<button type="button" class="bench-player' + (pickPlayer && !status ? ' eligible' : '') + (status ? ' unavailable' : '') + '" data-action="swap" data-value="' + esc(player.id) + '"' +
           (status ? ' disabled title="' + esc(status.text) + '"' : '') + '><i class="pos-tag pos-' + esc(player.position) + '">' + posCode(player) + '</i><b>' + player.skill + '</b><span>' + esc(player.name) + '</span><small>' +
           (status ? status.text : 'E:' + player.fitness) + '</small></button>';
@@ -535,7 +537,8 @@
         '<p class="muted">Ninguém pontuou ainda.</p>') + '</section>' +
       '<section class="panel"><h3>Copas</h3>' + Object.values(career.cups).map(cup => '<div class="cup-row"><span>' + esc(cup.name) + '</span><small>' +
         (cup.champion ? '🏆 ' + esc(career.clubs[cup.champion].name) : (cup.teams.includes(club.id) ? 'Seu time segue vivo · ' : '') + count(cup.teams.length, 'clube', 'clubes')) +
-        '</small></div>').join('') + '</section></div></div>';
+        '</small></div>').join('') + (career.mundial && !career.cups.MUN ? '<div class="cup-row"><span>Mundial de Clubes</span><small>Campeões da temporada · semanas ' +
+        career.mundial.weeks[0] + '–' + career.mundial.weeks.at(-1) + '</small></div>' : '') + '</section></div></div>';
   }
   function teams(club) {
     const target = career.clubs[browseClub] || career.clubs[Object.keys(career.clubs).find(id => id !== club.id)] || club;
@@ -647,9 +650,12 @@
         '<li><span>Bônus por vitória</span><b>' + (club.sponsor.winBonus ? money(club.sponsor.winBonus) : '—') + '</b></li><li><span>Contrato até</span><b>' + club.sponsor.until + '</b></li></ul>' +
         '<p class="hint">Novas propostas chegam quando o contrato terminar.</p>' :
       '<p class="notice">O clube está sem patrocinador. Escolha uma proposta; se a rodada for jogada antes, a proposta equilibrada é assinada automaticamente.</p>' +
-        '<div class="sponsor-list">' + offers.map(offer => '<div class="sponsor"><b>' + esc(offer.name) + '</b><small>' + esc(offer.note) + '</small><span>' + money(offer.perRound) + ' por rodada' +
+        '<div class="sponsor-list">' + offers.map(offer => '<div class="sponsor' + (offer.withdrawn ? ' gone' : '') + '"><b>' + esc(offer.name) + '</b><small>' +
+          esc(offer.withdrawn ? 'A empresa retirou a proposta depois do pedido de aumento.' : offer.note + (offer.talk ? ' Aumento aceito.' : '')) + '</small><span>' + money(offer.perRound) + ' por rodada' +
           (offer.winBonus ? ' + ' + money(offer.winBonus) + ' por vitória' : '') + ' · ' + count(offer.seasons, 'temporada', 'temporadas') + '</span>' +
-          btn('Assinar', 'choose-sponsor', String(offer.id), 'small primary', career.complete) + '</div>').join('') + '</div>') + '</section>' +
+          (offer.withdrawn ? '' : '<span class="sponsor-actions">' + btn('Assinar', 'choose-sponsor', String(offer.id), 'small primary', career.complete) +
+            (offer.talk ? '' : btn('Pedir +10%', 'negotiate-sponsor', offer.id + '|10', 'small', career.complete) + btn('Pedir +20%', 'negotiate-sponsor', offer.id + '|20', 'small', career.complete)) + '</span>') +
+          '</div>').join('') + '</div><p class="hint">Cada proposta aceita um pedido de aumento por temporada. +10% costuma passar; +20% é arriscado. Se a empresa recusar, retira a proposta.</p>') + '</section>' +
       '<section class="panel"><h3>Televisão e premiação</h3><ul class="facts"><li><span>Cota de TV por rodada (' + esc(league.name) + ')</span><b class="positive">' + money(league.tv || 0) + '</b></li>' +
       '<li><span>Premiação do campeão da liga</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .5 / 1000) * 1000) + '</b></li>' +
       '<li><span>Premiação do último colocado</span><b>' + money(Math.round((league.tv || 0) * career.lastWeek * .1 / 1000) * 1000) + '</b></li>' +
@@ -826,9 +832,10 @@
       return { hg: view.home.goals, ag: view.away.goals, last, view, finished: entry.match.finished };
     }
     const shown = entry.quick.events.filter(event => event.minute <= minute);
-    const goal = shown.at(-1);
-    return { hg: shown.filter(event => event.team === entry.fixture.home).length, ag: shown.filter(event => event.team === entry.fixture.away).length,
-      last: goal && { type: 'goal', name: goal.name, label: String(goal.minute), half: goal.minute > 45 ? 2 : 1 }, finished: minute >= 90 };
+    const goals = shown.filter(event => !event.type || event.type === 'goal');
+    const last = shown.filter(event => ['goal', 'yellow', 'red'].includes(event.type || 'goal')).at(-1);
+    return { hg: goals.filter(event => event.team === entry.fixture.home).length, ag: goals.filter(event => event.team === entry.fixture.away).length,
+      last: last && { type: last.type || 'goal', name: last.name, label: String(last.minute), half: last.minute > 45 ? 2 : 1 }, finished: minute >= 90 };
   }
   const eventIcon = { goal: '⚽', yellow: '🟨', red: '🟥', injury: '✚', sub: '⇄', penalty_miss: '✗', goal_disallowed: '🚩' };
   function lastEvent(item) {
@@ -842,10 +849,10 @@
     for (const entry of live.entries) (byComp.get(entry.fixture.comp) || byComp.set(entry.fixture.comp, []).get(entry.fixture.comp)).push(entry);
     const groups = [...byComp.entries()].map(([comp, entries]) => {
       const first = entries[0].fixture;
-      const country = first.cup ? (comp === 'INT' ? '' : comp) : career.leagues[comp]?.country;
+      const country = first.cup ? (comp === 'INT' || comp === 'MUN' ? '' : comp) : career.leagues[comp]?.country;
       const human = entries.some(entry => humanIds.has(entry.fixture.home) || humanIds.has(entry.fixture.away));
-      const mine = comp === 'INT' ? entries.some(entry => countries.has(career.clubs[entry.fixture.home].country) || countries.has(career.clubs[entry.fixture.away].country)) : countries.has(country);
-      const weight = human ? 0 : comp === 'INT' ? 1 : first.cup ? 2 : 3 + (career.leagues[comp]?.division || 9);
+      const mine = comp === 'INT' || comp === 'MUN' ? entries.some(entry => countries.has(career.clubs[entry.fixture.home].country) || countries.has(career.clubs[entry.fixture.away].country)) : countries.has(country);
+      const weight = human ? 0 : comp === 'MUN' ? .5 : comp === 'INT' ? 1 : first.cup ? 2 : 3 + (career.leagues[comp]?.division || 9);
       return { comp, title: compTitle(first), entries, human, mine, weight };
     }).sort((x, y) => x.weight - y.weight || x.title.localeCompare(y.title, 'pt-BR'));
     return groups;
@@ -896,6 +903,8 @@
     const bench = squad.bench.map(item => '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + '"' + (human && live.pick && live.pickSide === side && !pendingIn.has(item.id) ? ' data-action="live-sub" data-value="' + esc(side + '|' + item.id) + '"' : ' disabled') + '>' +
       shirt(club) + '<b>' + esc(item.player.shortName || item.player.name) + '</b><small>' + item.player.position + ' - F:' + skill(item.id) + ' E:' + item.condition + '</small></button>').join('');
     const selects = human ? '<div class="bf-controls">' +
+      '<label>Formação<select data-input="live-tactic" data-name="formation" data-side="' + side + '">' + Object.keys(V2.formations).map(value =>
+        option(value, value, (squad.pending.find(d => d.type === 'formation') || {}).value || squad.formation)).join('') + '</select></label>' +
       '<label>Mentalidade<select data-input="live-tactic" data-name="mentality" data-side="' + side + '">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, squad.mentality)).join('') + '</select></label>' +
       '<label>Estilo de jogo<select data-input="live-tactic" data-name="style" data-side="' + side + '">' + Object.entries(V2.playStyles).map(([value, label]) => option(value, label, squad.style)).join('') + '</select></label>' +
       '<label>Marcação<select data-input="live-tactic" data-name="intensity" data-side="' + side + '">' + [['Baixa', 'Leve'], ['Normal', 'Normal'], ['Alta', 'Forte']].map(([value, label]) =>
@@ -954,9 +963,30 @@
     }
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
+    saveLiveProgress();
     paintLive();
   }
-  function startLive(round) {
+  // Registro da rodada ao vivo no save: decisões do treinador e minuto atual, para retomar se o jogo fechar.
+  function logDecision(entry, side, change) {
+    if (!career.liveLog) return;
+    career.liveLog.decisions.push({ entry: live.entries.indexOf(entry), side, change, tick: entry.match.tick });
+    career.liveLog.tick = live.tick;
+    remember().catch(() => {});
+  }
+  function saveLiveProgress(force = false) {
+    if (!live || !career.liveLog || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
+    live.savedAt = Date.now();
+    career.liveLog.tick = Math.min(live.tick, 6000);
+    remember().catch(() => {});
+  }
+  // Ao esconder ou fechar a janela, grava o minuto atual da rodada (o resto já está no save).
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
+  window.addEventListener('pagehide', () => saveLiveProgress(true));
+  function decide(entry, side, change) {
+    V2.liveDecide(entry.match, side, change);
+    logDecision(entry, side, change);
+  }
+  function startLive(round, resumeAt = 0) {
     stopLive();
     const entries = round.entries;
     const humanIds = career.coaches.map(coach => coach.clubId);
@@ -970,6 +1000,14 @@
       live.filter = liveGroups()[0]?.comp || 'todos';
     }
     if (!entries.length) live.done = true;
+    if (resumeAt) {
+      live.tick = resumeAt; live.paused = true;
+      for (const entry of entries) if (entry.match) entry.injuries = entry.match.events.filter(event => event.type === 'injury' && isHuman(entry.fixture[event.side]) && !entry.match.teams[event.side].ai).length;
+      if (!entries.some(entry => entry.match && !entry.match.finished) && resumeAt >= 90 * 60) live.done = true;
+    } else {
+      career.liveLog = { year: round.year, week: round.week, tick: 0, decisions: [] };
+      remember().catch(() => {});
+    }
     live.timer = setInterval(liveTick, 100);
   }
   function paintLive() {
@@ -1076,6 +1114,13 @@
     career = V2.prepareState(value);
     saveId = target;
     enterCareer();
+    // Rodada que ficou pela metade: refaz até o minuto salvo, com as mesmas decisões, e espera o treinador.
+    const round = career.liveLog && V2.resumeRound(career, career.liveLog);
+    if (round) {
+      startLive(round, career.liveLog.tick || 1);
+      render();
+      announce('Rodada retomada no minuto ' + Math.min(90, Math.floor((career.liveLog.tick || 0) / 60) + 1) + '. Clique em Continuar.');
+    } else if (career.liveLog) { delete career.liveLog; }
   }
   async function backup(target) {
     const value = target === saveId && career ? career : await storage('get', 'save:' + target);
@@ -1182,13 +1227,14 @@
       }
       case 'swap': {
         const club = selectedClub();
-        const lineup = V2.lineUp(club);
+        const coming = upcoming(club, 1)[0] || null;
+        const lineup = V2.lineUp(club, coming);
         const starter = lineup.some(player => player.id === value);
         if (starter) { swapPick = swapPick === value ? '' : value; render(); break; }
         if (!swapPick) throw Error('Primeiro clique no titular que vai sair.');
         const out = club.players.find(player => player.id === swapPick), incoming = club.players.find(player => player.id === value);
         if (!out || !incoming) throw Error('Jogador não encontrado.');
-        if (!V2.available(incoming)) throw Error(incoming.name + ' está ' + (incoming.injury ? 'lesionado' : 'suspenso') + '.');
+        if (!V2.available(incoming, coming)) throw Error(incoming.name + ' está ' + (incoming.injury ? 'lesionado' : 'suspenso') + '.');
         club.tactic.starters = lineup.map(player => player.id === out.id ? incoming.id : player.id);
         swapPick = '';
         await remember(); render(); announce(incoming.name + ' entra no lugar de ' + out.name + '.');
@@ -1213,9 +1259,9 @@
         break;
       }
       case 'live-speed': if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
-      case 'live-pause': if (live) { live.paused = !live.paused; paintLive(); } return;
+      case 'live-pause': if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
       case 'live-skip':
-        if (live) { for (const entry of live.entries) if (entry.match && !entry.match.finished) entry.match.runToEnd(); live.tick = 6000; live.done = true; live.paused = false; paintLive(); }
+        if (live) { for (const entry of live.entries) if (entry.match && !entry.match.finished) entry.match.runToEnd(); live.tick = 6000; live.done = true; live.paused = false; if (career.liveLog) { career.liveLog.tick = 6000; remember().catch(() => {}); } paintLive(); }
         return;
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
@@ -1229,7 +1275,7 @@
         const [side, id] = value.split('|');
         const entry = live.entries[live.subs];
         const leaving = entry.match.player(live.pick)?.name, coming = entry.match.player(id)?.name;
-        V2.liveDecide(entry.match, side, { sub: { out: live.pick, in: id } });
+        decide(entry, side, { sub: { out: live.pick, in: id } });
         live.pick = null; live.pickSide = null;
         announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.');
         paintLive();
@@ -1237,6 +1283,7 @@
       }
       case 'live-close': {
         const latest = V2.finishRound(career, live.round);
+        delete career.liveLog;
         stopLive();
         generateOffers(latest.week);
         await remember();
@@ -1305,6 +1352,12 @@
       case 'choose-sponsor': {
         const sponsor = V2.chooseSponsor(career, selectedClub().id, value);
         await remember(); render(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
+      }
+      case 'negotiate-sponsor': {
+        const [index, pct] = value.split('|');
+        const { accepted, offer } = V2.negotiateSponsor(career, selectedClub().id, index, pct);
+        await remember(); render();
+        announce(accepted ? offer.name + ' aceitou: ' + money(offer.perRound) + ' por rodada.' : offer.name + ' não aceitou e retirou a proposta.', !accepted); break;
       }
       case 'take-loan': {
         const loan = V2.takeLoan(career, selectedClub().id, document.querySelector('[data-input="loan-amount"]')?.value, Number(document.querySelector('[data-input="loan-term"]')?.value));
@@ -1463,14 +1516,14 @@
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-assistant': {
           const entry = live.entries[live.subs];
-          V2.liveDecide(entry.match, field.dataset.side, { assistant: field.checked });
+          decide(entry, field.dataset.side, { assistant: field.checked });
           announce(field.checked ? 'O assistente volta a fazer as trocas.' : 'Você assumiu as trocas deste time.');
           paintLive(); return;
         }
         case 'live-tactic': {
           const entry = live.entries[live.subs];
           const name = field.dataset.name;
-          V2.liveDecide(entry.match, field.dataset.side, { [name]: name === 'corridor' ? Number(value) : value });
+          decide(entry, field.dataset.side, { [name]: name === 'corridor' ? Number(value) : value });
           announce('Ajuste enviado ao time.');
           paintLive(); return;
         }

@@ -9,7 +9,7 @@ Manager de futebol offline para Windows, com simulação própria e carreiras lo
 3. O banco que acompanha o jogo tem 10 países com duas divisões cada, 160 clubes e 3.520 jogadores fictícios. Para jogar com todas as ligas e times, clique em **Baixar banco completo** no menu inicial ou nas configurações iniciais, ou em **Importar arquivo** para usar um ZIP de patch.
 4. Use a tela **Carreiras** para exportar backups JSON. O save automático fica na pasta `%LOCALAPPDATA%\BRASFC V2\Perfil`.
 
-O `BRASFC-V2.exe` usa o Microsoft Edge, que já vem no Windows 10 e 11, em modo aplicativo, com um perfil só do jogo. Sem o Edge, ele usa o Google Chrome. Sem nenhum dos dois, abre no navegador padrão.
+O `BRASFC-V2.exe` usa o Microsoft Edge, que já vem no Windows 10 e 11, em modo aplicativo, com um perfil só do jogo. Sem o Edge, ele usa o Google Chrome. Sem nenhum dos dois, abre no navegador padrão. A janela é do Edge (ou do Chrome) e não uma janela WebView2 nativa, então o ícone na barra de tarefas é o do navegador.
 
 Quem jogou a versão 0.1.0 tem os saves no navegador padrão. Para trazer uma carreira para a janela do jogo, abra `BRASFC-V2.html` no navegador antigo, exporte o backup na tela **Carreiras** e importe-o na janela do jogo.
 
@@ -26,7 +26,7 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - Finanças em cinco abas:
   - **Resumo:** receitas e despesas da temporada por categoria, gráfico do saldo rodada a rodada e extrato.
   - **Estádio e ingresso:** preço do ingresso com público e renda estimados por faixa de preço, e ampliação do estádio (+2.000, +5.000 ou +10.000 lugares, paga na hora, pronta em 6 a 16 rodadas). A manutenção cresce com a capacidade.
-  - **Patrocínio e TV:** três propostas de patrocínio por contrato (fixo maior, fixo menor com bônus por vitória, ou equilibrado), cota de TV por rodada e premiação da liga.
+  - **Patrocínio e TV:** três propostas de patrocínio por contrato (fixo maior, fixo menor com bônus por vitória, ou equilibrado), cota de TV por rodada e premiação da liga. Cada proposta aceita um pedido de aumento por temporada: +10% costuma passar, +20% é arriscado, e a recusa retira a proposta.
   - **Empréstimos:** até 30% do valor do elenco, em 10, 20 ou 38 rodadas (juros de 5%, 10% ou 18%), com parcelas por rodada e quitação antecipada com desconto.
   - **Contratos:** fim de contrato de cada jogador, salário pedido e renovação por mais 1 a 3 temporadas.
 - Tema claro e escuro.
@@ -35,11 +35,12 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.
 - Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
-- Ligas em turno ou turno e returno, copas nacionais e uma copa entre clubes de vários países. O calendário da liga alterna mando de campo: ninguém joga mais de duas rodadas seguidas em casa ou fora.
+- Ligas em turno ou turno e returno, copas nacionais, uma copa entre clubes de vários países e o **Mundial de Clubes** nas últimas semanas da temporada (8 campeões com mais de um país ativo, 4 com um só país), em campo neutro. O calendário da liga alterna mando de campo: ninguém joga mais de duas rodadas seguidas em casa ou fora.
 - Economia:
   - **Receitas:** bilheteria (público × ingresso), cota de TV igual para a divisão (proporcional à folha típica da liga), patrocínio, premiação da liga pela colocação final (paga na última rodada), prêmio por fase de copa e cota de início de temporada.
   - **Despesas:** folha salarial, manutenção do estádio, obras e parcelas de empréstimo.
   - **Contratos:** na compra, o treinador oferece salário e duração do contrato; o jogador recusa salário abaixo do que pede. Quem não renova sai do clube de treinador na virada da temporada. Os clubes da IA renovam.
+  - **Clubes da IA:** ajustam o ingresso pela ocupação do estádio, ampliam o estádio quando lota e há caixa, pegam empréstimo quando o saldo fica muito negativo e quitam quando sobra dinheiro.
   - **Confiança:** ingresso acima da referência baixa a confiança da torcida; dívida bancária alta baixa a da diretoria.
   - **Calibragem:** em três temporadas simuladas, a 1ª divisão fechou com saldo positivo de 6% a 44% da folha (mediana) e a 2ª perto do zero a zero, com alguns clubes no vermelho. Um teste de 30 temporadas confere saldos, elencos e contratos válidos.
 - Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
@@ -51,7 +52,8 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - **Rodada ao vivo** no estilo Brasfoot.
   - **Jogo em destaque.** O jogo do treinador fica em cima, com estádio, público, placar, lances (gols, cartões) e estatísticas: posse, finalizações, no gol/fora, desarmes e passes errados.
   - **Lista de jogos.** Embaixo ficam os jogos das competições do país dos treinadores, cada um com estádio, público e último lance. O seletor **Ver** mostra outras competições.
-  - **Substituições e tática.** A tela pausa o jogo e mostra os dois campos, reservas com força e energia, mentalidade, estilo, marcação e "concentrar ataques". As trocas entram na próxima parada.
+  - **Substituições e tática.** A tela pausa o jogo e mostra os dois campos, reservas com força e energia, formação, mentalidade, estilo, marcação e "concentrar ataques". As trocas entram na próxima parada. A troca de formação reposiciona os jogadores em campo pelo "melhor 11" do BRASFC.
+  - **Retomada.** O progresso da rodada ao vivo é salvo a cada poucos segundos, ao pausar e ao fechar a janela. Ao reabrir, a rodada volta no mesmo minuto, com o mesmo placar e as mesmas decisões.
   - **Assistente.** O assistente faz as trocas automáticas enquanto estiver ligado. Com ele desligado, uma lesão pausa o jogo e abre a tela de substituição.
   - **Sem jogo do treinador.** Na semana em que nenhum treinador joga, a tela mostra os **jogos importantes** (copas, copa internacional) em simulação rápida (16x).
 - Público por partida (capacidade, fase do mandante e adversário) e bilheteria calculada pelo público.
@@ -61,11 +63,11 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 O BRASFC V2 usa o motor do **BRASFC original** ([Andresilvadev-br/BRASFC](https://github.com/Andresilvadev-br/BRASFC), versão 0.14.0, motor 0.5.3), sem reescrita. Os módulos estão em `vendor/brasfc-motor` como cópias sem alteração e são empacotados em `src/motor-brasfc.js`. A origem de cada arquivo está em [ORIGEM.md](vendor/brasfc-motor/ORIGEM.md).
 
 - **Jogos com treinador humano** rodam no motor completo, segundo a segundo, ao vivo. As decisões tomadas durante o jogo vão para o motor, e o placar gravado é o da partida assistida. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
-- **Os demais jogos** usam o modelo rápido do próprio BRASFC (`quick.ts`). Esse modelo foi calibrado pelo motor completo. Pênaltis em copas usam a disputa do BRASFC.
+- **Os demais jogos** usam o modelo rápido do próprio BRASFC (`quick.ts`). Esse modelo foi calibrado pelo motor completo. Pênaltis em copas usam a disputa do BRASFC. Como o `quick.ts` só produz placar, o V2 sorteia cartões e lesões nesses jogos nas taxas medidas no motor completo (240 jogos: 4,9 amarelos, 0,41 expulsão e 0,37 lesão por jogo).
 - **Atributos.** Os atributos completos vêm do gerador do BRASFC a partir da força, da posição detalhada (ZAG, LD, VOL, PE…) e do id de cada atleta. A tela de elenco mostra um resumo em 7 colunas e a ficha mostra os 27 atributos.
 - **Escalação.** A escalação usa o "melhor 11" do BRASFC, que encaixa os atletas nos slots da formação pelo algoritmo húngaro. Lesionados e suspensos ficam fora. Atleta fora da posição de origem rende menos.
 - **Consequências das partidas.**
-  - Três amarelos ou uma expulsão suspendem por um jogo, como no regulamento padrão do BRASFC.
+  - Três amarelos ou uma expulsão suspendem por um jogo, como no regulamento padrão do BRASFC. Cartões e suspensões são contados por competição: a liga e cada copa têm sua própria contagem.
   - Lesões duram de 7 a 18 dias, ou até 30 com o atleta esgotado. No V2 isso vira rodadas semanais.
   - A energia do atleta sai da condição final no motor. A recuperação semanal segue o BRASFC: cerca de 30 pontos, conforme a resistência.
 - **Clubes da IA.** Cada clube da IA recebe um dos sete perfis de treinador do BRASFC, com formação, mentalidade e estilo próprios e ajustes durante o jogo.
@@ -87,12 +89,12 @@ Medição em três temporadas com quatro treinadores e três países (193 jogos 
 
 Escanteios ficaram acima da referência: 13,8 por jogo, contra ~10,7. São 0,30 expulsão e 4,3 amarelos por jogo. A rodada leva cerca de 0,2 s por jogo de treinador humano.
 
-Ainda não ligado ao V2:
-- A troca de formação durante a partida ainda não tem interface. O motor aceita essa decisão.
+Limitações conhecidas:
 - O domínio tático (`tactical.ts`) está incluído no pacote, mas não é usado: todos os times jogam com a execução de referência.
-- A suspensão é contada em todas as competições juntas.
-- Nos jogos do modelo rápido não há cartões nem lesões.- Os clubes da IA não mexem no ingresso, não ampliam estádio e não pegam empréstimo.
-- O patrocínio é escolhido entre propostas prontas, sem negociação de valores.
+- Não há Copa do Mundo de seleções nem convocações.
+- Saves criados antes da versão 0.3.0 mantêm o calendário da temporada em andamento; a alternância de mando vale a partir da temporada seguinte ou de uma carreira nova.
+
+A comparação item a item com o Brasfoot está em [FEATURE_PARITY.md](FEATURE_PARITY.md).
 
 ## Patches e dados
 
