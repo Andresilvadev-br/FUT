@@ -149,21 +149,26 @@ globalThis.V2 = (() => {
     });
     return { name: 'Banco BRASFC V2', version: '2026.1', source: 'Clubes e jogadores fictícios', clubs, leagues };
   }
+  // Tabela de Berger (de Werra): mando alternado, no máximo dois jogos seguidos em casa ou fora.
+  // O returno começa pela 2ª rodada do turno, sem repetir de imediato o último confronto.
   function roundRobin(ids, twoRounds = true) {
     if (ids.length < 2) return [];
-    const rotating = [...ids];
-    if (rotating.length % 2) rotating.push(null);
-    const rounds = [];
-    for (let week = 0; week < rotating.length - 1; week++) {
+    const list = [...ids];
+    if (list.length % 2) list.push(null);
+    const n = list.length, m = n - 1, rounds = [];
+    for (let r = 0; r < m; r++) {
       const pairs = [];
-      for (let i = 0; i < rotating.length / 2; i++) {
-        const a = rotating[i], b = rotating[rotating.length - i - 1];
-        if (a && b) pairs.push((i + week) % 2 === 0 ? [a, b] : [b, a]);
+      const fixed = [list[n - 1], list[r]];
+      pairs.push(r % 2 === 0 ? fixed : [fixed[1], fixed[0]]);
+      for (let k = 1; k < n / 2; k++) {
+        const a = list[(r + k) % m], b = list[(r - k + m) % m];
+        pairs.push(k % 2 === 1 ? [a, b] : [b, a]);
       }
-      rounds.push(pairs);
-      rotating.splice(1, 0, rotating.pop());
+      rounds.push(pairs.filter(([a, b]) => a && b));
     }
-    return twoRounds ? [...rounds, ...rounds.map(pairs => pairs.map(([a, b]) => [b, a]))] : rounds;
+    if (!twoRounds) return rounds;
+    const back = rounds.length > 2 ? [...rounds.slice(1), rounds[0]] : rounds;
+    return [...rounds, ...back.map(pairs => pairs.map(([a, b]) => [b, a]))];
   }
   function resetTable(ids) {
     return Object.fromEntries(ids.map(id => [id, { id, games: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0 }]));
@@ -358,10 +363,13 @@ globalThis.V2 = (() => {
       ...(club.tactic.coach ? { coach: M.COACH_PROFILES[club.tactic.coach] } : {})
     };
   }
-  function cash(club, week, label, amount) {
+  // Movimentação financeira: entra no extrato e no resumo da temporada, por categoria.
+  function cash(club, week, label, amount, kind = 'outros') {
     club.budget += amount;
-    club.finances.unshift({ week, label, amount });
-    club.finances = club.finances.slice(0, 24);
+    club.finances.unshift({ week, label, amount, kind });
+    club.finances = club.finances.slice(0, 60);
+    club.book ||= {};
+    club.book[kind] = (club.book[kind] || 0) + amount;
   }
   function matchSeed(state, fixture) { return hash(state.seed + '|' + state.year + '|' + fixture.id); }
   // Minuto oficial a partir do tick (1 tick = 1 s), como Match.minuteLabel do motor original.
@@ -547,16 +555,17 @@ globalThis.V2 = (() => {
       cup.teams = next;
       if (next.length === 1) {
         cup.champion = next[0];
-        cash(state.clubs[cup.champion], state.week, 'Prêmio · ' + cup.name, 750000);
+        cash(state.clubs[cup.champion], state.week, 'Prêmio · ' + cup.name, 750000, 'premios');
       }
     }
     for (const result of results) {
       const club = state.clubs[result.home];
-      cash(club, state.week, 'Bilheteria · ' + result.crowd.toLocaleString('pt-BR') + ' torcedores', Math.round(result.crowd * ticketPrice(club)));
+      cash(club, state.week, 'Bilheteria · ' + result.crowd.toLocaleString('pt-BR') + ' torcedores', Math.round(result.crowd * ticketPrice(club)), 'bilheteria');
     }
     for (const club of Object.values(state.clubs)) {
       const wages = club.players.reduce((sum, player) => sum + player.salary, 0);
-      cash(club, state.week, 'Folha e patrocínio', Math.round(club.strength * 1550) - wages);
+      cash(club, state.week, 'Patrocínio e TV', Math.round(club.strength * 1550), 'patrocinio');
+      cash(club, state.week, 'Folha salarial', -wages, 'salarios');
     }
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players) {
@@ -675,7 +684,8 @@ globalThis.V2 = (() => {
         player.fitness = 100;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, ratingSum: 0, yellows: 0, ban: 0 });
       }
-      cash(club, state.lastWeek, 'Cota da nova temporada', club.division === 1 ? 1200000 : 700000);
+      club.book = {};
+      cash(club, state.lastWeek, 'Cota da nova temporada', club.division === 1 ? 1200000 : 700000, 'cotas');
     }
     state.year++;
     state.latest = null;
@@ -713,8 +723,8 @@ globalThis.V2 = (() => {
     origin.players.splice(index, 1);
     origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
     destination.players.push(player);
-    cash(origin, state.week, 'Venda · ' + player.name, price);
-    cash(destination, state.week, 'Contratação · ' + player.name, -price);
+    cash(origin, state.week, 'Venda · ' + player.name, price, 'vendas');
+    cash(destination, state.week, 'Contratação · ' + player.name, -price, 'compras');
     state.marketLedger.unshift({ week: state.week, name: player.name, from, to, price });
     state.marketLedger = state.marketLedger.slice(0, 60);
     return { player, price, origin, destination };

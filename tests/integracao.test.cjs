@@ -162,3 +162,38 @@ test('renda de bilheteria vem do público da partida', () => {
   const line = club.finances.find((f) => f.label.startsWith('Bilheteria'));
   assert.equal(line.amount, Math.round(home.crowd * V2.ticketPrice(club)));
 });
+
+test('calendário da liga alterna mando: no máximo dois jogos seguidos em casa ou fora', () => {
+  for (const n of [4, 6, 10, 16, 19, 20]) {
+    const ids = Array.from({ length: n }, (_, i) => 't' + i);
+    const rounds = V2.roundRobin(ids, true);
+    const seq = {}, seen = new Set();
+    for (const pairs of rounds) {
+      const busy = new Set();
+      for (const [h, a] of pairs) {
+        assert.ok(!busy.has(h) && !busy.has(a), 'time duas vezes na mesma rodada');
+        busy.add(h); busy.add(a);
+        assert.ok(!seen.has(h + '>' + a), 'confronto repetido com o mesmo mando');
+        seen.add(h + '>' + a);
+        (seq[h] ||= []).push('C'); (seq[a] ||= []).push('F');
+      }
+    }
+    assert.equal(seen.size, n * (n - 1));
+    for (const s of Object.values(seq)) assert.ok(!/(CCC|FFF)/.test(s.join('')), n + ' times: ' + s.join(''));
+    const last = rounds[n % 2 ? n - 1 : n - 2], next = rounds[n % 2 ? n : n - 1];
+    const key = ([a, b]) => [a, b].sort().join('-');
+    assert.ok(!last.map(key).some(k => next.map(key).includes(k)), 'revanche imediata na virada do turno');
+  }
+});
+
+test('resumo financeiro por categoria fecha com a variação do saldo', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'financas');
+  const before = Object.fromEntries(Object.values(state.clubs).map(c => [c.id, c.budget]));
+  for (let w = 0; w < 4; w++) round(state);
+  for (const club of Object.values(state.clubs)) {
+    const sum = Object.values(club.book || {}).reduce((a, b) => a + b, 0);
+    assert.equal(sum, club.budget - before[club.id]);
+    assert.ok(club.book.salarios < 0 && club.book.patrocinio > 0);
+  }
+  assert.ok(Object.values(state.clubs).some(c => c.book.bilheteria > 0));
+});
