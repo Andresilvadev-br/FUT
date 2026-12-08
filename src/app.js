@@ -27,7 +27,7 @@
 
   let route = 'home', view = 'squad', draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
-  let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals', financeTab = 'resumo';
+  let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', gridPick = '', presetName = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals', financeTab = 'resumo';
   let theme = localStorage.getItem(key + 'theme') || 'dark';
 
   const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
@@ -562,36 +562,62 @@
       Math.round(lineup.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, lineup.length)) + '</b></span><span>Energia média <b>' + avg + '%</b></span><span>Valor do elenco <b>' +
       short(squadValue(club)) + '</b></span></div></div>' + playerTable(club, { own: true });
   }
+  // Escalação no estilo Brasfoot: vagas fixas no campo, arrastar e soltar com encaixe, banco e não relacionados.
+  const fitClass = fit => fit >= .92 ? 'fit-ok' : fit >= .6 ? 'fit-mid' : 'fit-bad';
+  const fitText = fit => fit >= .92 ? 'Na posição' : fit >= .6 ? 'Adaptado (' + Math.round(fit * 100) + '%)' : 'Improvisado (' + Math.round(fit * 100) + '%)';
+  // Camisa com nome e "POS - F:66 E:100", como no Brasfoot. No campo e nos blocos de reservas.
+  function playerChip(club, player, coming, where, slot) {
+    const status = !V2.available(player, coming) ? (player.injury ? statusOf(player) : { text: coming?.cup ? 'Suspenso na copa' : statusOf(player)?.text || 'Suspenso' }) : null;
+    const fit = slot ? V2.slotFit(player, slot.position) : 1;
+    const picked = gridPick === player.id ? ' picked' : '';
+    const title = player.name + ' · ' + posCode(player) + (slot ? ' jogando de ' + slot.label + ' · ' + fitText(fit) : '') + (status ? ' · ' + status.text : '');
+    return '<div class="gp ' + (slot ? fitClass(fit) : '') + (status ? ' out' : '') + picked + '" data-drag="' + esc(player.id) + '"' + (slot ? '' : ' data-drop="p:' + esc(player.id) + '"') +
+      (status && player.injury > 0 ? ' data-injured="1"' : '') + ' tabindex="0" role="button" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
+      shirt(player.position === 'GOL' ? { color: '#2e3238' } : club) + (slot ? '' : '<i class="gp-pos">' + posCode(player) + '</i>') + '<span class="gp-name">' + esc(player.name) + '</span>' +
+      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + posCode(player) + ' - F:' + player.skill + ' E:' + player.fitness + '</span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
+  }
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || null;
-    const lineup = V2.lineUp(club, coming);
-    const ids = new Set(lineup.map(player => player.id));
-    const shape = V2.slots(club.tactic.formation);
-    const pickPlayer = swapPick && club.players.find(player => player.id === swapPick);
-    const spots = lineup.map((player, i) => {
-      const slot = shape[i];
-      const off = posCode(player) !== slot.position;
-      return '<button type="button" class="spot' + (swapPick === player.id ? ' active' : '') + (off ? ' off-pos' : '') + '" style="top:' + (4 + slot.y * .88) + '%;left:' + slot.x + '%" data-action="swap" data-value="' + esc(player.id) + '"' +
-        (off ? ' title="Fora da posição de origem (' + esc(posCode(player)) + ')"' : '') + '>' +
-        shirt(club, String(player.skill)) + '<span class="spot-name">' + esc(player.name) + '</span><small>' + slot.position + (off ? ' ⚠' : '') + ' · E:' + player.fitness + '</small></button>';
+    const grid = V2.gridOf(club, coming);
+    const active = Object.keys(grid);
+    const effective = Object.fromEntries(V2.gridSlots(active).map(slot => [slot.key, slot]));
+    const holes = active.some(key => !grid[key] && key !== 'gol');
+    const benchIds = V2.benchList(club, coming).filter(id => !Object.values(grid).includes(id));
+    const used = new Set([...Object.values(grid), ...benchIds]);
+    const byId = id => club.players.find(player => player.id === id);
+    const slots = V2.GRID.map(base => {
+      const on = base.key in grid, slot = effective[base.key] || base;
+      const player = on && grid[base.key] && byId(grid[base.key]);
+      const style = ' style="top:' + (3 + (slot.y - 10) * 1.07).toFixed(1) + '%;left:' + slot.x + '%"';
+      if (player) return '<div class="slot on' + (base.key === 'gol' ? ' gk' : '') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + '>' + playerChip(club, player, coming, 'slot', slot) + '</div>';
+      return '<div class="slot ' + (on ? 'on empty' : 'off') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: '#f4f4f4' }) : '') + '<span>' + slot.label + '</span></div>';
     }).join('');
-    const bench = club.players.filter(player => !ids.has(player.id)).sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
-    const next = upcoming(club, 1)[0];
-    const rival = next && career.clubs[next.home === club.id ? next.away : next.home];
-    return '<div class="board-head"><h1>Escalação</h1><p class="muted">' + (pickPlayer ? 'Agora escolha um reserva para entrar no lugar de <b>' + esc(pickPlayer.name) + '</b>. Fora da posição de origem (⚠) ele rende menos.' :
-      'Clique em um titular no campo e depois em um reserva para trocar. Lesionados e suspensos não podem ser escalados.') + '</p></div>' +
-      '<div class="lineup-grid fill"><div class="pitch-wrap"><div class="pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></div>' +
-      '<div class="lineup-side"><section class="bench"><h3>Reservas</h3><div class="bench-grid">' + bench.map(player => {
-        const status = !V2.available(player, coming) ? (player.injury ? statusOf(player) : { cls: 'out', text: coming?.cup ? 'Suspenso na copa' : statusOf(player)?.text || 'Suspenso' }) : null;
-        return '<button type="button" class="bench-player' + (pickPlayer && !status ? ' eligible' : '') + (status ? ' unavailable' : '') + '" data-action="swap" data-value="' + esc(player.id) + '"' +
-          (status ? ' disabled title="' + esc(status.text) + '"' : '') + '><i class="pos-tag pos-' + esc(player.position) + '">' + posCode(player) + '</i><b>' + player.skill + '</b><span>' + esc(player.name) + '</span><small>' +
-          (status ? status.text : 'E:' + player.fitness) + '</small></button>';
-      }).join('') + '</div></section>' +
+    const bench = benchIds.map(byId).filter(Boolean);
+    const rest = club.players.filter(player => !used.has(player.id)).sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
+    const name = V2.formationName(active);
+    const shapes = Object.keys(V2.SHAPES);
+    const next = coming, rival = next && career.clubs[next.home === club.id ? next.away : next.home];
+    const presets = club.tactic.presets || [];
+    const pick = gridPick && byId(gridPick);
+    return '<div class="board-head"><h1>Escalação</h1><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
+      '<span>Força dos titulares <b>' + Math.round(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span></div></div>' +
+      '<p class="muted lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b>: uma posição do campo, outro jogador ou o banco. Esc cancela.' :
+        'Arraste ou clique: jogador e depois o destino. Soltar sobre outro jogador troca os dois.') + '</p>' +
+      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + '"><div class="pitch-wrap"><div class="pitch" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
+      '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
+      '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' +
+      bench.map(player => playerChip(club, player, coming, 'banco')).join('') + Array.from({ length: Math.max(0, 9 - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: '#f4f4f4' }) + '</div>').join('') + '</div>' +
+      '<div class="list-head"><h3>Jogadores disponíveis <small>' + rest.length + '</small></h3></div><div class="drop-list rest" data-drop="fora">' + rest.map(player => playerChip(club, player, coming, 'fora')).join('') + '</div></section>' +
       '<section class="tactic-box"><div class="tactic-fields">' +
-      '<label class="field">Formação<select data-input="tactic" data-name="formation">' + Object.keys(V2.formations).map(value => option(value, value, club.tactic.formation)).join('') + '</select></label>' +
+      '<label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? '' : '<option value="" selected>Personalizada (' + esc(name) + ')</option>') +
+        shapes.map(value => option(value, value, name)).join('') + '</select></label>' +
       '<label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join('') + '</select></label>' +
       '<label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.playStyles).map(([value, label]) => option(value, label, club.tactic.style)).join('') + '</select></label>' +
-      '<label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join('') + '</select></label></div>' +
+      '<label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join('') + '</select></label>' +
+      '<label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, 'Segue o estilo'], [1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join('') + '</select></label>' +
+      '<div class="field presets"><span>Escalações salvas</span><div class="preset-row">' +
+        (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), 'preset-load', index, 'small') + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon('close', 12) + '</button></span>').join('') : '<small class="muted">Nenhuma ainda.</small>') +
+        '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome (ex.: ' + esc(name) + ' ofensivo)">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
       '<div class="opponent">' + (rival ? crest(rival, 'large') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + '</small><b>' + esc(rival.name) + '</b><small>' + esc(compName(next)) + '</small></div>' :
         '<small class="muted">Sem adversário definido.</small>') + '</div>' +
       '<div class="actions spaced">' + btn('Seleção automática', 'auto-lineup', '', '') + btn(icon('play', 16) + ' Jogar »', career.complete ? 'next-season' : 'advance', '', 'primary') + '</div></section></div></div>';
@@ -1607,10 +1633,31 @@
       }
       case 'auto-lineup': {
         const club = selectedClub();
-        club.tactic.starters = [];
-        swapPick = '';
-        await remember(); render(); announce('Time escalado com os melhores disponíveis.');
+        const before = chipRects();
+        V2.autoGrid(career, club.id);
+        delete club.tactic.bench;
+        swapPick = ''; gridPick = '';
+        await remember(); render(); settle(before);
+        announce('Time escalado com os melhores disponíveis na formação ' + V2.formationName(Object.keys(club.tactic.grid)) + '.');
         break;
+      }
+      case 'preset-save': {
+        const club = selectedClub();
+        const preset = V2.saveLineupPreset(career, club.id, document.querySelector('[data-input="preset-name"]')?.value);
+        await remember(); render(); announce('Escalação "' + preset.name + '" salva.'); break;
+      }
+      case 'preset-load': {
+        const club = selectedClub();
+        const before = chipRects();
+        const preset = V2.loadLineupPreset(career, club.id, Number(value));
+        await remember(); render(); settle(before); announce('Escalação "' + preset.name + '" carregada.'); break;
+      }
+      case 'preset-delete': {
+        const club = selectedClub();
+        const preset = club.tactic.presets?.[Number(value)];
+        if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
+        V2.deleteLineupPreset(career, club.id, Number(value));
+        await remember(); render(); announce('Escalação apagada.'); break;
       }
       case 'advance': {
         swapPick = '';
@@ -2004,14 +2051,146 @@
         case 'leaders': leaderKind = value; render(); break;
         case 'tactic': {
           const club = selectedClub();
-          club.tactic[field.dataset.name] = value;
-          club.tactic.starters = V2.lineUp(club).map(player => player.id).filter(player => club.tactic.starters.includes(player));
-          swapPick = '';
+          const name = field.dataset.name;
+          if (name === 'formation') {
+            if (!value) return;
+            const before = chipRects();
+            V2.applyShape(career, club.id, value);
+            gridPick = '';
+            await remember(); render(); settle(before); announce('Formação ' + value + ': os titulares foram para as vagas em que mais rendem.'); break;
+          }
+          club.tactic[name] = name === 'corridor' ? Number(value) : value;
           await remember(); render(); break;
         }
       }
     } catch (error) { fail(error); }
   });
+
+  /* ---------- escalação: arrastar e soltar ---------- */
+  let drag = null;
+  const reduceMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  function dropTargets(id) {
+    const club = selectedClub();
+    const grid = V2.gridOf(club, upcoming(club, 1)[0] || null);
+    const from = Object.keys(grid).find(key => grid[key] === id);
+    const chip = document.querySelector('[data-drag="' + CSS.escape(id) + '"]');
+    const injured = chip?.dataset.injured === '1';
+    const benchCount = document.querySelectorAll('[data-drop="banco"] [data-drag]').length;
+    const onBench = Boolean(chip?.closest('[data-drop="banco"]'));
+    const holes = Object.keys(grid).some(key => !grid[key] && key !== 'gol');
+    return [...document.querySelectorAll('#app [data-drop]')].filter(el => {
+      const target = el.dataset.drop;
+      if (target === 'fora') return Boolean(from) || onBench;
+      if (injured) return false;
+      if (target === 'p:' + id) return false;
+      if (el.matches('.slot')) {
+        if (target === from) return false;
+        if (el.classList.contains('off')) return from ? from !== 'gol' : holes;
+        return true;
+      }
+      if (target === 'banco') return !onBench && benchCount < 9;
+      return !el.closest('[data-drop="fora"]') || Boolean(from) || onBench;
+    });
+  }
+  // Posições antes de redesenhar, para animar a reorganização (FLIP): cada jogador desliza da vaga antiga para a nova.
+  function chipRects() {
+    return new Map([...document.querySelectorAll('#app [data-drag]')].map(el => [el.dataset.drag, el.getBoundingClientRect()]));
+  }
+  function settle(before, moved, from) {
+    if (reduceMotion()) return;
+    for (const el of document.querySelectorAll('#app [data-drag]')) {
+      const id = el.dataset.drag, old = id === moved && from ? from : before.get(id);
+      if (!old) continue;
+      const now = el.getBoundingClientRect();
+      const dx = old.left + old.width / 2 - (now.left + now.width / 2), dy = old.top + old.height / 2 - (now.top + now.height / 2);
+      if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
+      el.animate([{ transform: 'translate(' + dx + 'px,' + dy + 'px)' + (id === moved ? ' scale(1.08)' : '') }, { transform: 'none' }],
+        { duration: id === moved ? 260 : 320, easing: 'cubic-bezier(.2,1.25,.4,1)' });
+    }
+  }
+  async function gridMove(id, target, from = null) {
+    const club = selectedClub();
+    const player = club.players.find(entry => entry.id === id);
+    const before = chipRects();
+    const shape = V2.formationName(Object.keys(V2.gridOf(club)));
+    try { V2.moveInGrid(career, club.id, id, target); } catch (error) { gridPick = ''; render(); fail(error); return false; }
+    gridPick = '';
+    await remember(); render(); settle(before, id, from);
+    const now = V2.formationName(Object.keys(club.tactic.grid));
+    const slot = V2.gridSlots(Object.keys(club.tactic.grid)).find(entry => club.tactic.grid[entry.key] === id);
+    announce(player.name + (slot ? ' na vaga de ' + slot.label : target === 'banco' ? ' no banco' : ' fora da relação') + (now !== shape ? '. Formação: ' + now + '.' : '.'));
+    return true;
+  }
+  async function gridClick(id, chip, drop) {
+    if (gridPick) {
+      if (id === gridPick) { gridPick = ''; render(); return; }
+      const target = chip ? (chip.closest('.slot')?.dataset.drop || 'p:' + id) : drop?.dataset.drop;
+      if (target) await gridMove(gridPick, target);
+    } else if (id) { gridPick = id; render(); }
+  }
+  function startDrag(event) {
+    const rect = drag.chip.getBoundingClientRect();
+    const ghost = drag.chip.cloneNode(true);
+    ghost.classList.add('drag-ghost');
+    ghost.removeAttribute('data-drag'); ghost.removeAttribute('data-drop');
+    Object.assign(ghost.style, { width: rect.width + 'px', height: rect.height + 'px', left: rect.left + 'px', top: rect.top + 'px' });
+    document.body.append(ghost);
+    drag.ghost = ghost; drag.offX = event.clientX - rect.left; drag.offY = event.clientY - rect.top; drag.origin = rect;
+    drag.targets = dropTargets(drag.id);
+    drag.targets.forEach(el => el.classList.add('drop-ok'));
+    drag.chip.classList.add('drag-src');
+    document.body.classList.add('is-dragging');
+    drag.started = true;
+  }
+  function dragOver(event) {
+    drag.ghost.style.transform = 'translate(' + (event.clientX - drag.offX - drag.origin.left) + 'px,' + (event.clientY - drag.offY - drag.origin.top) + 'px) scale(1.06)';
+    const under = document.elementFromPoint(event.clientX, event.clientY);
+    let hover = under?.closest('[data-drop]');
+    if (hover && !drag.targets.includes(hover)) hover = hover.parentElement?.closest('[data-drop]');
+    if (hover && !drag.targets.includes(hover)) hover = null;
+    if (hover !== drag.hover) { drag.hover?.classList.remove('drop-hover'); hover?.classList.add('drop-hover'); drag.hover = hover; }
+  }
+  function cleanDrag(d) {
+    d.targets?.forEach(el => el.classList.remove('drop-ok', 'drop-hover'));
+    d.chip?.classList.remove('drag-src');
+    document.body.classList.remove('is-dragging');
+  }
+  app.addEventListener('pointerdown', event => {
+    if (view !== 'lineup' || route !== 'career' || live || modal || event.button !== 0 || !event.target.closest('.bf-lineup')) return;
+    const chip = event.target.closest('[data-drag]'), drop = event.target.closest('[data-drop]');
+    if (!chip && !drop) return;
+    drag = { id: chip?.dataset.drag || '', chip, drop, x: event.clientX, y: event.clientY, started: false };
+    if (chip) event.preventDefault();
+  });
+  window.addEventListener('pointermove', event => {
+    if (!drag?.chip) return;
+    if (!drag.started) { if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return; startDrag(event); }
+    dragOver(event);
+  });
+  window.addEventListener('pointerup', async () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (!d.started) { await gridClick(d.id, d.chip, d.drop); return; }
+    cleanDrag(d);
+    const target = d.hover?.dataset.drop;
+    const from = d.ghost.getBoundingClientRect();
+    if (target) { d.ghost.remove(); await gridMove(d.id, target, from); return; }
+    // Solto fora de uma vaga: volta para o lugar de origem.
+    if (reduceMotion()) { d.ghost.remove(); return; }
+    d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3,1.3,.5,1)' }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
+  });
+  window.addEventListener('pointercancel', () => { if (drag?.started) { cleanDrag(drag); drag.ghost.remove(); } drag = null; });
+  app.addEventListener('keydown', async event => {
+    if (view !== 'lineup' || !event.target.closest?.('.bf-lineup')) return;
+    if (event.key === 'Escape' && gridPick) { event.stopPropagation(); gridPick = ''; render(); return; }
+    if (event.key !== 'Enter' && event.key !== ' ') return;
+    const chip = event.target.closest('[data-drag]'), drop = event.target.closest('[data-drop]');
+    if (!chip && !drop) return;
+    event.preventDefault();
+    const id = chip?.dataset.drag || '';
+    await gridClick(id, chip, drop);
+    document.querySelector('[data-drag="' + CSS.escape(gridPick || id) + '"]')?.focus();
+  }, true);
 
   async function init() {
     document.documentElement.dataset.theme = theme;

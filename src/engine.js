@@ -13,7 +13,7 @@ globalThis.V2 = (() => {
     M.FORMATIONS[id].forEach(slot => counts[sector[slot.position]]++);
     return [id, counts];
   }));
-  const slots = id => (M.FORMATIONS[id] || M.FORMATIONS['4-4-2']).map(slot => ({ ...slot }));
+  const slots = id => (ensureFormation(id) ? M.FORMATIONS[id] : M.FORMATIONS['4-4-2']).map(slot => ({ ...slot }));
   const mentalities = Object.fromEntries(M.MENTALITIES.map(id => [id, M.MENTALITY_LABELS[id]]));
   const playStyles = Object.fromEntries(M.STYLES.map(id => [id, M.STYLE_LABELS[id]]));
   const detailed = { GOL: 'Goleiro', LD: 'Lateral direito', ZAG: 'Zagueiro', LE: 'Lateral esquerdo', VOL: 'Volante', MC: 'Meio-campista', MEI: 'Meia ofensivo', PD: 'Ponta direita', PE: 'Ponta esquerda', ATA: 'Atacante' };
@@ -314,7 +314,9 @@ globalThis.V2 = (() => {
       t.style = M.STYLES.includes(t.style) ? t.style : style;
     }
     if (!M.STYLES.includes(t.style)) t.style = 'posse';
-    if (!M.FORMATIONS[t.formation]) t.formation = '4-4-2';
+    if (!ensureFormation(t.formation)) t.formation = '4-4-2';
+    if (!human) { delete t.grid; delete t.bench; }
+    if (![0, 1, 2, 3].includes(t.corridor)) t.corridor = 0;
     if (!['Baixa', 'Normal', 'Alta'].includes(t.intensity)) t.intensity = 'Normal';
     if (!Array.isArray(t.starters)) t.starters = [];
     if (!human && !t.coach) {
@@ -363,10 +365,22 @@ globalThis.V2 = (() => {
   // (algoritmo húngaro do BRASFC); vagas abertas por lesão, suspensão ou venda são preenchidas pelo
   // melhor disponível. Sem escolha, é o "melhor 11" do motor original.
   function lineUp(club, fixture = null) {
-    const formation = M.FORMATIONS[club.tactic.formation] ? club.tactic.formation : '4-4-2';
     const pool = club.players.filter(player => available(player, fixture));
     const squad = pool.map(squadPlayer);
     const byId = new Map(pool.map(player => [player.id, player]));
+    // Escalação em grade: cada titular joga na vaga em que o treinador o colocou; vaga vazia ou de quem está
+    // fora (lesão, suspensão, venda) recebe o reserva que mais rende nela, pela conta do motor.
+    if (club.tactic.grid && String(club.tactic.formation).startsWith('grade:') && ensureFormation(club.tactic.formation)) {
+      const shape = M.FORMATIONS[club.tactic.formation];
+      const ids = gridOrder(Object.keys(club.tactic.grid)).map(key => byId.has(club.tactic.grid[key]) ? club.tactic.grid[key] : '');
+      ids.forEach((id, slot) => {
+        if (id) return;
+        const pick = squad.filter(player => !ids.includes(player.id)).sort((a, b) => M.slotValue(b, shape[slot].position) - M.slotValue(a, shape[slot].position))[0];
+        if (pick) ids[slot] = pick.id;
+      });
+      return ids.map(id => byId.get(id)).filter(Boolean);
+    }
+    const formation = M.FORMATIONS[club.tactic.formation] ? club.tactic.formation : '4-4-2';
     const chosen = squad.filter(player => club.tactic.starters.includes(player.id));
     let ids;
     if (chosen.length >= 11) ids = M.bestEleven(formation, chosen.slice(0, 11));
@@ -382,6 +396,227 @@ globalThis.V2 = (() => {
     } else ids = M.bestEleven(formation, squad);
     return ids.map(id => byId.get(id)).filter(Boolean);
   }
+  /* ---------- escalação em grade (estilo Brasfoot) ---------- */
+  // Vagas fixas do campo. Cada vaga tem a posição que o motor usa e a altura (y, 0 = gol adversário). Na mesma linha,
+  // o x se ajusta à quantidade de vagas ocupadas, como nas formações do motor (dois zagueiros em 38/62, três em 30/50/70).
+  // Grade igual à do Brasfoot: ATA×3; PE e PD; SA×3; MC×3; ME e MD; VOL×3; LE, ZAG×3 e LD; ZAG×3 recuados; GOL.
+  const GRID = [
+    ['gol', 'GOL', 'GOL', 'gol', 50, 92],
+    ['zb-e', 'ZAG', 'ZAG', 'zb', 30, 83], ['zb-c', 'ZAG', 'ZAG', 'zb', 50, 84], ['zb-d', 'ZAG', 'ZAG', 'zb', 70, 83],
+    ['le', 'LE', 'LE', 'lat', 12, 70], ['zag-e', 'ZAG', 'ZAG', 'zag', 30, 74], ['zag-c', 'ZAG', 'ZAG', 'zag', 50, 75], ['zag-d', 'ZAG', 'ZAG', 'zag', 70, 74], ['ld', 'LD', 'LD', 'lat', 88, 70],
+    ['vol-e', 'VOL', 'VOL', 'vol', 28, 57], ['vol-c', 'VOL', 'VOL', 'vol', 50, 58], ['vol-d', 'VOL', 'VOL', 'vol', 72, 57],
+    ['me', 'ME', 'PE', 'ala', 12, 47], ['md', 'MD', 'PD', 'ala', 88, 47],
+    ['mc-e', 'MC', 'MC', 'mc', 28, 38], ['mc-c', 'MC', 'MC', 'mc', 50, 37], ['mc-d', 'MC', 'MC', 'mc', 72, 38],
+    ['sa-e', 'SA', 'ATA', 'sa', 30, 27], ['sa-c', 'SA', 'ATA', 'sa', 50, 27], ['sa-d', 'SA', 'ATA', 'sa', 70, 27],
+    ['pe', 'PE', 'PE', 'ponta', 13, 21], ['pd', 'PD', 'PD', 'ponta', 87, 21],
+    ['ata-e', 'ATA', 'ATA', 'ata', 30, 15], ['ata-c', 'ATA', 'ATA', 'ata', 50, 14], ['ata-d', 'ATA', 'ATA', 'ata', 70, 15]
+  ].map(([key, label, position, row, x, y]) => ({ key, label, position, row, x, y }));
+  const GRID_KEY = Object.fromEntries(GRID.map(slot => [slot.key, slot]));
+  const SPREAD = { zag: { 2: [38, 62] }, zb: { 2: [38, 62] }, vol: { 2: [38, 62] }, mc: { 2: [36, 64] }, sa: { 2: [40, 60] }, ata: { 2: [42, 58] } };
+  // Formações prontas (seleção automática). As sete primeiras seguem, vaga a vaga, a ordem das formações do motor.
+  const SHAPES = {
+    '4-4-2': ['gol', 'ld', 'zag-d', 'zag-e', 'le', 'md', 'mc-d', 'mc-e', 'me', 'ata-d', 'ata-e'],
+    '4-3-3': ['gol', 'ld', 'zag-d', 'zag-e', 'le', 'vol-c', 'mc-d', 'mc-e', 'pd', 'ata-c', 'pe'],
+    '4-2-3-1': ['gol', 'ld', 'zag-d', 'zag-e', 'le', 'vol-d', 'vol-e', 'mc-d', 'mc-c', 'mc-e', 'ata-c'],
+    '3-5-2': ['gol', 'zag-d', 'zag-c', 'zag-e', 'md', 'vol-c', 'mc-d', 'mc-e', 'me', 'ata-d', 'ata-e'],
+    '5-3-2': ['gol', 'ld', 'zag-d', 'zag-c', 'zag-e', 'le', 'mc-d', 'vol-c', 'mc-e', 'ata-d', 'ata-e'],
+    '4-2-2-2': ['gol', 'ld', 'zag-d', 'zag-e', 'le', 'vol-d', 'vol-e', 'mc-d', 'mc-e', 'ata-d', 'ata-e'],
+    '3-4-3': ['gol', 'zag-d', 'zag-c', 'zag-e', 'md', 'mc-d', 'mc-e', 'me', 'pd', 'ata-c', 'pe'],
+    '4-1-4-1': ['gol', 'ld', 'zag-d', 'zag-e', 'le', 'vol-c', 'md', 'mc-d', 'mc-e', 'me', 'ata-c'],
+    '4-4-1-1': ['gol', 'ld', 'zag-d', 'zag-e', 'le', 'md', 'mc-d', 'mc-e', 'me', 'sa-c', 'ata-c'],
+    '3-4-1-2': ['gol', 'zag-d', 'zag-c', 'zag-e', 'md', 'vol-d', 'vol-e', 'me', 'mc-c', 'ata-d', 'ata-e'],
+    '5-4-1': ['gol', 'ld', 'zag-d', 'zag-c', 'zag-e', 'le', 'md', 'vol-d', 'vol-e', 'me', 'ata-c']
+  };
+  const gridOrder = keys => GRID.filter(slot => keys.includes(slot.key)).map(slot => slot.key);
+  // Vagas efetivas de um conjunto de chaves: ME/MD viram alas (LE/LD) quando não há lateral daquele lado.
+  function gridSlots(keys) {
+    const ordered = gridOrder(keys);
+    const rows = {};
+    ordered.forEach(key => { const row = GRID_KEY[key].row; (rows[row] ||= []).push(key); });
+    return ordered.map(key => {
+      const base = GRID_KEY[key], row = rows[base.row];
+      let { x, position, label } = base;
+      const spread = SPREAD[base.row]?.[row.length];
+      if (spread) x = spread[row.indexOf(key)];
+      if (key === 'me' && !ordered.includes('le')) { position = 'LE'; label = 'ALE'; }
+      if (key === 'md' && !ordered.includes('ld')) { position = 'LD'; label = 'ALD'; }
+      return { key, label, position, x, y: base.y };
+    });
+  }
+  // Registra a formação da grade no motor (as formações são dados do motor: vagas com posição e coordenadas).
+  function gridFormation(keys) {
+    const ordered = gridOrder(keys);
+    const id = 'grade:' + ordered.join(',');
+    if (!M.FORMATIONS[id]) M.FORMATIONS[id] = gridSlots(ordered).map(({ position, x, y }) => ({ position, x, y }));
+    return id;
+  }
+  function ensureFormation(id) {
+    if (typeof id === 'string' && id.startsWith('grade:') && !M.FORMATIONS[id]) {
+      const keys = id.slice(6).split(',');
+      if (keys.length === 11 && keys.every(key => GRID_KEY[key]) && keys.includes('gol')) gridFormation(keys);
+    }
+    return Boolean(M.FORMATIONS[id]);
+  }
+  // Nome da formação pelas linhas: defesa, meio (volantes e meias de lado/centro), meias ofensivos e ataque.
+  // Nome da formação como o Brasfoot: defesa, meio e ataque; com um atacante só, o meio se divide em duas linhas (4-2-3-1).
+  function formationName(keys) {
+    const sorted = gridOrder(keys).join();
+    const known = Object.keys(SHAPES).find(id => gridOrder(SHAPES[id]).join() === sorted);
+    if (known) return known;
+    const count = rows => keys.filter(key => rows.includes(GRID_KEY[key]?.row)).length;
+    const def = count(['zag', 'zb', 'lat']), low = count(['vol', 'ala']), high = count(['mc']), att = count(['ponta', 'sa', 'ata']);
+    return (att >= 2 || !low || !high ? [def, low + high, att] : [def, low, high, att]).filter(Boolean).join('-');
+  }
+  // Grade atual do clube: a salva pelo treinador ou, sem ela, a formação e o onze atuais convertidos para a grade.
+  function gridOf(club, fixture = null) {
+    if (club.tactic.grid && Object.keys(club.tactic.grid).length === 11) return club.tactic.grid;
+    const shape = SHAPES[club.tactic.formation] || SHAPES['4-4-2'];
+    const eleven = lineUp(club, fixture);
+    const grid = {};
+    shape.forEach((key, index) => { grid[key] = eleven[index]?.id || ''; });
+    return grid;
+  }
+  function saveGrid(club, grid) {
+    const keys = Object.keys(grid);
+    if (keys.length !== 11 || !keys.includes('gol') || !keys.every(key => GRID_KEY[key])) throw Error('A escalação precisa de 11 posições, com goleiro.');
+    const ids = Object.values(grid).filter(Boolean);
+    if (new Set(ids).size !== ids.length) throw Error('Um jogador não pode ocupar duas posições.');
+    if (!ids.every(id => club.players.some(player => player.id === id))) throw Error('Jogador fora do elenco.');
+    club.tactic.grid = Object.fromEntries(gridOrder(keys).map(key => [key, grid[key]]));
+    club.tactic.formation = gridFormation(keys);
+    club.tactic.starters = ids;
+    return club.tactic.grid;
+  }
+  // Banco de reservas escolhido pelo treinador (até 9, o banco do motor). Sem escolha, o motor monta o melhor banco.
+  function benchList(club, fixture = null) {
+    const lineup = lineUp(club, fixture);
+    const starters = new Set(lineup.map(player => player.id));
+    const squad = club.players.filter(player => available(player, fixture)).map(squadPlayer);
+    const auto = M.bestBench(squad, lineup.map(player => player.id));
+    if (!Array.isArray(club.tactic.bench)) return auto;
+    const usable = new Set(squad.map(player => player.id));
+    const mine = club.tactic.bench.filter(id => usable.has(id) && !starters.has(id));
+    return [...mine, ...auto.filter(id => !mine.includes(id))].slice(0, M.MATCH_BENCH_SIZE);
+  }
+  // Arrastar e soltar. Destinos: uma vaga da grade, 'banco', 'fora' (não relacionados) ou 'p:<id>' (sobre outro jogador).
+  // Sempre encaixa: titular sobre titular troca os dois; titular numa vaga livre muda a formação; reserva sobre titular
+  // entra no lugar dele e o titular vai para onde o reserva estava.
+  function moveInGrid(state, clubId, playerId, target) {
+    const club = state.clubs[clubId];
+    const player = club?.players.find(entry => entry.id === playerId);
+    if (!player) throw Error('Jogador não encontrado.');
+    const grid = { ...gridOf(club) };
+    const bench = [...(Array.isArray(club.tactic.bench) ? club.tactic.bench : benchList(club))].filter(id => !Object.values(grid).includes(id));
+    const where = id => { const key = Object.keys(grid).find(k => grid[k] === id); return key ? { slot: key } : bench.includes(id) ? { bench: bench.indexOf(id) } : { out: true }; };
+    const place = (id, at) => {
+      if (at.slot) grid[at.slot] = id;
+      else if (at.bench !== undefined) bench.splice(at.bench, 0, id);
+    };
+    const lift = id => { const at = where(id); if (at.slot) grid[at.slot] = ''; else if (at.bench !== undefined) bench.splice(at.bench, 1); return at; };
+    const usable = id => { const entry = club.players.find(p => p.id === id); if (entry?.injury > 0) throw Error(entry.name + ' está lesionado.'); };
+    const finish = () => {
+      saveGrid(club, grid);
+      club.tactic.bench = bench.filter(id => club.players.some(p => p.id === id)).slice(0, M.MATCH_BENCH_SIZE);
+      return { grid: club.tactic.grid, bench: club.tactic.bench };
+    };
+    const from = where(playerId);
+    if (typeof target === 'string' && target.startsWith('p:')) {
+      const other = target.slice(2);
+      if (other === playerId) return finish();
+      const there = where(other);
+      if (there.slot || there.bench !== undefined) usable(playerId);
+      if (from.slot || from.bench !== undefined) usable(other);
+      // Troca de lugares, mantendo a ordem do banco.
+      if (from.slot) grid[from.slot] = other; else if (from.bench !== undefined) bench[from.bench] = other;
+      if (there.slot) grid[there.slot] = playerId; else if (there.bench !== undefined) bench[there.bench] = playerId;
+      if (from.out && there.out) return finish();
+      if (from.bench !== undefined && there.out) bench[from.bench] = other;
+      return finish();
+    }
+    if (target === 'banco') {
+      if (from.bench !== undefined) return finish();
+      usable(playerId);
+      if (bench.length >= M.MATCH_BENCH_SIZE) throw Error('O banco já tem ' + M.MATCH_BENCH_SIZE + ' reservas: solte sobre um deles para trocar.');
+      lift(playerId); bench.push(playerId);
+      return finish();
+    }
+    if (target === 'fora') { lift(playerId); return finish(); }
+    if (!GRID_KEY[target]) throw Error('Posição inválida.');
+    if (from.slot === target) return finish();
+    usable(playerId);
+    if (target in grid) {
+      const occupant = grid[target];
+      if (occupant) return moveInGrid(state, clubId, playerId, 'p:' + occupant);
+      lift(playerId); grid[target] = playerId;
+      return finish();
+    }
+    if (from.slot) {
+      if (from.slot === 'gol') throw Error('O gol não pode ficar vazio: troque o goleiro com outro jogador.');
+      delete grid[from.slot];
+      grid[target] = playerId;
+      return finish();
+    }
+    // Reserva numa vaga desativada: usa uma vaga vazia da formação.
+    const hole = Object.keys(grid).find(key => !grid[key] && key !== 'gol');
+    if (!hole) throw Error('Solte o reserva sobre um titular para trocar, ou tire alguém do time antes.');
+    lift(playerId);
+    delete grid[hole];
+    grid[target] = playerId;
+    return finish();
+  }
+  // Seleção automática numa formação: os melhores disponíveis nas vagas dela, pelo algoritmo húngaro do motor.
+  function applyShape(state, clubId, shapeId) {
+    const club = state.clubs[clubId];
+    const keys = SHAPES[shapeId];
+    if (!keys) throw Error('Formação desconhecida.');
+    const id = gridFormation(keys);
+    const pool = club.players.filter(player => available(player));
+    const order = gridOrder(keys);
+    const ids = M.bestEleven(id, pool.map(squadPlayer));
+    return saveGrid(club, Object.fromEntries(order.map((key, index) => [key, ids[index] || ''])));
+  }
+  // Seleção automática: mantém a formação da grade e escala os melhores disponíveis.
+  function autoGrid(state, clubId) {
+    const club = state.clubs[clubId];
+    const keys = gridOrder(Object.keys(gridOf(club)));
+    const id = gridFormation(keys);
+    const ids = M.bestEleven(id, club.players.filter(player => available(player)).map(squadPlayer));
+    return saveGrid(club, Object.fromEntries(keys.map((key, index) => [key, ids[index] || ''])));
+  }
+  // Rendimento na vaga, como o motor calcula (posição de origem, secundárias e atributos): 1 = posição natural.
+  function slotFit(player, slotPosition) {
+    const profile = squadPlayer(player);
+    const best = M.slotValue({ ...profile, position: slotPosition, secondary: [] }, slotPosition);
+    return best > 0 ? Math.min(1, M.slotValue(profile, slotPosition) / best) : 0;
+  }
+  // Escalações salvas: até 5 por clube, com a grade e a tática.
+  const PRESET_LIMIT = 5;
+  function saveLineupPreset(state, clubId, name) {
+    const club = state.clubs[clubId];
+    const grid = { ...gridOf(club) };
+    const t = club.tactic;
+    const label = String(name || '').trim().slice(0, 24) || formationName(Object.keys(grid));
+    t.presets ||= [];
+    const preset = { name: label, grid, mentality: t.mentality, style: t.style, intensity: t.intensity, corridor: t.corridor || 0 };
+    const same = t.presets.findIndex(entry => entry.name === label);
+    if (same >= 0) t.presets[same] = preset;
+    else { if (t.presets.length >= PRESET_LIMIT) throw Error('Limite de ' + PRESET_LIMIT + ' escalações salvas: apague uma antes.'); t.presets.push(preset); }
+    return preset;
+  }
+  function loadLineupPreset(state, clubId, index) {
+    const club = state.clubs[clubId];
+    const preset = club.tactic.presets?.[index];
+    if (!preset) throw Error('Escalação salva não encontrada.');
+    const grid = Object.fromEntries(Object.entries(preset.grid).map(([key, id]) => [key, club.players.some(player => player.id === id) ? id : '']));
+    saveGrid(club, grid);
+    Object.assign(club.tactic, { mentality: preset.mentality, style: preset.style, intensity: preset.intensity, corridor: preset.corridor || 0 });
+    return preset;
+  }
+  function deleteLineupPreset(state, clubId, index) {
+    const club = state.clubs[clubId];
+    if (!club.tactic.presets?.[index]) throw Error('Escalação salva não encontrada.');
+    club.tactic.presets.splice(index, 1);
+  }
   function benchOf(club, lineup, fixture = null) {
     const squad = club.players.filter(player => available(player, fixture)).map(squadPlayer);
     return M.bestBench(squad, lineup.map(player => player.id));
@@ -390,11 +625,16 @@ globalThis.V2 = (() => {
     const lineup = lineUp(club, fixture);
     return lineup.reduce((total, player) => total + player.skill * (0.8 + player.fitness / 500), 0) / Math.max(1, lineup.length);
   }
+  // Instruções além do pacote de mentalidade e estilo: intensidade da marcação e corredor de ataque
+  // (1 pelo meio, 2 misto, 3 pelas laterais; 0 segue o estilo).
   function instructionsFor(tactic) {
-    if (tactic.intensity === 'Normal') return undefined;
+    const corridor = tactic.corridor || 0;
+    if (tactic.intensity === 'Normal' && !corridor) return undefined;
     const base = M.presetInstructions(tactic.mentality, tactic.style);
-    const step = tactic.intensity === 'Alta' ? 1 : -1;
-    return { ...base, pressao: clamp(base.pressao + step, 1, 5), agressividade: clamp(base.agressividade + step, 1, 5) };
+    const step = tactic.intensity === 'Alta' ? 1 : tactic.intensity === 'Baixa' ? -1 : 0;
+    const out = { ...base, pressao: clamp(base.pressao + step, 1, 5), agressividade: clamp(base.agressividade + step, 1, 5) };
+    if (corridor) out.corredor = corridor;
+    return out;
   }
   function teamSetup(club, fixture = null) {
     const lineup = lineUp(club, fixture);
@@ -404,7 +644,7 @@ globalThis.V2 = (() => {
       id: club.id, name: club.name, short: (club.short || club.name).slice(0, 3).toUpperCase(),
       colors: { primary: club.color || '#1c7f6c', secondary: '#f4f4f4' },
       players: squad.map(player => ({ id: player.id, name: player.name, shortName: player.shortName, number: player.number, position: player.position, attributes: player.attributes, condition: player.condition, age: player.age })),
-      tactic: { formation: club.tactic.formation, lineup: lineup.map(player => player.id), bench: benchOf(club, lineup, fixture), mentality: club.tactic.mentality, style: club.tactic.style, ...(instructions ? { instructions } : {}) },
+      tactic: { formation: club.tactic.formation, lineup: lineup.map(player => player.id), bench: Array.isArray(club.tactic.bench) ? benchList(club, fixture) : benchOf(club, lineup, fixture), mentality: club.tactic.mentality, style: club.tactic.style, ...(instructions ? { instructions } : {}) },
       ...(club.tactic.coach ? { coach: M.COACH_PROFILES[club.tactic.coach] } : {})
     };
   }
@@ -1664,7 +1904,7 @@ globalThis.V2 = (() => {
 
   return { ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
-    motor: M, engineVersion: M.ENGINE_VERSION, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+    motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     LOAN_TERMS, loanLimit, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

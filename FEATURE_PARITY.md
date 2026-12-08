@@ -53,7 +53,7 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Recurso | Estado | Observações |
 |---|---|---|
 | Elenco com atributos e características | Tem | 7 colunas na tela e 27 atributos do BRASFC na ficha do jogador. |
-| Escalação e "melhor 11" automático | Tem | |
+| Escalação e "melhor 11" automático | Tem | Campo com vagas fixas no estilo Brasfoot, arrastar e soltar, formação reconhecida sozinha, banco escolhido e escalações salvas. |
 | Comprar e vender jogadores | Tem | A compra inclui salário e duração do contrato. A IA também faz propostas. |
 | Propostas entre treinadores, com contraproposta | Tem | |
 | Contratos, renovação e saída no fim do contrato | Tem | Renovação automática ligada por padrão; dá para desligar em **Opções** e renovar à mão em Finanças. |

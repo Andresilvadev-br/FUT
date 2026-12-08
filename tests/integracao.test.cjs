@@ -591,3 +591,56 @@ test('empréstimo de jogadores: interessados, salário dividido, sem venda e vol
   assert.ok(club.players.includes(reserve) && !reserve.loan, 'o emprestado volta');
   if (first.accepted) assert.ok(owner.players.includes(bench) && !bench.loan);
 });
+
+test('escalação em grade: arrastar muda formação e vagas, o motor joga com as vagas escolhidas', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'grade');
+  const club = state.clubs['bra-1-1'];
+  const grid = V2.gridOf(club);
+  assert.equal(Object.keys(grid).length, 11);
+  assert.ok(Object.keys(V2.SHAPES).includes(V2.formationName(Object.keys(grid))));
+  // Titular para vaga livre: muda a formação; titular sobre titular: troca; gol nunca fica vazio.
+  V2.applyShape(state, club.id, '4-4-2');
+  const striker = club.tactic.grid['ata-e'];
+  V2.moveInGrid(state, club.id, striker, 'mc-c');
+  assert.equal(V2.formationName(Object.keys(club.tactic.grid)), '4-2-3-1');
+  assert.ok(club.tactic.formation.startsWith('grade:') && club.tactic.grid['mc-c'] === striker && !('ata-e' in club.tactic.grid));
+  const [a, b] = [club.tactic.grid.le, club.tactic.grid.ld];
+  V2.moveInGrid(state, club.id, a, 'ld');
+  assert.ok(club.tactic.grid.ld === a && club.tactic.grid.le === b);
+  assert.throws(() => V2.moveInGrid(state, club.id, club.tactic.grid.gol, 'sa-c'), /gol/);
+  // Reserva sobre titular: o titular vai para o banco no lugar dele.
+  const bench = V2.benchList(club);
+  const out = club.tactic.grid['mc-e'];
+  V2.moveInGrid(state, club.id, bench[0], 'mc-e');
+  assert.ok(club.tactic.grid['mc-e'] === bench[0] && club.tactic.bench.includes(out));
+  // Titular para fora da relação: a vaga fica vazia e o motor completa com o reserva que mais rende nela.
+  V2.moveInGrid(state, club.id, club.tactic.grid['md'], 'fora');
+  assert.equal(club.tactic.grid['md'], '');
+  const eleven = V2.lineUp(club);
+  assert.equal(eleven.length, 11);
+  // As vagas e a ordem do onze são as da grade; o motor recebe a formação registrada.
+  const setup = V2.teamSetup(club);
+  assert.equal(setup.tactic.formation, club.tactic.formation);
+  assert.equal(V2.motor.FORMATIONS[setup.tactic.formation].length, 11);
+  assert.equal(setup.tactic.lineup[0], club.tactic.grid.gol);
+  assert.ok(setup.tactic.bench.length <= 9 && setup.tactic.bench.every(id => !setup.tactic.lineup.includes(id)));
+  // Vaga sem lateral esquerdo: o ME vira ala (LE) para o motor.
+  assert.equal(V2.gridSlots(V2.SHAPES['3-5-2']).find(s => s.key === 'me').position, 'LE');
+  // Improvisação: goleiro no ataque rende muito menos que na posição.
+  const keeper = club.players.find(p => p.id === club.tactic.grid.gol);
+  assert.ok(V2.slotFit(keeper, 'ATA') < .5 && V2.slotFit(keeper, 'GOL') > .95);
+  // Escalações salvas e corredor de ataque.
+  club.tactic.corridor = 3;
+  V2.saveLineupPreset(state, club.id, 'Teste');
+  V2.applyShape(state, club.id, '5-3-2');
+  assert.equal(V2.formationName(Object.keys(club.tactic.grid)), '5-3-2');
+  V2.loadLineupPreset(state, club.id, 0);
+  assert.equal(club.tactic.grid.le, b);
+  assert.equal(V2.teamSetup(club).tactic.instructions.corredor, 3);
+  // Save recarregado: a formação da grade é registrada de novo e a rodada roda no motor completo.
+  const reloaded = V2.prepareState(JSON.parse(JSON.stringify(state)));
+  round(reloaded);
+  const mine = reloaded.results.find(r => r.home === 'bra-1-1' || r.away === 'bra-1-1');
+  assert.equal(mine.engine, 'completo');
+  assert.ok(Object.keys(mine.players).filter(id => id.startsWith('bra-1-1')).includes(club.tactic.grid.le));
+});
