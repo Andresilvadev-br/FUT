@@ -109,3 +109,56 @@ test('temporada completa com quatro treinadores e virada de ano', () => {
   round(state);
   assert.equal(state.week, 2);
 });
+
+test('rodada ao vivo: montar não altera a carreira; decisões do treinador valem no resultado', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }, { name: 'B', clubId: 'bra-1-2' }], 'aovivo');
+  assert.equal(V2.submitTurn(state, { live: true }), null);
+  const before = JSON.stringify(state);
+  const { round } = V2.submitTurn(state, { live: true });
+  assert.equal(JSON.stringify(state), before, 'beginRound não muda o save (fechar o jogo no meio da rodada é seguro)');
+  const entry = round.entries.find((e) => e.match && (e.fixture.home === 'bra-1-1' || e.fixture.away === 'bra-1-1'));
+  const side = entry.fixture.home === 'bra-1-1' ? 'home' : 'away';
+  while (entry.match.tick < 1500) entry.match.step();
+  V2.liveDecide(entry.match, side, { assistant: false });
+  const squad = V2.liveSquad(entry.match, side);
+  const out = squad.onPitch.find((p) => p.slotPos !== 'GOL').id, incoming = squad.bench[0].id;
+  V2.liveDecide(entry.match, side, { sub: { out, in: incoming } });
+  V2.liveDecide(entry.match, side, { mentality: 'ofensiva' });
+  V2.liveDecide(entry.match, side, { corridor: 3 });
+  while (!entry.match.finished) entry.match.step();
+  const view = V2.liveView(entry.match);
+  assert.ok(view.highlights.some((h) => h.type === 'sub' && h.side === side));
+  const latest = V2.finishRound(state, round);
+  const stored = latest.matches.find((m) => m.id === entry.fixture.id);
+  assert.deepEqual([stored.hg, stored.ag], [entry.match.score.home, entry.match.score.away], 'o placar gravado é o da partida jogada ao vivo');
+  assert.ok(stored.moments.some((m) => m.type === 'sub' && m.name === state.clubs['bra-1-1'].players.find((p) => p.id === incoming).name));
+  assert.ok(stored.crowd > 0 && stored.stadium);
+  assert.throws(() => V2.finishRound(state, round), /encerrada/);
+  assert.deepEqual(state.ready, []);
+});
+
+test('calendário: copas em semanas próprias e nenhum clube joga duas vezes na mesma semana', () => {
+  const state = career([{ name: 'A', clubId: 'bra-2-8' }], 'calendario');
+  const leagueWeeks = new Set(state.fixtures.map((f) => f.week));
+  for (const cup of Object.values(state.cups)) for (const week of cup.weeks) assert.ok(!leagueWeeks.has(week), cup.id + ' na semana ' + week);
+  assert.ok(!state.cups.BRA.weeks.some((w) => state.cups.INT.weeks.includes(w)));
+  let withoutHuman = 0;
+  while (!state.complete) {
+    const round = V2.beginRound(state);
+    const clubs = round.entries.flatMap((e) => [e.fixture.home, e.fixture.away]);
+    assert.equal(new Set(clubs).size, clubs.length, 'semana ' + state.week);
+    if (!round.entries.some((e) => e.match)) withoutHuman++;
+    V2.finishRound(state, round);
+  }
+  assert.ok(withoutHuman > 0, 'há semanas sem jogo do treinador (jogos importantes)');
+  assert.ok(Object.values(state.cups).every((c) => c.champion));
+});
+
+test('renda de bilheteria vem do público da partida', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'bilheteria');
+  round(state);
+  const home = state.results.find((r) => r.week === 1 && r.home === 'bra-1-1') || state.results.find((r) => r.week === 1);
+  const club = state.clubs[home.home];
+  const line = club.finances.find((f) => f.label.startsWith('Bilheteria'));
+  assert.equal(line.amount, Math.round(home.crowd * V2.ticketPrice(club)));
+});

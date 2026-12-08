@@ -83,6 +83,7 @@ var BRASFC_MOTOR = (() => {
     slotValue: () => slotValue,
     syncSquad: () => syncSquad,
     teamMastery: () => teamMastery,
+    teamStatsFromEvents: () => teamStatsFromEvents,
     toEnginePlayer: () => toEnginePlayer
   });
 

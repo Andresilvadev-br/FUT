@@ -26,13 +26,24 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
 - Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
 - Ligas em turno ou turno e returno, copas nacionais e uma copa entre clubes de vários países.
 - Acesso, descenso, campeões por temporada e classificação para a copa internacional na temporada seguinte.
-- Rodadas processadas depois que todos os treinadores confirmam seus turnos. Os saves persistem inclusive entre turnos.
+- Turnos em ordem, como no Brasfoot. Cada treinador escala, negocia e treina. **Passar a vez** leva ao próximo treinador e, depois do último, a rodada começa. Os saves persistem inclusive entre turnos.
+- Propostas entre treinadores:
+  - quem oferece passa a tela para o dono do jogador, que aceita, recusa ou faz contraproposta;
+  - a tela volta para quem ofereceu, que decide sobre a contraproposta.
+- Calendário com datas próprias para as copas nacionais e para a copa internacional, cuja final é depois da última rodada da liga.
+- **Rodada ao vivo** no estilo Brasfoot.
+  - **Jogo em destaque.** O jogo do treinador fica em cima, com estádio, público, placar, lances (gols, cartões) e estatísticas: posse, finalizações, no gol/fora, desarmes e passes errados.
+  - **Lista de jogos.** Embaixo ficam os jogos das competições do país dos treinadores, cada um com estádio, público e último lance. O seletor **Ver** mostra outras competições.
+  - **Substituições e tática.** A tela pausa o jogo e mostra os dois campos, reservas com força e energia, mentalidade, estilo, marcação e "concentrar ataques". As trocas entram na próxima parada.
+  - **Assistente.** O assistente faz as trocas automáticas enquanto estiver ligado. Com ele desligado, uma lesão pausa o jogo e abre a tela de substituição.
+  - **Sem jogo do treinador.** Na semana em que nenhum treinador joga, a tela mostra os **jogos importantes** (copas, copa internacional) em simulação rápida (16x).
+- Público por partida (capacidade, fase do mandante e adversário) e bilheteria calculada pelo público.
 
 ## Motor de partidas
 
 O BRASFC V2 usa o motor do **BRASFC original** ([Andresilvadev-br/BRASFC](https://github.com/Andresilvadev-br/BRASFC), versão 0.14.0, motor 0.5.3), sem reescrita. Os módulos estão em `vendor/brasfc-motor` como cópias sem alteração e são empacotados em `src/motor-brasfc.js`. A origem de cada arquivo está em [ORIGEM.md](vendor/brasfc-motor/ORIGEM.md).
 
-- **Jogos com treinador humano** rodam no motor completo, segundo a segundo. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
+- **Jogos com treinador humano** rodam no motor completo, segundo a segundo, ao vivo no navegador. As decisões tomadas durante o jogo vão para o motor, e o placar gravado é o da partida assistida. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
 - **Os demais jogos** usam o modelo rápido do próprio BRASFC (`quick.ts`). Esse modelo foi calibrado pelo motor completo. Pênaltis em copas usam a disputa do BRASFC.
 - **Atributos.** Os atributos completos vêm do gerador do BRASFC a partir da força, da posição detalhada (ZAG, LD, VOL, PE…) e do id de cada atleta. A tela de elenco mostra um resumo em 7 colunas e a ficha mostra os 27 atributos.
 - **Escalação.** A escalação usa o "melhor 11" do BRASFC, que encaixa os atletas nos slots da formação pelo algoritmo húngaro. Lesionados e suspensos ficam fora. Atleta fora da posição de origem rende menos.
@@ -60,7 +71,7 @@ Medição em três temporadas com quatro treinadores e três países (193 jogos 
 Escanteios ficaram acima da referência: 13,8 por jogo, contra ~10,7. São 0,30 expulsão e 4,3 amarelos por jogo. A rodada leva cerca de 0,2 s por jogo de treinador humano.
 
 Ainda não ligado ao V2:
-- O motor aceita decisões durante a partida, mas o V2 ainda não tem interface para isso. O treinador automático faz as trocas pelos dois lados.
+- A troca de formação durante a partida ainda não tem interface. O motor aceita essa decisão.
 - O domínio tático (`tactical.ts`) está incluído no pacote, mas não é usado: todos os times jogam com a execução de referência.
 - A suspensão é contada em todas as competições juntas.
 - Nos jogos do modelo rápido não há cartões nem lesões.

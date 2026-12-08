@@ -42,7 +42,20 @@
   };
   const count = (n, one, plural) => fmt(n) + ' ' + (n === 1 ? one : plural);
   const activeCatalog = () => imported?.catalog || starterCatalog;
-  const selectedClub = () => career.clubs[career.coaches[career.activeCoach].clubId];
+  // Treinador na tela: o da vez, ou quem precisa responder a uma negociação entre treinadores.
+  function actingIndex() {
+    if (career.negotiation?.step === 'done') {
+      const back = career.coaches.findIndex(coach => coach.clubId === career.negotiation.back);
+      return back >= 0 ? back : career.activeCoach;
+    }
+    const deal = career.negotiation && (career.offers || []).find(entry => entry.id === career.negotiation.offerId);
+    if (!deal) return career.activeCoach;
+    const clubId = career.negotiation.step === 'seller' ? deal.clubId : deal.buyer;
+    const index = career.coaches.findIndex(coach => coach.clubId === clubId);
+    return index >= 0 ? index : career.activeCoach;
+  }
+  const selectedClub = () => career.clubs[career.coaches[actingIndex()].clubId];
+  const coachOf = clubId => career.coaches.find(coach => coach.clubId === clubId);
   const isHuman = clubId => career.coaches.some(coach => coach.clubId === clubId);
   const leagueOf = club => career.leagues[club.country + '-' + club.division];
 
@@ -61,6 +74,7 @@
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>'
   };
   const icon = (name, size = 20) => '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
@@ -355,7 +369,7 @@
       '<div class="pc-grid"><span>Força</span><b>' + pick.skill + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário</span><b>' + short(pick.salary) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(a[k], 99) + '<b>' + a[k] + '</b></div>').join('') + '</div>' +
       '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' +
-      (own ? btn('Vender', 'sell', pick.id, 'small', career.complete) : human ? '' : btn('Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete)) +
+      (own ? btn('Vender', 'sell', pick.id, 'small', career.complete) : btn(human ? 'Propor ao treinador' : 'Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete)) +
       btn('Ficha', 'player-modal', owner.id + '|' + pick.id, 'small') + '</div></div>';
   }
   function infoPanel(club) {
@@ -571,6 +585,39 @@
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
         btn('Voltar ao menu principal', 'route', 'home', 'big') + '</div><p class="hint">O jogo salva automaticamente depois de cada ação.</p>';
+    } else if (modal.type === 'turn') {
+      const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
+      title = 'Próximo treinador';
+      body = '<div class="handoff">' + crest(team, 'large') + '<p class="who">Vez de <b>' + esc(coach.name) + '</b><small>' + esc(team.name) + '</small></p>' +
+        '<p class="muted">Escale o time, negocie e treine. Ao clicar em Jogar, a vez passa para o próximo treinador; depois do último, a rodada começa.</p>' +
+        '<div class="actions spaced">' + btn('Começar', 'close-modal', '', 'primary') + '</div></div>';
+    } else if (modal.type === 'handoff') {
+      const n = career.negotiation;
+      const deal = n && (career.offers || []).find(entry => entry.id === n.offerId);
+      const player = deal && findPlayer(deal.clubId, deal.playerId);
+      const target = n.step === 'done' ? coachOf(n.back) : coachOf(n.step === 'seller' ? deal.clubId : deal.buyer);
+      const team = career.clubs[target.clubId];
+      title = 'Passe para ' + target.name;
+      const text = n.step === 'done' ? 'A negociação terminou. Volte para <b>' + esc(target.name) + '</b> ver a resposta.' :
+        n.step === 'seller' ? '<b>' + esc(coachOf(deal.buyer).name) + '</b> (' + esc(career.clubs[deal.buyer].name) + ') fez uma proposta de <b>' + money(deal.price) + '</b> por <b>' + esc(player?.name || '') + '</b>.' :
+        '<b>' + esc(coachOf(deal.clubId).name) + '</b> respondeu com uma contraproposta de <b>' + money(deal.counter) + '</b> por <b>' + esc(player?.name || '') + '</b>.';
+      body = '<div class="handoff">' + crest(team, 'large') + '<p>' + text + '</p><p class="muted">Agora é a vez de <b>' + esc(target.name) + '</b> (' + esc(team.name) + ').</p>' +
+        '<div class="actions spaced">' + btn('Sou ' + esc(target.name) + ' · ' + (n.step === 'done' ? 'ver resposta' : 'ver proposta'), 'negotiation-open', '', 'primary') + '</div></div>';
+    } else if (modal.type === 'negotiation') {
+      const n = career.negotiation;
+      const deal = (career.offers || []).find(entry => entry.id === n.offerId);
+      const player = deal && findPlayer(deal.clubId, deal.playerId);
+      if (!deal || !player) { delete career.negotiation; modal = null; return ''; }
+      const seller = n.step === 'seller';
+      title = seller ? 'Proposta de ' + coachOf(deal.buyer).name : 'Contraproposta de ' + coachOf(deal.clubId).name;
+      body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[seller ? deal.buyer : deal.clubId], 'tiny') + '<b>' + esc(career.clubs[seller ? deal.buyer : deal.clubId].name) + '</b> ' +
+        (seller ? 'oferece' : 'pede') + ' <b class="positive">' + money(seller ? deal.price : deal.counter) + '</b></p>' +
+        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + player.skill + ' · ' + player.age + ' anos · ' + esc(career.clubs[deal.clubId].name) + '</small></div>' +
+        '<ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Saldo de ' + esc(selectedClub().name) + '</span><b>' + money(selectedClub().budget) + '</b></li>' +
+        (seller ? '' : '<li><span>Sua oferta original</span><b>' + money(deal.price) + '</b></li>') + '</ul>' +
+        (seller ? '<label class="field">Contraproposta (R$)<input type="number" min="0" step="10000" data-input="counter" value="' + Math.round(deal.price * 1.2 / 10000) * 10000 + '"></label>' : '') +
+        '<div class="actions spaced">' + btn(seller ? 'Aceitar e vender' : 'Aceitar e comprar', 'negotiation-accept', '', 'primary') + btn('Recusar', 'negotiation-refuse') +
+        (seller ? btn('Enviar contraproposta', 'negotiation-counter') : '') + '</div></div>';
     } else if (modal.type === 'player') {
       const player = findPlayer(modal.club, modal.id);
       if (!player) { modal = null; return ''; }
@@ -611,76 +658,198 @@
     return '<div class="modal-back" data-action="close-modal"><div class="modal" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><header><h2>' + esc(title) + '</h2>' +
       '<button type="button" class="icon-only" data-action="close-modal" aria-label="Fechar">' + icon('close', 18) + '</button></header>' + body + '</div></div>';
   }
+  /* ---------- rodada ao vivo (estilo Brasfoot, motor do BRASFC) ---------- */
+  const TICKS_PER_FRAME = 9; // 1x: 90 ticks (segundos de jogo) por segundo real ≈ 1 min por partida
+  const halfLabel = half => half === 2 ? '2º' : '1º';
+  const inkFor = color => {
+    const hex = /^#[0-9a-f]{6}$/i.test(color) ? color : '#1c7f6c';
+    const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+    return r * .299 + g * .587 + b * .114 > 150 ? '#111' : '#fff';
+  };
+  function teamBar(club, side, extra = '') {
+    const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    return '<span class="bf-team ' + side + extra + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' + crest(club, 'tiny') + '<span>' + esc(club.name) + '</span></span>';
+  }
+  function compTitle(fixture) {
+    if (fixture.cup) return (career.cups[fixture.comp]?.name || 'Copa') + ' · ' + (fixture.stage || '');
+    const league = career.leagues[fixture.comp];
+    const country = league ? career.definitions[league.country]?.name : '';
+    const games = league ? Object.values(league.table)[0]?.games ?? 0 : 0;
+    return (country ? country + ' · ' : '') + (league?.name || '') + ' · ' + (games + 1) + 'ª rodada';
+  }
+  // Minuto "global" da rodada para os jogos do modelo rápido (que só têm o minuto dos gols).
+  function roundMinute() {
+    const featured = live.entries.find(entry => entry.match);
+    if (featured) return featured.match.finished ? 90 : featured.match.half === 1 ? Math.min(45, Math.floor(featured.match.tick / 60)) : Math.min(90, 45 + Math.floor((featured.match.tick - (featured.match.halfEnd || 2700)) / 60));
+    return Math.min(90, Math.floor(live.tick / 60));
+  }
+  function entryState(entry, minute) {
+    if (entry.match) {
+      const view = V2.liveView(entry.match);
+      const last = view.highlights.filter(item => ['goal', 'yellow', 'red'].includes(item.type)).at(-1);
+      return { hg: view.home.goals, ag: view.away.goals, last, view, finished: entry.match.finished };
+    }
+    const shown = entry.quick.events.filter(event => event.minute <= minute);
+    const goal = shown.at(-1);
+    return { hg: shown.filter(event => event.team === entry.fixture.home).length, ag: shown.filter(event => event.team === entry.fixture.away).length,
+      last: goal && { type: 'goal', name: goal.name, label: String(goal.minute), half: goal.minute > 45 ? 2 : 1 }, finished: minute >= 90 };
+  }
+  const eventIcon = { goal: '⚽', yellow: '🟨', red: '🟥', injury: '✚', sub: '⇄', penalty_miss: '✗', goal_disallowed: '🚩' };
+  function lastEvent(item) {
+    if (!item) return '';
+    return '<span class="bf-last">' + eventIcon[item.type] + ' ' + esc(item.name) + ' ' + item.label + '′ - ' + halfLabel(item.half) + '</span>';
+  }
+  function liveGroups() {
+    const countries = new Set(career.coaches.map(coach => career.clubs[coach.clubId].country));
+    const humanIds = new Set(career.coaches.map(coach => coach.clubId));
+    const byComp = new Map();
+    for (const entry of live.entries) (byComp.get(entry.fixture.comp) || byComp.set(entry.fixture.comp, []).get(entry.fixture.comp)).push(entry);
+    const groups = [...byComp.entries()].map(([comp, entries]) => {
+      const first = entries[0].fixture;
+      const country = first.cup ? (comp === 'INT' ? '' : comp) : career.leagues[comp]?.country;
+      const human = entries.some(entry => humanIds.has(entry.fixture.home) || humanIds.has(entry.fixture.away));
+      const mine = comp === 'INT' ? entries.some(entry => countries.has(career.clubs[entry.fixture.home].country) || countries.has(career.clubs[entry.fixture.away].country)) : countries.has(country);
+      const weight = human ? 0 : comp === 'INT' ? 1 : first.cup ? 2 : 3 + (career.leagues[comp]?.division || 9);
+      return { comp, title: compTitle(first), entries, human, mine, weight };
+    }).sort((x, y) => x.weight - y.weight || x.title.localeCompare(y.title, 'pt-BR'));
+    return groups;
+  }
+  function liveRows(groups, minute) {
+    return groups.map(group => '<div class="bf-group"><h4>' + esc(group.title) + '</h4>' + group.entries.map(entry => {
+      const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away], state = entryState(entry, minute);
+      const index = live.entries.indexOf(entry);
+      const focusable = Boolean(entry.match);
+      return '<div class="bf-row' + (entry.match ? ' human' : '') + (live.focus === index ? ' focus' : '') + '"' + (focusable ? ' data-action="live-focus" data-value="' + index + '" role="button" tabindex="0"' : '') + '>' +
+        '<span class="bf-venue">' + esc(home.stadium || 'Estádio') + ' | ' + entry.crowd.toLocaleString('pt-BR') + '</span>' + teamBar(home, 'home') +
+        '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away') + lastEvent(state.last) + '</div>';
+    }).join('') + '</div>').join('');
+  }
+  function statsTable(view) {
+    const rows = [['posse de bola', view.home.possession + '%', view.away.possession + '%'], ['finalizações', view.home.shots, view.away.shots],
+      ['no gol/fora', view.home.onTarget + '/' + view.home.offTarget, view.away.onTarget + '/' + view.away.offTarget], ['desarmes', view.home.tackles, view.away.tackles], ['passes errados', view.home.passErrors, view.away.passErrors]];
+    return '<table class="bf-stats"><tbody>' + rows.map(([label, home, away]) => '<tr><td>' + home + '</td><th>' + label + '</th><td>' + away + '</td></tr>').join('') + '</tbody></table>';
+  }
+  function highlightLine(item) {
+    const text = item.type === 'sub' ? esc(item.name) + ' ⇄ ' + esc(item.other) : item.type === 'goal' && item.other ? esc(item.name) + ' <small>(' + esc(item.other) + ')</small>' : esc(item.name);
+    return '<li>' + eventIcon[item.type] + ' ' + text + ' ' + item.label + '′ - ' + halfLabel(item.half) + '</li>';
+  }
+  function featuredMarkup() {
+    const entry = live.entries[live.focus];
+    if (!entry?.match) return '';
+    const home = career.clubs[entry.fixture.home], away = career.clubs[entry.fixture.away];
+    const view = V2.liveView(entry.match);
+    const humanSides = ['home', 'away'].filter(side => isHuman(entry.fixture[side]));
+    const list = side => '<ul class="bf-events">' + view.highlights.filter(item => item.side === side && item.type !== 'sub').map(highlightLine).join('') + '</ul>';
+    const tabs = live.entries.filter(item => item.match).length > 1 ? '<div class="bf-tabs">' + live.entries.map((item, index) => item.match ?
+      btn(esc(career.clubs[item.fixture.home].name) + ' × ' + esc(career.clubs[item.fixture.away].name), 'live-focus', index, live.focus === index ? 'small primary' : 'small') : '').join('') + '</div>' : '';
+    return tabs + '<section class="bf-feature"><div class="bf-feature-head"><b>' + esc(compTitle(entry.fixture)) + '</b></div>' +
+      '<div class="bf-score-line"><span class="bf-venue big">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></span>' +
+      crest(home, 'large') + teamBar(home, 'home', ' big') + '<b class="bf-score">' + view.home.goals + ' x ' + view.away.goals + '</b>' + teamBar(away, 'away', ' big') + crest(away, 'large') + statsTable(view) + '</div>' +
+      '<div class="bf-feature-events">' + list('home') + list('away') + '</div>' +
+      (humanSides.length && !entry.match.finished ? '<div class="bf-feature-actions">' + btn(icon('swap', 15) + ' Substituições e tática', 'live-subs', live.focus, 'small primary') +
+        '<small class="muted">' + humanSides.map(side => esc(career.clubs[entry.fixture[side]].name) + ': ' + (V2.liveSquad(entry.match, side).ai ? 'assistente automático ligado' : 'você comanda')).join(' · ') + '</small></div>' : '') + '</section>';
+  }
+  function subsSide(entry, side) {
+    const clubId = entry.fixture[side], club = career.clubs[clubId], human = isHuman(clubId);
+    const squad = V2.liveSquad(entry.match, side), score = V2.liveView(entry.match)[side].goals;
+    const skill = id => club.players.find(player => player.id === id)?.skill ?? '';
+    const pendingIn = new Set(squad.pending.filter(item => item.type === 'sub').map(item => item.inId)), pendingOut = new Set(squad.pending.filter(item => item.type === 'sub').map(item => item.outId));
+    const pitch = squad.onPitch.map(item => '<button type="button" class="bf-man' + (live.pick === item.id ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + '" style="left:' + item.x + '%;top:' + (4 + item.y * .86) + '%"' +
+      (human ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id) + '"' : ' disabled') + '>' + shirt(club) + '<b>' + esc(item.player.shortName || item.player.name) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' ✚' : '') + '</b><small>' +
+      (item.slotPos || '') + ' - F:' + skill(item.id) + ' E:' + item.condition + '</small></button>').join('');
+    const bench = squad.bench.map(item => '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + '"' + (human && live.pick && live.pickSide === side && !pendingIn.has(item.id) ? ' data-action="live-sub" data-value="' + esc(side + '|' + item.id) + '"' : ' disabled') + '>' +
+      shirt(club) + '<b>' + esc(item.player.shortName || item.player.name) + '</b><small>' + item.player.position + ' - F:' + skill(item.id) + ' E:' + item.condition + '</small></button>').join('');
+    const selects = human ? '<div class="bf-controls">' +
+      '<label>Mentalidade<select data-input="live-tactic" data-name="mentality" data-side="' + side + '">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, squad.mentality)).join('') + '</select></label>' +
+      '<label>Estilo de jogo<select data-input="live-tactic" data-name="style" data-side="' + side + '">' + Object.entries(V2.playStyles).map(([value, label]) => option(value, label, squad.style)).join('') + '</select></label>' +
+      '<label>Marcação<select data-input="live-tactic" data-name="intensity" data-side="' + side + '">' + [['Baixa', 'Leve'], ['Normal', 'Normal'], ['Alta', 'Forte']].map(([value, label]) =>
+        option(value, label, squad.instructions.agressividade >= 4 ? 'Alta' : squad.instructions.agressividade <= 2 ? 'Baixa' : 'Normal')).join('') + '</select></label>' +
+      '<label>Concentrar ataques<select data-input="live-tactic" data-name="corridor" data-side="' + side + '">' + [[1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(value, label, squad.instructions.corredor)).join('') + '</select></label>' +
+      '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad.ai ? ' checked' : '') + '> Assistente faz as trocas</label></div>' :
+      '<div class="bf-controls muted"><small>Treinador da IA · ' + esc(V2.mentalities[squad.mentality] || '') + ' · ' + esc(V2.playStyles[squad.style] || '') + '</small></div>';
+    return '<section class="bf-side ' + side + '"><header>' + '<small>' + squad.formation + '</small>' + teamBar(club, side, ' big') + '<b class="bf-side-score">' + score + '</b></header>' +
+      '<div class="bf-side-body"><div class="bf-bench"><small>Reservas · ' + squad.subsLeft + ' trocas</small>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
+      '<div class="bf-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + selects + '</section>';
+  }
+  function subsMarkup() {
+    const entry = live.entries[live.subs];
+    const view = V2.liveView(entry.match), home = career.clubs[entry.fixture.home];
+    return '<div class="bf-subs">' + subsSide(entry, 'home') + '<section class="bf-center"><div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
+      '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' +
+      '<ul class="bf-events center">' + view.highlights.map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' + statsTable(view) +
+      (live.pick ? '<p class="hint">Escolha um reserva para entrar no lugar de <b>' + esc(entry.match.player(live.pick)?.name || '') + '</b>. A troca acontece na próxima parada.</p>' : '<p class="hint">Clique num titular e depois num reserva para substituir.</p>') +
+      btn('⚽ Voltar ao jogo', 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
+  }
+  function liveMain() {
+    if (live.subs !== null) return subsMarkup();
+    const minute = roundMinute();
+    const groups = liveGroups();
+    const filterable = groups.length > 1;
+    const shown = live.filter === 'pais' ? groups.filter(group => group.mine || group.human) : live.filter === 'todos' ? groups : groups.filter(group => group.comp === live.filter);
+    const featured = live.entries[live.focus]?.match;
+    const clock = featured ? V2.liveClock(featured) : { label: live.done ? 'Fim de jogo' : minute + "'", period: live.done ? '' : (minute < 45 ? '1º' : '2º') + ' tempo', progress: minute / 90 };
+    const options = [['pais', 'Meu país'], ['todos', 'Todas as competições'], ...groups.map(group => [group.comp, group.title])];
+    const lead = live.entries[live.focus] || shown[0]?.entries[0];
+    const heading = live.entries.some(entry => entry.match) ? (lead ? compTitle(lead.fixture) : 'Rodada') : 'Jogos importantes';
+    return '<header class="bf-top"><div><small>Semana ' + live.week + ' de ' + career.lastWeek + ' · ' + career.year + '</small><h2>' + esc(heading) + '</h2></div>' +
+      (filterable ? '<label class="bf-filter">Ver<select data-input="live-filter">' + options.map(([value, label]) => option(value, label, live.filter)).join('') + '</select></label>' : '') +
+      '<div class="bf-clockbar"><span class="bar"><i style="width:' + Math.round((live.done ? 1 : clock.progress) * 100) + '%"></i></span><b>' + (live.done ? 'Fim de jogo' : clock.label + (clock.period ? ' - ' + clock.period : '')) + '</b></div></header>' +
+      featuredMarkup() + '<div class="bf-list">' + (shown.length ? liveRows(shown, minute) : '<p class="muted">Nenhum jogo desta competição na rodada.</p>') + '</div>';
+  }
   function liveMarkup() {
     if (!live) return '';
-    const minute = Math.min(90, Math.floor(live.minute));
-    const finished = live.minute >= 90;
-    const shown = match => match.events.filter(event => event.minute <= minute);
-    const lines = live.matches.map(match => {
-      const goals = shown(match);
-      const hg = goals.filter(event => event.team === match.home).length, ag = goals.filter(event => event.team === match.away).length;
-      const mine = live.own.includes(match.home) || live.own.includes(match.away);
-      const flash = goals.some(event => event.minute > minute - 3);
-      return '<div class="live-row' + (mine ? ' mine' : '') + (flash && !finished ? ' flash' : '') + '"><span class="club-label">' + crest(career.clubs[match.home], 'tiny') + esc(career.clubs[match.home].name) +
-        '</span><b class="live-score">' + hg + ' – ' + ag + '</b><span class="club-label away">' + esc(career.clubs[match.away].name) + crest(career.clubs[match.away], 'tiny') + '</span>' +
-        (finished && match.penaltyWinner ? '<small class="pens">Pênaltis: ' + esc(career.clubs[match.penaltyWinner].name) + '</small>' : '') + '</div>';
-    });
-    const ownMatches = live.matches.filter(match => live.own.includes(match.home) || live.own.includes(match.away));
-    const momentIcon = { yellow: '🟨', red: '🟥', injury: '✚', sub: '⇄', penalty_miss: '✗', goal_disallowed: '🚩' };
-    const momentText = moment => moment.type === 'sub' ? moment.name + ' entra' + (moment.other ? ' no lugar de ' + moment.other : '') :
-      moment.type === 'injury' ? moment.name + ' se lesiona' : moment.type === 'penalty_miss' ? moment.name + ' perde o pênalti' :
-      moment.type === 'goal_disallowed' ? 'Gol anulado de ' + moment.name : moment.name;
-    const feed = ownMatches.flatMap(match => [
-      ...shown(match).map(event => ({ minute: event.minute, html: '<b>' + (event.label || event.minute) + '′</b> ⚽ ' + esc(event.name) + (event.assist ? ' <small>(assist. ' + esc(event.assist) + ')</small>' : '') + ' <small>' + esc(career.clubs[event.team].name) + '</small>' })),
-      ...(match.moments || []).filter(moment => moment.minute <= minute).map(moment => ({ minute: moment.minute, html: '<b>' + moment.label + '′</b> ' + momentIcon[moment.type] + ' ' + esc(momentText(moment)) + ' <small>' + esc(career.clubs[moment.team].name) + '</small>' }))
-    ]).sort((a, b) => b.minute - a.minute);
-    const statRows = [['Posse de bola', 'possession', '%'], ['Finalizações', 'shots', ''], ['No alvo', 'onTarget', ''], ['xG', 'xg', ''], ['Passes certos', 'passPct', '%'], ['Escanteios', 'corners', ''], ['Faltas', 'fouls', ''], ['Cartões', 'cards', '']];
-    const statsBox = finished ? ownMatches.filter(match => match.stats).map(match => '<div class="live-stats"><h3>' + esc(career.clubs[match.home].name) + ' × ' + esc(career.clubs[match.away].name) + '</h3>' +
-      statRows.map(([label, key, unit]) => {
-        const value = side => key === 'cards' ? match.stats[side].yellows + '/' + match.stats[side].reds : match.stats[side][key] + unit;
-        return '<div><b>' + value('home') + '</b><span>' + label + '</span><b>' + value('away') + '</b></div>';
-      }).join('') + '</div>').join('') : '';
-    return '<div class="live-back"><section class="live" aria-live="polite"><header><div><small>' + esc(live.title) + '</small><h2>Rodada ' + live.week + '</h2></div><span class="clock">' +
-      (finished ? 'Fim de jogo' : minute + '′') + '</span></header><div class="live-progress"><i style="width:' + Math.round(minute / 90 * 100) + '%"></i></div>' +
-      '<div class="live-body"><div class="live-list">' + lines.join('') + '</div><aside class="live-feed"><h3>Lances do seu jogo</h3>' + statsBox +
-      (feed.length ? feed.map(item => '<p>' + item.html + '</p>').join('') : '<p class="muted">Nada de importante até agora.</p>') +
-      '</aside></div><footer class="actions spaced">' + (finished ? btn('Continuar', 'live-close', '', 'primary') :
-        [1, 2, 4].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') + btn('Pular', 'live-skip', '', 'small')) + '</footer></section></div>';
+    const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
+      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8, 16].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') + btn('Pular para o fim', 'live-skip', '', 'small');
+    return '<div class="live-back"><section class="live bf' + (live.subs !== null ? ' subs-mode' : '') + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
-  function startLive(latest, humans) {
-    const all = career.results.filter(result => result.week === latest.week);
-    const leagues = new Set(humans.map(id => { const club = career.clubs[id]; return club.country + '-' + club.division; }));
-    const matches = all.filter(result => leagues.has(result.comp) || humans.includes(result.home) || humans.includes(result.away))
-      .sort((a, b) => Number(humans.includes(b.home) || humans.includes(b.away)) - Number(humans.includes(a.home) || humans.includes(a.away)));
-    if (!matches.length) return;
-    const first = career.clubs[humans[0]];
-    live = { week: latest.week, title: leagueOf(first).name + ' · ' + career.definitions[first.country].name, matches, own: humans, minute: 0, speed: 1 };
-    clearInterval(live.timer);
-    live.timer = setInterval(() => {
-      if (!live) return;
-      live.minute = Math.min(90, live.minute + 0.5 * live.speed);
-      paintLive();
-      if (live.minute >= 90) clearInterval(live.timer);
-    }, 60);
+  function liveTick() {
+    if (!live || live.paused || live.done || live.subs !== null) return;
+    live.tick += TICKS_PER_FRAME * live.speed;
+    for (const entry of live.entries) {
+      if (!entry.match) continue;
+      while (!entry.match.finished && entry.match.tick < live.tick) entry.match.step();
+      // Lesão num time comandado por humano (assistente desligado): pausa e abre a tela de substituição.
+      const injuries = entry.match.events.filter(event => event.type === 'injury' && isHuman(entry.fixture[event.side]) && !entry.match.teams[event.side].ai).length;
+      if (injuries > (entry.injuries || 0)) {
+        entry.injuries = injuries;
+        live.subs = live.entries.indexOf(entry); live.pick = null; live.paused = true;
+        announce('Jogador lesionado! Faça a substituição.');
+      }
+    }
+    const running = live.entries.some(entry => entry.match && !entry.match.finished);
+    if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
+    paintLive();
+  }
+  function startLive(round) {
+    stopLive();
+    const entries = round.entries;
+    const humanIds = career.coaches.map(coach => coach.clubId);
+    // Em destaque: o jogo do primeiro treinador que joga nesta rodada (os outros ficam nas abas).
+    const focus = humanIds.map(id => entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id))).find(index => index >= 0) ?? -1;
+    const anyHuman = entries.some(entry => entry.match);
+    live = { round, week: round.week, entries, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 16, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
+    if (!anyHuman) {
+      // Nenhum treinador humano joga: mostra os jogos mais importantes da semana (copa internacional,
+      // copas nacionais, primeira divisão), com seletor de competição e simulação rápida.
+      live.filter = liveGroups()[0]?.comp || 'todos';
+    }
+    if (!entries.length) live.done = true;
+    live.timer = setInterval(liveTick, 100);
   }
   function paintLive() {
     const node = document.querySelector('#live');
     if (!node) return;
-    // Só o placar, o relógio e os lances mudam a cada quadro. Os botões são redesenhados apenas quando
-    // mudam (velocidade, fim de jogo): recriá-los a cada 60 ms engolia cliques em "Pular" e "2x".
-    const controls = live ? (live.minute >= 90) + '|' + live.speed : '';
+    // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
+    const controls = live ? [live.done, live.speed, live.paused, live.subs].join('|') : '';
     const current = node.querySelector('.live');
     if (!current || node.dataset.controls !== controls) {
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
       return;
     }
-    const next = document.createElement('div');
-    next.innerHTML = liveMarkup();
-    for (const part of ['header', '.live-progress', '.live-body']) {
-      const fresh = next.querySelector('.live > ' + part), old = current.querySelector(':scope > ' + part);
-      if (fresh && old && fresh.innerHTML !== old.innerHTML) old.innerHTML = fresh.innerHTML;
-    }
+    const main = current.querySelector('.live-main');
+    const fresh = liveMain();
+    if (main.innerHTML !== fresh) main.innerHTML = fresh;
   }
 
   /* ---------- propostas ---------- */
@@ -717,6 +886,8 @@
   }
   function render() {
     document.documentElement.dataset.theme = theme;
+    if (route === 'career' && career?.negotiation && career.negotiation.step !== 'done' && !(career.offers || []).some(entry => entry.id === career.negotiation.offerId)) delete career.negotiation;
+    if (route === 'career' && career?.negotiation && (!modal || !['handoff', 'negotiation'].includes(modal.type)) && !live) modal = { type: 'handoff' };
     if (route === 'career' && career) maybeShowOffer();
     const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage };
     const focus = document.activeElement?.dataset?.input === 'bid' ? 'bid' : '';
@@ -863,7 +1034,7 @@
       }
       case 'browse': browseClub = value; view = 'teams'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
-      case 'close-modal': modal = null; render(); break;
+      case 'close-modal': if (career?.negotiation) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
         modal = { type: 'player', club, id: player }; render(); break;
@@ -895,26 +1066,48 @@
         break;
       }
       case 'advance': {
-        const before = career.coaches.map(coach => coach.clubId);
-        const latest = V2.submitTurn(career);
         swapPick = '';
-        if (latest) {
-          generateOffers(latest.week);
-          await remember();
-          startLive(latest, before);
-          render();
-        } else {
-          await remember();
-          view = 'squad';
-          selected = null;
-          render();
-          announce('Vez de ' + career.coaches[career.activeCoach].name + '.');
-        }
+        const outcome = V2.submitTurn(career, { live: true });
+        if (outcome?.round) { modal = null; startLive(outcome.round); render(); break; }
+        await remember();
+        view = 'squad';
+        selected = null;
+        modal = { type: 'turn' };
+        render();
         break;
       }
-      case 'live-speed': if (live) { live.speed = Number(value); paintLive(); } return;
-      case 'live-skip': if (live) { live.minute = 90; clearInterval(live.timer); paintLive(); } return;
-      case 'live-close': stopLive(); render(); if (career.complete) announce('Temporada encerrada! Veja as tabelas e comece a próxima.'); break;
+      case 'live-speed': if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
+      case 'live-pause': if (live) { live.paused = !live.paused; paintLive(); } return;
+      case 'live-skip':
+        if (live) { for (const entry of live.entries) if (entry.match && !entry.match.finished) entry.match.runToEnd(); live.tick = 6000; live.done = true; live.paused = false; paintLive(); }
+        return;
+      case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
+      case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
+      case 'live-back': if (live) { live.subs = null; live.pick = null; live.pickSide = null; live.paused = false; paintLive(); } return;
+      case 'live-pick': {
+        const [side, id] = value.split('|');
+        if (live) { live.pick = live.pick === id ? null : id; live.pickSide = side; paintLive(); }
+        return;
+      }
+      case 'live-sub': {
+        const [side, id] = value.split('|');
+        const entry = live.entries[live.subs];
+        const leaving = entry.match.player(live.pick)?.name, coming = entry.match.player(id)?.name;
+        V2.liveDecide(entry.match, side, { sub: { out: live.pick, in: id } });
+        live.pick = null; live.pickSide = null;
+        announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.');
+        paintLive();
+        return;
+      }
+      case 'live-close': {
+        const latest = V2.finishRound(career, live.round);
+        stopLive();
+        generateOffers(latest.week);
+        await remember();
+        render();
+        if (career.complete) announce('Temporada encerrada! Veja as tabelas e comece a próxima.');
+        break;
+      }
       case 'next-season':
         V2.nextSeason(career); career.offers = []; currentCompetition = ''; await remember(); render(); announce('Temporada ' + career.year + ' iniciada.'); break;
       case 'train': {
@@ -935,6 +1128,14 @@
         const asking = V2.playerPrice(player);
         if (!(amount > 0)) throw Error('Informe um valor.');
         if (amount > club.budget) { modal.message = 'Saldo insuficiente para essa oferta.'; render(); break; }
+        if (isHuman(modal.from)) {
+          // Proposta a outro treinador: a tela passa para ele responder e depois volta.
+          const offer = { id: club.id + '|humano|' + player.id + '|' + career.week, kind: 'humano', clubId: modal.from, buyer: club.id, playerId: player.id, price: amount, counter: null, seen: true };
+          career.offers = [...(career.offers || []).filter(entry => entry.id !== offer.id), offer];
+          career.negotiation = { offerId: offer.id, step: 'seller' };
+          modal = { type: 'handoff' };
+          await remember(); render(); break;
+        }
         const rng = V2.random(career.seed + '|lance|' + career.week + '|' + player.id + '|' + amount);
         const chance = amount >= asking ? 1 : amount < asking * .8 ? 0 : (amount / asking - .8) / .2;
         if (rng() >= chance) {
@@ -958,6 +1159,48 @@
         const offer = { id: club.id + '|venda|' + player.id, clubId: club.id, buyer: buyer.id, playerId: player.id, price, countered: false, seen: true };
         career.offers = [...(career.offers || []).filter(entry => entry.id !== offer.id), offer];
         modal = { type: 'incoming', id: offer.id }; render(); break;
+      }
+      case 'negotiation-open': {
+        if (career.negotiation.step === 'done') {
+          const note = career.negotiation.note;
+          delete career.negotiation; modal = null;
+          await remember(); render(); announce(note); break;
+        }
+        modal = { type: 'negotiation' }; render(); break;
+      }
+      case 'negotiation-accept': {
+        const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
+        const price = career.negotiation.step === 'buyer' ? deal.counter : deal.price;
+        const player = findPlayer(deal.clubId, deal.playerId);
+        let note;
+        try {
+          const done = V2.transfer(career, deal.clubId, deal.buyer, deal.playerId, true, price);
+          note = done.player.name + ' foi vendido por ' + career.clubs[deal.clubId].name + ' a ' + career.clubs[deal.buyer].name + ' por ' + money(done.price) + '.';
+        } catch (error) { note = 'Negociação de ' + (player?.name || 'jogador') + ' cancelada: ' + error.message; }
+        career.offers = career.offers.filter(entry => entry.id !== deal.id);
+        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; await remember(); render(); announce(note); break; }
+        career.negotiation = { offerId: null, step: 'done', note, back: deal.buyer };
+        modal = { type: 'handoff' }; selected = null;
+        await remember(); render(); break;
+      }
+      case 'negotiation-refuse': {
+        const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
+        const player = findPlayer(deal.clubId, deal.playerId);
+        const note = career.negotiation.step === 'seller' ? coachOf(deal.clubId).name + ' recusou a proposta por ' + (player?.name || 'o jogador') + '.' : coachOf(deal.buyer).name + ' não aceitou a contraproposta por ' + (player?.name || 'o jogador') + '.';
+        career.offers = career.offers.filter(entry => entry.id !== deal.id);
+        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; await remember(); render(); announce(note); break; }
+        career.negotiation = { offerId: null, step: 'done', note, back: deal.buyer };
+        modal = { type: 'handoff' };
+        await remember(); render(); break;
+      }
+      case 'negotiation-counter': {
+        const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
+        const amount = Math.round(Number(document.querySelector('[data-input="counter"]')?.value || 0));
+        if (!(amount > deal.price)) throw Error('A contraproposta precisa ser maior que a oferta recebida.');
+        deal.counter = amount;
+        career.negotiation = { offerId: deal.id, step: 'buyer' };
+        modal = { type: 'handoff' };
+        await remember(); render(); break;
       }
       case 'accept-offer': {
         const offer = career.offers.find(entry => entry.id === value);
@@ -1019,7 +1262,7 @@
     if (!target || pending) return;
     const action = target.dataset.action;
     if (action === 'route' && importing) { navigate(target.dataset.value); return; }
-    pending = !instant.includes(action);
+    pending = !instant.includes(action) && !(action.startsWith('live-') && action !== 'live-close');
     if (pending && target.tagName === 'BUTTON') target.disabled = true;
     try { await dispatch(action, target.dataset.value); }
     catch (error) { fail(error); }
@@ -1034,7 +1277,8 @@
     handle(target);
   });
   document.addEventListener('keydown', event => {
-    if (event.key === 'Escape' && (modal || live?.minute >= 90)) { if (modal) { modal = null; render(); } else { stopLive(); render(); } return; }
+    if (event.key === 'Escape' && live?.subs !== null && live?.subs !== undefined && !modal) { handle(document.querySelector('[data-action="live-back"]')); return; }
+    if (event.key === 'Escape' && modal && !career?.negotiation) { modal = null; render(); return; }
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-action]')) { event.preventDefault(); handle(event.target); }
   });
   app.addEventListener('input', event => {
@@ -1045,6 +1289,20 @@
     if (pending) return;
     try {
       switch (field.dataset.input) {
+        case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
+        case 'live-assistant': {
+          const entry = live.entries[live.subs];
+          V2.liveDecide(entry.match, field.dataset.side, { assistant: field.checked });
+          announce(field.checked ? 'O assistente volta a fazer as trocas.' : 'Você assumiu as trocas deste time.');
+          paintLive(); return;
+        }
+        case 'live-tactic': {
+          const entry = live.entries[live.subs];
+          const name = field.dataset.name;
+          V2.liveDecide(entry.match, field.dataset.side, { [name]: name === 'corridor' ? Number(value) : value });
+          announce('Ajuste enviado ao time.');
+          paintLive(); return;
+        }
         case 'country':
           draft.countries = field.checked ? [...draft.countries, value] : draft.countries.filter(code => code !== value);
           for (const coach of draft.coaches) {
