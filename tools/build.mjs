@@ -8,6 +8,8 @@ let html = await readFile(root + 'src/index.html', 'utf8');
 for (const [placeholder, name] of Object.entries({
   APP_STYLES: 'styles.css',
   APP_CINEMA_STYLES: 'cinema.css',
+  // Fase 06: camada visual premium, carregada por último para valer sobre as duas acima.
+  APP_PREMIUM_STYLES: 'premium.css',
   APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
   APP_PACKS: 'packs.js',

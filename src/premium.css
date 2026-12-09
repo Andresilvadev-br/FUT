@@ -1,0 +1,244 @@
+/* ==========================================================================
+   BRASFC V2 · Fase 06 · Premium Interface Experience
+   Camada visual carregada depois de styles.css e cinema.css (ver tools/build.mjs).
+   Só aparência: nenhuma regra muda o que é mostrado, só como é mostrado.
+   Ordem: 1 tokens · 2 tipografia · 3 controles · 4 barra do jogo · 5 painéis e tabelas
+          6 campo tático · 7 partida ao vivo · 8 estados vazios e dicas · 9 movimento
+          10 resoluções (1024×600 até 4K)
+   ========================================================================== */
+
+/* 1 · tokens: cantos menores, sombras curtas, uma escala de espaço só ---------------- */
+:root {
+  --radius: 7px; --radius-s: 5px; --radius-l: 10px;
+  --shadow: 0 10px 28px #0007; --shadow-s: 0 2px 8px #0005;
+  --ease-out: cubic-bezier(.2, .8, .2, 1); --t-fast: 110ms; --t-mid: 180ms;
+  --row: 26px; --zebra: #ffffff05; --hover: #ffffff0c;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  font-synthesis: none; text-rendering: optimizeLegibility; -webkit-font-smoothing: antialiased;
+}
+:root[data-theme="light"] { --zebra: #0000000a; --hover: #00000010; --shadow: 0 10px 28px #1a2b3c26; --shadow-s: 0 2px 8px #1a2b3c1f; }
+
+/* 2 · tipografia: hierarquia fixa e números alinhados -------------------------------- */
+h1 { font-size: 1.36rem; font-weight: 750; letter-spacing: -.015em; line-height: 1.15; }
+h2 { font-weight: 700; letter-spacing: -.005em; }
+h3 { font-size: .72rem; letter-spacing: .09em; }
+.board-head h1 { display: flex; align-items: center; gap: 10px; }
+.board-head h1::before { content: ''; width: 4px; height: 1.05em; border-radius: 2px; background: var(--accent); flex: none; }
+.num, td, .tile b, .club-money, .clock, .live-score, .bf-side-score, .ag-score, .head-facts b { font-variant-numeric: tabular-nums; }
+.hint, .muted, small { line-height: 1.4; }
+
+/* 3 · controles: botão com retorno de clique, foco visível, menos arredondado ---------- */
+.button { border-radius: var(--radius-s); transition: background var(--t-fast), border-color var(--t-fast), color var(--t-fast), transform var(--t-fast) var(--ease-out), box-shadow var(--t-fast); }
+.button:active:not(:disabled), .tool:active, .icon-only:active, .bench-player:active:not(:disabled) { transform: translateY(1px) scale(.985); }
+.button.primary { box-shadow: 0 1px 0 #ffffff40 inset, 0 1px 2px #0004; }
+.button.primary:hover:not(:disabled) { filter: none; background: color-mix(in srgb, var(--accent) 88%, #fff); }
+.button:focus-visible, .tool:focus-visible, .theme-toggle:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.button.big { border-radius: var(--radius); }
+.field input, .field select, .group-head select { border-radius: var(--radius-s); transition: border-color var(--t-fast); }
+.field input:hover, .field select:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line-2)); }
+.chip, .market-chip, .theme-toggle { border-radius: var(--radius-s); }
+.theme-toggle { transition: color var(--t-fast), border-color var(--t-fast); }
+.theme-toggle:hover { border-color: var(--accent); }
+
+/* 4 · barra do jogo: aba ativa sublinhada (Brasfoot), sem cartão em volta ------------- */
+.toolbar { gap: 8px; padding: 4px 12px; box-shadow: 0 1px 0 #0003; position: relative; z-index: 2; }
+.tools { flex: 1 1 auto; gap: 0; }
+.tool { position: relative; border-radius: var(--radius-s); border: 0; min-width: 62px; padding: 6px 7px 7px; transition: color var(--t-fast), background var(--t-fast); }
+.tool[aria-current] { background: none; border: 0; }
+.tool::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform var(--t-mid) var(--ease-out); }
+.tool[aria-current]::after { transform: scaleX(1); }
+.tool span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tool-status { gap: 8px; }
+.button.play { border-radius: var(--radius-s); }
+
+/* 5 · painéis e tabelas: menos caixa, linhas finas, zebra discreta ------------------- */
+.panel, .group, .tile, .bench, .tactic-box, .pitch-wrap, .tree, .table-wrap, .save-row, .coach-list li, .opponent, .head-facts span { border-radius: var(--radius); }
+.dialog-page { border-radius: var(--radius-l); box-shadow: var(--shadow); }
+.modal, .live { border-radius: var(--radius-l); }
+.tile { padding: 12px 14px; gap: 2px; }
+.tile span { font-size: .72rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 650; }
+.tile b { font-size: 1.22rem; letter-spacing: -.01em; }
+.head-facts span { padding: 4px 9px; }
+table { font-size: .83rem; }
+th { font-size: .68rem; letter-spacing: .06em; box-shadow: inset 0 -1px 0 var(--line-2); border-bottom: 0; }
+tbody tr:nth-child(even) { background: var(--zebra); }
+tbody tr { transition: background var(--t-fast); }
+tbody tr:hover { background: var(--hover); }
+tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var(--accent-soft); }
+.squad-table tbody tr.picked, .squad-table tbody tr.picked:hover { background: color-mix(in srgb, var(--mid) 24%, transparent); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--mid) 55%, transparent); }
+.sort { cursor: pointer; }
+.sort.on { text-decoration: underline; text-underline-offset: 3px; }
+.pos-tag { border-radius: 3px; }
+.crest { border-radius: 6px 6px 10px 10px; box-shadow: 0 1px 2px #0005; }
+.res, .venue { border-radius: 4px; }
+.subtab { border-radius: var(--radius-s); transition: color var(--t-fast), background var(--t-fast), border-color var(--t-fast); }
+.club-panel { box-shadow: inset -1px 0 0 #0003; }
+.goals, .next-match, .player-card { border-radius: var(--radius); }
+.next-head { letter-spacing: .07em; }
+
+/* 6 · campo tático: alvo de soltura claro, fantasma com profundidade, mira precisa ----- */
+.slot { transition: background var(--t-fast), box-shadow var(--t-fast), transform var(--t-mid) var(--ease-out); }
+.slot.on:not(.empty) .gp { transition: background var(--t-fast), box-shadow var(--t-fast); }
+.slot.on:not(.empty):hover .gp, .drop-list .gp:hover { background: #0000004d; box-shadow: inset 0 0 0 1px #ffffff59; }
+.is-dragging .slot.drop-ok { animation: f6-target 1.1s ease-in-out infinite; }
+.slot.drop-hover { animation: none !important; }
+.slot.on.drop-hover .gp, .gp.drop-hover { box-shadow: inset 0 0 0 2px #f2c14e, 0 0 0 3px #f2c14e40; }
+.slot.drop-hover.off, .slot.drop-hover.on.empty { box-shadow: 0 0 0 2px #f2c14e; }
+.drop-list.drop-hover { box-shadow: inset 0 0 0 2px #f2c14e80; }
+.drag-ghost { filter: drop-shadow(0 8px 14px #000a); transition: none; }
+.drag-src { opacity: .28; filter: grayscale(.6); }
+.bf-man { transition: background var(--t-fast), border-color var(--t-fast); }
+.bf-man.drop-hover, .bf-sub.drop-hover, .bf-slot.drop-hover { box-shadow: 0 0 0 2px #f2c14e66; }
+@keyframes f6-target { 50% { box-shadow: 0 0 0 2px #f2c14e8c; } }
+
+/* 7 · partida ao vivo e substituições --------------------------------------------- */
+.bf-side { border-radius: var(--radius); }
+.bf-side-head { border-radius: var(--radius-s); }
+.bf-side-score, .clock { border-radius: var(--radius-s); }
+.bf-man .bf-nota { border-radius: 3px; }
+
+/* 8 · estados vazios, erros e dicas ------------------------------------------------ */
+.empty, p.muted:only-child { display: flex; align-items: center; gap: 8px; padding: 14px 12px; border: 1px dashed var(--line-2); border-radius: var(--radius); color: var(--dim); font-size: .86rem; }
+.empty::before, p.muted:only-child::before { content: 'i'; flex: none; display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid currentColor; font: 700 .7rem/1 Georgia, serif; font-style: italic; opacity: .8; }
+.toast { border-radius: var(--radius); box-shadow: var(--shadow-s); border-left-width: 4px; }
+.toast.error { background: color-mix(in srgb, var(--low) 10%, var(--panel)); }
+/* Dica própria (data-tip): aparece rápido, sem depender do title do navegador. */
+[data-tip] { position: relative; }
+[data-tip]:hover::before, [data-tip]:focus-visible::before { content: attr(data-tip); position: absolute; z-index: 60; left: 50%; top: calc(100% + 6px); transform: translateX(-50%); padding: 5px 8px; border-radius: var(--radius-s);
+  background: #0b1016f2; color: #eef3f7; border: 1px solid #ffffff22; font: 600 .72rem/1.3 inherit; letter-spacing: 0; text-transform: none; white-space: nowrap; pointer-events: none; box-shadow: var(--shadow-s); animation: f6-tip var(--t-mid) var(--ease-out) .25s both; }
+@keyframes f6-tip { from { opacity: 0; transform: translate(-50%, -3px); } }
+
+/* 9 · movimento: entrada de linhas na troca de tela; desligado em movimento reduzido ---- */
+.f6-enter tbody tr:nth-child(-n+18), .f6-enter .ag-row:nth-child(-n+24), .f6-enter .tile, .f6-enter .scorers li:nth-child(-n+12), .f6-enter .save-row { animation: f6-row 200ms var(--ease-out) both; }
+.f6-enter tbody tr:nth-child(2), .f6-enter .ag-row:nth-child(2), .f6-enter .tile:nth-child(2) { animation-delay: 14ms; }
+.f6-enter tbody tr:nth-child(3), .f6-enter .ag-row:nth-child(3), .f6-enter .tile:nth-child(3) { animation-delay: 28ms; }
+.f6-enter tbody tr:nth-child(4), .f6-enter .ag-row:nth-child(4), .f6-enter .tile:nth-child(4) { animation-delay: 42ms; }
+.f6-enter tbody tr:nth-child(5), .f6-enter .ag-row:nth-child(5) { animation-delay: 56ms; }
+.f6-enter tbody tr:nth-child(6), .f6-enter .ag-row:nth-child(6) { animation-delay: 70ms; }
+.f6-enter tbody tr:nth-child(7), .f6-enter .ag-row:nth-child(7) { animation-delay: 84ms; }
+.f6-enter tbody tr:nth-child(8), .f6-enter .ag-row:nth-child(8) { animation-delay: 98ms; }
+.f6-enter tbody tr:nth-child(n+9):nth-child(-n+18), .f6-enter .ag-row:nth-child(n+9):nth-child(-n+24) { animation-delay: 112ms; }
+@keyframes f6-row { from { opacity: 0; transform: translateY(4px); } }
+.modal-back { animation: f6-fade var(--t-mid) ease-out both; }
+@keyframes f6-fade { from { opacity: 0; } }
+.toast:not(:empty) { animation: f6-toast 220ms var(--ease-out) both; }
+@keyframes f6-toast { from { opacity: 0; transform: translate(-50%, 8px); } }
+.live-row.flash { animation: f6-goal 900ms ease-out; }
+@keyframes f6-goal { 0% { box-shadow: inset 0 0 0 2px var(--mid); } 100% { box-shadow: inset 0 0 0 0 transparent; } }
+:root[data-calm="1"] *, :root[data-calm="1"] *::before, :root[data-calm="1"] *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 1ms !important; animation-delay: 0ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+}
+
+/* 10 · resoluções --------------------------------------------------------------- */
+/* Telas de 1024 a 1280: todas as abas visíveis, data e mercado empilhados, tema só com ícone. */
+@media (max-width: 1280px) {
+  .toolbar { gap: 6px; padding: 4px 8px; }
+  .tool { min-width: 0; flex: 1 1 0; max-width: 78px; padding: 6px 3px 7px; font-size: .66rem; }
+  .tool svg { width: 20px; height: 20px; }
+  .tool-status { flex-direction: column; align-items: flex-end; gap: 2px; font-size: .72rem; }
+  .tool-status .market-chip { font-size: .64rem; padding: 1px 6px; }
+  .toolbar .theme-toggle { padding: 7px; }
+  .toolbar .theme-toggle span { display: none; }
+  .button.play { padding: 8px 12px; }
+}
+@media (max-width: 1100px) {
+  .tool { max-width: 72px; font-size: .64rem; letter-spacing: -.01em; }
+  .button.play { font-size: .82rem; }
+}
+/* Escalação em telas estreitas: o lado direito não estoura mais. */
+.lineup-grid.fill.bf-lineup .lineup-side { min-width: 0; }
+.bf-lineup .tactic-fields > * { min-width: 0; }
+.bf-lineup .tactic-fields select { width: 100%; min-width: 0; }
+@media (max-width: 1366px) {
+  .bf-lineup .field.presets { flex-wrap: wrap; row-gap: 4px; }
+  .bf-lineup .preset-row { flex: 1 1 80px; }
+  .bf-lineup .preset-save { flex: 1 1 180px; }
+  .bf-lineup .opponent .button { flex: none; }
+  .bf-lineup .opponent { flex-wrap: wrap; }
+  .bf-lineup .opponent > div { flex: 1 1 160px; min-width: 0; }
+  .bf-lineup .opponent b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+}
+/* Telas baixas (600 a 720 px): seletor de clube e janelas sem sobreposição. */
+@media (max-height: 720px) {
+  .picker { gap: 10px; height: calc(100vh - 24px); }
+  .picker-screen { padding: 12px 24px; }
+  .picker-left { gap: 8px; }
+  .pick-card { padding: 8px 12px; }
+  .pick-card.team { gap: 6px; }
+  .pick-card.team .crest { width: 112px !important; height: 112px !important; font-size: 1.9rem !important; }
+  .pick-card.team h3 { font-size: 1.2rem; }
+  .pick-stars { font-size: 1.05rem; }
+  .bf-man .shirt { width: 22px; height: 22px; }
+  .bf-man small { font-size: .56rem; }
+  .bf-man .bf-nota { font-size: .56rem; top: -2px; right: -6px; }
+}
+/* Monitores grandes com escala 100% do Windows (2K e 4K): a interface inteira é ampliada por igual (zoom),
+   como se a tela tivesse uns 2000 px de largura. Com a escala do Windows em 150%/200% o navegador já faz isso
+   sozinho e estas regras não entram. Alturas em vh são divididas pela mesma escala para continuar cabendo. */
+:root { --ui-zoom: 1; }
+@media (min-width: 2400px) and (min-height: 1300px) { :root { --ui-zoom: 1.25; } }
+@media (min-width: 3200px) and (min-height: 1800px) { :root { --ui-zoom: 1.75; } }
+@media (min-width: 2400px) and (min-height: 1300px) {
+  #app, #toast { zoom: var(--ui-zoom); }
+  .menu-screen { min-height: calc(100vh / var(--ui-zoom)); }
+  .game { height: calc(100vh / var(--ui-zoom)); }
+  .pitch { width: min(100%, calc((100vh / var(--ui-zoom) - 200px) * 68 / 92)); }
+  .tree { max-height: calc(100vh / var(--ui-zoom) - 130px); }
+  .modal, .live { max-height: calc(100vh / var(--ui-zoom) - 36px); }
+  .live.bf.subs-mode, .live.bf.split-mode { height: calc(100vh / var(--ui-zoom) - 20px); }
+  .picker { height: min(860px, calc(100vh / var(--ui-zoom) - 48px)); }
+  .job-table { max-height: calc(46vh / var(--ui-zoom)); }
+  .drop-list.rest, .bench.lists .drop-list.rest { max-height: calc(34vh / var(--ui-zoom)); }
+  .bf-lineup .pitch { height: calc(100vh / var(--ui-zoom) - 186px); }
+  .squad-table tbody td { height: clamp(17px, calc((100vh / var(--ui-zoom) - 200px) / var(--n, 30)), 24px); }
+  .grid-table.compact.finance-contracts td { height: clamp(16px, calc((100vh / var(--ui-zoom) - 290px) / var(--n, 30)), 24px); }
+}
+
+/* Afinidade tática (Escalação): barra curta e dica com conhecimento e entrosamento. */
+.head-facts .affinity { display: inline-flex; align-items: center; gap: 6px; cursor: help; }
+.aff-bar { display: inline-block; width: 46px; height: 5px; border-radius: 3px; background: #8a9bad33; overflow: hidden; }
+.aff-bar i { display: block; height: 100%; background: linear-gradient(90deg, var(--mid), var(--good)); border-radius: inherit; }
+.affinity[data-tip]:hover::before, .affinity[data-tip]:focus-visible::before { left: auto; right: 0; transform: none; white-space: normal; width: 300px; animation-name: f6-fade; }
+
+/* Escalação: banco e disponíveis do tamanho do conteúdo (sem bloco cinza esticado); a tática sobe logo abaixo.
+   Se faltar altura, só a lista de disponíveis encolhe e rola. */
+.lineup-grid.fill.bf-lineup .bench.lists { flex: 0 1 auto; min-height: 0; }
+.bf-lineup .bench.lists .drop-list.rest { flex: 0 1 auto; min-height: 58px; overflow-y: auto; }
+.bf-lineup .drop-list, .bf-lineup .bench.lists .drop-list.rest { grid-template-columns: repeat(auto-fill, 84px); justify-content: start; }
+/* Campo: linha de posição, força e energia do titular inteira (antes cortava "E:100"). */
+.pitch .slot .gp { width: auto; min-width: 92px; max-width: 132px; }
+.pitch .slot .gp-meta { overflow: visible; }
+@media (max-width: 1180px) {
+  .bf-lineup .drop-list, .bf-lineup .bench.lists .drop-list.rest { grid-template-columns: repeat(auto-fill, 72px); padding: 2px 4px; }
+  .bf-lineup .drop-list .gp .shirt { width: 24px; height: 24px; }
+  .bf-lineup .drop-list .gp-pos { left: calc(50% - 26px); top: 10px; }
+  .bf-lineup .drop-list .gp-name { font-size: .66rem; }
+}
+/* Escalação: nenhum jogador do banco ou dos disponíveis fica escondido. As listas mostram todos; se a coluna
+   não couber na altura da tela, ela rola (com barra fina à vista) em vez de cortar camisas. */
+.lineup-grid.fill.bf-lineup .lineup-side { overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
+.lineup-grid.fill.bf-lineup .lineup-side::-webkit-scrollbar { display: block; width: 6px; }
+.lineup-grid.fill.bf-lineup .lineup-side::-webkit-scrollbar-thumb { background: var(--line-2); border-radius: 3px; }
+.lineup-grid.fill.bf-lineup .bench.lists, .bf-lineup .bench.lists .drop-list, .bf-lineup .bench.lists .drop-list.rest { flex: none; max-height: none; overflow: visible; }
+.bf-lineup .tactic-box { flex: none; }
+/* Telas baixas: quadro de tática compacto (adversário numa linha só). */
+@media (max-height: 820px) {
+  .bf-lineup .tactic-box { padding: 8px; gap: 6px; }
+  .bf-lineup .tactic-fields { gap: 4px 8px; }
+  .bf-lineup .tactic-fields .field { gap: 2px; font-size: .7rem; }
+  .bf-lineup .tactic-fields .field select { min-height: 28px; padding: 2px 6px; }
+  .bf-lineup .opponent { flex-wrap: nowrap; padding: 4px 8px; gap: 8px; }
+  .bf-lineup .opponent > div { min-width: 0; flex: 1 1 auto; }
+  .bf-lineup .opponent small, .bf-lineup .opponent b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .bf-lineup .opponent .crest { width: 24px; height: 24px; }
+  .bf-lineup .opponent .button.small { min-height: 26px; padding: 2px 8px; font-size: .74rem; }
+}
+.lineup-grid.fill.bf-lineup .lineup-side { overflow-x: hidden; }
+.bf-lineup .tactic-box, .bf-lineup .tactic-fields { min-width: 0; max-width: 100%; }
+@media (max-width: 1180px) {
+  .bf-lineup .opponent { flex-wrap: wrap; }
+  .bf-lineup .opponent > div { flex: 1 1 calc(100% - 40px); }
+  .bf-lineup .preset-save { flex: 1 1 140px; min-width: 0; }
+  .bf-lineup .field.presets > span { font-size: .68rem; }
+}
