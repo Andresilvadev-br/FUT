@@ -479,8 +479,29 @@ globalThis.V2 = (() => {
     }
     return t;
   }
+  const resultStates = new WeakSet();
+  function resultPlayers(result) {
+    const lines = result?.playerLines;
+    if (!lines) return result?.players;
+    const entries = [];
+    for (let i = 0; i < lines.length; i += 6) {
+      const [id, min, cond, g, a, rating] = lines.slice(i, i + 6);
+      entries.push([id, { min, cond, g, a, rating }]);
+    }
+    return Object.fromEntries(entries);
+  }
+  function exposeResultPlayers(result) {
+    Object.defineProperty(result, 'players', { configurable: true, get: archivedPlayers });
+  }
+  function archivedPlayers() { return resultPlayers(this); }
+  function restoreResultAccess(state) {
+    if (resultStates.has(state)) return;
+    for (const result of state.results || []) if (result.playerLines) exposeResultPlayers(result);
+    resultStates.add(state);
+  }
   // Prepara um save (novo ou antigo) para o motor: posições detalhadas, tática completa, campos de jogo.
   function prepareState(state) {
+    restoreResultAccess(state);
     migrateOfferDates(state);
     // Saves antigos: copas nacionais chamadas "Copa · País".
     for (const cup of Object.values(state.cups || {})) {
@@ -1555,7 +1576,15 @@ globalThis.V2 = (() => {
       } : entry.tactical;
       stored.simulation = entry.revision;
     }
-    return { ...fixture, ...stored, crowd: entry.crowd, stadium: home.stadium, winner: played.hg > played.ag ? home.id : played.hg < played.ag ? away.id : penaltyWinner, penaltyWinner, penalties, advance, ...(entry.forfeit ? { forfeit: entry.forfeit } : {}) };
+    const result = { ...fixture, ...stored, crowd: entry.crowd, stadium: home.stadium, winner: played.hg > played.ag ? home.id : played.hg < played.ag ? away.id : penaltyWinner, penaltyWinner, penalties, advance, ...(entry.forfeit ? { forfeit: entry.forfeit } : {}) };
+    if (state.management && result.engine === 'rapido' && result.players) {
+      const lines = [];
+      for (const [id, row] of Object.entries(result.players)) lines.push(id, row.min, row.cond, row.g, row.a, row.rating);
+      delete result.players;
+      result.playerLines = lines;
+      exposeResultPlayers(result);
+    }
+    return result;
   }
   // Consequências da partida no elenco: gols, assistências, notas, energia, cartões, suspensões e lesões.
   function serveBan(player, key) {
@@ -3652,7 +3681,7 @@ globalThis.V2 = (() => {
     return Object.values(state.clubs).flatMap(club => club.players.filter(player => player.loan?.from === clubId).map(player => ({ player, club })));
   }
 
-  return { staffAreas, staffCost, setStaff, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
+  return { resultPlayers, staffAreas, staffCost, setStaff, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,

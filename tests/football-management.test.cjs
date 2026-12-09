@@ -131,3 +131,19 @@ test('execução da multa paga o valor estipulado em vez de substituir os termos
   assert.equal(buyer.budget, buyerBalance - 200000 - terms.bonus);
   assert.equal(player.releaseClause, terms.clause);
 });
+
+test('histórico do motor rápido mantém as estatísticas em formato compacto ao reabrir', () => {
+  const state = career(), legacy = structuredClone(state);
+  delete legacy.management;
+  V2.finishRound(state, V2.beginRound(state));
+  V2.finishRound(legacy, V2.beginRound(legacy));
+  const compact = state.results.find(match => match.playerLines);
+  const original = legacy.results.find(match => match.id === compact.id);
+  assert.deepEqual(compact.players, original.players);
+  assert.ok(JSON.stringify(compact).length < JSON.stringify(original).length);
+  const pure = JSON.parse(JSON.stringify(state));
+  const decoded = V2.prepareState(V2Saves.validate(pure)).results.find(match => match.id === compact.id);
+  assert.deepEqual(decoded.players, original.players);
+  decoded.playerLines.pop();
+  assert.throws(() => V2Saves.validate(pure), /calendário ou resultados/);
+});

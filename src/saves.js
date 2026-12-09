@@ -89,8 +89,17 @@ globalThis.V2Saves = (() => {
       team(match.home) && team(match.away) && integer(match.week, 1) && match.week <= value.lastWeek &&
       has(match.cup ? cups : leagues, match.comp) &&
       (match.cup || (has(leagues[match.comp].table, match.home) && has(leagues[match.comp].table, match.away)));
+    const playerLines = lines => {
+      if (!Array.isArray(lines) || lines.length % 6 || lines.length > 400) return false;
+      for (let i = 0; i < lines.length; i += 6) {
+        if (typeof lines[i] !== 'string' || badKeys.has(lines[i]) ||
+            !Number.isFinite(lines[i + 1]) || !Number.isFinite(lines[i + 2]) ||
+            !integer(lines[i + 3], 0) || !integer(lines[i + 4], 0) || !Number.isFinite(lines[i + 5])) return false;
+      }
+      return true;
+    };
     if (!list(value.fixtures, fixture) || !distinct(value.fixtures.map(match => match.id)) ||
-        !list(value.results, match => fixture(match) && integer(match.hg, 0) && integer(match.ag, 0) && Array.isArray(match.events)) ||
+        !list(value.results, match => fixture(match) && integer(match.hg, 0) && integer(match.ag, 0) && Array.isArray(match.events) && (match.playerLines === undefined || playerLines(match.playerLines))) ||
         !distinct(value.results.map(match => match.id)) || !Array.isArray(value.history) || !Array.isArray(value.marketLedger)) invalid('calendário ou resultados');
     for (const season of value.history) {
       if (!season?.archive) continue; // Saves anteriores só têm a lista de campeões.
