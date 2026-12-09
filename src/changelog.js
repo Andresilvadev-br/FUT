@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.3.0',
+    date: '2026-12-09',
+    title: 'Ranking e Finanças premium',
+    summary: 'Ranking de todos os treinadores e clubes com vitórias, empates, derrotas, aproveitamento e títulos; a história de cada clube em tela cheia; e uma tela de Finanças nova, animada e interativa.',
+    highlights: [
+      { demo: 'steps', title: 'Ranking de treinadores', text: 'Todos os treinadores da carreira (humanos, da CPU e sem clube) com jogos, V/E/D, gols, aproveitamento e títulos. Pódio dos três primeiros, filtros por país e jogos mínimos, e a ficha de cada um com conquistas e passagens por clube.' },
+      { demo: 'steps', title: 'História do clube', text: 'Clique num clube do ranking e veja a história em tela cheia: escudo e camisa, números que sobem, sala de troféus e a linha de todos os treinadores que passaram por lá, com os números de cada um. Cada clube abre com uma cena diferente.' },
+      { demo: 'steps', title: 'Camisa com quatro patrocinadores', text: 'Além do master, o clube fecha material esportivo, manga e costas. Escolha entre valor fixo maior ou fixo menor com bônus por vitória; quem não escolher assina automaticamente na rodada seguinte.' },
+      { demo: 'steps', title: 'Finanças premium', text: 'Saldo animado, nota de saúde financeira, projeção do fim da temporada, cards que levam a cada área, roscas de receitas e despesas que respondem ao mouse, gráfico com leitura por rodada e ingresso num controle deslizante que mostra público e renda na hora.' }
+    ],
+    novidades: [
+      'Nova tela Ranking (também para quem está sem clube).',
+      'Cada jogo passa a contar para o clube, para o treinador do momento e para a passagem dele pelo clube; títulos de liga e de copa ficam registrados com o treinador campeão.',
+      'Quatro patrocinadores por clube: master no peito, material esportivo, manga e costas. A camisa mostra cada marca no lugar dela; cada espaço tem duas propostas por temporada.'
+    ],
+    melhorias: [
+      'Finanças: movimentações em cards com filtro por entradas, saídas ou categoria (clique numa fatia da rosca).',
+      'Estádio: medidor de ocupação e ampliações em cards.'
+    ],
+    otimizacoes: [],
+    correcoes: ['Saves antigos começam o ranking do zero, sem títulos repetidos.']
+  },
+  {
     version: '1.2.1',
     date: '2026-12-09',
     title: 'Marcas com cara de futebol',

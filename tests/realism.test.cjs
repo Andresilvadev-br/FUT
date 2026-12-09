@@ -145,3 +145,81 @@ test('patrocínio por alcance: só marcas com licença declarada entram, com log
   assert.deepEqual(V2.sponsorOffers(other, other.clubs[owner.id]).map(offer => offer.perRound), V2.sponsorOffers(state, state.clubs[owner.id]).map(offer => offer.perRound));
   V2Saves.validate(state);
 });
+
+test('ranking: cada jogo soma para clube, treinador e passagem; títulos vão para os três', () => {
+  const catalog = V2.defaultCatalog();
+  const clubId = Object.values(catalog.clubs).find(club => club.country === 'BRA').id;
+  const state = V2.createCareer(catalog, ['BRA'], [{ name: 'Humano', clubId }], 7);
+  while (!state.complete) V2.submitTurn(state);
+  const clubs = V2.clubRanking(state);
+  const games = clubs.reduce((sum, row) => sum + row.stats.g, 0);
+  assert.ok(games > 100);
+  for (const row of clubs) {
+    const club = state.clubs[row.id];
+    assert.equal(row.stats.w + row.stats.d + row.stats.l, row.stats.g);
+    // As passagens somam exatamente o histórico do clube.
+    const stints = (club.coachLog || []).reduce((sum, stint) => sum + stint.g, 0);
+    assert.equal(stints, row.stats.g, club.name);
+    assert.equal((club.coachLog || []).reduce((sum, stint) => sum + stint.titles, 0), row.titles.length);
+  }
+  // Toda liga e toda copa encerrada tem um campeão com título registrado, uma vez só.
+  const titles = clubs.flatMap(row => row.titles.map(title => title.name + '|' + title.year));
+  assert.equal(new Set(titles).size, titles.length);
+  assert.ok(titles.length >= Object.keys(state.leagues).length);
+  const human = V2.coachRanking(state).find(row => row.human);
+  assert.equal(human.stats.g, state.clubs[clubId].record.g);
+  assert.equal(V2.coachStints(state, human.key)[0].clubId, clubId);
+  assert.ok(human.pct >= 0 && human.pct <= 100);
+  // Títulos do treinador batem com os do clube na passagem dele.
+  for (const row of V2.coachRanking(state)) for (const title of row.titles) assert.ok(state.clubs[title.clubId].titles.some(entry => entry.name === title.name && entry.year === title.year && entry.coach === row.name));
+  // Próxima temporada continua somando sem repetir títulos.
+  V2.nextSeason(state);
+  while (!state.complete) V2.submitTurn(state);
+  const again = V2.clubRanking(state).flatMap(row => row.titles.map(title => title.name + '|' + title.year));
+  assert.equal(new Set(again).size, again.length);
+  assert.ok(again.some(entry => entry.endsWith('|' + state.year)));
+});
+
+test('ranking: save antigo não ganha títulos retroativos e começa do zero', () => {
+  const catalog = V2.defaultCatalog();
+  const clubId = Object.values(catalog.clubs).find(club => club.country === 'BRA').id;
+  const state = V2.createCareer(catalog, ['BRA'], [{ name: 'Humano', clubId }], 8);
+  while (!state.complete) V2.submitTurn(state);
+  const old = structuredClone(state);
+  delete old.statsEdition;
+  for (const club of Object.values(old.clubs)) { delete club.record; delete club.titles; delete club.coachLog; if (club.manager) delete club.manager.stats; }
+  for (const cup of Object.values(old.cups)) delete cup.awarded;
+  for (const league of Object.values(old.leagues)) delete league.awarded;
+  const ready = V2.prepareState(old);
+  V2.nextSeason(ready);
+  V2.submitTurn(ready);
+  const titles = V2.clubRanking(ready).flatMap(row => row.titles);
+  assert.ok(titles.every(title => title.year === ready.year));
+});
+
+test('patrocínio: camisa com master e mais três espaços, assinados à mão ou automaticamente', () => {
+  const catalog = V2.defaultCatalog();
+  const clubId = Object.values(catalog.clubs).find(club => club.country === 'BRA').id;
+  const state = V2.createCareer(catalog, ['BRA'], [{ name: 'Humano', clubId }], 9);
+  const club = state.clubs[clubId];
+  assert.ok(Object.keys(V2.SPONSOR_SLOTS).length >= 2);
+  const offers = V2.slotOffers(state, club, 'material');
+  assert.equal(offers.length, 2);
+  assert.ok(offers.every(offer => offer.kind === 'esporte' || offer.sponsorId));
+  const signed = V2.chooseSlotSponsor(state, clubId, 'manga', 1);
+  assert.ok(signed.winBonus > 0 && signed.until === state.year + 1);
+  assert.throws(() => V2.chooseSlotSponsor(state, clubId, 'manga', 0), /já tem patrocinador/);
+  V2.submitTurn(state);
+  const deals = V2.sponsorsOf(state, club);
+  assert.ok(deals.length >= 3, 'pelo menos três patrocinadores');
+  assert.equal(deals.length, Object.keys(V2.SPONSOR_SLOTS).length + 1);
+  assert.equal(new Set(deals.map(deal => deal.name)).size, deals.length, 'marcas diferentes na mesma camisa');
+  assert.equal(deals.find(deal => deal.slot === 'manga').name, signed.name);
+  // Cada contrato paga na rodada; os espaços valem menos que o master.
+  const paid = club.finances.filter(entry => entry.kind === 'patrocinio' && entry.label.startsWith('Patrocínio · '));
+  for (const deal of deals) assert.ok(paid.some(entry => entry.label === 'Patrocínio · ' + deal.name));
+  for (const deal of deals.filter(deal => deal.slot !== 'master')) assert.ok(deal.perRound < club.sponsor.perRound);
+  // CPU também preenche todos os espaços.
+  const cpu = Object.values(state.clubs).find(entry => !entry.guest && entry.id !== clubId);
+  assert.equal(V2.sponsorsOf(state, cpu).length, deals.length);
+});

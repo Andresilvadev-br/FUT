@@ -128,6 +128,7 @@
     swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     market: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+    ranking: '<path d="M3 20h18M5 20v-5h4v5M10 20V10h4v10M15 20v-7h4v7M12 3.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
     base: '<path d="M12 21v-9M12 12c0-4 3-6.5 7.5-6.5 0 4-3 6.5-7.5 6.5zM12 14.5c0-3.2-2.4-5.5-6.5-5.5 0 3.2 2.4 5.5 6.5 5.5z"/>'
   };
   const icon = (name, size = 20) => '<svg class="icon" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths[name] + '</svg>';
@@ -549,10 +550,10 @@
   /* ---------- carreira: moldura ---------- */
   const views = {
     squad: ['Elenco', 'squad'], lineup: ['Escalação', 'lineup'], agenda: ['Agenda', 'agenda'], tables: ['Competições', 'tables'],
-    teams: ['Times', 'teams'], market: ['Mercado', 'market'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], history: ['História', 'history']
+    teams: ['Times', 'teams'], market: ['Mercado', 'market'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], ranking: ['Ranking', 'ranking'], history: ['História', 'history']
   };
   // Treinador sem clube: propostas, tabelas e história.
-  const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Competições', 'tables'], history: ['História', 'history'] };
+  const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Competições', 'tables'], ranking: ['Ranking', 'ranking'], history: ['História', 'history'] };
   function toolbar(club) {
     const ready = career.ready.length;
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
@@ -1213,68 +1214,160 @@
     return entry.kind || (/^Bilheteria/.test(entry.label) ? 'bilheteria' : /^Venda/.test(entry.label) ? 'vendas' : /^Contrata/.test(entry.label) ? 'compras' :
       /^Prêmio/.test(entry.label) ? 'premios' : /^Cota/.test(entry.label) ? 'cotas' : 'outros');
   }
-  // Saldo ao longo da temporada: uma série, linha de 2px, eixo zero discreto, valor ao passar o mouse.
+  // Cada categoria do livro-caixa tem cor e ícone próprios (rosca, movimentações e legendas).
+  const FIN_KINDS = {
+    bilheteria: ['#4fd1a5', '<path d="M4 8a2 2 0 002-2h12a2 2 0 002 2v2a2 2 0 000 4v2a2 2 0 00-2 2H6a2 2 0 00-2-2v-2a2 2 0 000-4z"/><path d="M14 6v12" stroke-dasharray="2 2"/>'],
+    tv: ['#6cb6ff', '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>'],
+    patrocinio: ['#c5fb79', '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8L3.5 9.2l5.9-.9z"/>'],
+    cotas: ['#a98bff', '<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],
+    premios: ['#f2c14e', '<path d="M7 4h10v4a5 5 0 01-10 0zM12 13v4M8 20h8"/>'],
+    vendas: ['#3ddc97', '<path d="M5 12h14M13 6l6 6-6 6"/>'],
+    emprestimos: ['#7dd3fc', '<path d="M3 10l9-6 9 6M5 10v8M19 10v8M9 10v8M15 10v8M3 20h18"/>'],
+    salarios: ['#f0716a', '<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 4.5a3 3 0 010 6M18 14c2 .6 3 2.6 3 6"/>'],
+    estadio: ['#ff9f5a', '<path d="M3 9c3-2 6-3 9-3s6 1 9 3v9c-3 1.5-6 2-9 2s-6-.5-9-2z"/><path d="M3 9c3 1.6 6 2.4 9 2.4S18 10.6 21 9"/>'],
+    compras: ['#ff6b9a', '<path d="M19 12H5M11 18l-6-6 6-6"/>'],
+    base: ['#9be15d', '<path d="M12 21v-9M12 12c0-4 3-6.5 7.5-6.5 0 4-3 6.5-7.5 6.5z"/>'],
+    staff: ['#c9a2ff', '<rect x="4" y="7" width="16" height="12" rx="2"/><path d="M9 7V5h6v2"/>'],
+    outros: ['#93a3b3', '<circle cx="6" cy="12" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="18" cy="12" r="1.4"/>']
+  };
+  const finIcon = (kind, size = 18) => '<svg width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (FIN_KINDS[kind] || FIN_KINDS.outros)[1] + '</svg>';
+  const finColor = kind => (FIN_KINDS[kind] || FIN_KINDS.outros)[0];
+  let finKind = 'all', finFresh = true;
+  // Valor que sobe do zero quando a tela abre (o texto final já vem pronto para quem não anima).
+  const countMoney = (value, cls = '', fn = 'money') => '<b class="fin-count ' + cls + '" data-money="' + Math.round(value) + '" data-fmt="' + fn + '">' + (fn === 'short' ? short(value) : money(value)) + '</b>';
+  function finHealth(club, projection) {
+    const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
+    const value = Math.max(1, squadValue(club)), net = projection.income - projection.recurring;
+    let score = 100;
+    if (club.budget < 0) score -= 30;
+    if (projection.projected < 0) score -= 25;
+    if (net < 0) score -= 15;
+    if (net < 0 && club.budget > 0 && club.budget / -net < 10) score -= 10;
+    score -= Math.min(25, Math.round(debt / value * 60));
+    score = Math.max(0, Math.min(100, score));
+    const label = score >= 75 ? 'Saudável' : score >= 50 ? 'Estável' : score >= 30 ? 'Atenção' : 'Crítica';
+    const tone = score >= 75 ? 'good' : score >= 50 ? 'mid' : 'low';
+    const tip = club.budget < 0 ? 'Saldo negativo: venda jogadores ou corte a folha.' : projection.projected < 0 ? 'No ritmo atual o clube fecha a temporada no vermelho.' :
+      net < 0 ? 'Gasta mais do que arrecada por rodada, mas o caixa aguenta.' : debt ? 'Receitas cobrem os gastos; a dívida está sob controle.' : 'Receitas cobrem os gastos e não há dívida.';
+    return { score, label, tone, tip, net, debt };
+  }
+  function finSpark(club, w = 220, h = 54) {
+    const points = (club.cashflow || []).filter(point => point.year === career.year);
+    if (points.length < 2) return '<svg class="fin-spark" viewBox="0 0 ' + w + ' ' + h + '"><path d="M0 ' + (h / 2) + 'H' + w + '" class="line"/></svg>';
+    const values = points.map(point => point.budget), lo = Math.min(...values), hi = Math.max(...values), span = Math.max(1, hi - lo);
+    const xy = points.map((point, i) => [i / (points.length - 1) * w, 4 + (hi - point.budget) / span * (h - 8)]);
+    const line = 'M' + xy.map(([x, y]) => x.toFixed(1) + ' ' + y.toFixed(1)).join('L');
+    return '<svg class="fin-spark" viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" aria-hidden="true"><defs><linearGradient id="fsg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".45"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' +
+      '<path class="area" d="' + line + 'L' + w + ' ' + h + 'L0 ' + h + 'Z" fill="url(#fsg)"/><path class="line" pathLength="1" d="' + line + '"/></svg>';
+  }
+  // Saldo da temporada: área com gradiente, linha que se desenha e leitura ao passar o mouse (finChartHover).
   function cashChart(club) {
     const points = (club.cashflow || []).filter(point => point.year === career.year);
-    if (points.length < 2) return '<p class="muted">O gráfico aparece depois de duas rodadas da temporada.</p>';
-    const w = 560, h = 150, pad = { l: 8, r: 8, t: 14, b: 22 };
+    if (points.length < 2) return '<div class="fin-chart-empty">' + finIcon('cotas', 34) + '<p class="muted">O gráfico aparece depois de duas rodadas da temporada.</p></div>';
+    const w = 640, h = 200, pad = { l: 10, r: 10, t: 16, b: 24 };
     const values = points.map(point => point.budget);
-    const min = Math.min(...values), max = Math.max(...values), margin = Math.max((max - min) * .12, Math.abs(max) * .02, 1000);
+    const min = Math.min(...values), max = Math.max(...values), margin = Math.max((max - min) * .14, Math.abs(max) * .02, 1000);
     const lo = min - margin, hi = max + margin, span = hi - lo;
     const maxWeek = Math.max(...points.map(point => point.week)), minWeek = Math.min(...points.map(point => point.week));
     const x = week => pad.l + (week - minWeek) / Math.max(1, maxWeek - minWeek) * (w - pad.l - pad.r);
     const y = value => pad.t + (hi - value) / span * (h - pad.t - pad.b);
-    const line = points.map(point => x(point.week).toFixed(1) + ',' + y(point.budget).toFixed(1)).join(' ');
-    const last = points[points.length - 1];
-    return '<svg class="cash-chart" viewBox="0 0 ' + w + ' ' + h + '" role="img" aria-label="Saldo por rodada">' +
+    const line = 'M' + points.map(point => x(point.week).toFixed(1) + ' ' + y(point.budget).toFixed(1)).join('L');
+    const grid = [0, .25, .5, .75, 1].map(f => '<line class="grid" x1="' + pad.l + '" x2="' + (w - pad.r) + '" y1="' + (pad.t + f * (h - pad.t - pad.b)).toFixed(1) + '" y2="' + (pad.t + f * (h - pad.t - pad.b)).toFixed(1) + '"/>').join('');
+    const up = values[values.length - 1] >= values[0];
+    return '<div class="fin-chart' + (up ? ' up' : ' down') + '" data-points="' + esc(JSON.stringify(points.map(point => [x(point.week) / w, y(point.budget) / h, point.week, point.budget]))) + '">' +
+      '<svg viewBox="0 0 ' + w + ' ' + h + '" preserveAspectRatio="none" role="img" aria-label="Saldo por rodada"><defs><linearGradient id="fcg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="currentColor" stop-opacity=".38"/><stop offset="1" stop-color="currentColor" stop-opacity="0"/></linearGradient></defs>' + grid +
       (lo < 0 && hi > 0 ? '<line class="zero" x1="' + pad.l + '" x2="' + (w - pad.r) + '" y1="' + y(0) + '" y2="' + y(0) + '"/>' : '') +
-      '<text x="' + pad.l + '" y="' + (pad.t + 2) + '">' + short(max) + '</text><text x="' + pad.l + '" y="' + (h - pad.b - 2) + '">' + short(min) + '</text>' +
-      '<polyline points="' + line + '"/>' +
-      points.map(point => '<g class="hit"><rect x="' + (x(point.week) - 8) + '" y="0" width="16" height="' + h + '"/><circle cx="' + x(point.week) + '" cy="' + y(point.budget) +
-        '" r="4"/><title>Rodada ' + point.week + ' · ' + money(point.budget) + '</title></g>').join('') +
-      '<text x="' + pad.l + '" y="' + (h - 4) + '">R' + minWeek + '</text><text x="' + (w - pad.r) + '" y="' + (h - 4) + '" text-anchor="end">R' + maxWeek + ' · ' + short(last.budget) + '</text></svg>' +
+      '<path class="area" d="' + line + 'L' + x(maxWeek) + ' ' + (h - pad.b) + 'L' + x(minWeek) + ' ' + (h - pad.b) + 'Z" fill="url(#fcg)"/><path class="line" pathLength="1" d="' + line + '"/></svg>' +
+      '<span class="fin-axis top">' + short(max) + '</span><span class="fin-axis bottom">' + short(min) + '</span><span class="fin-axis left">R' + minWeek + '</span><span class="fin-axis right">R' + maxWeek + '</span>' +
+      '<span class="fin-cross"></span><span class="fin-dot"></span><span class="fin-tip"></span></div>' +
       '<table class="sr-only"><tr><th>Rodada</th><th>Saldo</th></tr>' + points.map(point => '<tr><td>' + point.week + '</td><td>' + money(point.budget) + '</td></tr>').join('') + '</table>';
+  }
+  // Rosca interativa: passar o mouse numa fatia ou na legenda mostra o valor no centro; clicar filtra as movimentações.
+  function finDonut(title, lines, sign) {
+    const total = lines.reduce((sum, line) => sum + Math.abs(line.amount), 0);
+    if (!total) return '<section class="panel fin-card fin-donut-card"><h3>' + title + '</h3><p class="muted">Nada nesta temporada.</p></section>';
+    const r = 42, c = 2 * Math.PI * r;
+    let offset = 0;
+    const sorted = [...lines].sort((a, b) => Math.abs(b.amount) - Math.abs(a.amount));
+    const segs = sorted.map((line, i) => {
+      const part = Math.abs(line.amount) / total, len = Math.max(0, part * c - (sorted.length > 1 ? 2 : 0));
+      const seg = '<circle class="seg" data-k="' + line.kind + '" data-label="' + esc(line.label) + '" data-amount="' + esc(money(line.amount)) + '" data-pct="' + Math.round(part * 100) + '" cx="60" cy="60" r="' + r + '" stroke="' + finColor(line.kind) + '" stroke-dasharray="' + len.toFixed(2) + ' ' + c.toFixed(2) + '" stroke-dashoffset="' + (-offset).toFixed(2) + '" style="--d:' + i + '"/>';
+      offset += part * c;
+      return seg;
+    }).join('');
+    return '<section class="panel fin-card fin-donut-card"><h3>' + title + '</h3><div class="fin-donut" data-total="' + esc(money(sign * total)) + '" data-title="' + esc(title) + '">' +
+      '<div class="fin-ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="' + r + '"/><g transform="rotate(-90 60 60)">' + segs + '</g></svg><div class="fin-center"><small>Total</small><b class="' + (sign < 0 ? 'negative' : 'positive') + '">' + short(sign * total) + '</b><em></em></div></div>' +
+      '<ul class="fin-legend">' + sorted.map(line => '<li><button type="button" class="fin-leg' + (finKind === line.kind ? ' on' : '') + '" data-k="' + line.kind + '" data-action="fin-kind" data-value="' + line.kind + '" style="--k:' + finColor(line.kind) + '">' +
+        '<i>' + finIcon(line.kind, 14) + '</i><span>' + esc(line.label) + '</span><b>' + short(line.amount) + '</b><small>' + Math.round(Math.abs(line.amount) / total * 100) + '%</small></button></li>').join('') + '</ul></div></section>';
+  }
+  function finFeed(club) {
+    const filters = { all: 'Tudo', in: 'Entradas', out: 'Saídas' };
+    const list = club.finances.filter(entry => finKind === 'all' || (finKind === 'in' ? entry.amount > 0 : finKind === 'out' ? entry.amount < 0 : kindOf(entry) === finKind)).slice(0, 14);
+    return '<section class="panel fin-card fin-feed"><div class="group-head"><h3>Movimentações</h3><div class="fin-chips">' + Object.entries(filters).map(([id, label]) =>
+      '<button type="button" class="fin-chip' + (finKind === id ? ' on' : '') + '" data-action="fin-kind" data-value="' + id + '">' + label + '</button>').join('') +
+      (FIN_KINDS[finKind] ? '<button type="button" class="fin-chip on" data-action="fin-kind" data-value="all" style="--k:' + finColor(finKind) + '">' + esc(bookKinds[finKind]) + ' ✕</button>' : '') + '</div></div>' +
+      (list.length ? '<ul class="fin-moves">' + list.map((entry, i) => {
+        const kind = kindOf(entry);
+        return '<li style="--k:' + finColor(kind) + ';--i:' + i + '"><i>' + finIcon(kind, 16) + '</i><span><b>' + esc(entry.label) + '</b><small>' + esc(bookKinds[kind] || 'Outros') + ' · rodada ' + entry.week + '</small></span><strong class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + (entry.amount > 0 ? '+' : '') + short(entry.amount) + '</strong></li>';
+      }).join('') + '</ul>' : '<p class="muted">Nenhuma movimentação ' + (finKind === 'all' ? 'registrada.' : 'nesse filtro.') + '</p>') + '</section>';
   }
   function financeSummary(club) {
     const book = club.book || {};
     const lines = Object.entries(bookKinds).filter(([kind]) => book[kind]).map(([kind, label]) => ({ kind, label, amount: book[kind] }));
-    const total = list => list.reduce((sum, line) => sum + line.amount, 0);
     const income = lines.filter(line => line.amount > 0), costs = lines.filter(line => line.amount < 0);
-    const bookTable = (title, list) => '<section class="panel"><h3>' + title + '</h3>' + (list.length ? '<div class="book">' + list.map(line =>
-      '<span>' + esc(line.label) + '</span><b class="' + (line.amount < 0 ? 'negative' : 'positive') + '">' + money(line.amount) + '</b>').join('') +
-      '<span class="book-total">Total</span><b class="book-total ' + (total(list) < 0 ? 'negative' : 'positive') + '">' + money(total(list)) + '</b></div>' :
-      '<p class="muted">Nada nesta temporada.</p>') + '</section>';
-    const recent = club.finances.slice(0, 8);
-    return '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
-      '<div class="stack">' + (club.sponsor && club.sponsor.until >= career.year ? '<section class="panel sponsor-mini">' + brandLogo(club.sponsor.name, 40, club.sponsor.sponsorId, club.sponsor.kind) +
-        '<div><small>Patrocinador master' + scopeTag(club.sponsor.scope) + '</small><b>' + esc(club.sponsor.name) + '</b></div><span>' + short(club.sponsor.perRound) + '<i>/rodada</i></span></section>' : '') +
-      '<section class="panel"><h3>Saldo na temporada</h3>' + cashChart(club) + '</section>' +
-      '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Sem.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
-        row([entry.week, esc(bookKinds[kindOf(entry)] || 'Outros'), esc(entry.label), '<span class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + money(entry.amount) + '</span>'])), 'grid-table compact') :
-        '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section></div></div>';
+    const sponsor = club.sponsor && club.sponsor.until >= career.year ? club.sponsor : null;
+    const deal = club.tvDeal && club.tvDeal.until >= career.year ? V2.tvOffers(career, club).find(offer => offer.id === club.tvDeal.id) : null;
+    return '<div class="fin-summary">' +
+      '<section class="panel fin-card fin-cash"><div class="group-head"><h3>Saldo na temporada</h3><small class="muted">Passe o mouse no gráfico</small></div>' + cashChart(club) + '</section>' +
+      '<div class="fin-deals">' +
+      '<button type="button" class="panel fin-card fin-deal" data-action="finance-tab" data-value="patrocinio">' + (sponsor ? brandLogo(sponsor.name, 44, sponsor.sponsorId, sponsor.kind) +
+        '<span><small>Patrocinadores' + scopeTag(sponsor.scope) + '</small><b>' + esc(sponsor.name) + '</b><em>+ ' + count(V2.sponsorsOf(career, club).length - 1, 'marca', 'marcas') + ' na camisa</em></span><strong>' + short(V2.sponsorsOf(career, club).reduce((sum, deal) => sum + deal.perRound, 0)) + '<i>/rodada</i></strong>' :
+        '<span class="fin-deal-ico">' + finIcon('patrocinio', 26) + '</span><span><small>Patrocinador master</small><b>Sem patrocinador</b><em>Escolha uma proposta</em></span><strong class="pulse">→</strong>') + '</button>' +
+      '<button type="button" class="panel fin-card fin-deal" data-action="finance-tab" data-value="patrocinio"><span class="fin-deal-ico tvx">' + finIcon('tv', 26) + '</span><span><small>Contrato de TV</small><b>' + esc(deal ? deal.name : 'Cota da liga') + '</b><em>' +
+        (deal ? 'até ' + club.tvDeal.until : 'Sem contrato assinado') + '</em></span><strong>' + short(V2.tvIncome ? V2.tvIncome(career, club) : (deal?.perRound || 0)) + '<i>/rodada</i></strong></button></div>' +
+      finDonut('Receitas', income, 1) + finDonut('Despesas', costs, -1) + finFeed(club) + '</div>';
+  }
+  function stadiumArc(occupancy) {
+    const pct = Math.max(0, Math.min(1, occupancy));
+    return '<div class="fin-arena"><svg viewBox="0 0 200 110"><path class="track" d="M14 100a86 86 0 01172 0" pathLength="100"/><path class="fill" d="M14 100a86 86 0 01172 0" pathLength="100" stroke-dasharray="' + (pct * 100).toFixed(1) + ' 100"/>' +
+      Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (1 - i / 12); return '<line class="tick" x1="' + (100 + 74 * Math.cos(a)).toFixed(1) + '" y1="' + (100 - 74 * Math.sin(a)).toFixed(1) + '" x2="' + (100 + 68 * Math.cos(a)).toFixed(1) + '" y2="' + (100 - 68 * Math.sin(a)).toFixed(1) + '"/>'; }).join('') +
+      '</svg><b id="arena-pct">' + Math.round(pct * 100) + '%</b><small>de ocupação</small></div>';
+  }
+  // Ingresso no controle deslizante: público, renda e humor da torcida mudam na hora, sem redesenhar a tela.
+  function ticketReadout() {
+    const field = document.querySelector('[data-input="ticket"]'), club = selectedClub();
+    if (!field || !club) return;
+    const price = Number(field.value), crowd = V2.expectedCrowd(club, price), cap = V2.capacityOf(club), base = V2.ticketBase(club);
+    const set = (id, html) => { const node = document.getElementById(id); if (node) node.innerHTML = html; };
+    set('tk-price', money(price)); set('tk-crowd', crowd.toLocaleString('pt-BR')); set('tk-income', money(crowd * price)); set('arena-pct', Math.round(crowd / cap * 100) + '%');
+    const ratio = price / base;
+    set('tk-mood', ratio <= .8 ? '😄 Torcida adora' : ratio <= 1.1 ? '🙂 Preço justo' : ratio <= 1.4 ? '😐 Torcida reclama' : '😠 Torcida revoltada');
+    document.querySelector('.fin-arena .fill')?.setAttribute('stroke-dasharray', (Math.min(1, crowd / cap) * 100).toFixed(1) + ' 100');
+    field.style.setProperty('--p', ((price - 5) / 295 * 100).toFixed(1) + '%');
+    const save = document.querySelector('[data-action="set-ticket"]');
+    if (save) save.disabled = price === V2.ticketPrice(club);
   }
   function financeStadium(club) {
     const homeGames = career.results.filter(result => result.home === club.id && result.crowd);
     const capacity = V2.capacityOf(club);
     const avg = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
-    const price = V2.ticketPrice(club), base = V2.ticketBase(club);
-    const preview = [...new Set([Math.round(base * .6), Math.round(base * .8), base, Math.round(base * 1.25), Math.round(base * 1.6), price])].sort((a, b) => a - b);
+    const price = V2.ticketPrice(club), base = V2.ticketBase(club), crowd = V2.expectedCrowd(club, price);
     const works = club.works;
-    return '<div class="finance-grid fill"><section class="panel"><h3>Ingresso</h3>' +
-      '<ul class="facts"><li><span>Preço atual</span><b>' + money(price) + '</b></li><li><span>Preço de referência da divisão</span><b>' + money(base) + '</b></li>' +
-      '<li><span>Público médio em casa</span><b>' + (avg ? avg.toLocaleString('pt-BR') + ' (' + Math.round(avg / capacity * 100) + '%)' : '—') + '</b></li></ul>' +
-      '<div class="inline-form"><label class="field">Novo preço (R$)<input type="number" min="5" max="300" step="1" data-input="ticket" value="' + price + '"></label>' +
-      btn('Definir preço', 'set-ticket', '', 'primary') + '</div>' +
-      tableMarkup(['Ingresso', 'Público estimado', 'Renda por jogo'], preview.map(value => row([money(value), V2.expectedCrowd(club, value).toLocaleString('pt-BR'),
-        money(V2.expectedCrowd(club, value) * value)], value === price)), 'grid-table compact') +
-      '<p class="hint">Estimativa para um jogo comum. Clássicos e decisões lotam mais. Ingresso caro afasta o público e irrita a torcida; barato enche o estádio e agrada.</p></section>' +
-      '<section class="panel"><h3>Estádio</h3><ul class="facts"><li><span>Nome</span><b>' + esc(club.stadium || 'Estádio') + '</b></li><li><span>Capacidade</span><b>' +
-      capacity.toLocaleString('pt-BR') + ' lugares</b></li><li><span>Manutenção por rodada</span><b class="negative">' + money(-V2.maintenanceOf(club)) + '</b></li></ul>' +
-      (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString('pt-BR') + ' lugares</b>' + bar(works.total - works.left, works.total, 'good') +
-        '<small>Faltam ' + count(works.left, 'rodada', 'rodadas') + '.</small></div>' :
-        '<h4>Ampliação</h4>' + tableMarkup(['Lugares', 'Custo', 'Prazo', ''], V2.worksOptions(club).map(option => row(['+' + option.seats.toLocaleString('pt-BR'), money(option.cost),
-          count(option.rounds, 'rodada', 'rodadas'), btn('Construir', 'expand-stadium', String(option.seats), 'small', club.budget < option.cost || career.complete)])), 'grid-table compact') +
-        '<p class="hint">A obra é paga na hora. A capacidade nova vale quando a obra termina; a manutenção cresce com o estádio.</p>') + '</section></div>';
+    queueMicrotask(ticketReadout);
+    return '<div class="fin-stadium"><section class="panel fin-card fin-ticket"><h3>Ingresso</h3>' + stadiumArc(crowd / capacity) +
+      '<div class="tk-slider"><div class="tk-head"><span>Preço do ingresso</span><b id="tk-price">' + money(price) + '</b></div>' +
+      '<input type="range" min="5" max="300" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ((price - 5) / 295 * 100).toFixed(1) + '%;--base:' + ((base - 5) / 295 * 100).toFixed(1) + '%">' +
+      '<div class="tk-scale"><span>R$ 5</span><span class="ref">referência ' + money(base) + '</span><span>R$ 300</span></div></div>' +
+      '<div class="tk-stats"><div><small>Público estimado</small><b id="tk-crowd">' + crowd.toLocaleString('pt-BR') + '</b></div><div><small>Renda por jogo</small><b id="tk-income" class="positive">' + money(crowd * price) + '</b></div><div><small>Torcida</small><b id="tk-mood">—</b></div></div>' +
+      '<div class="actions">' + btn('Definir preço', 'set-ticket', '', 'primary', true) + '</div>' +
+      '<p class="hint">Estimativa para um jogo comum: clássicos e decisões lotam mais. Ingresso barato enche o estádio e agrada a torcida.</p></section>' +
+      '<section class="panel fin-card fin-arena-card"><h3>Estádio</h3><div class="fin-arena-head">' + finIcon('estadio', 30) + '<div><b>' + esc(club.stadium || 'Estádio') + '</b><small>' + capacity.toLocaleString('pt-BR') + ' lugares</small></div></div>' +
+      '<div class="fin-mini-grid"><div><small>Público médio</small><b>' + (avg ? avg.toLocaleString('pt-BR') : '—') + '</b>' + (avg ? bar(avg, capacity) : '') + '</div><div><small>Manutenção</small><b class="negative">' + short(-V2.maintenanceOf(club)) + '<i>/rodada</i></b></div>' +
+      '<div><small>Jogos em casa</small><b>' + homeGames.length + '</b></div><div><small>Melhor público</small><b>' + (homeGames.length ? Math.max(...homeGames.map(result => result.crowd)).toLocaleString('pt-BR') : '—') + '</b></div></div>' +
+      (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString('pt-BR') + ' lugares</b>' + bar(works.total - works.left, works.total, 'good') + '<small>Faltam ' + count(works.left, 'rodada', 'rodadas') + '.</small></div>' :
+        '<h3>Ampliação</h3><div class="fin-works">' + V2.worksOptions(club).map(option => '<div class="fin-work"><b>+' + option.seats.toLocaleString('pt-BR') + '</b><small>lugares</small><span>' + short(option.cost) + ' · ' + count(option.rounds, 'rodada', 'rodadas') + '</span>' +
+          btn('Construir', 'expand-stadium', String(option.seats), 'small', club.budget < option.cost || career.complete) + '</div>').join('') + '</div>' +
+        '<p class="hint">A obra é paga na hora; a capacidade nova vale quando termina.</p>') + '</section></div>';
   }
   // Marca de cada patrocinador: ícone do ramo e cor própria (empresas fictícias do jogo).
   function brandLogo(name, size = 46, sponsorId = '', kind = '') {
@@ -1291,6 +1384,84 @@
   };
   let sponsorPick = 2, tvPick = '';
   const scopeTag = scope => scope && V2.SPONSOR_SCOPES[scope] ? ' <i class="scope-tag ' + scope + '">' + V2.SPONSOR_SCOPES[scope] + '</i>' : '';
+  // Camisa com os patrocinadores nos espaços: peito (master), material esportivo, manga e costas.
+  const logoSrc = deal => { const def = deal?.sponsorId && V2.sponsorDef(career, deal.sponsorId); return def?.logo || (deal ? SponsorArt.logo(deal.name, deal.kind) : ''); };
+  // Cores e listras da camisa lidas da imagem do banco (pequena demais para ampliar): a camisa é redesenhada nítida.
+  const kitLook = new Map();
+  function kitColors(club) {
+    if (kitLook.has(club.id)) return kitLook.get(club.id);
+    if (!/^data:image\/png;base64,/.test(club.kit || '')) return null;
+    kitLook.set(club.id, null);
+    const image = new Image();
+    image.onload = () => {
+      try {
+        const w = image.naturalWidth, h = image.naturalHeight, canvas = document.createElement('canvas');
+        canvas.width = w; canvas.height = h;
+        const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
+        const data = ctx.getImageData(0, 0, w, h).data;
+        const at = (x, y) => { const i = (Math.round(y) * w + Math.round(x)) * 4; return data[i + 3] > 200 ? [data[i], data[i + 1], data[i + 2]] : null; };
+        const buckets = new Map();
+        for (let y = h * .3; y < h * .9; y++) for (let x = w * .32; x < w * .68; x++) {
+          const c = at(x, y); if (!c) continue;
+          const key = c.map(v => v >> 5).join();
+          const b = buckets.get(key) || { n: 0, sum: [0, 0, 0] }; b.n++; c.forEach((v, i) => { b.sum[i] += v; }); buckets.set(key, b);
+        }
+        const ranked = [...buckets.values()].sort((x, y) => y.n - x.n).map(b => b.sum.map(v => Math.round(v / b.n)));
+        const dist = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
+        const a = ranked[0], b = ranked.find(c => dist(c, a) > 90) || null;
+        if (!a) return;
+        const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
+        const runs = list => list.reduce((n, c, i) => n + (i && c !== list[i - 1] ? 1 : 0), 0);
+        const side = c => !b ? 0 : dist(c, a) <= dist(c, b) ? 0 : 1;
+        const column = [], line = [];
+        for (let y = h * .3; y < h * .9; y++) { const c = at(w / 2, y); if (c) column.push(side(c)); }
+        for (let x = w * .32; x < w * .68; x++) { const c = at(x, h * .6); if (c) line.push(side(c)); }
+        kitLook.set(club.id, { a: hex(a), b: b ? hex(b) : '', stripes: b && runs(column) >= 3 ? 'h' : b && runs(line) >= 3 ? 'v' : '' });
+        if (route === 'career' && view === 'finances' && financeTab === 'patrocinio') render();
+      } catch { /* imagem ilegível: fica a cor do clube */ }
+    };
+    image.src = club.kit;
+    return null;
+  }
+  function kitShowcase(club) {
+    const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    const look = kitColors(club) || { a: color, b: '', stripes: '' };
+    const deals = Object.fromEntries(V2.sponsorsOf(career, club).map(deal => [deal.slot, deal]));
+    const img = (deal, x, y, w, h, extra = '') => deal ? '<image class="kit-logo" href="' + logoSrc(deal) + '" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" preserveAspectRatio="xMidYMid meet"' + extra + '/>' :
+      '<rect class="kit-empty" x="' + x + '" y="' + y + '" width="' + w + '" height="' + h + '" rx="4"/>';
+    const trim = look.b || '#ffffff';
+    const pattern = look.stripes === 'h' ? '<pattern id="kitStripe" width="200" height="22" patternUnits="userSpaceOnUse"><rect width="200" height="22" fill="' + look.a + '"/><rect y="11" width="200" height="11" fill="' + look.b + '"/></pattern>' :
+      look.stripes === 'v' ? '<pattern id="kitStripe" width="22" height="200" patternUnits="userSpaceOnUse"><rect width="22" height="200" fill="' + look.a + '"/><rect x="11" width="11" height="200" fill="' + look.b + '"/></pattern>' : '';
+    const fill = pattern ? 'url(#kitStripe)' : look.a;
+    const shape = 'M62 14l-44 22 14 40 18-8v112h100V68l18 8 14-40-44-22c-6 14-20 22-38 22s-32-8-38-22z';
+    const body = '<path d="' + shape + '" fill="' + fill + '" stroke="#0007" stroke-width="2"/>' +
+      '<path d="M18 36l14 40 18-8-12-40z" fill="' + look.a + '" opacity=".0"/>' +
+      '<path d="M62 14c6 14 20 22 38 22s32-8 38-22" fill="none" stroke="' + trim + '" stroke-width="4"/>' +
+      '<path d="M32 76l18-8M168 76l-18-8" stroke="' + trim + '" stroke-width="5" stroke-linecap="round"/>' +
+      '<path d="M50 68v112h100V68" fill="url(#kitShade)"/>';
+    const defs = '<defs><linearGradient id="kitShade" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity=".22"/><stop offset=".5" stop-color="#fff" stop-opacity=".08"/><stop offset="1" stop-color="#000" stop-opacity=".26"/></linearGradient>' + pattern + '</defs>';
+    const plate = (deal, x, y, w, h, extra = '') => deal ? '<rect x="' + (x - 2) + '" y="' + (y - 2) + '" width="' + (w + 4) + '" height="' + (h + 4) + '" rx="4" fill="#0000"' + extra + '/>' + img(deal, x, y, w, h, extra) : img(null, x, y, w, h, extra);
+    return '<div class="kit-show"><svg viewBox="0 0 200 196" class="kit-front" aria-label="Camisa, frente">' + defs + body +
+        crestMark(club) + plate(deals.master, 60, 86, 80, 32) + img(deals.material, 70, 50, 24, 10) + img(deals.manga, 19, 44, 24, 10, ' transform="rotate(-24 31 49)"') + '</svg>' +
+      '<svg viewBox="0 0 200 196" class="kit-back" aria-label="Camisa, costas">' + defs.replaceAll('kitShade', 'kitShadeB').replaceAll('kitStripe', 'kitStripeB') + body.replaceAll('kitShade', 'kitShadeB').replaceAll('kitStripe', 'kitStripeB') +
+        '<text x="100" y="140" text-anchor="middle" font-size="46" font-weight="900" fill="#fff" stroke="#000a" stroke-width="2" paint-order="stroke">10</text>' + img(deals.costas, 64, 56, 72, 24) + '</svg>' +
+      '<div class="kit-tags"><span>Frente</span><span>Costas</span></div></div>';
+  }
+  // Escudo pequeno no peito (lado esquerdo de quem veste).
+  function crestMark(club) {
+    return /^data:image\/png;base64,/.test(club.crest || '') ? '<image href="' + club.crest + '" x="112" y="46" width="20" height="20"/>' : '';
+  }
+  function slotCards(club) {
+    return '<div class="slot-grid">' + Object.entries(V2.SPONSOR_SLOTS).map(([slot, info]) => {
+      const deal = V2.sponsorsOf(career, club).find(entry => entry.slot === slot);
+      if (deal) return '<div class="slot-card signed"><header><small>' + esc(info.label) + '</small><i class="slot-ok">Assinado</i></header>' + brandLogo(deal.name, 40, deal.sponsorId, deal.kind) +
+        '<b>' + esc(deal.name) + scopeTag(deal.scope) + '</b><span class="slot-value">' + short(deal.perRound) + '<i>/rodada</i></span><small>' + (deal.winBonus ? 'Bônus ' + short(deal.winBonus) + ' por vitória · ' : '') + 'até ' + deal.until + '</small></div>';
+      return '<div class="slot-card open"><header><small>' + esc(info.label) + '</small><i class="slot-free">Livre</i></header>' + V2.slotOffers(career, club, slot).map(offer =>
+        '<button type="button" class="slot-offer" data-umx-press data-action="slot-sponsor" data-value="' + slot + '|' + offer.id + '"' + (career.complete ? ' disabled' : '') + '>' + brandLogo(offer.name, 30, offer.sponsorId, offer.kind) +
+        '<span><b>' + esc(offer.name) + '</b><small>' + esc(offer.note) + '</small></span><strong>' + short(offer.perRound) + (offer.winBonus ? '<i>+' + short(offer.winBonus) + '/vit.</i>' : '<i>/rodada</i>') + '</strong></button>').join('') +
+        '<small class="muted">Sem escolha, o clube assina a primeira na próxima rodada.</small></div>';
+    }).join('') + '</div>';
+  }
   function financeSponsor(club) {
     const league = leagueOf(club);
     const active = club.sponsor && club.sponsor.until >= career.year;
@@ -1328,7 +1499,11 @@
       (deal ? '<p class="notice ok">Contrato assinado: <b>' + esc(tvChosen?.name || '') + '</b> até ' + deal.until + '.</p>' :
         '<div class="actions">' + btn(tvChosen ? 'Assinar ' + esc(tvChosen.name) : 'Escolha um contrato', 'choose-tv', tvChosen?.id || '', 'primary', !tvChosen || career.complete) + '</div>' +
         '<p class="hint">Sem escolha, o clube recebe a cota da liga. Pay-per-view paga pela audiência (clube grande ganha mais); o contrato longo rende 10% a mais, mas prende por três temporadas.</p>');
-    return '<div class="finance-grid fill"><section class="panel"><h3>Patrocínio master</h3>' + sponsorBody + '</section>' +
+    const deals = V2.sponsorsOf(career, club);
+    const total = deals.reduce((sum, deal) => sum + deal.perRound, 0);
+    const kit = '<section class="panel fin-card kit-panel"><div class="group-head"><h3>Patrocinadores da camisa · ' + deals.length + ' de ' + (Object.keys(V2.SPONSOR_SLOTS).length + 1) + '</h3><span class="kit-total">' + short(total) + '<i>/rodada no total</i></span></div>' +
+      '<div class="kit-layout">' + kitShowcase(club) + slotCards(club) + '</div></section>';
+    return kit + '<div class="finance-grid fill"><section class="panel"><h3>Patrocínio master</h3>' + sponsorBody + '</section>' +
       '<section class="panel"><h3>Contrato de TV</h3>' + tvBody +
       '<div class="prize-row"><div><small>Campeão da liga</small><b>' + short(Math.round((league.tv || 0) * career.lastWeek * .5 / 1000) * 1000) + '</b></div><div><small>Último colocado</small><b>' +
         short(Math.round((league.tv || 0) * career.lastWeek * .1 / 1000) * 1000) + '</b></div><div><small>Copas</small><b>dobra por fase</b></div></div></section></div>';
@@ -1364,21 +1539,97 @@
           (!career.complete && !player.loan && !player.precontract ? ' ' + btn('Rescindir', 'release-player', player.id, 'small') : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
   }
+  const FIN_TAB_ICONS = { resumo: 'cotas', estadio: 'estadio', patrocinio: 'patrocinio', emprestimos: 'emprestimos', contratos: 'salarios' };
   function finances(club) {
     const book = club.book || {};
-    const result = Object.values(book).reduce((sum, value) => sum + value, 0);
     const views = { resumo: financeSummary, estadio: financeStadium, patrocinio: financeSponsor, emprestimos: financeLoans, contratos: financeContracts };
     const tab = views[financeTab] ? financeTab : 'resumo';
     const projection = V2.financeProjection(career, club);
-    const alerts = { patrocinio: !(club.sponsor && club.sponsor.until >= career.year), contratos: club.players.some(player => (player.contract || 1) <= 1) };
-    return '<div class="board-head"><h1>Finanças</h1><nav class="subtabs">' + Object.entries(financeTabs).map(([id, label]) =>
-      '<button type="button" class="subtab' + (id === tab ? ' on' : '') + '" data-action="finance-tab" data-value="' + id + '">' + label + (alerts[id] ? '<i class="alert-dot"></i>' : '') + '</button>').join('') + '</nav></div>' +
-      '<div class="tiles"><div class="tile"><span>Saldo</span><b class="' + (club.budget < 0 ? 'negative' : '') + '">' + money(club.budget) + '</b></div>' +
-      '<div class="tile"><span>Resultado da temporada</span><b class="' + (result < 0 ? 'negative' : 'positive') + '">' + money(result) + '</b></div>' +
-      '<div class="tile"><span>Folha por rodada</span><b>' + money(V2.wagesOf(club)) + '</b></div>' +
-      '<div class="tile"><span>Dívida bancária</span><b>' + money((club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0)) + '</b></div>' +
-      '<div class="tile"><span>Valor do elenco</span><b>' + money(squadValue(club)) + '</b></div></div>' + (tab === 'resumo' ? '<p class="hint">Saldo projetado com receitas e despesas contratadas: <b>' +
-        money(projection.projected) + '</b> em ' + count(projection.rounds, 'rodada', 'rodadas') + '.</p>' : '') + views[tab](club);
+    const health = finHealth(club, projection);
+    const income = Object.values(book).filter(value => value > 0).reduce((sum, value) => sum + value, 0);
+    const costs = Object.values(book).filter(value => value < 0).reduce((sum, value) => sum + value, 0);
+    const points = (club.cashflow || []).filter(point => point.year === career.year);
+    const delta = points.length > 1 ? club.budget - points[points.length - 2].budget : 0;
+    const homeGames = career.results.filter(result => result.home === club.id && result.crowd);
+    const avg = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
+    const expiring = club.players.filter(player => (player.contract || 1) <= 1).length;
+    const sponsorDeals = V2.sponsorsOf(career, club), sponsorTotal = sponsorDeals.reduce((sum, deal) => sum + deal.perRound, 0);
+    const alerts = { patrocinio: sponsorDeals.length < Object.keys(V2.SPONSOR_SLOTS).length + 1, contratos: expiring > 0 };
+    const fresh = finFresh; finFresh = false;
+    const kpi = (target, kind, label, value, sub, cls = '', extra = '') => '<button type="button" class="fin-kpi' + (target === tab ? ' on' : '') + '" data-umx-press data-action="finance-tab" data-value="' + target + '" style="--k:' + finColor(kind) + '">' +
+      '<span class="fin-kpi-ico">' + finIcon(kind, 18) + '</span><small>' + label + '</small>' + value + '<em class="' + cls + '">' + sub + '</em>' + extra + '</button>';
+    const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
+    return '<div class="fin' + (fresh ? ' fin-fresh' : '') + '">' +
+      '<section class="fin-hero tone-' + health.tone + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
+        '<div class="fin-balance"><small>Saldo em caixa</small>' + countMoney(club.budget, club.budget < 0 ? 'negative' : '') +
+          '<span class="fin-delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta ? (delta > 0 ? '▲ +' : '▼ ') + short(delta) + ' na última rodada' : 'Sem variação') + '</span>' + finSpark(club) + '</div>' +
+        '<div class="fin-health"><span class="fin-gauge" style="--v:' + health.score + '"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="' + health.score + ' 100" transform="rotate(-90 60 60)"/></svg>' +
+          '<b>' + health.score + '</b><small>de 100</small></span><div><small>Saúde financeira</small><strong>' + health.label + '</strong><p>' + esc(health.tip) + '</p></div></div>' +
+        '<div class="fin-forecast"><small>Projeção no fim da temporada</small>' + countMoney(projection.projected, projection.projected < 0 ? 'negative' : 'positive') +
+          '<div class="fin-flow"><span><i class="in"></i>Entra ' + short(projection.income) + '/rodada</span><span><i class="out"></i>Sai ' + short(projection.recurring) + '/rodada</span></div>' +
+          '<div class="fin-balance-bar"><i class="in" style="flex:' + Math.max(1, projection.income) + '"></i><i class="out" style="flex:' + Math.max(1, projection.recurring) + '"></i></div>' +
+          '<em>' + count(projection.rounds, 'rodada restante', 'rodadas restantes') + (health.debt ? ' · dívida ' + short(health.debt) : '') + '</em></div>' +
+      '</section>' +
+      '<div class="fin-kpis">' +
+        kpi('resumo', 'vendas', 'Receitas na temporada', countMoney(income, 'positive', 'short'), pctOf(income, income - costs) + '% do movimento', 'positive') +
+        kpi('resumo', 'compras', 'Despesas na temporada', countMoney(costs, 'negative', 'short'), 'resultado ' + (income + costs >= 0 ? '+' : '') + short(income + costs), income + costs >= 0 ? 'positive' : 'negative') +
+        kpi('contratos', 'salarios', 'Folha por rodada', countMoney(V2.wagesOf(club), '', 'short'), expiring ? count(expiring, 'contrato vencendo', 'contratos vencendo') : 'Contratos em dia', expiring ? 'negative' : '', alerts.contratos ? '<i class="alert-dot"></i>' : '') +
+        kpi('estadio', 'bilheteria', 'Público médio', '<b class="fin-count">' + (avg ? avg.toLocaleString('pt-BR') : '—') + '</b>', 'ingresso ' + money(V2.ticketPrice(club)), '', avg ? bar(avg, V2.capacityOf(club)) : '') +
+        kpi('patrocinio', 'patrocinio', 'Patrocínios', '<b class="fin-count">' + short(sponsorTotal) + '</b>', 'por rodada · ' + count(sponsorDeals.length, 'marca', 'marcas') + ' na camisa', alerts.patrocinio ? 'negative' : '', alerts.patrocinio ? '<i class="alert-dot"></i>' : '') +
+        kpi('emprestimos', 'emprestimos', 'Dívida bancária', countMoney(health.debt, health.debt ? 'negative' : '', 'short'), 'limite ' + short(V2.loanLimit(career, club)), '') +
+      '</div>' +
+      '<nav class="fin-tabs" style="--n:' + Object.keys(financeTabs).length + ';--at:' + Object.keys(financeTabs).indexOf(tab) + '"><span class="fin-tab-glider"></span>' + Object.entries(financeTabs).map(([id, label]) =>
+        '<button type="button" class="fin-tab' + (id === tab ? ' on' : '') + '" data-action="finance-tab" data-value="' + id + '">' + finIcon(FIN_TAB_ICONS[id], 16) + '<span>' + label + '</span>' + (alerts[id] ? '<i class="alert-dot"></i>' : '') + '</button>').join('') + '</nav>' +
+      '<div class="fin-page" data-tab="' + tab + '">' + views[tab](club) + '</div></div>';
+  }
+  // Números do topo sobem do zero quando a tela abre ou troca de aba.
+  function finAfterRender() {
+    const root = document.querySelector('.fin.fin-fresh');
+    if (!root || reduceMotion()) return;
+    const nodes = [...root.querySelectorAll('[data-money]')];
+    const start = performance.now(), span = 900;
+    const tick = now => {
+      if (!root.isConnected) return;
+      const t = Math.min(1, (now - start) / span), e = 1 - Math.pow(1 - t, 3);
+      for (const node of nodes) { const v = Math.round(Number(node.dataset.money) * e); node.textContent = node.dataset.fmt === 'short' ? short(v) : money(v); }
+      if (t < 1) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+  }
+  // Leitura do gráfico e da rosca ao passar o mouse.
+  function finHover(event) {
+    const chart = event.target.closest?.('.fin-chart');
+    if (chart) {
+      const points = JSON.parse(chart.dataset.points || '[]');
+      if (!points.length) return;
+      const box = chart.getBoundingClientRect(), fx = (event.clientX - box.left) / box.width;
+      const near = points.reduce((best, point) => Math.abs(point[0] - fx) < Math.abs(best[0] - fx) ? point : best, points[0]);
+      const prev = points[points.indexOf(near) - 1];
+      chart.style.setProperty('--x', (near[0] * 100).toFixed(2) + '%'); chart.style.setProperty('--y', (near[1] * 100).toFixed(2) + '%');
+      chart.classList.add('hover');
+      chart.querySelector('.fin-tip').innerHTML = '<small>Rodada ' + near[2] + '</small><b>' + money(near[3]) + '</b>' + (prev ? '<em class="' + (near[3] >= prev[3] ? 'positive' : 'negative') + '">' + (near[3] >= prev[3] ? '+' : '') + short(near[3] - prev[3]) + '</em>' : '');
+      return;
+    }
+    const piece = event.target.closest?.('.fin-donut [data-k]');
+    const donut = event.target.closest?.('.fin-donut');
+    if (!donut) return;
+    donut.querySelectorAll('.hl').forEach(node => node.classList.remove('hl'));
+    const center = donut.querySelector('.fin-center');
+    if (!piece) { donut.classList.remove('hovering'); center.innerHTML = '<small>Total</small><b>' + short(0) + '</b>'; return; }
+    const kind = piece.dataset.k, seg = donut.querySelector('.seg[data-k="' + kind + '"]');
+    donut.classList.add('hovering');
+    donut.querySelectorAll('[data-k="' + kind + '"]').forEach(node => node.classList.add('hl'));
+    if (seg) center.innerHTML = '<small>' + esc(seg.dataset.label) + '</small><b style="color:' + finColor(kind) + '">' + seg.dataset.pct + '%</b><em>' + esc(seg.dataset.amount) + '</em>';
+  }
+  function finLeave(event) {
+    const chart = event.target.closest?.('.fin-chart');
+    if (chart && !chart.contains(event.relatedTarget)) chart.classList.remove('hover');
+    const donut = event.target.closest?.('.fin-donut');
+    if (donut && !donut.contains(event.relatedTarget)) {
+      donut.classList.remove('hovering'); donut.querySelectorAll('.hl').forEach(node => node.classList.remove('hl'));
+      const total = donut.dataset.total;
+      donut.querySelector('.fin-center').innerHTML = '<small>Total</small><b class="' + (total.includes('-') ? 'negative' : 'positive') + '">' + esc(total) + '</b><em></em>';
+    }
   }
   function archivedLeague(entry, club) {
     const league = entry.archive?.find(item => item.rows.some(([id]) => id === club.id));
@@ -1402,6 +1653,190 @@
       (ledger.length ? tableMarkup(['Sem.', 'Jogador', 'Origem', 'Destino', 'Valor'], ledger.slice(0, 40).map(entry => row([entry.week, esc(entry.name) + (entry.loan ? ' <small>(empréstimo)</small>' : ''),
         esc(career.clubs[entry.from]?.name || ''), esc(career.clubs[entry.to]?.name || ''), short(entry.price)], entry.from === club.id || entry.to === club.id)), 'grid-table') :
         '<p class="muted">Nenhuma transferência registrada.</p>') + '</section></div>';
+  }
+
+  /* ---------- ranking: treinadores e clubes, com a história de cada clube ---------- */
+  // Tudo sai do que a carreira registrou (V2.coachRanking / V2.clubRanking): jogos, resultados, gols e títulos.
+  let rankTab = 'coaches', rankSort = 'pct', rankScope = 'all', rankMin = 'auto', rankLimit = 50, rankCoach = '', story = null, storyPlayed = '', rankFresh = true;
+  const pctText = value => (Number(value) || 0).toLocaleString('pt-BR', { minimumFractionDigits: 1, maximumFractionDigits: 1 }) + '%';
+  const RANK_SORTS = { pct: 'Aproveitamento', w: 'Vitórias', titles: 'Títulos', g: 'Jogos', sg: 'Saldo de gols' };
+  const rankValue = (row, key) => key === 'titles' ? row.titles.length : key === 'sg' ? row.stats.gf - row.stats.ga : key === 'pct' ? row.pct : row.stats[key] || 0;
+  function rankOrder(rows, key) {
+    return rows.sort((a, b) => rankValue(b, key) - rankValue(a, key) || b.pct - a.pct || b.titles.length - a.titles.length || b.stats.g - a.stats.g || a.name.localeCompare(b.name, 'pt-BR'));
+  }
+  // Jogos mínimos para o aproveitamento não premiar quem jogou duas partidas.
+  function rankFloor(rows) {
+    if (rankMin !== 'auto') return Number(rankMin);
+    const most = Math.max(0, ...rows.map(row => row.stats.g));
+    return Math.min(10, Math.ceil(most * .3));
+  }
+  function trophyIcon(size = 18) {
+    return '<svg class="trophy" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10v5a5 5 0 01-10 0z" fill="currentColor"/>' +
+      '<path d="M7 5H4v1.5A3.5 3.5 0 007.3 10M17 5h3v1.5A3.5 3.5 0 0116.7 10" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M11 13h2v4h-2zM8 18h8v3H8z" fill="currentColor"/></svg>';
+  }
+  function ring(value, size = 64) {
+    const r = 26, c = 2 * Math.PI * r, pct = Math.max(0, Math.min(100, value));
+    return '<span class="rk-ring" style="width:' + size + 'px;height:' + size + 'px"><svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="' + r + '" class="track"/>' +
+      '<circle cx="32" cy="32" r="' + r + '" class="fill" stroke-dasharray="' + (c * pct / 100).toFixed(1) + ' ' + c.toFixed(1) + '" transform="rotate(-90 32 32)"/></svg><b>' + Math.round(pct) + '<small>%</small></b></span>';
+  }
+  function wdl(stats) {
+    const g = stats.g || 1;
+    return '<span class="rk-wdl" title="' + stats.w + ' vitórias, ' + stats.d + ' empates, ' + stats.l + ' derrotas"><i class="w" style="flex:' + (stats.w / g) + '"></i><i class="d" style="flex:' + (stats.d / g) +
+      '"></i><i class="l" style="flex:' + (stats.l / g) + '"></i></span>';
+  }
+  // Títulos agrupados: "3× Copa X (2026, 2027, 2029)".
+  function titleGroups(titles) {
+    const groups = new Map();
+    for (const title of titles) { if (!groups.has(title.name)) groups.set(title.name, []); groups.get(title.name).push(title); }
+    return [...groups].sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'pt-BR'));
+  }
+  function titleList(titles, empty, withClub = false) {
+    if (!titles.length) return '<p class="muted">' + empty + '</p>';
+    return '<ul class="rk-titles">' + titleGroups(titles).map(([name, list]) => '<li>' + trophyIcon(20) + '<span><b>' + (list.length > 1 ? list.length + '× ' : '') + esc(name) + '</b><small>' +
+      list.map(title => title.year + (withClub && title.club ? ' · ' + esc(title.club) : '')).join(', ') + '</small></span></li>').join('') + '</ul>';
+  }
+  function coachRows() {
+    const rows = V2.coachRanking(career);
+    return rankScope === 'all' ? rows : rankScope === 'human' ? rows.filter(row => row.human) : rankScope === 'free' ? rows.filter(row => !row.human && !row.clubId)
+      : rows.filter(row => row.clubId && career.clubs[row.clubId]?.country === rankScope && !career.clubs[row.clubId].guest);
+  }
+  function clubRows() {
+    const rows = V2.clubRanking(career).map(row => ({ ...row, name: career.clubs[row.id].name }));
+    return rankScope === 'all' || rankScope === 'human' || rankScope === 'free' ? rows : rows.filter(row => career.clubs[row.id].country === rankScope && !career.clubs[row.id].guest);
+  }
+  function podium(rows, kind) {
+    if (!rows.length) return '';
+    const order = [rows[1], rows[0], rows[2]].filter(Boolean);
+    return '<div class="rk-podium">' + order.map(row => {
+      const place = rows.indexOf(row) + 1;
+      const club = career.clubs[kind === 'coach' ? row.clubId : row.id];
+      const face = kind === 'coach' ? coachFace(row.name, club, 'big') : crest(club, 'xl');
+      const action = kind === 'coach' ? 'rank-coach' : 'club-story', value = kind === 'coach' ? row.key : row.id;
+      const sub = kind === 'coach' ? (club ? esc(club.name) : row.human && row.nation ? 'Seleção ' + esc(V2.countryName(row.nation)) : 'Sem clube') : esc(V2.countryName(club.country));
+      return '<button type="button" class="rk-step p' + place + '" data-umx-press data-action="' + action + '" data-value="' + esc(value) + '" style="--club:' + (club?.color || '#1c7f6c') + '">' +
+        '<span class="rk-medal">' + place + 'º</span>' + face + '<b>' + esc(row.name) + '</b><small>' + sub + '</small>' +
+        '<span class="rk-step-stats"><em>' + pctText(row.pct) + '</em><span>' + row.stats.w + 'V ' + row.stats.d + 'E ' + row.stats.l + 'D</span><span>' + trophyIcon(14) + ' ' + row.titles.length + '</span></span>' +
+        '<span class="rk-base"></span></button>';
+    }).join('') + '</div>';
+  }
+  function coachDetail(row) {
+    if (!row) return '<aside class="panel rk-detail empty"><p class="muted">Clique em um treinador para ver números, títulos e passagens.</p></aside>';
+    const club = career.clubs[row.clubId];
+    const stints = V2.coachStints(career, row.key);
+    const profile = row.profile && V2.coachProfile(row.profile);
+    const where = club ? crest(club, 'tiny') + ' ' + esc(club.name) : row.human && row.nation ? 'Seleção ' + esc(V2.countryName(row.nation)) : row.last ? 'Sem clube · último: ' + esc(row.last) : 'Sem clube';
+    return '<aside class="panel rk-detail" style="--club:' + (club?.color || '#1c7f6c') + '"><header>' + coachFace(row.name, club, 'big') + '<div><h2>' + esc(row.name) + '</h2><small>' +
+      (row.human ? 'Treinador humano' : esc(row.nat ? V2.countryName(row.nat) : 'Nacionalidade não informada')) + (profile ? ' · ' + esc(profile.label) : '') + '</small><span class="rk-where">' + where + '</span></div>' + ring(row.pct, 72) + '</header>' +
+      '<div class="rk-numbers"><span><b>' + row.stats.g + '</b>Jogos</span><span class="w"><b>' + row.stats.w + '</b>Vitórias</span><span class="d"><b>' + row.stats.d + '</b>Empates</span><span class="l"><b>' + row.stats.l + '</b>Derrotas</span>' +
+      '<span><b>' + row.stats.gf + ':' + row.stats.ga + '</b>Gols</span><span class="t"><b>' + row.titles.length + '</b>Títulos</span></div>' + (row.stats.g ? wdl(row.stats) : '') +
+      '<h3>Conquistas</h3>' + titleList(row.titles, 'Nenhum título ainda.', true) +
+      '<h3>Passagens</h3>' + (stints.length ? '<ul class="rk-stints">' + stints.map(stint => {
+        const at = career.clubs[stint.clubId];
+        return '<li><button type="button" class="rk-stint" data-action="club-story" data-value="' + esc(stint.clubId) + '">' + crest(at, 'tiny') + '<span><b>' + esc(at.name) + '</b><small>' + stint.from +
+          (stint.until ? (stint.until === stint.from ? '' : '–' + stint.until) : ' – atual') + '</small></span><em>' + stint.g + 'J · ' + stint.w + 'V ' + stint.d + 'E ' + stint.l + 'D</em><strong>' + pctText(stint.pct) + '</strong>' +
+          (stint.titles ? '<i>' + trophyIcon(13) + stint.titles + '</i>' : '') + '</button></li>';
+      }).join('') + '</ul>' : '<p class="muted">Ainda sem jogos registrados nesta carreira.</p>') + '</aside>';
+  }
+  function rankFilters(rows) {
+    const countries = [...new Set(Object.values(career.clubs).filter(entry => !entry.guest).map(entry => entry.country))].map(code => [code, career.definitions[code]?.name || V2.countryName(code)])
+      .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    const floor = rankFloor(rows);
+    return '<div class="rk-filters"><label class="field">Ordenar por<select data-input="rank-sort">' + Object.entries(RANK_SORTS).map(([key, label]) => option(key, label, rankSort)).join('') + '</select></label>' +
+      '<label class="field">Mostrar<select data-input="rank-scope">' + option('all', 'Todos', rankScope) + (rankTab === 'coaches' ? option('human', 'Treinadores humanos', rankScope) + option('free', 'Sem clube', rankScope) : '') +
+      countries.map(([code, name]) => option(code, name, rankScope)).join('') + '</select></label>' +
+      (rankSort === 'pct' ? '<label class="field">Jogos mínimos<select data-input="rank-min">' + option('auto', 'Automático (' + floor + ')', rankMin) + [1, 5, 10, 20, 38, 76].map(n => option(String(n), n + '+', rankMin)).join('') + '</select></label>' : '') + '</div>';
+  }
+  function rankingView(club) {
+    const tab = (id, label) => btn(label, 'rank-tab', id, rankTab === id ? 'small primary' : 'small');
+    const played = Object.values(career.clubs).some(entry => entry.record?.g);
+    const head = '<div class="board-head rk-head"><h1>' + trophyIcon(26) + ' Ranking</h1><div class="tabs">' + tab('coaches', 'Treinadores') + tab('clubs', 'Clubes') + '</div></div>';
+    if (!played) return head + '<section class="panel rk-empty">' + trophyIcon(48) + '<h3>O ranking começa na primeira rodada</h3><p class="muted">Cada jogo conta para o clube e para o treinador do momento: vitórias, empates, derrotas, gols e títulos. Jogue uma rodada e volte aqui.</p></section>';
+    const all = rankTab === 'coaches' ? coachRows() : clubRows();
+    const floor = rankSort === 'pct' ? rankFloor(all) : 1;
+    const rows = rankOrder(all.filter(row => row.stats.g >= Math.max(1, floor) || (rankSort === 'titles' && row.titles.length)), rankSort);
+    const shown = rows.slice(0, rankLimit);
+    const mineIds = new Set(career.coaches.map(coach => coach.clubId).filter(Boolean));
+    let table;
+    if (rankTab === 'coaches') {
+      table = '<div class="table-wrap rk-table"><table class="grid-table"><thead><tr><th class="num">#</th><th>Treinador</th><th>Clube</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th></tr></thead><tbody>' +
+        shown.map((row, i) => {
+          const at = career.clubs[row.clubId];
+          return '<tr style="--i:' + i + '" class="rk-row' + (row.key === rankCoach ? ' on' : '') + (row.human ? ' human' : '') + '" data-action="rank-coach" data-value="' + esc(row.key) + '" tabindex="0"><td class="num rk-pos">' + (i + 1) + '</td><td><span class="rk-name">' + coachFace(row.name, at, 'tiny') +
+            '<span><b>' + esc(row.name) + '</b><small>' + (row.human ? 'Humano' : esc(row.nat || '—')) + '</small></span></span></td><td><span class="rk-club">' + (at ? crest(at, 'tiny') + '<span>' + esc(at.name) + '</span>' : '<span class="muted">' + (row.human && row.nation ? 'Seleção' : 'Sem clube') + '</span>') + '</span></td>' +
+            '<td class="num">' + row.stats.g + '</td><td class="num w">' + row.stats.w + '</td><td class="num">' + row.stats.d + '</td><td class="num l">' + row.stats.l + '</td><td class="num">' + row.stats.gf + ':' + row.stats.ga + '</td>' +
+            '<td><span class="rk-pct">' + bar(row.pct) + '<b>' + pctText(row.pct) + '</b></span></td><td class="num rk-cups">' + (row.titles.length || '') + '</td></tr>';
+        }).join('') + '</tbody></table></div>';
+      const focus = all.find(row => row.key === rankCoach) || rows[0];
+      if (focus && !rankCoach) rankCoach = focus.key;
+      table = '<div class="rk-split"><div class="rk-list">' + table + more(rows) + '</div>' + coachDetail(focus) + '</div>';
+    } else {
+      table = '<div class="table-wrap rk-table"><table class="grid-table"><thead><tr><th class="num">#</th><th>Clube</th><th>Liga</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th><th class="num">Técnicos</th></tr></thead><tbody>' +
+        shown.map((row, i) => {
+          const at = career.clubs[row.id];
+          const where = at.guest ? V2.countryName(at.country) + ' (convidado)' : (career.definitions[at.country]?.name || '') + ' · ' + (leagueOf(at)?.name || '');
+          return '<tr style="--i:' + i + '" class="rk-row' + (mineIds.has(row.id) ? ' human' : '') + '" data-action="club-story" data-value="' + esc(row.id) + '" tabindex="0"><td class="num rk-pos">' + (i + 1) + '</td><td><span class="rk-club">' + crest(at, 'tiny') + '<b>' + esc(at.name) + '</b></span></td>' +
+            '<td><small class="muted">' + esc(where) + '</small></td><td class="num">' + row.stats.g + '</td><td class="num w">' + row.stats.w + '</td><td class="num">' + row.stats.d + '</td><td class="num l">' + row.stats.l + '</td><td class="num">' + row.stats.gf + ':' + row.stats.ga + '</td>' +
+            '<td><span class="rk-pct">' + bar(row.pct) + '<b>' + pctText(row.pct) + '</b></span></td><td class="num rk-cups">' + (row.titles.length || '') + '</td><td class="num">' + row.coaches + '</td></tr>';
+        }).join('') + '</tbody></table></div>' + more(rows) + '<p class="hint">Clique em um clube para ver a história: títulos, números e todos os treinadores que passaram por lá.</p>';
+    }
+    const games = Object.values(career.clubs).reduce((sum, entry) => sum + (entry.record?.g || 0), 0) / 2;
+    const titles = Object.values(career.clubs).reduce((sum, entry) => sum + (entry.titles?.length || 0), 0);
+    const fresh = rankFresh; rankFresh = false;
+    return head + '<div class="rk-body' + (fresh ? ' rk-fresh' : '') + '"><div class="head-facts"><span>' + count(all.length, rankTab === 'coaches' ? 'treinador' : 'clube', rankTab === 'coaches' ? 'treinadores' : 'clubes') + '</span><span>' + count(Math.round(games), 'jogo', 'jogos') + ' disputados</span><span>' +
+      count(titles, 'título', 'títulos') + ' decididos</span>' + (rankSort === 'pct' && floor > 1 ? '<span>Mínimo de ' + floor + ' jogos</span>' : '') + '</div>' +
+      rankFilters(all) + podium(rows.slice(0, 3), rankTab === 'coaches' ? 'coach' : 'club') + table + '</div>';
+  }
+  function more(rows) {
+    return rows.length > rankLimit ? '<div class="actions rk-more">' + btn('Mostrar mais (' + (rows.length - rankLimit) + ')', 'rank-more', '', 'small') + '</div>' : !rows.length ? '<p class="muted">Ninguém atende a esse filtro.</p>' : '';
+  }
+
+  // História do clube: abertura com o escudo, números que sobem, prateleira de troféus e a linha dos treinadores.
+  // A abertura muda de clube para clube (4 cenários sorteados pelo nome) e respeita o modo de animação reduzida.
+  const STORY_SCENES = ['refletores', 'faixas', 'aneis', 'confete'];
+  function storyMarkup() {
+    if (!story || !career?.clubs[story]) return '';
+    const club = career.clubs[story];
+    const record = club.record || { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+    const titles = club.titles || [];
+    const log = [...(club.coachLog || [])].reverse();
+    const scene = STORY_SCENES[V2.hash(club.id + '|cena') % STORY_SCENES.length];
+    const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    const played = storyPlayed === story;
+    const pct = Math.round(Number(V2.efficiency(record)) || 0);
+    const rank = V2.clubRanking(career).sort((a, b) => b.titles.length - a.titles.length || b.pct - a.pct).findIndex(row => row.id === club.id) + 1;
+    const where = club.guest ? V2.countryName(club.country) + ' · convidado das copas' : (career.definitions[club.country]?.name || '') + ' · ' + (leagueOf(club)?.name || '');
+    const num = (value, label, cls = '', suffix = '') => '<span class="st-num ' + cls + '"><b data-count="' + value + '" data-suffix="' + suffix + '">' + (played ? value + suffix : '0' + suffix) + '</b><small>' + label + '</small></span>';
+    const particles = scene === 'confete' ? '<span class="st-confetti">' + Array.from({ length: 28 }, (_, i) => '<i style="--i:' + i + ';--x:' + (V2.hash(club.id + i) % 100) + '%"></i>').join('') + '</span>' : '';
+    return '<div class="story scene-' + scene + (played ? ' played' : '') + '" role="dialog" aria-modal="true" aria-label="História do ' + esc(club.name) + '" style="--club:' + color + '">' +
+      '<div class="st-bg"><span class="st-light a"></span><span class="st-light b"></span><span class="st-stripes"></span><span class="st-rings"><i></i><i></i><i></i></span>' + particles + '</div>' +
+      '<header class="st-top"><span class="st-tag">História do clube</span><div class="actions">' + (played ? '' : btn('Pular', 'story-skip', '', 'small')) + '<button type="button" class="st-close" data-action="story-close" aria-label="Fechar">' + icon('close', 22) + '</button></div></header>' +
+      '<div class="st-scroll"><section class="st-hero">' + crest(club, 'xl st-crest') + '<div class="st-shirt">' + shirt(club) + '</div><h1>' + esc(club.name) + '</h1><p>' + esc(where) + (rank ? ' · ' + rank + 'º no ranking de clubes' : '') + '</p></section>' +
+      '<section class="st-stats">' + num(record.g, 'Jogos') + num(record.w, 'Vitórias', 'w') + num(record.d, 'Empates', 'd') + num(record.l, 'Derrotas', 'l') + num(record.gf, 'Gols marcados') + num(record.ga, 'Gols sofridos') +
+      num(pct, 'Aproveitamento', 'p', '%') + num(titles.length, titles.length === 1 ? 'Título' : 'Títulos', 't') + '</section>' +
+      '<section class="st-block"><h2>' + trophyIcon(22) + ' Sala de troféus</h2>' + (titles.length ? '<div class="st-shelf">' + [...titles].reverse().map((title, i) =>
+        '<div class="st-cup" style="--d:' + i + '">' + trophyIcon(40) + '<b>' + esc(title.name) + '</b><small>' + title.year + (title.coach ? ' · ' + esc(title.coach) : '') + '</small></div>').join('') + '</div>' :
+        '<p class="st-none">Nenhum título nesta carreira ainda. A primeira taça fica aqui.</p>') + '</section>' +
+      '<section class="st-block"><h2>' + icon('lineup', 20) + ' Treinadores que passaram</h2>' + (log.length ? '<ol class="st-line">' + log.map((stint, i) =>
+        '<li style="--d:' + i + '">' + coachFace(stint.name, club, 'big') + '<div><b>' + esc(stint.name) + (stint.human ? ' <span class="chip on">Humano</span>' : '') + '</b><small>' + stint.from + (stint.until ? (stint.until === stint.from ? '' : '–' + stint.until) : ' – atual') +
+        (stint.nat ? ' · ' + esc(V2.countryName(stint.nat)) : '') + '</small><span class="st-row"><em>' + stint.g + ' jogos</em><em class="w">' + stint.w + 'V</em><em class="d">' + stint.d + 'E</em><em class="l">' + stint.l + 'D</em><em>' + stint.gf + ':' + stint.ga + '</em></span>' +
+        (stint.g ? wdl(stint) : '') + '</div><strong>' + pctText(V2.efficiency(stint)) + (stint.titles ? '<span>' + trophyIcon(14) + ' ' + stint.titles + '</span>' : '') + '</strong></li>').join('') + '</ol>' :
+        '<p class="st-none">Sem jogos registrados ainda.</p>') + '</section></div></div>';
+  }
+  // Números sobem do zero na primeira vez que a história abre.
+  function storyAfterRender() {
+    const node = document.querySelector('.story');
+    if (!node || node.classList.contains('played')) return;
+    const done = () => { storyPlayed = story; node.classList.add('played'); node.querySelector('[data-action="story-skip"]')?.remove(); };
+    if (reduceMotion()) { node.querySelectorAll('[data-count]').forEach(el => { el.textContent = el.dataset.count + el.dataset.suffix; }); done(); return; }
+    const start = performance.now() + 900, span = 1400;
+    const counters = [...node.querySelectorAll('[data-count]')];
+    const tick = now => {
+      if (!node.isConnected) return;
+      const t = Math.max(0, Math.min(1, (now - start) / span)), e = 1 - Math.pow(1 - t, 3);
+      for (const el of counters) el.textContent = Math.round(Number(el.dataset.count) * e) + el.dataset.suffix;
+      if (t < 1) requestAnimationFrame(tick); else done();
+    };
+    requestAnimationFrame(tick);
   }
 
   /* ---------- base, empréstimos e carreira do treinador ---------- */
@@ -1542,7 +1977,7 @@
     const context = last || Object.values(career.clubs).find(entry => !entry.guest);
     const offers = V2.jobsOf(career, index);
     const main = view === 'jobs' ? '<div class="board-head"><h1>Propostas</h1><div class="head-facts"><span>' + count(offers.length, 'proposta', 'propostas') + '</span></div></div>' + jobBoard(index, jobFocus) :
-      view === 'tables' ? tables(context) : history(context);
+      view === 'tables' ? tables(context) : view === 'ranking' ? rankingView(context) : history(context);
     const side = '<aside class="club-panel free-panel"><div class="club-id"><span class="crest-free">' + icon('lineup', 26) + '</span><div><h2>' + esc(coach.name) + '</h2><small>Sem clube</small></div></div>' +
       (coach.fired ? '<p class="free-note">Demitido do <b>' + esc(career.clubs[coach.fired.clubId]?.name || '') + '</b> em ' + coach.fired.year + '.</p>' : '') +
       '<div class="meters"><div><span>Reputação</span>' + bar(coach.reputation ?? 55) + '<b>' + (coach.reputation ?? 55) + '%</b></div></div>' +
@@ -1553,7 +1988,7 @@
       '<li class="' + (i === index && !career.complete ? 'now' : '') + '"><b>' + esc(entry.name) + '</b><small>' + esc(clubName(entry)) + '</small></li>').join('') + '</ul></section>' : '') +
       (career.news?.length ? '<section><h3>Notícias</h3><ul class="news">' + career.news.slice(0, 6).map(item => '<li><small>R' + item.week + '</small> ' + esc(item.text) + '</li>').join('') + '</ul></section>' : '') + '</aside>';
     return '<div class="game">' + toolbar(null) + '<div class="game-body">' + side + '<main class="board">' + main + '</main>' + info + '</div></div>' +
-      modalMarkup(null) + '<div id="live">' + liveMarkup() + '</div>';
+      modalMarkup(null) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }
   function optionToggles() {
     const coach = career?.coaches[career.activeCoach];
@@ -2512,10 +2947,10 @@
   function careerPage() {
     const club = selectedClub();
     if (!club) return freePage();
-    const pages = { squad, lineup: lineupView, agenda, tables, teams, market: marketView, training, base: baseView, finances, history, nation: nationView };
+    const pages = { squad, lineup: lineupView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
     if (view === 'nation' && !myNation()) view = 'squad';
     return '<div class="game">' + toolbar(club) + '<div class="game-body' + (view === 'squad' ? ' with-info' : '') + '">' + clubPanel(club) + '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div></div>' +
-      modalMarkup(club) + '<div id="live">' + liveMarkup() + '</div>';
+      modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }
   // Janela própria (WebView2): a barra de título do Windows acompanha o tema do jogo.
   let captionSent = '';
@@ -2538,6 +2973,8 @@
     app.innerHTML = pages[route]();
     if (document.getElementById('market-results')) fitMarket();
     motionAfterRender();
+    storyAfterRender();
+    finAfterRender();
     if (focus) document.querySelector('[data-input="bid"]')?.focus();
   }
 
@@ -2594,7 +3031,7 @@
   function id() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2); }
   function enterCareer() {
     marketTab = 'busca'; marketPage = 0;
-    view = 'squad'; currentCompetition = ''; selected = null; browseClub = ''; swapPick = ''; modal = null; stopLive();
+    view = 'squad'; currentCompetition = ''; selected = null; browseClub = ''; swapPick = ''; modal = null; story = null; storyPlayed = ''; rankCoach = ''; rankScope = 'all'; stopLive();
     navigate('career');
   }
   async function loadCareer(target) {
@@ -2736,7 +3173,7 @@
     switch (action) {
       case 'route': modal = null; stopLive(); navigate(value); break;
       case 'menu': modal = null; navigate('home'); break;
-      case 'view': view = value; swapPick = ''; render(); document.querySelector('.board')?.scrollTo(0, 0); break;
+      case 'view': if (value === 'ranking') rankFresh = true; if (value === 'finances') finFresh = true; view = value; swapPick = ''; render(); document.querySelector('.board')?.scrollTo(0, 0); break;
       case 'theme':
         theme = theme === 'dark' ? 'light' : 'dark';
         localStorage.setItem(key + 'theme', theme);
@@ -2867,6 +3304,12 @@
         field.value = grouped.format(Math.ceil(dealTerms(player, modal.from).demand * 4 * Number(value) / 1000) * 1000);
         offerReadout(); break;
       }
+      case 'rank-tab': rankFresh = true; rankTab = value === 'clubs' ? 'clubs' : 'coaches'; rankLimit = 50; if (rankTab === 'clubs' && ['human', 'free'].includes(rankScope)) rankScope = 'all'; render(); break;
+      case 'rank-coach': rankCoach = value; render(); break;
+      case 'rank-more': rankLimit += 50; render(); break;
+      case 'club-story': if (!career.clubs[value]) break; story = value; render(); break;
+      case 'story-skip': storyPlayed = story; render(); break;
+      case 'story-close': story = null; render(); break;
       case 'teams-tab': teamsTab = ['lineup', 'coach', 'market'].includes(value) ? value : 'squad'; render(); break;
       case 'browse': if (!career.clubs[value]) break; browseClub = value; view = selectedClub() ? 'teams' : view; render(); break;
       case 'nation-tab': nationTab = value; render(); break;
@@ -3137,7 +3580,8 @@
         cinema.moment('transfer', { kind: 'compra', player: deal.player.name, from: seller, to: club, price: money(deal.price) });
         break;
       }
-      case 'finance-tab': financeTab = value; render(); break;
+      case 'finance-tab': if (financeTab !== value) finFresh = true; financeTab = value; render(); break;
+      case 'fin-kind': finKind = finKind === value && !['all', 'in', 'out'].includes(value) ? 'all' : value; render(); break;
       case 'base-tab': baseTab = value; render(); break;
       case 'set-academy': {
         const level = V2.setAcademy(career, selectedClub().id, value);
@@ -3250,6 +3694,11 @@
       }
       case 'sponsor-pick': sponsorPick = Number(value); render(); break;
       case 'tv-pick': tvPick = value; render(); break;
+      case 'slot-sponsor': {
+        const [slot, index] = value.split('|');
+        const sponsor = V2.chooseSlotSponsor(career, selectedClub().id, slot, index);
+        await remember(true); render(); announce(sponsor.name + ' agora patrocina a ' + V2.SPONSOR_SLOTS[slot].label.toLowerCase() + '.'); break;
+      }
       case 'choose-sponsor': {
         const sponsor = V2.chooseSponsor(career, selectedClub().id, value);
         await remember(true); render(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
@@ -3417,9 +3866,12 @@
       if (!pending && key && !(event.key === 'Enter' && event.target.matches('button'))) { event.preventDefault(); dispatch(key[0], String(key[1])).catch(fail); return; }
     }
     if (event.key === 'Escape' && live?.subs !== null && live?.subs !== undefined && !modal) { handle(document.querySelector('[data-action="live-back"]')); return; }
+    if (event.key === 'Escape' && story && !modal) { story = null; render(); return; }
     if (event.key === 'Escape' && modal && !career?.negotiation && !lockedModals.has(modal.type)) { modal = null; render(); return; }
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-action]')) { event.preventDefault(); handle(event.target); }
   });
+  app.addEventListener('pointermove', finHover, { passive: true });
+  app.addEventListener('pointerout', finLeave, { passive: true });
   app.addEventListener('input', event => {
     if (pending) return;
     const name = event.target.dataset.input;
@@ -3428,7 +3880,8 @@
       market.q = event.target.value; marketPage = 0;
       clearTimeout(marketTimer);
       marketTimer = setTimeout(() => { const box = document.getElementById('market-results'); if (box && selectedClub()) box.innerHTML = marketContent(selectedClub()); }, 160);
-    } else if (name === 'loan-amount') {
+    } else if (name === 'ticket') ticketReadout();
+    else if (name === 'loan-amount') {
       const field = event.target, value = digits(field.value);
       field.value = value ? grouped.format(value) : '';
       loanReadout();
@@ -3538,6 +3991,9 @@
           break;
         }
         case 'ledger': ledgerFilter = value; render(); break;
+        case 'rank-sort': rankFresh = true; rankSort = RANK_SORTS[value] ? value : 'pct'; rankLimit = 50; render(); break;
+        case 'rank-scope': rankFresh = true; rankScope = value; rankLimit = 50; render(); break;
+        case 'rank-min': rankFresh = true; rankMin = value; render(); break;
         case 'leaders': leaderKind = value; render(); break;
         case 'tactic': {
           const club = lineupTeam();
