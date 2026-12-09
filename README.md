@@ -35,6 +35,13 @@ O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um
   - **Contratos:** fim de contrato de cada jogador, salário pedido e renovação por mais 1 a 3 temporadas.
 - Tema claro e escuro.
 
+### Interface premium (Fase 06)
+
+- Camada visual própria (`src/premium.css`): cantos e sombras menores, aba ativa sublinhada, tabelas com zebra discreta, números alinhados, retorno no clique e dicas rápidas.
+- De 1024×600 a 4K sem nada cortado. Em monitores 2K e 4K com escala 100% do Windows, a interface é ampliada por igual (1,25× e 1,75×).
+- Escalação com banco e disponíveis sempre à vista, campo com retorno claro no arrastar (vagas válidas pulsam, a vaga de destino ganha anel) e selo de afinidade tática.
+- Linhas de tabela entram em cascata curta na troca de tela. Com movimento reduzido (Gráficos e animações › Movimento › Reduzido, ou a opção do Windows) tudo fica parado.
+
 ### Premium Motion
 
 Animações feitas com o Ultra Motion X (incluído no jogo, funciona offline), com molas naturais e na taxa real do monitor, de 60 a 500 Hz.
