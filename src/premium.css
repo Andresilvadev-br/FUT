@@ -261,3 +261,22 @@ tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var
 }
 .tables-grid > .stack > * { min-width: 0; max-width: 100%; overflow: hidden; }
 .scorers li { min-width: 0; }
+/* Substituições em telas estreitas: mais largura para o campo e só nome e nota sobre a grama. */
+@media (max-width: 1180px) {
+  .bf-subs .bf-side-body { grid-template-columns: 142px minmax(0, 1fr); gap: 6px; }
+  .bf-subs .bf-side.away .bf-side-body { grid-template-columns: minmax(0, 1fr) 142px; }
+  .bf-subs .bf-bench small { font-size: .54rem; letter-spacing: -.01em; }
+  .bf-subs .bf-bench-head { letter-spacing: .02em; font-size: .64rem; }
+  .bf-subs .bf-bench-head b { font-size: .66rem; }
+  .bf-subs { grid-template-columns: minmax(0, 1fr) 214px minmax(0, 1fr); gap: 8px; }
+  .bf-subs .bf-pitch .bf-man small { display: none; }
+  .bf-subs .bf-pitch .bf-man b { font-size: .64rem; }
+  .bf-man .bf-nota { font-size: .54rem; padding: 0 3px; top: -3px; right: -8px; }
+}
+/* Substituições em telas baixas: o banco inteiro (até 9 reservas) cabe sem cortar o último. */
+@media (max-height: 720px) {
+  .bf-subs .bf-sub { padding: 0 1px; line-height: 1.05; }
+  .bf-subs .bf-sub .shirt { width: 22px; height: 22px; }
+  .bf-subs .bf-sub small { font-size: .54rem; }
+  .bf-subs .bf-bench { gap: 0 2px; }
+}
