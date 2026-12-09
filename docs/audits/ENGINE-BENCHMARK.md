@@ -79,3 +79,37 @@ node tools/calibrate-football.cjs . 8000 92000 8
 node tools/audit-equilibrium.cjs . factor 8
 node tools/audit-equilibrium.cjs . league 8
 ```
+
+# Adendo · Fase 02.2
+
+O benchmark de 50 temporadas foi executado em dois processos Node consecutivos, com os ensaios estatísticos, a suíte e os testes de navegador aguardando o término da segunda medição. A carreira usa Brasil e Argentina, a semente `foundation-stress` e os mesmos controles do ensaio da Fase 02.1. O ambiente hospedado controla outros trabalhos da plataforma.
+
+| Medição | Fase 02.1 | Fase 02.2 |
+|---|---:|---:|
+| Partidas | 21.176 | 21.398 |
+| Completas | 1.006 | 1.027 |
+| Rápidas | 20.170 | 20.371 |
+| W.O. | 0 | 0 |
+| Mudanças de divisão | 400 | 400 |
+| P50 de relógio por rodada | 121 ms | 123 ms |
+| P95 de relógio por rodada | 150 ms | 153 ms |
+| P95 de CPU por rodada | 169 ms | 170 ms |
+| RSS máximo observado | 333 MiB | 339 MiB |
+| Tempo total de carreira | 137.648 ms | 143.220 ms |
+
+Os dez países do catálogo, com 20 ligas e 160 clubes, rodaram juntos por 10 temporadas. A validação fechou 15.768 partidas, 0 W.O. e 400 mudanças de divisão. Nesse ciclo, o P95 foi 863 ms e o RSS chegou a 334 MiB. Esse teste ocorreu em paralelo aos lotes estatísticos.
+
+| CPU unitária no lote amplo | Fase 02.1 | Fase 02.2 |
+|---|---:|---:|
+| Completo | 135,25 ms | 144,19 ms |
+| Rápido | 20,43 µs | 60,75 µs |
+
+O rápido passou a percorrer sequências de progressão por posse. A diferença de CPU unitária mede o custo desse trabalho adicional. O benchmark de carreira reflete também o número de partidas completas, condições de jogo e calendário que cada revisão produziu.
+
+```bash
+node tools/audit-stress.cjs 50 bra /caminho/base --cpu
+node tools/audit-stress.cjs 50 bra . --cpu
+node tools/audit-stress.cjs 10 all . --cpu
+node tools/calibrate-football.cjs . 9600 90400 7 20270117
+node tools/audit-equilibrium.cjs . focus 7 1 3-4-3,4-3-3,4-2-3-1,posse,pressao,velocidade,posse\ +\ 4-3-3 20270219
+```

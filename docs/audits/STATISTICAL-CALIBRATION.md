@@ -273,3 +273,51 @@ Fase 02.1 teve coincidência de campeão em 113 de 200 edições. A correlação
 O maior desvio das médias caiu de 0,57 para 0,14 gol por partida no lote amplo. A maior diferença entre taxas de vitória de um lado passou de 8,7 para 8,1 pontos percentuais. As metas de 0,15 gol e 5 pontos percentuais devem ser avaliadas por cenário e fator, com as limitações de amostra da tabela.
 Os oito cenários ficaram dentro de 0,15 gol pela estimativa pontual. Em 4 de oito, a diferença nas vitórias da casa e de fora ficou até 5 pontos percentuais. A combinação posse com 4-3-3 teve 61,2% / 32,0% na base e 66,1% / 46,2% na nova revisão, no recorte neutro do lote amplo. No ensaio isolado por formação, estilo ou combinação, 3-4-3 teve o maior desvio pontual de vitórias, com 16,2 [8,9, 23,6] pontos percentuais.
 A agregação de força do rápido perde detalhes da geometria, substituições e coberturas do completo. Os regulamentos afetam o contexto compartilhado, e a segunda simulação ainda tem aproximações próprias para criação de chances, disciplina e tempo de pressão. A coincidência de campeões é descritiva. A distribuição de pontos e os ICs por fator dão evidência adicional para decidir se cabe calibrar a projeção de lances ou a dinâmica posicional.
+
+# Adendo · Fase 02.2
+
+As amostras de homologação foram escolhidas antes da execução. O lote amplo usou a semente-base `20270117` tanto para gerar os elencos quanto para sortear partidas. O anterior usava `20261208`. Foram 9.600 partidas completas e 90.400 rápidas por revisão, 200.000 ao todo. Cada cenário teve 1.200 completas e 11.300 rápidas por revisão. A comparação foi pareada entre revisões por entradas e sementes. Os ICs de vitória no lote amplo são aproximações normais nominais.
+
+| Cenário | Gols F02.1 C / R | Gols F02.2 C / R | Diferença F02.2 de gols | Vitória da casa Δ e IC 95% | Vitória de fora Δ e IC 95% |
+|---|---:|---:|---:|---:|---:|
+| fracos iguais | 2,21 / 2,40 | 3,19 / 3,50 | 0,31 | 0,7 [-2,3, 3,7] | -3,8 [-6,4, -1,1] |
+| médios iguais | 2,44 / 2,52 | 3,17 / 3,35 | 0,18 | -8,4 [-11,1, -5,7] | 4,1 [1,1, 7,0] |
+| fortes iguais | 2,94 / 2,53 | 3,14 / 3,15 | 0,00 | -1,4 [-4,4, 1,5] | -2,4 [-5,2, 0,4] |
+| médios campo neutro | 2,30 / 2,39 | 2,84 / 3,13 | 0,30 | 5,0 [2,0, 7,9] | -7,5 [-10,3, -4,7] |
+| mandante +8 | 3,52 / 3,47 | 3,62 / 3,58 | 0,04 | 10,4 [8,2, 12,7] | -7,4 [-8,7, -6,1] |
+| visitante +8 | 3,33 / 2,88 | 3,63 / 3,47 | 0,16 | -4,2 [-6,4, -2,0] | 5,5 [2,6, 8,3] |
+| mandante +16 | 4,02 / 3,56 | 3,99 / 3,63 | 0,36 | 13,8 [12,2, 15,4] | -6,8 [-7,5, -6,0] |
+| visitante +16 | 3,67 / 3,68 | 3,82 / 3,67 | 0,16 | -5,2 [-6,3, -4,2] | 9,4 [7,5, 11,3] |
+
+C é completo e R é rápido. Vitória Δ corresponde a completo menos rápido, em pontos percentuais.
+
+| Indicador médio por jogo | F02.1 C / R | F02.2 C / R |
+|---|---:|---:|
+| Finalizações | 28,34 / 27,85 | 28,03 / 24,66 |
+| No alvo | 10,53 / 10,56 | 10,79 / 9,98 |
+| xG | 3,04 / 3,01 | 3,27 / 3,54 |
+| Posse da casa (%) | 51,12 / 50,39 | 50,53 / 50,39 |
+| Faltas | 24,88 / 23,52 | 27,50 / 23,55 |
+| Escanteios | 10,25 / 12,54 | 12,70 / 12,52 |
+| Amarelos | 4,68 / 4,41 | 5,37 / 4,43 |
+| Vermelhos | 0,20 / 0,20 | 0,26 / 0,20 |
+| Pênaltis | 0,18 / 0,22 | 0,11 / 0,22 |
+| Lesões em jogo | 0,41 / 0,33 | 0,45 / 0,32 |
+
+## Tratamentos isolados
+
+O ensaio usa doze elencos equiparados novos, com semente `20270219` e 600 pares espelhados por tratamento. São 1.200 partidas por motor para cada um dos sete tratamentos, contra 64 no ensaio anterior de velocidade e 320 nos casos isolados de formação e estilo. O controle é 4-2-3-1 vertical. Mudanças de formação mantêm o mesmo elenco e otimizam o encaixe dos titulares. O aumento de velocidade preserva a escalação. Os intervalos são estimados por par, com 95% nominais.
+
+| Grupo | Estratégia/atributo | Vitória F02.1 C / R | Vitória F02.2 C / R | Δ vitória F02.1 e IC (pp) | Δ vitória F02.2 e IC (pp) | Δ gols F02.2 e IC |
+|---|---|---:|---:|---:|---:|---:|
+| atributo | velocidade | 68,8% / 35,8% | 64,8% / 41,1% | 32,9 [29,8, 36,1] | 23,7 [20,0, 27,3] | -0,12 [-0,27, 0,03] |
+| combinação | posse + 4-3-3 | 56,2% / 40,5% | 50,0% / 31,7% | 15,7 [11,8, 19,5] | 18,3 [14,6, 22,1] | 0,15 [-0,00, 0,30] |
+| estilo | posse | 38,9% / 35,4% | 39,9% / 29,8% | 3,5 [-0,0, 7,0] | 10,2 [6,4, 13,9] | -0,04 [-0,18, 0,10] |
+| estilo | pressao | 29,3% / 36,5% | 30,8% / 32,6% | -7,2 [-10,8, -3,5] | -1,8 [-5,5, 1,8] | 0,41 [0,26, 0,55] |
+| formação | 3-4-3 | 57,1% / 39,8% | 46,4% / 38,8% | 17,3 [13,6, 21,1] | 7,7 [4,3, 11,1] | -0,49 [-0,65, -0,33] |
+| formação | 4-2-3-1 | 34,1% / 35,8% | 36,7% / 38,4% | -1,8 [-4,3, 0,8] | -1,8 [-4,2, 0,7] | -0,27 [-0,47, -0,07] |
+| formação | 4-3-3 | 51,9% / 35,2% | 43,6% / 38,2% | 16,8 [13,3, 20,2] | 5,3 [1,6, 9,0] | -0,25 [-0,41, -0,08] |
+
+Os intervalos inteiros ficaram dentro das duas margens em 0 de sete tratamentos. Pontos centrais dentro da margem indicam proximidade na amostra. A equivalência exige também precisão suficiente.
+
+No lote amplo independente, o maior desvio de médias foi 0,46 gol na Fase 02.1 e 0,36 na Fase 02.2. A maior diferença de vitórias foi 8,7 e 13,8 pontos percentuais, respectivamente. Essa comparação reaplica a Fase 02.1 aos novos elencos e sementes. Os resultados não alimentaram a calibragem.
