@@ -1513,7 +1513,7 @@ globalThis.V2 = (() => {
           (player.matchFit ||= {})[shape] = Math.min(14, Math.round(mastery * 10) / 10);
         }
       }
-      // Regulamento padrão do BRASFC: 3 amarelos = 1 jogo; vermelho = 1 jogo. Contagem separada por competição.
+      // Suspensões por competição. O regulamento acompanha a revisão salva da rodada.
       const suspend = player => {
         if (key) { player.cupBans = { ...(player.cupBans || {}), [key]: Math.max(1, player.cupBans?.[key] || 0) }; } else player.ban = Math.max(1, player.ban);
       };
@@ -1521,8 +1521,8 @@ globalThis.V2 = (() => {
         const player = byId.get(id);
         if (key) {
           player.cupYellows = { ...(player.cupYellows || {}), [key]: (player.cupYellows?.[key] || 0) + 1 };
-          if (player.cupYellows[key] >= 3) { player.cupYellows[key] = 0; suspend(player); }
-        } else if (++player.yellows >= 3) { player.yellows = 0; suspend(player); }
+          if (player.cupYellows[key] >= YELLOW_LIMIT) { player.cupYellows[key] = 0; suspend(player); }
+        } else if (++player.yellows >= YELLOW_LIMIT) { player.yellows = 0; suspend(player); }
       }
       for (const id of played.sentOff || []) if (byId.has(id)) suspend(byId.get(id));
       for (const id of played.injured || []) if (byId.has(id)) {
