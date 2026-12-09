@@ -3,6 +3,19 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.3.1',
+    date: '2026-12-09',
+    title: 'Sem voltar ao topo',
+    summary: 'Clicar em patrocinadores, contratos e filtros não joga mais a tela para o início; contrato de TV com imagens e comparação clara.',
+    highlights: [
+      { demo: 'steps', title: 'Contrato de TV com imagens', text: 'Cada emissora tem a própria ilustração, o valor por rodada e por temporada, a duração e as vantagens e desvantagens lado a lado. Selos mostram qual rende mais por rodada e qual garante mais dinheiro.' }
+    ],
+    novidades: [],
+    melhorias: ['Contrato de TV: cards grandes com imagem, emissora, valores, duração e prós e contras; resumo das finanças mostra a imagem do contrato atual.'],
+    otimizacoes: [],
+    correcoes: ['A tela mantém a posição da rolagem ao escolher patrocinador, contrato de TV, filtros e qualquer outro clique na mesma tela.']
+  },
+  {
     version: '1.3.0',
     date: '2026-12-09',
     title: 'Ranking e Finanças premium',

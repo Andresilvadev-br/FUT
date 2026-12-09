@@ -1323,7 +1323,7 @@
       '<button type="button" class="panel fin-card fin-deal" data-action="finance-tab" data-value="patrocinio">' + (sponsor ? brandLogo(sponsor.name, 44, sponsor.sponsorId, sponsor.kind) +
         '<span><small>Patrocinadores' + scopeTag(sponsor.scope) + '</small><b>' + esc(sponsor.name) + '</b><em>+ ' + count(V2.sponsorsOf(career, club).length - 1, 'marca', 'marcas') + ' na camisa</em></span><strong>' + short(V2.sponsorsOf(career, club).reduce((sum, deal) => sum + deal.perRound, 0)) + '<i>/rodada</i></strong>' :
         '<span class="fin-deal-ico">' + finIcon('patrocinio', 26) + '</span><span><small>Patrocinador master</small><b>Sem patrocinador</b><em>Escolha uma proposta</em></span><strong class="pulse">→</strong>') + '</button>' +
-      '<button type="button" class="panel fin-card fin-deal" data-action="finance-tab" data-value="patrocinio"><span class="fin-deal-ico tvx">' + finIcon('tv', 26) + '</span><span><small>Contrato de TV</small><b>' + esc(deal ? deal.name : 'Cota da liga') + '</b><em>' +
+      '<button type="button" class="panel fin-card fin-deal" data-action="finance-tab" data-value="patrocinio"><img class="fin-deal-art" src="' + SponsorArt.tv(club.tvDeal && club.tvDeal.until >= career.year ? club.tvDeal.id : 'liga') + '" alt=""><span><small>Contrato de TV</small><b>' + esc(deal ? deal.name : 'Cota da liga') + '</b><em>' +
         (deal ? 'até ' + club.tvDeal.until : 'Sem contrato assinado') + '</em></span><strong>' + short(V2.tvIncome ? V2.tvIncome(career, club) : (deal?.perRound || 0)) + '<i>/rodada</i></strong></button></div>' +
       finDonut('Receitas', income, 1) + finDonut('Despesas', costs, -1) + finFeed(club) + '</div>';
   }
@@ -1377,12 +1377,13 @@
     // Logo da marca: imagem própria do jogo (placa com emblema e nome).
     return '<span class="brand-plate" style="height:' + size + 'px"><img src="' + SponsorArt.logo(name, kind) + '" alt="' + esc(name) + '"></span>';
   }
-  const TV_ICONS = {
-    liga: '<path d="M7 4h10v4a5 5 0 01-10 0zM12 13v4M8 20h8M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3"/>',
-    ppv: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4M10 9l4 2-4 2z"/>',
-    longo: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/>'
-  };
   let sponsorPick = 2, tvPick = '';
+  // Emissoras fictícias e o resumo de cada contrato (vantagens e desvantagens).
+  const TV_INFO = {
+    liga: { channel: 'Rede Nacional · TV aberta', pros: ['Valor garantido, sem risco', 'Livre para trocar no ano que vem'], cons: ['O mesmo valor para todos da divisão'] },
+    ppv: { channel: 'Arena Play · pay-per-view', pros: ['Cresce com a torcida e a força do clube', 'Só uma temporada'], cons: ['Clube pequeno recebe menos que a cota'] },
+    longo: { channel: 'Canal Gol+ · exclusivo', pros: ['10% acima da cota da liga', 'Valor garantido por três anos'], cons: ['Preso por três temporadas'] }
+  };
   const scopeTag = scope => scope && V2.SPONSOR_SCOPES[scope] ? ' <i class="scope-tag ' + scope + '">' + V2.SPONSOR_SCOPES[scope] + '</i>' : '';
   // Camisa com os patrocinadores nos espaços: peito (master), material esportivo, manga e costas.
   const logoSrc = deal => { const def = deal?.sponsorId && V2.sponsorDef(career, deal.sponsorId); return def?.logo || (deal ? SponsorArt.logo(deal.name, deal.kind) : ''); };
@@ -1489,22 +1490,30 @@
         '<p class="hint">Sem escolha até a próxima rodada, o clube assina a proposta equilibrada. Cada empresa aceita um pedido de aumento por temporada: +10% costuma passar, +20% é arriscado e, se recusar, ela retira a proposta.</p>';
     const top = Math.max(...tvs.map(offer => offer.perRound), 1);
     const tvChosen = tvs.find(offer => offer.id === (deal ? deal.id : tvPick)) || null;
-    const tvBody = '<div class="tv-picker" role="radiogroup" aria-label="Contratos de TV">' + tvs.map(offer => {
+    const best = tvs.reduce((x, y) => y.perRound * y.seasons > x.perRound * x.seasons ? y : x);
+    const richest = tvs.reduce((x, y) => y.perRound > x.perRound ? y : x);
+    const tvBody = '<div class="tvx-grid" role="radiogroup" aria-label="Contratos de TV">' + tvs.map((offer, i) => {
+      const info = TV_INFO[offer.id] || { channel: offer.name, pros: [], cons: [] };
       const on = deal ? deal.id === offer.id : tvPick === offer.id;
-      return '<button type="button" class="tv-card' + (on ? ' on' : '') + '" role="radio" aria-checked="' + on + '" data-umx-press data-action="tv-pick" data-value="' + offer.id + '"' + (deal ? ' disabled' : '') + '>' +
-        '<span class="tv-icon"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + TV_ICONS[offer.id] + '</svg></span>' +
-        '<span class="tv-text"><b>' + esc(offer.name) + '</b><small>' + esc(offer.note) + '</small><span class="tv-bar"><i style="width:' + Math.round(offer.perRound / top * 100) + '%"></i></span></span>' +
-        '<span class="tv-value">' + short(offer.perRound) + '<i>/rodada</i><small>' + season(offer.perRound) + ' na temporada' + (offer.seasons > 1 ? ' · ' + offer.seasons + ' temporadas' : '') + '</small></span></button>';
+      const badge = offer.id === richest.id ? '<em class="tvx-badge gold">Rende mais por rodada</em>' : offer.id === best.id ? '<em class="tvx-badge">Mais dinheiro garantido</em>' : '';
+      return '<button type="button" class="tvx-card' + (on ? ' on' : '') + (deal && !on ? ' off' : '') + '" role="radio" aria-checked="' + on + '" style="--i:' + i + '" data-umx-press data-action="tv-pick" data-value="' + offer.id + '"' + (deal ? ' disabled' : '') + '>' +
+        '<span class="tvx-art"><img src="' + SponsorArt.tv(offer.id) + '" alt="" decoding="async">' + badge + (on ? '<i class="tvx-check">✓</i>' : '') + '</span>' +
+        '<span class="tvx-body"><small>' + esc(info.channel) + '</small><b>' + esc(offer.name) + '</b>' +
+        '<span class="tvx-money"><strong>' + short(offer.perRound) + '</strong><i>/rodada</i></span>' +
+        '<span class="tvx-bar"><i style="width:' + Math.round(offer.perRound / top * 100) + '%"></i></span>' +
+        '<span class="tvx-facts"><span>' + season(offer.perRound) + '<small>por temporada</small></span><span>' + count(offer.seasons, 'temporada', 'temporadas') + '<small>de duração</small></span></span>' +
+        '<ul class="tvx-pros">' + info.pros.map(text => '<li class="pro">' + esc(text) + '</li>').join('') + info.cons.map(text => '<li class="con">' + esc(text) + '</li>').join('') + '</ul></span></button>';
     }).join('') + '</div>' +
-      (deal ? '<p class="notice ok">Contrato assinado: <b>' + esc(tvChosen?.name || '') + '</b> até ' + deal.until + '.</p>' :
-        '<div class="actions">' + btn(tvChosen ? 'Assinar ' + esc(tvChosen.name) : 'Escolha um contrato', 'choose-tv', tvChosen?.id || '', 'primary', !tvChosen || career.complete) + '</div>' +
-        '<p class="hint">Sem escolha, o clube recebe a cota da liga. Pay-per-view paga pela audiência (clube grande ganha mais); o contrato longo rende 10% a mais, mas prende por três temporadas.</p>');
+      (deal ? '<p class="notice ok">Contrato assinado: <b>' + esc(tvChosen?.name || '') + '</b> até ' + deal.until + '. As outras opções voltam quando ele terminar.</p>' :
+        '<div class="tvx-confirm">' + (tvChosen ? '<span>Escolhido: <b>' + esc(tvChosen.name) + '</b> · ' + season(tvChosen.perRound) + ' por temporada</span>' : '<span class="muted">Clique num contrato para escolher.</span>') +
+        btn(tvChosen ? 'Assinar ' + esc(tvChosen.name) : 'Escolha um contrato', 'choose-tv', tvChosen?.id || '', 'primary', !tvChosen || career.complete) + '</div>' +
+        '<p class="hint">Sem escolha, o clube fica com a cota da liga.</p>');
     const deals = V2.sponsorsOf(career, club);
     const total = deals.reduce((sum, deal) => sum + deal.perRound, 0);
     const kit = '<section class="panel fin-card kit-panel"><div class="group-head"><h3>Patrocinadores da camisa · ' + deals.length + ' de ' + (Object.keys(V2.SPONSOR_SLOTS).length + 1) + '</h3><span class="kit-total">' + short(total) + '<i>/rodada no total</i></span></div>' +
       '<div class="kit-layout">' + kitShowcase(club) + slotCards(club) + '</div></section>';
-    return kit + '<div class="finance-grid fill"><section class="panel"><h3>Patrocínio master</h3>' + sponsorBody + '</section>' +
-      '<section class="panel"><h3>Contrato de TV</h3>' + tvBody +
+    return '<div class="fin-sponsor-stack">' + kit + '<section class="panel fin-card"><h3>Patrocínio master</h3>' + sponsorBody + '</section>' +
+      '<section class="panel fin-card tvx-panel"><div class="group-head"><h3>Contrato de TV</h3><small class="muted">Escolha uma emissora por temporada (o contrato longo vale três)</small></div>' + tvBody +
       '<div class="prize-row"><div><small>Campeão da liga</small><b>' + short(Math.round((league.tv || 0) * career.lastWeek * .5 / 1000) * 1000) + '</b></div><div><small>Último colocado</small><b>' +
         short(Math.round((league.tv || 0) * career.lastWeek * .1 / 1000) * 1000) + '</b></div><div><small>Copas</small><b>dobra por fase</b></div></div></section></div>';
   }
@@ -2960,6 +2969,13 @@
     captionSent = want;
     try { window.chrome.webview.postMessage(want); } catch { /* fora da janela própria */ }
   }
+  const SCROLLERS = '.board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal';
+  let lastScrollKey = '';
+  // Identidade de uma área rolável: a classe e a posição entre as iguais (sobrevive ao redesenho da mesma tela).
+  function scrollId(node) {
+    const cls = node.className && typeof node.className === 'string' ? node.className.split(' ')[0] : node.tagName;
+    return cls + '#' + [...app.querySelectorAll('.' + cls)].indexOf(node);
+  }
   function render() {
     document.documentElement.dataset.theme = theme; captionTheme();
     if (route === 'career' && career?.negotiation && career.negotiation.step !== 'done' && !(career.offers || []).some(entry => entry.id === career.negotiation.offerId)) delete career.negotiation;
@@ -2970,7 +2986,15 @@
     const focus = document.activeElement?.dataset?.input === 'bid' ? 'bid' : '';
     const closing = !modal && app.querySelector('.modal-back');
     if (closing) cinema.closeGhost(closing);
+    // Redesenhar não pode jogar a tela para o topo: guarda e devolve a rolagem de cada área rolável da mesma tela.
+    const scrollKey = route + '|' + (route === 'career' ? view : '');
+    const scrolls = scrollKey === lastScrollKey ? [...app.querySelectorAll(SCROLLERS)].map(node => [scrollId(node), node.scrollTop, node.scrollLeft]).filter(([, top, left]) => top || left) : [];
+    lastScrollKey = scrollKey;
     app.innerHTML = pages[route]();
+    if (scrolls.length) {
+      const fresh = new Map([...app.querySelectorAll(SCROLLERS)].map(node => [scrollId(node), node]));
+      for (const [key, top, left] of scrolls) { const node = fresh.get(key); if (node) { node.scrollTop = top; node.scrollLeft = left; } }
+    }
     if (document.getElementById('market-results')) fitMarket();
     motionAfterRender();
     storyAfterRender();

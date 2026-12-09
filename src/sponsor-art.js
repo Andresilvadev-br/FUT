@@ -126,5 +126,53 @@ globalThis.SponsorArt = (() => {
     if (!cache.has(key)) cache.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg(name, kind)));
     return cache.get(key);
   }
-  return { logo, svg, brands: Object.keys(BRANDS) };
+  // Ilustrações dos contratos de TV (cenas próprias do jogo, 320×160): estádio ao vivo, pay-per-view e contrato longo.
+  const TV_SCENES = {
+    liga: () => {
+      const crowd = Array.from({ length: 26 }, (_, i) => '<circle cx="' + (8 + i * 12.2) + '" cy="' + (78 + (i % 3) * 4) + '" r="4.5" fill="' + ['#ffffff33', '#ffffff22', '#c5fb7944'][i % 3] + '"/>').join('');
+      return '<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1f3a"/><stop offset="1" stop-color="#16406b"/></linearGradient>' +
+        '<linearGradient id="beam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".55"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient></defs>' +
+        '<rect width="320" height="160" fill="url(#sky)"/>' +
+        '<path d="M40 20L10 110h70zM280 20l30 90h-70z" fill="url(#beam)" opacity=".6"/>' +
+        '<g fill="#dfe8f2"><rect x="36" y="8" width="10" height="70"/><rect x="26" y="4" width="30" height="12" rx="2"/><rect x="274" y="8" width="10" height="70"/><rect x="264" y="4" width="30" height="12" rx="2"/></g>' +
+        '<g fill="#fff9">' + [30, 38, 46, 268, 276, 284].map(x => '<circle cx="' + (x - 1) + '" cy="10" r="2.6"/>').join('') + '</g>' +
+        '<path d="M0 70q160-26 320 0v30H0z" fill="#0d2238"/>' + crowd +
+        '<path d="M0 104q160-14 320 0v56H0z" fill="#1f8a4c"/><path d="M0 120q160-12 320 0" stroke="#ffffff66" stroke-width="2" fill="none"/>' +
+        '<path d="M60 160L110 110h100l50 50" stroke="#ffffff55" stroke-width="2" fill="none"/><ellipse cx="160" cy="134" rx="30" ry="8" stroke="#ffffff66" stroke-width="2" fill="none"/>' +
+        '<circle cx="176" cy="140" r="4" fill="#fff"/>' +
+        '<g transform="translate(222 108)"><rect x="0" y="6" width="44" height="24" rx="4" fill="#20262e"/><rect x="44" y="12" width="12" height="12" rx="2" fill="#20262e"/><circle cx="14" cy="18" r="8" fill="#3b4652"/><circle cx="14" cy="18" r="4" fill="#6cb6ff"/>' +
+        '<path d="M10 30l-6 22M34 30l6 22M22 30v22" stroke="#20262e" stroke-width="3"/></g>' +
+        '<g transform="translate(14 22)"><rect width="74" height="22" rx="11" fill="#e5383b"/><circle cx="14" cy="11" r="4" fill="#fff"/><text x="24" y="15.5" font-family="Segoe UI, Arial" font-weight="900" font-size="11" fill="#fff" letter-spacing="1">AO VIVO</text></g>';
+    },
+    ppv: () => '<defs><linearGradient id="bgp" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2a0f4f"/><stop offset="1" stop-color="#5b1f8a"/></linearGradient>' +
+        '<linearGradient id="scr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1f8a4c"/><stop offset="1" stop-color="#166b3b"/></linearGradient></defs>' +
+        '<rect width="320" height="160" fill="url(#bgp)"/>' +
+        '<g opacity=".25" fill="#fff">' + Array.from({ length: 18 }, (_, i) => '<circle cx="' + ((i * 53) % 320) + '" cy="' + ((i * 37) % 160) + '" r="' + (1 + i % 3) + '"/>').join('') + '</g>' +
+        '<rect x="70" y="22" width="180" height="104" rx="10" fill="#111"/><rect x="78" y="30" width="164" height="88" rx="4" fill="url(#scr)"/>' +
+        '<path d="M160 30v88M78 74h164" stroke="#ffffff55" stroke-width="1.5"/><circle cx="160" cy="74" r="16" stroke="#ffffff55" stroke-width="1.5" fill="none"/>' +
+        '<g fill="#fff"><circle cx="120" cy="60" r="4"/><circle cx="196" cy="88" r="4"/></g><g fill="#ffd166"><circle cx="138" cy="92" r="4"/><circle cx="182" cy="52" r="4"/></g>' +
+        '<rect x="140" y="126" width="40" height="8" fill="#111"/><rect x="118" y="134" width="84" height="6" rx="3" fill="#111"/>' +
+        '<g transform="translate(206 12)"><rect width="56" height="26" rx="13" fill="#ffd166"/><text x="28" y="18" text-anchor="middle" font-family="Segoe UI, Arial" font-weight="900" font-size="13" fill="#3a2600">PPV</text></g>' +
+        '<g transform="translate(24 60)"><circle r="18" cx="18" cy="18" fill="#ffd166"/><circle r="13" cx="18" cy="18" fill="none" stroke="#c79100" stroke-width="2"/><text x="18" y="24" text-anchor="middle" font-family="Segoe UI, Arial" font-weight="900" font-size="16" fill="#8a5a00">$</text></g>' +
+        '<g transform="translate(266 56)">' + [14, 26, 38, 50].map((h, i) => '<rect x="' + (i * 10) + '" y="' + (56 - h) + '" width="7" height="' + h + '" rx="2" fill="#c5fb79" opacity="' + (.5 + i * .15) + '"/>').join('') + '</g>',
+    longo: () => '<defs><linearGradient id="bgl" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#3a2a06"/><stop offset="1" stop-color="#8a6512"/></linearGradient></defs>' +
+        '<rect width="320" height="160" fill="url(#bgl)"/>' +
+        '<g opacity=".18" stroke="#fff" stroke-width="1">' + Array.from({ length: 9 }, (_, i) => '<path d="M' + (i * 40 - 40) + ' 160L' + (i * 40 + 60) + ' 0"/>').join('') + '</g>' +
+        '<g transform="rotate(-6 120 80)"><rect x="52" y="20" width="124" height="128" rx="6" fill="#fdf8ec"/><rect x="52" y="20" width="124" height="22" rx="6" fill="#e9c46a"/>' +
+        '<text x="114" y="36" text-anchor="middle" font-family="Segoe UI, Arial" font-weight="900" font-size="11" fill="#5a3d00" letter-spacing="1.5">CONTRATO</text>' +
+        [56, 68, 80, 92, 104].map(y => '<rect x="64" y="' + y + '" width="' + (y === 104 ? 60 : 100) + '" height="5" rx="2.5" fill="#d9cdb0"/>').join('') +
+        '<path d="M66 130c10-10 18 6 26-4s14 8 24-2" stroke="#1d4ed8" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M64 136h70" stroke="#b9a983" stroke-width="1.5"/></g>' +
+        '<g transform="translate(186 30)"><rect width="110" height="100" rx="10" fill="#fff"/><rect width="110" height="26" rx="10" fill="#e5383b"/><rect y="16" width="110" height="10" fill="#e5383b"/>' +
+        '<circle cx="28" cy="6" r="3" fill="#fff"/><circle cx="82" cy="6" r="3" fill="#fff"/>' +
+        '<text x="55" y="68" text-anchor="middle" font-family="Segoe UI, Arial" font-weight="900" font-size="38" fill="#222">3</text>' +
+        '<text x="55" y="88" text-anchor="middle" font-family="Segoe UI, Arial" font-weight="800" font-size="11" fill="#555" letter-spacing="1.5">TEMPORADAS</text></g>' +
+        '<g transform="translate(22 104)"><circle r="20" cx="20" cy="20" fill="#e9c46a"/><path d="M12 30l-4 16 12-6 12 6-4-16" fill="#c0392b"/><circle r="14" cx="20" cy="20" fill="#f4d58d" stroke="#b8860b" stroke-width="2"/>' +
+        '<text x="20" y="25" text-anchor="middle" font-family="Segoe UI, Arial" font-weight="900" font-size="12" fill="#7a5200">+10%</text></g>'
+  };
+  function tv(id) {
+    const key = 'tv|' + id;
+    if (!cache.has(key) && TV_SCENES[id]) cache.set(key, 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 160" width="320" height="160">' + TV_SCENES[id]() + '</svg>'));
+    return cache.get(key) || '';
+  }
+  return { logo, svg, tv, brands: Object.keys(BRANDS) };
 })();
