@@ -51,7 +51,9 @@
 
   function create({ umx = null, version = '0.0.0', changelog = [], crest = () => '', shirt = () => '' } = {}) {
     const U = window.UltraMotionX || {};
-    const reduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    const osReduced = !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    // Movimento reduzido: pedido pelo Windows ou ligado em Gráficos e animações.
+    const isReduced = () => osReduced || settings?.calm === true;
     const layer = document.createElement('div');
     layer.className = 'cine-layer';
     layer.setAttribute('aria-live', 'polite');
@@ -60,7 +62,7 @@
 
     /* ---------- configurações ---------- */
     function detect() {
-      if (reduced) return { profile: 'economico', gpu: '', tier: 'performance' };
+      if (osReduced) return { profile: 'economico', gpu: '', tier: 'performance' };
       try {
         const probe = U.probeGpu ? U.probeGpu(document) : { gpu: '', software: false };
         const tier = U.hardwareTier ? U.hardwareTier({ cores: navigator.hardwareConcurrency || 4, memoryGB: navigator.deviceMemory || 4, gpu: probe.gpu, software: probe.software }) : 'balanced';
@@ -80,6 +82,7 @@
     function apply() {
       const root = document.documentElement;
       root.dataset.fx = settings.profile;
+      root.dataset.calm = isReduced() ? '1' : '0';
       root.dataset.fxEffects = settings.effects > 0 ? '1' : '0';
       root.style.setProperty('--fx-i', String(settings.intensity));
       // O orçamento do UMX segue os ajustes: sem partículas nem efeitos → performance; parcial → balanced.
@@ -130,7 +133,7 @@
     // Molas do UMX (compositor). Sem o motor, aplica o estado final.
     function spring(el, props, opts = {}) {
       if (!el) return Promise.resolve();
-      if (umx && !reduced) {
+      if (umx && !isReduced()) {
         try { return umx.animate(el, props, { spring: 'gentle', ...opts }).finished.then(() => {}, () => {}); } catch { /* cai no estado final */ }
       }
       const t = [];
@@ -140,7 +143,7 @@
       return Promise.resolve(t);
     }
     function particles(kind, opts) {
-      if (!umx?.effects || settings.particles <= 0 || reduced) return;
+      if (!umx?.effects || settings.particles <= 0 || isReduced()) return;
       const count = opts.count ? Math.round(opts.count * Math.max(.3, settings.particles)) : undefined;
       try { umx.effects[kind]({ ...opts, ...(count ? { count } : {}) }); } catch { /* sem efeito */ }
     }
@@ -428,12 +431,12 @@
       };
       return api;
     })();
-    const sfx = (name, ...args) => { if (settings.sound && !reduced) try { sound[name](...args); } catch { /* sem som */ } };
+    const sfx = (name, ...args) => { if (settings.sound && !osReduced) try { sound[name](...args); } catch { /* sem som */ } };
     apply();
 
     /* ---------- abertura cinematográfica ---------- */
     async function opening({ ready = Promise.resolve(), status = () => '' } = {}) {
-      if (!settings.opening || reduced) { await ready; return false; }
+      if (!settings.opening || isReduced()) { await ready; return false; }
       const host = node('<div class="cine-full cine-opening" role="img" aria-label="Abertura do BRASFC V2">' +
         '<div class="cine-logo"><span class="cine-mark">B</span><span class="cine-word">BRASFC <b>V2</b></span></div>' +
         '<p class="cine-tag">O jogo de gestão de futebol brasileiro</p><p class="cine-status"></p>' +
@@ -727,7 +730,7 @@
     /* ---------- momentos do jogo ---------- */
     let queue = Promise.resolve();
     function moment(kind, data) {
-      if (reduced) return Promise.resolve();
+      if (isReduced()) return Promise.resolve();
       queue = queue.then(() => play(kind, data)).catch(() => {});
       return queue;
     }
@@ -830,7 +833,7 @@
 
     /* ---------- janelas: fechamento com mola ---------- */
     function closeGhost(element) {
-      if (!element || reduced || !umx) return;
+      if (!element || isReduced() || !umx) return;
       const ghost = element.cloneNode(true);
       ghost.classList.add('ghost-close');
       ghost.querySelectorAll('[id]').forEach(el => el.removeAttribute('id'));
@@ -859,8 +862,9 @@
           '<label>Limite de FPS <small>cenas e partículas</small></label>' + choice('fps', [[30, '30'], [60, '60'], [120, '120'], [144, '144'], [240, '240'], [0, 'Monitor']]) +
           '<label>Sons</label>' + choice('sound', [[true, 'Ligados'], [false, 'Desligados']]) +
           '<label>Volume</label><input type="range" min="0" max="1" step="0.05" value="' + settings.volume + '" data-volume' + (settings.sound ? '' : ' disabled') + '>' +
+          '<label>Movimento <small>reduz transições e animações</small></label>' + choice('calm', [[false, 'Normal'], [true, 'Reduzido']]) +
           '<label>Abertura cinematográfica</label>' + choice('opening', [[true, 'Ao iniciar'], [false, 'Desligada']]) +
-          '</div><p class="gs-meter">' + (hz ? 'Monitor: <b>' + hz + ' Hz</b> · quadro p95 ' + stats.p95.toFixed(1) + ' ms · as animações seguem a taxa real do monitor (até 500 Hz).' : 'As animações seguem a taxa real do monitor (até 500 Hz).') + (reduced ? ' O Windows pede movimento reduzido: as animações ficam desligadas.' : '') + '</p>' +
+          '</div><p class="gs-meter">' + (hz ? 'Monitor: <b>' + hz + ' Hz</b> · quadro p95 ' + stats.p95.toFixed(1) + ' ms · as animações seguem a taxa real do monitor (até 500 Hz).' : 'As animações seguem a taxa real do monitor (até 500 Hz).') + (osReduced ? ' O Windows pede movimento reduzido: as animações ficam desligadas.' : settings.calm ? ' Movimento reduzido: as animações ficam desligadas.' : '') + '</p>' +
           '<footer><button type="button" class="button" data-test="title">Testar título</button><button type="button" class="button" data-test="opening">Rever abertura</button><button type="button" class="button primary gs-x">Pronto</button></footer>';
       };
       paint();
