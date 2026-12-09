@@ -690,15 +690,18 @@
   }
   // Quantas linhas de tabela cabem na área central sem rolar (altura da janela menos cabeçalhos e filtros).
   const rowsThatFit = (reserved, row = 29) => Math.max(6, Math.floor((window.innerHeight - reserved) / row));
+  // Faixas de overall do Mercado: de/até no número que o jogo mostra (o limite de cima fica na faixa seguinte).
+  const OVR_BANDS = [['0-45', 'Overall até 45'], ['45-60', 'Overall 45 – 60'], ['60-75', 'Overall 60 – 75'], ['75-0', 'Overall 75+']];
   function marketSearch(club) {
-    const q = plain(market.q.trim()), ovr = Number(market.ovr) ? Number(market.ovr) + FORCE_SHIFT : 0, age = Number(market.age) || 99, price = Number(market.price) || Infinity;
+    const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split('-').map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [];
     for (const other of Object.values(career.clubs)) {
       if (other.id === club.id) continue;
       if (market.league && other.country + '-' + other.division !== market.league) continue;
       if (market.club && other.id !== market.club) continue;
       for (const player of other.players) {
-        if (player.loan || player.skill < ovr || player.age > age) continue;
+        if (player.loan || player.age > age) continue;
+        if (market.ovr) { const shown = F(player.skill); if (shown < ovrMin || (ovrMax && shown >= ovrMax)) continue; }
         if (market.pos && posCode(player) !== market.pos) continue;
         if (q && !plain(player.name).includes(q)) continue;
         if (price < Infinity && V2.playerPrice(player) > price) continue;
@@ -744,7 +747,7 @@
       select('league', 'Liga', 'Liga: todas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
       select('club', 'Clube', market.league ? 'Clube: todos' : 'Clube: escolha a liga', clubs.map(entry => [entry.id, entry.name])) +
       select('trait', 'Característica', 'Característica', marketTraits) +
-      select('ovr', 'Overall mínimo', 'Overall: qualquer', [40, 45, 50, 55, 60, 65, 70, 75].map(n => [n, 'Overall ' + n + '+'])) +
+      select('ovr', 'Faixa de overall', 'Overall: qualquer', OVR_BANDS) +
       select('age', 'Idade máxima', 'Idade: qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
       select('price', 'Valor máximo', 'Valor: qualquer', marketPrices.map(n => [n, 'Até ' + words(n)])) +
       btn('Limpar', 'market-clear', '', 'small mk-clear') + '</div>';

@@ -15,6 +15,7 @@ window.BRASFC_CHANGELOG = [
       'Vagas fixas da Escalação no campo da partida: arraste um titular para uma vaga livre para mudar a posição dele durante o jogo.'
     ],
     melhorias: [
+      'Mercado: o filtro de overall agora é por faixa (até 45, 45 – 60, 60 – 75, 75+) no lugar de "45+, 50+, 55+…".',
       'Retrato do técnico em "O início" com silhueta e iniciais.'
     ],
     otimizacoes: [],
