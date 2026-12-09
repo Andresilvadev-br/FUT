@@ -789,29 +789,7 @@
       const colors = [color, '#ffffff', '#ffd76a', '#c5fb79'];
       for (let i = 0; i < 6; i++) setTimeout(() => particles('burst', { x: innerWidth * (.15 + Math.random() * .7), y: innerHeight * (.2 + Math.random() * .25), count: 34, speed: 420, life: 1.5, size: 3.2, color: colors[i % colors.length] }), i * dur(170));
     }
-    // Gol: faixa na cor do clube cruzando a tela (não bloqueia a partida; três variações para não repetir).
-    let goalVariant = 0, goalQueue = [], goalBusy = false;
-    // Gols de jogos diferentes no mesmo minuto entram em fila (no máximo 3 esperando), um não esconde o outro.
-    function goal(d) {
-      if (reduced) return;
-      goalQueue.push(d);
-      if (goalQueue.length > 3) goalQueue.shift();
-      if (!goalBusy) nextGoal();
-    }
-    function nextGoal() {
-      const d = goalQueue.shift();
-      if (!d) { goalBusy = false; return; }
-      goalBusy = true;
-      const variant = ['sweep-l', 'sweep-r', 'zoom'][goalVariant++ % 3];
-      // Faixa na cor do clube; em clube de cor clara (branco, amarelo) o texto fica escuro em vez de a faixa virar cinza.
-      const [r, g, b] = rgb(d.club?.color), light = (.2126 * r + .7152 * g + .0722 * b) / 255 > .62;
-      const host = node('<div class="cine-goal ' + variant + (light ? ' light' : '') + (settings.profile === 'cinematic' ? ' mblur' : '') + '" style="--club:' + okColor(d.club?.color) + ';--glow:' + glowColor(d.club?.color) + '"><div class="band">' + clubBadge(d.club) + '<b>GOL!</b><span>' + esc(d.scorer || '') + (d.minute ? ' · ' + esc(d.minute) + '\'' : '') + '</span></div></div>');
-      layer.appendChild(host);
-      sfx('roar', 0); sfx('impact', 0, .5);
-      const hold = dur(goalQueue.length ? 1100 : 1500);
-      setTimeout(() => host.classList.add('out'), hold);
-      setTimeout(() => { host.remove(); nextGoal(); }, hold + 420);
-    }
+
 
 
     /* ---------- salvamento (só confirma depois de gravar) ---------- */
@@ -870,7 +848,7 @@
           '<label>Volume</label><input type="range" min="0" max="1" step="0.05" value="' + settings.volume + '" data-volume' + (settings.sound ? '' : ' disabled') + '>' +
           '<label>Abertura cinematográfica</label>' + choice('opening', [[true, 'Ao iniciar'], [false, 'Desligada']]) +
           '</div><p class="gs-meter">' + (hz ? 'Monitor: <b>' + hz + ' Hz</b> · quadro p95 ' + stats.p95.toFixed(1) + ' ms · as animações seguem a taxa real do monitor (até 500 Hz).' : 'As animações seguem a taxa real do monitor (até 500 Hz).') + (reduced ? ' O Windows pede movimento reduzido: as animações ficam desligadas.' : '') + '</p>' +
-          '<footer><button type="button" class="button" data-test="goal">Testar gol</button><button type="button" class="button" data-test="title">Testar título</button><button type="button" class="button" data-test="opening">Rever abertura</button><button type="button" class="button primary gs-x">Pronto</button></footer>';
+          '<footer><button type="button" class="button" data-test="title">Testar título</button><button type="button" class="button" data-test="opening">Rever abertura</button><button type="button" class="button primary gs-x">Pronto</button></footer>';
       };
       paint();
       spring(panel, { y: 0, scale: 1, opacity: 1 }, { spring: 'snappy', from: { y: 16, scale: .97, opacity: 0 } });
@@ -887,7 +865,6 @@
             const raw = t.dataset.value, value = raw === 'true' ? true : raw === 'false' ? false : Number(raw);
             save({ [t.dataset.field]: value }); sfx('tick'); paint(); return;
           }
-          if (t.dataset.test === 'goal') goal({ club: { color: '#c5fb79', name: 'BRASFC' }, scorer: 'Teste', minute: 45 });
           if (t.dataset.test === 'title') { const club = { name: 'Seu clube', color: '#1f6feb' }; moment('title', { club, competition: 'Prévia do efeito' }); }
           if (t.dataset.test === 'opening') { close(); const was = settings.opening; settings.opening = true; opening().finally(() => { settings.opening = was; }); }
         });
@@ -897,7 +874,7 @@
 
     return {
       settings: () => ({ ...settings }), profiles: PROFILES, useProfile, save,
-      opening, whatsNew, pendingNews, beginning, moment, goal, saving, closeGhost, openSettings, refresh,
+      opening, whatsNew, pendingNews, beginning, moment, saving, closeGhost, openSettings, refresh,
       sfx, gameActive(on) { try { umx?.budget.setGameActive(on); } catch { /* sem orçamento */ } }
     };
   }

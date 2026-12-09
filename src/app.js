@@ -225,7 +225,7 @@
   // aqui o jogo só confere se há uma versão mais nova e avisa.
   const APP_VERSION = '__BRASFC_VERSION__', UPDATE_REPO = '__BRASFC_REPO__';
   /* ---------- Premium Motion (abertura, novidades, "O início", momentos, salvamento) ---------- */
-  const noCinema = { opening: async ({ ready } = {}) => { await ready; }, whatsNew: async () => {}, pendingNews: () => false, beginning: null, moment: async () => {}, goal() {}, saving: promise => promise,
+  const noCinema = { opening: async ({ ready } = {}) => { await ready; }, whatsNew: async () => {}, pendingNews: () => false, beginning: null, moment: async () => {}, saving: promise => promise,
     closeGhost() {}, openSettings: async () => {}, gameActive() {}, sfx() {} };
   let cinema = noCinema;
   try { if (window.BrasfcCinema) cinema = window.BrasfcCinema.create({ umx, version: APP_VERSION, changelog: window.BRASFC_CHANGELOG || [], crest, shirt }); } catch { cinema = noCinema; }
@@ -1830,18 +1830,6 @@
         announce('Jogador lesionado! Faça a substituição.');
       }
     }
-    // Gols dos times humanos: faixa de gol (sem parar o jogo).
-    for (const entry of live.entries) {
-      if (!entry.match || !entry.goalsSeen) continue;
-      for (const side of ['home', 'away']) {
-        const now = entry.match.score[side];
-        if (now > entry.goalsSeen[side] && (isHuman(entry.fixture.home) || isHuman(entry.fixture.away))) {
-          const goal = V2.liveView(entry.match).highlights.filter(item => item.type === 'goal' && item.side === side).at(-1);
-          cinema.goal({ club: teamOf(entry.fixture[side]), scorer: goal?.name || '', minute: goal?.minute || '' });
-        }
-        entry.goalsSeen[side] = now;
-      }
-    }
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
     saveLiveProgress();
@@ -1908,7 +1896,6 @@
       cinema.moment('matchday', { home, away, comp: compName(featured.fixture) + (fixtureRound(featured.fixture) ? ' · ' + fixtureRound(featured.fixture) : ''), venue: home.stadium || '' })
         .then(() => { if (live && live.round === round && !live.subs) { live.paused = false; paintLive(); } });
     }
-    for (const entry of entries) if (entry.match) entry.goalsSeen = { home: entry.match.score.home, away: entry.match.score.away };
   }
   function paintLive() {
     const node = document.querySelector('#live');

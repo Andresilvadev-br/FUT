@@ -264,26 +264,7 @@
 .mo-load b { font-size: 1.1rem; } .mo-load span { color: #9fb0c2; font-size: .84rem; }
 
 /* gol */
-.cine-goal .band { will-change: transform, opacity; }
-.cine-goal { position: fixed; z-index: 9300; left: 0; right: 0; top: 38%; display: grid; place-items: center; pointer-events: none; }
-.cine-goal .band { display: flex; align-items: center; gap: 18px; padding: 12px 60px; color: #fff; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--club) 58%, #000) 18%, color-mix(in srgb, var(--club) 58%, #000) 82%, transparent);
   box-shadow: 0 0 60px color-mix(in srgb, var(--glow) 45%, transparent); }
-.cine-goal .band b { font-size: 3.2rem; font-weight: 900; font-style: italic; letter-spacing: -.02em; text-shadow: 0 3px 0 #0006, 0 0 30px var(--glow); }
-.cine-goal .band span { font-weight: 750; font-size: 1.05rem; text-shadow: 0 2px 0 #0006; }
-.cine-goal.light .band { color: #0b1016; background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--club) 94%, #000) 18%, color-mix(in srgb, var(--club) 94%, #000) 82%, transparent); }
-.cine-goal.light .band b { text-shadow: 0 2px 0 #fff8; }
-.cine-goal.light .band span { text-shadow: none; }
-.cine-goal.sweep-l .band { animation: goal-in-l .45s cubic-bezier(.2, .9, .3, 1) both; }
-.cine-goal.sweep-r .band { animation: goal-in-r .45s cubic-bezier(.2, .9, .3, 1) both; }
-.cine-goal.zoom .band { animation: goal-zoom .5s cubic-bezier(.2, 1.3, .4, 1) both; }
-/* "Desfoque de movimento" do Ultra Cinematic: inclinação na entrada, que a placa de vídeo faz de graça (sem filtro SVG). */
-.cine-goal.mblur.sweep-l .band { animation-name: goal-in-l-blur; } .cine-goal.mblur.sweep-r .band { animation-name: goal-in-r-blur; }
-@keyframes goal-in-l-blur { from { transform: translateX(-100vw) skewX(-24deg) scaleX(1.4); } 70% { transform: translateX(2vw) skewX(-6deg) scaleX(1.04); } }
-@keyframes goal-in-r-blur { from { transform: translateX(100vw) skewX(24deg) scaleX(1.4); } 70% { transform: translateX(-2vw) skewX(6deg) scaleX(1.04); } }
-.cine-goal.out .band { animation: goal-out .4s ease-in both; }
-@keyframes goal-in-l { from { transform: translateX(-100vw); } } @keyframes goal-in-r { from { transform: translateX(100vw); } }
-@keyframes goal-zoom { from { transform: scale(2.2); opacity: 0; } }
-@keyframes goal-out { to { transform: scaleY(0); opacity: 0; } }
 
 /* salvamento */
 .cine-save { position: fixed; left: 18px; bottom: 16px; display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 9px; border: 1px solid #ffffff1c; border-radius: 999px; background: #0c1219e6; color: #c9d5e1; font-size: .78rem; font-weight: 650;

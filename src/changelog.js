@@ -18,7 +18,6 @@ window.BRASFC_CHANGELOG = [
     melhorias: [
       'Força e atributos aparecem 12 pontos abaixo, mais perto da escala do Brasfoot (vale também para saves antigos; a economia e o motor não mudam).',
       'Mercado com linhas mais folgadas e quantidade de linhas pelo espaço real da tela (inclusive com zoom do Windows).',
-      'Faixas de gol entram em fila quando saem gols ao mesmo tempo, e ficam legíveis em clubes de cor clara.',
       'Placar preto em todos os jogos dos treinadores na rodada ao vivo.'
     ],
     otimizacoes: [
@@ -48,7 +47,7 @@ window.BRASFC_CHANGELOG = [
       'Abertura cinematográfica com sons sintetizados no próprio jogo (100% offline).',
       'Tela "O início" na criação da carreira, com cada treinador e clube apresentados um a um.',
       'Tela de novidades na primeira abertura de cada versão e histórico de atualizações no menu.',
-      'Animações próprias para títulos, acessos, rebaixamentos, contratações, vendas, sorteios de copas, prêmios da temporada, entrada em campo, gols e nova temporada.',
+      'Animações próprias para títulos, acessos, rebaixamentos, contratações, vendas, sorteios de copas, prêmios da temporada, entrada em campo, e nova temporada.',
       'Indicador de salvamento que só confirma "Salvo" depois que o save foi gravado de fato.',
       'Configurações gráficas com quatro perfis e ajustes individuais.',
       'Escalação de qualquer time (aba Times) e consulta da tática do adversário durante a partida.'
