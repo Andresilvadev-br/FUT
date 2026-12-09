@@ -280,3 +280,8 @@ tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var
   .bf-subs .bf-sub small { font-size: .54rem; }
   .bf-subs .bf-bench { gap: 0 2px; }
 }
+/* Vaga deixada por um expulso: continua no desenho e aceita um titular. */
+.bf-slot.vacant { color: #ffffffcc; border-color: #e0525299; background: #e0525222; }
+/* Energia sempre visível na Escalação, com cor quando cai (como na tela de substituições). */
+.gp-e.mid { color: #f2c14e; }
+.gp-e.lo { color: #ff6b6b; }

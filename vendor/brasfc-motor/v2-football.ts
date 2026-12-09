@@ -11,6 +11,8 @@ export interface FixtureContext {
   homeAdvantage?: boolean;
   equilibrium?: boolean;
   positionAware?: boolean;
+  /** Revisão 9: expulsões na frequência do futebol real (menos vermelho direto; o amarelado se cuida). */
+  calmCards?: boolean;
   projection?: 'initial' | 'measured' | 'territorial';
   country?: string;
   tier?: number;
@@ -186,7 +188,7 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
       for (let f = 0; f < foulCount; f++) {
         const minute = start + rng.int(1, minutes);
         if (record) emit({ type: 'foul', minute, side });
-        if (rng.next() < .0085 && s.reds < 3) { s.reds++; emit({ type: 'red', minute, side }); }
+        if (rng.next() < (context.calmCards ? .0036 : .0085) && s.reds < 3) { s.reds++; emit({ type: 'red', minute, side }); }
         else if (rng.next() < .189) { s.yellows++; emit({ type: 'yellow', minute, side }); }
       }
       const corners = poisson(rng, (unified ? 1.00 : .78) * (1 + (instructions.amplitude - 3) * .10) * Math.exp(sign * balance * .40) * fraction);

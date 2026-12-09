@@ -1145,7 +1145,7 @@ var BRASFC_MOTOR = (() => {
         for (let f = 0; f < foulCount; f++) {
           const minute = start + rng.int(1, minutes);
           if (record) emit({ type: "foul", minute, side });
-          if (rng.next() < 85e-4 && s.reds < 3) {
+          if (rng.next() < (context.calmCards ? 36e-4 : 85e-4) && s.reds < 3) {
             s.reds++;
             emit({ type: "red", minute, side });
           } else if (rng.next() < 0.189) {
@@ -3657,7 +3657,7 @@ var BRASFC_MOTOR = (() => {
         this.emit(type, { side, player: this.shooter?.id });
       } else if (type === "yellow" || type === "red") {
         const active = this.onPitch(side).length;
-        const eligible = type === "red" && active <= 7 ? void 0 : this.pick(side, (player, state) => type === "yellow" && state.yellow > 0 && active <= 7 ? 0 : player.attributes.desarme + player.attributes.forca);
+        const eligible = type === "red" && active <= 7 ? void 0 : this.pick(side, (player, state) => type === "yellow" && state.yellow > 0 && active <= 7 ? 0 : (player.attributes.desarme + player.attributes.forca) * (this.options.context.calmCards && type === "yellow" && state.yellow > 0 ? 0.18 : 1));
         if (eligible) {
           this.card(eligible, type);
           if (eligible.sentOff) this.athleticChange = true;

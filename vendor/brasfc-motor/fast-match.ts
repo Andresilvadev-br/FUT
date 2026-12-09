@@ -65,7 +65,8 @@ export class FastMatch extends Match {
     } else if (type === 'yellow' || type === 'red') {
       const active = this.onPitch(side).length;
       const eligible = type === 'red' && active <= 7 ? undefined : this.pick(side, (player, state) =>
-        type === 'yellow' && state.yellow > 0 && active <= 7 ? 0 : player.attributes.desarme + player.attributes.forca);
+        type === 'yellow' && state.yellow > 0 && active <= 7 ? 0 : (player.attributes.desarme + player.attributes.forca) *
+        (this.options.context.calmCards && type === 'yellow' && state.yellow > 0 ? .18 : 1));
       if (eligible) {
         this.card(eligible, type);
         if (eligible.sentOff) this.athleticChange = true;

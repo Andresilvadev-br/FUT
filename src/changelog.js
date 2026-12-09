@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.1.1',
+    date: '2026-12-09',
+    title: 'Ajustes de jogo',
+    summary: 'Menos expulsões, vaga do expulso liberada nas substituições, energia na escalação, convites de seleção perto da Copa e o Elenco depois de cada jogo.',
+    highlights: [
+      { demo: 'moments', title: 'Cartões na medida', text: 'Vermelhos na frequência do futebol real, cerca de 0,2 por jogo; antes eram três vezes mais. O jogador já amarelado se cuida e o segundo amarelo ficou raro.' },
+      { demo: 'shirts', title: 'Vaga do expulso', text: 'Se um jogador for expulso, a vaga dele continua no campo da tela de substituições: arraste outro titular para cobrir a posição, até o gol.' }
+    ],
+    novidades: [],
+    melhorias: [
+      'Escalação mostra a energia de cada jogador ao lado da força, com cor quando ela cai.',
+      'Ao terminar a partida, o jogo volta para o Elenco, como no Brasfoot.',
+      'Convites para treinar seleção chegam algumas semanas antes da Copa, e não mais no início da carreira.',
+      'Tática avançada desativada: o time joga com formação, mentalidade, estilo, marcação e ataques.',
+      'Estilo "Jogo pelas laterais" saiu da lista, porque os Ataques pelas laterais já fazem isso. Quem usava passa para Posse de bola com ataques pelas laterais.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Expulsões demais: eram 0,63 vermelho por jogo; agora são cerca de 0,2.',
+      'Vaga de jogador expulso ficava bloqueada e não aceitava outro titular.'
+    ]
+  },
+  {
     version: '1.1.0',
     date: '2026-12-09',
     title: 'Versão final',
@@ -10,6 +33,7 @@ window.BRASFC_CHANGELOG = [
     highlights: [
       { demo: 'moments', title: 'Afinidade tática', text: 'Quanto mais você joga com uma formação e um estilo, mais domina a tática, e o elenco ganha entrosamento. O bônus é moderado e dá cerca de 0,30 ponto a mais por jogo. O conhecimento vai com você para outro clube; o entrosamento fica no elenco.' },
       { demo: 'profiles', title: 'Interface premium', text: 'Telas revisadas em todas as resoluções, do 1024×600 ao 4K, com escala automática em 2K e 4K. Mostram o banco e os reservas completos, sem cortes nem rolagem lateral.' },
+      { demo: 'steps', title: 'Posições certas', text: 'Mais de 8 mil jogadores com a posição corrigida pelo banco do Brasfoot Next. Laterais e pontas jogam do lado certo, e volantes, meias e atacantes estão onde devem. Suas carreiras salvas são corrigidas ao abrir.' },
       { demo: 'split', title: 'Multiplayer local', text: 'De 1 a 10 treinadores na mesma carreira, com vez de cada um, fila de intervenções na rodada ao vivo e retomada depois de fechar o jogo.' }
     ],
     novidades: [
@@ -26,6 +50,7 @@ window.BRASFC_CHANGELOG = [
       'Rodadas mais rápidas, já que todas as partidas usam o mesmo motor leve.'
     ],
     correcoes: [
+      'Posições dos jogadores corrigidas pelo banco do Brasfoot Next: mais de 8 mil fichas acertadas, laterais e pontas no lado certo, e volantes, meias e pontas reclassificados. As carreiras salvas são corrigidas ao abrir.',
       'Tabelas e elenco sem estouro horizontal em 4K e em telas de até 1440 px.',
       'Substituições cabem em telas estreitas.'
     ]

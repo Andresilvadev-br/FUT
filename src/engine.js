@@ -12,8 +12,11 @@ globalThis.V2 = (() => {
   const TERRITORIAL_WITH_EDGE = 'v2-football-5';
   const TERRITORIAL_FAIR = 'v2-football-6';
   const POSITIONAL_FOOTBALL = 'v2-football-7';
-  const FOOTBALL_VERSION = 'v2-football-8';
-  const territorial = revision => revision === FOOTBALL_VERSION || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
+  const UNIFIED_FAST = 'v2-football-8';
+  // Revisão 9: mesmo motor rápido da 8, com expulsões na frequência do futebol real.
+  const FOOTBALL_VERSION = 'v2-football-9';
+  const fastCore = revision => revision === FOOTBALL_VERSION || revision === UNIFIED_FAST;
+  const territorial = revision => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
   const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
@@ -25,6 +28,8 @@ globalThis.V2 = (() => {
   const slots = id => (ensureFormation(id) ? M.FORMATIONS[id] : M.FORMATIONS['4-4-2']).map(slot => ({ ...slot }));
   const mentalities = Object.fromEntries(M.MENTALITIES.map(id => [id, M.MENTALITY_LABELS[id]]));
   const playStyles = Object.fromEntries(M.STYLES.map(id => [id, M.STYLE_LABELS[id]]));
+  // Estilos que o treinador humano escolhe (sem "Jogo pelas laterais", coberto pelo corredor de ataque).
+  const humanStyles = Object.fromEntries(Object.entries(playStyles).filter(([id]) => id !== 'laterais'));
   const detailed = { GOL: 'Goleiro', LD: 'Lateral direito', ZAG: 'Zagueiro', LE: 'Lateral esquerdo', VOL: 'Volante', MC: 'Meio-campista', MEI: 'Meia ofensivo', PD: 'Ponta direita', PE: 'Ponta esquerda', ATA: 'Atacante' };
   const coarseOf = { GOL: 'GOL', LD: 'DEF', ZAG: 'DEF', LE: 'DEF', VOL: 'MEI', MC: 'MEI', MEI: 'MEI', PD: 'ATA', PE: 'ATA', ATA: 'ATA' };
   const detailCycle = { GOL: ['GOL'], DEF: ['ZAG', 'LD', 'ZAG', 'LE'], MEI: ['VOL', 'MC', 'MEI', 'MC'], ATA: ['ATA', 'PD', 'ATA', 'PE'] };
@@ -392,7 +397,8 @@ globalThis.V2 = (() => {
     for (const list of Object.values(tracks)) for (const { cup } of list) state.cups[cup.id] = cup;
     state.lastWeek = layout.total;
     startPhases(state);
-    state.coaches.forEach((coach, index) => { if (state.cups.WC) offerNations(state, index); });
+    // Convites de seleção não chegam mais no início da carreira: vêm algumas semanas antes da Copa.
+    if (state.cups.WC && state.week >= nationOfferWeek(state)) state.coaches.forEach((coach, index) => offerNations(state, index));
     return state;
   }
   // Opções de competição da carreira (estaduais, regionais escolhidos e seleções); só valem quando o patch traz os dados.
@@ -593,12 +599,20 @@ globalThis.V2 = (() => {
       nation.tactic = normalizeTactic(nation.tactic, nation, nationHumans.has(nation.code));
       if (nationHumans.has(nation.code)) delete nation.tactic.coach;
     }
+    // "Jogo pelas laterais" saiu dos estilos do treinador humano (o corredor de ataque já faz isso):
+    // quem usava passa para Posse de bola com os ataques pelas laterais.
+    for (const team of [...[...humans].map(id => state.clubs[id]), ...[...nationHumans].map(code => state.nations?.[code])]) {
+      if (team?.tactic?.style !== 'laterais') continue;
+      team.tactic.style = 'posse';
+      if (!team.tactic.corridor) team.tactic.corridor = 3;
+    }
     // Base, aposentadoria, emprego e empréstimos (saves antigos recebem os campos e a primeira peneira).
     const fresh = !state.peneira;
     ensureCareerFields(state);
     if (fresh) for (const club of Object.values(state.clubs)) if (!club.guest) openPeneira(state, club, humans.has(club.id));
     // Um log antigo aberto conserva a revisão até a conclusão da rodada.
     if (!state.liveLog || state.liveLog.engine === FOOTBALL_VERSION) state.engine = FOOTBALL_VERSION;
+    else if (state.liveLog.engine === UNIFIED_FAST) state.engine = UNIFIED_FAST;
     else state.engine ||= M.ENGINE_VERSION;
     return state;
   }
@@ -918,14 +932,19 @@ globalThis.V2 = (() => {
     if (corridor) out.corredor = corridor;
     return out;
   }
+  // Tática avançada desativada: instruções finas, funções, ordens individuais e liberdade guardadas em saves antigos
+  // deixam de valer; o time joga com formação, mentalidade, estilo, marcação e corredor de ataque.
+  const ADVANCED_TACTICS = globalThis.BRASFC_ADVANCED_TACTICS === true;
   function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false) {
     const all = eligible || club.players.filter(player => available(player, fixture));
     const squad = all.map((player, index) => squadPlayer(player, index, positionAware));
     const base = instructionsFor(club.tactic);
-    const instructions = advanced && club.tactic.instructions
+    // A CPU (clube com perfil de treinador) segue montando o próprio plano detalhado.
+    const custom = advanced && (ADVANCED_TACTICS || Boolean(club.tactic.coach));
+    const instructions = custom && club.tactic.instructions
       ? M.sanitizeInstructions(club.tactic.instructions, base || M.presetInstructions(club.tactic.mentality, club.tactic.style)) : base;
     const ready = advanced ? all.map(readiness) : null;
-    const roles = advanced && club.tactic.roles?.[club.tactic.formation];
+    const roles = custom && club.tactic.roles?.[club.tactic.formation];
     const familiarity = advanced ? {
       execution: clamp(57 + (club.cohesion || 0) * .22, 52, 72),
       setPieces: clamp(58 + (club.cohesion || 0) * .15, 50, 70),
@@ -949,8 +968,8 @@ globalThis.V2 = (() => {
           condition: clamp(player.condition - (shortRest ? 12 : 0) - (retained ? (retained.returning ? 6 : 0) + retained.load * .06 : 0), 30, 100) };
       }),
       tactic: { formation: club.tactic.formation, lineup: lineup.map(player => player.id), bench: Array.isArray(club.tactic.bench) ? benchList(club, fixture) : benchOf(club, lineup, fixture), mentality: club.tactic.mentality, style: club.tactic.style, ...(instructions ? { instructions } : {}),
-        ...(advanced && club.tactic.orders ? { playerOrders: club.tactic.orders } : {}), ...(Array.isArray(roles) ? { roles } : {}),
-        ...(advanced && [1, 2, 3].includes(club.tactic.freedom) ? { freedom: club.tactic.freedom } : {}) },
+        ...(custom && club.tactic.orders ? { playerOrders: club.tactic.orders } : {}), ...(Array.isArray(roles) ? { roles } : {}),
+        ...(custom && [1, 2, 3].includes(club.tactic.freedom) ? { freedom: club.tactic.freedom } : {}) },
       ...(familiarity ? { familiarity } : {}),
       ...(club.tactic.coach ? { coach: M.COACH_PROFILES[club.tactic.coach] } : {})
     };
@@ -1598,7 +1617,7 @@ globalThis.V2 = (() => {
     state.news = state.news.slice(0, 12);
   }
   function shootoutOf(entry, seed) {
-    if (entry.match && entry.revision === FOOTBALL_VERSION) return M.shootoutFromPlayers(entry.match.shootoutTeam('home'), entry.match.shootoutTeam('away'), seed);
+    if (entry.match && fastCore(entry.revision)) return M.shootoutFromPlayers(entry.match.shootoutTeam('home'), entry.match.shootoutTeam('away'), seed);
     const team = side => {
       const setup = entry.setups?.[side];
       const eligible = entry.match ? entry.match.onPitch(side).filter(player => !player.injured && !player.sentOff).map(({ id, condition }) => {
@@ -1614,13 +1633,13 @@ globalThis.V2 = (() => {
   function settleFixture(state, entry) {
     const { fixture } = entry;
     const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
-    const full = Boolean(entry.match && entry.revision !== FOOTBALL_VERSION);
+    const full = Boolean(entry.match && !fastCore(entry.revision));
     const played = entry.match ? convertMatchResult(state, fixture, home, away,
       entry.match.finished ? entry.match.result() : entry.match.runToEnd(), full ? 'completo' : 'rapido') : entry.quick;
     played.events.sort((a, b) => a.minute - b.minute);
     if (!entry.forfeit) {
       applyAftermath(played, home, away, entry, full);
-      if (entry.revision === FOOTBALL_VERSION && entry.match) {
+      if (fastCore(entry.revision) && entry.match) {
         learnTactic(state, home, entry.match.teams.home.tactic);
         learnTactic(state, away, entry.match.teams.away.tactic);
       }
@@ -2111,6 +2130,11 @@ globalThis.V2 = (() => {
       ...knockoutPhases(expanded ? 32 : 2 * G, () => 1)];
     return cup;
   }
+  // Semana dos convites: cinco semanas antes da estreia da Copa, nunca nas primeiras rodadas da temporada.
+  function nationOfferWeek(state) {
+    const start = state.cups.WC?.phases?.[0]?.dates?.[0];
+    return Number.isInteger(start) ? Math.max(Math.min(4, start - 1), start - 5) : Infinity;
+  }
   // Convites para treinar seleção antes da Copa: a reputação decide o nível das seleções que chamam.
   function offerNations(state, index) {
     const coach = state.coaches[index];
@@ -2581,7 +2605,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: revision === FOOTBALL_VERSION || revision === POSITIONAL_FOOTBALL, projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION ? { calmCards: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -2619,7 +2643,7 @@ globalThis.V2 = (() => {
           }
           entry.tactical = { home: observedPlan(left.setup), away: observedPlan(right.setup) };
           const followed = humans.has(home.id) || humans.has(away.id);
-          if (revision === FOOTBALL_VERSION) {
+          if (fastCore(revision)) {
             const teams = { home, away };
             const coaches = { home: coachOfTeam(state, home.id), away: coachOfTeam(state, away.id) };
             const prepare = followed ? (side, setup) => {
@@ -2735,7 +2759,7 @@ globalThis.V2 = (() => {
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
       }
     }
-    if (state.management && (round.engine === FOOTBALL_VERSION || round.engine === POSITIONAL_FOOTBALL || round.engine === TERRITORIAL_WITH_EDGE || round.engine === TERRITORIAL_FAIR)) cpuMarket(state);
+    if (state.management && (fastCore(round.engine) || round.engine === POSITIONAL_FOOTBALL || round.engine === TERRITORIAL_WITH_EDGE || round.engine === TERRITORIAL_FAIR)) cpuMarket(state);
     youthGrowth(state);
     if (state.week === retireWeek(state)) announceRetirements(state);
     reviewCoaches(state, state.week === state.lastWeek);
@@ -2755,6 +2779,7 @@ globalThis.V2 = (() => {
       state.week++;
       if (state.mundial && !state.cups.MUN && state.week === state.mundial.weeks[0]) createMundial(state);
       startPhases(state);
+      if (state.cups.WC && state.week === nationOfferWeek(state)) state.coaches.forEach((coach, index) => offerNations(state, index));
     }
     return state.latest;
   }
@@ -2822,7 +2847,9 @@ globalThis.V2 = (() => {
         condition: Math.round(state.condition), injured: state.injured, yellow: state.yellow, role: team.roles[state.slot], order: team.tactic.playerOrders?.[state.id],
         player: team.byId.get(state.id), rating: stats[state.id]?.rating ?? 6 };
     });
-    const free = keys.length ? GRID.filter(slot => !keys.includes(slot.key)).map(({ key, label, x, y }) => ({ key, label, x, y })) : [];
+    // Vaga de expulso continua no desenho do time e fica livre para receber um titular (ex.: outro jogador vira lateral).
+    const taken = new Set(onPitch.map(item => item.key));
+    const free = keys.length ? GRID.filter(slot => !keys.includes(slot.key) || !taken.has(slot.key)).map(({ key, label, x, y }) => ({ key, label, x, y, vacant: keys.includes(key) })) : [];
     const bench = match.bench(side).map(player => ({ id: player.id, player, condition: Math.round(player.condition) }));
     return { onPitch, free, bench, subsLeft: match.subsLeft(side), ai: team.ai, formation: team.tactic.formation, mentality: team.tactic.mentality, style: team.tactic.style,
       instructions: match.pending(side).findLast(d => d.type === 'instructions')?.value || team.instructions,
@@ -2850,14 +2877,16 @@ globalThis.V2 = (() => {
       const { id, key } = change.place;
       const keys = formationKeys(team.tactic.formation, !match.rules.football?.positionAware);
       if (!keys || !GRID_KEY[key]) throw Error('Vaga inválida.');
-      if (keys.includes(key)) throw Error('Essa vaga já está ocupada.');
       const byKey = {};
-      for (const state of match.onPitch(side)) if (keys[state.slot]) byKey[keys[state.slot]] = state.id;
+      for (const state of match.onPitch(side)) if (!state.sentOff && keys[state.slot]) byKey[keys[state.slot]] = state.id;
+      if (keys.includes(key) && byKey[key]) throw Error('Essa vaga já está ocupada.');
       const from = Object.keys(byKey).find(slot => byKey[slot] === id);
       if (!from) throw Error('O jogador não está em campo.');
-      if (from === 'gol' || key === 'gol') throw Error('O goleiro fica no gol: troque de posição com outro jogador.');
+      // Goleiro expulso: um jogador de linha pode ir para o gol vazio.
+      if (from === 'gol' || (key === 'gol' && byKey.gol)) throw Error('O goleiro fica no gol: troque de posição com outro jogador.');
       delete byKey[from]; byKey[key] = id;
-      const ordered = gridOrder(keys.map(slot => slot === from ? key : slot));
+      // Vaga vazia do próprio desenho (expulso): só o jogador muda de lugar e a vaga dele fica vazia.
+      const ordered = gridOrder(keys.includes(key) ? keys : keys.map(slot => slot === from ? key : slot));
       const decision = { type: 'formation', value: gridFormation(ordered), lineup: ordered.map(slot => byKey[slot] || '') };
       if (match.phase === 'half_time') {
         const problem = match.prepareInterval(side, decision);
@@ -3864,10 +3893,10 @@ globalThis.V2 = (() => {
   }
 
   return { resultPlayers, staffAreas, staffCost, setStaff, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
-    autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
+    autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
-    rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+    rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

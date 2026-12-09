@@ -831,9 +831,9 @@ button.cup-row:hover span { color: var(--accent); }
 .bf-lineup .tactic-fields { grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); }
 .bf-lineup .field.presets { grid-column: 1 / -1; }
 .pitch .gp { width: min(104px, 15.5cqw); }
-/* Campo estreito: a posição já está na grama e a energia só aparece quando está baixa (cor na bolinha). */
+/* Campo estreito: a posição já está na grama; força e energia aparecem sempre, só mais compactas. */
 @container (max-width: 520px) { .pitch .gp-p { display: none; } }
-@container (max-width: 420px) { .pitch .gp-e { display: none; } }
+@container (max-width: 420px) { .pitch .gp-meta { letter-spacing: -.02em; } }
 /* Elenco enxuto: cabe na largura da tela, sem rolagem lateral. */
 .squad-table { width: 100%; table-layout: auto; }
 .squad-table td.name { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 170px; max-width: 240px; }
@@ -984,7 +984,6 @@ button.cup-row:hover span { color: var(--accent); }
 .bf-lineup .drop-list .gp-name { overflow: visible; text-overflow: clip; font-size: .72rem; }
 .bf-lineup .drop-list .gp-meta { font-size: .62rem; }
 .bf-lineup .drop-list .gp-meta .gp-p { display: none; }
-.bf-lineup .drop-list .gp:not(.tired) .gp-e { display: none; }
 .bf-lineup .drop-list .gp.blank .shirt { opacity: .5; }
 .bf-lineup .tactic-box { padding: 10px; display: grid; gap: 8px; }
 .bf-lineup .tactic-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; }

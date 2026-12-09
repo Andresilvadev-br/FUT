@@ -855,7 +855,7 @@
     return '<div class="gp ' + (slot ? fitClass(fit) : '') + (status ? ' out' : '') + (player.fitness < 85 ? ' tired' : '') + picked + '" data-drag="' + esc(player.id) + '"' + (slot ? '' : ' data-drop="p:' + esc(player.id) + '"') +
       (status && player.injury > 0 ? ' data-injured="1"' : '') + ' tabindex="0" role="button" title="' + esc(title) + '" aria-label="' + esc(title) + '">' +
       shirt(player.position === 'GOL' ? { color: '#2e3238' } : club) + (slot ? '' : '<i class="gp-pos">' + posCode(player) + '</i>') + '<span class="gp-name">' + esc(shortName(player.name)) + '</span>' +
-      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + '<span class="gp-p">' + posCode(player) + ' - </span><span class="gp-f">F:</span>' + F(player.skill) + '<span class="gp-e"> E:' + player.fitness + '</span></span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
+      '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + '<span class="gp-p">' + posCode(player) + ' - </span><span class="gp-f">F</span>' + F(player.skill) + '<span class="gp-e' + (player.fitness < 60 ? ' lo' : player.fitness < 80 ? ' mid' : '') + '"> E' + player.fitness + '</span></span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
   }
   // Afinidade tática: conhecimento do treinador (vai com ele) + entrosamento do elenco (fica no clube).
   function affinityChip(club, coming) {
@@ -900,7 +900,7 @@
       '<label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? '' : '<option value="" selected>Personalizada (' + esc(name) + ')</option>') +
         shapes.map(value => option(value, value, name)).join('') + '</select></label>' +
       '<label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join('') + '</select></label>' +
-      '<label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.playStyles).map(([value, label]) => option(value, label, club.tactic.style)).join('') + '</select></label>' +
+      '<label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.humanStyles).map(([value, label]) => option(value, label, club.tactic.style)).join('') + '</select></label>' +
       '<label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join('') + '</select></label>' +
       '<label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, 'Segue o estilo'], [1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join('') + '</select></label>' +
       '<div class="field presets"><span>Escalações salvas</span><div class="preset-row">' +
@@ -908,7 +908,7 @@
         '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
       '<div class="opponent">' + (rival ? crest(rival, '') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + ' · ' + esc(compName(next)) + '</small><b>' + esc(rival.name) + '</b></div>' :
         '<small class="muted">Sem adversário definido.</small>') +
-      btn('Tática avançada', 'advanced-tactics', '', 'small') + btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
+      btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
   }
   // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
   let nationTab = 'callup';
@@ -1930,8 +1930,8 @@
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
     // Vagas livres da grade (as mesmas da Escalação), com o nome apagado na grama: soltar um titular nelas muda a posição dele.
-    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="left:' + spot.x + '%;top:' + (6 + spot.y * .86) + '%"' +
-      ' data-ldrag="' + esc(side + '|' + spot.key + '|slot') + '" data-action="live-pick" data-value="' + esc(side + '|' + spot.key + '|slot') + '" role="button" tabindex="-1" title="Levar um titular para ' + spot.label + '">' + spot.label + '</span>').join('') : '';
+    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (spot.vacant ? ' vacant' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="left:' + spot.x + '%;top:' + (6 + spot.y * .86) + '%"' +
+      ' data-ldrag="' + esc(side + '|' + spot.key + '|slot') + '" data-action="live-pick" data-value="' + esc(side + '|' + spot.key + '|slot') + '" role="button" tabindex="-1" title="' + (spot.vacant ? 'Vaga vazia: leve um titular para ' : 'Levar um titular para ') + spot.label + '">' + spot.label + '</span>').join('') : '';
     const bench = squad.bench.map(item => {
       const open = human && !pendingIn.has(item.id) && left > 0;
       return '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + (picked(item.id) ? ' active' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' && open ? ' can' : '') + '"' +
@@ -1942,14 +1942,10 @@
     const current = (squad.pending.find(d => d.type === 'formation') || {}).value || squad.formation;
     const shapes = Object.keys(V2.formations);
     const select = (label, name, options, value) => '<label>' + label + '<select data-input="live-tactic" data-name="' + name + '" data-side="' + side + '">' + options.map(([key, text]) => option(String(key), text, String(value))).join('') + '</select></label>';
-    const advance = human ? '<div class="live-advanced">' +
-      btn(live.advancedSide === side ? 'Fechar tática avançada' : 'Tática avançada', 'live-advanced', side, 'small') +
-      (live.advancedSide === side ? advancedFields(squad.instructions, squad.freedom, side) +
-        individualFields(squad.onPitch, live.advancedPlayer, side) : '') + '</div>' : '';
     const controls = human ? '<div class="bf-controls">' +
       select('Formação', 'formation', [...(shapes.includes(current) ? [] : [[current, liveFormationName(current) + ' (atual)']]), ...shapes.map(value => [value, value])], current) +
       select('Mentalidade', 'mentality', Object.entries(V2.mentalities), squad.mentality) +
-      select('Estilo', 'style', Object.entries(V2.playStyles), squad.style) +
+      select('Estilo', 'style', Object.entries(V2.humanStyles), squad.style) +
       select('Marcação', 'intensity', [['Baixa', 'Leve'], ['Normal', 'Normal'], ['Alta', 'Forte']], squad.instructions.agressividade >= 4 ? 'Alta' : squad.instructions.agressividade <= 2 ? 'Baixa' : 'Normal') +
       select('Ataques', 'corridor', [[1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']], squad.instructions.corredor) +
       '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad.ai ? ' checked' : '') + '> Assistente faz as trocas</label></div>' :
@@ -1957,7 +1953,7 @@
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : waiting ? ' · vez de outro treinador' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + advance + '</section>';
+      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -3027,6 +3023,8 @@
         stopLive();
         generateOffers(latest.week);
         await remember();
+        // Como no Brasfoot: terminou o jogo, volta para o Elenco.
+        view = 'squad'; selected = null; swapPick = '';
         render();
         if (career.complete) announce('Temporada encerrada! Veja as tabelas e comece a próxima.');
         moments(before);

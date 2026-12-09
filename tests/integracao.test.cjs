@@ -705,6 +705,8 @@ test('competições do patch: sem estaduais e regionais, grupos + mata-mata, Cop
   assert.ok(!Object.values(state.cups).some((cup) => cup.kind === 'estadual' || cup.kind === 'regional'), 'estaduais e regionais desligados');
   assert.ok(state.cups['ARG-1-PO'], 'liga argentina tem mata-mata');
   assert.ok(state.cups.WC, 'há Copa do Mundo');
+  assert.ok(!state.jobOffers.some((o) => o.nation), 'sem convite de seleção no início da carreira');
+  while (state.week < V2.nationOfferWeek(state)) V2.submitTurn(state);
   const offer = state.jobOffers.find((o) => o.nation);
   assert.ok(offer, 'treinador recebe convite de seleção');
   V2.acceptJob(state, offer.id);

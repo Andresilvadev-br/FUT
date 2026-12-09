@@ -212,6 +212,24 @@ test('mover um atleta para vaga livre no intervalo preserva nota, regras e later
   assert.throws(() => V.liveDecide(match, 'home', { place: { id: rival.onPitch[1].id, key: updated.free[0].key } }), /não está em campo/);
 });
 
+test('vaga do expulso fica livre: outro titular pode ir para a posição dele', () => {
+  const match = new M.Match(matchOptions());
+  while (match.phase !== 'half_time') match.step();
+  const before = V.liveSquad(match, 'home');
+  const expelled = before.onPitch.find(item => item.slotPos !== 'GOL');
+  match.card(match.states.get(expelled.id), 'red');
+  const after = V.liveSquad(match, 'home');
+  const vacancy = after.free.find(spot => spot.key === expelled.key);
+  assert.ok(vacancy && vacancy.vacant, 'a vaga do expulso aparece livre');
+  const mover = after.onPitch.find(item => item.slotPos !== 'GOL' && item.key !== expelled.key);
+  V.liveDecide(match, 'home', { place: { id: mover.id, key: expelled.key } });
+  const moved = V.liveSquad(match, 'home');
+  assert.equal(moved.onPitch.length, 10);
+  assert.equal(moved.onPitch.find(item => item.id === mover.id).key, expelled.key);
+  assert.ok(moved.free.some(spot => spot.key === mover.key && spot.vacant), 'a vaga antiga fica vazia');
+  assert.throws(() => V.liveDecide(match, 'home', { place: { id: moved.onPitch.find(i => i.slotPos !== 'GOL' && i.id !== mover.id).id, key: expelled.key } }), /ocupada/);
+});
+
 test('rodada da projeção da Fase 02.1 preserva os eventos após o núcleo territorial', () => {
   const state = V.createCareer(catalog, ['BRA', 'ARG'], [{ name: 'Legado', clubId: 'bra-1-1' }], 'equilibrium-old-replay');
   const engine = 'v2-football-3';

@@ -198,6 +198,7 @@ test('treinador de clube e de seleção joga a Copa ao vivo com outro treinador 
   for (const club of Object.values(c.clubs)) club.players.forEach((p, i) => { p.nat = i % 7 === 0 ? ['BRA', 'ARG', 'ESP', 'FRA'][i % 4] : club.country; });
   let state = V2.createCareer(c, ['BRA', 'ARG'], [{ name: 'Clube', clubId: 'bra-1-1' }, { name: 'Seleção', clubId: 'arg-1-1' }], 'f05-selecao');
   if (!state.cups.WC) return; // Copa do Mundo só em ano de Copa
+  while (state.week < V2.nationOfferWeek(state)) { V2.submitTurn(state); V2.submitTurn(state); }
   const offer = state.jobOffers.find(o => o.nation && o.coach === 1) || state.jobOffers.find(o => o.nation);
   offer.coach = 1;
   V2.acceptJob(state, offer.id);
