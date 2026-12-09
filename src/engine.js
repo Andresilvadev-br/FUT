@@ -466,11 +466,14 @@ globalThis.V2 = (() => {
   function cupKey(fixture) { return fixture && fixture.cup ? fixture.comp : null; }
   function banFor(player, fixture) { const key = cupKey(fixture); return key ? (player.cupBans?.[key] || 0) : player.ban; }
   function available(player, fixture = null) { return !player.injury && !banFor(player, fixture); }
+  // Meio-campista e meia ofensivo são a mesma função no Brasfoot ("M"): cada um conta a outra como posição secundária
+  // (o motor dá 92% de encaixe a uma secundária, e o "melhor 11" e a otimização de vagas levam isso em conta).
+  const SAME_ROLE = { MC: ['MEI'], MEI: ['MC'] };
   function squadPlayer(player, index) {
     const profile = engineProfile(player);
     const parts = player.name.split(' ');
     return { id: player.id, name: player.name, shortName: parts[parts.length - 1] || player.name, number: index + 1, position: profile.pos, age: player.age,
-      overall: player.skill, potential: player.potential, condition: player.fitness, attributes: profile.attributes };
+      overall: player.skill, potential: player.potential, condition: player.fitness, attributes: profile.attributes, secondary: SAME_ROLE[profile.pos] || [] };
   }
   // Onze em ordem de slot da formação. Titulares escolhidos pelo treinador vão para o melhor slot
   // (algoritmo húngaro do BRASFC); vagas abertas por lesão, suspensão ou venda são preenchidas pelo
@@ -694,11 +697,12 @@ globalThis.V2 = (() => {
     const ids = M.bestEleven(id, club.players.filter(player => available(player)).map(squadPlayer));
     return saveGrid(club, Object.fromEntries(keys.map((key, index) => [key, ids[index] || ''])));
   }
-  // Rendimento na vaga, como o motor calcula (posição de origem, secundárias e atributos): 1 = posição natural.
+  // Encaixe na vaga pela posição, como o motor conta: 1 = posição natural, 0,92 = secundária (MC/MEI),
+  // 0,6 = posição vizinha (adaptado), 0,2 = improvisado. (A conta antiga dividia o rendimento, que eleva o
+  // encaixe a 1,6: um jogador adaptado aparecia como improvisado.)
   function slotFit(player, slotPosition) {
     const profile = squadPlayer(player);
-    const best = M.slotValue({ ...profile, position: slotPosition, secondary: [] }, slotPosition);
-    return best > 0 ? Math.min(1, M.slotValue(profile, slotPosition) / best) : 0;
+    return profile.position === slotPosition ? 1 : profile.secondary.includes(slotPosition) ? .92 : M.positionFit(profile.position, slotPosition);
   }
   // Escalações salvas: até 5 por clube, com a grade e a tática.
   const PRESET_LIMIT = 5;
@@ -2075,8 +2079,10 @@ globalThis.V2 = (() => {
   function liveSquad(match, side) {
     const team = match.teams[side];
     const shape = M.FORMATIONS[team.tactic.formation];
+    // Nota ao vivo (0 a 10), pela mesma conta da nota final do motor sobre os lances até agora.
+    const stats = M.playerStatsFromEvents(match);
     const onPitch = match.onPitch(side).filter(state => !state.sentOff).map(state => ({ id: state.id, slot: state.slot, x: shape[state.slot]?.x ?? 50, y: shape[state.slot]?.y ?? 50, slotPos: shape[state.slot]?.position,
-      condition: Math.round(state.condition), injured: state.injured, yellow: state.yellow, player: team.byId.get(state.id) }));
+      condition: Math.round(state.condition), injured: state.injured, yellow: state.yellow, player: team.byId.get(state.id), rating: stats[state.id]?.rating ?? 6 }));
     const bench = match.bench(side).map(player => ({ id: player.id, player, condition: Math.round(player.condition) }));
     return { onPitch, bench, subsLeft: match.subsLeft(side), ai: team.ai, formation: team.tactic.formation, mentality: team.tactic.mentality, style: team.tactic.style,
       instructions: team.instructions, pending: match.pending(side) };

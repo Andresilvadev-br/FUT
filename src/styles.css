@@ -1119,3 +1119,10 @@ img, svg { -webkit-user-drag: none; }
   .sp-grid.two .sp-foot { min-height: 24px; }
   .sp-grid.two .sp-foot .button.small { min-height: 24px; padding: 2px 9px; }
 }
+/* nota ao vivo do jogador (tela de substituições): no canto da camisa, pela faixa */
+.bf-man .bf-nota { position: absolute; top: -4px; right: -10px; padding: 0 4px; border-radius: 5px; font-style: normal; font-size: .62rem; font-weight: 900; line-height: 1.35;
+  font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px #000a; pointer-events: none; }
+.bf-nota.hi { background: #7fdc6a; color: #0d2a0a; }
+.bf-nota.mid { background: #f2c14e; color: #2a1f05; }
+.bf-nota.lo { background: #f0716a; color: #2a0a08; }
+.bf-nota.best { background: #c5fb79; color: #13210c; box-shadow: 0 0 0 1px #fff, 0 0 10px #c5fb79aa; }

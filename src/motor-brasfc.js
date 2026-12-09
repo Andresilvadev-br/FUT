@@ -70,6 +70,7 @@ var BRASFC_MOTOR = (() => {
     paramsFromInstructions: () => paramsFromInstructions,
     penaltyShootout: () => penaltyShootout,
     planAgainst: () => planAgainst,
+    playerStatsFromEvents: () => playerStatsFromEvents,
     positionFit: () => positionFit,
     possessionPct: () => possessionPct,
     presetInstructions: () => presetInstructions,

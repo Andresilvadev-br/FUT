@@ -3,6 +3,25 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.3',
+    date: '2026-12-09',
+    title: 'Nota ao vivo',
+    summary: 'A tela de substituições mostra a nota de cada jogador durante a partida, e meio-campistas e meias deixaram de aparecer como improvisados na posição certa.',
+    highlights: [
+      { demo: 'shirts', title: 'Nota ao vivo', text: 'Cada jogador em campo tem a nota da partida no canto da camisa (verde, amarela ou vermelha), e o melhor do time ganha uma estrela. Ajuda a decidir quem sai.' }
+    ],
+    novidades: [
+      'Nota ao vivo (0 a 10) de cada jogador em campo na tela de substituições, com estrela para o melhor do time.'
+    ],
+    melhorias: [
+      'Meio-campista (MC) e meia ofensivo (MEI) contam um ao outro como posição secundária, como o "M" do Brasfoot: aparecem na posição e o melhor 11 já leva isso em conta.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'A Escalação marcava como improvisado (vermelho) quem só estava adaptado (amarelo): a conta usava o rendimento, não o encaixe na vaga.'
+    ]
+  },
+  {
     version: '1.0.2',
     date: '2026-12-09',
     title: 'Vários treinadores na rodada',

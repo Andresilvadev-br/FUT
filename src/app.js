@@ -1745,12 +1745,16 @@
     const left = squad.subsLeft - subs.length;
     const picked = id => live.pick === id && live.pickSide === side;
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    // O melhor em campo do time ganha uma estrela (só depois de algum lance, para não marcar todo mundo com 6,0).
+    const top = squad.onPitch.reduce((lead, item) => !lead || item.rating > lead.rating ? item : lead, null);
+    const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad.onPitch.map(item => {
       const open = human && !pendingOut.has(item.id);
       return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="left:' + item.x + '%;top:' + (6 + item.y * .86) + '%"' +
         (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' :
           // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
           human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
+        '<i class="bf-nota ' + (item.rating >= 7 ? 'hi' : item.rating >= 6 ? 'mid' : 'lo') + (item.id === best ? ' best' : '') + '" title="Nota na partida">' + (item.id === best ? '★ ' : '') + item.rating.toFixed(1) + '</i>' +
         '<b>' + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' <i class="hurt-x">✚</i>' : '') + '</b><small>' +
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
