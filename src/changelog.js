@@ -5,12 +5,15 @@ window.BRASFC_CHANGELOG = [
   {
     version: '1.0.4',
     date: '2026-12-09',
-    title: 'Ajustes de tela',
-    summary: 'Elenco grande inteiro na tela e o retrato do técnico visível em qualquer cor de clube.',
+    title: 'Vagas no campo da partida',
+    summary: 'As posições fixas da Escalação também no campo da partida, elenco grande inteiro na tela e o retrato do técnico visível em qualquer cor de clube.',
     highlights: [
+      { demo: 'shirts', title: 'Vagas no campo da partida', text: 'No intervalo e nas paradas, o campo mostra as vagas livres da Escalação (ATA, SA, MC, VOL…). Arraste um titular para uma delas e ele passa a jogar ali; a formação se ajusta sozinha.' },
       { demo: 'beginning', title: 'Retrato do técnico', text: 'Em "O início", o cartão do técnico mostra a silhueta e as iniciais com a tinta certa para a cor do clube: escura em clubes brancos ou amarelos, clara nos escuros.' }
     ],
-    novidades: [],
+    novidades: [
+      'Vagas fixas da Escalação no campo da partida: arraste um titular para uma vaga livre para mudar a posição dele durante o jogo.'
+    ],
     melhorias: [
       'Retrato do técnico em "O início" com silhueta e iniciais.'
     ],

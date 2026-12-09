@@ -1758,6 +1758,9 @@
         '<b>' + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' <i class="hurt-x">✚</i>' : '') + '</b><small>' +
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
+    // Vagas livres da grade (as mesmas da Escalação), com o nome apagado na grama: soltar um titular nelas muda a posição dele.
+    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="left:' + spot.x + '%;top:' + (6 + spot.y * .86) + '%"' +
+      ' data-ldrag="' + esc(side + '|' + spot.key + '|slot') + '" data-action="live-pick" data-value="' + esc(side + '|' + spot.key + '|slot') + '" role="button" tabindex="-1" title="Levar um titular para ' + spot.label + '">' + spot.label + '</span>').join('') : '';
     const bench = squad.bench.map(item => {
       const open = human && !pendingIn.has(item.id) && left > 0;
       return '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + (picked(item.id) ? ' active' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' && open ? ' can' : '') + '"' +
@@ -1779,7 +1782,7 @@
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + controls + '</section>';
+      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -1787,8 +1790,8 @@
     const humanHere = ['home', 'away'].some(side => isHuman(entry.fixture[side]) && !entry.match.finished);
     const pickName = live.pick ? entry.match.player(live.pick)?.name || '' : '';
     const hint = !humanHere ? 'Escalações e banco dos dois times. Só o treinador do time pode mexer.' :
-      live.pick ? (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, ou em outro titular para trocar de posição.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.') :
-        'Arraste a camisa de um reserva sobre um titular para substituir, ou um titular sobre outro para trocar de posição.';
+      live.pick ? (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, em outro titular para trocar de posição ou numa vaga livre do campo.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.') :
+        'Arraste a camisa de um reserva sobre um titular para substituir, um titular sobre outro para trocar de posição, ou um titular para uma vaga livre do campo.';
     return '<div class="bf-subs">' + subsSide(entry, 'home') + '<section class="bf-center"><div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
       '<div class="bf-scoreboard"><span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span></div>' +
       '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' + statsTable(view) +
@@ -1810,6 +1813,19 @@
     live.pick = null; live.pickSide = null; live.pickWhere = null;
     try { decide(entry, side, { swap: [a, b] }); announce(one + ' e ' + two + ' trocaram de posição.'); paintLive(); settleLive(before); }
     catch (error) { fail(error); }
+    paintLive();
+  }
+  // Titular levado para uma vaga livre: a formação muda só naquela vaga, e o jogador desliza até lá.
+  function liveMove(side, id, key) {
+    const entry = live.entries[live.subs];
+    const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
+    const name = entry.match.player(id)?.name, label = V2.GRID.find(slot => slot.key === key)?.label || key;
+    live.pick = null; live.pickSide = null; live.pickWhere = null;
+    try {
+      decide(entry, side, { place: { id, key } });
+      announce(name + ' vai jogar de ' + label + (entry.match.phase === 'half_time' ? '.' : ' a partir da próxima parada.'));
+      paintLive(); settleLive(before);
+    } catch (error) { fail(error); }
     paintLive();
   }
   // Os dois jogadores deslizam para as vagas novas.
@@ -2622,6 +2638,7 @@
       case 'live-pick': {
         const [side, id, where] = value.split('|');
         if (!live) return;
+        if (where === 'slot') { if (live.pick && live.pickSide === side && live.pickWhere === 'pitch') liveMove(side, live.pick, id); return; }
         if (live.pick && live.pick !== id && live.pickSide === side && live.pickWhere === 'pitch' && where === 'pitch') { livePlace(side, live.pick, id); return; }
         if (live.pick && live.pickSide === side && live.pickWhere !== where) { liveSwap(side, live.pickWhere === 'pitch' ? live.pick : id, live.pickWhere === 'pitch' ? id : live.pick); return; }
         if (live.pick === id) { live.pick = null; live.pickSide = null; live.pickWhere = null; }
@@ -3211,7 +3228,7 @@
   app.addEventListener('pointerdown', event => {
     if (!live || live.subs === null || event.button !== 0) return;
     const el = event.target.closest('[data-ldrag]');
-    if (!el) return;
+    if (!el || el.dataset.ldrag.endsWith('|slot')) return;
     ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
     event.preventDefault();
   });
@@ -3229,7 +3246,7 @@
       const [s2, , w2] = el.dataset.ldrag.split('|');
       if (el === ldrag.el || s2 !== side) return false;
       if (where === 'bench') return w2 === 'pitch' && !el.dataset.leaving;
-      return w2 === 'pitch' || (!leaving && w2 === 'bench');
+      return w2 === 'pitch' || w2 === 'slot' || (!leaving && w2 === 'bench');
     });
     ldrag.targets.forEach(el => el.classList.add('drop-ok'));
     ldrag.el.classList.add('drag-src');
@@ -3260,7 +3277,8 @@
     if (d.hover) {
       d.ghost.remove();
       const [, other, place] = d.hover.dataset.ldrag.split('|'), mine = d.key.split('|')[1];
-      if (d.where === 'pitch' && place === 'pitch') livePlace(d.side, mine, other);
+      if (d.where === 'pitch' && place === 'slot') liveMove(d.side, mine, other);
+      else if (d.where === 'pitch' && place === 'pitch') livePlace(d.side, mine, other);
       else liveSwap(d.side, d.where === 'pitch' ? mine : other, d.where === 'pitch' ? other : mine);
       return;
     }

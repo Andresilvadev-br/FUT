@@ -1129,3 +1129,8 @@ img, svg { -webkit-user-drag: none; }
 .bf-nota.mid { background: #f2c14e; color: #2a1f05; }
 .bf-nota.lo { background: #f0716a; color: #2a0a08; }
 .bf-nota.best { background: #c5fb79; color: #13210c; box-shadow: 0 0 0 1px #fff, 0 0 10px #c5fb79aa; }
+/* vagas livres no campo da partida (as mesmas da Escalação): nome apagado na grama, acendem ao arrastar um titular */
+.bf-slot { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 6px; border: 1px dashed transparent; color: #ffffff38; font-size: .7rem; font-weight: 900;
+  letter-spacing: .04em; pointer-events: auto; user-select: none; transition: color .15s, border-color .15s, background .15s; }
+.bf-slot.can, .bf-slot.drop-ok { color: #ffffffb0; border-color: #f2c14e; cursor: pointer; }
+.bf-slot.drop-hover, .bf-slot.can:hover { color: #fff; border-style: solid; border-color: #fff; background: #f2c14e55; }

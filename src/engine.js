@@ -564,6 +564,26 @@ globalThis.V2 = (() => {
     if (!M.FORMATIONS[id]) M.FORMATIONS[id] = gridSlots(ordered).map(({ position, x, y }) => ({ position, x, y }));
     return id;
   }
+  // Vagas da grade (as mesmas da Escalação) de uma formação do motor, na ordem das vagas dela. Formações da grade já
+  // dizem as vagas; as prontas usam o desenho da seleção automática quando as posições batem, senão a vaga mais próxima.
+  function formationKeys(id) {
+    if (typeof id === 'string' && id.startsWith('grade:')) return ensureFormation(id) ? gridOrder(id.slice(6).split(',')) : null;
+    const shape = M.FORMATIONS[id];
+    if (!shape) return null;
+    const preset = SHAPES[id];
+    if (preset && preset.length === shape.length) {
+      const effective = Object.fromEntries(gridSlots(preset).map(slot => [slot.key, slot.position]));
+      if (preset.every((key, index) => effective[key] === shape[index].position)) return [...preset];
+    }
+    const used = new Set();
+    return shape.map(spot => {
+      const pool = GRID.filter(slot => !used.has(slot.key));
+      const same = pool.filter(slot => slot.position === spot.position);
+      const pick = (same.length ? same : pool).reduce((best, slot) => !best || Math.hypot(slot.x - spot.x, slot.y - spot.y) < Math.hypot(best.x - spot.x, best.y - spot.y) ? slot : best, null);
+      used.add(pick.key);
+      return pick.key;
+    });
+  }
   function ensureFormation(id) {
     if (typeof id === 'string' && id.startsWith('grade:') && !M.FORMATIONS[id]) {
       const keys = id.slice(6).split(',');
@@ -2081,10 +2101,17 @@ globalThis.V2 = (() => {
     const shape = M.FORMATIONS[team.tactic.formation];
     // Nota ao vivo (0 a 10), pela mesma conta da nota final do motor sobre os lances até agora.
     const stats = M.playerStatsFromEvents(match);
-    const onPitch = match.onPitch(side).filter(state => !state.sentOff).map(state => ({ id: state.id, slot: state.slot, x: shape[state.slot]?.x ?? 50, y: shape[state.slot]?.y ?? 50, slotPos: shape[state.slot]?.position,
-      condition: Math.round(state.condition), injured: state.injured, yellow: state.yellow, player: team.byId.get(state.id), rating: stats[state.id]?.rating ?? 6 }));
+    // Em campo, cada jogador fica na vaga da grade da Escalação; as vagas sem ninguém aparecem para receber um titular.
+    const keys = formationKeys(team.tactic.formation) || [];
+    const spots = Object.fromEntries(gridSlots(keys).map(slot => [slot.key, slot]));
+    const onPitch = match.onPitch(side).filter(state => !state.sentOff).map(state => {
+      const spot = spots[keys[state.slot]];
+      return { id: state.id, slot: state.slot, key: keys[state.slot] || '', x: spot?.x ?? shape[state.slot]?.x ?? 50, y: spot?.y ?? shape[state.slot]?.y ?? 50, slotPos: shape[state.slot]?.position,
+        condition: Math.round(state.condition), injured: state.injured, yellow: state.yellow, player: team.byId.get(state.id), rating: stats[state.id]?.rating ?? 6 };
+    });
+    const free = keys.length ? GRID.filter(slot => !keys.includes(slot.key)).map(({ key, label, x, y }) => ({ key, label, x, y })) : [];
     const bench = match.bench(side).map(player => ({ id: player.id, player, condition: Math.round(player.condition) }));
-    return { onPitch, bench, subsLeft: match.subsLeft(side), ai: team.ai, formation: team.tactic.formation, mentality: team.tactic.mentality, style: team.tactic.style,
+    return { onPitch, free, bench, subsLeft: match.subsLeft(side), ai: team.ai, formation: team.tactic.formation, mentality: team.tactic.mentality, style: team.tactic.style,
       instructions: team.instructions, pending: match.pending(side) };
   }
   // Decisões do treinador humano durante o jogo (aplicadas pelo motor na parada seguinte, se preciso).
@@ -2101,6 +2128,28 @@ globalThis.V2 = (() => {
     if (change.swap) {
       const problem = match.swapPositions(side, change.swap[0], change.swap[1]);
       if (problem) throw Error(problem + '.');
+      return;
+    }
+    // Titular levado para uma vaga livre da grade (como na Escalação): a formação vira a da grade nova, sem mexer nos outros.
+    if (change.place) {
+      const { id, key } = change.place;
+      const keys = formationKeys(team.tactic.formation);
+      if (!keys || !GRID_KEY[key]) throw Error('Vaga inválida.');
+      if (keys.includes(key)) throw Error('Essa vaga já está ocupada.');
+      const byKey = {};
+      for (const state of match.onPitch(side)) if (keys[state.slot]) byKey[keys[state.slot]] = state.id;
+      const from = Object.keys(byKey).find(slot => byKey[slot] === id);
+      if (!from) throw Error('O jogador não está em campo.');
+      if (from === 'gol' || key === 'gol') throw Error('O goleiro fica no gol: troque de posição com outro jogador.');
+      delete byKey[from]; byKey[key] = id;
+      const ordered = gridOrder(keys.map(slot => slot === from ? key : slot));
+      const decision = { type: 'formation', value: gridFormation(ordered), lineup: ordered.map(slot => byKey[slot] || '') };
+      if (match.phase === 'half_time') {
+        const problem = match.prepareInterval(side, decision);
+        if (problem) throw Error(problem + '.');
+        return;
+      }
+      match.submit(side, decision);
       return;
     }
     if (change.formation) {
