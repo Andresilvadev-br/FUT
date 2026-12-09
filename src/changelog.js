@@ -20,6 +20,8 @@ window.BRASFC_CHANGELOG = [
     ],
     otimizacoes: [],
     correcoes: [
+      'Time fraco não vencia ninguém: qualquer diferença de força virava goleada (um time 20% mais fraco que a liga terminava sem vitórias). Agora a distância de nível entre os dois times pesa menos em cada partida, e o azarão volta a ganhar e empatar de vez em quando.',
+      'Desfalques demais: quase toda rodada alguém ficava fora. A suspensão por cartões passou de 3 para 5 amarelos (vermelho continua 1 jogo), e a maioria das lesões agora é pancada, sem perder jogo; as demais tiram 1 rodada, às vezes 2.',
       'Propostas de outros clubes pelos seus jogadores chegavam quase toda rodada: agora são raras, cerca de uma a cada 28 rodadas, nunca duas seguidas.',
       'Elenco com muitos jogadores era cortado no fim da tabela: agora a tabela rola, com o cabeçalho fixo.',
       'Retrato do técnico ficava todo branco em clubes de cor clara (como o Novorizontino).'

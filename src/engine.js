@@ -102,13 +102,14 @@ globalThis.V2 = (() => {
   const engineCache = new Map();
   // Atributos completos do motor (27, escala 1–99), gerados pelo próprio gerador do BRASFC a partir de
   // id, posição e força: determinísticos e fora do save, então evoluem junto com a força do atleta.
-  function engineProfile(player) {
+  function engineProfile(player, shift = 0) {
     const pos = player.pos || detailCycle[player.position]?.[0] || 'MC';
-    const key = player.id + '|' + pos + '|' + player.skill;
+    const skill = shift ? clamp(Math.round(player.skill + shift), 1, 99) : player.skill;
+    const key = player.id + '|' + pos + '|' + skill;
     let profile = engineCache.get(key);
     if (!profile) {
       const rng = M.createRng(M.deriveSeed(hash(player.id), 'atributos'));
-      const { attributes, archetype } = M.generateAttributes(pos, clamp(player.skill, 1, 99), rng);
+      const { attributes, archetype } = M.generateAttributes(pos, clamp(skill, 1, 99), rng);
       profile = { pos, attributes, archetype, overall: M.computeOverall(attributes, pos) };
       if (engineCache.size > 20000) engineCache.clear();
       engineCache.set(key, profile);
@@ -469,8 +470,9 @@ globalThis.V2 = (() => {
   // Meio-campista e meia ofensivo são a mesma função no Brasfoot ("M"): cada um conta a outra como posição secundária
   // (o motor dá 92% de encaixe a uma secundária, e o "melhor 11" e a otimização de vagas levam isso em conta).
   const SAME_ROLE = { MC: ['MEI'], MEI: ['MC'] };
-  function squadPlayer(player, index) {
-    const profile = engineProfile(player);
+  // shift: nível da partida (equilíbrio competitivo); só vale quando é número (map passa o array como 3º argumento).
+  function squadPlayer(player, index, shift) {
+    const profile = engineProfile(player, typeof shift === 'number' ? shift : 0);
     const parts = player.name.split(' ');
     return { id: player.id, name: player.name, shortName: parts[parts.length - 1] || player.name, number: index + 1, position: profile.pos, age: player.age,
       overall: player.skill, potential: player.potential, condition: player.fitness, attributes: profile.attributes, secondary: SAME_ROLE[profile.pos] || [] };
@@ -771,9 +773,9 @@ globalThis.V2 = (() => {
     if (corridor) out.corredor = corridor;
     return out;
   }
-  function teamSetup(club, fixture = null) {
+  function teamSetup(club, fixture = null, shift = 0) {
     const lineup = lineUp(club, fixture);
-    const squad = club.players.filter(player => available(player, fixture)).map(squadPlayer);
+    const squad = club.players.filter(player => available(player, fixture)).map((player, index) => squadPlayer(player, index, shift));
     const instructions = instructionsFor(club.tactic);
     return {
       id: club.id, name: club.name, short: (club.short || club.name).slice(0, 3).toUpperCase(),
@@ -800,8 +802,20 @@ globalThis.V2 = (() => {
   }
   // Partida com treinador humano: motor completo do BRASFC, segundo a segundo. O lado humano começa
   // com o assistente (treinador automático) ligado; a interface pode desligá-lo e decidir ao vivo.
+  // Equilíbrio competitivo: os motores do BRASFC transformam qualquer diferença de força em goleada (um time 20%
+  // mais fraco que a liga não vencia nenhum jogo). Em cada partida, a distância de nível entre os dois times encolhe
+  // para BALANCE do que é (o motor completo responde mais à mudança que o rápido, por isso um fator para cada);
+  // dentro do elenco nada muda (o craque segue melhor que o reserva).
+  const BALANCE = typeof globalThis.BRASFC_BALANCE === 'number' ? globalThis.BRASFC_BALANCE : .7;
+  const BALANCE_QUICK = typeof globalThis.BRASFC_BALANCE_QUICK === 'number' ? globalThis.BRASFC_BALANCE_QUICK : .4;
+  const levelOf = (club, fixture) => { const lineup = lineUp(club, fixture); return lineup.reduce((total, player) => total + player.skill, 0) / Math.max(1, lineup.length); };
+  function matchShifts(home, away, fixture) {
+    const a = levelOf(home, fixture), b = levelOf(away, fixture), mid = (a + b) / 2;
+    return [(mid - a) * (1 - BALANCE), (mid - b) * (1 - BALANCE)];
+  }
   function liveMatch(state, fixture, home, away) {
-    return new M.Match({ home: teamSetup(home, fixture), away: teamSetup(away, fixture), seed: matchSeed(state, fixture), ai: { home: true, away: true },
+    const [homeShift, awayShift] = matchShifts(home, away, fixture);
+    return new M.Match({ home: teamSetup(home, fixture, homeShift), away: teamSetup(away, fixture, awayShift), seed: matchSeed(state, fixture), ai: { home: true, away: true },
       ...(fixture.neutral ? { rules: { homeAdvantage: false } } : {}) });
   }
   function convertFull(state, fixture, home, away, result) {
@@ -839,7 +853,8 @@ globalThis.V2 = (() => {
   // Demais partidas: modelo rápido do BRASFC (quick.ts), calibrado pelo motor completo.
   function quickMatchOf(state, fixture, home, away, refs) {
     const seed = matchSeed(state, fixture);
-    const r = M.quickMatch(fixture.cup ? strength(home, fixture) : refs.get(home.id), fixture.cup ? strength(away, fixture) : refs.get(away.id), seed, Boolean(fixture.neutral));
+    const homeRef = fixture.cup ? strength(home, fixture) : refs.get(home.id), awayRef = fixture.cup ? strength(away, fixture) : refs.get(away.id), mid = (homeRef + awayRef) / 2;
+    const r = M.quickMatch(mid + (homeRef - mid) * BALANCE_QUICK, mid + (awayRef - mid) * BALANCE_QUICK, seed, Boolean(fixture.neutral));
     const rng = random(seed + '|autores');
     const events = [], booked = [], sentOff = [], injured = [];
     for (const [club, goals] of [[home, r.homeGoals], [away, r.awayGoals]]) {
@@ -1226,6 +1241,7 @@ globalThis.V2 = (() => {
     const { injured, sentOff, booked, ...stored } = played;
     return { ...fixture, ...stored, crowd: entry.crowd, stadium: home.stadium, winner: played.hg > played.ag ? home.id : played.hg < played.ag ? away.id : penaltyWinner, penaltyWinner, penalties, advance };
   }
+  const YELLOW_LIMIT = 5, KNOCK_OUT = .4;
   // Consequências da partida no elenco: gols, assistências, notas, energia, cartões, suspensões e lesões.
   function applyAftermath(state, played, home, away, full, fixture = null) {
     const key = cupKey(fixture);
@@ -1254,7 +1270,8 @@ globalThis.V2 = (() => {
         player.ratingSum += line.rating;
         player.fitness = clamp(line.cond, 30, 100);
       }
-      // Regulamento padrão do BRASFC: 3 amarelos = 1 jogo; vermelho = 1 jogo. Contagem separada por competição.
+      // Vermelho = 1 jogo; amarelos acumulam até YELLOW_LIMIT = 1 jogo. Contagem separada por competição.
+      // (O motor dá ~2,5 amarelos por time e jogo; com 3 amarelos quase toda rodada alguém ficava de fora.)
       const suspend = player => {
         if (key) { player.cupBans = { ...(player.cupBans || {}), [key]: Math.max(1, player.cupBans?.[key] || 0) }; } else player.ban = Math.max(1, player.ban);
       };
@@ -1262,15 +1279,17 @@ globalThis.V2 = (() => {
         const player = club.players.find(entry => entry.id === id);
         if (key) {
           player.cupYellows = { ...(player.cupYellows || {}), [key]: (player.cupYellows?.[key] || 0) + 1 };
-          if (player.cupYellows[key] >= 3) { player.cupYellows[key] = 0; suspend(player); }
-        } else if (++player.yellows >= 3) { player.yellows = 0; suspend(player); }
+          if (player.cupYellows[key] >= YELLOW_LIMIT) { player.cupYellows[key] = 0; suspend(player); }
+        } else if (++player.yellows >= YELLOW_LIMIT) { player.yellows = 0; suspend(player); }
       }
       for (const id of played.sentOff || []) if (ids.has(id)) suspend(club.players.find(entry => entry.id === id));
       for (const id of played.injured || []) if (ids.has(id)) {
         const player = club.players.find(entry => entry.id === id);
-        // Mesma faixa do BRASFC (7–18 dias, até 30 se esgotado), em rodadas semanais.
-        const days = 7 + Math.floor(rng() * ((player.fitness < 60 ? 30 : 18) - 7 + 1));
-        player.injury = Math.max(player.injury, Math.ceil(days / 7));
+        // A maioria das lesões é pancada: o jogador sai de campo mas está de volta na rodada seguinte. Só
+        // KNOCK_OUT delas tira o jogador de jogos: 1 rodada, às vezes 2; 3 só se estava esgotado.
+        if (rng() >= KNOCK_OUT) continue;
+        const roll = rng();
+        player.injury = Math.max(player.injury, player.fitness < 60 && roll < .25 ? 3 : roll < .7 ? 1 : 2);
       }
     }
   }
