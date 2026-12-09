@@ -3,7 +3,7 @@
 export { Match, simulateMatch, matchLevelShift, HALF_LENGTH_TICKS, LEVEL_REFERENCE } from '#lib/engine/match.ts';
 export { ENGINE_VERSION, DEFAULT_RULES, PITCH } from '#lib/engine/types.ts';
 export { ALL_ATTRIBUTES, ATTRIBUTE_LABELS, TECHNICAL, PHYSICAL, MENTAL, GOALKEEPING, computeOverall, generateAttributes, roleGroup, averageOf } from '#lib/engine/attributes.ts';
-export { computeResult, possessionPct, rate, teamStatsFromEvents } from '#lib/engine/stats.ts';
+export { computeResult, playerStatsFromEvents, possessionPct, rate, teamStatsFromEvents } from '#lib/engine/stats.ts';
 export { narrate } from '#lib/engine/narration.ts';
 export { COACH_PROFILES, planAgainst } from '#lib/engine/ai-coach.ts';
 export { presetInstructions, paramsFromInstructions, INSTRUCTION_KEYS, INSTRUCTION_LABELS } from '#lib/engine/instructions.ts';

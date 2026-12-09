@@ -996,7 +996,10 @@ button.cup-row:hover span { color: var(--accent); }
 .bf-lineup .opponent { margin-top: 0; padding: 6px 10px; }
 .bf-lineup .opponent > div { flex: 1; }
 
-.squad-wrap { overflow: hidden; align-self: stretch; }
+/* Elenco: as linhas encolhem para caber; com elenco grande (mais de ~30), a tabela rola na vertical, com o cabeçalho fixo
+   e uma barra fina à vista para mostrar que há mais jogadores. */
+.squad-wrap { overflow-x: hidden; overflow-y: auto; align-self: stretch; overscroll-behavior: contain; }
+.squad-wrap { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .squad-table tbody td { height: clamp(17px, calc((100vh - 200px) / var(--n, 30)), 24px); padding-top: 0; padding-bottom: 0; }
 /* Sem barras de rolagem à vista (a rolagem continua funcionando com a roda do mouse onde existir). */
 * { scrollbar-width: none; }
@@ -1133,3 +1136,16 @@ img, svg { -webkit-user-drag: none; }
   max-height: 11rem;
   overflow: auto;
 }
+
+/* nota ao vivo do jogador (tela de substituições): no canto da camisa, pela faixa */
+.bf-man .bf-nota { position: absolute; top: -4px; right: -10px; padding: 0 4px; border-radius: 5px; font-style: normal; font-size: .62rem; font-weight: 900; line-height: 1.35;
+  font-variant-numeric: tabular-nums; box-shadow: 0 1px 3px #000a; pointer-events: none; }
+.bf-nota.hi { background: #7fdc6a; color: #0d2a0a; }
+.bf-nota.mid { background: #f2c14e; color: #2a1f05; }
+.bf-nota.lo { background: #f0716a; color: #2a0a08; }
+.bf-nota.best { background: #c5fb79; color: #13210c; box-shadow: 0 0 0 1px #fff, 0 0 10px #c5fb79aa; }
+/* vagas livres no campo da partida (as mesmas da Escalação): nome apagado na grama, acendem ao arrastar um titular */
+.bf-slot { position: absolute; transform: translate(-50%, -50%); padding: 2px 7px; border-radius: 6px; border: 1px dashed transparent; color: #ffffff38; font-size: .7rem; font-weight: 900;
+  letter-spacing: .04em; pointer-events: auto; user-select: none; transition: color .15s, border-color .15s, background .15s; }
+.bf-slot.can, .bf-slot.drop-ok { color: #ffffffb0; border-color: #f2c14e; cursor: pointer; }
+.bf-slot.drop-hover, .bf-slot.can:hover { color: #fff; border-style: solid; border-color: #fff; background: #f2c14e55; }

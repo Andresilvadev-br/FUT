@@ -700,15 +700,18 @@
   }
   // Quantas linhas de tabela cabem na área central sem rolar (altura da janela menos cabeçalhos e filtros).
   const rowsThatFit = (reserved, row = 29) => Math.max(6, Math.floor((window.innerHeight - reserved) / row));
+  // Faixas de overall do Mercado: de/até no número que o jogo mostra (o limite de cima fica na faixa seguinte).
+  const OVR_BANDS = [['0-45', 'Overall até 45'], ['45-60', 'Overall 45 – 60'], ['60-75', 'Overall 60 – 75'], ['75-0', 'Overall 75+']];
   function marketSearch(club) {
-    const q = plain(market.q.trim()), ovr = Number(market.ovr) ? Number(market.ovr) + FORCE_SHIFT : 0, age = Number(market.age) || 99, price = Number(market.price) || Infinity;
+    const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split('-').map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [];
     for (const other of Object.values(career.clubs)) {
       if (other.id === club.id) continue;
       if (market.league && other.country + '-' + other.division !== market.league) continue;
       if (market.club && other.id !== market.club) continue;
       for (const player of other.players) {
-        if (player.loan || player.skill < ovr || player.age > age) continue;
+        if (player.loan || player.age > age) continue;
+        if (market.ovr) { const shown = F(player.skill); if (shown < ovrMin || (ovrMax && shown >= ovrMax)) continue; }
         if (market.pos && posCode(player) !== market.pos) continue;
         if (q && !plain(player.name).includes(q)) continue;
         if (price < Infinity && V2.playerPrice(player) > price) continue;
@@ -754,7 +757,7 @@
       select('league', 'Liga', 'Liga: todas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
       select('club', 'Clube', market.league ? 'Clube: todos' : 'Clube: escolha a liga', clubs.map(entry => [entry.id, entry.name])) +
       select('trait', 'Característica', 'Característica', marketTraits) +
-      select('ovr', 'Overall mínimo', 'Overall: qualquer', [40, 45, 50, 55, 60, 65, 70, 75].map(n => [n, 'Overall ' + n + '+'])) +
+      select('ovr', 'Faixa de overall', 'Overall: qualquer', OVR_BANDS) +
       select('age', 'Idade máxima', 'Idade: qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
       select('price', 'Valor máximo', 'Valor: qualquer', marketPrices.map(n => [n, 'Até ' + words(n)])) +
       btn('Limpar', 'market-clear', '', 'small mk-clear') + '</div>';
@@ -1798,15 +1801,22 @@
     const left = squad.subsLeft - subs.length;
     const picked = id => live.pick === id && live.pickSide === side;
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    // O melhor em campo do time ganha uma estrela (só depois de algum lance, para não marcar todo mundo com 6,0).
+    const top = squad.onPitch.reduce((lead, item) => !lead || item.rating > lead.rating ? item : lead, null);
+    const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad.onPitch.map(item => {
       const open = human && !pendingOut.has(item.id);
       return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="left:' + item.x + '%;top:' + (6 + item.y * .86) + '%"' +
         (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' :
           // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
           human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
+        '<i class="bf-nota ' + (item.rating >= 7 ? 'hi' : item.rating >= 6 ? 'mid' : 'lo') + (item.id === best ? ' best' : '') + '" title="Nota na partida">' + (item.id === best ? '★ ' : '') + item.rating.toFixed(1) + '</i>' +
         '<b>' + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : '') + (item.injured ? ' <i class="hurt-x">✚</i>' : '') + '</b><small>' +
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
+    // Vagas livres da grade (as mesmas da Escalação), com o nome apagado na grama: soltar um titular nelas muda a posição dele.
+    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="left:' + spot.x + '%;top:' + (6 + spot.y * .86) + '%"' +
+      ' data-ldrag="' + esc(side + '|' + spot.key + '|slot') + '" data-action="live-pick" data-value="' + esc(side + '|' + spot.key + '|slot') + '" role="button" tabindex="-1" title="Levar um titular para ' + spot.label + '">' + spot.label + '</span>').join('') : '';
     const bench = squad.bench.map(item => {
       const open = human && !pendingIn.has(item.id) && left > 0;
       return '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? ' coming' : '') + (picked(item.id) ? ' active' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' && open ? ' can' : '') + '"' +
@@ -1832,7 +1842,7 @@
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + controls + advance + '</section>';
+      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + advance + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -1840,8 +1850,8 @@
     const humanHere = ['home', 'away'].some(side => isHuman(entry.fixture[side]) && !entry.match.finished);
     const pickName = live.pick ? entry.match.player(live.pick)?.name || '' : '';
     const hint = !humanHere ? 'Escalações e banco dos dois times. Só o treinador do time pode mexer.' :
-      live.pick ? (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, ou em outro titular para trocar de posição.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.') :
-        'Arraste a camisa de um reserva sobre um titular para substituir, ou um titular sobre outro para trocar de posição.';
+      live.pick ? (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, em outro titular para trocar de posição ou numa vaga livre do campo.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.') :
+        'Arraste a camisa de um reserva sobre um titular para substituir, um titular sobre outro para trocar de posição, ou um titular para uma vaga livre do campo.';
     return '<div class="bf-subs">' + subsSide(entry, 'home') + '<section class="bf-center"><div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
       '<div class="bf-scoreboard"><span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span></div>' +
       '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' + statsTable(view) +
@@ -1863,6 +1873,19 @@
     live.pick = null; live.pickSide = null; live.pickWhere = null;
     try { await decide(entry, side, { swap: [a, b] }); announce(one + ' e ' + two + ' trocaram de posição.'); paintLive(); settleLive(before); }
     catch (error) { fail(error); paintLive(); }
+  }
+  // Titular levado para uma vaga livre: a formação muda só naquela vaga, e o jogador desliza até lá.
+  async function liveMove(side, id, key) {
+    const entry = live.entries[live.subs];
+    const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
+    const name = entry.match.player(id)?.name, label = V2.GRID.find(slot => slot.key === key)?.label || key;
+    live.pick = null; live.pickSide = null; live.pickWhere = null;
+    try {
+      await decide(entry, side, { place: { id, key } });
+      announce(name + ' vai jogar de ' + label + (entry.match.phase === 'half_time' ? '.' : ' a partir da próxima parada.'));
+      paintLive(); settleLive(before);
+    } catch (error) { fail(error); }
+    paintLive();
   }
   // Os dois jogadores deslizam para as vagas novas.
   function settleLive(before) {
@@ -2195,14 +2218,20 @@
   }
 
   /* ---------- propostas ---------- */
+  // Proposta pelo seu jogador é rara: depois de uma, o clube passa OFFER_REST rodadas sem outra; dali em diante a
+  // chance é 1 em OFFER_REST por rodada. Em média, uma proposta a cada ~28 rodadas.
+  const OFFER_REST = 14;
   function generateOffers(week) {
     career.offers = [];
     if (career.complete) return;
+    const wait = career.offerWait ||= {};
     for (const coach of career.coaches) {
       const club = career.clubs[coach.clubId];
       if (!club) continue;
+      if (wait[club.id] == null) wait[club.id] = OFFER_REST;
+      if (wait[club.id] > 0) { wait[club.id]--; continue; }
       const rng = V2.random(career.seed + '|oferta|' + career.year + '|' + week + '|' + club.id);
-      if (rng() > .38) continue;
+      if (rng() > 1 / OFFER_REST) continue;
       const candidates = club.players.filter(player => !player.loan && !player.retiring && player.position !== 'GOL' && club.players.filter(entry => entry.position === player.position).length > 3);
       if (!candidates.length || club.players.length <= 15) continue;
       const player = candidates.sort((a, b) => b.skill - a.skill)[Math.floor(rng() * Math.min(8, candidates.length))];
@@ -2211,6 +2240,7 @@
       if (!buyers.length) continue;
       const buyer = buyers[Math.floor(rng() * buyers.length)];
       career.offers.push({ id: club.id + '|' + week + '|' + player.id, clubId: club.id, buyer: buyer.id, playerId: player.id, price, countered: false });
+      wait[club.id] = OFFER_REST;
     }
   }
   function maybeShowOffer() {
@@ -2712,6 +2742,7 @@
       case 'live-pick': {
         const [side, id, where] = value.split('|');
         if (!live) return;
+        if (where === 'slot') { if (live.pick && live.pickSide === side && live.pickWhere === 'pitch') await liveMove(side, live.pick, id); return; }
         if (live.pick && live.pick !== id && live.pickSide === side && live.pickWhere === 'pitch' && where === 'pitch') { await livePlace(side, live.pick, id); return; }
         if (live.pick && live.pickSide === side && live.pickWhere !== where) { await liveSwap(side, live.pickWhere === 'pitch' ? live.pick : id, live.pickWhere === 'pitch' ? id : live.pick); return; }
         if (live.pick === id) { live.pick = null; live.pickSide = null; live.pickWhere = null; }
@@ -3348,7 +3379,7 @@
   app.addEventListener('pointerdown', event => {
     if (!live || live.subs === null || event.button !== 0) return;
     const el = event.target.closest('[data-ldrag]');
-    if (!el) return;
+    if (!el || el.dataset.ldrag.endsWith('|slot')) return;
     ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
     event.preventDefault();
   });
@@ -3366,7 +3397,7 @@
       const [s2, , w2] = el.dataset.ldrag.split('|');
       if (el === ldrag.el || s2 !== side) return false;
       if (where === 'bench') return w2 === 'pitch' && !el.dataset.leaving;
-      return w2 === 'pitch' || (!leaving && w2 === 'bench');
+      return w2 === 'pitch' || w2 === 'slot' || (!leaving && w2 === 'bench');
     });
     ldrag.targets.forEach(el => el.classList.add('drop-ok'));
     ldrag.el.classList.add('drag-src');
@@ -3399,7 +3430,8 @@
       const [, other, place] = d.hover.dataset.ldrag.split('|'), mine = d.key.split('|')[1];
       if (pending || !live || live.subs === null) return;
       pending = true;
-      const change = d.where === 'pitch' && place === 'pitch' ? livePlace(d.side, mine, other) :
+      const change = d.where === 'pitch' && place === 'slot' ? liveMove(d.side, mine, other) :
+        d.where === 'pitch' && place === 'pitch' ? livePlace(d.side, mine, other) :
         liveSwap(d.side, d.where === 'pitch' ? mine : other, d.where === 'pitch' ? other : mine);
       change.catch(fail).finally(() => { pending = false; });
       return;

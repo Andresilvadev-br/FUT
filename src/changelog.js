@@ -3,6 +3,48 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.4',
+    date: '2026-12-09',
+    title: 'Vagas no campo da partida',
+    summary: 'As posições fixas da Escalação também no campo da partida, elenco grande inteiro na tela e o retrato do técnico visível em qualquer cor de clube.',
+    highlights: [
+      { demo: 'shirts', title: 'Vagas no campo da partida', text: 'No intervalo e nas paradas, o campo mostra as vagas livres da Escalação (ATA, SA, MC, VOL…). Arraste um titular para uma delas e ele passa a jogar ali; a formação se ajusta sozinha.' },
+      { demo: 'beginning', title: 'Retrato do técnico', text: 'Em "O início", o cartão do técnico mostra a silhueta e as iniciais com a tinta certa para a cor do clube: escura em clubes brancos ou amarelos, clara nos escuros.' }
+    ],
+    novidades: [
+      'Vagas fixas da Escalação no campo da partida: arraste um titular para uma vaga livre para mudar a posição dele durante o jogo.'
+    ],
+    melhorias: [
+      'Mercado: o filtro de overall agora é por faixa (até 45, 45 – 60, 60 – 75, 75+) no lugar de "45+, 50+, 55+…".',
+      'Retrato do técnico em "O início" com silhueta e iniciais.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Propostas de outros clubes pelos seus jogadores chegavam quase toda rodada: agora são raras, cerca de uma a cada 28 rodadas, nunca duas seguidas.',
+      'Elenco com muitos jogadores era cortado no fim da tabela: agora a tabela rola, com o cabeçalho fixo.',
+      'Retrato do técnico ficava todo branco em clubes de cor clara (como o Novorizontino).'
+    ]
+  },
+  {
+    version: '1.0.3',
+    date: '2026-12-09',
+    title: 'Nota ao vivo',
+    summary: 'A tela de substituições mostra a nota de cada jogador durante a partida, e meio-campistas e meias deixaram de aparecer como improvisados na posição certa.',
+    highlights: [
+      { demo: 'shirts', title: 'Nota ao vivo', text: 'Cada jogador em campo tem a nota da partida no canto da camisa (verde, amarela ou vermelha), e o melhor do time ganha uma estrela. Ajuda a decidir quem sai.' }
+    ],
+    novidades: [
+      'Nota ao vivo (0 a 10) de cada jogador em campo na tela de substituições, com estrela para o melhor do time.'
+    ],
+    melhorias: [
+      'Meio-campista (MC) e meia ofensivo (MEI) contam um ao outro como posição secundária, como o "M" do Brasfoot: aparecem na posição e o melhor 11 já leva isso em conta.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'A Escalação marcava como improvisado (vermelho) quem só estava adaptado (amarelo): a conta usava o rendimento, não o encaixe na vaga.'
+    ]
+  },
+  {
     version: '1.0.2',
     date: '2026-12-09',
     title: 'Vários treinadores na rodada',
