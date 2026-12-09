@@ -242,3 +242,12 @@ tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var
   .bf-lineup .preset-save { flex: 1 1 140px; min-width: 0; }
   .bf-lineup .field.presets > span { font-size: .68rem; }
 }
+/* Afinidade encaixada no cabeçalho da Escalação: o texto de ajuda fica numa linha só (reticências se faltar
+   espaço) e, em telas estreitas, o selo perde a barrinha. */
+.board-head .lineup-help { flex: 1 1 0; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.board-head:has(.lineup-help) { flex-wrap: nowrap; }
+.board-head:has(.lineup-help) .head-facts { flex-wrap: nowrap; flex: none; }
+@media (max-width: 1366px) {
+  .head-facts .affinity .aff-bar { display: none; }
+  .board-head:has(.lineup-help) .head-facts span { padding: 4px 8px; }
+}
