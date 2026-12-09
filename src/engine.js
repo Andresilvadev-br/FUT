@@ -369,7 +369,7 @@ globalThis.V2 = (() => {
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
-      schema: 1, seed, dateScale: 1000, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
+      schema: 1, seed, dateScale: 1000, management: 1, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
       catalogName: catalog.name, clubs: structuredClone(clubs), history: [],
       coaches: coaches.map(coach => ({ name: coach.name.trim(), clubId: coach.clubId })),
       latest: null, marketLedger: [], news: [], options: { ...defaultOptions(), ...options },
@@ -495,9 +495,9 @@ globalThis.V2 = (() => {
     for (const club of Object.values(state.clubs)) {
       assignPositions(club);
       club.tactic = normalizeTactic(club.tactic, club, humans.has(club.id));
-      const members = new Set(club.players.map(player => player.id));
-      club.tactic.starters = [...new Set(club.tactic.starters.filter(id => members.has(id)))];
-      if (Array.isArray(club.tactic.bench)) club.tactic.bench = [...new Set(club.tactic.bench.filter(id => members.has(id)))];
+      const members = club.tactic.starters.length || club.tactic.bench?.length || club.tactic.grid ? new Set(club.players.map(player => player.id)) : null;
+      if (club.tactic.starters.length) club.tactic.starters = [...new Set(club.tactic.starters.filter(id => members.has(id)))];
+      if (club.tactic.bench?.length) club.tactic.bench = [...new Set(club.tactic.bench.filter(id => members.has(id)))];
       if (club.tactic.grid) {
         const used = new Set();
         for (const [slot, id] of Object.entries(club.tactic.grid)) {
@@ -891,7 +891,7 @@ globalThis.V2 = (() => {
   function cash(club, week, label, amount, kind = 'outros') {
     club.budget += amount;
     club.finances.unshift({ week, label, amount, kind });
-    club.finances = club.finances.slice(0, 60);
+    if (club.finances.length > 60) club.finances.length = 60;
     club.book ||= {};
     club.book[kind] = (club.book[kind] || 0) + amount;
   }
@@ -1294,7 +1294,30 @@ globalThis.V2 = (() => {
   }
   function tvIncome(state, club) {
     const deal = club.tvDeal && club.tvDeal.until >= state.year ? club.tvDeal.id : 'liga';
-    return (tvOffers(state, club).find(offer => offer.id === deal) || tvOffers(state, club)[0]).perRound;
+    const tv = state.leagues[club.country + '-' + club.division]?.tv || 0;
+    if (deal === 'ppv') return Math.round(tv * (.4 + .7 * audience(state, club)) / 1000) * 1000;
+    if (deal === 'longo') return Math.round(tv * 1.1 / 1000) * 1000;
+    return tv;
+  }
+  const staffAreas = { medico: 'Departamento médico', fisico: 'Preparação física' };
+  function staffCost(club) {
+    const units = Object.keys(staffAreas).reduce((sum, area) => sum + ((club.staff?.[area] || 1) - 1), 0);
+    return units * Math.max(1000, Math.round(typicalPayroll(club) * .025 / 100) * 100);
+  }
+  function setStaff(state, clubId, area, level) {
+    const club = state.clubs[clubId];
+    if (!club || club.guest || state.complete || !Object.hasOwn(staffAreas, area) || ![1, 2, 3].includes(level)) throw Error('Nível de comissão técnica inválido.');
+    if (level > (club.staff?.[area] || 1) && club.budget < Math.max(10000, wagesOf(club) * 4)) throw Error('Reserve quatro rodadas de folha antes de ampliar a comissão.');
+    (club.staff ||= {})[area] = level;
+    return staffCost(club);
+  }
+  function financeProjection(state, club) {
+    const rounds = state.complete ? 0 : state.lastWeek - state.week + 1;
+    const income = tvIncome(state, club) + (club.sponsor?.until >= state.year ? club.sponsor.perRound : 0);
+    const recurring = wagesOf(club) + (loanWagesOwed(state)[club.id] || 0) + academyCost(club, club.academy || 1) + maintenanceOf(club) + staffCost(club);
+    const debt = (club.loans || []).reduce((sum, loan) =>
+      sum + Math.min(loan.principal + loan.interest, loan.installment * Math.min(rounds, loan.left)), 0);
+    return { rounds, income, recurring, debt, projected: club.budget + rounds * (income - recurring) - debt };
   }
   function chooseTv(state, clubId, id) {
     const club = state.clubs[clubId];
@@ -1308,7 +1331,7 @@ globalThis.V2 = (() => {
   // Dá para pegar valores grandes (dezenas de milhões em clube grande) e pagar em até duas temporadas.
   const LOAN_TERMS = { 20: .08, 38: .15, 76: .28 };
   function loanLimit(state, club) {
-    const value = club.players.reduce((sum, player) => sum + playerPrice(player), 0);
+    const value = club.players.reduce((sum, player) => sum + (player.loan ? 0 : playerPrice(player)), 0);
     const owed = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
     return Math.max(0, Math.floor((value * .6 + typicalPayroll(club) * 40 - owed) / 50000) * 50000);
   }
@@ -1349,15 +1372,22 @@ globalThis.V2 = (() => {
   function baseWage(skill) { return 10000 * 2 ** ((skill - 62) / 7); }
   // Folha típica de um elenco do nível do clube: base do patrocínio e do caixa inicial.
   function typicalPayroll(club) { return baseWage((club.strength || 60) - 3) * 25; }
-  function renewContract(state, clubId, playerId, years) {
+  function renewContract(state, clubId, playerId, years, offer) {
     const club = state.clubs[clubId];
     const player = club?.players.find(entry => entry.id === playerId);
     const span = Number(years);
     if (!player) throw Error('Jogador não encontrado.');
     if (![1, 2, 3, 4].includes(span)) throw Error('Escolha de 1 a 4 temporadas.');
+    if (player.loan || player.precontract) throw Error('Contrato comprometido com outro clube.');
     if (player.contract > 2) throw Error('O contrato ainda é longo; renove quando faltarem duas temporadas ou menos.');
-    player.salary = Math.max(Math.round(player.salary * .9 / 100) * 100, Math.round(salaryDemand(player) * (span >= 3 ? 1.05 : 1) / 100) * 100);
-    player.contract = span + 1;
+    if (state.complete) throw Error('A temporada já terminou.');
+    const demand = Math.max(Math.round(player.salary * .9 / 100) * 100, Math.round(salaryDemand(player) * (span >= 3 ? 1.05 : 1) / 100) * 100);
+    if (!offer) { player.salary = demand; player.contract = span + 1; return player; }
+    const terms = { ...offer, years: span };
+    assertTerms(terms);
+    if (terms.salary < demand || (terms.bonus || 0) > Math.max(0, club.budget)) throw Error('Salário recusado ou saldo insuficiente para as luvas.');
+    if (terms.bonus) cash(club, state.week, 'Luvas · ' + player.name, -terms.bonus, 'salarios');
+    setPlayerTerms(player, terms);
     return player;
   }
   function contractEnd(state, player) { return state.year + Math.max(1, player.contract || 1) - 1; }
@@ -1388,6 +1418,8 @@ globalThis.V2 = (() => {
       cash(club, state.week, 'Folha salarial', -wagesOf(club), 'salarios');
       if (owed[club.id]) cash(club, state.week, 'Salários de jogadores emprestados', -owed[club.id], 'salarios');
       cash(club, state.week, 'Categorias de base', -academyCost(club, club.academy || 1), 'base');
+      const staff = staffCost(club);
+      if (staff) cash(club, state.week, 'Comissão técnica', -staff, 'staff');
       cash(club, state.week, 'Manutenção do estádio', -maintenanceOf(club), 'estadio');
       for (const loan of club.loans || []) {
         const pay = Math.min(loan.installment, loan.principal + loan.interest);
@@ -1464,23 +1496,17 @@ globalThis.V2 = (() => {
         player.contract = (player.contract || 1) - 1;
         if (player.contract > 0) continue;
         const coverage = club.players.length > 18 && club.players.filter(entry => entry.position === player.position).length > (player.position === 'GOL' ? 2 : 4);
-        if (!humans.has(club.id) || automatic.has(club.id) || !coverage) {
+        const affordable = club.budget >= 0 || salaryDemand(player) <= player.salary;
+        if ((!humans.has(club.id) && affordable) || (automatic.has(club.id) && contractMood(player) !== 'Insatisfeito com os minutos') || !coverage) {
           player.salary = salaryDemand(player);
           player.contract = 1 + hash(player.id + '|' + state.year) % 3;
           if (automatic.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou automaticamente até ' + (state.year + player.contract) + '.' });
           else if (humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou por falta de reposição no elenco.' });
           continue;
         }
-        const destinations = Object.values(state.clubs).filter(entry => !humans.has(entry.id) && entry.country === club.country && entry.players.length < 32);
-        const destination = destinations[hash(player.id + '|livre|' + state.year) % Math.max(1, destinations.length)];
-        club.players.splice(club.players.indexOf(player), 1);
-        club.tactic.starters = club.tactic.starters.filter(id => id !== player.id);
-        if (destination) {
-          player.salary = salaryDemand(player);
-          player.contract = 2;
-          destination.players.push(player);
-        }
-        state.marketLedger.unshift({ week: state.lastWeek, name: player.name, from: club.id, to: destination?.id || '', price: 0, free: true });
+        addFreeAgent(state, club, player);
+        state.marketLedger.unshift({ week: state.lastWeek, name: player.name, from: club.id, to: '', price: 0, free: true });
+        if (state.marketLedger.length > 60) state.marketLedger.length = 60;
         state.news.unshift({ week: 1, text: player.name + ' saiu do ' + club.name + ' ao fim do contrato.' });
       }
     }
@@ -1548,6 +1574,7 @@ globalThis.V2 = (() => {
       const shape = setup?.tactic.formation || entry.tactical?.[side].formation;
       if (entry.tactical) club.cohesion = clamp((club.cohesion || 0) + .9, 0, 48);
       for (const player of club.players) if (!lineup.includes(player)) serveBan(player, key);
+      for (const player of club.players) if (player.playingPromise && !played.players?.[player.id] && available(player, entry.fixture)) player.playingPromise.matches++;
       for (const event of played.events) {
         if (event.team !== club.id || (event.type && event.type !== 'goal')) continue;
         const scorer = event.pid && byId.get(event.pid);
@@ -1560,6 +1587,9 @@ globalThis.V2 = (() => {
         const line = played.players[player.id];
         if (!line) continue;
         player.apps++;
+        if (player.appearanceBonus && !club.nation && !club.guest) cash(club, entry.fixture.week, 'Bônus por jogo · ' + player.name, -player.appearanceBonus, 'salarios');
+        player.seasonMinutes = (player.seasonMinutes || 0) + line.min;
+        if (player.playingPromise) { player.playingPromise.matches++; player.playingPromise.minutes += line.min; }
         player.assists += line.a;
         player.ratingSum += line.rating;
         const conditionAtKickoff = conditions?.get(player.id) ?? player.fitness;
@@ -1594,6 +1624,7 @@ globalThis.V2 = (() => {
           continue;
         }
         // Mesma faixa do BRASFC (7–18 dias, até 30 se esgotado), em rodadas semanais.
+        player.injuryCount = (player.injuryCount || 0) + 1;
         const severity = entry.tactical ? Math.round((player.matchLoad || 0) / 11 + Math.max(0, player.age - 30) * .7) : 0;
         const days = 7 + Math.floor(rng() * ((player.fitness < 60 ? 30 : 18) + severity - 7 + 1));
         player.injury = Math.max(player.injury, Math.ceil(days / 7));
@@ -1661,29 +1692,35 @@ globalThis.V2 = (() => {
   }
   // Clubes e seleções pelo mesmo id: 'sel:BRA' é a seleção brasileira (elenco = jogadores convocados dos clubes).
   const nationCache = new WeakMap();
+  const nationBindings = new WeakMap();
+  function playerIndex(state) {
+    const stamp = state.year * 1000 + state.week;
+    const cached = nationCache.get(state);
+    if (cached?.stamp === stamp) return cached;
+    const index = { stamp, token: {}, players: new Map(), owner: new Map() };
+    for (const club of Object.values(state.clubs)) for (const player of club.players) {
+      index.players.set(player.id, player);
+      index.owner.set(player.id, club.id);
+    }
+    nationCache.set(state, index);
+    return index;
+  }
   function teamOf(state, id) {
     if (typeof id !== 'string') return null;
     if (!id.startsWith('sel:')) return state.clubs[id] || null;
     const nation = state.nations?.[id.slice(4)];
     if (!nation) return null;
-    let index = nationCache.get(state);
-    if (!index || index.stamp !== state.year * 1000 + state.week || index.count !== Object.keys(state.clubs).length) {
-      index = { stamp: state.year * 1000 + state.week, count: Object.keys(state.clubs).length, players: new Map(), owner: new Map() };
-      for (const club of Object.values(state.clubs)) for (const player of club.players) { index.players.set(player.id, player); index.owner.set(player.id, club.id); }
-      nationCache.set(state, index);
-    }
-    const key = index.stamp + '|' + nation.callup.join(',');
-    if (nation.boundKey !== key || !Object.getOwnPropertyDescriptor(nation, 'players')) {
+    const index = playerIndex(state), key = nation.callup.join(',');
+    const cached = nationBindings.get(nation);
+    if (cached?.token !== index.token || cached.key !== key) {
       const players = nation.callup.map(playerId => index.players.get(playerId)).filter(Boolean);
       Object.defineProperty(nation, 'players', { value: players, enumerable: false, writable: true, configurable: true });
-      Object.defineProperty(nation, 'boundKey', { value: key, enumerable: false, writable: true, configurable: true });
+      nationBindings.set(nation, { token: index.token, key });
     }
     return nation;
   }
   function playerClub(state, playerId) {
-    teamOf(state, 'sel:__');
-    const index = nationCache.get(state);
-    return index ? state.clubs[index.owner.get(playerId)] || null : null;
+    return state.clubs[playerIndex(state).owner.get(playerId)] || null;
   }
   function teamMap(state) {
     if (!state.nations || !Object.keys(state.nations).length) return state.clubs;
@@ -2481,17 +2518,21 @@ globalThis.V2 = (() => {
       for (const player of club.players) {
         if (advanced && player.rehab > 0) player.rehab--;
         if (healing.has(player.id) && player.injury > 0) {
-          player.injury--;
-          if (advanced && !player.injury) player.rehab = 2;
+          player.injury = Math.max(0, player.injury - (player.injury >= 3 && club.staff?.medico === 3 ? 2 : 1));
+          if (advanced && !player.injury) player.rehab = club.staff?.medico >= 2 ? 1 : 2;
         }
         const played = playedThisWeek.has(club.id) || selectedPlayers.has(player.id);
         if (advanced && player.matchLoad) player.matchLoad = Math.max(0, player.matchLoad - (played ? 27 : 48));
-        const baseRecovery = played ? 12 : 30;
+        // O ganho mínimo arredondado é 8, mesmo em reabilitação. Acima desse patamar
+        // a recuperação satura sem gerar o perfil completo dos jogadores que não entraram.
+        if (player.fitness >= 92) { player.fitness = 100; continue; }
+        const baseRecovery = (played ? 12 : 30) + ((club.staff?.fisico || 1) - 1) * 2;
         const recovery = baseRecovery * (0.85 + engineProfile(player).attributes.resistencia / 330) *
           (advanced && player.rehab ? .83 : 1);
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
       }
     }
+    if (state.management && round.engine === FOOTBALL_VERSION) cpuMarket(state);
     youthGrowth(state);
     if (state.week === retireWeek(state)) announceRetirements(state);
     reviewCoaches(state, state.week === state.lastWeek);
@@ -2698,6 +2739,8 @@ globalThis.V2 = (() => {
   function nextSeason(state) {
     if (!state.complete) throw Error('Conclua a temporada para avançar.');
     const { rankings, moves } = seasonMoves(state);
+    state.management ||= 1;
+    nationCache.delete(state);
     const champions = rankings.map(({ league, rows }) => ({ competition: state.definitions[league.country].name + ' · ' + league.name,
       club: state.clubs[league.champion || rows[0].id].name }));
     for (const cup of Object.values(state.cups)) {
@@ -2720,16 +2763,27 @@ globalThis.V2 = (() => {
     moves.forEach((move, id) => { state.clubs[id].division = move.division; });
     returnLoans(state);
     retirePlayers(state);
+    settlePrecontracts(state);
     expireContracts(state);
+    pruneFreeAgents(state);
     for (const club of Object.values(state.clubs)) {
       club.lastTrainingWeek = 0;
       for (const player of club.players) {
+        if (player.apps) {
+          player.record ||= { goals: 0, assists: 0, seasons: 0, bestGoals: 0 };
+          player.record.goals += player.goals;
+          player.record.assists += player.assists;
+          player.record.seasons++;
+          player.record.bestGoals = Math.max(player.record.bestGoals, player.goals);
+        }
         player.age++;
         // Jovens evoluem mais com minutos em campo; vindos da base, até o teto deles. Veteranos perdem força.
-        const growth = player.age < 25 ? 1 + (player.age < 23 && player.apps >= 12 ? 1 : 0) : player.age >= 34 ? -2 : player.age > 32 ? -1 : 0;
+        const minutes = player.seasonMinutes ?? player.apps * 70;
+        const growth = player.age < 25 ? (minutes >= 450 || player.age <= 21 ? 1 : 0) + (player.age < 23 && minutes >= 1080 ? 1 : 0) :
+          player.age >= 34 ? -2 : player.age > 32 ? -1 : 0;
         player.skill = clamp(Math.min(player.skill + growth, growth > 0 && player.ceiling ? Math.max(player.skill, player.ceiling) : 96), 32, 96);
         player.fitness = 100;
-        Object.assign(player, { goals: 0, assists: 0, apps: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
+        Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
       }
       club.book = {};
       club.cashflow = [];
@@ -2777,7 +2831,7 @@ globalThis.V2 = (() => {
     }
     const contract = player.contract || 2;
     factor *= contract >= 3 ? 1.15 : contract <= 1 ? .8 : 1;
-    return Math.round(playerPrice(player) * factor / 10000) * 10000;
+    return Math.min(player.releaseClause || Infinity, Math.round(playerPrice(player) * factor / 10000) * 10000);
   }
   // Quanto a mais o jogador pede para jogar num time mais fraco (null: não aceita de jeito nenhum).
   function moveAppeal(state, player, buyerId) {
@@ -2785,31 +2839,214 @@ globalThis.V2 = (() => {
     if (!buyer) return 1;
     const gap = player.skill - (buyer.strength || 60) - 4 + (buyer.division - 1) * 3;
     if (gap > 18) return null;
-    return 1 + Math.max(0, gap) * .07;
+    const above = buyer.players.filter(peer => peer.position === player.position && peer.skill > player.skill).length;
+    const ambition = player.age <= 23 && above >= 3 ? .12 : 0;
+    const prestige = clamp(((buyer.strength || 60) - 60) * .006, -.14, .14);
+    return Math.max(.90, 1 + Math.max(0, gap) * .07 + ambition - prestige);
   }
-  function playerPrice(player) { return Math.max(50000, Math.round(skillValue(player.skill) * ageValue(player.age || 25) / 10000) * 10000); }
+  function playerPrice(player) {
+    const age = player.age || 25;
+    const prospect = age <= 23 ? 1 + clamp((player.potential || 5) - 5, -5, 5) * .045 : 1;
+    const form = (player.apps || 0) >= 6 ? 1 + clamp(player.ratingSum / player.apps - 6.5, -1.5, 1.5) * .09 : 1;
+    return Math.max(50000, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 10000) * 10000);
+  }
+  // Frações da temporada simulada. Os regulamentos de datas reais não fazem parte deste calendário.
+  const marketWindows = { BRA: [.26, .48, .62], ARG: [.25, .49, .63], ENG: [.24, .45, .56] };
+  function marketWindow(state, club, week = state.week) {
+    if (state.complete) return null;
+    if (!state.management) return 'temporada';
+    const ratio = (week - 1) / Math.max(1, state.lastWeek - 1);
+    const [first, middle, close] = marketWindows[club?.country] || [.25, .46, .59];
+    if (ratio <= first) return 'inicial';
+    if (ratio >= middle && ratio <= close) return 'intermediária';
+    return null;
+  }
+  function requireMarket(state, club) {
+    if (!marketWindow(state, club)) throw Error('A janela de transferências deste país está fechada.');
+  }
+  function detachPlayer(club, player) {
+    club.players.splice(club.players.indexOf(player), 1);
+    club.tactic.starters = club.tactic.starters.filter(id => id !== player.id);
+    if (club.tactic.bench) club.tactic.bench = club.tactic.bench.filter(id => id !== player.id);
+    if (club.tactic.grid) for (const slot of Object.keys(club.tactic.grid)) if (club.tactic.grid[slot] === player.id) club.tactic.grid[slot] = '';
+  }
+  function assertTerms(terms) {
+    if (!terms || !Number.isSafeInteger(terms.salary) || terms.salary < 100 || ![1, 2, 3, 4].includes(terms.years) ||
+        ['bonus', 'clause', 'appearance'].some(field => !Number.isSafeInteger(terms[field] ?? 0) || (terms[field] ?? 0) < 0) ||
+        ![undefined, 0, 45, 65].includes(terms.minutes)) throw Error('Termos de contrato inválidos.');
+  }
+  function setPlayerTerms(player, terms, extraYear = true) {
+    player.salary = Math.round(terms.salary / 100) * 100;
+    player.contract = terms.years + Number(extraYear);
+    if (terms.appearance) player.appearanceBonus = terms.appearance; else delete player.appearanceBonus;
+    if (terms.clause) player.releaseClause = terms.clause; else delete player.releaseClause;
+    if (terms.minutes) player.playingPromise = { target: terms.minutes, minutes: 0, matches: 0 };
+    else delete player.playingPromise;
+  }
+  function contractMood(player) {
+    const promise = player.playingPromise;
+    if (promise?.matches >= 6 && promise.minutes / promise.matches < promise.target) return 'Insatisfeito com os minutos';
+    if (player.contract <= 1 && player.salary < salaryDemand(player) * .85) return 'Quer negociar';
+    return 'Satisfeito';
+  }
+  function releasePlayer(state, clubId, playerId) {
+    const club = state.clubs[clubId], player = club?.players.find(entry => entry.id === playerId);
+    if (!player || player.loan || player.precontract || !canRelease(club, player) || state.complete) throw Error('Rescisão indisponível para este jogador.');
+    const fee = Math.round(player.salary * Math.min(12, 2 + (player.contract || 1) * 2));
+    if (club.budget < fee) throw Error('Saldo insuficiente para pagar a rescisão.');
+    cash(club, state.week, 'Rescisão · ' + player.name, -fee, 'salarios');
+    addFreeAgent(state, club, player);
+    return fee;
+  }
+  function addFreeAgent(state, club, player) {
+    detachPlayer(club, player);
+    nationCache.delete(state);
+    delete player.playingPromise;
+    delete player.releaseClause;
+    delete player.precontract;
+    player.contract = 0;
+    (state.freeAgents ||= []).push({ player, from: club.id, year: state.year });
+  }
+  function pruneFreeAgents(state) {
+    if (!state.freeAgents) return;
+    state.freeAgents = state.freeAgents.filter(({ player, year }) => {
+      if (year < state.year) player.age++;
+      return state.year - year < 2 && player.age < 39;
+    });
+  }
+  function hireFreeAgent(state, clubId, playerId, terms) {
+    const club = state.clubs[clubId];
+    const record = state.freeAgents?.find(entry => entry.player.id === playerId);
+    if (!club || club.guest || club.players.length >= 35 || !record) throw Error('Contratação livre indisponível.');
+    requireMarket(state, club);
+    assertTerms(terms);
+    const { player } = record;
+    const appeal = moveAppeal(state, player, clubId);
+    const bonus = terms.bonus || 0;
+    if (!appeal || terms.salary < Math.round(salaryDemand(player) * appeal * .95) || club.budget < bonus) throw Error('O salário ou as luvas não foram aceitos.');
+    if (bonus) cash(club, state.week, 'Luvas · ' + player.name, -bonus, 'salarios');
+    setPlayerTerms(player, terms);
+    state.freeAgents.splice(state.freeAgents.indexOf(record), 1);
+    club.players.push(player);
+    nationCache.delete(state);
+    state.marketLedger.unshift({ week: state.week, name: player.name, from: record.from, to: clubId, price: 0, free: true });
+    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    return player;
+  }
+  function activateReleaseClause(state, ownerId, buyerId, playerId, terms) {
+    const player = state.clubs[ownerId]?.players.find(entry => entry.id === playerId);
+    const price = player?.releaseClause;
+    if (!Number.isSafeInteger(price) || price < 1) throw Error('Este jogador não tem multa rescisória.');
+    assertTerms(terms);
+    const appeal = moveAppeal(state, player, buyerId);
+    if (!appeal || terms.salary < Math.round(salaryDemand(player) * appeal * .95)) throw Error('O jogador recusou o salário.');
+    return transfer(state, ownerId, buyerId, playerId, false, price, terms);
+  }
+  function signPrecontract(state, originId, buyerId, playerId, terms) {
+    const origin = state.clubs[originId], buyer = state.clubs[buyerId];
+    const player = origin?.players.find(entry => entry.id === playerId);
+    if (state.complete || state.week < Math.ceil(state.lastWeek / 2) || !player || !buyer || buyer.guest || buyer === origin ||
+        player.loan || player.precontract || player.contract > 1 || player.retiring) throw Error('Pré-contrato indisponível.');
+    assertTerms(terms);
+    const appeal = moveAppeal(state, player, buyerId);
+    if (!appeal || terms.salary < Math.round(salaryDemand(player) * appeal * .95) || buyer.budget < (terms.bonus || 0)) throw Error('O atleta recusou os termos do pré-contrato.');
+    player.precontract = { buyerId, terms: { ...terms }, year: state.year };
+    return player;
+  }
+  function settlePrecontracts(state) {
+    const moves = Object.values(state.clubs).flatMap(club => club.players.filter(player => player.precontract).map(player => [club, player]));
+    for (const [club, player] of moves) {
+      const { buyerId, terms, year } = player.precontract;
+      delete player.precontract;
+      const buyer = state.clubs[buyerId];
+      if (year !== state.year || !buyer || buyer.players.length >= 35 || (terms.bonus && buyer.budget < terms.bonus)) continue;
+      detachPlayer(club, player);
+      if (terms.bonus) cash(buyer, state.week, 'Luvas · ' + player.name, -terms.bonus, 'salarios');
+      // O contador geral de contratos ainda descontará a temporada encerrada.
+      setPlayerTerms(player, terms);
+      buyer.players.push(player);
+      state.marketLedger.unshift({ week: state.week, name: player.name, from: club.id, to: buyerId, price: 0, free: true });
+      if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    }
+  }
+  function cpuMarket(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const code of state.countries) {
+      const window = marketWindow(state, { country: code });
+      const previous = marketWindow(state, { country: code }, state.week - 1);
+      if (!window || state.week > 1 && previous === window) continue;
+      const clubs = Object.values(state.clubs).filter(club => club.country === code && !club.guest && !humans.has(club.id));
+      for (const club of clubs) {
+        const payroll = wagesOf(club);
+        if (club.players.length >= 30 || club.budget < payroll * 16) continue;
+        const counts = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
+        club.players.forEach(player => counts[player.position]++);
+        const target = Object.keys(counts).find(pos => counts[pos] < SQUAD_MIN[pos]);
+        if (!target && hash(club.id + '|' + state.year + '|' + window) % 4) continue;
+        const position = target || ['DEF', 'MEI', 'ATA'][hash(club.id) % 3];
+        const peers = club.players.filter(player => player.position === position).map(player => player.skill).sort((a, b) => a - b);
+        const threshold = target ? (peers[0] ?? club.strength - 6) - 2 : peers[Math.floor(peers.length / 2)] + 2;
+        const affordable = (player, price) => {
+          const appeal = moveAppeal(state, player, club.id);
+          const salary = Math.round(salaryDemand(player) * (appeal || 1) / 100) * 100;
+          return appeal && player.skill >= threshold && club.budget - price >= (payroll + salary) * 14 && salary <= payroll * .18 ? salary : 0;
+        };
+        const free = state.freeAgents?.find(({ player }) => player.position === position && affordable(player, 0));
+        if (free) {
+          hireFreeAgent(state, club.id, free.player.id, { salary: affordable(free.player, 0), years: 2 });
+          continue;
+        }
+        const offset = hash(state.seed + '|' + club.id + '|' + window + '|' + state.year) % clubs.length;
+        for (let i = 0; i < Math.min(8, clubs.length); i++) {
+          const seller = clubs[(i + offset) % clubs.length];
+          if (seller === club) continue;
+          const available = seller.players.filter(player => player.position === position && !player.loan && !player.precontract && !player.retiring)
+            .sort((a, b) => a.skill - b.skill);
+          const player = available.slice(0, Math.max(0, available.length - 2)).find(player => canRelease(seller, player) &&
+            affordable(player, playerPrice(player)));
+          if (!player) continue;
+          const price = playerPrice(player);
+          transfer(state, seller.id, club.id, player.id, false, price, { salary: affordable(player, price), years: 2 });
+          break;
+        }
+      }
+    }
+  }
+  function toggleWatch(state, clubId, playerId) {
+    const club = state.clubs[clubId];
+    if (!club || typeof playerId !== 'string' || !playerId) throw Error('Atleta inválido.');
+    const list = club.watch ||= [];
+    if (list.includes(playerId)) { list.splice(list.indexOf(playerId), 1); return false; }
+    if (list.length >= 60) throw Error('A lista de observação tem 60 jogadores.');
+    if (!(state.freeAgents || []).some(entry => entry.player.id === playerId) &&
+        !Object.values(state.clubs).some(team => team.players.some(player => player.id === playerId))) throw Error('Atleta indisponível.');
+    list.push(playerId);
+    return true;
+  }
   function transfer(state, from, to, playerId, selling = false, agreed = null, terms = null) {
     if (state.complete) throw Error('A janela reabre na próxima temporada.');
     const origin = state.clubs[from], destination = state.clubs[to];
     if (!origin || !destination || from === to) throw Error('Clubes da transferência inválidos.');
+    requireMarket(state, destination);
     const index = origin.players.findIndex(player => player.id === playerId);
     if (index < 0) throw Error('O jogador já saiu desse clube.');
     const player = origin.players[index];
     if (player.loan) throw Error('Jogador emprestado não pode ser negociado.');
+    if (player.precontract || player.retiring) throw Error('Este jogador firmou pré-contrato ou vai se aposentar.');
     if (!canRelease(origin, player)) {
       throw Error('O clube de origem precisa manter cobertura no elenco.');
     }
     if (destination.players.length >= 35) throw Error('O clube de destino atingiu o limite do elenco.');
     if (agreed !== null && (!Number.isSafeInteger(Math.round(agreed)) || typeof agreed !== 'number' || agreed < 1)) throw Error('Preço de transferência inválido.');
-    if (terms && (!Number.isSafeInteger(Math.round(terms.salary)) || terms.salary < 100 ||
-        !Number.isInteger(terms.years) || terms.years < 1 || terms.years > 4)) throw Error('Salário ou duração do contrato inválido.');
+    if (terms) assertTerms(terms);
     const price = agreed !== null ? Math.round(agreed) : selling ? Math.round(playerPrice(player) * 0.8) : playerPrice(player);
-    if (destination.budget < price) throw Error('O clube de destino tem saldo insuficiente.');
-    origin.players.splice(index, 1);
-    origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
+    const bonus = terms?.bonus || 0;
+    if (destination.budget < price + bonus) throw Error('O clube de destino tem saldo insuficiente.');
+    detachPlayer(origin, player);
     destination.players.push(player);
-    player.salary = terms?.salary ? Math.round(terms.salary / 100) * 100 : Math.max(player.salary, salaryDemand(player));
-    player.contract = terms?.years ? Number(terms.years) + 1 : 3;
+    nationCache.delete(state);
+    setPlayerTerms(player, terms || { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
+    if (bonus) cash(destination, state.week, 'Luvas · ' + player.name, -bonus, 'salarios');
     cash(origin, state.week, 'Venda · ' + player.name, price, 'vendas');
     cash(destination, state.week, 'Contratação · ' + player.name, -price, 'compras');
     state.marketLedger.unshift({ week: state.week, name: player.name, from, to, price });
@@ -2864,6 +3101,7 @@ globalThis.V2 = (() => {
     const error = Math.round((rng() * 2 - 1) * (14 - level * 2.4));
     return {
       id: club.id + ':b' + state.year + '-' + tag, name: playerName(rng), position: YOUTH_POSITIONS[Math.floor(rng() * YOUTH_POSITIONS.length)],
+      nat: /^[A-Z]{3}$/.test(club.country) ? club.country : undefined,
       age: 15 + Math.floor(rng() * 3), skill, start: skill, ceiling, scouted: clamp(ceiling + error, 45, 96), potential: clamp(Math.round((ceiling - 40) / 7), 3, 8),
       fitness: 100, goals: 0, salary: 0, youth: true
     };
@@ -2909,6 +3147,7 @@ globalThis.V2 = (() => {
     if (!player) throw Error('Junior não encontrado.');
     if (player.age < 16) throw Error('Só juniores com 16 anos ou mais podem subir ao profissional.');
     if (club.players.length >= 35) throw Error('O elenco profissional já tem 35 jogadores.');
+    nationCache.delete(state);
     return promoteAcademyPlayer(club, player);
   }
   function promoteAcademyPlayer(club, player) {
@@ -3022,7 +3261,7 @@ globalThis.V2 = (() => {
   function freeAgent(state, club, position, index) {
     const rng = random(state.seed + '|livre|' + state.year + '|' + club.id + '|' + index);
     const skill = clamp(Math.round((club.strength || 60) - 6 + rng() * 10), 38, 88);
-    return { id: club.id + ':l' + state.year + '-' + index, name: playerName(rng), position, age: 21 + Math.floor(rng() * 9), skill,
+    return { id: club.id + ':l' + state.year + '-' + index, name: playerName(rng), position, nat: club.country, age: 21 + Math.floor(rng() * 9), skill,
       potential: 3 + Math.floor(rng() * 5), fitness: 100, goals: 0, salary: Math.round(baseWage(skill) / 100) * 100, contract: 2,
       injury: 0, ban: 0, yellows: 0, assists: 0, apps: 0, ratingSum: 0, cupBans: {}, cupYellows: {} };
   }
@@ -3317,24 +3556,28 @@ globalThis.V2 = (() => {
   function loanCheck(state, origin, player) {
     if (state.complete) throw Error('Os empréstimos reabrem na próxima temporada.');
     if (player.loan) throw Error('Esse jogador já está emprestado.');
+    if (player.precontract) throw Error('Este jogador já assinou pré-contrato.');
     if (player.retiring) throw Error('O jogador vai se aposentar no fim da temporada.');
     if (!canRelease(origin, player)) {
       throw Error('O clube precisa manter cobertura nessa posição.');
     }
   }
   // Move o jogador até o fim da temporada. Quem recebe paga a parte combinada do salário e a taxa; o dono paga o resto.
-  function lendPlayer(state, fromId, toId, playerId, share, fee = 0) {
+  function lendPlayer(state, fromId, toId, playerId, share, fee = 0, option = 0) {
     const origin = state.clubs[fromId], destination = state.clubs[toId];
     const player = origin?.players.find(entry => entry.id === playerId);
     if (!player || !destination || fromId === toId) throw Error('Empréstimo inválido.');
     if (!LOAN_SHARES.includes(Number(share))) throw Error('Parte do salário inválida.');
     if (!Number.isSafeInteger(fee) || fee < 0 || (fee > 0 && destination.budget < fee)) throw Error('Taxa de empréstimo inválida ou saldo insuficiente.');
+    requireMarket(state, destination);
+    if (!Number.isSafeInteger(option) || option < 0 || option && option < playerPrice(player)) throw Error('O valor da opção deve atingir o valor de mercado.');
     loanCheck(state, origin, player);
     if (destination.players.length >= 35) throw Error('O clube de destino atingiu o limite do elenco.');
     origin.players.splice(origin.players.indexOf(player), 1);
     origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
     destination.players.push(player);
-    player.loan = { from: fromId, share: Number(share), year: state.year, fee: Number(fee) || 0 };
+    nationCache.delete(state);
+    player.loan = { from: fromId, share: Number(share), year: state.year, fee: Number(fee) || 0, ...(option ? { option } : {}) };
     if (fee > 0) {
       cash(destination, state.week, 'Taxa de empréstimo · ' + player.name, -fee, 'compras');
       cash(origin, state.week, 'Taxa de empréstimo · ' + player.name, fee, 'vendas');
@@ -3344,7 +3587,7 @@ globalThis.V2 = (() => {
     return player;
   }
   // Pedido a um clube da IA. Ele não cede titulares; a chance cresce com a parte do salário assumida e com a taxa.
-  function requestLoan(state, toId, ownerId, playerId, share, fee = 0) {
+  function requestLoan(state, toId, ownerId, playerId, share, fee = 0, option = 0) {
     const owner = state.clubs[ownerId], destination = state.clubs[toId];
     if (!destination || toId === ownerId || !Number.isSafeInteger(fee) || fee < 0 ||
         (fee > 0 && destination.budget < fee) || !LOAN_SHARES.includes(Number(share))) throw Error('Proposta de empréstimo inválida.');
@@ -3352,6 +3595,8 @@ globalThis.V2 = (() => {
     const player = owner?.players.find(entry => entry.id === playerId);
     if (!player) throw Error('Jogador não encontrado.');
     if (state.coaches.some(coach => coach.clubId === ownerId)) throw Error('Empréstimos entre treinadores não estão disponíveis.');
+    requireMarket(state, destination);
+    if (!Number.isSafeInteger(option) || option < 0 || option && option < playerPrice(player)) throw Error('O valor da opção deve atingir o valor de mercado.');
     loanCheck(state, owner, player);
     state.loanTalks ||= {};
     const key = state.year + '-' + state.week;
@@ -3363,8 +3608,22 @@ globalThis.V2 = (() => {
     if (random(state.seed + '|pedido|' + key + '|' + player.id + '|' + share + '|' + fee)() >= chance) {
       return { accepted: false, reason: 'O ' + owner.name + ' recusou. Ofereça uma parte maior do salário ou uma taxa.' };
     }
-    lendPlayer(state, ownerId, toId, playerId, share, fee);
+    lendPlayer(state, ownerId, toId, playerId, share, fee, option);
     return { accepted: true };
+  }
+  function exerciseLoanOption(state, clubId, playerId) {
+    const club = state.clubs[clubId], player = club?.players.find(entry => entry.id === playerId);
+    const loan = player?.loan, owner = loan && state.clubs[loan.from];
+    if (!owner || !loan.option || loan.year !== state.year || player.retiring) throw Error('Opção de compra indisponível.');
+    requireMarket(state, club);
+    if (club.budget < loan.option) throw Error('Saldo insuficiente para exercer a opção de compra.');
+    cash(club, state.week, 'Opção de compra · ' + player.name, -loan.option, 'compras');
+    cash(owner, state.week, 'Venda · ' + player.name, loan.option, 'vendas');
+    setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
+    delete player.loan;
+    state.marketLedger.unshift({ week: state.week, name: player.name, from: owner.id, to: clubId, price: loan.option });
+    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    return player;
   }
   // Fim da temporada: emprestados voltam ao clube de origem.
   function returnLoans(state) {
@@ -3393,7 +3652,7 @@ globalThis.V2 = (() => {
     return Object.values(state.clubs).flatMap(club => club.players.filter(player => player.loan?.from === clubId).map(player => ({ player, club })));
   }
 
-  return { nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
+  return { staffAreas, staffCost, setStaff, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,

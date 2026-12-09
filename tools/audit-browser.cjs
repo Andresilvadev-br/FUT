@@ -90,6 +90,11 @@ async function main() {
       db.close();
       return { id: first.id, revision, activeCoach: state.activeCoach, week: state.week, coaches: state.coaches.length, results: state.results.length,
         countries: state.countries.length, leagues: Object.keys(state.leagues).length,
+        management: state.coaches.map(coach => {
+          const club = state.clubs[coach.clubId];
+          return { watch: club?.watch || [], staff: club?.staff || {},
+            signed: club?.players.some(player => player.releaseClause === 7500000 && player.appearanceBonus === 2000) || false };
+        }),
         coachTeams: state.coaches.map(coach => [state.clubs[coach.clubId]?.country, state.clubs[coach.clubId]?.division]),
         log: state.liveLog ? { tick: state.liveLog.tick, subs: state.liveLog.subs, decisions: state.liveLog.decisions.length } : null };
     }).toString() + ')()');
@@ -133,6 +138,44 @@ async function main() {
       assert.deepEqual(exceptions, []);
       assert.deepEqual(remote, []);
       console.log(JSON.stringify(result));
+      return;
+    }
+
+    if (process.argv.includes('--management')) {
+      await click(button('new'));
+      await evaluate(`(() => {
+        const field = document.querySelector('[data-input=coach-name]');
+        field.value = 'Gestão';
+        field.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await click(button('pick-open', 0));
+      await click(button('pick-confirm'));
+      await click(button('start'));
+      await until(async () => (await readSave())?.revision === 1, 'save inicial');
+      await click(button('view', 'market'));
+      const watch = await evaluate(`document.querySelector('[data-action=watch-player]')?.dataset.value`);
+      assert.ok(watch);
+      await click(button('watch-player', watch));
+      await until(async () => (await readSave()).management[0].watch.includes(watch), 'lista persistida');
+      await click(button('market-tab', 'observados'));
+      assert.ok(await found('button' + button('watch-player', watch)));
+      await click(button('market-tab', 'livres'));
+      assert.ok(await evaluate("document.querySelector('#market-results').textContent.includes('Nenhum jogador livre')"));
+      await click(button('view', 'training'));
+      await click(button('set-staff', 'medico|2'));
+      await until(async () => (await readSave()).management[0].staff.medico === 2, 'comissão persistida');
+      await click(button('view', 'finances'));
+      assert.ok(await evaluate("document.querySelector('.board').textContent.includes('Saldo projetado')"));
+      await click(button('finance-tab', 'contratos'));
+      await click(button('renew-talk'));
+      const input = (key, value) => evaluate('document.querySelector("[data-input=contract-' + key + ']").value = ' + value);
+      await input('clause', 7500000);
+      await input('appearance', 2000);
+      await click(button('contract-sign'));
+      await until(async () => (await readSave()).management[0].signed, 'contrato persistido');
+      assert.deepEqual(remote, []);
+      assert.deepEqual(exceptions, []);
+      console.log(JSON.stringify({ observed: true, commission: 2, renewed: true, zeroExternalRequests: true }));
       return;
     }
 

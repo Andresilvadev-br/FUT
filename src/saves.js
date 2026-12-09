@@ -39,11 +39,18 @@ globalThis.V2Saves = (() => {
           typeof entry.name !== 'string' || !positions.has(entry.position) || !integer(entry.age, 1) ||
           !Number.isFinite(entry.skill) || !Number.isFinite(entry.fitness) || !Number.isFinite(entry.salary)) return false;
       players.add(entry.id);
-      return !entry.loan || has(clubs, entry.loan.from);
+      return (!entry.loan || (has(clubs, entry.loan.from) &&
+        (entry.loan.option === undefined || integer(entry.loan.option, 1)))) &&
+        (!entry.precontract || (has(clubs, entry.precontract.buyerId) && integer(entry.precontract.year, 1) &&
+          object(entry.precontract.terms) && integer(entry.precontract.terms.salary, 100) &&
+          [1, 2, 3, 4].includes(entry.precontract.terms.years) &&
+          integer(entry.precontract.terms.bonus ?? 0, 0) && integer(entry.precontract.terms.clause ?? 0, 0) && integer(entry.precontract.terms.appearance ?? 0, 0) &&
+          [0, 45, 65].includes(entry.precontract.terms.minutes ?? 0)));
     };
     for (const [id, club] of Object.entries(clubs)) {
       if (!object(club) || club.id !== id || !has(definitions, club.country) || !integer(club.division, 1) ||
           typeof club.name !== 'string' || !Number.isFinite(club.budget) || !list(club.players, player) ||
+          (club.staff !== undefined && (!object(club.staff) || Object.values(club.staff).some(level => ![1, 2, 3].includes(level)))) ||
           !Array.isArray(club.finances) || !object(club.tactic) || !list(club.tactic.starters, id => typeof id === 'string') ||
           (club.youth !== undefined && !list(club.youth, entry => {
             if (!object(entry) || typeof entry.id !== 'string' || players.has(entry.id) || !positions.has(entry.position)) return false;
@@ -51,6 +58,10 @@ globalThis.V2Saves = (() => {
             return true;
           }))) invalid('clubes ou jogadores');
     }
+
+    if (value.freeAgents !== undefined && !list(value.freeAgents, entry =>
+      object(entry) && has(clubs, entry.from) && integer(entry.year, 1) && entry.year <= value.year &&
+      player(entry.player) && !entry.player.loan && !entry.player.precontract && entry.player.contract === 0)) invalid('jogadores livres');
 
     if (!list(coaches, coach => object(coach) && typeof coach.name === 'string' &&
         (coach.clubId === null ? coach.fired : has(clubs, coach.clubId) && !clubs[coach.clubId].guest) &&
@@ -161,7 +172,10 @@ globalThis.V2Saves = (() => {
     }
     return {
       list: () => run('readonly', [indexKey], (_, index) => Array.isArray(index) ? index : []),
-      load: id => run('readonly', [keyFor(id), backupKey(id)], (_, current, backup) => recover(current, backup)),
+      load: async id => {
+        try { return await run('readonly', [keyFor(id)], (_, current) => recover(current)); }
+        catch { return run('readonly', [keyFor(id), backupKey(id)], (_, current, backup) => recover(current, backup)); }
+      },
       save: (id, state, summary, expected) => run('readwrite', [keyFor(id), indexKey], (store, current, index) => {
         const result = updatedRecords(id, state, summary, expected, current, index);
         for (const [key, value] of result.records) store.put(value, key);

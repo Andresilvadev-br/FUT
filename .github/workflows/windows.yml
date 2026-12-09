@@ -2,7 +2,7 @@ name: BRASFC V2 para Windows
 
 on:
   push:
-    branches: [main, 'codex/operation-foundation', 'codex/football-intelligence', 'codex/world-football-universe']
+    branches: [main, 'codex/operation-foundation', 'codex/football-intelligence', 'codex/world-football-universe', 'codex/football-management']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -184,7 +184,7 @@ jobs:
           Write-Host 'Lançador e atualização ok.'
 
   homologacao:
-    if: github.ref == 'refs/heads/codex/operation-foundation' || github.ref == 'refs/heads/codex/football-intelligence' || github.ref == 'refs/heads/codex/world-football-universe'
+    if: github.ref == 'refs/heads/codex/operation-foundation' || github.ref == 'refs/heads/codex/football-intelligence' || github.ref == 'refs/heads/codex/world-football-universe' || github.ref == 'refs/heads/codex/football-management'
     needs: [windows, teste-windows]
     runs-on: ubuntu-latest
     steps:
