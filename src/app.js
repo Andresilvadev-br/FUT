@@ -492,7 +492,7 @@
   }
   function standing(club) {
     const league = leagueOf(club);
-    const rows = V2.sortTable(league.table, career.clubs);
+    const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
     const rank = rows.findIndex(entry => entry.id === club.id) + 1;
     const expected = Object.keys(league.table).map(id => career.clubs[id]).sort((a, b) => b.strength - a.strength).findIndex(entry => entry.id === club.id) + 1;
     return { league, rows, rank, expected, size: rows.length };
@@ -990,7 +990,7 @@
       else if (phase.kind === 'groups') {
         const teams = V2.teamMap(career);
         body = '<div class="group-grid' + (phase.groups.length === 1 ? ' single' : '') + '">' + phase.groups.map(group => {
-          const rows = V2.sortTable(group.table, teams);
+          const rows = V2.sortTable(group.table, teams, phase.rankEdition);
           const zone = i => i < phase.advance ? 'zone-up' : i === 2 && phase.thirdsTo ? 'zone-int' : '';
           return '<div class="group-box">' + (phase.groups.length > 1 ? '<h4>Grupo ' + group.name + '</h4>' : '') + standingsTable(rows, club, zone) + '</div>';
         }).join('') + '</div>';
@@ -1007,7 +1007,7 @@
     const head = '<div class="board-head"><h1>Competições</h1><label class="field inline">Competição' + competitionSelect(cup ? cup.id : (career.leagues[currentCompetition] ? currentCompetition : own)) + '</label></div>';
     if (cup) return head + cupView(club, cup);
     const league = career.leagues[currentCompetition] || career.leagues[own];
-    const rows = V2.sortTable(league.table, career.clubs);
+    const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
     const lower = career.leagues[league.country + '-' + (league.division + 1)];
     const upper = career.leagues[league.country + '-' + (league.division - 1)];
     const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
@@ -1023,7 +1023,7 @@
     const scorers = Object.values(career.clubs).filter(entry => ids.has(entry.id)).flatMap(entry => entry.players.filter(player => metric(player) > 0).map(player => ({ player, club: entry })))
       .sort((a, b) => metric(b.player) - metric(a.player) || a.player.name.localeCompare(b.player.name, 'pt-BR')).slice(0, 15);
     const tablesMarkup = league.groups?.length > 1 ? '<div class="group-grid">' + league.groups.map((group, g) => '<div class="group-box"><h4>Grupo ' + String.fromCharCode(65 + g) + '</h4>' +
-      standingsTable(V2.sortTable(Object.fromEntries(group.map(id => [id, league.table[id]])), career.clubs), club) + '</div>').join('') + '</div>' : standingsTable(rows, club, zone);
+      standingsTable(V2.sortTable(Object.fromEntries(group.map(id => [id, league.table[id]])), career.clubs, league.rulesEdition), club) + '</div>').join('') + '</div>' : standingsTable(rows, club, zone);
     const extra = [league.playoff && 'Mata-mata do título depois dos pontos corridos', league.relegationPlayoff && 'Playoff de rebaixamento', league.promotionPlayoff && 'Playoff de acesso'].filter(Boolean);
     const mineCups = club ? clubCups(club.id) : [];
     return head + '<div class="tables-grid fill"><section class="panel">' + tablesMarkup + '<div class="legend">' + (up ? '<span class="zone-up">Acesso</span>' : '') +
@@ -1297,11 +1297,21 @@
       '<div class="tile"><span>Dívida bancária</span><b>' + money((club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0)) + '</b></div>' +
       '<div class="tile"><span>Valor do elenco</span><b>' + money(squadValue(club)) + '</b></div></div>' + views[tab](club);
   }
+  function archivedLeague(entry, club) {
+    const league = entry.archive?.find(item => item.rows.some(([id]) => id === club.id));
+    if (!league) return '';
+    const movements = (entry.movements || []).filter(([id]) => league.rows.some(([team]) => team === id));
+    return '<details><summary>' + esc(league.name) + ' · classificação e movimentos</summary>' +
+      tableMarkup(['Pos.', 'Clube', 'Pts', 'V', 'E', 'D', 'GP', 'GC'], league.rows.map(([id, ...stats], index) =>
+        row([index + 1, esc(career.clubs[id]?.name || id), ...stats], id === club.id)), 'grid-table') +
+      (movements.length ? '<ul>' + movements.map(([id, from, to]) => '<li>' + esc(career.clubs[id]?.name || id) +
+        (from > to ? ' subiu para a ' : ' caiu para a ') + to + 'ª divisão</li>').join('') + '</ul>' : '') + '</details>';
+  }
   function history(club) {
     const ledger = career.marketLedger.filter(entry => ledgerFilter === 'all' || entry.from === club.id || entry.to === club.id);
     return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' +
       (career.history.length ? career.history.map(entry => '<section class="panel"><h3>Campeões · ' + entry.year + '</h3>' +
-        tableMarkup(['Competição', 'Clube'], entry.champions.map(champion => row([esc(champion.competition), '<b>' + esc(champion.club) + '</b>'])), 'grid-table') + '</section>').join('') :
+        tableMarkup(['Competição', 'Clube'], entry.champions.map(champion => row([esc(champion.competition), '<b>' + esc(champion.club) + '</b>'])), 'grid-table') + archivedLeague(entry, club) + '</section>').join('') :
         '<section class="panel"><h3>Títulos por temporada</h3><p class="muted">Os campeões ficam registrados quando a temporada fecha.</p></section>') +
       '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(['Treinador', 'Clube', 'Período'], career.coaches.flatMap(coach => (coach.history || []).map(entry =>
         row([esc(coach.name), crest(career.clubs[entry.clubId], 'tiny') + ' ' + esc(career.clubs[entry.clubId]?.name || ''), entry.from + (entry.until ? '–' + entry.until : '–atual')]))), 'grid-table') + '</section>' +
@@ -2456,7 +2466,7 @@
     if (career.complete && !before.complete) {
       const leagues = [...new Set(humanClubs().map(clubId => leagueOf(career.clubs[clubId])).filter(Boolean))];
       for (const league of leagues) {
-        const rows = V2.sortTable(league.table, career.clubs);
+        const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
         const champion = league.champion || rows[0]?.id;
         if (isHuman(champion)) list.push(['title', { club: career.clubs[champion], competition: (career.definitions[league.country]?.name ? career.definitions[league.country].name + ' · ' : '') + league.name }]);
       }

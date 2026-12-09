@@ -200,9 +200,35 @@ globalThis.V2 = (() => {
   function resetTable(ids) {
     return Object.fromEntries(ids.map(id => [id, { id, games: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0 }]));
   }
-  function sortTable(rows, clubs) {
-    return Object.values(rows).sort((a, b) => b.points - a.points || b.wins - a.wins ||
-      (b.gf - b.ga) - (a.gf - a.ga) || b.gf - a.gf || clubs[a.id].name.localeCompare(clubs[b.id].name, 'pt-BR'));
+  const leagueRules = Object.freeze({
+    'next-standings-v1': { order: ['points', 'wins', 'difference', 'gf'] },
+    'goal-difference-v1': { order: ['points', 'difference', 'gf', 'wins'] }
+  });
+  function rankValue(row, criterion) { return criterion === 'difference' ? row.gf - row.ga : row[criterion]; }
+  function sortTable(rows, clubs, edition) {
+    const order = leagueRules[edition]?.order || leagueRules['next-standings-v1'].order;
+    return Object.values(rows).sort((a, b) => {
+      for (const criterion of order) {
+        const delta = rankValue(b, criterion) - rankValue(a, criterion);
+        if (delta) return delta;
+      }
+      return clubs[a.id].name.localeCompare(clubs[b.id].name, 'pt-BR') || a.id.localeCompare(b.id);
+    });
+  }
+  const seasonEditions = Object.freeze({
+    'GER-1': [{ from: 2026, through: 2026, size: 18, lowerSize: 18, direct: 2, playoffLegs: 2,
+      id: 'DFL-2026-27/ascenso' }],
+    'GER-2': [{ from: 2026, through: 2026, size: 18, lowerSize: 20, direct: 2, playoffLegs: 2,
+      id: 'DFL-2026-27/ascenso' }]
+  });
+  const promotionEditions = Object.freeze({
+    'ENG-2': [{ id: 'EFL-2026-27/championship-play-offs', from: 2026, through: 2026, size: 24,
+      direct: 2, entrants: 6, automaticSemifinal: 2 }]
+  });
+  function seasonEdition(league, lower, year) {
+    return seasonEditions[league.id]?.find(rule => year >= rule.from && year <= rule.through &&
+      Object.keys(league.table).length === rule.size && Object.keys(lower.table).length === rule.lowerSize &&
+      league.relegated === rule.direct + 1 && league.relegatedDirect === rule.direct);
   }
   function arrangeSeason(state) {
     const groups = {};
@@ -222,14 +248,15 @@ globalThis.V2 = (() => {
     state.news = [];
     delete state.mundial;
     delete state.qualifiers;
-    const tracks = { state: [], nat: [], reg: [], cont: [], over: [], wc: [], post1: [], post2: [], mun: [] };
+    const tracks = { state: [], super: [], nat: [], reg: [], cont: [], over: [], wc: [], post1: [], post2: [], mun: [] };
     let leagueRounds = 0;
     for (const [id, ids] of Object.entries(groups)) {
       const club = state.clubs[ids[0]];
       const definition = state.definitions[club.country];
       const division = definition.divisions.find(item => item.number === club.division) || definition.divisions.at(-1);
       const league = state.leagues[id] = { id, country: club.country, division: club.division, name: division.name, table: resetTable(ids), relegated: division.relegated,
-        relegatedDirect: Math.min(division.relegated, division.relegatedDirect ?? division.relegated) };
+        relegatedDirect: Math.min(division.relegated, division.relegatedDirect ?? division.relegated),
+        ...(Object.hasOwn(leagueRules, division.rulesEdition) ? { rulesEdition: division.rulesEdition } : {}) };
       league.tv = leagueTv(state, league);
       // Grupos (ex.: Argentina): sorteio equilibrado pela força, jogos dentro do grupo.
       let pools = [ids];
@@ -242,9 +269,14 @@ globalThis.V2 = (() => {
         league.groups = pools;
       }
       const repeat = division.roundCount > 0 ? division.roundCount : division.twoRounds === false ? 1 : 2;
-      for (const pool of pools) {
+      const opponents = G && G % 2 === 0 && division.gamesWithinGroup === false ?
+        pools.slice(0, G / 2).map((pool, i) => [...pool, ...pools[i + G / 2]]) : pools;
+      const schedules = opponents.map(pool => {
         const rounds = [];
         for (let k = 0; k < repeat; k += 2) rounds.push(...roundRobin(pool, k + 1 < repeat));
+        return rounds;
+      });
+      for (const rounds of schedules) {
         rounds.forEach((pairs, index) => pairs.forEach(([home, away]) => state.fixtures.push({ id: id + '-' + index + '-' + home, home, away, week: index + 1, comp: id })));
         leagueRounds = Math.max(leagueRounds, rounds.length);
       }
@@ -266,17 +298,34 @@ globalThis.V2 = (() => {
       const lowerDef = state.definitions[league.country].divisions.find(item => item.number === lower.division) || {};
       const size = Object.keys(league.table).length, lowerSize = Object.keys(lower.table).length;
       const rel = Math.min(league.relegated, Math.floor(size / 2), Math.floor(lowerSize / 2));
-      if (lowerDef.promotion > 0 && rel >= 1 && lowerSize >= rel + 3) {
+      const edition = seasonEdition(league, lower, state.year);
+      const promotion = promotionEditions[lower.id]?.find(rule => state.year >= rule.from && state.year <= rule.through &&
+        lowerSize === rule.size && rel === rule.direct + 1 && lowerDef.promotion === rule.direct);
+      if (promotion) {
+        const cup = newCup(lower.id + '-AC', lower.name + ' · Playoff de acesso', 'playoff', {
+          country: league.country, rulesEdition: promotion.id,
+          source: { type: 'promotion', league: lower.id, from: promotion.direct, count: promotion.entrants,
+            bypass: promotion.automaticSemifinal }
+        });
+        cup.phases = [koPhase(1, { name: 'Eliminatória', extraTime: true }),
+          koPhase(2, { name: 'Semifinal', entry: 'promotionSemifinal', extraTime: true }),
+          koPhase(1, { name: 'Final', neutral: true, extraTime: true })];
+        lower.promotionPlayoff = cup.id;
+        tracks.post2.push({ cup });
+      } else if (lowerDef.promotion > 0 && rel >= 1 && lowerSize >= rel + 3) {
         const cup = newCup(lower.id + '-AC', lower.name + ' · Playoff de acesso', 'playoff', { country: league.country, source: { type: 'promotion', league: lower.id, from: rel - 1, count: 4 } });
         const legs = lowerDef.promotionLegs || [];
         cup.phases = [koPhase(legs[0] ? 2 : 1, { name: 'Semifinal' }), koPhase(legs[1] ? 2 : 1, { name: 'Final' })];
         lower.promotionPlayoff = cup.id;
         tracks.post2.push({ cup });
       } else if (league.relegatedDirect < rel) {
-        const n = rel - league.relegatedDirect;
+        const direct = edition?.direct ?? league.relegatedDirect;
+        const n = rel - direct;
         const cup = newCup(league.id + '-RB', league.name + ' · Playoff de rebaixamento', 'playoff', { country: league.country,
-          source: { type: 'relegation', upper: league.id, lower: lower.id, n, direct: league.relegatedDirect } });
-        cup.phases = [koPhase(2, { name: 'Playoff' })];
+          source: { type: 'relegation', upper: league.id, lower: lower.id, n, direct },
+          ...(edition ? { rulesEdition: edition.id } : {}) });
+        const legs = edition?.playoffLegs ?? state.definitions[league.country].divisions.find(item => item.number === league.division)?.relegationLegs ?? 2;
+        cup.phases = [koPhase(legs, { name: 'Playoff', ...(edition ? { extraTime: true } : {}) })];
         league.relegationPlayoff = cup.id;
         tracks.post2.push({ cup });
       }
@@ -286,6 +335,8 @@ globalThis.V2 = (() => {
       if (cup) tracks.nat.push({ cup, align: 'end' });
     }
     for (const cup of stateCups(state)) tracks.state.push({ cup });
+    const recopa = recopaCup(state);
+    if (recopa) tracks.super.push({ cup: recopa });
     for (const cup of regionalCups(state)) tracks.reg.push({ cup, align: 'end' });
     for (const entry of continentalCups(state)) (entry.overlay ? tracks.over : tracks.cont).push(entry);
     // Sem semanas suficientes para sobrepor (liga muito curta), as copas de convidados ganham datas próprias.
@@ -312,12 +363,13 @@ globalThis.V2 = (() => {
   // Cada yield devolve { step, ...números da etapa }; o valor final é o estado pronto.
   function* careerSteps(catalog, selected, coaches, seed = Date.now(), options = {}) {
     const active = [...new Set(selected)].filter(code => catalog.leagues[code]);
-    const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => active.includes(club.country)));
+    const activeCountries = new Set(active);
+    const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => activeCountries.has(club.country) && !club.guest));
     if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > 10) throw Error('Selecione os países e cadastre de um a dez treinadores.');
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
-      schema: 1, seed, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
+      schema: 1, seed, dateScale: 1000, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
       catalogName: catalog.name, clubs: structuredClone(clubs), history: [],
       coaches: coaches.map(coach => ({ name: coach.name.trim(), clubId: coach.clubId })),
       latest: null, marketLedger: [], news: [], options: { ...defaultOptions(), ...options },
@@ -335,7 +387,7 @@ globalThis.V2 = (() => {
     // Convidados: os melhores clubes dos países fora da carreira jogam só as copas continentais (sem treinador humano).
     const ranks = countryRanks(state);
     for (const [code, list] of Object.entries(byCountry)) {
-      if (active.includes(code) || !state.coef[code]) continue;
+      if (activeCountries.has(code) || !state.coef[code]) continue;
       const seats = seatsOf(state, code, ranks);
       for (const club of [...list].sort((a, b) => b.strength - a.strength).slice(0, seats.main + seats.second)) state.clubs[club.id] = { ...structuredClone(club), guest: true };
     }
@@ -429,6 +481,7 @@ globalThis.V2 = (() => {
   }
   // Prepara um save (novo ou antigo) para o motor: posições detalhadas, tática completa, campos de jogo.
   function prepareState(state) {
+    migrateOfferDates(state);
     // Saves antigos: copas nacionais chamadas "Copa · País".
     for (const cup of Object.values(state.cups || {})) {
       if (!cup.phases && !cup.weeks && Number.isInteger(cup.start) && Number.isInteger(cup.interval)) {
@@ -861,14 +914,14 @@ globalThis.V2 = (() => {
     return { formation, line: orders.linha, press: orders.pressao, width: orders.amplitude, corridor: orders.corredor, overlap: orders.laterais };
   }
 
-  function fixtureContext(state, fixture, home, away, futureWeeks = new Map()) {
+  function fixtureContext(state, fixture, home, away, lateFrom) {
     const decider = fixture.decider ?? Boolean(fixture.cup);
     const cup = state.cups[fixture.comp], phase = cup?.phases?.[fixture.phase];
     const continental = ['UCL', 'UEL', 'UECL'].includes(fixture.comp);
     const extraTime = decider && (phase?.extraTime ?? cup?.extraTime ?? (continental || ['WC', 'MUN'].includes(fixture.comp)));
     const derby = home.country === away.country && !!home.city && home.city === away.city;
     const table = state.leagues[fixture.comp]?.table;
-    const late = table && (futureWeeks.get(fixture.comp)?.size ?? 0) <= 3;
+    const late = table && fixture.week >= (lateFrom.get(fixture.comp) ?? 0);
     const lead = late ? Math.max(...Object.values(table).map(row => row.points)) : 0;
     const mustWin = Object.fromEntries([['home', home], ['away', away]].map(([side, club]) => [side,
       Boolean(late && table[club.id] && lead - table[club.id].points >= 2 && lead - table[club.id].points <= 6)]));
@@ -1386,7 +1439,7 @@ globalThis.V2 = (() => {
   // Premiação da liga pela colocação final: do campeão (meia cota de TV por semana da temporada) ao último (um décimo).
   function payLeaguePrizes(state) {
     for (const league of Object.values(state.leagues)) {
-      const rows = sortTable(league.table, state.clubs);
+      const rows = sortTable(league.table, state.clubs, league.rulesEdition);
       rows.forEach((row, index) => {
         const share = state.lastWeek * (rows.length > 1 ? .5 - .4 * index / (rows.length - 1) : .5);
         cash(state.clubs[row.id], state.week, 'Premiação · ' + (index + 1) + 'º lugar', Math.round(league.tv * share / 1000) * 1000, 'premios');
@@ -1585,7 +1638,7 @@ globalThis.V2 = (() => {
     AFC: { main: 'ACL', mainName: 'Liga dos Campeões da Ásia', seats: [4, 4, 3, 3, 2, 2, 2, 1] },
     OFC: { main: 'OCL', mainName: 'Liga dos Campeões da Oceania', seats: [2, 2, 1] }
   };
-  const CONTINENTAL_IDS = new Set(Object.values(CONTINENTAL).flatMap(conf => [conf.main, conf.pre, conf.second].filter(Boolean)));
+  const CONTINENTAL_IDS = new Set(['REC', ...Object.values(CONTINENTAL).flatMap(conf => [conf.main, conf.pre, conf.second].filter(Boolean))]);
   const STATE_NAMES = { AC: 'Acreano', AL: 'Alagoano', AM: 'Amazonense', AP: 'Amapaense', BA: 'Baiano', CE: 'Cearense', DF: 'Brasiliense', ES: 'Capixaba',
     GO: 'Goiano', MA: 'Maranhense', MG: 'Mineiro', MS: 'Sul-Mato-Grossense', MT: 'Mato-Grossense', PA: 'Paraense', PB: 'Paraibano', PE: 'Pernambucano',
     PI: 'Piauiense', PR: 'Paranaense', RJ: 'Carioca', RN: 'Potiguar', RO: 'Rondoniense', RR: 'Roraimense', RS: 'Gaúcho', SC: 'Catarinense', SE: 'Sergipano',
@@ -1671,7 +1724,7 @@ globalThis.V2 = (() => {
     for (const code of state.countries) {
       const league = state.leagues[code + '-1'];
       if (!league) continue;
-      const rows = sortTable(league.table, state.clubs).map(row => row.id);
+      const rows = sortTable(league.table, state.clubs, league.rulesEdition).map(row => row.id);
       orders[code] = [...new Set([league.champion || rows[0], state.cups[code]?.champion, ...rows].filter(id => state.clubs[id]))];
     }
     return orders;
@@ -1788,6 +1841,14 @@ globalThis.V2 = (() => {
     cup.phases = Array.from({ length: rounds }, (_, i) => koPhase(2 ** (rounds - i) <= 16 ? 2 : 1, { name: cupStageName(2 ** (rounds - i)) }));
     return cup;
   }
+  function recopaCup(state) {
+    const { LIB, SUL } = state.holders || {};
+    if (!LIB || !SUL || LIB === SUL || !state.clubs[LIB] || !state.clubs[SUL]) return null;
+    const cup = newCup('REC', 'Recopa Sul-Americana', 'continental',
+      { entrants: [LIB, SUL], conf: 'CONMEBOL', rulesEdition: state.year === 2027 ? 'CONMEBOL-2027/recopa' : 'career/recopa-v1' });
+    cup.phases = [koPhase(2, { name: 'Final' })];
+    return cup;
+  }
   function stateFormat(def, n) {
     const format = def?.format || '';
     const qualify = Number(format.match(/(\d+)-qualify/)?.[1] || (format.includes('groups') ? 8 : /^\d+-teams$/.test(format) ? 0 : 4));
@@ -1879,12 +1940,14 @@ globalThis.V2 = (() => {
     if (!isWorldCupYear(state.year) || state.options?.selecoes === false) return null;
     const ranked = nationRatings(state);
     if (ranked.length < 8) return null;
-    const target = ranked.length >= 32 ? 32 : ranked.length >= 16 ? 16 : 8;
-    const quotas = { UEFA: 13, CONMEBOL: 5, CAF: 5, AFC: 5, CONCACAF: 3, OFC: 1 };
+    const expanded = ranked.length >= 48;
+    const target = expanded ? 48 : ranked.length >= 32 ? 32 : ranked.length >= 16 ? 16 : 8;
+    const quotas = expanded ? { UEFA: 16, CONMEBOL: 6, CAF: 9, AFC: 8, CONCACAF: 6, OFC: 1 } :
+      { UEFA: 13, CONMEBOL: 5, CAF: 5, AFC: 5, CONCACAF: 3, OFC: 1 };
     const picks = [];
     for (const host of WC_HOSTS[state.year] || []) if (ranked.some(item => item.code === host)) picks.push(host);
     for (const [conf, quota] of Object.entries(quotas)) {
-      const limit = Math.round(quota * target / 32);
+      const limit = expanded ? quota : Math.round(quota * target / 32);
       for (const item of ranked.filter(entry => confOf(entry.code) === conf && !picks.includes(entry.code)).slice(0, Math.max(0, limit - picks.filter(code => confOf(code) === conf).length))) picks.push(item.code);
     }
     for (const item of ranked) { if (picks.length >= target) break; if (!picks.includes(item.code)) picks.push(item.code); }
@@ -1892,7 +1955,9 @@ globalThis.V2 = (() => {
     for (const code of chosen) ensureNation(state, code, ranked.find(item => item.code === code).rating);
     const G = target / 4;
     const cup = newCup('WC', 'Copa do Mundo ' + state.year, 'selecoes', { entrants: chosen.map(code => 'sel:' + code), neutral: true, hosts: WC_HOSTS[state.year] || [] });
-    cup.phases = [groupPhase(G, 4, false, 2), ...knockoutPhases(2 * G, () => 1)];
+    cup.rulesEdition = expanded ? 'career/world-cup-48-v1' : 'career/world-cup-reduced-v1';
+    cup.phases = [groupPhase(G, 4, false, 2, expanded ? { bestThird: 8, rankEdition: 'goal-difference-v1' } : {}),
+      ...knockoutPhases(expanded ? 32 : 2 * G, () => 1)];
     return cup;
   }
   // Convites para treinar seleção antes da Copa: a reputação decide o nível das seleções que chamam.
@@ -1983,7 +2048,7 @@ globalThis.V2 = (() => {
   }
   function leagueRows(state, leagueId) {
     const league = state.leagues[leagueId];
-    return league ? sortTable(league.table, state.clubs).map(row => row.id) : [];
+    return league ? sortTable(league.table, state.clubs, league.rulesEdition).map(row => row.id) : [];
   }
   function resolveEntrants(state, cup) {
     const source = cup.source;
@@ -1993,7 +2058,7 @@ globalThis.V2 = (() => {
       if (!league) return [];
       if (source.perGroup && league.groups?.length > 1) {
         const per = Math.max(1, Math.floor(source.count / league.groups.length));
-        const ranked = league.groups.map(group => sortTable(Object.fromEntries(group.map(id => [id, league.table[id]])), state.clubs).map(row => row.id));
+        const ranked = league.groups.map(group => sortTable(Object.fromEntries(group.map(id => [id, league.table[id]])), state.clubs, league.rulesEdition).map(row => row.id));
         const out = [];
         for (let rank = 0; rank < per; rank++) for (const rows of ranked) if (rows[rank]) out.push(rows[rank]);
         return out;
@@ -2022,7 +2087,7 @@ globalThis.V2 = (() => {
     const extra = (cup.waiting[p] || []).filter(id => teamOf(state, id));
     const prev = cup.phases[p - 1];
     if (p === 0) {
-      const list = [...resolveEntrants(state, cup), ...extra];
+      const list = [...new Set([...resolveEntrants(state, cup), ...extra])];
       cup.teams = list;
       if (cup.source?.type === 'mundial' && list.length >= 2) state.news.unshift({ week: state.week, text: 'Mundial de Clubes definido: ' + list.map(id => state.clubs[id].name).join(', ') + '.' });
       if (phase.kind === 'groups') seedGroups(state, cup, phase, list, rng);
@@ -2030,12 +2095,17 @@ globalThis.V2 = (() => {
         const upper = leagueRows(state, cup.source.upper), lower = leagueRows(state, cup.source.lower);
         const ups = upper.slice(upper.length - cup.source.direct - cup.source.n, upper.length - cup.source.direct).reverse();
         const lows = lower.slice(cup.source.direct, cup.source.direct + cup.source.n);
-        phase.ties = ups.map((id, i) => lows[i] ? { a: lows[i], b: id, ga: 0, gb: 0, legs: 0, winner: null } : { a: id, b: null, ga: 0, gb: 0, legs: 0, winner: id });
-      } else phase.ties = koFromList(state, cup, phase, list, rng, cup.draw);
+        cup.teams = [...ups, ...lows];
+        phase.ties = ups.map((id, i) => lows[i] ? { a: id, b: lows[i], ga: 0, gb: 0, legs: 0, winner: null } : { a: id, b: null, ga: 0, gb: 0, legs: 0, winner: id });
+      } else phase.ties = koFromList(state, cup, phase, list.slice(cup.source?.bypass || 0), rng, cup.draw);
+    } else if (phase.entry === 'promotionSemifinal') {
+      const seeded = cup.teams.slice(0, cup.source.bypass);
+      const winners = [...prev.winners].sort((a, b) => cup.teams.indexOf(a) - cup.teams.indexOf(b));
+      phase.ties = koFromList(state, cup, phase, [...seeded, ...winners], rng);
     } else if (phase.kind === 'groups') seedGroups(state, cup, phase, [...(prev.qualified || []), ...extra], rng);
     else if (phase.entry === 'playoff' && prev?.runners?.length && extra.length === prev.runners.length) phase.ties = koFromPots(phase, prev.runners, extra, rng, false);
     else if (phase.entry === 'afterPlayoff' && cup.phases[p - 2]?.winners?.length === prev?.winners?.length) phase.ties = koFromPots(phase, cup.phases[p - 2].winners, prev.winners, rng, false);
-    else if (prev?.kind === 'groups' && prev.advance === 2 && prev.groups?.length >= 2 && !extra.length) phase.ties = koFromPots(phase, prev.winners, prev.runners, rng, true);
+    else if (prev?.kind === 'groups' && prev.advance === 2 && !prev.bestThird && prev.groups?.length >= 2 && !extra.length) phase.ties = koFromPots(phase, prev.winners, prev.runners, rng, true);
     else if (prev?.kind === 'groups') phase.ties = koFromList(state, cup, phase, [...(prev.qualified || []), ...extra], rng);
     else {
       const list = [...(prev?.winners || []), ...extra];
@@ -2068,12 +2138,17 @@ globalThis.V2 = (() => {
     const [advance, title] = PRIZES[cup.kind] || [.5, 4];
     const teams = teamMap(state);
     if (phase.kind === 'groups') {
-      const ranked = (phase.groups || []).map(group => sortTable(group.table, teams).map(row => row.id));
+      const ranked = (phase.groups || []).map(group => sortTable(group.table, teams, phase.rankEdition).map(row => row.id));
       phase.winners = ranked.map(rows => rows[0]).filter(Boolean);
       phase.runners = ranked.map(rows => rows[1]).filter(Boolean);
       phase.thirds = ranked.map(rows => rows[2]).filter(Boolean);
       phase.qualified = [];
       for (let rank = 0; rank < phase.advance; rank++) for (const rows of ranked) if (rows[rank]) phase.qualified.push(rows[rank]);
+      if (phase.bestThird) {
+        const thirds = Object.fromEntries(ranked.flatMap((rows, i) =>
+          rows[2] ? [[rows[2], phase.groups[i].table[rows[2]]]] : []));
+        phase.qualified.push(...sortTable(thirds, teams, phase.rankEdition).slice(0, phase.bestThird).map(row => row.id));
+      }
       if (phase.thirdsTo && state.cups[phase.thirdsTo.cup]) (state.cups[phase.thirdsTo.cup].waiting[phase.thirdsTo.phase] ||= []).push(...phase.thirds);
       if (p === cup.phases.length - 1 && ranked[0]?.[0]) cup.champion = ranked[0][0];
     } else {
@@ -2183,6 +2258,7 @@ globalThis.V2 = (() => {
     }
     const slots = [];
     for (let s = 0; s < length.state; s++) slots.push({ block: 0, pos: s, order: 0, track: 'state', stage: s });
+    for (let s = 0; s < length.super; s++) slots.push({ block: 0, pos: s, order: 1, track: 'super', stage: s });
     const L = Math.max(1, leagueRounds);
     ['nat', 'reg', 'cont'].forEach((track, order) => {
       const n = length[track];
@@ -2210,7 +2286,7 @@ globalThis.V2 = (() => {
   // Classificados ao Mundial: campeão da copa internacional, campeões das primeiras divisões e das
   // copas nacionais; as vagas restantes vão para os melhores colocados das primeiras divisões.
   function createMundial(state) {
-    const tops = Object.values(state.leagues).filter(league => league.division === 1).map(league => sortTable(league.table, state.clubs));
+    const tops = Object.values(state.leagues).filter(league => league.division === 1).map(league => sortTable(league.table, state.clubs, league.rulesEdition));
     const picks = [];
     const add = id => { if (id && state.clubs[id] && !picks.includes(id)) picks.push(id); };
     add(state.cups.INT?.champion);
@@ -2255,24 +2331,44 @@ globalThis.V2 = (() => {
     return { ...setup, players: setup.players.map(player => ({ ...player,
       attributes: Object.fromEntries(Object.entries(player.attributes).map(([key, value]) => [key, typeof value === 'number' ? clamp(value + edge, 1, 99) : value])) })) };
   }
+  const fixtureIndexes = new WeakMap();
+  function fixtureIndex(fixtures) {
+    const cached = fixtureIndexes.get(fixtures);
+    if (cached?.length === fixtures.length) return cached;
+    const week = new Map(), competition = new Map();
+    for (const fixture of fixtures) {
+      if (!week.has(fixture.week)) week.set(fixture.week, []);
+      week.get(fixture.week).push(fixture);
+      if (!competition.has(fixture.comp)) competition.set(fixture.comp, new Set());
+      competition.get(fixture.comp).add(fixture.week);
+    }
+    const lateFrom = new Map();
+    for (const [id, dates] of competition) lateFrom.set(id, [...dates].sort((a, b) => b - a)[3] ?? 0);
+    const index = { week, lateFrom, length: fixtures.length };
+    fixtureIndexes.set(fixtures, index);
+    return index;
+  }
   function beginRound(state, revision = FOOTBALL_VERSION) {
     prepareState(state);
     const equilibrium = territorial(revision) || revision === MEASURED_EQUILIBRIUM || revision === EARLY_EQUILIBRIUM;
     const advanced = equilibrium || revision === PREVIOUS_FOOTBALL;
     const humans = humanTeams(state);
     const reports = advanced ? publicReports(state.results) : null;
-    const futureWeeks = new Map();
-    if (advanced) for (const fixture of state.fixtures) {
-      if (fixture.week <= state.week) continue;
-      if (!futureWeeks.has(fixture.comp)) futureWeeks.set(fixture.comp, new Set());
-      futureWeeks.get(fixture.comp).add(fixture.week);
+    const schedule = fixtureIndex(state.fixtures);
+    const fixtures = [...(schedule.week.get(state.week) || []).map(fixture => ({ ...fixture })), ...cupFixtures(state)];
+    const keys = new Set();
+    const ids = new Set();
+    for (const { id, home, away, comp } of fixtures) {
+      const meeting = JSON.stringify([comp, ...[home, away].sort()]);
+      if (home === away || ids.has(id) || keys.has(meeting)) throw Error('O calendário contém uma partida duplicada nesta rodada.');
+      ids.add(id);
+      keys.add(meeting);
     }
-    const fixtures = [...state.fixtures.filter(fixture => fixture.week === state.week).map(fixture => ({ ...fixture })), ...cupFixtures(state)];
     const played = new Set();
     const entries = fixtures.map(fixture => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
-      const context = advanced ? { ...fixtureContext(state, fixture, home, away, futureWeeks), equilibrium,
+      const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
         projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
@@ -2422,7 +2518,7 @@ globalThis.V2 = (() => {
   // A semana atual tem jogo de algum treinador humano (clube ou seleção)?
   function humanPlays(state) {
     const humans = humanTeams(state);
-    return [...state.fixtures.filter(fixture => fixture.week === state.week), ...cupFixtures(state)].some(fixture => humans.has(fixture.home) || humans.has(fixture.away));
+    return [...(fixtureIndex(state.fixtures).week.get(state.week) || []), ...cupFixtures(state)].some(fixture => humans.has(fixture.home) || humans.has(fixture.away));
   }
   // Simula de uma vez as semanas sem jogo humano, até o próximo jogo de algum treinador ou o fim da temporada.
   function skipQuietWeeks(state, limit = 300) {
@@ -2607,10 +2703,20 @@ globalThis.V2 = (() => {
     for (const cup of Object.values(state.cups)) {
       if (cup.champion && !cup.league && teamOf(state, cup.champion)) champions.push({ competition: cup.name, club: teamOf(state, cup.champion).name, kind: cup.kind || 'copa' });
     }
-    state.history.unshift({ year: state.year, champions });
+    const archive = rankings.map(({ league, rows }) => {
+      const record = field => rows.reduce((best, row) => !best || row[field] > best[field] ? row : best, null);
+      const mostPoints = record('points'), mostGoals = record('gf');
+      return { id: league.id, name: league.name, edition: league.rulesEdition || 'legacy',
+        champion: league.champion || rows[0].id,
+        rows: rows.map(({ id, points, wins, draws, losses, gf, ga }) => [id, points, wins, draws, losses, gf, ga]),
+        records: { points: [mostPoints.id, mostPoints.points], goals: [mostGoals.id, mostGoals.gf] } };
+    });
     // Vagas continentais da próxima temporada: ordem de cada país e campeões das copas continentais.
     state.orders = qualificationOrders(state);
     state.holders = Object.fromEntries(Object.values(CONTINENTAL).flatMap(conf => [conf.main, conf.second]).filter(id => id && state.cups[id]?.champion).map(id => [id, state.cups[id].champion]));
+    state.history.unshift({ year: state.year, champions, archive,
+      movements: [...moves].map(([id, move]) => [id, state.clubs[id].division, move.division]),
+      qualification: state.orders });
     moves.forEach((move, id) => { state.clubs[id].division = move.division; });
     returnLoans(state);
     retirePlayers(state);
@@ -2803,6 +2909,9 @@ globalThis.V2 = (() => {
     if (!player) throw Error('Junior não encontrado.');
     if (player.age < 16) throw Error('Só juniores com 16 anos ou mais podem subir ao profissional.');
     if (club.players.length >= 35) throw Error('O elenco profissional já tem 35 jogadores.');
+    return promoteAcademyPlayer(club, player);
+  }
+  function promoteAcademyPlayer(club, player) {
     club.youth = club.youth.filter(entry => entry !== player);
     delete player.youth;
     delete player.scouted;
@@ -2928,7 +3037,7 @@ globalThis.V2 = (() => {
         if (!position && (human || club.players.length >= 22)) break;
         if (!position) position = ['DEF', 'MEI', 'ATA', 'MEI', 'DEF'][club.players.length % 5];
         const junior = !human && club.youth.filter(player => player.position === position && player.age >= 16).sort((a, b) => b.skill - a.skill)[0];
-        if (junior) { promoteYouth(state, club.id, junior.id); continue; }
+        if (junior) { promoteAcademyPlayer(club, junior); continue; }
         const player = freeAgent(state, club, position, added++);
         club.players.push(player);
         if (human) state.news.unshift({ week: 1, text: player.name + ' (' + position + ') chegou sem custo para completar o elenco do ' + club.name + '.' });
@@ -2941,7 +3050,7 @@ globalThis.V2 = (() => {
   function standingOf(state, club) {
     const league = state.leagues[club.country + '-' + club.division];
     if (!league) return null;
-    const rows = sortTable(league.table, state.clubs);
+    const rows = sortTable(league.table, state.clubs, league.rulesEdition);
     const rank = rows.findIndex(entry => entry.id === club.id) + 1;
     const expected = Object.keys(league.table).map(id => state.clubs[id]).sort((a, b) => b.strength - a.strength).findIndex(entry => entry.id === club.id) + 1;
     return { league, rows, rank, expected, size: rows.length, games: league.table[club.id]?.games || 0 };
@@ -2956,10 +3065,20 @@ globalThis.V2 = (() => {
   }
   // Mercado de treinadores. Toda proposta tem prazo em rodadas; quem está sem clube recebe propostas com mais frequência.
   // Os clubes vêm só dos países ativos e sem treinador humano. A faixa (maior, parecido, menor) depende da reputação.
-  const stamp = (year, week) => year * 100 + week;
+  const stamp = (year, week) => year * 1000 + week;
+  function migrateOfferDates(state) {
+    if (state.dateScale === 1000) return;
+    for (const offer of state.jobOffers || []) {
+      if (offer.deadline >= 100000 && offer.deadline < 1000000) {
+        const year = Number.isInteger(offer.year) ? offer.year + Number(offer.kind === 'fim') : Math.floor(offer.deadline / 100);
+        offer.deadline = stamp(year, offer.deadline - year * 100);
+      }
+    }
+    state.dateScale = 1000;
+  }
   const JOB_DAYS = 3;
   function seasonMoves(state) {
-    const rankings = Object.values(state.leagues).map(league => ({ league, rows: sortTable(league.table, state.clubs) }));
+    const rankings = Object.values(state.leagues).map(league => ({ league, rows: sortTable(league.table, state.clubs, league.rulesEdition) }));
     const moves = new Map();
     const lastWinners = id => { const cup = state.cups?.[id]; const phase = cup?.phases?.at(-1); return phase?.done ? phase.winners || [] : null; };
     for (const { league, rows } of rankings) {
@@ -2967,17 +3086,22 @@ globalThis.V2 = (() => {
       if (!below) continue;
       const count = Math.min(Math.max(0, league.relegated), Math.floor(rows.length / 2), Math.floor(below.rows.length / 2));
       if (!count) continue;
-      const down = rows.slice(-count).map(row => row.id), up = below.rows.slice(0, count).map(row => row.id);
+      const playoff = league.relegationPlayoff && state.cups?.[league.relegationPlayoff];
+      const direct = playoff ? Math.min(count, playoff.source.direct) : count;
+      const down = rows.slice(rows.length - direct).map(row => row.id);
+      const up = below.rows.slice(0, direct).map(row => row.id);
       // Playoff de acesso (ex.: Inglaterra): sobem os primeiros direto e o campeão do playoff fica com a última vaga.
       const promo = below.league.promotionPlayoff && lastWinners(below.league.promotionPlayoff);
       if (promo?.length === 1 && !up.slice(0, count - 1).includes(promo[0])) up.splice(count - 1, 1, promo[0]);
       // Playoff de rebaixamento (ex.: Alemanha): quem vence fica (ou sobe) na divisão de cima.
-      const playoff = league.relegationPlayoff && state.cups?.[league.relegationPlayoff];
       if (playoff?.phases?.[0]?.done) {
-        for (const tie of playoff.phases[0].ties || []) {
-          if (!tie.b || !tie.winner) continue;
-          const loser = tie.winner === tie.a ? tie.b : tie.a;
-          if (tie.winner === tie.a && !up.includes(tie.a)) { up.push(tie.a); down.push(loser); }
+        for (const { a, b, winner } of playoff.phases[0].ties || []) {
+          if (!a || !b || !winner) continue;
+          const [upper, lower] = Object.hasOwn(league.table, a) ? [a, b] : [b, a];
+          if (winner === lower && Object.hasOwn(below.league.table, lower)) {
+            up.push(lower);
+            down.push(upper);
+          }
         }
       }
       down.forEach(id => moves.set(id, { division: below.league.division, kind: 'cai' }));
@@ -3057,7 +3181,7 @@ globalThis.V2 = (() => {
   // Rodadas que ainda restam para responder (a proposta vale até a rodada do prazo, inclusive).
   function jobDaysLeft(state, offer) {
     const now = stamp(state.year, state.complete ? state.lastWeek + 1 : state.week);
-    if (Math.floor(offer.deadline / 100) > state.year) return null;
+    if (Math.floor(offer.deadline / 1000) > state.year) return null;
     return Math.max(0, offer.deadline - now + 1);
   }
   function fireCoach(state, index, reason) {

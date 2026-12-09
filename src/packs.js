@@ -7,7 +7,7 @@ globalThis.V2Packs = (() => {
   const MAX_ENTRY = 2 * 1024 * 1024;
   const OFFICIAL = 'https://raw.githubusercontent.com/Brasfoot-Next/database/pack/';
   const safeKey = /^[a-z0-9][a-z0-9_-]{0,77}$/;
-  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml|state-leagues\/[a-z]{2}\.toml|national-teams\/[a-z0-9]{3}\/crest\.png)$/;
+  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|youth\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml|state-leagues\/[a-z]{2}\.toml|national-teams\/[a-z0-9]{3}\/crest\.png)$/;
   const roots = ['clubs', 'leagues', 'state-leagues', 'national-teams'];
   const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 
@@ -236,11 +236,13 @@ globalThis.V2Packs = (() => {
       for (const id of Array.isArray(removals.state_leagues) ? removals.state_leagues : []) delete sources['state-leagues/' + String(id).toLowerCase() + '.toml'];
     }
     const merged = new Map(Object.entries(sources));
+    const official = manifest.id === 'brasfoot-next/database' || manifest.base === 'brasfoot-next/database';
     const catalog = { name: safeString(manifest.name, 'Pacote importado'), version: safeString(manifest.version, 'local'),
-      source: safeString(manifest.id, 'Pacote local'), clubs: {}, leagues: {}, states: {}, nations: {} };
+      source: safeString(manifest.id, 'Pacote local'), clubs: {}, leagues: {}, reserves: {}, states: {}, nations: {} };
     const byCountry = {};
     const definitions = {};
     let skippedPlayers = 0;
+    const sourceLevels = new Map();
     for (const path of merged.keys()) {
       const leagueMatch = path.match(/^leagues\/([a-z0-9-]+)\.toml$/);
       if (leagueMatch) {
@@ -271,6 +273,11 @@ globalThis.V2Packs = (() => {
       const strength = Math.round(levelStrength(V2.clamp(level + (LEVEL_OFFSET[V2.confOf(code)] || 0), 1, 25)));
       const id = countryKey + '/' + slug;
       const sourcePlayers = csvRows(text(merged, folder + 'squad.csv')).slice(0, 90);
+      const youth = csvRows(text(merged, folder + 'youth.csv')).slice(0, 90).map((row, i) => {
+        const player = createPlayer(row, id + ':academy', strength - 8, i);
+        const ceiling = V2.clamp(55 + player.potential * 4, player.skill, 96);
+        return { ...player, youth: true, salary: 0, start: player.skill, ceiling, scouted: ceiling };
+      });
       const players = sourcePlayers.map((player, index) => createPlayer(player, id, strength, index));
       const needed = [2, 5, 5, 3];
       for (let index = 0; index < needed.length; index++) {
@@ -282,26 +289,38 @@ globalThis.V2Packs = (() => {
         }
       }
       const color = Array.isArray(config.colors) && /^#[0-9a-f]{6}$/i.test(config.colors[0]) ? config.colors[0] : '#1c7f6c';
+      const capacity = numeric(config.stadium?.capacity, 0);
+      sourceLevels.set(id, level);
       const club = { id, country: code, division: 1, name: safeString(config.name, slug), city: safeString(config.city, ''),
         stadium: safeString(config.stadium?.name, ''), state: /^[A-Z]{2}$/.test(config.state) ? config.state : '', strength, color, players,
-        crest: png(merged.get(folder + 'crest.png')), kit: png(merged.get(folder + 'kit.png')) };
+        ...(youth.length ? { youth } : {}),
+        ...(Number.isInteger(capacity) && capacity >= 1000 && capacity <= 120000 ? { capacity } : {}),
+        crest: png(merged.get(folder + 'crest.png')), kit: png(merged.get(folder + 'kit.png')),
+        kit2: png(merged.get(folder + 'kit2.png')), kit3: png(merged.get(folder + 'kit3.png')) };
       (byCountry[code] ||= []).push(club);
     }
     let simplified = 0;
     for (const [country, clubs] of Object.entries(byCountry)) {
-      if (clubs.length < 2) continue;
       const setup = definitions[country];
-      const ranking = clubs.sort((a, b) => b.strength - a.strength || a.name.localeCompare(b.name));
+      const minimum = official && !setup ? 10 : 2;
+      if (clubs.length < minimum) {
+        for (const club of clubs) catalog.reserves[club.id] = club;
+        continue;
+      }
+      const ranking = clubs.sort((a, b) => sourceLevels.get(b.id) - sourceLevels.get(a.id) || a.id.localeCompare(b.id));
       const divisions = [];
-      const options = Array.isArray(setup?.divisions) && setup.divisions.length ? setup.divisions : [{ teams: clubs.length }];
+      const options = Array.isArray(setup?.divisions) && setup.divisions.length ?
+        [...setup.divisions].sort((a, b) => numeric(a.division, 0) - numeric(b.division, 0)) : [{ teams: clubs.length }];
       let remaining = ranking.length;
       let offset = 0;
       for (const option of options) {
         if (remaining < 2) break;
         const number = divisions.length + 1;
-        const last = number === options.length;
-        let count = Math.min(remaining, Math.max(2, numeric(option.teams, remaining)));
-        if (last || remaining - count === 1 || remaining - count > Math.max(2, (options.length - number) * 300)) count = remaining;
+        if (option.division !== undefined && option.division !== number) {
+          throw Error('Numeração de divisões inválida para ' + country + '.');
+        }
+        const count = V2.clamp(Math.floor(numeric(option.teams, remaining)), 2, remaining);
+        if (count !== option.teams) simplified++;
         // Regulamento completo da divisão: grupos, mata-mata, acesso e rebaixamento por playoff.
         const legs = (value, size) => Array.from({ length: size }, (_, i) => Array.isArray(value) ? value[i] === true : true);
         const relegated = V2.clamp(numeric(option.relegated, 2), 0, Math.floor(count / 2));
@@ -312,6 +331,9 @@ globalThis.V2Packs = (() => {
           groups: V2.clamp(numeric(option.groups, 0), 0, 8),
           knockout: V2.clamp(numeric(option.knockout_teams, 0), 0, 32),
           knockoutLegs: legs(option.two_legged_knockout, 7),
+          gamesWithinGroup: option.games_within_group !== false,
+          rulesEdition: 'next-standings-v1',
+          ...(Array.isArray(option.two_legged_relegation_playoff) ? { relegationLegs: option.two_legged_relegation_playoff[0] ? 2 : 1 } : {}),
           overall: option.qualify_by_overall_table === true,
           promotion: V2.clamp(numeric(option.promotion_places, 0), 0, 4),
           promotionLegs: Array.isArray(option.two_legged_promotion_knockout) ? option.two_legged_promotion_knockout.slice(0, 3).map(Boolean) : [false, false, false] });
@@ -319,6 +341,7 @@ globalThis.V2Packs = (() => {
         remaining -= count;
         offset += count;
       }
+      for (const club of ranking.slice(offset)) catalog.reserves[club.id] = club;
       if (divisions.length) catalog.leagues[country] = { country, name: V2.countryName(country), divisions };
     }
     if (!Object.keys(catalog.leagues).length) throw Error('Nenhum país tem pelo menos dois clubes válidos para montar uma liga.');

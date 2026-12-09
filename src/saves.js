@@ -81,6 +81,19 @@ globalThis.V2Saves = (() => {
     if (!list(value.fixtures, fixture) || !distinct(value.fixtures.map(match => match.id)) ||
         !list(value.results, match => fixture(match) && integer(match.hg, 0) && integer(match.ag, 0) && Array.isArray(match.events)) ||
         !distinct(value.results.map(match => match.id)) || !Array.isArray(value.history) || !Array.isArray(value.marketLedger)) invalid('calendário ou resultados');
+    for (const season of value.history) {
+      if (!season?.archive) continue; // Saves anteriores só têm a lista de campeões.
+      if (!object(season) || !integer(season.year, 1) || season.year >= value.year ||
+        !list(season.archive, league => object(league) && typeof league.id === 'string' && has(clubs, league.champion) &&
+          list(league.rows, row => Array.isArray(row) && row.length === 7 && has(clubs, row[0]) &&
+            row.slice(1).every(n => integer(n, 0))) && distinct(league.rows.map(row => row[0]))) ||
+        !list(season.movements, move => Array.isArray(move) && move.length === 3 && has(clubs, move[0]) &&
+          integer(move[1], 1) && integer(move[2], 1) && Math.abs(move[1] - move[2]) === 1) ||
+        !distinct(season.movements.map(move => move[0])) ||
+        !object(season.qualification) || !Object.values(season.qualification).every(ids => list(ids, id => has(clubs, id)) && distinct(ids))) {
+        invalid('histórico de temporadas');
+      }
+    }
     const log = value.liveLog;
     if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
