@@ -450,13 +450,18 @@
       .sort((a, b) => a.week - b.week).slice(0, limit);
   }
   // Rodada da competição (não a semana do calendário): na liga, conta as datas da liga até o jogo; na copa, a fase.
-  const leagueWeeks = new Map();
+  const leagueWeeks = new WeakMap();
   function fixtureRound(match) {
     if (match.cup) return match.stage || '';
-    let weeks = leagueWeeks.get(match.comp);
-    if (!weeks || weeks.year !== career.year || weeks.state !== career) {
+    let calendar = leagueWeeks.get(career);
+    if (calendar?.year !== career.year) {
+      calendar = { year: career.year, competitions: new Map() };
+      leagueWeeks.set(career, calendar);
+    }
+    let weeks = calendar.competitions.get(match.comp);
+    if (!weeks) {
       weeks = [...new Set(career.fixtures.filter(entry => entry.comp === match.comp).map(entry => entry.week))].sort((a, b) => a - b);
-      weeks.year = career.year; weeks.state = career; leagueWeeks.set(match.comp, weeks);
+      calendar.competitions.set(match.comp, weeks);
     }
     const index = weeks.indexOf(match.week);
     return index >= 0 ? (index + 1) + 'ª rodada' : '';
@@ -3326,7 +3331,10 @@
   }
   async function load() {
     db = await connectStorage();
-    saveStore = db ? V2Saves.indexed(db) : V2Saves.local(window.localStorage, key, navigator.locks);
+    saveStore = db ? V2Saves.indexed(db) : V2Saves.local({
+      getItem: name => localStorage.getItem(name),
+      setItem: (name, value) => localStorage.setItem(name, value)
+    }, key, navigator.locks);
     try {
       loadingStep = 'Lendo as carreiras salvas';
       saves = await saveStore.list();

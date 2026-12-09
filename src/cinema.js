@@ -467,7 +467,7 @@
         }
       }, () => {});
       sfx('impact', 4.48, 1); sfx('shimmer', 4.5); sfx('crowd', 4.8, 2.6, .9);
-      while (!skipped && performance.now() - start < 6200) await sleep(40);
+      while (!skipped && performance.now() - start < 7000) await sleep(40);
       // Segura no logotipo até o jogo terminar de carregar de verdade (mostrando a etapa real).
       while (!done) { statusLine.textContent = status() || 'Carregando…'; statusLine.classList.add('on'); await sleep(60); }
       timeline();
