@@ -186,7 +186,7 @@ export class Match {
 	/** perdas de posse recentes (erros que levam a gol) */
 	private recentLosses: Array<{ player: string; side: Side; tick: number }> = [];
 	private halfEnd = HALF_LENGTH_TICKS;
-	private stoppageSeconds = 0;
+	protected stoppageSeconds = 0;
 	private kickoffSide: Side = 'home';
 	/** janela de contra-ataque: até que tick cada lado está em transição rápida */
 	private counterUntil: Record<Side, number> = { home: -1, away: -1 };
@@ -195,10 +195,10 @@ export class Match {
 	/** deslocamento aplicado aos atributos (nível da partida − referência da calibração) */
 	readonly levelShift: number;
 
-	constructor(opts: MatchOptions) {
+	constructor(opts: MatchOptions, rapid = false) {
 		this.rules = { ...DEFAULT_RULES, ...(opts.rules ?? {}) };
 		this.seed = opts.seed >>> 0;
-		this.profiles = this.rules.football?.equilibrium ? { home: matchProfile(opts.home, this.rules.football.positionAware), away: matchProfile(opts.away, this.rules.football.positionAware) } : null;
+		this.profiles = !rapid && this.rules.football?.equilibrium ? { home: matchProfile(opts.home, this.rules.football.positionAware), away: matchProfile(opts.away, this.rules.football.positionAware) } : null;
 		const possessionBalance = this.profiles
 			? advantage(this.profiles.home, this.profiles.away, 'home', this.rules.homeAdvantage) : 0;
 		this.opportunityEdge = { home: possessionBalance, away: -possessionBalance };
@@ -211,11 +211,11 @@ export class Match {
 		// Nível relativo: os atributos valem em relação ao nível médio dos 22 titulares.
 		// Dois times fortes não criam mais chances só por serem fortes (no futebol real a média
 		// de gols é parecida entre divisões); a DIFERENÇA entre os times é preservada.
-		this.levelShift = matchLevelShift(opts.home, opts.away);
+		this.levelShift = rapid ? 0 : matchLevelShift(opts.home, opts.away);
 		const spread = this.profiles ? .80 : this.rules.football ? .89 : 1;
 		this.teams = {
-			home: this.makeTeam(shiftSetup(opts.home, this.levelShift, spread), opts.ai?.home ?? true),
-			away: this.makeTeam(shiftSetup(opts.away, this.levelShift, spread), opts.ai?.away ?? true)
+			home: this.makeTeam(rapid ? opts.home : shiftSetup(opts.home, this.levelShift, spread), opts.ai?.home ?? true),
+			away: this.makeTeam(rapid ? opts.away : shiftSetup(opts.away, this.levelShift, spread), opts.ai?.away ?? true)
 		};
 		if (opts.replay) {
 			this.replay = new Map();
@@ -229,7 +229,8 @@ export class Match {
 			const t = this.teams[side];
 			t.tactic.lineup.forEach((id, slot) => {
 				const p = t.byId.get(id)!;
-				const [x, y] = this.slotTarget(side, slot, false, HALF_LENGTH, PITCH.width / 2);
+				const spot = FORMATIONS[t.tactic.formation][slot];
+				const [x, y] = rapid ? toAbs(side, (100 - spot.y) * PITCH.length / 100, spot.x * PITCH.width / 100) : this.slotTarget(side, slot, false, HALF_LENGTH, PITCH.width / 2);
 				this.states.set(id, {
 					id, side, slot, x, y, px: x, py: y, condition: p.condition, onPitch: true,
 					sentOff: false, injured: false, yellow: 0, minutesIn: 0, minuteOut: null
@@ -451,7 +452,7 @@ export class Match {
 
 	// ──────────────────────────────────────────────── tempo e fases
 
-	private checkClock() {
+	protected checkClock() {
 		if (this.period > 2) {
 			const regularEnd = this.periodStarts[this.period - 1] + 15 * 60;
 			if (this.tick === regularEnd) this.extraAdded = Math.min(3, Math.max(1, Math.round(this.stoppageSeconds / 60)));
@@ -498,7 +499,7 @@ export class Match {
 		this.emit('full_time', {});
 	}
 
-	private startPeriod() {
+	protected startPeriod() {
 		this.period++;
 		this.periodStarts.push(this.tick);
 		if (this.period > 2) {
@@ -535,7 +536,7 @@ export class Match {
 
 	// ──────────────────────────────────────────────── decisões do treinador
 
-	private applyDecisions() {
+	protected applyDecisions() {
 		// Na reprodução, o treinador automático roda de novo (é determinístico);
 		// só as decisões dos lados humanos vêm do registro.
 		const replayed = this.replay?.get(this.tick) ?? [];
@@ -1959,7 +1960,7 @@ export class Match {
 		this.setRestart({ type: 'free_kick', side: victim.side, x: victim.x, y: victim.y }, 14 + Math.round(this.rng.next() * 8));
 	}
 
-	private card(s: PlayerState, kind: 'yellow' | 'red') {
+	protected card(s: PlayerState, kind: 'yellow' | 'red') {
 		if (kind === 'yellow') {
 			s.yellow++;
 			this.emit('yellow', { side: s.side, player: s.id });
@@ -2102,7 +2103,7 @@ export class Match {
 
 	// ──────────────────────────────────────────────── registro
 
-	private emit(type: EventType, e: Omit<MatchEvent, 'tick' | 'type'>) {
+	protected emit(type: EventType, e: Omit<MatchEvent, 'tick' | 'type'>) {
 		if (this.phase === 'finished' && type !== 'full_time') return;
 		this.events.push({ tick: this.tick, type, ...e });
 	}

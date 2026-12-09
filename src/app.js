@@ -102,7 +102,12 @@
     const [lastRoute, lastView, lastModal] = motionKey.split('|');
     motionKey = key;
     if (modal && modal.type !== lastModal) motionEnter(document.querySelector('.modal'), 'snappy', { y: 14, scale: .97, opacity: 0 });
-    else if (!modal && (route !== lastRoute || view !== lastView)) motionEnter(document.querySelector(route === 'career' ? '.board' : '#app > *'), 'page');
+    else if (!modal && (route !== lastRoute || view !== lastView)) {
+      const page = document.querySelector(route === 'career' ? '.board' : '#app > *');
+      motionEnter(page, 'page');
+      // Fase 06: linhas de tabela e listas entram em cascata curta só na troca de tela (CSS .f6-enter em premium.css).
+      if (page && !reducedMotion && document.documentElement.dataset.calm !== '1') { page.classList.add('f6-enter'); setTimeout(() => page.classList.remove('f6-enter'), 420); }
+    }
   }
 
   /* ---------- ícones ---------- */
@@ -220,7 +225,7 @@
   }
   function row(cells, active = false) { return '<tr' + (active ? ' class="is-active"' : '') + '>' + cells.map(cell => '<td>' + cell + '</td>').join('') + '</tr>'; }
   function themeToggle() {
-    return '<button type="button" class="theme-toggle" data-action="theme" aria-label="Alternar tema">' + icon(theme === 'dark' ? 'sun' : 'moon', 18) +
+    return '<button type="button" class="theme-toggle" data-action="theme" aria-label="Alternar tema" data-tip="Alternar tema claro/escuro">' + icon(theme === 'dark' ? 'sun' : 'moon', 18) +
       '<span>' + (theme === 'dark' ? 'Claro' : 'Escuro') + '</span></button>';
   }
 
@@ -549,7 +554,7 @@
   function toolbar(club) {
     const ready = career.ready.length;
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
-    return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal"><span class="mark">B</span></button>' +
+    return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' +
       '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
         '<button type="button" class="tool" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span>' + title + '</span></button>').join('') +
@@ -852,6 +857,13 @@
       shirt(player.position === 'GOL' ? { color: '#2e3238' } : club) + (slot ? '' : '<i class="gp-pos">' + posCode(player) + '</i>') + '<span class="gp-name">' + esc(shortName(player.name)) + '</span>' +
       '<span class="gp-meta">' + (slot ? '<i class="fit-dot"></i>' : '') + '<span class="gp-p">' + posCode(player) + ' - </span><span class="gp-f">F:</span>' + F(player.skill) + '<span class="gp-e"> E:' + player.fitness + '</span></span>' + (status ? '<span class="gp-status">' + esc(status.text) + '</span>' : '') + '</div>';
   }
+  // Afinidade tática: conhecimento do treinador (vai com ele) + entrosamento do elenco (fica no clube).
+  function affinityChip(club, coming) {
+    if (!V2.tacticAffinity) return '';
+    const a = V2.tacticAffinity(career, club, V2.lineUp(club, coming));
+    const tip = 'Conhecimento do treinador no ' + a.shape + ': ' + a.know + '% (vai com você) · Entrosamento do elenco: ' + a.sync + '% (fica no clube) · bônus +' + a.points.toFixed(1) + ' nos atributos';
+    return '<span class="affinity" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">Afinidade <b>' + a.total + '%</b><i class="aff-bar"><i style="width:' + a.total + '%"></i></i></span>';
+  }
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
     const grid = V2.gridOf(club, coming);
@@ -877,7 +889,7 @@
     const pick = gridPick && byId(gridPick);
     return '<div class="board-head"><h1>Escalação</h1><small class="lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b> (vaga, jogador ou banco). Esc cancela.' :
         'Arraste ou clique no jogador e depois no destino.') + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
-      '<span>Força dos titulares <b>' + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span></div></div>' +
+      '<span>Força dos titulares <b>' + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span>' + affinityChip(club, coming) + '</div></div>' +
       
       '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + '"><div class="pitch-wrap"><div class="pitch" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
       '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
@@ -2253,7 +2265,13 @@
       const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
       const stopAtBreak = () => entry.match.phase === 'half_time' && (entry.breakPeriod || 0) < entry.match.period && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
-      while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) entry.match.step();
+      const needsCoach = event => !entry.match.finished && isHuman(entry.fixture[event.side]) &&
+        (event.type === 'red' || (event.type === 'injury' && !entry.match.teams[event.side].ai));
+      while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
+        const count = entry.match.events.length;
+        entry.match.step();
+        if (entry.match.events.length > count && entry.match.events.slice(count).some(needsCoach)) break;
+      }
       const index = live.entries.indexOf(entry);
       // Gol: o cartão do treinador acende por alguns segundos de jogo (sem atrasar a partida).
       const goals = entry.match.events.filter(event => event.type === 'goal').length;
@@ -2262,7 +2280,7 @@
       // Expulsões e lesões do quadro (as de antes do intervalo entram na fila antes dele).
       const events = entry.match.events;
       for (const event of events.slice(entry.checkedEvents || 0)) {
-        if (!entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === 'red' || (event.type === 'injury' && !entry.match.teams[event.side].ai))) queueIntervention(index, event.side, event.type);
+        if (needsCoach(event)) queueIntervention(index, event.side, event.type);
       }
       entry.checkedEvents = events.length;
       // Intervalo: o jogo para e cada treinador dele ganha a própria janela, na ordem de criação.
@@ -3593,12 +3611,16 @@
       if (target) await gridMove(gridPick, target);
     } else if (id) { gridPick = id; render(); }
   }
+  // Fase 06: escala da interface em monitores grandes (--ui-zoom em premium.css). O fantasma do arrasto fica fora
+  // de #app, então recebe a mesma escala e as coordenadas da tela são convertidas para ela.
+  function uiZoom() { return parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ui-zoom')) || 1; }
   function startDrag(event) {
     const rect = drag.chip.getBoundingClientRect();
     const ghost = drag.chip.cloneNode(true);
     ghost.classList.add('drag-ghost');
     ghost.removeAttribute('data-drag'); ghost.removeAttribute('data-drop');
-    Object.assign(ghost.style, { width: rect.width + 'px', height: rect.height + 'px', left: rect.left + 'px', top: rect.top + 'px' });
+    const z = uiZoom();
+    Object.assign(ghost.style, { zoom: z, width: rect.width / z + 'px', height: rect.height / z + 'px', left: rect.left / z + 'px', top: rect.top / z + 'px' });
     document.body.append(ghost);
     drag.ghost = ghost; drag.offX = event.clientX - rect.left; drag.offY = event.clientY - rect.top; drag.origin = rect;
     drag.targets = dropTargets(drag.id);
@@ -3608,7 +3630,8 @@
     drag.started = true;
   }
   function dragOver(event) {
-    drag.ghost.style.transform = 'translate(' + (event.clientX - drag.offX - drag.origin.left) + 'px,' + (event.clientY - drag.offY - drag.origin.top) + 'px) scale(1.06)';
+    const z = uiZoom();
+    drag.ghost.style.transform = 'translate(' + (event.clientX - drag.offX - drag.origin.left) / z + 'px,' + (event.clientY - drag.offY - drag.origin.top) / z + 'px) scale(1.06)';
     const under = document.elementFromPoint(event.clientX, event.clientY);
     let hover = under?.closest('[data-drop]');
     if (hover && !drag.targets.includes(hover)) hover = hover.parentElement?.closest('[data-drop]');
@@ -3676,7 +3699,8 @@
     const ghost = ldrag.el.cloneNode(true);
     ghost.classList.add('drag-ghost', 'bf-ghost');
     ghost.removeAttribute('data-ldrag'); ghost.removeAttribute('data-action');
-    Object.assign(ghost.style, { width: rect.width + 'px', height: rect.height + 'px', left: rect.left + 'px', top: rect.top + 'px', transform: 'none' });
+    const z = uiZoom();
+    Object.assign(ghost.style, { zoom: z, width: rect.width / z + 'px', height: rect.height / z + 'px', left: rect.left / z + 'px', top: rect.top / z + 'px', transform: 'none' });
     document.body.append(ghost);
     Object.assign(ldrag, { ghost, side, where, offX: event.clientX - rect.left, offY: event.clientY - rect.top, origin: rect, started: true });
     const leaving = Boolean(ldrag.el.dataset.leaving);
@@ -3691,7 +3715,8 @@
     document.body.classList.add('is-dragging');
   }
   function ldragOver(event) {
-    ldrag.ghost.style.transform = 'translate(' + (event.clientX - ldrag.offX - ldrag.origin.left) + 'px,' + (event.clientY - ldrag.offY - ldrag.origin.top) + 'px) scale(1.06)';
+    const z = uiZoom();
+    ldrag.ghost.style.transform = 'translate(' + (event.clientX - ldrag.offX - ldrag.origin.left) / z + 'px,' + (event.clientY - ldrag.offY - ldrag.origin.top) / z + 'px) scale(1.06)';
     let hover = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-ldrag]') || null;
     if (hover && !ldrag.targets.includes(hover)) hover = null;
     if (hover !== ldrag.hover) { ldrag.hover?.classList.remove('drop-hover'); hover?.classList.add('drop-hover'); ldrag.hover = hover; }

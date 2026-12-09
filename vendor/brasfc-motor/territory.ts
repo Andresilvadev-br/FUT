@@ -34,7 +34,7 @@ export function chanceAt(x: number, y: number, pressure: number, conversion: num
 }
 
 /** Forecast a sequence of progressions with representative locations instead of 22 coordinates. */
-export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfile, transition: boolean, lead: number) {
+export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfile, transition: boolean, lead: number, observe?: (outcome: 'pass' | 'pass_fail' | 'offside') => void) {
   const a = own.instructions, d = rival.instructions;
   const lateRisk = lead < 0 ? .10 : lead > 0 ? -.03 : 0;
   const wide = rng.next() < cap(.29 + (a.amplitude - 3) * .065 + (a.corredor - 2) * .075, .14, .62);
@@ -61,7 +61,13 @@ export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfi
     const complete = routeCompletion(ahead - x, approach + 15 * (support + control), pressure,
       cap((rival.backline - 60) * .0032, -.06, .09), contested ? race : .5);
     const progress = territoryUtility(ahead - x, complete, PITCH.length - ahead, 3 + support * 20);
-    if (rng.next() >= complete) break;
+    if (rng.next() >= complete) { observe?.('pass_fail'); break; }
+    if (observe && contested && ahead > 75 && rng.next() < .04 + (d.linha - 1) * .013) {
+      if (ahead > 84) return { x: ahead, y, pressure, offside: true };
+      observe('offside');
+      break;
+    }
+    observe?.('pass');
     x = progress >= .22 ? ahead : Math.min(PITCH.length - 8, x + distance * .55);
   }
   return null;

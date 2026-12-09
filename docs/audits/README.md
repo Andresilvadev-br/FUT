@@ -13,9 +13,9 @@ A revisão integrada de código é [`208e93f`](https://github.com/Andresilvadev-
 | Validação pré-lançamento | [`e48f28a`](https://github.com/Andresilvadev-br/FUT/commit/e48f28aa1e80b1dac8a12ec46938199d1c160fd6) | [Regras, paridade, desempenho e testes](RELEASE-VALIDATION.md) |
 | Posições, escalação e migração de saves | [`208e93f`](https://github.com/Andresilvadev-br/FUT/commit/208e93fef644329ed4eee0b167d8027e0cf88c05) | [Auditoria do banco, da grade e dos saves](ROSTER-POSITIONS.md) |
 
-## Trilha separada
+## Revisão posterior
 
-A camada visual premium e a afinidade tática do Claude estão no GitHub em [`claude/premium-interface` no commit `a47616b`](https://github.com/Andresilvadev-br/FUT/tree/a47616b19b75d7727ddebe82aad471daf2c53974). Os [três commits exclusivos dessa trilha](https://github.com/Andresilvadev-br/FUT/compare/codex/integrated-core...claude/premium-interface) ficam fora da build integrada usada na auditoria de posições.
+A [unificação do motor rápido](UNIFIED-FAST-ENGINE.md) sucede à build da auditoria de posições. Ela incorpora a interface premium e a afinidade tática de [`claude/premium-interface` no commit `a47616b`](https://github.com/Andresilvadev-br/FUT/tree/a47616b19b75d7727ddebe82aad471daf2c53974).
 
 ## Material para reproduzir a auditoria
 

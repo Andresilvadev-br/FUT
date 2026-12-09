@@ -11,8 +11,9 @@ globalThis.V2 = (() => {
   const TERRITORIAL = 'v2-football-4';
   const TERRITORIAL_WITH_EDGE = 'v2-football-5';
   const TERRITORIAL_FAIR = 'v2-football-6';
-  const FOOTBALL_VERSION = 'v2-football-7';
-  const territorial = revision => revision === FOOTBALL_VERSION || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
+  const POSITIONAL_FOOTBALL = 'v2-football-7';
+  const FOOTBALL_VERSION = 'v2-football-8';
+  const territorial = revision => revision === FOOTBALL_VERSION || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
   const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
@@ -1071,7 +1072,7 @@ globalThis.V2 = (() => {
     return new M.Match({ home: teamSetup(home, fixture, lineups.home, shortRest.home), away: teamSetup(away, fixture, lineups.away, shortRest.away), seed: matchSeed(state, fixture), ai: { home: true, away: true },
       ...(fixture.neutral ? { rules: { homeAdvantage: false } } : {}) });
   }
-  function convertFull(state, fixture, home, away, result) {
+  function convertMatchResult(state, fixture, home, away, result, engine = 'completo') {
     const seed = result.seed;
     const halfEnd = result.events.find(event => event.type === 'second_half')?.tick || 0;
     const extra = result.events.filter(event => event.type === 'extra_second' || (event.type === 'kickoff' && event.data?.extra)).map(event => event.tick);
@@ -1102,7 +1103,7 @@ globalThis.V2 = (() => {
     }
     const possession = M.possessionPct(result.stats);
     stats.home.possession = possession.home; stats.away.possession = possession.away;
-    return { hg: result.homeGoals, ag: result.awayGoals, events, moments, players, stats, ...(extra.length ? { extraTime: true } : {}), engine: 'completo', seed, injured: result.events.filter(event => event.type === 'injury').map(event => event.player),
+    return { hg: result.homeGoals, ag: result.awayGoals, events, moments, players, stats, ...(extra.length ? { extraTime: true } : {}), engine, seed, injured: result.events.filter(event => event.type === 'injury').map(event => event.player),
       sentOff: result.events.filter(event => event.type === 'red').map(event => event.player), booked: result.events.filter(event => event.type === 'yellow').map(event => event.player) };
   }
   // Demais partidas: modelo rápido do BRASFC (quick.ts), calibrado pelo motor completo.
@@ -1597,6 +1598,7 @@ globalThis.V2 = (() => {
     state.news = state.news.slice(0, 12);
   }
   function shootoutOf(entry, seed) {
+    if (entry.match && entry.revision === FOOTBALL_VERSION) return M.shootoutFromPlayers(entry.match.shootoutTeam('home'), entry.match.shootoutTeam('away'), seed);
     const team = side => {
       const setup = entry.setups?.[side];
       const eligible = entry.match ? entry.match.onPitch(side).filter(player => !player.injured && !player.sentOff).map(({ id, condition }) => {
@@ -1612,11 +1614,19 @@ globalThis.V2 = (() => {
   function settleFixture(state, entry) {
     const { fixture } = entry;
     const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
-    const full = Boolean(entry.match);
-    const played = full ? convertFull(state, fixture, home, away, entry.match.finished ? entry.match.result() : entry.match.runToEnd()) : entry.quick;
+    const full = Boolean(entry.match && entry.revision !== FOOTBALL_VERSION);
+    const played = entry.match ? convertMatchResult(state, fixture, home, away,
+      entry.match.finished ? entry.match.result() : entry.match.runToEnd(), full ? 'completo' : 'rapido') : entry.quick;
     played.events.sort((a, b) => a.minute - b.minute);
-    if (!entry.forfeit) applyAftermath(played, home, away, entry, full);
-    else for (const club of [home, away]) for (const player of club.players) serveBan(player, cupKey(fixture));
+    if (!entry.forfeit) {
+      applyAftermath(played, home, away, entry, full);
+      if (entry.revision === FOOTBALL_VERSION && entry.match) {
+        learnTactic(state, home, entry.match.teams.home.tactic);
+        learnTactic(state, away, entry.match.teams.away.tactic);
+      }
+    } else {
+      for (const club of [home, away]) for (const player of club.players) serveBan(player, cupKey(fixture));
+    }
     // Jogo único ou volta: o regulamento define o desempate do agregado.
     const decider = fixture.decider ?? Boolean(fixture.cup);
     let penaltyWinner = null, penalties = null, advance = null;
@@ -2466,7 +2476,61 @@ globalThis.V2 = (() => {
     }
     return list;
   }
-  // Clubes e seleções comandados por treinadores humanos (jogam no motor completo, ao vivo).
+  /* ---------- afinidade tática ----------
+     Conhecimento do treinador: cresce a cada jogo com a mesma formação e o mesmo estilo e vai com ele para outro clube.
+     Entrosamento do elenco: minutos dos jogadores na formação (matchFit) e coesão do clube; fica no clube.
+     O conhecimento soma um bônus moderado na execução coletiva, nas bolas paradas e no encaixe das funções. */
+  const KNOW_GAIN = 6, KNOW_STYLE_GAIN = 5;
+  const KNOW_SCALE = typeof globalThis.BRASFC_KNOW_SCALE === 'number' ? globalThis.BRASFC_KNOW_SCALE : 1;
+  function tacticShape(formation) {
+    const id = String(formation || '');
+    return id.startsWith('grade:') ? formationName(id.slice(6).split(',')) : id;
+  }
+  function coachOfTeam(state, teamId) {
+    if (typeof teamId !== 'string') return null;
+    return (state.coaches || []).find(coach => teamId.startsWith('sel:') ? coach.nation === teamId.slice(4) : coach.clubId === teamId) || null;
+  }
+  function coachKnowledge(coach, formation, style) {
+    if (!coach?.know) return 0;
+    return Math.round((coach.know.f?.[tacticShape(formation)] || 0) * .65 + (coach.know.s?.[style] || 0) * .35);
+  }
+  function squadSync(club, formation, lineup) {
+    const players = lineup || [];
+    const fit = players.length ? players.reduce((sum, player) => sum + Math.min(14, player.matchFit?.[formation] || 0), 0) / players.length / 14 : 0;
+    return Math.round(fit * 70 + clamp((club.cohesion || 0) / 48, 0, 1) * 30);
+  }
+  function tacticAffinity(state, club, lineup = null) {
+    const t = club.tactic || {};
+    const coach = coachOfTeam(state, club.id);
+    const know = coachKnowledge(coach, t.formation, t.style);
+    const sync = squadSync(club, t.formation, lineup || lineUp(club));
+    return { shape: tacticShape(t.formation), style: t.style, know, sync, total: Math.round(know * .6 + sync * .4), points: coach ? affinityPoints(know, sync) : 0 };
+  }
+  // Bônus da afinidade (só times de treinador humano): 60% conhecimento do treinador + 40% entrosamento do elenco.
+  // Com afinidade máxima soma KNOW_POINTS pontos nos atributos do time, além de execução e bolas paradas mais afinadas.
+  const KNOW_POINTS = typeof globalThis.BRASFC_KNOW_POINTS === 'number' ? globalThis.BRASFC_KNOW_POINTS : 3.25;
+  function affinityPoints(know, sync) {
+    return Math.round((clamp(know || 0, 0, 100) * .6 + clamp(sync || 0, 0, 100) * .4) / 100 * KNOW_POINTS * KNOW_SCALE * 100) / 100;
+  }
+  function withKnowledge(setup, know, sync) {
+    const k = clamp(know || 0, 0, 100) * KNOW_SCALE;
+    if (!setup?.familiarity) return setup;
+    const f = setup.familiarity;
+    const tuned = k > 0 ? { ...setup, familiarity: { execution: clamp(f.execution + k * .06, 0, 80), setPieces: clamp(f.setPieces + k * .04, 0, 78),
+      roles: Object.fromEntries(Object.entries(f.roles).map(([id, value]) => [id, clamp(value + k * .05, 0, 80)])) } } : setup;
+    return withEdge(tuned, affinityPoints(know, sync));
+  }
+  function learnTactic(state, team, tactic) {
+    const coach = coachOfTeam(state, team.id);
+    if (!coach || !tactic?.formation) return;
+    const know = coach.know ||= { f: {}, s: {} };
+    know.f ||= {}; know.s ||= {};
+    const shape = tacticShape(tactic.formation);
+    const grow = (bag, key, gain) => { if (key) bag[key] = Math.min(100, Math.round(((bag[key] || 0) + gain * (1 - (bag[key] || 0) / 100)) * 10) / 10); };
+    grow(know.f, shape, KNOW_GAIN);
+    grow(know.s, tactic.style, KNOW_STYLE_GAIN);
+  }
+  // Clubes e seleções comandados por treinadores humanos.
   function humanTeams(state) {
     return new Set(state.coaches.flatMap(coach => [coach.clubId, coach.nation && 'sel:' + coach.nation]).filter(Boolean));
   }
@@ -2517,7 +2581,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: revision === FOOTBALL_VERSION, projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: revision === FOOTBALL_VERSION || revision === POSITIONAL_FOOTBALL, projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -2538,13 +2602,50 @@ globalThis.V2 = (() => {
         played.add(away.id);
         if (advanced) {
           entry.setups = { home: left.setup, away: right.setup };
+          // A branch de afinidade do Claude também gravava partidas como v2-football-5.
+          if (revision === TERRITORIAL_WITH_EDGE && state.coaches.some(coach => coach.know)) {
+            for (const [side, club] of [['home', home], ['away', away]]) {
+              const coach = coachOfTeam(state, club.id);
+              if (!coach) continue;
+              const { formation, style } = club.tactic;
+              entry.setups[side] = withKnowledge(entry.setups[side], coachKnowledge(coach, formation, style),
+                squadSync(club, formation, lineups[side]));
+            }
+          }
           if (revision === TERRITORIAL_WITH_EDGE && humans.has(home.id) !== humans.has(away.id)) {
             const side = humans.has(home.id) ? 'home' : 'away', rival = side === 'home' ? 'away' : 'home';
             entry.edge = { side, points: Math.round(coachEdge(ratings[rival] - ratings[side]) * 10) / 10 };
             entry.setups[side] = withEdge(entry.setups[side], entry.edge.points);
           }
           entry.tactical = { home: observedPlan(left.setup), away: observedPlan(right.setup) };
-          if (humans.has(home.id) || humans.has(away.id)) {
+          const followed = humans.has(home.id) || humans.has(away.id);
+          if (revision === FOOTBALL_VERSION) {
+            const teams = { home, away };
+            const coaches = { home: coachOfTeam(state, home.id), away: coachOfTeam(state, away.id) };
+            const prepare = followed ? (side, setup) => {
+              const coach = coaches[side];
+              if (!coach) return setup;
+              const { formation, style, lineup } = setup.tactic;
+              const selected = new Set(lineup);
+              return withKnowledge(setup, coachKnowledge(coach, formation, style),
+                squadSync(teams[side], formation, teams[side].players.filter(player => selected.has(player.id))));
+            } : undefined;
+            const match = new M.FastMatch({ ...entry.setups, seed, context, prepare,
+              aiTactics: { home: !coaches.home, away: !coaches.away } });
+            if (followed) entry.match = match;
+            else {
+              entry.quick = convertMatchResult(state, fixture, home, away, match.runToEnd(), 'rapido');
+              entry.tactical = Object.fromEntries(['home', 'away'].map(side => [side, observedPlan({ tactic: { ...match.teams[side].tactic, instructions: match.teams[side].instructions } })]));
+              entry.kickoff = Object.fromEntries(['home', 'away'].map(side =>
+                [side, new Map(entry.setups[side].players.filter(player => entry.quick.players[player.id])
+                  .map(player => [player.id, player.condition]))]));
+              if (context.decider && !fixture.aggregateTie &&
+                  entry.quick.hg + context.aggregate[0] === entry.quick.ag + context.aggregate[1]) {
+                entry.eligible = Object.fromEntries(['home', 'away'].map(side => [side, match.shootoutTeam(side).takers]));
+              }
+              entry.setups = null;
+            }
+          } else if (followed) {
             entry.match = new M.Match({ ...entry.setups, seed, rules: M.matchEngineRules(context),
               aiTactics: { home: !humans.has(home.id), away: !humans.has(away.id) } });
           } else {
@@ -2634,7 +2735,7 @@ globalThis.V2 = (() => {
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
       }
     }
-    if (state.management && (round.engine === FOOTBALL_VERSION || round.engine === TERRITORIAL_WITH_EDGE || round.engine === TERRITORIAL_FAIR)) cpuMarket(state);
+    if (state.management && (round.engine === FOOTBALL_VERSION || round.engine === POSITIONAL_FOOTBALL || round.engine === TERRITORIAL_WITH_EDGE || round.engine === TERRITORIAL_FAIR)) cpuMarket(state);
     youthGrowth(state);
     if (state.week === retireWeek(state)) announceRetirements(state);
     reviewCoaches(state, state.week === state.lastWeek);
@@ -3766,7 +3867,7 @@ globalThis.V2 = (() => {
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
-    rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+    rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();
