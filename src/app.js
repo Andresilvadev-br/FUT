@@ -1431,7 +1431,9 @@
     const coach = career?.coaches[career.activeCoach];
     if (!coach) return '';
     return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. ' +
-      'Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? ' checked' : '') + '></label></div>';
+      'Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? ' checked' : '') + '></label>' +
+      '<label class="option-row"><span><b>Rodada com vários treinadores</b><small>Tela dividida: as ligas de todos os treinadores jogam ao mesmo tempo, cada uma no seu painel. ' +
+      'Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option('dividida', 'Tela dividida', liveLayout()) + option('sequencial', 'Uma liga por vez', liveLayout()) + '</select></label></div>';
   }
   /* ---------- janelas ---------- */
   function modalMarkup(club) {
@@ -1620,10 +1622,39 @@
     return (country ? country + ' · ' : '') + (league?.name || '') + ' · ' + (games + 1) + 'ª rodada';
   }
   // Minuto "global" da rodada para os jogos do modelo rápido (que só têm o minuto dos gols).
+  const matchMinute = match => match.finished ? 90 : match.half === 1 ? Math.min(45, Math.floor(match.tick / 60)) : Math.min(90, 45 + Math.floor((match.tick - (match.halfEnd || 2700)) / 60));
   function roundMinute() {
-    const featured = live.entries.find(entry => entry.match);
-    if (featured) return featured.match.finished ? 90 : featured.match.half === 1 ? Math.min(45, Math.floor(featured.match.tick / 60)) : Math.min(90, 45 + Math.floor((featured.match.tick - (featured.match.halfEnd || 2700)) / 60));
-    return Math.min(90, Math.floor(live.tick / 60));
+    const featured = live.entries[live.focus]?.match || live.entries.find(entry => entry.match)?.match;
+    return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
+  }
+  /* Painéis: cada competição com jogo de treinador humano vira um painel, com relógio próprio.
+     Tela dividida: todos correm juntos. Uma liga por vez (estilo Brasfoot): um painel termina e o próximo começa. */
+  const liveLayout = () => career?.liveLayout === 'sequencial' ? 'sequencial' : 'dividida';
+  const isSequential = () => live.panels.length > 1 && liveLayout() === 'sequencial';
+  const splitView = () => live.panels.length > 1 && liveLayout() === 'dividida';
+  const panelOver = panel => panel.matches.every(index => live.entries[index].match.finished);
+  const nextStage = () => live.panels.findIndex(panel => !panelOver(panel));
+  const coachesOf = teamId => career.coaches.filter(coach => coach.clubId === teamId || (coach.nation && 'sel:' + coach.nation === teamId));
+  function livePanels(entries) {
+    const panels = [], byComp = new Map();
+    for (const coach of career.coaches) for (const id of [coach.clubId, coach.nation && 'sel:' + coach.nation].filter(Boolean)) {
+      const index = entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id));
+      if (index < 0) continue;
+      const comp = entries[index].fixture.comp;
+      if (!byComp.has(comp)) { byComp.set(comp, { comp, matches: [], tick: 0 }); panels.push(byComp.get(comp)); }
+      if (!byComp.get(comp).matches.includes(index)) byComp.get(comp).matches.push(index);
+    }
+    panels.forEach((panel, n) => entries.forEach(entry => { if (entry.fixture.comp === panel.comp) entry.panel = n; }));
+    return panels;
+  }
+  function panelMinute(panel) {
+    const match = live.entries[panel.matches[0]]?.match;
+    return match ? matchMinute(match) : Math.min(90, Math.floor(panel.tick / 60));
+  }
+  // Jogos do modelo rápido seguem o relógio do painel deles (ou o da rodada, fora dos painéis).
+  function minuteOf(entry) {
+    if (entry.panel != null && live.panels[entry.panel]) return panelMinute(live.panels[entry.panel]);
+    return live.panels.length === 1 ? panelMinute(live.panels[0]) : Math.min(90, Math.floor(live.tick / 60));
   }
   function entryState(entry, minute) {
     if (entry.match) {
@@ -1659,9 +1690,9 @@
     }).sort((x, y) => x.weight - y.weight || x.title.localeCompare(y.title, 'pt-BR'));
     return groups;
   }
-  function liveRows(groups, minute) {
+  function liveRows(groups) {
     return groups.map(group => '<div class="bf-group"><h4>' + esc(group.title) + '</h4>' + group.entries.map(entry => {
-      const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), state = entryState(entry, minute);
+      const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), state = entryState(entry, minuteOf(entry));
       const index = live.entries.indexOf(entry);
       const focusable = Boolean(entry.match);
       const mine = () => entry.match ? index : null;
@@ -1689,7 +1720,9 @@
     // Só o último lance do jogo, no lado do time que o fez: a lista inteira fazia o quadro crescer a cada evento.
     const last = view.highlights.at(-1);
     const list = side => '<ul class="bf-events">' + (last && last.side === side ? highlightLine(last) : '') + '</ul>';
-    const tabs = live.entries.filter(item => item.match).length > 1 ? '<div class="bf-tabs">' + live.entries.map((item, index) => item.match ?
+    const stage = isSequential() ? live.panels[live.stage].matches : null;
+    const mine2 = item => item.match && (!stage || stage.includes(live.entries.indexOf(item)));
+    const tabs = live.entries.filter(mine2).length > 1 ? '<div class="bf-tabs">' + live.entries.map((item, index) => mine2(item) ?
       btn(esc(teamOf(item.fixture.home).name) + ' × ' + esc(teamOf(item.fixture.away).name), 'live-focus', index, live.focus === index ? 'small primary' : 'small') : '').join('') + '</div>' : '';
     return tabs + '<section class="bf-feature"><div class="bf-feature-head"><b>' + esc(compTitle(entry.fixture)) + '</b></div>' +
       '<div class="bf-score-line"><span class="bf-venue big">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></span>' +
@@ -1788,34 +1821,161 @@
   }
   function liveMain() {
     if (live.subs !== null) return subsMarkup();
+    if (splitView()) return splitMarkup();
     const minute = roundMinute();
     const groups = liveGroups();
-    const filterable = groups.length > 1;
-    const shown = live.filter === 'pais' ? groups.filter(group => group.mine || group.human) : live.filter === 'todos' ? groups : groups.filter(group => group.comp === live.filter);
+    const sequential = isSequential();
+    const filterable = groups.length > 1 && !sequential;
+    const shown = sequential ? groups.filter(group => group.comp === live.panels[live.stage].comp) :
+      live.filter === 'pais' ? groups.filter(group => group.mine || group.human) : live.filter === 'todos' ? groups : groups.filter(group => group.comp === live.filter);
     const featured = live.entries[live.focus]?.match;
     const clock = featured ? V2.liveClock(featured) : { label: live.done ? 'Fim de jogo' : minute + "'", period: live.done ? '' : (minute < 45 ? '1º' : '2º') + ' tempo', progress: minute / 90 };
     const options = [['pais', 'Meu país'], ['todos', 'Todas as competições'], ...groups.map(group => [group.comp, group.title])];
     const lead = live.entries[live.focus] || shown[0]?.entries[0];
     const heading = live.entries.some(entry => entry.match) ? (lead ? compTitle(lead.fixture) : 'Rodada') : 'Jogos importantes';
-    return '<header class="bf-top"><div><small>Semana ' + live.week + ' de ' + career.lastWeek + ' · ' + career.year + '</small><h2>' + esc(heading) + '</h2></div>' +
+    return '<header class="bf-top"><div><small>Semana ' + live.week + ' de ' + career.lastWeek + ' · ' + career.year + '</small><h2>' + esc(heading) + '</h2></div>' + modeSwitch() +
       (filterable ? '<label class="bf-filter">Ver<select data-input="live-filter">' + options.map(([value, label]) => option(value, label, live.filter)).join('') + '</select></label>' : '') +
       '<div class="bf-clockbar"><span class="bar"><i style="width:' + Math.round((live.done ? 1 : clock.progress) * 100) + '%"></i></span><b>' + (live.done ? 'Fim de jogo' : clock.label + (clock.period ? ' - ' + clock.period : '')) + '</b></div></header>' +
-      featuredMarkup() + '<div class="bf-list">' + (shown.length ? liveRows(shown, minute) : '<p class="muted">Nenhum jogo desta competição na rodada.</p>') + '</div>';
+      (sequential ? stagesMarkup() : '') + featuredMarkup() + '<div class="bf-list">' + (shown.length ? liveRows(shown) : '<p class="muted">Nenhum jogo desta competição na rodada.</p>') + '</div>';
+  }
+  /* ---------- tela dividida e etapas (uma liga por vez) ---------- */
+  // Nome da etapa: o país vem primeiro (várias ligas se chamam "Primeira Divisão").
+  function stageName(panel) {
+    const fixture = live.entries[panel.matches[0]].fixture;
+    if (fixture.cup) return career.cups[fixture.comp]?.name || 'Copa';
+    const league = career.leagues[fixture.comp];
+    const country = league ? career.definitions[league.country]?.name : '';
+    return (country ? country + ' · ' : '') + (league?.name || 'Liga');
+  }
+  const humanSidesOf = entry => ['home', 'away'].filter(side => isHuman(entry.fixture[side]));
+  const stageCoaches = panel => [...new Set(panel.matches.flatMap(index => humanSidesOf(live.entries[index]).flatMap(side => coachesOf(live.entries[index].fixture[side]).map(coach => coach.name))))].join(', ');
+  function modeSwitch() {
+    if (live.panels.length < 2) return '';
+    const mode = liveLayout();
+    const item = (value, glyph, label) => '<button type="button" role="radio" aria-checked="' + (mode === value) + '" class="' + (mode === value ? 'on' : '') + '" data-action="live-layout" data-value="' + value + '">' + glyph + '<span>' + label + '</span></button>';
+    return '<div class="sp-mode" role="radiogroup" aria-label="Como mostrar a rodada">' +
+      item('dividida', '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="6" height="5" rx="1"/><rect x="9" y="2" width="6" height="5" rx="1"/><rect x="1" y="9" width="6" height="5" rx="1"/><rect x="9" y="9" width="6" height="5" rx="1"/></svg>', 'Tela dividida') +
+      item('sequencial', '<svg viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="2" width="14" height="3" rx="1"/><rect x="1" y="7" width="14" height="3" rx="1" opacity=".55"/><rect x="1" y="12" width="14" height="2" rx="1" opacity=".3"/></svg>', 'Uma liga por vez') + '</div>';
+  }
+  // Etapas do modo Brasfoot: as ligas encerradas (com o placar dos treinadores), a da vez e as que esperam.
+  function stagesMarkup() {
+    return '<nav class="sq-steps" aria-label="Ligas da rodada">' + live.panels.map((panel, n) => {
+      const over = panelOver(panel), now = n === live.stage && !over;
+      const scores = over ? panel.matches.map(index => { const view = V2.liveView(live.entries[index].match); return view.home.goals + '×' + view.away.goals; }).join(' · ') : '';
+      return '<span class="sq-step' + (now ? ' now' : over ? ' over' : '') + '"><i>' + (over ? '✓' : n + 1) + '</i><b>' + esc(stageName(panel)) + '</b><small>' + esc(stageCoaches(panel)) +
+        (over ? ' · ' + scores : now ? ' · ao vivo' : ' · aguardando') + '</small></span>';
+    }).join('') + '</nav>';
+  }
+  // Grade da tela dividida: até 3 lado a lado; de 4 em diante, duas fileiras (a de cima com um a mais quando é ímpar).
+  function splitGrid(count) {
+    if (count <= 3) return { cols: count, spans: Array(count).fill(1) };
+    const top = Math.ceil(count / 2), bottom = count - top;
+    if (top === bottom) return { cols: top, spans: Array(count).fill(1) };
+    return { cols: top * bottom, spans: Array.from({ length: count }, (_, n) => n < top ? bottom : top) };
+  }
+  // Cartão do jogo de um treinador: técnico, placar grande, relógio, posse, finalizações e o último lance.
+  function coachCard(index) {
+    const entry = live.entries[index], match = entry.match;
+    const view = V2.liveView(match), clock = V2.liveClock(match);
+    const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
+    const sides = humanSidesOf(entry), lead = teamOf(entry.fixture[sides[0] || 'home']);
+    const names = sides.flatMap(side => coachesOf(entry.fixture[side]).map(coach => coach.name)).join(' × ');
+    const colorOf = club => /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    const last = view.highlights.at(-1);
+    const state = match.finished ? 'over' : match.phase === 'half_time' ? 'break' : 'on';
+    const canAct = sides.length && !match.finished;
+    // No fim, o resultado do treinador aparece junto do relógio (vitória, empate ou derrota).
+    const own = sides.length === 1 ? view[sides[0]].goals - view[sides[0] === 'home' ? 'away' : 'home'].goals : null;
+    const result = match.finished && own !== null ? '<em class="sp-result ' + (own > 0 ? 'win' : own < 0 ? 'loss' : 'draw') + '">' + (own > 0 ? 'Vitória' : own < 0 ? 'Derrota' : 'Empate') + '</em>' : '';
+    const side = (club, key, goals) => '<span class="sp-side ' + key + (sides.includes(key) ? ' mine' : '') + '"' + ' data-action="live-subs" data-value="' + index + '" role="button" tabindex="0" title="' + (sides.includes(key) ? 'Substituições e tática' : 'Ver escalação') + '">' +
+      crest(club, 'large') + '<span class="sp-name">' + esc(club.name) + '</span></span>';
+    return '<article class="sp-card ' + state + '" style="--club:' + colorOf(lead) + ';--home:' + colorOf(home) + ';--away:' + colorOf(away) + '">' +
+      '<header class="sp-coach">' + crest(lead, 'large') + '<div><b>' + esc(names || lead.name) + '</b><small>' + esc(lead.name) + '</small></div>' +
+        '<span class="sp-clock"><b>' + esc(clock.label) + '</b>' + (clock.period ? '<small>' + esc(clock.period) + '</small>' : '') + result + '</span></header>' +
+      '<div class="sp-score">' + side(home, 'home') + '<span class="sp-nums"><b>' + view.home.goals + '</b><i>×</i><b>' + view.away.goals + '</b></span>' + side(away, 'away') + '</div>' +
+      '<div class="sp-progress"><i style="width:' + Math.round(clock.progress * 100) + '%"></i></div>' +
+      '<div class="sp-stats" title="Posse de bola e finalizações"><span>' + view.home.possession + '%</span><span class="sp-poss"><i style="width:' + view.home.possession + '%"></i></span><span>' + view.away.possession + '%</span>' +
+        '<span class="sp-shots">finalizações <b>' + view.home.shots + ' × ' + view.away.shots + '</b></span></div>' +
+      '<footer class="sp-foot"><span class="sp-last">' + (last ? eventIcon[last.type] + ' ' + esc(last.name) + ' <small>' + last.label + '′ · ' + halfLabel(last.half) + '</small>' : '<small>Sem lances importantes ainda.</small>') + '</span>' +
+        btn(icon('swap', 14) + (canAct ? ' Substituições' : ' Escalações'), 'live-subs', index, 'small' + (canAct ? ' primary' : '')) + '</footer></article>';
+  }
+  function panelRows(panel) {
+    const human = new Set(panel.matches);
+    return live.entries.map((entry, index) => [entry, index]).filter(([entry]) => entry.panel === live.panels.indexOf(panel)).map(([entry, index]) => {
+      const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), state = entryState(entry, minuteOf(entry));
+      const mine = human.has(index) ? index : null;
+      return '<div class="sp-row' + (human.has(index) ? ' human' : '') + '">' + teamBar(home, 'home', '', mine) + '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away', '', mine) + '</div>';
+    }).join('');
+  }
+  function splitClock() {
+    const open = live.panels.find(panel => !panelOver(panel));
+    const clock = open ? V2.liveClock(live.entries[open.matches[0]].match) : { label: 'Fim de jogo', period: '', progress: 1 };
+    return '<span class="bar"><i style="width:' + Math.round(clock.progress * 100) + '%"></i></span><b>' + esc(clock.label) + (clock.period ? ' - ' + clock.period : '') + '</b>';
+  }
+  // Partes da tela dividida que mudam a cada quadro (relógio, cartões e listas): trocadas uma a uma.
+  function splitParts() {
+    const parts = { clock: splitClock() };
+    live.panels.forEach((panel, n) => {
+      if (live.expanded != null && live.expanded !== n) return;
+      parts['cards-' + n] = panel.matches.map(coachCard).join('');
+      parts['rows-' + n] = panelRows(panel);
+    });
+    return parts;
+  }
+  function splitMarkup() {
+    const parts = splitParts();
+    live.parts = parts;
+    const shown = live.panels.map((panel, n) => n).filter(n => live.expanded == null || live.expanded === n);
+    const grid = live.expanded != null ? { cols: 1, spans: [1] } : splitGrid(shown.length);
+    const count = live.panels.length;
+    // Os painéis entram em cascata só na primeira vez (pausar ou mudar a velocidade redesenha a tela).
+    const enter = !live.splitShown && !reduceMotion();
+    live.splitShown = true;
+    return '<header class="bf-top sp-top"><div><small>Semana ' + live.week + ' de ' + career.lastWeek + ' · ' + career.year + '</small><h2>Rodada ao vivo <span>· ' + count + ' ligas com treinador</span></h2></div>' + modeSwitch() +
+      '<div class="bf-clockbar" data-part="clock">' + parts.clock + '</div></header>' +
+      '<div class="sp-grid' + (count >= 7 && live.expanded == null ? ' dense' : '') + (shown.length > 3 ? ' two' : '') + '" style="--cols:' + grid.cols + ';--rows:' + (grid.cols === 1 || shown.length <= 3 ? 1 : 2) + '">' + shown.map((n, k) => {
+        const panel = live.panels[n], first = live.entries[panel.matches[0]];
+        return '<section class="sp-panel' + (panelOver(panel) ? ' over' : '') + (enter ? ' enter' : '') + '" style="grid-column:span ' + grid.spans[k] + ';--i:' + k + '">' +
+          '<div class="sp-cards" data-part="cards-' + n + '">' + parts['cards-' + n] + '</div>' +
+          '<div class="sp-comp"><b>' + esc(compTitle(first.fixture)) + '</b>' +
+            (count > 1 ? '<button type="button" class="sp-expand" data-action="live-expand" data-value="' + (live.expanded === n ? '' : n) + '" title="' + (live.expanded === n ? 'Voltar a todos' : 'Ver em tela cheia') + '">' + (live.expanded === n ? '◂ Todos' : '⤢') + '</button>' : '') + '</div>' +
+          '<div class="sp-rows" data-part="rows-' + n + '">' + parts['rows-' + n] + '</div></section>';
+      }).join('') + '</div>';
+  }
+  // Cada painel abre com o jogo do treinador no meio da lista.
+  function centerPanels() {
+    if (!live || live.subs !== null || !splitView()) return;
+    live.centeredPanels ||= new Set();
+    for (const box of document.querySelectorAll('#live .sp-rows')) {
+      if (live.centeredPanels.has(box.dataset.part)) continue;
+      const row = box.querySelector('.sp-row.human');
+      if (!row) continue;
+      live.centeredPanels.add(box.dataset.part);
+      if (box.scrollHeight <= box.clientHeight) continue;
+      const area = box.getBoundingClientRect(), place = row.getBoundingClientRect();
+      box.scrollTop += place.top - area.top - (area.height - place.height) / 2;
+    }
   }
   function liveMarkup() {
     if (!live) return '';
+    const upcoming = live.waiting ? live.panels[nextStage()] : null;
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
+      upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
       btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('');
-    return '<div class="live-back"><section class="live bf' + (live.subs !== null ? ' subs-mode' : '') + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
+    const mode = live.subs !== null ? ' subs-mode' : splitView() ? ' split-mode' : '';
+    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
   function liveTick() {
-    if (!live || live.paused || live.done || live.subs !== null) return;
-    live.tick += TICKS_PER_FRAME * live.speed;
+    if (!live || live.paused || live.waiting || live.done || live.subs !== null) return;
+    const step = TICKS_PER_FRAME * live.speed, sequential = isSequential();
+    live.tick += step;
+    live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
     for (const entry of live.entries) {
       if (!entry.match) continue;
+      const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
       const stopAtBreak = () => entry.match.phase === 'half_time' && !entry.halftime && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
-      while (!entry.match.finished && entry.match.tick < live.tick && !stopAtBreak()) entry.match.step();
+      while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) entry.match.step();
       if (stopAtBreak() && live.subs === null) {
         entry.halftime = true;
         live.subs = live.entries.indexOf(entry); live.pick = null; live.pickSide = null; live.paused = true;
@@ -1830,6 +1990,8 @@
         announce('Jogador lesionado! Faça a substituição.');
       }
     }
+    // Uma liga por vez: a da vez terminou, espera o clique para começar a próxima.
+    if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
     saveLiveProgress();
@@ -1842,10 +2004,18 @@
     career.liveLog.tick = live.tick;
     remember(true).catch(() => {});
   }
+  // Cada painel tem o seu relógio: o save guarda o minuto de cada partida e a liga da vez.
+  function syncLog() {
+    if (!live || !career.liveLog) return;
+    career.liveLog.tick = Math.min(live.tick, 6000);
+    career.liveLog.panelTicks = live.panels.map(panel => Math.min(panel.tick, 6000));
+    career.liveLog.stage = live.stage;
+    career.liveLog.entryTicks = Object.fromEntries(live.entries.flatMap((entry, index) => entry.match ? [[index, entry.match.tick]] : []));
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
     live.savedAt = Date.now();
-    career.liveLog.tick = Math.min(live.tick, 6000);
+    syncLog();
     remember(true).catch(() => {});
   }
   // Ao esconder ou fechar a janela, grava o minuto atual da rodada (o resto já está no save).
@@ -1856,7 +2026,7 @@
     if (event.data !== 'fechar') return;
     let pending = Promise.resolve();
     if (career && (saveTimer || live)) {
-      if (live && career.liveLog) career.liveLog.tick = Math.min(live.tick, 6000);
+      syncLog();
       pending = remember();
     }
     pending.catch(() => {}).finally(() => window.chrome.webview.postMessage('fechar'));
@@ -1868,11 +2038,11 @@
   function startLive(round, resumeAt = 0) {
     stopLive();
     const entries = round.entries;
-    const humanIds = career.coaches.map(coach => coach.clubId);
-    // Em destaque: o jogo do primeiro treinador que joga nesta rodada (os outros ficam nas abas).
-    const focus = humanIds.map(id => entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id))).find(index => index >= 0) ?? -1;
+    const panels = livePanels(entries);
+    // Em destaque: o jogo do primeiro treinador que joga nesta rodada (os outros ficam nas abas ou nos outros painéis).
+    const focus = panels[0]?.matches[0] ?? -1;
     const anyHuman = entries.some(entry => entry.match);
-    live = { round, week: round.week, entries, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
+    live = { round, week: round.week, entries, panels, stage: 0, waiting: false, expanded: null, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, pick: null, pickSide: null, filter: 'pais' };
     if (!anyHuman) {
       // Nenhum treinador humano joga: mostra os jogos mais importantes da semana, com seletor de competição.
       live.filter = liveGroups()[0]?.comp || 'todos';
@@ -1880,6 +2050,11 @@
     if (!entries.length) live.done = true;
     if (resumeAt) {
       live.tick = resumeAt; live.paused = true;
+      const log = career.liveLog || {};
+      panels.forEach((panel, n) => { panel.tick = log.panelTicks?.[n] ?? resumeAt; });
+      live.stage = Math.min(Math.max(0, log.stage || 0), Math.max(0, panels.length - 1));
+      if (panels.length && panelOver(panels[live.stage]) && nextStage() >= 0) live.stage = nextStage();
+      if (isSequential()) live.focus = panels[live.stage].matches[0];
       for (const entry of entries) if (entry.match) entry.injuries = entry.match.events.filter(event => event.type === 'injury' && isHuman(entry.fixture[event.side]) && !entry.match.teams[event.side].ai).length;
       if (!entries.some(entry => entry.match && !entry.match.finished) && resumeAt >= 90 * 60) live.done = true;
     } else {
@@ -1901,21 +2076,38 @@
     const node = document.querySelector('#live');
     if (!node) return;
     // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
-    const controls = live ? [live.done, live.speed, live.paused, live.subs].join('|') : '';
+    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length].join('|') : '';
     const current = node.querySelector('.live');
     if (!current || node.dataset.controls !== controls) {
-      // Redesenho completo (pausa, velocidade, substituições): mantém a rolagem da lista de jogos.
-      if (current && !current.classList.contains('subs-mode')) live.listScroll = current.querySelector('.live-main')?.scrollTop || 0;
+      // Redesenho completo (pausa, velocidade, substituições): mantém a rolagem da lista de jogos e de cada painel.
+      if (current && !current.classList.contains('subs-mode')) {
+        live.listScroll = current.querySelector('.live-main')?.scrollTop || 0;
+        live.panelScroll = Object.fromEntries([...current.querySelectorAll('.sp-rows')].map(el => [el.dataset.part, el.scrollTop]));
+      }
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
+      if (live) { live.parts = null; live.mainHtml = null; }
       const main = node.querySelector('.live-main');
-      if (main && live?.subs === null) main.scrollTop = live.listScroll || 0;
+      if (main && live?.subs === null) {
+        main.scrollTop = live.listScroll || 0;
+        for (const el of main.querySelectorAll('.sp-rows')) if (live.panelScroll?.[el.dataset.part] != null) el.scrollTop = live.panelScroll[el.dataset.part];
+      }
+    } else if (live.subs === null && splitView()) {
+      // Tela dividida: só as partes que mudaram são trocadas (a rolagem de cada painel fica onde está).
+      const parts = splitParts();
+      for (const [key, html] of Object.entries(parts)) {
+        if (live.parts?.[key] === html) continue;
+        const el = current.querySelector('[data-part="' + key + '"]');
+        if (el) el.innerHTML = html;
+      }
+      live.parts = parts;
     } else {
       const main = current.querySelector('.live-main');
       const fresh = liveMain();
-      if (main.innerHTML !== fresh) main.innerHTML = fresh;
+      if (live.mainHtml !== fresh) { main.innerHTML = fresh; live.mainHtml = fresh; }
     }
     centerLive();
+    centerPanels();
   }
   // Ao abrir a rodada (e ao trocar o jogo em destaque), rola até o jogo do treinador, no meio da tela.
   function centerLive() {
@@ -2398,6 +2590,30 @@
       case 'live-pause': if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
+      case 'live-layout': {
+        if (!live || (value !== 'dividida' && value !== 'sequencial') || liveLayout() === value) return;
+        career.liveLayout = value; rememberSoon();
+        if (value === 'sequencial') {
+          const stage = panelOver(live.panels[live.stage] || live.panels[0]) ? nextStage() : live.stage;
+          live.stage = stage >= 0 ? stage : 0; live.waiting = false; live.expanded = null;
+          live.focus = live.panels[live.stage].matches[0];
+        } else live.waiting = false;
+        announce(value === 'sequencial' ? 'Uma liga por vez: as outras esperam a vez.' : 'Tela dividida: todas as ligas ao mesmo tempo.');
+        paintLive(); return;
+      }
+      case 'live-next': {
+        if (!live?.waiting) return;
+        const next = nextStage();
+        if (next < 0) return;
+        live.waiting = false; live.stage = next; live.focus = live.panels[next].matches[0]; live.centered = null;
+        const featured = live.entries[live.focus], round = live.round;
+        live.paused = true; paintLive();
+        const home = teamOf(featured.fixture.home), away = teamOf(featured.fixture.away);
+        cinema.moment('matchday', { home, away, comp: compName(featured.fixture) + (fixtureRound(featured.fixture) ? ' · ' + fixtureRound(featured.fixture) : ''), venue: home.stadium || '' })
+          .then(() => { if (live && live.round === round && live.subs === null) { live.paused = false; paintLive(); } });
+        return;
+      }
+      case 'live-expand': if (live) { live.expanded = value === '' ? null : Number(value); paintLive(); } return;
       case 'live-back': if (live) { live.subs = null; live.pick = null; live.pickSide = null; live.paused = false; paintLive(); } return;
       case 'live-pick': {
         const [side, id, where] = value.split('|');
@@ -2784,6 +3000,7 @@
     try {
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
+        case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; render(); rememberSoon(); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':

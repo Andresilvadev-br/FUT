@@ -1970,7 +1970,9 @@ globalThis.V2 = (() => {
         while (!entry.match.finished && entry.match.tick < decision.tick) entry.match.step();
         try { liveDecide(entry.match, decision.side, decision.change); } catch { /* decisão já inválida: ignorada, como na partida original */ }
       }
-      while (!entry.match.finished && entry.match.tick < (log.tick || 0)) entry.match.step();
+      // Cada painel da rodada tem o seu relógio: vale o minuto gravado de cada partida (saves antigos têm só o da rodada).
+      const until = log.entryTicks?.[index] ?? log.tick ?? 0;
+      while (!entry.match.finished && entry.match.tick < until) entry.match.step();
     });
     return round;
   }

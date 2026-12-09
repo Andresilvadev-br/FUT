@@ -1016,3 +1016,106 @@ img, svg { -webkit-user-drag: none; }
 /* menu: par de botões menores (novidades, gráficos) */
 .menu-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .menu-pair .button.big { min-height: 42px; font-size: .9rem; }
+
+/* rodada ao vivo · tela dividida (um painel por liga com treinador) e etapas do modo uma liga por vez */
+.live-back:has(.split-mode) { padding: 10px; }
+.live.bf.split-mode { width: 100%; height: calc(100vh - 20px); max-height: none; background: radial-gradient(140% 90% at 50% -20%, #1b4a2a 0%, #0f2418 45%, #0a1a10 100%); }
+.live.bf.split-mode .live-main { overflow: hidden; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; padding: 10px 12px 12px; }
+.bf-top.sp-top { position: static; margin: 0; padding: 0 4px; background: none; }
+.bf-top h2 span { color: #9fc4a6; font-weight: 600; font-size: .82rem; }
+.sp-mode { display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px; background: #08140d; border: 1px solid #2c5a37; box-shadow: inset 0 1px 3px #0008; }
+.sp-mode button { display: inline-flex; align-items: center; gap: 7px; padding: 6px 14px; border: 0; border-radius: 999px; background: none; color: #b9d6bd; font-size: .8rem; font-weight: 750; transition: background .2s, color .2s, box-shadow .2s; }
+.sp-mode button:hover { color: #fff; }
+.sp-mode button.on { background: var(--accent, #c5fb79); color: #13210c; box-shadow: 0 4px 14px #c5fb7940; }
+.sp-mode svg { width: 14px; height: 14px; fill: currentColor; }
+.sp-grid { min-height: 0; display: grid; gap: 12px; grid-template-columns: repeat(var(--cols), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows), minmax(0, 1fr)); }
+.sp-panel { container-type: inline-size; min-height: 0; display: grid; grid-template-rows: auto auto minmax(0, 1fr); overflow: hidden; border-radius: 16px; border: 1px solid #2c5a37;
+  background: linear-gradient(180deg, #12301d 0%, #0c2015 55%, #0a1b12 100%); box-shadow: 0 12px 32px #0007, inset 0 1px 0 #ffffff14; }
+.sp-panel.enter { animation: sp-in .55s cubic-bezier(.2, .9, .3, 1) both; animation-delay: calc(var(--i) * 70ms); }
+@keyframes sp-in { from { opacity: 0; transform: translateY(14px) scale(.985); } }
+.sp-panel.over { border-color: #24492d; }
+.sp-cards { display: grid; }
+.sp-card { position: relative; display: grid; gap: 7px; padding: 10px 14px 9px 16px; border-bottom: 1px solid #2c5a37;
+  background: radial-gradient(130% 150% at 0% 0%, color-mix(in srgb, var(--club) 42%, transparent) 0%, transparent 58%), linear-gradient(180deg, #102c1a, #0c2014); }
+.sp-card + .sp-card { border-top: 1px dashed #2c5a37; }
+.sp-card::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: linear-gradient(180deg, var(--club), color-mix(in srgb, var(--club) 40%, transparent)); }
+.sp-coach { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px; }
+.sp-coach > div { display: grid; min-width: 0; }
+.sp-coach b { font-size: 1.04rem; font-weight: 850; letter-spacing: -.01em; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-coach small { color: #b9d6bd; font-size: .74rem; font-weight: 600; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-coach .crest.large { width: 38px; height: 38px; box-shadow: 0 4px 12px #0008; }
+.sp-clock { display: grid; justify-items: end; padding: 3px 10px; border-radius: 10px; background: #000a; border: 1px solid #ffffff1c; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.sp-clock b { display: flex; align-items: center; gap: 6px; font-size: 1.05rem; font-weight: 900; }
+.sp-clock small { font-size: .64rem; font-weight: 700; color: var(--accent, #c5fb79); }
+.sp-card.on .sp-clock b::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: #ff5048; box-shadow: 0 0 8px #ff5048; animation: sp-live 1.6s ease-in-out infinite; }
+.sp-card.break .sp-clock b { color: #f2c14e; }
+.sp-card.over .sp-clock b { color: #cfe3cf; font-size: .9rem; }
+@keyframes sp-live { 50% { opacity: .35; } }
+.sp-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.sp-side { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 6px; border-radius: 10px; cursor: pointer; transition: background .15s; }
+.sp-side.away { flex-direction: row-reverse; text-align: right; }
+.sp-side:hover, .sp-side:focus-visible { background: #ffffff12; outline: none; }
+.sp-side .crest.large { width: 34px; height: 34px; }
+.sp-name { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .95rem; font-weight: 800; color: #d7e8da; }
+.sp-side.mine .sp-name { color: #fff; }
+.sp-nums { display: flex; align-items: center; gap: 6px; }
+.sp-nums b { min-width: 42px; padding: 1px 8px; border-radius: 9px; background: #000; color: #fff; text-align: center; font-size: 1.95rem; font-weight: 900; line-height: 1.2; font-variant-numeric: tabular-nums;
+  box-shadow: inset 0 -3px 0 #ffffff14, 0 0 0 1px #ffffff14, 0 6px 14px #0008; }
+.sp-nums i { font-style: normal; font-weight: 800; color: #8fb79a; }
+.sp-progress { height: 3px; border-radius: 3px; background: #ffffff14; overflow: hidden; }
+.sp-progress i { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, var(--club), var(--accent, #c5fb79)); transition: width .3s linear; }
+.sp-stats { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; gap: 8px; font-size: .74rem; font-weight: 800; color: #e6f2e6; font-variant-numeric: tabular-nums; }
+.sp-poss { height: 6px; border-radius: 6px; overflow: hidden; background: var(--away); box-shadow: inset 0 0 0 1px #0005; }
+.sp-poss i { display: block; height: 100%; background: var(--home); border-right: 2px solid #0a1b12; transition: width .6s ease; }
+.sp-shots { padding-left: 6px; color: #9fc4a6; font-weight: 650; white-space: nowrap; }
+.sp-shots b { color: #fff; }
+.sp-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 28px; }
+.sp-last { min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .78rem; color: #eef6ee; }
+.sp-last small { color: #9fc4a6; }
+.sp-foot .button.small { min-height: 28px; padding: 3px 11px; font-size: .78rem; }
+.sp-comp { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 12px 6px 16px; background: #09170e; border-bottom: 1px solid #1f4029; font-size: .78rem; }
+.sp-comp b { color: #f4f1a6; font-weight: 800; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.sp-expand { flex: none; padding: 1px 9px; border: 1px solid #2c5a37; border-radius: 7px; background: #ffffff0a; color: #cfe3cf; font-size: .78rem; font-weight: 750; }
+.sp-expand:hover { border-color: var(--accent, #c5fb79); color: #fff; }
+.sp-rows { min-height: 0; overflow: auto; display: grid; gap: 3px; align-content: start; padding: 7px 10px 10px; scrollbar-width: thin; scrollbar-color: #2c5a37 transparent; }
+.sp-row { display: grid; grid-template-columns: minmax(0, 1fr) 27px 27px minmax(0, 1fr); gap: 4px; align-items: center; }
+.sp-row .bf-team { font-size: .78rem; padding: 3px 7px; }
+.sp-row.human { margin: 0 -4px; padding: 2px 4px; border-radius: 5px; background: #c5fb7916; box-shadow: inset 0 0 0 1px #c5fb7955; }
+.sp-row.human .bf-goal { background: #000; color: #fff; }
+.sp-row.human .bf-team { font-weight: 800; }
+.sp-grid.dense .sp-card { gap: 5px; padding: 8px 10px 7px 13px; }
+.sp-grid.dense .sp-nums b { min-width: 32px; font-size: 1.45rem; }
+.sp-grid.dense .sp-coach .crest.large, .sp-grid.dense .sp-side .crest.large { width: 28px; height: 28px; }
+@container (max-width: 460px) {
+  .sp-shots { display: none; }
+  .sp-name { font-size: .82rem; }
+  .sp-nums b { min-width: 32px; font-size: 1.45rem; }
+  .sp-foot .button.small { padding: 3px 8px; }
+}
+@container (max-width: 340px) { .sp-side .crest.large { display: none; } }
+.sq-steps { display: flex; flex-wrap: wrap; gap: 8px; }
+.sq-step { display: grid; grid-template-columns: auto auto; grid-template-rows: auto auto; column-gap: 9px; align-items: center; padding: 6px 14px 6px 6px; border-radius: 12px; border: 1px solid #2c5a37; background: #0d1f15; color: #b9d6bd; }
+.sq-step i { grid-row: span 2; display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #1d3a24; color: #cfe3cf; font-style: normal; font-weight: 900; font-size: .8rem; }
+.sq-step b { font-size: .84rem; color: #eef6ee; }
+.sq-step small { font-size: .7rem; color: #9fc4a6; }
+.sq-step.now { border-color: var(--accent, #c5fb79); background: linear-gradient(90deg, #c5fb7924, #0d1f15 70%); box-shadow: 0 0 0 1px #c5fb7944, 0 6px 18px #0005; }
+.sq-step.now i { background: var(--accent, #c5fb79); color: #13210c; }
+.sq-step.over i { background: #2d6a1f; color: #fff; }
+.sq-step.over { opacity: .8; }
+.sq-wait { margin-right: auto; color: #b9d6bd; font-size: .86rem; font-weight: 650; }
+.live > footer .button small { color: inherit; opacity: .75; font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { .sp-card.on .sp-clock b::before { animation: none; } .sp-panel.enter { animation: none; } }
+.sp-result { margin-top: 2px; padding: 0 7px; border-radius: 6px; font-style: normal; font-size: .64rem; font-weight: 850; text-transform: uppercase; letter-spacing: .05em; }
+.sp-result.win { background: #7fdc6a; color: #0d2a0a; } .sp-result.draw { background: #cfd8d0; color: #1b261d; } .sp-result.loss { background: #f0716a; color: #2a0a08; }
+/* janela baixa com duas fileiras de painéis: cartões mais enxutos para sobrar espaço para a rodada */
+@media (max-height: 860px) {
+  .sp-grid.two .sp-card { gap: 4px; padding: 6px 12px 6px 14px; }
+  .sp-grid.two .sp-coach .crest.large { width: 28px; height: 28px; }
+  .sp-grid.two .sp-coach b { font-size: .92rem; }
+  .sp-grid.two .sp-coach small { display: none; }
+  .sp-grid.two .sp-side .crest.large, .sp-grid.two .sp-coach .crest.large { width: 28px; height: 28px; font-size: .56rem; }
+  .sp-grid.two .sp-nums b { min-width: 32px; font-size: 1.4rem; }
+  .sp-grid.two .sp-stats { display: none; }
+  .sp-grid.two .sp-foot { min-height: 24px; }
+  .sp-grid.two .sp-foot .button.small { min-height: 24px; padding: 2px 9px; }
+}

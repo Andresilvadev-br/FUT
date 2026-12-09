@@ -3,6 +3,31 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.2',
+    date: '2026-12-09',
+    title: 'Vários treinadores na rodada',
+    summary: 'Com treinadores em ligas diferentes, cada liga ganha o seu painel e todo mundo joga ao mesmo tempo. Quem preferir o jeito do Brasfoot pode jogar uma liga por vez.',
+    highlights: [
+      { demo: 'split', title: 'Tela dividida', text: 'Cada liga com treinador vira um painel: placar grande, relógio, posse, finalizações, último lance e a rodada inteira daquela liga. De 2 a 10 treinadores, a grade se arruma sozinha.' },
+      { demo: 'steps', title: 'Uma liga por vez', text: 'Como no Brasfoot: uma liga termina e a próxima começa, com o placar de quem já jogou. Dá para trocar na hora, no alto da rodada, ou em Opções.' }
+    ],
+    novidades: [
+      'Tela dividida na rodada ao vivo: um painel por liga com treinador, todas jogando ao mesmo tempo.',
+      'Modo uma liga por vez (estilo Brasfoot), com as etapas da rodada e o botão para a próxima liga.',
+      'Opção "Rodada com vários treinadores" em Opções, salva na carreira.',
+      'Resultado do treinador (vitória, empate ou derrota) no fim de cada jogo da tela dividida.'
+    ],
+    melhorias: [
+      'Cada liga tem o seu relógio; a rodada salva o minuto de cada partida e retoma do ponto certo.',
+      'Botão para ver um painel em tela cheia e voltar a todos.',
+      'A faixa de gol saiu da rodada ao vivo.'
+    ],
+    otimizacoes: [
+      'Na tela dividida, só as partes que mudaram são redesenhadas, e a rolagem de cada painel fica onde está.'
+    ],
+    correcoes: []
+  },
+  {
     version: '1.0.1',
     date: '2026-12-08',
     title: 'Ajustes da 1.0',

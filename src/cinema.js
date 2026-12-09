@@ -518,6 +518,9 @@
       moments: () => '<div class="demo demo-moments"><svg class="cup" viewBox="0 0 64 64" aria-hidden="true"><path d="M18 8h28v10a14 14 0 01-28 0zM32 32v10M22 52h20M26 42h12v10H26zM18 12H8v4a10 10 0 0010 10M46 12h10v4a10 10 0 01-10 10" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/></svg>' + Array.from({ length: 14 }, (_, i) => '<i style="--k:' + i + '"></i>').join('') + '</div>',
       profiles: () => '<div class="demo demo-profiles">' + PROFILE_KEYS.map((key, i) => '<span style="--k:' + i + '">' + PROFILES[key].label + '</span>').join('') + '<div class="hz"><b>500 Hz</b><i></i></div></div>',
       window: () => '<div class="demo demo-window"><div class="win"><header><b>B</b> BRASFC V2<span>— ▢ ✕</span></header><div class="rows"><i></i><i></i><i></i><i></i></div></div></div>',
+      split: () => '<div class="demo demo-split">' + [['#a50044', '2', '0'], ['#1a1a1a', '1', '1'], ['#dc052d', '3', '1'], ['#034694', '0', '2']].map(([color, a, b], i) =>
+        '<div class="sp" style="--c:' + color + ';--k:' + i + '"><header><i></i><span></span><em></em></header><p><b>' + a + '</b><b>' + b + '</b></p><ol><li></li><li></li><li></li></ol></div>').join('') + '</div>',
+      steps: () => '<div class="demo demo-steps">' + ['La Liga', 'Brasileirão', 'Bundesliga'].map((label, i) => '<span style="--k:' + i + '"><i>' + (i + 1) + '</i>' + label + '</span>').join('') + '</div>',
       shirts: () => '<div class="demo demo-shirts"><div class="field">' + [0, 1, 2].map(i => '<span class="sh s' + i + '"></span>').join('') + '</div><div class="bench"><span class="sh in"></span><span class="sh"></span></div></div>'
     };
     async function whatsNew({ history = false } = {}) {
