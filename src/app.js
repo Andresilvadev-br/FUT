@@ -1960,14 +1960,12 @@
     const view = V2.liveView(entry.match), home = teamOf(entry.fixture.home);
     const humanHere = Boolean(live.actor) && !entry.match.finished;
     const pickName = live.pick ? entry.match.player(live.pick)?.name || '' : '';
-    const hint = !humanHere ? 'Escalações e banco dos dois times. Só o treinador do time pode mexer.' :
-      live.pick ? (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, em outro titular para trocar de posição ou numa vaga livre do campo.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.') :
-        'Arraste a camisa de um reserva sobre um titular para substituir, um titular sobre outro para trocar de posição, ou um titular para uma vaga livre do campo.';
+    const hint = !humanHere || !live.pick ? '' : (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, em outro titular para trocar de posição ou numa vaga livre do campo.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.');
     return '<div class="bf-subs' + (live.actor ? ' turn-' + live.actor : '') + '">' + subsSide(entry, 'home') + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
       '<div class="bf-scoreboard"><span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span></div>' +
       '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' + statsTable(view) +
       '<ul class="bf-events center">' + view.highlights.slice(-8).map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' +
-      '<p class="hint">' + hint + '</p>' + btn(backLabel(), 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
+      (hint ? '<p class="hint">' + hint + '</p>' : '') + btn(backLabel(), 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
   }
   // Quem está com a vez: personagem do treinador, clube, motivo da parada e a fila (confirmados, agora, aguardando).
   function turnMarkup(entry) {
@@ -1992,29 +1990,25 @@
   }
   async function liveSwap(side, outId, inId) {
     const entry = live.entries[live.subs];
-    const leaving = entry.match.player(outId)?.name, coming = entry.match.player(inId)?.name;
     live.pick = null; live.pickSide = null; live.pickWhere = null;
-    try { await decide(entry, side, { sub: { out: outId, in: inId } }); announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.'); }
+    try { await decide(entry, side, { sub: { out: outId, in: inId } }); }
     catch (error) { fail(error); }
     paintLive();
   }
   async function livePlace(side, a, b) {
     const entry = live.entries[live.subs];
     const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
-    const one = entry.match.player(a)?.name, two = entry.match.player(b)?.name;
     live.pick = null; live.pickSide = null; live.pickWhere = null;
-    try { await decide(entry, side, { swap: [a, b] }); announce(one + ' e ' + two + ' trocaram de posição.'); paintLive(); settleLive(before); }
+    try { await decide(entry, side, { swap: [a, b] }); paintLive(); settleLive(before); }
     catch (error) { fail(error); paintLive(); }
   }
   // Titular levado para uma vaga livre: a formação muda só naquela vaga, e o jogador desliza até lá.
   async function liveMove(side, id, key) {
     const entry = live.entries[live.subs];
     const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
-    const name = entry.match.player(id)?.name, label = V2.GRID.find(slot => slot.key === key)?.label || key;
     live.pick = null; live.pickSide = null; live.pickWhere = null;
     try {
       await decide(entry, side, { place: { id, key } });
-      announce(name + ' vai jogar de ' + label + (entry.match.phase === 'half_time' ? '.' : ' a partir da próxima parada.'));
       paintLive(); settleLive(before);
     } catch (error) { fail(error); }
     paintLive();
