@@ -414,7 +414,7 @@ globalThis.V2 = (() => {
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
       schema: 1, seed, dateScale: 1000, management: 1, financeEdition: 1, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
-      catalogName: catalog.name, clubs: structuredClone(clubs), history: [],
+      catalogName: catalog.name, clubs: structuredClone(clubs), history: [], ...(catalog.sponsors?.length ? { sponsorDefs: structuredClone(catalog.sponsors) } : {}),
       coaches: coaches.map(coach => ({ name: coach.name.trim(), clubId: coach.clubId })),
       latest: null, marketLedger: [], news: [], options: { ...defaultOptions(), ...options },
       stateDefs: structuredClone(catalog.states || {}), coef: {}, size1: {}, orders: null, holders: {}
@@ -441,6 +441,7 @@ globalThis.V2 = (() => {
       for (const club of Object.values(state.clubs)) for (const player of club.players) if (player.nat) counts[player.nat] = (counts[player.nat] || 0) + 1;
       state.nationCrests = Object.fromEntries(Object.entries(catalog.nations).filter(([code, info]) => counts[code] >= 16 && info.crest).map(([code, info]) => [code, info.crest]));
     }
+    seatManagers(state, null, catalog);
     const allClubs = Object.values(state.clubs);
     yield { step: 'universo', countries: active.length, clubs: allClubs.filter(club => !club.guest).length, guests: allClubs.filter(club => club.guest).length };
     for (const club of allClubs) {
@@ -481,7 +482,7 @@ globalThis.V2 = (() => {
     return roles.reduce((first, role) => counts[role] < counts[first] ? role : first);
   }
   // Perfil de treinador e formação "padrão" de cada clube (os mesmos que a IA usa no comando dele).
-  function clubProfile(club) { return M.COACH_PROFILES[aiProfiles[hash(club.id + '|perfil') % aiProfiles.length]]; }
+  function clubProfile(club) { return M.COACH_PROFILES[club.manager?.profile] || M.COACH_PROFILES[aiProfiles[hash(club.id + '|perfil') % aiProfiles.length]]; }
   function defaultFormation(club) {
     const profile = clubProfile(club);
     return profile.formations[hash(club.id + '|formacao') % profile.formations.length];
@@ -609,6 +610,7 @@ globalThis.V2 = (() => {
     // Base, aposentadoria, emprego e empréstimos (saves antigos recebem os campos e a primeira peneira).
     const fresh = !state.peneira;
     ensureCareerFields(state);
+    seatManagers(state);
     if (fresh) for (const club of Object.values(state.clubs)) if (!club.guest) openPeneira(state, club, humans.has(club.id));
     // Um log antigo aberto conserva a revisão até a conclusão da rodada.
     if (!state.liveLog || state.liveLog.engine === FOOTBALL_VERSION) state.engine = FOOTBALL_VERSION;
@@ -1322,20 +1324,52 @@ globalThis.V2 = (() => {
     const ids = Object.keys(league.table);
     return Math.round(median(ids.map(id => wagesOf(state.clubs[id]))) * .5 / 1000) * 1000;
   }
+  // Patrocinadores fictícios por alcance. Marcas reais só entram por pacote com licença declarada (state.sponsorDefs).
   const SPONSORS = ['Banco Horizonte', 'Rede Mercantil', 'Viação Estrela', 'Seguros Atlântico', 'Construtora Pilar', 'Telecom Aurora', 'Cervejaria Serra', 'Farmácias Vida',
     'Energia Delta', 'Supermercados Real', 'Aço Brasil Sul', 'Linhas Aéreas Rota', 'Café Planalto', 'Moto Veloz', 'Imobiliária Norte', 'Têxtil Garra'];
+  const SPONSORS_GLOBAL = ['Linhas Aéreas Atlântida', 'Banco Meridiano Global', 'Telecom Órbita', 'Energia Boreal', 'Seguros Continental', 'Aço Titan', 'Moto Zenith', 'Café Ultramar'];
+  // Regionais: setor + praça (cidade do clube ou o gentílico do estado: "Café Paulista", "Banco Gaúcho").
+  const SPONSORS_LOCAL = ['Café', 'Banco', 'Frigorífico', 'Moinho', 'Atacadão', 'Posto', 'Laticínio', 'Grupo'];
+  const SPONSOR_SCOPES = { internacional: 'Internacional', nacional: 'Nacional', regional: 'Regional' };
+  // Alcance de cada proposta (fixo, por vitória, equilibrado) pelo porte do clube.
+  function sponsorScopes(club) {
+    if (club.division === 1 && (club.strength || 0) >= 68) return ['internacional', 'nacional', 'internacional'];
+    if (club.division <= 2 && (club.strength || 0) >= 55) return ['nacional', 'regional', 'nacional'];
+    return ['regional', 'nacional', 'regional'];
+  }
+  // Marca de pacote licenciado que atende o clube (país, estado e força mínima).
+  function licensedFor(state, club, scope) {
+    return (state.sponsorDefs || []).filter(def => def.scope === scope && (!def.countries?.length || def.countries.includes(club.country)) &&
+      (!def.states?.length || def.states.includes(club.state)) && (club.strength || 0) >= (def.minStrength || 0));
+  }
+  function sponsorBrands(state, club, rng) {
+    const used = new Set();
+    const local = club.city || STATE_NAMES[club.state] || countryName(club.country);
+    const fictional = {
+      internacional: [...SPONSORS_GLOBAL].sort(() => rng() - .5),
+      nacional: [...SPONSORS].sort(() => rng() - .5),
+      regional: [...SPONSORS_LOCAL].sort(() => rng() - .5).map(word => word + ' ' + local)
+    };
+    return sponsorScopes(club).map(scope => {
+      const licensed = licensedFor(state, club, scope).filter(def => !used.has(def.name)).sort(() => rng() - .5)[0];
+      if (licensed) { used.add(licensed.name); return { name: licensed.name, scope, sponsorId: licensed.id }; }
+      const name = fictional[scope].find(entry => !used.has(entry)) || SPONSORS.find(entry => !used.has(entry));
+      used.add(name);
+      return { name, scope };
+    });
+  }
   function sponsorOffers(state, club) {
     const league = state.leagues[club.country + '-' + club.division];
     const tv = league?.tv || leagueTv(state, league || { table: { [club.id]: {} } });
     // Patrocínio master: proporcional ao tamanho do clube (folha típica do nível dele), um pouco mais na elite.
     const base = Math.round(Math.max(tv * .3, Math.max(typicalPayroll(club), wagesOf(club)) * (club.division === 1 ? .35 : .38) * clamp(.9 + .06 * audience(state, club), 1, 1.4)) / 1000) * 1000;
     const rng = random(state.seed + '|patrocinio|' + state.year + '|' + club.id);
-    const names = [...SPONSORS].sort(() => rng() - .5);
+    const brands = sponsorBrands(state, club, rng);
     const talks = club.sponsorTalks?.year === state.year ? club.sponsorTalks : {};
     return [
-      { id: 0, name: names[0], perRound: base * 1.12, winBonus: 0, seasons: 1, note: 'Valor fixo maior, só nesta temporada.' },
-      { id: 1, name: names[1], perRound: base * .8, winBonus: base * 1.1, seasons: 2, note: 'Fixo menor e bônus por vitória, por duas temporadas.' },
-      { id: 2, name: names[2], perRound: base, winBonus: base * .35, seasons: 3, note: 'Equilibrado, por três temporadas.' }
+      { id: 0, ...brands[0], perRound: base * 1.12, winBonus: 0, seasons: 1, note: 'Valor fixo maior, só nesta temporada.' },
+      { id: 1, ...brands[1], perRound: base * .8, winBonus: base * 1.1, seasons: 2, note: 'Fixo menor e bônus por vitória, por duas temporadas.' },
+      { id: 2, ...brands[2], perRound: base, winBonus: base * .35, seasons: 3, note: 'Equilibrado, por três temporadas.' }
     ].map(offer => {
       const talk = talks[offer.id];
       const raise = talk === 'up20' ? 1.2 : talk === 'up10' ? 1.1 : 1;
@@ -1370,7 +1404,7 @@ globalThis.V2 = (() => {
       if (!offer || Number(index) !== 2) throw Error('Essa empresa retirou a proposta.');
     }
     if (!offer) throw Error('Proposta de patrocínio inválida.');
-    club.sponsor = { name: offer.name, perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
+    club.sponsor = { name: offer.name, scope: offer.scope, ...(offer.sponsorId ? { sponsorId: offer.sponsorId } : {}), perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
     return club.sponsor;
   }
   // Contrato de TV: o clube escolhe o modelo na temporada (o longo prende por três).
@@ -2763,6 +2797,7 @@ globalThis.V2 = (() => {
     youthGrowth(state);
     if (state.week === retireWeek(state)) announceRetirements(state);
     reviewCoaches(state, state.week === state.lastWeek);
+    reviewManagers(state, state.week === state.lastWeek);
     state.results.push(...results);
     const human = humanTeams(state);
     state.engine = FOOTBALL_VERSION;
@@ -3678,9 +3713,128 @@ globalThis.V2 = (() => {
     state.alerts.push({ coach: index, type: 'demissao', text: reason });
     if (!state.complete && state.week < state.lastWeek) offerJobs(state, index, 2 + (random(state.seed + '|demitido|' + state.year + '|' + index)() < .5 ? 1 : 0), 'livre');
   }
+
+  /* ---------- treinadores da CPU (reais do banco, com mercado e histórico) ---------- */
+  // Cada clube da IA tem um treinador com nome, nacionalidade e perfil tático; o perfil vai com ele quando muda de clube.
+  // Quem é demitido entra no mercado de treinadores (state.managerPool) e pode ser contratado por outro clube.
+  const POOL_LIMIT = 140;
+  const legacyProfile = club => aiProfiles[hash(club.id + '|perfil') % aiProfiles.length];
+  function managerFrom(source, club, real, year) {
+    const id = 'tec:' + (real ? hash(source.name + '|' + (source.nat || '')) : hash(club.id + '|ficticio')).toString(36) + ':' + club.id;
+    return { id, name: source.name, nat: source.nat || '', real, profile: legacyProfile(club), rep: Math.round(club.strength || 60),
+      history: [{ clubId: club.id, club: club.name, from: year }] };
+  }
+  function fictionalManager(state, club, tag) {
+    const rng = random(state.seed + '|tecnico|' + club.id + '|' + tag);
+    return { ...managerFrom({ name: playerName(rng), nat: /^[A-Z]{3}$/.test(club.country) ? club.country : '' }, club, false, state.year), history: [] };
+  }
+  // Coloca um treinador em cada clube da IA. `source` mapeia id do clube → { name, nat } (banco importado);
+  // sem dado real, o treinador é fictício. Clubes de treinador humano não têm treinador da IA.
+  function seatManagers(state, source = null, catalog = null) {
+    if (state.managerPool) return 0;
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const pool = [];
+    let seated = 0;
+    for (const club of Object.values(state.clubs)) {
+      const data = source?.[club.id] || club.coach;
+      delete club.coach;
+      const real = Boolean(data?.name);
+      const manager = real ? managerFrom(data, club, true, state.year) : fictionalManager(state, club, 'inicio');
+      if (!real) manager.history = [{ clubId: club.id, club: club.name, from: state.year }];
+      if (humans.has(club.id)) {
+        manager.history = [];
+        manager.last = club.name;
+        if (real) pool.push(manager);
+      } else { club.manager = manager; seated++; }
+    }
+    // Mercado inicial: treinadores reais de clubes do banco que ficaram fora da carreira (primeiro dos países ativos).
+    if (catalog) {
+      const outside = [...Object.values(catalog.clubs || {}), ...Object.values(catalog.reserves || {})]
+        .filter(club => !state.clubs[club.id] && club.coach?.name)
+        .sort((a, b) => Number(state.countries.includes(b.country)) - Number(state.countries.includes(a.country)) || b.strength - a.strength || a.id.localeCompare(b.id));
+      for (const club of outside.slice(0, 60)) pool.push({ ...managerFrom(club.coach, club, true, state.year), history: [], last: club.name });
+    }
+    state.managerPool = pool;
+    return seated;
+  }
+  // Reputação do treinador na escala de força dos clubes: sobe com bons trabalhos, cai com demissões.
+  function hireManager(state, club, why = '') {
+    if (!state.managerPool) return null;
+    const rng = random(state.seed + '|contratacao|' + club.id + '|' + state.year + '|' + state.week);
+    const target = club.strength || 60;
+    const ranked = state.managerPool.map(manager => ({ manager,
+      score: -Math.abs(manager.rep - target) * (manager.rep < target ? 1 : 1.6) + (manager.nat === club.country ? 4 : 0) + (manager.real ? 3 : 0) +
+        (manager.firedFrom === club.id ? -40 : 0) + rng() * 5 }))
+      .sort((a, b) => b.score - a.score);
+    const manager = ranked[0]?.manager || fictionalManager(state, club, state.year + '|' + state.week);
+    state.managerPool = state.managerPool.filter(entry => entry !== manager);
+    delete manager.firedFrom;
+    delete manager.last;
+    manager.history.push({ clubId: club.id, club: club.name, from: state.year, week: state.week });
+    club.manager = manager;
+    club.managerRun = 0;
+    // A IA passa a jogar do jeito do novo treinador.
+    delete club.tactic.coach;
+    club.tactic = normalizeTactic({ ...club.tactic, starters: [] }, club, false);
+    if (why) managerNews(state, club, manager.name + ' é o novo treinador do ' + club.name + '.');
+    return manager;
+  }
+  // O treinador sai do clube (demitido ou substituído por um humano) e vai para o mercado.
+  function vacateManager(state, club, reason, fired = false) {
+    const manager = club.manager;
+    if (!manager) return null;
+    delete club.manager;
+    const last = manager.history[manager.history.length - 1];
+    if (last && last.clubId === club.id && !last.until) Object.assign(last, { until: state.year, untilWeek: state.week, reason });
+    if (fired) {
+      manager.rep = Math.round(clamp(manager.rep - 3, 30, 95));
+      manager.firedFrom = club.id;
+    }
+    manager.last = club.name;
+    state.managerPool.unshift(manager);
+    if (state.managerPool.length > POOL_LIMIT) state.managerPool.length = POOL_LIMIT;
+    return manager;
+  }
+  function managerNews(state, club, text) {
+    const watched = new Set(state.coaches.map(coach => state.clubs[coach.clubId]?.country).filter(Boolean));
+    if (!watched.size || watched.has(club.country)) state.news.unshift({ week: state.week, text });
+  }
+  // Demissões da IA: campanha ruim por várias rodadas (pela mesma confiança da diretoria dos humanos) ou temporada ruim.
+  function reviewManagers(state, seasonEnd = false) {
+    if (!state.managerPool) return;
+    const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * .3));
+    for (const club of Object.values(state.clubs)) {
+      if (club.guest || !club.manager || !state.leagues[club.country + '-' + club.division]) continue;
+      const rng = random(state.seed + '|demissao-ia|' + club.id + '|' + state.year + '|' + state.week);
+      const board = boardConfidence(state, club.id);
+      const hired = club.manager.history[club.manager.history.length - 1];
+      const fresh = hired && hired.from === state.year && (hired.week || 0) > state.week - 6;
+      if (seasonEnd) {
+        club.managerRun = 0;
+        if (board < 35 && rng() < .55) {
+          const old = vacateManager(state, club, 'Não teve o contrato renovado depois da temporada.', true);
+          managerNews(state, club, 'O ' + club.name + ' não renovou com ' + old.name + '.');
+          hireManager(state, club, 'fim');
+        } else if (board >= 80) club.manager.rep = Math.round(clamp(club.manager.rep + 2, 30, 95));
+        continue;
+      }
+      club.managerRun = board < 30 && settled && !fresh ? (club.managerRun || 0) + 1 : 0;
+      if (club.managerRun >= 3 && state.week < state.lastWeek - 2 && rng() < .35) {
+        const old = vacateManager(state, club, 'Demitido pela campanha ruim.', true);
+        managerNews(state, club, 'A diretoria do ' + club.name + ' demitiu o treinador ' + old.name + '.');
+        hireManager(state, club, 'demissao');
+      }
+    }
+  }
+  // Lista do mercado de treinadores: empregados (com o clube) e sem clube.
+  function managerList(state) {
+    const employed = Object.values(state.clubs).filter(club => club.manager).map(club => ({ ...club.manager, clubId: club.id }));
+    return { employed, free: [...(state.managerPool || [])] };
+  }
   // O clube sem treinador humano volta para a IA.
   function releaseClub(state, club) {
     delete club.tactic.coach;
+    if (state.managerPool && !club.manager) hireManager(state, club, 'saida');
     club.tactic = normalizeTactic(club.tactic, club, false);
     club.tactic.starters = [];
     state.retireTalks = state.retireTalks.filter(talk => talk.clubId !== club.id);
@@ -3738,6 +3892,10 @@ globalThis.V2 = (() => {
     Object.assign(coach, { fired: null, warned: null, lowStreak: 0 });
     delete target.tactic.coach;
     target.tactic.starters = [];
+    if (target.manager) {
+      const out = vacateManager(state, target, 'Deu lugar a ' + coach.name + '.');
+      managerNews(state, target, out.name + ' deixa o ' + target.name + ' para a chegada de ' + coach.name + '.');
+    }
     if (old) releaseClub(state, old);
     state.jobOffers = state.jobOffers.filter(offer => offer.nation || (offer.coach !== index && offer.clubId !== clubId));
     if (!state.peneira[clubId]) openPeneira(state, target, true);
@@ -3897,6 +4055,6 @@ globalThis.V2 = (() => {
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
+    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, seatManagers, reviewManagers, managerList, hireManager, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

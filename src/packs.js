@@ -7,8 +7,8 @@ globalThis.V2Packs = (() => {
   const MAX_ENTRY = 2 * 1024 * 1024;
   const OFFICIAL = 'https://raw.githubusercontent.com/Brasfoot-Next/database/pack/';
   const safeKey = /^[a-z0-9][a-z0-9_-]{0,77}$/;
-  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|youth\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml|state-leagues\/[a-z]{2}\.toml|national-teams\/[a-z0-9]{3}\/crest\.png)$/;
-  const roots = ['clubs', 'leagues', 'state-leagues', 'national-teams'];
+  const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|youth\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml|state-leagues\/[a-z]{2}\.toml|national-teams\/[a-z0-9]{3}\/crest\.png|sponsors\/[a-z0-9_-]+\/(?:sponsor\.toml|logo\.png))$/;
+  const roots = ['clubs', 'leagues', 'state-leagues', 'national-teams', 'sponsors'];
   const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 
   function contentPath(name) {
@@ -233,6 +233,12 @@ globalThis.V2Packs = (() => {
     if (/^[A-Z]{3}$/.test(player.country)) result.nat = player.country;
     return result;
   }
+  // Treinador do clube no banco ([coach] name/country). Sem nome, o jogo cria um fictício.
+  function coachOf(config) {
+    const name = safeString(config?.coach?.name, '');
+    if (!name) return null;
+    return { name, nat: /^[A-Z]{3}$/.test(config.coach.country) ? config.coach.country : '' };
+  }
   function catalogFromFiles(input, previous, preferredManifest) {
     const files = Object.fromEntries(input);
     let manifest = preferredManifest || parseToml(text(input, 'manifest.toml'));
@@ -256,7 +262,7 @@ globalThis.V2Packs = (() => {
       source: safeString(manifest.id, 'Pacote local'), clubs: {}, leagues: {}, reserves: {}, states: {}, nations: {} };
     const byCountry = {};
     const definitions = {};
-    let skippedPlayers = 0;
+    let skippedPlayers = 0, skippedSponsors = 0;
     const sourceLevels = new Map();
     for (const path of merged.keys()) {
       const leagueMatch = path.match(/^leagues\/([a-z0-9-]+)\.toml$/);
@@ -270,6 +276,21 @@ globalThis.V2Packs = (() => {
         const first = (parseToml(text(merged, path)).divisions || []).find(item => Number(item.division) === 1);
         if (first) catalog.states[stateMatch[1].toUpperCase()] = { format: safeString(first.format, ''), relegated: numeric(first.relegated, 2),
           finals: Array.isArray(first.two_legged_finals) ? first.two_legged_finals.slice(0, 3).map(Boolean) : [false, false, true] };
+        continue;
+      }
+      // Patrocinadores de pacote: só entram com licença de uso declarada (campo license); o logo fica guardado no banco local.
+      const sponsorMatch = path.match(/^sponsors\/([a-z0-9_-]+)\/sponsor\.toml$/);
+      if (sponsorMatch) {
+        const def = parseToml(text(merged, path));
+        const license = safeString(def.license, '');
+        const scope = ['internacional', 'nacional', 'regional'].includes(def.scope) ? def.scope : '';
+        const name = safeString(def.name, '');
+        if (!license || !scope || !name) { skippedSponsors++; continue; }
+        const logo = png(merged.get('sponsors/' + sponsorMatch[1] + '/logo.png'));
+        (catalog.sponsors ||= []).push({ id: sponsorMatch[1], name, scope, license, ...(safeString(def.license_url, '') ? { licenseUrl: safeString(def.license_url, '') } : {}),
+          countries: Array.isArray(def.countries) ? def.countries.filter(code => /^[A-Z]{3}$/.test(code)) : [],
+          states: Array.isArray(def.states) ? def.states.filter(code => /^[A-Z]{2}$/.test(code)) : [],
+          minStrength: numeric(def.min_strength, 0), ...(logo ? { logo } : {}) });
         continue;
       }
       const nationMatch = path.match(/^national-teams\/([a-z0-9]{3})\/crest\.png$/);
@@ -288,10 +309,19 @@ globalThis.V2Packs = (() => {
       const strength = Math.round(levelStrength(V2.clamp(level + (LEVEL_OFFSET[V2.confOf(code)] || 0), 1, 25)));
       const id = countryKey + '/' + slug;
       const sourcePlayers = csvRows(text(merged, folder + 'squad.csv')).slice(0, 90);
+      // Juniores do banco: os mesmos dados do elenco (nome, idade, posição, país, potencial, características).
+      // Quem também aparece no squad.csv fica só no elenco profissional; linhas repetidas entram uma vez.
+      const pros = new Set(sourcePlayers.map(row => safeString(row.name, '').toLowerCase()).filter(Boolean));
+      const seen = new Set();
       const youth = csvRows(text(merged, folder + 'youth.csv')).slice(0, 90).map((row, i) => {
         const player = createPlayer(row, id + ':academy', strength - 8, i);
         const ceiling = V2.clamp(55 + player.potential * 4, player.skill, 96);
         return { ...player, youth: true, salary: 0, start: player.skill, ceiling, scouted: ceiling };
+      }).filter(player => {
+        const key = player.name.toLowerCase() + '|' + player.age + '|' + (player.nat || '') + '|' + player.pos;
+        if (pros.has(player.name.toLowerCase()) || seen.has(key)) return false;
+        seen.add(key);
+        return true;
       });
       const players = sourcePlayers.map((player, index) => createPlayer(player, id, strength, index));
       const needed = [2, 5, 5, 3];
@@ -308,7 +338,8 @@ globalThis.V2Packs = (() => {
       const color = Array.isArray(config.colors) && /^#[0-9a-f]{6}$/i.test(config.colors[0]) ? config.colors[0] : '#1c7f6c';
       const capacity = numeric(config.stadium?.capacity, 0);
       sourceLevels.set(id, level);
-      const club = { id, country: code, division: 1, name: safeString(config.name, slug), city: safeString(config.city, ''),
+      const coach = coachOf(config);
+      const club = { id, country: code, division: 1, name: safeString(config.name, slug), city: safeString(config.city, ''), ...(coach ? { coach } : {}),
         stadium: safeString(config.stadium?.name, ''), state: /^[A-Z]{2}$/.test(config.state) ? config.state : '', strength, color, players,
         ...(youth.length ? { youth } : {}),
         ...(Number.isInteger(capacity) && capacity >= 1000 && capacity <= 120000 ? { capacity } : {}),
@@ -363,7 +394,7 @@ globalThis.V2Packs = (() => {
     }
     if (!Object.keys(catalog.leagues).length) throw Error('Nenhum país tem pelo menos dois clubes válidos para montar uma liga.');
     if (manifest.kind === 'patch') manifest = { ...manifest, base: manifest.base || previous.manifest.base || previous.manifest.id };
-    return { catalog, files: sources, manifest, simplified, reservePlayers: skippedPlayers, positionFormat: FORMAT_POSITIONS };
+    return { catalog, files: sources, manifest, simplified, reservePlayers: skippedPlayers, positionFormat: FORMAT_POSITIONS, coachFormat: FORMAT_COACHES, skippedSponsors };
   }
   async function fromFiles(archives, previous, progress = () => {}) {
     if (!archives.length) throw Error('Escolha pelo menos um ZIP.');
@@ -442,6 +473,29 @@ globalThis.V2Packs = (() => {
     return pack;
   }
 
+  // Bancos importados antes dos treinadores reais: lê o [coach] dos club.toml já guardados.
+  const FORMAT_COACHES = 1;
+  function upgradeCoaches(pack) {
+    if (!pack?.files || pack.coachFormat === FORMAT_COACHES) return pack;
+    const files = new Map(Object.entries(pack.files));
+    for (const clubs of [pack.catalog.clubs, pack.catalog.reserves]) {
+      for (const club of Object.values(clubs || {})) {
+        let coach = null;
+        try { coach = coachOf(parseToml(text(files, 'clubs/' + club.id + '/club.toml'))); } catch { coach = null; }
+        if (coach) club.coach = coach;
+      }
+    }
+    pack.coachFormat = FORMAT_COACHES;
+    return pack;
+  }
+  // Carreira salva antes dos treinadores reais: coloca nos clubes os treinadores do banco de origem (antes do prepareState).
+  function seatCareerCoaches(state, pack) {
+    if (state.managerPool) return 0;
+    const source = {};
+    for (const clubs of [pack?.catalog?.clubs, pack?.catalog?.reserves]) for (const club of Object.values(clubs || {})) if (club.coach) source[club.id] = club.coach;
+    return V2.seatManagers(state, source, pack?.catalog || null);
+  }
+
   const positionIndexes = new WeakMap();
   function repairCareerPositions(state, pack) {
     if (!pack || state.liveLog || pack.positionFormat !== FORMAT_POSITIONS) return 0;
@@ -474,5 +528,5 @@ globalThis.V2Packs = (() => {
     return corrected;
   }
 
-  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, repairCareerPositions };
+  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, seatCareerCoaches };
 })();

@@ -445,6 +445,8 @@
       '</b></li><li><span>Divisões</span><b>' + fmt(divisions) + '</b></li><li><span>Clubes</span><b>' + fmt(clubs) + '</b></li><li><span>Jogadores</span><b>' + fmt(players) + '</b></li></ul>' +
       (imported?.simplified ? '<p class="hint">' + count(imported.simplified, 'divisão teve', 'divisões tiveram') + ' regras especiais convertidas para pontos corridos.</p>' : '') +
       (imported?.reservePlayers ? '<p class="hint">' + count(imported.reservePlayers, 'reserva fictício completou', 'reservas fictícios completaram') + ' os elencos com posições faltando.</p>' : '') +
+      (imported?.catalog?.sponsors?.length ? '<p class="hint">' + count(imported.catalog.sponsors.length, 'patrocinador licenciado', 'patrocinadores licenciados') + ' no pacote.</p>' : '') +
+      (imported?.skippedSponsors ? '<p class="hint">' + count(imported.skippedSponsors, 'patrocinador ficou', 'patrocinadores ficaram') + ' de fora por não declarar licença de uso.</p>' : '') +
       (imported ? btn('Voltar ao banco BRASFC V2', 'reset-pack', '', 'small', importing) : '') + '</section>' +
       '<section class="group"><h2>Adicionar dados</h2><p class="hint">Importe um ZIP no formato Brasfoot Next ou baixe o banco da fonte oficial. O banco ativo entra nas novas carreiras.</p>' +
       '<div class="actions spaced">' + btn('Importar ZIP', 'choose-pack', '', 'primary', importing) + btn('Baixar banco do Next', 'official', '', '', importing) +
@@ -1123,6 +1125,40 @@
       bench.map(player => '<div class="tv-row"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><span>' + esc(player.name) + '</span><b>' + F(player.skill) + '</b></div>').join('') + '</div>' +
       (mine ? btn(icon('lineup', 15) + ' Editar escalação', 'view', 'lineup', 'primary') : '') + '</div></div>';
   }
+  // Ficha do treinador do clube: nacionalidade, perfil tático e carreira.
+  function coachHistory(history) {
+    if (!history?.length) return '<p class="muted">Sem passagens registradas nesta carreira.</p>';
+    return '<ul class="coach-career">' + [...history].reverse().map(entry => '<li>' + crest(career.clubs[entry.clubId], 'tiny') + '<span><b>' + esc(entry.club || career.clubs[entry.clubId]?.name || '') + '</b>' +
+      (entry.reason ? '<small>' + esc(entry.reason) + '</small>' : '') + '</span><em>' + entry.from + (entry.until ? (entry.until === entry.from ? '' : '–' + entry.until) : ' – atual') + '</em></li>').join('') + '</ul>';
+  }
+  function teamsCoach(target, human) {
+    if (human) {
+      return '<section class="panel coach-card"><div class="coach-head"><span class="coach-avatar">' + icon('lineup', 28) + '</span><div><h2>' + esc(human.name) + '</h2><small>Treinador humano · reputação ' + (human.reputation ?? 55) + '%</small></div></div>' +
+        '<h3>Carreira</h3>' + coachHistory((human.history || []).map(entry => ({ ...entry, club: career.clubs[entry.clubId]?.name }))) + '</section>';
+    }
+    const manager = target.manager;
+    if (!manager) return '<section class="panel coach-card"><p class="muted">Este clube está sem treinador no momento.</p></section>';
+    const profile = V2.coachProfile(manager.profile);
+    return '<section class="panel coach-card"><div class="coach-head"><span class="coach-avatar">' + icon('lineup', 28) + '</span><div><h2>' + esc(manager.name) + '</h2><small>' +
+      esc(manager.nat ? V2.countryName(manager.nat) : 'Nacionalidade não informada') + (manager.real ? '' : ' · fictício') + '</small></div></div>' +
+      (profile ? '<ul class="facts"><li><span>Perfil</span><b>' + esc(profile.label) + '</b></li><li><span>Mentalidade</span><b>' + esc(profile.mentality.charAt(0).toUpperCase() + profile.mentality.slice(1)) + '</b></li>' +
+        '<li><span>Estilo</span><b>' + esc(V2.playStyles[profile.style] || profile.style) + '</b></li><li><span>Formações preferidas</span><b>' + esc(profile.formations.join(', ')) + '</b></li>' +
+        '<li><span>Esquema atual</span><b>' + esc(String(target.tactic.formation)) + '</b></li><li><span>Reputação</span><b>' + manager.rep + '</b></li></ul>' : '') +
+      '<h3>Carreira</h3>' + coachHistory(manager.history) + '</section>';
+  }
+  // Mercado de treinadores: quem está sem clube (pode ser contratado pela IA) e quem trabalha no país.
+  function coachMarket(target) {
+    const { employed, free } = V2.managerList(career);
+    const row = (manager, place) => '<tr><td><b>' + esc(manager.name) + '</b></td><td>' + esc(manager.nat ? V2.countryName(manager.nat) : '—') + '</td><td>' + place + '</td><td class="num">' + manager.rep + '</td></tr>';
+    const local = employed.filter(manager => career.clubs[manager.clubId].country === target.country && !career.clubs[manager.clubId].guest)
+      .sort((a, b) => career.clubs[a.clubId].division - career.clubs[b.clubId].division || b.rep - a.rep);
+    const table = (title, rows, empty) => '<section class="panel coach-market"><h3>' + title + '</h3>' + (rows.length ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Treinador</th><th>País</th><th>Clube</th><th class="num">Rep.</th></tr></thead><tbody>' +
+      rows.join('') + '</tbody></table></div>' : '<p class="muted">' + empty + '</p>') + '</section>';
+    return '<div class="coach-markets">' +
+      table('Sem clube · ' + free.length, free.map(manager => row(manager, manager.firedFrom ? 'Demitido do ' + esc(manager.last || '') : manager.last ? 'Saiu do ' + esc(manager.last) : '—')), 'Nenhum treinador livre.') +
+      table('Trabalhando em ' + esc(V2.countryName(target.country)) + ' · ' + local.length, local.map(manager => row(manager, crest(career.clubs[manager.clubId], 'tiny') + ' ' + esc(career.clubs[manager.clubId].name))), 'Nenhum.') +
+      '</div><p class="hint">Quando um clube da CPU demite o treinador, ele contrata alguém deste mercado, de reputação parecida com o tamanho do clube.</p>';
+  }
   function teamsSquad(target) {
     const top = stars(target);
     const players = [...target.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
@@ -1151,9 +1187,9 @@
     return '<div class="tv fill"><aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join('') + '</select></label>' +
       (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map(division => option(String(division.number), division.name, String(target.division))).join('') + '</select></label>' : '') + list + '</aside>' +
       '<section class="tv-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'large') +
-      '<div><h1>' + esc(target.name) + (target.id === club?.id ? ' <span class="chip on">Seu clube</span>' : coach ? ' <span class="chip">Outro treinador</span>' : '') + '</h1><small>' + esc(coach ? coach.name : 'Treinador da CPU') + ' · ' + esc(where) +
-      ' · Elenco ' + short(squadValue(target)) + ' · Saldo ' + short(target.budget) + '</small></div><div class="tabs">' + tab('squad', 'Elenco') + tab('lineup', 'Escalação') + '</div></header>' +
-      (teamsTab === 'lineup' ? teamsLineup(target) : teamsSquad(target)) + '</section></div>';
+      '<div><h1>' + esc(target.name) + (target.id === club?.id ? ' <span class="chip on">Seu clube</span>' : coach ? ' <span class="chip">Outro treinador</span>' : '') + '</h1><small>Treinador ' + esc(coach ? coach.name : target.manager?.name || 'da CPU') + ' · ' + esc(where) +
+      ' · Elenco ' + short(squadValue(target)) + ' · Saldo ' + short(target.budget) + '</small></div><div class="tabs">' + tab('squad', 'Elenco') + tab('lineup', 'Escalação') + tab('coach', 'Treinador') + tab('market', 'Mercado de treinadores') + '</div></header>' +
+      (teamsTab === 'lineup' ? teamsLineup(target) : teamsTab === 'coach' ? teamsCoach(target, coach) : teamsTab === 'market' ? coachMarket(target) : teamsSquad(target)) + '</section></div>';
   }
   function training(club) {
     const used = club.lastTrainingWeek === career.week;
@@ -1210,7 +1246,9 @@
       '<p class="muted">Nada nesta temporada.</p>') + '</section>';
     const recent = club.finances.slice(0, 8);
     return '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
-      '<div class="stack"><section class="panel"><h3>Saldo na temporada</h3>' + cashChart(club) + '</section>' +
+      '<div class="stack">' + (club.sponsor && club.sponsor.until >= career.year ? '<section class="panel sponsor-mini">' + brandLogo(club.sponsor.name, 40, club.sponsor.sponsorId) +
+        '<div><small>Patrocinador master' + scopeTag(club.sponsor.scope) + '</small><b>' + esc(club.sponsor.name) + '</b></div><span>' + short(club.sponsor.perRound) + '<i>/rodada</i></span></section>' : '') +
+      '<section class="panel"><h3>Saldo na temporada</h3>' + cashChart(club) + '</section>' +
       '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Sem.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
         row([entry.week, esc(bookKinds[kindOf(entry)] || 'Outros'), esc(entry.label), '<span class="' + (entry.amount < 0 ? 'negative' : 'positive') + '">' + money(entry.amount) + '</span>'])), 'grid-table compact') :
         '<p class="muted">Nenhuma movimentação registrada.</p>') + '</section></div></div>';
@@ -1255,9 +1293,18 @@
     Café: ['#78350f', '<path d="M5 9h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10.5h1.6a2.4 2.4 0 010 4.8H16M8.5 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/>'],
     Moto: ['#be123c', '<circle cx="6" cy="16" r="3.2"/><circle cx="18" cy="16" r="3.2"/><path d="M6 16l4.5-6h4l3.5 6M10.5 10L9 7H6.5M14.5 10l1.5-3h2.5"/>'],
     Imobiliária: ['#059669', '<path d="M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/>'],
+    Frigorífico: ['#b91c1c', '<path d="M6 4h12v16H6zM6 10h12M9 7h.01M9 13v3"/>'],
+    Moinho: ['#a16207', '<path d="M12 12L5 5M12 12l7-7M12 12l-7 7M12 12l7 7"/><circle cx="12" cy="12" r="1.5"/>'],
+    Atacadão: ['#ea580c', '<path d="M3 10l9-6 9 6v10H3zM8 20v-6h8v6"/>'],
+    Posto: ['#0f766e', '<path d="M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15M4 20h11M14 9h2a2 2 0 012 2v5a1.5 1.5 0 003 0V9l-3-3M7 8h5"/>'],
+    Laticínio: ['#0ea5e9', '<path d="M9 3h6M10 3v3l-3 4v10h10V10l-3-4V3M7 14h10"/>'],
+    Grupo: ['#4f46e5', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],
     Têxtil: ['#db2777', '<path d="M8 4l-4 3 2.5 3.5L8 9.5V20h8V9.5l1.5 1L20 7l-4-3c-.5 1.6-2 2.6-4 2.6S8.5 5.6 8 4z"/>']
   };
-  function brandLogo(name, size = 46) {
+  function brandLogo(name, size = 46, sponsorId = '') {
+    // Logo oficial só de pacote com licença declarada, guardado no banco local (funciona offline).
+    const def = sponsorId && V2.sponsorDef(career, sponsorId);
+    if (def?.logo) return '<span class="brand-logo licensed" style="width:' + size + 'px;height:' + size + 'px" title="' + esc('Licença: ' + def.license) + '"><img src="' + def.logo + '" alt="' + esc(def.name) + '"></span>';
     const [color, glyph] = BRANDS[String(name).split(' ')[0]] || ['#334155', '<circle cx="12" cy="12" r="7"/>'];
     return '<span class="brand-logo" style="--brand:' + color + ';width:' + size + 'px;height:' + size + 'px"><svg viewBox="0 0 24 24" width="' + Math.round(size * .56) + '" height="' + Math.round(size * .56) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + glyph + '</svg></span>';
   }
@@ -1267,6 +1314,7 @@
     longo: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4M8 14h3M8 17h6"/>'
   };
   let sponsorPick = 2, tvPick = '';
+  const scopeTag = scope => scope && V2.SPONSOR_SCOPES[scope] ? ' <i class="scope-tag ' + scope + '">' + V2.SPONSOR_SCOPES[scope] + '</i>' : '';
   function financeSponsor(club) {
     const league = leagueOf(club);
     const active = club.sponsor && club.sponsor.until >= career.year;
@@ -1278,15 +1326,15 @@
     if (!offers[sponsorPick] || offers[sponsorPick].withdrawn) sponsorPick = offers.findIndex(offer => !offer.withdrawn);
     const pick = offers[sponsorPick];
     const sponsorBody = active ?
-      '<div class="brand-contract">' + brandLogo(club.sponsor.name, 64) + '<div><small>Patrocinador master</small><b>' + esc(club.sponsor.name) + '</b><span>Contrato até ' + club.sponsor.until + '</span></div></div>' +
+      '<div class="brand-contract">' + brandLogo(club.sponsor.name, 64, club.sponsor.sponsorId) + '<div><small>Patrocinador master' + scopeTag(club.sponsor.scope) + '</small><b>' + esc(club.sponsor.name) + '</b><span>Contrato até ' + club.sponsor.until + '</span></div></div>' +
         '<div class="deal-stats"><div><small>Por rodada</small><b class="positive">' + short(club.sponsor.perRound) + '</b></div><div><small>Na temporada</small><b>' + season(club.sponsor.perRound) + '</b></div>' +
         '<div><small>Bônus por vitória</small><b>' + (club.sponsor.winBonus ? short(club.sponsor.winBonus) : '—') + '</b></div></div>' +
         '<p class="hint">Novas propostas chegam quando o contrato terminar.</p>' :
       '<div class="brand-picker" role="radiogroup" aria-label="Propostas de patrocínio">' + offers.map((offer, index) =>
         '<button type="button" class="brand-card' + (index === sponsorPick ? ' on' : '') + (offer.withdrawn ? ' gone' : '') + '" role="radio" aria-checked="' + (index === sponsorPick) + '" data-umx-press data-action="sponsor-pick" data-value="' + index + '"' + (offer.withdrawn ? ' disabled' : '') + '>' +
-          brandLogo(offer.name) + '<b>' + esc(offer.name) + '</b><small>' + kinds[offer.id] + '</small><span>' + short(offer.perRound) + '<i>/rodada</i></span>' +
+          brandLogo(offer.name, 46, offer.sponsorId) + '<b>' + esc(offer.name) + '</b><small>' + kinds[offer.id] + scopeTag(offer.scope) + '</small><span>' + short(offer.perRound) + '<i>/rodada</i></span>' +
           (offer.withdrawn ? '<em class="tag-out">Retirou</em>' : offer.talk ? '<em class="tag-up">+' + offer.talk.slice(2) + '%</em>' : '') + '</button>').join('') + '</div>' +
-        (pick ? '<div class="brand-detail">' + brandLogo(pick.name, 58) + '<div class="bd-text"><b>' + esc(pick.name) + '</b><small>' + esc(pick.note) + '</small></div>' +
+        (pick ? '<div class="brand-detail">' + brandLogo(pick.name, 58, pick.sponsorId) + '<div class="bd-text"><b>' + esc(pick.name) + '</b><small>' + esc(pick.note) + '</small></div>' +
           '<div class="deal-stats"><div><small>Por rodada</small><b class="positive">' + short(pick.perRound) + '</b></div><div><small>Na temporada</small><b>' + season(pick.perRound) + '</b></div>' +
           '<div><small>Bônus por vitória</small><b>' + (pick.winBonus ? short(pick.winBonus) : '—') + '</b></div><div><small>Duração</small><b>' + count(pick.seasons, 'temporada', 'temporadas') + '</b></div></div>' +
           '<div class="actions">' + btn('Assinar com ' + esc(pick.name), 'choose-sponsor', String(pick.id), 'primary', career.complete) +
@@ -1402,7 +1450,7 @@
         '<p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section>' +
         '<section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + ' de ' + V2.YOUTH_LIMIT + '</h3></div>' + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th>' +
         '<th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
-        '<p class="empty">Nenhum junior. Contrate garotos na peneira.</p>') + '</section>';
+        '<p class="empty">Nenhum junior. O banco não traz a base deste clube: contrate garotos na peneira.</p>') + '</section>';
     } else if (tab === 'peneira') {
       const cards = (peneira?.prospects || []).map(player => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + '</div><b>' + esc(player.name) + '</b><small>' +
         posName[player.position] + ' · ' + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + '</b></span><span><small>Potencial</small>' +
@@ -1949,7 +1997,7 @@
       select('Marcação', 'intensity', [['Baixa', 'Leve'], ['Normal', 'Normal'], ['Alta', 'Forte']], squad.instructions.agressividade >= 4 ? 'Alta' : squad.instructions.agressividade <= 2 ? 'Baixa' : 'Normal') +
       select('Ataques', 'corridor', [[1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']], squad.instructions.corredor) +
       '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad.ai ? ' checked' : '') + '> Assistente faz as trocas</label></div>' :
-      '<div class="bf-controls readonly"><span><small>Treinador</small>' + (waiting ? esc(waiting.name) + ' · aguarda a vez' : isHuman(clubId) ? 'Humano' : 'CPU') + '</span><span><small>Mentalidade</small>' + esc(V2.mentalities[squad.mentality] || '—') + '</span><span><small>Estilo</small>' + esc(V2.playStyles[squad.style] || '—') + '</span></div>';
+      '<div class="bf-controls readonly"><span><small>Treinador</small>' + (waiting ? esc(waiting.name) + ' · aguarda a vez' : isHuman(clubId) ? 'Humano' : esc(career.clubs[clubId]?.manager?.name || 'CPU')) + '</span><span><small>Mentalidade</small>' + esc(V2.mentalities[squad.mentality] || '—') + '</span><span><small>Estilo</small>' + esc(V2.playStyles[squad.style] || '—') + '</span></div>';
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : waiting ? ' · vez de outro treinador' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
@@ -2577,7 +2625,9 @@
     await writeTail;
     let record = await saveStore.load(target);
     const value = structuredClone(record.state);
-    const repaired = V2Packs.repairCareerPositions(value, imported);
+    const fixedPositions = V2Packs.repairCareerPositions(value, imported);
+    if (!value.sponsorDefs && imported?.catalog?.sponsors?.length && value.catalogName === imported.catalog.name) value.sponsorDefs = structuredClone(imported.catalog.sponsors);
+    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported);
     V2.prepareState(value);
     V2Saves.validate(value);
     const recovered = record.recovered;
@@ -2593,7 +2643,7 @@
       announce('Rodada retomada no minuto ' + Math.min(90, Math.floor(career.liveLog.tick / 60) + 1) + '.');
     }
     if (recovered) announce('O save atual está inválido. A última cópia válida foi recuperada.');
-    else if (repaired) announce('Posições conferidas com o banco de origem.');
+    else if (fixedPositions) announce('Posições conferidas com o banco de origem.');
   }
   async function backup(target) {
     await writeTail;
@@ -2611,6 +2661,7 @@
     try { value = JSON.parse(await file.text()); } catch { throw Error('O arquivo selecionado não é um backup JSON válido.'); }
     V2Saves.validate(value);
     V2Packs.repairCareerPositions(value, imported);
+    V2Packs.seatCareerCoaches(value, imported);
     await createSave(V2.prepareState(value));
     navigate('saves');
     announce('Carreira importada.');
@@ -2840,7 +2891,7 @@
         field.value = grouped.format(Math.ceil(dealTerms(player, modal.from).demand * 4 * Number(value) / 1000) * 1000);
         offerReadout(); break;
       }
-      case 'teams-tab': teamsTab = value === 'lineup' ? 'lineup' : 'squad'; render(); break;
+      case 'teams-tab': teamsTab = ['lineup', 'coach', 'market'].includes(value) ? value : 'squad'; render(); break;
       case 'browse': if (!career.clubs[value]) break; browseClub = value; view = selectedClub() ? 'teams' : view; render(); break;
       case 'nation-tab': nationTab = value; render(); break;
       case 'callup-toggle': {
@@ -3771,7 +3822,7 @@
       loadingStep = 'Lendo as carreiras salvas';
       saves = await saveStore.list();
       loadingStep = 'Carregando o banco de dados';
-      imported = V2Packs.upgradePositions(await storage('get', 'pack')) || null;
+      imported = V2Packs.upgradeCoaches(V2Packs.upgradePositions(await storage('get', 'pack'))) || null;
     } catch (error) { fail(error); }
     loadingStep = 'Preparando o menu';
     // O BRASFC-V2.exe abre o jogo com #app, ou #atualizado=<versão> quando acabou de baixar uma versão nova.

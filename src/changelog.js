@@ -3,6 +3,31 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.2.0',
+    date: '2026-12-09',
+    title: 'Realismo',
+    summary: 'Treinadores reais em todos os clubes do banco, com demissões, mercado e histórico; juniores do banco direto na base; patrocinadores internacionais, nacionais e regionais.',
+    highlights: [
+      { demo: 'profiles', title: 'Treinadores reais', text: 'Cada clube da CPU tem o treinador do banco do Brasfoot Next, com nacionalidade e perfil tático, que define como o time joga. Campanha ruim derruba o técnico; o clube contrata outro no mercado de treinadores, e cada um leva o histórico da carreira.' },
+      { demo: 'steps', title: 'Patrocínio por alcance', text: 'Clube grande recebe propostas de marcas internacionais; os médios, de marcas nacionais; os pequenos, de empresas da região. Marcas reais entram só por pacote com licença de uso declarada, com o logo guardado no jogo.' }
+    ],
+    novidades: [
+      'Treinadores reais: nome e nacionalidade de todos os clubes do banco, ligados ao clube certo e ao perfil tático da CPU.',
+      'Demissões e contratações da CPU durante a temporada e na virada do ano, com notícias do país dos treinadores humanos.',
+      'Mercado de treinadores (Times › Mercado de treinadores): quem está sem clube e quem trabalha no país, com reputação.',
+      'Ficha do treinador (Times › Treinador): nacionalidade, perfil, mentalidade, estilo, formações preferidas e carreira.',
+      'Patrocinadores internacionais, nacionais e regionais conforme o porte do clube, e pacote de patrocinadores licenciados com logo.'
+    ],
+    melhorias: [
+      'Juniores do banco entram direto na aba Juniores, com nome, idade, posição, nacionalidade, potencial e características, sem passar pela peneira. A peneira continua trazendo garotos novos a cada temporada.',
+      'Jogador que aparece no elenco e na base do banco fica só no profissional; linhas repetidas entram uma vez.',
+      'Tela de substituições sem a legenda de instrução e sem o aviso a cada troca.',
+      'Carreiras salvas recebem os treinadores do banco de origem ao abrir.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '1.1.1',
     date: '2026-12-09',
     title: 'Ajustes de jogo',
