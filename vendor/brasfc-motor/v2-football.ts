@@ -1,3 +1,4 @@
+import { advantage, matchProfile, matchup, opportunity, PENALTY_XG, shotProbabilities } from './equilibrium.ts';
 // Política de simulação da carreira V2. O perfil original do Match continua disponível para reproduções.
 import { createRng, deriveSeed, type Rng } from '#lib/domain/rng.ts';
 import { FORMATIONS } from '#lib/domain/tactics.ts';
@@ -7,6 +8,7 @@ import type { MatchView } from '#lib/engine/ai-coach.ts';
 
 export interface FixtureContext {
   homeAdvantage?: boolean;
+  equilibrium?: boolean;
   country?: string;
   tier?: number;
   aggregate?: [number, number];
@@ -31,7 +33,7 @@ export function environment(context: FixtureContext) {
 export function matchEngineRules(context: FixtureContext) {
   return {
     homeAdvantage: context.homeAdvantage !== false,
-    football: { ...environment(context), decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
+    football: { ...environment(context), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
       aggregate: context.aggregate || [0, 0] as [number, number], extraTime: !!context.extraTime }
   };
 }
@@ -123,20 +125,28 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
   const sides = ['home', 'away'] as const;
   const rng = createRng(deriveSeed(seed, 'fast-football-v2'));
   const tuning = environment(context);
+  const unified = context.equilibrium !== false;
   const teams = { home: model(home), away: model(away) };
+  const measured = unified ? { home: matchProfile(home), away: matchProfile(away) } : null;
   const score = { home: 0, away: 0 };
   const stats = { home: empty(), away: empty() };
   const events: FastEvent[] = [];
-  const edge = { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
+  const edge = measured ? { home: matchup(measured.home, measured.away), away: matchup(measured.away, measured.home) }
+    : { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
   const homeAdvantage = context.homeAdvantage !== false ? .095 : 0;
-  const baseBalance = clamp((teams.home.ability - teams.away.ability) * .047 + edge.home - edge.away + homeAdvantage, -.78, .78);
+  const ceiling = unified ? .66 : .78;
+  const baseBalance = clamp((measured ? advantage(measured.home, measured.away, 'home', context.homeAdvantage !== false)
+    : (teams.home.ability - teams.away.ability) * .047 + homeAdvantage) + edge.home - edge.away, -ceiling, ceiling);
+  const daily = createRng((seed ^ 0x9e3779b9) >>> 0);
+  const form = unified ? (daily.next() - daily.next()) * .14 : 0;
   const [aggH, aggA] = context.aggregate || [0, 0];
   let possession = 0, periods = 0;
   const block = (start: number) => {
     const numerical = (stats.away.reds - stats.home.reds) * .15;
-    const tired = (teams.home.condition - teams.away.condition) * .003;
-    const balance = clamp(baseBalance + tired + numerical, -.95, .95);
-    possession += 50 + balance * 8 + (teams.home.build - teams.away.build) * .08;
+    const tired = unified ? 0 : (teams.home.condition - teams.away.condition) * .003;
+    const balance = clamp(baseBalance + tired + numerical + form, -.95, .95);
+    possession += 50 + balance * (unified ? 5 : 8) + (teams.home.build - teams.away.build) * .08 +
+      (measured ? (measured.home.control - measured.away.control) * 3 : 0);
     periods++;
     const startScore = { ...score };
     for (const side of sides) {
@@ -147,32 +157,39 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
       const instructions = attack.instructions;
       const goalDiff = startScore[side] - startScore[opp] + (context.decider ? sign * (aggH - aggA) : 0);
       const chasing = start >= 60 && (goalDiff < 0 || (goalDiff === 0 && context.mustWin?.[side])) ? 1.08 : 1;
-      const exposure = start >= 60 && goalDiff > 0 ? 1.05 : 1;
+      const exposure = start >= 60 && goalDiff > 0 ? (unified ? .95 : 1.05) : 1;
       const pace = tuning.pace * (1 + (instructions.ritmo - 3) * .035 + (instructions.presencaArea - 3) * .023);
-      const foulCount = poisson(rng, 1.75 * tuning.discipline * (1 + (instructions.agressividade - 3) * .12));
+      const foulCount = poisson(rng, (unified ? 1.86 : 1.75) * tuning.discipline * (1 + (instructions.agressividade - 3) * .12));
       s.fouls += foulCount;
       for (let f = 0; f < foulCount; f++) {
         const minute = start + rng.int(1, 15);
         if (rng.next() < .0085 && s.reds < 3) { s.reds++; events.push({ type: 'red', minute, side }); }
         else if (rng.next() < .189) { s.yellows++; events.push({ type: 'yellow', minute, side }); }
       }
-      s.corners += poisson(rng, .78 * (1 + (instructions.amplitude - 3) * .10) * Math.exp(sign * balance * .40));
+      s.corners += poisson(rng, (unified ? 1.00 : .78) * (1 + (instructions.amplitude - 3) * .10) * Math.exp(sign * balance * .40));
       const injuryChance = .027 * (1 + Math.max(0, 85 - attack.condition) * .043 + (start >= 90 ? .24 : 0));
       if (rng.next() < injuryChance) { s.injuries++; events.push({ type: 'injury', minute: start + rng.int(1, 15), side }); }
-      const shoots = poisson(rng, 2.36 * pace * (1 + .32 * Math.abs(balance)) * Math.exp(sign * balance * .62 + edge[side]) / Math.cosh(balance * .62) * chasing * exposure);
-      const penalty = rng.next() < .0145 * Math.exp(sign * balance * .4);
+      const shoots = poisson(rng, (unified ? 2.29 : 2.36) * pace * (1 + (unified ? .39 : .32) * Math.abs(balance)) * Math.exp(sign * balance * .62 + edge[side]) / Math.cosh(balance * .62) * chasing * exposure);
+      const penalty = rng.next() < (unified ? .018 : .0145) * Math.exp(sign * balance * .4);
       if (penalty) s.penalties++;
       for (let i = 0; i < shoots + Number(penalty); i++) {
         const kick = i === shoots;
         const minute = start + rng.int(1, 15);
         const roll = rng.next();
-        const raw = kick ? .78 : roll < .65 ? .045 : roll < .93 ? .145 : .31;
-        const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .18 * Math.abs(balance)), .025, .62);
-        const hit = kick ? .89 : clamp(.35 + (xg - .111) * .56 + (attack.finish - 64) * .0015, .25, .70);
-        const conversion = clamp(xg * (1 + (attack.finish - defense.keeper) * .004) / hit, .02, .95);
+        const raw = kick ? PENALTY_XG : roll < .65 ? .045 : roll < .93 ? .145 : .31;
+        const xg = kick ? raw : unified ? opportunity(raw, tuning.conversion, sign * balance * .47 + edge[side] * .44)
+          : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .18 * Math.abs(balance)), .025, .62);
+        const finish = measured?.[side];
+        const marking = measured?.[opp];
+        const blocked = marking && !kick ? clamp(.14 + (marking.backline - 60) * .003 + (marking.instructions.compactacao - 3) * .018, .07, .28) : 0;
+        const sampled = finish && marking
+          ? shotProbabilities(xg, finish.attack, marking.keeper, finish.condition - start * .14, marking.condition - start * .14, blocked, kick)
+          : null;
+        const hit = sampled?.onTarget ?? (kick ? .89 : clamp(.35 + (xg - .111) * .56 + (attack.finish - 64) * .0015, .25, .70));
+        const conversion = sampled?.goal ?? clamp(xg * (1 + (attack.finish - defense.keeper) * .004) / hit, .02, .95);
         s.shots++;
         s.xg += xg;
-        if (rng.next() < hit) {
+        if ((!blocked || rng.next() >= blocked) && rng.next() < hit) {
           s.onTarget++;
           if (rng.next() < conversion) { score[side]++; events.push({ type: 'goal', minute, side, ...(kick ? { penalty: true } : {}) }); continue; }
         }

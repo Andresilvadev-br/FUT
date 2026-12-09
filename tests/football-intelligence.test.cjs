@@ -1,6 +1,7 @@
 'use strict';
 
 const assert = require('node:assert/strict');
+const { createHash } = require('node:crypto');
 const test = require('node:test');
 require('../src/engine.js');
 require('../src/saves.js');
@@ -180,4 +181,33 @@ test('um save da Fase 01 retoma a simulação original até o fim da rodada', ()
   assert.equal(resumed.engine, M.ENGINE_VERSION);
   assert.equal(resumed.entries[index].match.rules.football, undefined);
   assert.deepEqual(resumed.entries[index].match.runToEnd(), original.entries[index].match.runToEnd());
+});
+
+test('um save interrompido da Fase 02 reproduz os eventos anteriores à calibração', () => {
+  const baseline = V.createCareer(catalog, ['BRA', 'ARG'], [{ name: 'Legado', clubId: 'bra-1-1' }], 'equilibrium-old-replay');
+  const engine = 'v2-football-1';
+  const entry = V.beginRound(baseline, engine).entries.findIndex(item => item.match);
+  baseline.liveLog = { engine, week: baseline.week, year: baseline.year, tick: 1100,
+    decisions: [{ entry, side: 'home', tick: 425, change: { instructions: { linha: 5 } } }] };
+  const recovered = V.prepareState(V2Saves.validate(JSON.parse(JSON.stringify(baseline))));
+  const resumed = V.resumeRound(recovered, recovered.liveLog);
+  assert.equal(resumed.entries[entry].match.rules.football.equilibrium, false);
+  const results = resumed.entries.map(item => item.match ? item.match.runToEnd() : item.quick);
+  assert.equal(createHash('sha256').update(JSON.stringify(results)).digest('hex'),
+    '1f0f8eb70e79f6deb28d1bab2151c1718048352df30faefdb900d4379b1f5a4d');
+});
+
+test('mover um atleta para vaga livre no intervalo preserva nota, regras e lateralidade', () => {
+  const match = new M.Match(matchOptions());
+  while (match.phase !== 'half_time') match.step();
+  const old = V.liveSquad(match, 'home');
+  const rival = V.liveSquad(match, 'away');
+  const chosen = old.onPitch.find(item => item.slotPos !== 'GOL');
+  const vacancy = old.free[0];
+  V.liveDecide(match, 'home', { place: { id: chosen.id, key: vacancy.key } });
+  const updated = V.liveSquad(match, 'home');
+  assert.equal(updated.onPitch.find(item => item.id === chosen.id).key, vacancy.key);
+  assert.ok(updated.onPitch.every(item => Number.isFinite(item.rating)));
+  assert.equal(V.liveSquad(match, 'away').formation, rival.formation);
+  assert.throws(() => V.liveDecide(match, 'home', { place: { id: rival.onPitch[1].id, key: updated.free[0].key } }), /não está em campo/);
 });

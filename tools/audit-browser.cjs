@@ -142,12 +142,22 @@ async function main() {
     await click(button('live-advanced', panelSide));
     await evaluate('((field) => { field.value = "4"; field.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector("[data-input=advanced-value][data-name=linha][data-side]"))');
     await until(async () => (await readSave()).log?.decisions === 2, 'linha defensiva gravada');
+    const vacancy = '.bf-side.human .bf-slot[data-action=live-pick]';
+    const player = '.bf-side.human .bf-man[data-action=live-pick]';
+    await until(() => found(vacancy), 'vagas táticas da integração');
+    assert.ok(await found('.bf-side.human .bf-man .bf-nota'));
+    const beforeMove = await evaluate('document.querySelectorAll(' + JSON.stringify(player) + ')[1].dataset.value');
+    const targetSlot = await evaluate('document.querySelector(' + JSON.stringify(vacancy) + ').dataset.value');
+    await click(button('live-pick', beforeMove));
+    await click(button('live-pick', targetSlot));
+    await until(async () => (await readSave()).log?.decisions === 3, 'nova vaga gravada');
     await cdp('Page.reload');
     await menu();
     await click(button('load', between.id));
     await until(() => found(button('live-back')), 'abrir novamente o ajuste salvo');
     assert.equal((await readSave()).log.subs, subs);
-    assert.equal((await readSave()).log.decisions, 2);
+    assert.equal((await readSave()).log.decisions, 3);
+    assert.equal(await found(vacancy + '[data-value="' + targetSlot + '"]'), false);
     let nextLeague = 0;
     for (let i = 0; i < 12; i++) {
       const next = await until(async () => {
@@ -184,7 +194,7 @@ async function main() {
     assert.deepEqual(exceptions, []);
     assert.deepEqual(remote, []);
     console.log(JSON.stringify({ offline: true, remoteRequests: remote.length, seconds: Math.round(performance.now() / 1000),
-      revisionBeforeRound: between.revision, advancedDecisionsSaved: 2, nextLeague, roundResults: final.results, browserExceptions: exceptions.length,
+      revisionBeforeRound: between.revision, liveDecisionsSaved: 3, nextLeague, roundResults: final.results, browserExceptions: exceptions.length,
       resolutions: ['1280x720', '1024x600', '1920x1080'] }, null, 2));
   } finally {
     connection?.close();

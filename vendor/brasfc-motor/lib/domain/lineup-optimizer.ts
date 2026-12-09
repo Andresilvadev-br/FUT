@@ -1,4 +1,4 @@
-import { ROLES, roleCompatibility } from '#lib/engine/roles.ts';
+import { rolesFor, roleCompatibility, type RoleDef } from '#lib/engine/roles.ts';
 import { positionFit, type Position } from './positions.ts';
 import type { SquadPlayer } from './squad.ts';
 import { FORMATIONS, MATCH_BENCH_SIZE, type FormationId } from './tactics.ts';
@@ -23,10 +23,32 @@ export function slotFit(p: Pick<SquadPlayer, 'position' | 'secondary'>, slot: Po
 	return positionFit(p.position, slot);
 }
 
+const rolesByPosition = new Map<Position, RoleDef[]>();
+const compatibilityByAttributes = new WeakMap<SquadPlayer['attributes'], Map<Position, number>>();
+
+function positionCompatibility(attributes: SquadPlayer['attributes'], position: Position): number {
+	const immutable = Object.isFrozen(attributes);
+	let known = immutable ? compatibilityByAttributes.get(attributes) : undefined;
+	const previous = known?.get(position);
+	if (previous !== undefined) return previous;
+	let roles = rolesByPosition.get(position);
+	if (!roles) {
+		roles = rolesFor(position);
+		rolesByPosition.set(position, roles);
+	}
+	let best = -Infinity;
+	for (const role of roles) best = Math.max(best, roleCompatibility(attributes, role.id, position));
+	if (immutable) {
+		if (!known) compatibilityByAttributes.set(attributes, known = new Map());
+		known.set(position, best);
+	}
+	return best;
+}
+
 /** Valor do atleta na posição (maior = melhor). Exportado para a prévia e para testes. */
 export function slotValue(p: SquadPlayer, slot: Position, fitness?: Record<string, number>): number {
 	const fit = slotFit(p, slot);
-	const attrs = Math.max(...Object.values(ROLES).filter((r) => r.positions.includes(slot)).map((r) => roleCompatibility(p.attributes, r.id, slot)));
+	const attrs = positionCompatibility(p.attributes, slot);
 	const condition = fitness?.[p.id] ?? p.condition ?? 95;
 	const cond = condition >= 85 ? 1 : condition >= 70 ? 0.96 : condition >= 55 ? 0.88 : 0.75;
 	// Fora de posição o atleta rende muito menos: um atacante sem marcação não vira zagueiro.
@@ -91,10 +113,20 @@ export function bestEleven(formation: FormationId, squad: SquadPlayer[], o: Line
 	if (!pool.length) return new Array(slots.length).fill('');
 	// Goleiro só no gol (e ninguém de linha no gol) quando houver goleiros disponíveis.
 	const hasKeeper = pool.some((p) => p.position === 'GOL');
-	const value = slots.map((s) => pool.map((p) => {
-		if (hasKeeper && (s.position === 'GOL') !== (p.position === 'GOL')) return -1000;
-		return slotValue(p, s.position, o.fitness);
-	}));
+	const rows = new Map<Position, number[]>();
+	let max = -Infinity;
+	const value = slots.map(({ position }) => {
+		let row = rows.get(position);
+		if (!row) {
+			row = pool.map((p) => {
+				const value = hasKeeper && (position === 'GOL') !== (p.position === 'GOL') ? -1000 : slotValue(p, position, o.fitness);
+				max = Math.max(max, value);
+				return value;
+			});
+			rows.set(position, row);
+		}
+		return row;
+	});
 	if (pool.length < slots.length) {
 		// Elenco curto: preenche as posições mais importantes primeiro.
 		const out: string[] = new Array(slots.length).fill('');
@@ -108,8 +140,12 @@ export function bestEleven(formation: FormationId, squad: SquadPlayer[], o: Line
 		});
 		return out;
 	}
-	const max = Math.max(...value.flat());
-	const assignment = hungarian(value.map((row) => row.map((v) => max - v)));
+	const costs = new Map<number[], number[]>();
+	const assignment = hungarian(value.map((row) => {
+		let cost = costs.get(row);
+		if (!cost) costs.set(row, cost = row.map((v) => max - v));
+		return cost;
+	}));
 	return assignment.map((j) => (j >= 0 ? pool[j].id : ''));
 }
 

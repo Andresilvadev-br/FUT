@@ -2,12 +2,16 @@
 
 const assert = require('node:assert/strict');
 const { performance } = require('node:perf_hooks');
-require('../src/engine.js');
-require('../src/saves.js');
+const { resolve } = require('node:path');
+const root = resolve(process.argv[4] || __dirname + '/..');
+require(root + '/src/engine.js');
+require(root + '/src/saves.js');
 
 const seasons = Number(process.argv[2] || 50);
 assert.ok(Number.isInteger(seasons) && seasons > 0);
-const state = V2.createCareer(V2.defaultCatalog(), ['BRA', 'ARG'], [{ name: 'Treinador', clubId: 'bra-1-1' }], 'foundation-stress');
+const catalog = V2.defaultCatalog();
+const countries = process.argv[3] === 'all' ? Object.keys(catalog.leagues) : ['BRA', 'ARG'];
+const state = V2.createCareer(catalog, countries, [{ name: 'Treinador', clubId: 'bra-1-1' }], 'foundation-stress');
 const initialClubs = Object.keys(state.clubs).sort();
 const initialLeagues = Object.fromEntries(Object.entries(state.leagues).map(([id, league]) => [id, Object.keys(league.table).length]));
 const start = performance.now();
@@ -28,10 +32,11 @@ for (let season = 0; season < seasons; season++) {
   complete += state.results.filter(match => match.engine === 'completo').length;
   quick += state.results.filter(match => match.engine === 'rapido').length;
   forfeits += state.results.filter(match => match.forfeit).length;
+  const humans = V2.humanTeams(state);
   for (const game of state.results) {
     for (const side of ['home', 'away']) {
       const shape = game.tactical?.[side]?.formation;
-      if (shape && !V2.humanTeams(state).has(game[side])) formations[shape] = (formations[shape] || 0) + 1;
+      if (shape && !humans.has(game[side])) formations[shape] = (formations[shape] || 0) + 1;
     }
   }
   assert.deepEqual(Object.keys(state.clubs).sort(), initialClubs);
@@ -58,7 +63,8 @@ for (let season = 0; season < seasons; season++) {
 weeks.sort((a, b) => a - b);
 if (seasons >= 50) assert.ok(matches >= 10000);
 console.log(JSON.stringify({
-  seasons, matches, complete, quick, forfeits, moves, oldest, formations, weeks: weeks.length,
+  seasons, countries, leagues: Object.keys(initialLeagues).length, clubs: initialClubs.length,
+  matches, complete, quick, forfeits, moves, oldest, formations, weeks: weeks.length,
   weekP50Ms: Math.round(weeks[Math.floor(weeks.length * 0.50)]),
   weekP95Ms: Math.round(weeks[Math.floor(weeks.length * 0.95)]),
   maxRssMiB: Math.round(peakRss / 1024 ** 2),

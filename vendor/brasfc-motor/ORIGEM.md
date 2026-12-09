@@ -5,7 +5,9 @@ Os módulos de `lib/` partem de
 commit `b5cda91`, motor `ENGINE_VERSION = 0.5.3`. `lib/domain/squad.ts` contém o tipo
 `SquadPlayer`, usado pela escalação do V2. A Fase 02 estende `lib/engine/match.ts`,
 `types.ts` e `stats.ts` por regras opcionais. O caminho original reproduz as 12 partidas
-de referência com placares, eventos e estatísticas idênticos.
+de referência com placares, eventos e estatísticas idênticos. A Fase 02.1 também reutiliza a
+matriz de encaixe em `lib/domain/lineup-optimizer.ts`, preservando a atribuição ótima e a ordem
+dos desempates.
 
 | Arquivo | Papel |
 |---|---|
@@ -19,7 +21,8 @@ de referência com placares, eventos e estatísticas idênticos.
 | `domain/tactical.ts` | domínio tático (formação, estilo, instruções, entrosamento) |
 
 `v2-football.ts` concentra as regras de competição, o modelo rápido por finalizações e a disputa
-de pênaltis com os atletas elegíveis. `index.ts` reexporta os módulos para o jogo. `tools/bundle-motor.mjs` empacota tudo em `src/motor-brasfc.js` (IIFE,
+de pênaltis com os atletas elegíveis. `equilibrium.ts` compartilha leitura de elenco,
+projeção de vantagem, interações táticas e probabilidade de finalização. `index.ts` reexporta os módulos para o jogo. `tools/bundle-motor.mjs` empacota tudo em `src/motor-brasfc.js` (IIFE,
 global `BRASFC_MOTOR`), que é o arquivo usado pelo jogo. Para atualizar o motor: compare as mudanças da origem com as extensões
 do V2, rode `npm run motor` e `npm test` (o teste de equivalência compara o
 pacote com o código original quando o repositório do BRASFC está disponível).

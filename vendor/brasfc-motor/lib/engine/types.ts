@@ -89,6 +89,7 @@ export interface MatchRules {
 	homeAdvantage: boolean;
 	/** Regras opcionais da carreira V2. A ausência reproduz o motor original. */
 	football?: {
+		equilibrium?: boolean;
 		pace: number;
 		conversion: number;
 		discipline: number;
