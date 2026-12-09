@@ -26,7 +26,10 @@ async function main() {
   ], { stdio: 'ignore' });
   let connection;
   try {
-    const port = await until(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0], 'Chromium');
+    const port = await until(async () => {
+      if (browser.exitCode !== null) throw Error('Chromium saiu com código ' + browser.exitCode);
+      return (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0];
+    }, 'Chromium');
     const tabs = await (await fetch('http://localhost:' + port + '/json/list')).json();
     connection = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
     await new Promise((done, reject) => {
@@ -86,7 +89,7 @@ async function main() {
       const { state, revision } = await get('save:' + first.id);
       db.close();
       return { id: first.id, revision, activeCoach: state.activeCoach, week: state.week, results: state.results.length,
-        log: state.liveLog ? { tick: state.liveLog.tick, subs: state.liveLog.subs } : null };
+        log: state.liveLog ? { tick: state.liveLog.tick, subs: state.liveLog.subs, decisions: state.liveLog.decisions.length } : null };
     }).toString() + ')()');
 
     await cdp('Page.enable');
@@ -103,6 +106,7 @@ async function main() {
       await evaluate('((field) => { field.value = "Treinador ' + i +
         '"; field.dispatchEvent(new Event("input", { bubbles: true })); })(document.querySelectorAll("[data-input=coach-name]")[' + i + '])');
       await click(button('pick-open', i));
+      if (i === 1) await click(button('pick-division', 1));
       await click(button('pick-confirm'));
     }
     await click(button('start'));
@@ -125,25 +129,33 @@ async function main() {
     await click(button('load', between.id));
     await click(button('advance'));
     await until(() => found(button('live-speed', 8)), 'rodada de dois treinadores');
+    await click(button('live-layout', 'sequencial'));
+    await until(() => found('.sq-steps'), 'modo sequencial');
     await click(button('live-speed', 8));
     await until(() => found(button('live-back')), 'primeiro ajuste', 22000);
     const paused = await until(async () => { const value = await readSave(); return value.log?.subs != null && value; }, 'save da pausa');
     const subs = paused.log.subs;
+    await evaluate('((field) => { field.value = "4-4-2"; field.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector("[data-input=live-tactic][data-name=formation]"))');
+    await until(async () => (await readSave()).log?.decisions === 1, 'ajuste tático gravado');
     await cdp('Page.reload');
     await menu();
     await click(button('load', between.id));
     await until(() => found(button('live-back')), 'abrir novamente o ajuste salvo');
     assert.equal((await readSave()).log.subs, subs);
+    assert.equal((await readSave()).log.decisions, 1);
+    let nextLeague = 0;
     for (let i = 0; i < 12; i++) {
       const next = await until(async () => {
-        for (const action of ['live-close', 'live-back']) if (await found(button(action))) return action;
+        for (const action of ['live-close', 'live-back', 'live-next']) if (await found(button(action))) return action;
       }, 'ajuste ou fim de jogo', 22000);
       if (next === 'live-close') { await click(button(next)); break; }
+      if (next === 'live-next') nextLeague++;
       await click(button(next));
       await delay(160);
     }
     const final = await until(async () => { const value = await readSave(); return value.week === 2 && value; }, 'primeira rodada consolidada');
     assert.equal(final.activeCoach, 0);
+    assert.equal(nextLeague, 1);
     assert.ok(final.results > 0);
     assert.equal(final.log, null);
     assert.deepEqual(exceptions, []);
@@ -158,7 +170,7 @@ async function main() {
     }
     assert.deepEqual(exceptions, []);
     console.log(JSON.stringify({ offline: true, remoteRequests: remote.length, seconds: Math.round(performance.now() / 1000),
-      revisionBeforeRound: between.revision, roundResults: final.results, browserExceptions: exceptions.length,
+      revisionBeforeRound: between.revision, nextLeague, roundResults: final.results, browserExceptions: exceptions.length,
       resolutions: ['1280x720', '1024x600', '1920x1080'] }, null, 2));
   } finally {
     connection?.close();

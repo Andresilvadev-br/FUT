@@ -2480,10 +2480,10 @@ globalThis.V2 = (() => {
   // Mínimo por posição. A IA completa o elenco até 22 com juniores e jogadores sem clube; o clube de treinador só recebe
   // reposição sem custo quando fica abaixo do mínimo.
   const SQUAD_MIN = { GOL: 2, DEF: 6, MEI: 6, ATA: 4 };
+  const MARKET_MIN = { GOL: 2, DEF: 5, MEI: 5, ATA: 3 };
   function canRelease(club, player) {
     return club.players.length > 15 &&
-      club.players.filter(entry => entry.position === player.position).length >
-      Math.min(SQUAD_MIN[player.position], player.position === 'ATA' ? 3 : player.position === 'GOL' ? 2 : 5);
+      club.players.filter(entry => entry.position === player.position).length > MARKET_MIN[player.position];
   }
   function freeAgent(state, club, position, index) {
     const rng = random(state.seed + '|livre|' + state.year + '|' + club.id + '|' + index);

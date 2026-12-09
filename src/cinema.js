@@ -106,16 +106,16 @@
         umx.scheduler.add(task);
         return () => { alive = false; umx.scheduler.remove(task); };
       }
-      let previous = performance.now();
+      let previous = performance.now(), frameId;
       const frame = now => {
         if (!alive) return;
         const dt = Math.min(.05, (now - previous) / 1000); previous = now; time += dt;
         update(dt, time);
         if (gate(now)) render(time);
-        requestAnimationFrame(frame);
+        frameId = requestAnimationFrame(frame);
       };
-      requestAnimationFrame(frame);
-      return () => { alive = false; };
+      frameId = requestAnimationFrame(frame);
+      return () => { alive = false; cancelAnimationFrame(frameId); };
     }
     function refresh() {
       const stats = umx?.scheduler.stats.summary();
@@ -149,6 +149,10 @@
       host.prepend(shade); host.prepend(canvas);
       const [dimEl, , flashEl] = shade.children;
       const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+      if (!ctx) {
+        canvas.remove();
+        return { canvas, stop: () => shade.remove() };
+      }
       let w = 0, h = 0, dpr = 1, zoom = -1, dim = -1, flash = -1;
       const size = () => {
         // Resolução do cenário pelo perfil e com teto de pixels: é fundo de atmosfera, não precisa de 4K.
@@ -504,7 +508,7 @@
     function stagger(list, step = 45) {
       [...list].forEach((el, i) => {
         if (i >= 16) { el.style.opacity = ''; return; }
-        setTimeout(() => { el.style.opacity = ''; spring(el, { y: 0, opacity: 1 }, { spring: 'gentle', from: { y: 14, opacity: 0 } }); }, i * step);
+        setTimeout(() => { if (!el.isConnected) return; el.style.opacity = ''; spring(el, { y: 0, opacity: 1 }, { spring: 'gentle', from: { y: 14, opacity: 0 } }); }, i * step);
       });
     }
 

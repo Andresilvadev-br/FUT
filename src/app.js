@@ -2625,9 +2625,9 @@
           live.stage = stage >= 0 ? stage : 0; live.waiting = false; live.expanded = null;
           live.focus = live.panels[live.stage].matches[0];
         } else live.waiting = false;
-        announce(value === 'sequencial' ? 'Uma liga por vez: as outras esperam a vez.' : 'Tela dividida: todas as ligas ao mesmo tempo.');
         recordLiveProgress();
         await remember(true);
+        announce(value === 'sequencial' ? 'Uma liga por vez: as outras esperam a vez.' : 'Tela dividida: todas as ligas ao mesmo tempo.');
         paintLive(); return;
       }
       case 'live-next': {

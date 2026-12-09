@@ -400,8 +400,11 @@ static Bool update_page(void)
     const long long bytes = download(folder, L"SHA256SUMS.txt", manifest, sizeof(manifest) - 1, 0, 3000);
     if (bytes <= 0) return 0;
     manifest[bytes] = 0;
-    if (new_exe) update_self(folder, manifest);
-    if (!new_page || !temp_name() || !join(staged, temp, L".html") || !join(previous, temp, L".old") ||
+    if (!new_page) {
+        if (new_exe) update_self(folder, manifest);
+        return 0;
+    }
+    if (!temp_name() || !join(staged, temp, L".html") || !join(previous, temp, L".old") ||
         !download_verified(folder, L"BRASFC-V2.html", staged, manifest, 0)) return 0;
     Bool ok = 0;
     if (WIN(CopyFileW)(page, previous, 0) && WIN(MoveFileExW)(staged, page, 1)) {
@@ -410,6 +413,7 @@ static Bool update_page(void)
     }
     WIN(DeleteFileW)(staged);
     WIN(DeleteFileW)(previous);
+    if (ok && new_exe) update_self(folder, manifest);
     return ok;
 }
 
