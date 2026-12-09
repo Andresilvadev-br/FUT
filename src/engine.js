@@ -942,7 +942,7 @@ globalThis.V2 = (() => {
     const alternate = context.equilibrium !== false;
     if (human) {
       const lineup = lineUp(club, fixture, alternate);
-      return { lineup, setup: lineup.length === 11 ? teamSetup(club, fixture, lineup, shortRest, true) : null };
+      return { lineup, setup: lineup.length === 11 ? withKnowledge(teamSetup(club, fixture, lineup, shortRest, true), options.know, squadSync(club, club.tactic.formation, lineup)) : null };
     }
     const profile = M.COACH_PROFILES[club.tactic.coach] || clubProfile(club);
     const players = club.players.filter(player => available(player, fixture));
@@ -1506,6 +1506,10 @@ globalThis.V2 = (() => {
     const played = full ? convertFull(state, fixture, home, away, entry.match.finished ? entry.match.result() : entry.match.runToEnd()) : entry.quick;
     played.events.sort((a, b) => a.minute - b.minute);
     if (!entry.forfeit) applyAftermath(played, home, away, entry, full);
+    // Afinidade tática: cada jogo com o mesmo esquema ensina o treinador (com a formação em que o jogo terminou).
+    if (!entry.forfeit && entry.tactical) for (const [side, team] of [['home', home], ['away', away]]) {
+      learnTactic(state, team, entry.match?.teams[side].tactic || entry.setups?.[side]?.tactic || entry.tactical[side]);
+    }
     else for (const club of [home, away]) for (const player of club.players) serveBan(player, cupKey(fixture));
     // Jogo que decide confronto: jogo único ou volta (placar agregado com a ida); empate vai para os pênaltis.
     const decider = fixture.decider ?? Boolean(fixture.cup);
@@ -2318,6 +2322,60 @@ globalThis.V2 = (() => {
     return list;
   }
   // Clubes e seleções comandados por treinadores humanos (jogam no motor completo, ao vivo).
+  /* ---------- afinidade tática ----------
+     Conhecimento do treinador: cresce a cada jogo com a mesma formação e o mesmo estilo e vai com ele para outro clube.
+     Entrosamento do elenco: minutos dos jogadores na formação (matchFit) e coesão do clube; fica no clube.
+     O conhecimento soma um bônus moderado na execução coletiva, nas bolas paradas e no encaixe das funções. */
+  const KNOW_GAIN = 6, KNOW_STYLE_GAIN = 5;
+  const KNOW_SCALE = typeof globalThis.BRASFC_KNOW_SCALE === 'number' ? globalThis.BRASFC_KNOW_SCALE : 1;
+  function tacticShape(formation) {
+    const id = String(formation || '');
+    return id.startsWith('grade:') ? formationName(id.slice(6).split(',')) : id;
+  }
+  function coachOfTeam(state, teamId) {
+    if (typeof teamId !== 'string') return null;
+    return (state.coaches || []).find(coach => teamId.startsWith('sel:') ? coach.nation === teamId.slice(4) : coach.clubId === teamId) || null;
+  }
+  function coachKnowledge(coach, formation, style) {
+    if (!coach?.know) return 0;
+    return Math.round((coach.know.f?.[tacticShape(formation)] || 0) * .65 + (coach.know.s?.[style] || 0) * .35);
+  }
+  function squadSync(club, formation, lineup) {
+    const players = lineup || [];
+    const fit = players.length ? players.reduce((sum, player) => sum + Math.min(14, player.matchFit?.[formation] || 0), 0) / players.length / 14 : 0;
+    return Math.round(fit * 70 + clamp((club.cohesion || 0) / 48, 0, 1) * 30);
+  }
+  function tacticAffinity(state, club, lineup = null) {
+    const t = club.tactic || {};
+    const coach = coachOfTeam(state, club.id);
+    const know = coachKnowledge(coach, t.formation, t.style);
+    const sync = squadSync(club, t.formation, lineup || lineUp(club));
+    return { shape: tacticShape(t.formation), style: t.style, know, sync, total: Math.round(know * .6 + sync * .4), points: affinityPoints(know, sync) };
+  }
+  // Bônus da afinidade (só times de treinador humano): 60% conhecimento do treinador + 40% entrosamento do elenco.
+  // Com afinidade máxima soma KNOW_POINTS pontos nos atributos do time, além de execução e bolas paradas mais afinadas.
+  const KNOW_POINTS = typeof globalThis.BRASFC_KNOW_POINTS === 'number' ? globalThis.BRASFC_KNOW_POINTS : 3.25;
+  function affinityPoints(know, sync) {
+    return Math.round((clamp(know || 0, 0, 100) * .6 + clamp(sync || 0, 0, 100) * .4) / 100 * KNOW_POINTS * KNOW_SCALE * 100) / 100;
+  }
+  function withKnowledge(setup, know, sync) {
+    const k = clamp(know || 0, 0, 100) * KNOW_SCALE;
+    if (!setup?.familiarity) return setup;
+    const f = setup.familiarity;
+    const tuned = k > 0 ? { ...setup, familiarity: { execution: clamp(f.execution + k * .06, 0, 80), setPieces: clamp(f.setPieces + k * .04, 0, 78),
+      roles: Object.fromEntries(Object.entries(f.roles).map(([id, value]) => [id, clamp(value + k * .05, 0, 80)])) } } : setup;
+    return withEdge(tuned, affinityPoints(know, sync));
+  }
+  function learnTactic(state, team, tactic) {
+    const coach = coachOfTeam(state, team.id);
+    if (!coach || !tactic?.formation) return;
+    const know = coach.know ||= { f: {}, s: {} };
+    know.f ||= {}; know.s ||= {};
+    const shape = tacticShape(tactic.formation);
+    const grow = (bag, key, gain) => { if (key) bag[key] = Math.min(100, Math.round(((bag[key] || 0) + gain * (1 - (bag[key] || 0) / 100)) * 10) / 10); };
+    grow(know.f, shape, KNOW_GAIN);
+    grow(know.s, tactic.style, KNOW_STYLE_GAIN);
+  }
   function humanTeams(state) {
     return new Set(state.coaches.flatMap(coach => [coach.clubId, coach.nation && 'sel:' + coach.nation]).filter(Boolean));
   }
@@ -2372,7 +2430,8 @@ globalThis.V2 = (() => {
         projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
-        ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
+        ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed,
+            know: humans.has(club.id) ? coachKnowledge(coachOfTeam(state, club.id), club.tactic.formation, club.tactic.style) : 0 })
         : { lineup: lineUp(club, fixture, false) };
       const left = prepare(home, away, 'home'), right = prepare(away, home, 'away');
       const lineups = { home: left.lineup, away: right.lineup };
@@ -3397,7 +3456,7 @@ globalThis.V2 = (() => {
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
-    motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+    motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

@@ -6,6 +6,9 @@ globalThis.V2Saves = (() => {
   const has = (map, id) => typeof id === 'string' && Object.hasOwn(map, id);
   const list = (value, check) => Array.isArray(value) && value.every(check);
   const distinct = values => new Set(values).size === values.length;
+  // Afinidade tática do treinador: { f: { formação: 0-100 }, s: { estilo: 0-100 } }.
+  const bag = value => object(value) && Object.values(value).every(v => typeof v === 'number' && v >= 0 && v <= 100);
+  const knowOk = know => know === undefined || (object(know) && (know.f === undefined || bag(know.f)) && (know.s === undefined || bag(know.s)));
   const positions = new Set(['GOL', 'DEF', 'MEI', 'ATA']);
   const badKeys = new Set(['__proto__', 'constructor', 'prototype']);
   const indexKey = 'saves';
@@ -54,7 +57,7 @@ globalThis.V2Saves = (() => {
 
     if (!list(coaches, coach => object(coach) && typeof coach.name === 'string' &&
         (coach.clubId === null ? coach.fired : has(clubs, coach.clubId) && !clubs[coach.clubId].guest) &&
-        (!coach.nation || has(nations, coach.nation))) || !coaches.length || coaches.length > 10 ||
+        (!coach.nation || has(nations, coach.nation)) && knowOk(coach.know)) || !coaches.length || coaches.length > 10 ||
         !distinct(coaches.map(coach => coach.clubId).filter(Boolean)) ||
         !distinct(coaches.map(coach => coach.nation).filter(Boolean)) ||
         !integer(value.activeCoach, 0) || value.activeCoach >= coaches.length ||
