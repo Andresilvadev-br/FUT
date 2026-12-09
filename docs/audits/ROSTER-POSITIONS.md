@@ -39,3 +39,13 @@ node tools/audit-roster-positions.cjs ../world-next-pack ../positions-baseline
 node --test tests/roster-positions.test.cjs
 BRASFC_ORIGINAL=../BRASFC-original npm test
 ```
+
+## Homologação da correção
+
+- **96 testes automatizados passaram**, incluindo seis regressões novas. Foram conferidos o encadeamento importação → elenco → escalação, as posições secundárias, os dois lados do campo, o sorteio da base e a promoção. As referências do motor original e a reprodução determinística da rodada anterior continuaram válidas.
+- A build anterior criou uma carreira brasileira no navegador com o banco real. A build atual abriu o mesmo IndexedDB **com a rede desativada**, reconheceu 7.591 fichas do banco e alterou 1.499 posições detalhadas. A identidade e a força dos 7.596 profissionais do save permaneceram iguais. Cinco fichas profissionais ficaram sem atualização automática.
+- Uma temporada com todos os 49 países e dez treinadores completou **24.543 partidas sem W.O. ou choques de calendário**. Os tamanhos das 75 ligas ficaram constantes e o save passou na validação. O JSON inicial ficou em 40,24 MiB, ante 38,97 MiB no ensaio anterior, em parte por guardar lado e secundárias. Essa execução mede uma temporada da revisão nova. A referência de dez temporadas permanece no relatório do núcleo integrado.
+- Um ensaio de isolamento manteve atributos, formação e elencos iguais, alterando apenas a familiaridade de seis atletas das vagas ocupadas. Com o time em suas funções naturais, o xG médio do lado observado foi 1,357 no completo e 1,235 no rápido. Com as seis improvisações caiu para 0,701 e 0,856, respectivamente. Foram usados campo neutro e seeds pareadas, 80 partidas por condição no completo e 2.000 no rápido, com seed-base `459771`. A comparação confirma o efeito direcional da penalidade no cenário ensaiado. Paridade estatística continua como requisito pré-lançamento.
+
+- Os **15 cenários de multiplayer local** passaram em navegador offline, incluindo os dois modos de rodada, dez treinadores e retomada após fechamento forçado.
+- A build Windows x64 corresponde ao commit `208e93fef644329ed4eee0b167d8027e0cf88c05`. Os hashes internos e a integridade do ZIP foram conferidos. A primeira execução nativa abriu em WebView2 e falhou no passo de atualização pelo servidor HTTP local de teste. A reexecução do mesmo commit passou no teste completo de lançador e atualização. SHA-256 do ZIP entregue `cd742a2bf8d24de483d3335b30ebebb6b1207fd34201e80cf6541c20dfd5d858`. [Execução no GitHub Actions](https://github.com/Andresilvadev-br/FUT/actions/runs/48347795630)

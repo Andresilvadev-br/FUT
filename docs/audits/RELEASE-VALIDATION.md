@@ -2,6 +2,8 @@
 
 A build de homologação corresponde a `e48f28aa1e80b1dac8a12ec46938199d1c160fd6` na branch `codex/integrated-core`. A referência anterior é `15d09c8`. O [checkpoint de integração](INTEGRATION-REPORT.md) contém o histórico das cinco fases e o ensaio econômico comparativo.
 
+A [auditoria de posições](ROSTER-POSITIONS.md) cobre a revisão posterior do importador, da grade tática e das penalidades de encaixe.
+
 ## Regulamento e integridade
 
 - A Série B de 2026 usa a edição `CBF-2026/serie-b` em novos calendários com duas divisões brasileiras de 20 clubes e a configuração de pontos corridos compatível. São 380 jogos, dois acessos diretos e dois acessos por playoff. Os confrontos são 3º × 6º e 4º × 5º, em ida e volta. O 3º e o 4º decidem em casa e avançam quando o agregado termina empatado. A tabela usa confronto direto em empate duplo, cartões e sorteio com a semente da carreira. O saldo de amarelos zera no início do playoff e as suspensões são mantidas. [REC CBF, arts. 11–14](https://stcbfsiteprdimgbrs.blob.core.windows.net/img-site/cdn/REC_Brasileiro_Serie_B_2026_85d55b9f72.pdf#page=9)
