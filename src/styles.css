@@ -600,8 +600,9 @@ tr.is-warn td:first-child { box-shadow: inset 3px 0 0 var(--low); }
 .crest.huge { width: 168px; height: 168px; font-size: 2.6rem; border-radius: 26px 26px 52px 52px; border-width: 3px; }
 .pick-chip { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 6px 12px 6px 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel-2, #ffffff0a); color: inherit; text-align: left; cursor: pointer; }
 .pick-chip:hover, .pick-chip:focus-visible { border-color: var(--accent, #c6f36b); outline: none; }
-.pick-chip > span { display: grid; min-width: 0; flex: 1; }
-.pick-chip b { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.pick-chip > span:not(.crest) { display: grid; min-width: 0; flex: 1; }
+.pick-chip > .crest { flex: none; width: 44px; height: 44px; }
+.pick-chip b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; line-height: 1.15; overflow-wrap: anywhere; }
 .pick-chip small { color: var(--muted, #9aa); font-size: .75rem; }
 .pick-chip em { font-style: normal; font-size: .75rem; color: var(--accent, #c6f36b); font-weight: 700; }
 .pick-chip.empty { border-style: dashed; border-color: var(--accent, #c6f36b); }

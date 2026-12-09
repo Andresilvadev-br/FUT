@@ -2549,7 +2549,7 @@
             const club = catalog.clubs[coach.clubId];
             const league = catalog.leagues[club.country];
             return { name: coach.name.trim(), club, color: club.color, country: league?.name || club.country, division: league?.divisions.find(item => item.number === club.division)?.name || club.division + 'ª divisão',
-              formation: V2.clubPreview ? V2.clubPreview(club)?.formation : '' };
+              formation: preview(club).formation };
           })
         });
         const steps = V2.careerSteps(catalog, draft.countries, draft.coaches, Date.now(), draft.options || V2.defaultOptions());

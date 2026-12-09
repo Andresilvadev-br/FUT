@@ -3,6 +3,20 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.6',
+    date: '2026-12-09',
+    title: 'Acabamento',
+    summary: 'Cards dos treinadores na criação da carreira sem cortes e a prancheta do "O início" com a formação do clube.',
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: [
+      'Card do clube de cada treinador nas configurações iniciais cortava e esticava o escudo e truncava o nome do clube.',
+      'Prancheta do "O início" aparecia sem o nome da formação do clube.'
+    ]
+  },
+  {
     version: '1.0.5',
     date: '2026-12-09',
     title: 'Vantagem do treinador',
