@@ -88,7 +88,7 @@ async function main() {
       if (!first) { db.close(); return null; }
       const { state, revision } = await get('save:' + first.id);
       db.close();
-      return { id: first.id, revision, activeCoach: state.activeCoach, week: state.week, results: state.results.length,
+      return { id: first.id, revision, activeCoach: state.activeCoach, week: state.week, coaches: state.coaches.length, results: state.results.length,
         log: state.liveLog ? { tick: state.liveLog.tick, subs: state.liveLog.subs, decisions: state.liveLog.decisions.length } : null };
     }).toString() + ')()');
 
@@ -99,6 +99,37 @@ async function main() {
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url: pathToFileURL(resolve('dist/BRASFC-V2.html')).href });
     await menu();
+
+    if (process.argv.includes('--ten')) {
+      await click(button('new'));
+      await click(button('all-countries', 1));
+      for (let i = 1; i < 10; i++) await click(button('add-coach'));
+      for (let i = 0; i < 10; i++) {
+        await evaluate('((field) => { field.value = "Treinador ' + i +
+          '"; field.dispatchEvent(new Event("input", { bubbles: true })); })(document.querySelectorAll("[data-input=coach-name]")[' + i + '])');
+        await click(button('pick-open', i));
+        for (let n = 0; n < i; n++) await click(button('pick-country', 1));
+        await click(button('pick-confirm'));
+      }
+      await click(button('start'));
+      await until(async () => (await readSave())?.coaches === 10, 'careira de dez treinadores', 30000);
+      for (let i = 1; i < 10; i++) {
+        await click(button('advance'));
+        await until(async () => (await readSave()).activeCoach === i, 'turno ' + i, 30000);
+      }
+      await click(button('advance'));
+      await until(() => found(button('live-speed', 8)), 'rodada com dez treinadores', 30000);
+      const cards = await evaluate('document.querySelectorAll(".sp-card").length');
+      assert.ok(cards >= 3, 'painéis simultâneos: ' + cards);
+      await click(button('live-layout', 'sequencial'));
+      await until(() => found('.sq-steps'), 'dez treinadores no modo sequencial');
+      const stepCount = await evaluate('document.querySelector(".sq-steps").children.length');
+      assert.ok(stepCount >= 3);
+      assert.deepEqual(remote, []);
+      assert.deepEqual(exceptions, []);
+      console.log(JSON.stringify({ localCoaches: 10, simultaneousPanels: cards, sequentialEntries: stepCount, zeroExternalRequests: true, exceptions: 0 }));
+      return;
+    }
 
     await click(button('new'));
     await click(button('add-coach'));

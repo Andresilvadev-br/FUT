@@ -128,3 +128,148 @@ O mando alterou também o empate e a distribuição de vitórias. No completo da
 A partir da segunda divisão, o ritmo de referência tem multiplicador 0,97. A simulação completa contrai em 11% a dispersão de atributos após centralizar os níveis, limita a interação pressão e densidade e multiplica o xG por espaço de finalização. O modelo rápido amostra chutes em blocos de 15 minutos, com base 2,36 por time e por bloco, modulada por contexto, placar, instruções, força relativa e condição. Em ambos, 0,78 é a referência de xG para pênalti. O regulamento controla os tempos extras e o critério da disputa. [IFAB, Lei 10](https://www.theifab.com/laws/latest/determining-the-outcome-of-a-match/) · [UEFA Champions League, art. 21](https://documents.uefa.com/r/Regulations-of-the-UEFA-Champions-League-2026/27/Article-21-Knockout-system-extra-time-and-penalty-shoot-outs-Online)
 
 Os demais países e níveis usam a referência neutra e os multiplicadores documentados. A calibração não cobre plantéis reais de todas as divisões, nem separa o efeito de cada instrução das interações com as demais.
+
+# Adendo · Fase 02.1
+
+A comparação parte de `3f24fb3` e usa o motor de `891fc88`. Foram 100.000 partidas em cada revisão, com 8.000 completas e 92.000 rápidas. Cada um dos oito cenários contém 1.000 completas e 11.500 rápidas. Os elencos, o rodízio de estilos e formações, as sementes e a divisão de cenários são iguais nas duas revisões. As referências do futebol real permanecem registradas acima.
+
+| Cenário | Gols F02 completo / rápido | Gols F02.1 completo / rápido | Diferença de gols F02.1 | Diferença de vitória casa F02.1 e IC 95% | Diferença de vitória fora F02.1 e IC 95% |
+|---|---:|---:|---:|---:|---:|
+| fracos iguais | 2,38 / 2,54 | 2,23 / 2,30 | 0,07 | 2,6 [-0,6, 5,7] | -5,3 [-8,2, -2,5] |
+| médios iguais | 2,62 / 3,18 | 2,39 / 2,52 | 0,12 | 4,9 [1,7, 8,1] | -8,1 [-10,7, -5,5] |
+| fortes iguais | 2,83 / 3,06 | 2,43 / 2,48 | 0,04 | -4,9 [-8,0, -1,8] | 2,4 [-0,7, 5,4] |
+| médios campo neutro | 2,25 / 2,51 | 2,31 / 2,33 | 0,02 | 0,5 [-2,5, 3,5] | -2,0 [-5,1, 1,1] |
+| mandante +8 | 3,02 / 3,42 | 2,74 / 2,88 | 0,14 | -3,6 [-6,7, -0,4] | 0,3 [-2,0, 2,6] |
+| visitante +8 | 3,38 / 3,46 | 3,00 / 3,11 | 0,11 | -4,3 [-6,0, -2,5] | 4,7 [1,9, 7,5] |
+| mandante +16 | 3,42 / 3,52 | 3,40 / 3,48 | 0,08 | 6,6 [4,8, 8,4] | -2,9 [-3,6, -2,2] |
+| visitante +16 | 4,14 / 3,90 | 3,50 / 3,39 | 0,10 | -3,5 [-4,7, -2,3] | 5,2 [2,9, 7,6] |
+
+As diferenças de vitória estão em pontos percentuais e são calculadas como completo menos rápido. Os ICs normais nominais tratam os dois lotes como independentes. O ensaio espelhado utiliza diferenças por bloco de sementes e fornece um teste mais específico por fator.
+
+| Medida por jogo | F02 completo | F02 rápido | F02.1 completo | F02.1 rápido |
+|---|---:|---:|---:|---:|
+| Finalizações | 32,79 | 33,06 | 26,18 | 27,57 |
+| No alvo | 11,05 | 11,61 | 9,69 | 10,40 |
+| xG | 3,36 | 3,26 | 2,78 | 2,94 |
+| Posse da casa (%) | 51,22 | 50,56 | 51,08 | 50,15 |
+| Faltas | 23,30 | 22,16 | 24,99 | 23,54 |
+| Escanteios | 13,49 | 9,76 | 9,94 | 12,53 |
+| Amarelos | 4,33 | 4,15 | 4,68 | 4,41 |
+| Vermelhos | 0,18 | 0,19 | 0,21 | 0,20 |
+| Pênaltis | 0,21 | 0,18 | 0,17 | 0,22 |
+| Lesões | 0,39 | 0,33 | 0,41 | 0,32 |
+
+| Surpresa por diferença nominal de atributos | F02 completo / rápido | F02.1 completo / rápido |
+|---|---:|---:|
+| Mandante +8 | 14,5% / 14,7% | 15,7% / 15,4% |
+| Visitante +8 | 6,8% / 13,0% | 7,7% / 12,0% |
+| Mandante +16 | 0,0% / 3,6% | 1,0% / 3,9% |
+| Visitante +16 | 3,3% / 6,0% | 3,4% / 6,9% |
+
+| Gols por partida | F02 completo | F02 rápido | F02.1 completo | F02.1 rápido |
+|---|---:|---:|---:|---:|
+| 0 | 7,1% | 4,8% | 10,2% | 6,7% |
+| 1 | 16,3% | 13,6% | 19,2% | 17,4% |
+| 2 | 21,9% | 20,6% | 21,7% | 23,4% |
+| 3 | 19,6% | 21,2% | 17,9% | 21,3% |
+| 4 | 14,6% | 17,1% | 13,5% | 15,1% |
+| 5 | 9,6% | 11,3% | 8,9% | 8,7% |
+| 6 | 5,5% | 6,2% | 4,5% | 4,3% |
+| 7+ | 5,4% | 5,1% | 4,2% | 3,0% |
+
+## Fatores isolados com mando desligado
+
+Quatro elencos equivalentes, com lados sorteados por espelhamento e o mesmo valor de semente nas duas pernas. A referência é 4-2-3-1 vertical equilibrado. Muda-se apenas o fator indicado. Formação reescala o mesmo elenco. Estilo troca o preset. Instrução usa a última opção exposta pelo motor ou a primeira quando a última coincide com o controle. Atributo acrescenta 18 pontos com teto 99 e preserva a escalação. São estimativas locais a esse adversário e ao nível dos elencos. ICs normais de 95% usam a dupla de partidas como unidade, sem ajuste por comparações múltiplas.
+
+| Fator | Valor | Jogos por motor | Vitória F02 completo / rápido | Vitória F02.1 completo / rápido | Diferença F02.1 e IC 95% (pp) | Gols F02.1 e IC 95% |
+|---|---|---:|---:|---:|---:|---:|
+| formação | 3-4-3 | 320 | 50,9% / 39,4% | 59,1% / 42,8% | 16,2 [8,9, 23,6] | 0,41 [0,12, 0,69] |
+| formação | 3-5-2 | 320 | 41,6% / 47,2% | 40,9% / 37,8% | 3,1 [-4,1, 10,3] | 0,24 [-0,03, 0,51] |
+| formação | 4-2-2-2 | 320 | 33,8% / 33,1% | 26,2% / 33,8% | -7,5 [-13,9, -1,1] | 0,20 [-0,08, 0,48] |
+| formação | 4-2-3-1 | 320 | 33,4% / 35,0% | 34,1% / 33,4% | 0,6 [-4,5, 5,8] | 0,47 [0,13, 0,81] |
+| formação | 4-3-3 | 320 | 46,6% / 42,5% | 49,4% / 35,9% | 13,4 [6,4, 20,5] | 0,46 [0,19, 0,73] |
+| formação | 4-4-2 | 320 | 39,4% / 40,6% | 31,6% / 31,6% | 0,0 [-6,2, 6,2] | 0,27 [-0,00, 0,55] |
+| formação | 5-3-2 | 320 | 45,0% / 47,2% | 39,4% / 33,1% | 6,2 [-0,8, 13,3] | -0,03 [-0,28, 0,22] |
+| estilo | bola-longa | 320 | 30,0% / 36,2% | 34,4% / 33,1% | 1,2 [-4,5, 7,0] | 0,56 [0,26, 0,85] |
+| estilo | contra-ataque | 320 | 37,2% / 34,1% | 33,8% / 33,8% | 0,0 [-6,4, 6,4] | 0,49 [0,21, 0,77] |
+| estilo | laterais | 320 | 33,1% / 39,7% | 31,9% / 39,7% | -7,8 [-14,5, -1,1] | 0,38 [0,12, 0,65] |
+| estilo | posse | 320 | 37,8% / 33,1% | 41,9% / 36,2% | 5,6 [-1,1, 12,4] | 0,10 [-0,17, 0,36] |
+| estilo | pressao | 320 | 27,2% / 35,0% | 25,6% / 39,1% | -13,4 [-19,9, -7,0] | 0,74 [0,45, 1,03] |
+| estilo | tiki-taka | 320 | 33,1% / 38,4% | 30,3% / 36,9% | -6,6 [-13,1, 0,0] | 0,72 [0,44, 1,01] |
+| estilo | vertical | 320 | 33,4% / 35,0% | 34,1% / 33,4% | 0,6 [-4,5, 5,8] | 0,47 [0,13, 0,81] |
+| combinação | posse + 4-3-3 | 512 | 52,5% / 34,8% | 59,4% / 43,8% | 15,6 [9,9, 21,3] | 0,29 [0,06, 0,53] |
+| ordem | abordagem | 64 | 32,8% / 40,6% | 23,4% / 32,8% | -9,4 [-22,2, 3,4] | 0,72 [-0,05, 1,49] |
+| ordem | agressividade | 64 | 35,9% / 32,8% | 34,4% / 35,9% | -1,6 [-12,8, 9,6] | 0,00 [-0,73, 0,73] |
+| ordem | amplitude | 64 | 34,4% / 39,1% | 31,2% / 40,6% | -9,4 [-25,5, 6,8] | 0,52 [-0,06, 1,09] |
+| ordem | aoRecuperar | 64 | 32,8% / 40,6% | 39,1% / 32,8% | 6,2 [-9,5, 22,0] | 0,44 [-0,41, 1,29] |
+| ordem | aposPerder | 64 | 45,3% / 40,6% | 34,4% / 32,8% | 1,6 [-12,7, 15,8] | 0,91 [-0,01, 1,82] |
+| ordem | bloco | 64 | 29,7% / 40,6% | 34,4% / 32,8% | 1,6 [-12,0, 15,1] | 0,23 [-0,51, 0,98] |
+| ordem | compactacao | 64 | 29,7% / 45,3% | 39,1% / 37,5% | 1,6 [-14,6, 17,7] | 0,28 [-0,37, 0,93] |
+| ordem | construcao | 64 | 31,2% / 40,6% | 40,6% / 37,5% | 3,1 [-10,7, 17,0] | 0,44 [-0,18, 1,05] |
+| ordem | corredor | 64 | 28,1% / 40,6% | 32,8% / 32,8% | 0,0 [-11,6, 11,6] | 0,44 [-0,26, 1,14] |
+| ordem | distancia | 64 | 37,5% / 40,6% | 29,7% / 32,8% | -3,1 [-16,3, 10,0] | 1,05 [0,21, 1,88] |
+| ordem | laterais | 64 | 31,2% / 37,5% | 26,6% / 31,2% | -4,7 [-20,2, 10,8] | 0,14 [-0,60, 0,88] |
+| ordem | linha | 64 | 43,8% / 39,1% | 40,6% / 26,6% | 14,1 [-2,5, 30,7] | 0,81 [0,21, 1,42] |
+| ordem | marcacao | 64 | 40,6% / 40,6% | 42,2% / 32,8% | 9,4 [-4,1, 22,9] | 0,61 [-0,10, 1,32] |
+| ordem | passe | 64 | 31,2% / 40,6% | 37,5% / 32,8% | 4,7 [-10,8, 20,2] | 0,44 [-0,35, 1,22] |
+| ordem | presencaArea | 64 | 29,7% / 43,8% | 51,6% / 43,8% | 7,8 [-8,7, 24,3] | 0,53 [-0,05, 1,12] |
+| ordem | pressao | 64 | 37,5% / 42,2% | 42,2% / 39,1% | 3,1 [-10,7, 17,0] | 0,38 [-0,25, 1,00] |
+| ordem | profundidade | 64 | 37,5% / 40,6% | 34,4% / 32,8% | 1,6 [-11,3, 14,4] | 0,73 [0,02, 1,45] |
+| ordem | ritmo | 64 | 39,1% / 35,9% | 28,1% / 34,4% | -6,2 [-20,0, 7,5] | 0,14 [-0,57, 0,85] |
+| atributo | aceleracao | 64 | 34,4% / 40,6% | 28,1% / 32,8% | -4,7 [-16,6, 7,2] | 0,48 [-0,31, 1,28] |
+| atributo | agilidade | 64 | 37,5% / 40,6% | 40,6% / 34,4% | 6,2 [-10,6, 23,1] | 0,28 [-0,45, 1,01] |
+| atributo | antecipacao | 64 | 40,6% / 46,9% | 51,6% / 37,5% | 14,1 [-1,9, 30,1] | 0,27 [-0,44, 0,97] |
+| atributo | cabeceio | 64 | 40,6% / 35,9% | 46,9% / 32,8% | 14,1 [-1,9, 30,1] | 0,41 [-0,35, 1,16] |
+| atributo | compostura | 64 | 42,2% / 42,2% | 43,8% / 45,3% | -1,6 [-16,5, 13,3] | 0,05 [-0,65, 0,74] |
+| atributo | concentracao | 64 | 39,1% / 40,6% | 37,5% / 40,6% | -3,1 [-17,7, 11,4] | 0,42 [-0,43, 1,28] |
+| atributo | cruzamento | 64 | 32,8% / 40,6% | 29,7% / 32,8% | -3,1 [-17,0, 10,7] | 0,66 [-0,06, 1,37] |
+| atributo | decisoes | 64 | 53,1% / 45,3% | 32,8% / 40,6% | -7,8 [-22,5, 6,9] | -0,08 [-0,67, 0,51] |
+| atributo | defesa | 64 | 42,2% / 39,1% | 37,5% / 37,5% | 0,0 [-13,2, 13,2] | 0,30 [-0,52, 1,12] |
+| atributo | desarme | 64 | 34,4% / 43,8% | 34,4% / 40,6% | -6,2 [-22,0, 9,5] | 0,69 [-0,01, 1,38] |
+| atributo | dominio | 64 | 39,1% / 40,6% | 29,7% / 40,6% | -10,9 [-24,7, 2,8] | 0,55 [-0,19, 1,28] |
+| atributo | drible | 64 | 32,8% / 40,6% | 35,9% / 32,8% | 3,1 [-12,1, 18,3] | 0,45 [-0,27, 1,17] |
+| atributo | finalizacao | 64 | 42,2% / 53,1% | 39,1% / 51,6% | -12,5 [-27,7, 2,7] | 0,08 [-0,68, 0,84] |
+| atributo | forca | 64 | 37,5% / 40,6% | 43,8% / 32,8% | 10,9 [-4,1, 26,0] | 0,48 [-0,31, 1,28] |
+| atributo | impulsao | 64 | 40,6% / 40,6% | 42,2% / 32,8% | 9,4 [-5,5, 24,3] | 0,25 [-0,52, 1,02] |
+| atributo | jogoAereo | 64 | 43,8% / 40,6% | 39,1% / 32,8% | 6,2 [-5,2, 17,7] | 0,66 [-0,17, 1,48] |
+| atributo | passe | 64 | 32,8% / 53,1% | 37,5% / 42,2% | -4,7 [-20,8, 11,4] | 0,11 [-0,52, 0,74] |
+| atributo | posicionamento | 64 | 35,9% / 45,3% | 28,1% / 40,6% | -12,5 [-23,3, -1,7] | 0,09 [-0,53, 0,72] |
+| atributo | posicionamentoGol | 64 | 45,3% / 39,1% | 37,5% / 42,2% | -4,7 [-17,4, 8,0] | 0,47 [-0,34, 1,27] |
+| atributo | reflexos | 64 | 45,3% / 40,6% | 39,1% / 48,4% | -9,4 [-24,3, 5,5] | 0,23 [-0,53, 1,00] |
+| atributo | reposicao | 64 | 43,8% / 40,6% | 37,5% / 32,8% | 4,7 [-8,0, 17,4] | 0,56 [-0,29, 1,42] |
+| atributo | resistencia | 64 | 32,8% / 40,6% | 39,1% / 32,8% | 6,2 [-8,2, 20,7] | 0,56 [-0,30, 1,42] |
+| atributo | saidas | 64 | 43,8% / 40,6% | 40,6% / 32,8% | 7,8 [-4,7, 20,3] | 0,64 [-0,19, 1,47] |
+| atributo | tecnica | 64 | 34,4% / 43,8% | 35,9% / 45,3% | -9,4 [-23,6, 4,8] | 0,17 [-0,50, 0,84] |
+| atributo | trabalhoEquipe | 64 | 39,1% / 40,6% | 37,5% / 32,8% | 4,7 [-6,4, 15,8] | 0,59 [-0,33, 1,52] |
+| atributo | velocidade | 64 | 67,2% / 45,3% | 59,4% / 32,8% | 26,6 [10,7, 42,4] | 0,17 [-0,54, 0,88] |
+| atributo | visao | 64 | 34,4% / 40,6% | 43,8% / 40,6% | 3,1 [-12,7, 19,0] | 0,03 [-0,80, 0,87] |
+
+## Distribuição de pontos em 200 temporadas controladas
+
+Quatro clubes por edição, níveis 60, 64, 68 e 72, 12 partidas em turno e returno, elencos e táticas fixos dentro da edição. Foram 2.400 partidas por motor e por revisão nesse ensaio separado. As formações, estilos e elencos são rodiziados entre edições com a mesma programação nas duas revisões.
+
+| Nível | Pontos F02 completo / rápido | Pontos F02.1 completo / rápido | Títulos F02.1 completo / rápido |
+|---|---:|---:|---:|
+| 60 | 2,88 / 4,17 | 3,25 / 4,01 | 1,0% / 1,0% |
+| 64 | 6,42 / 6,83 | 6,69 / 6,84 | 6,0% / 5,0% |
+| 68 | 10,62 / 9,64 | 9,77 / 9,93 | 18,5% / 28,5% |
+| 72 | 13,61 / 12,49 | 13,71 / 12,51 | 74,5% / 65,5% |
+
+| Faixa de pontos na tabela | F02 completo | F02 rápido | F02.1 completo | F02.1 rápido |
+|---|---:|---:|---:|---:|
+| 0–3 | 19,9% | 15,6% | 19,8% | 14,4% |
+| 4–6 | 19,8% | 20,4% | 18,2% | 23,4% |
+| 7–9 | 18,1% | 24,2% | 19,0% | 22,0% |
+| 10–12 | 17,4% | 19,6% | 19,0% | 19,9% |
+| 13–15 | 15,0% | 14,0% | 15,4% | 14,2% |
+| 16–18 | 9,9% | 6,1% | 8,6% | 6,1% |
+
+Fase 02 teve coincidência de campeão em 89 de 200 edições. A correlação média de posições foi 0,57. O desvio-padrão de pontos agregado por clube foi 4,98 no completo e 4,34 no rápido.
+
+Fase 02.1 teve coincidência de campeão em 113 de 200 edições. A correlação média de posições foi 0,56. O desvio-padrão de pontos agregado por clube foi 4,85 no completo e 4,36 no rápido.
+
+## Leitura das metas
+
+O maior desvio das médias caiu de 0,57 para 0,14 gol por partida no lote amplo. A maior diferença entre taxas de vitória de um lado passou de 8,7 para 8,1 pontos percentuais. As metas de 0,15 gol e 5 pontos percentuais devem ser avaliadas por cenário e fator, com as limitações de amostra da tabela.
+Os oito cenários ficaram dentro de 0,15 gol pela estimativa pontual. Em 4 de oito, a diferença nas vitórias da casa e de fora ficou até 5 pontos percentuais. A combinação posse com 4-3-3 teve 61,2% / 32,0% na base e 66,1% / 46,2% na nova revisão, no recorte neutro do lote amplo. No ensaio isolado por formação, estilo ou combinação, 3-4-3 teve o maior desvio pontual de vitórias, com 16,2 [8,9, 23,6] pontos percentuais.
+A agregação de força do rápido perde detalhes da geometria, substituições e coberturas do completo. Os regulamentos afetam o contexto compartilhado, e a segunda simulação ainda tem aproximações próprias para criação de chances, disciplina e tempo de pressão. A coincidência de campeões é descritiva. A distribuição de pontos e os ICs por fator dão evidência adicional para decidir se cabe calibrar a projeção de lances ou a dinâmica posicional.

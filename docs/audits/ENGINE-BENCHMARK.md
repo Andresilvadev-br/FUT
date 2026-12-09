@@ -36,3 +36,46 @@ Uma carreira, Brasil e Argentina, mesma semente `foundation-stress`. Cada revis�
 Dos 41685 registros de tática por lado controlado pela CPU, as frequências foram 4-3-3 39,0%, 4-4-2 21,6%, 3-4-3 13,4%, 4-2-3-1 11,3%, 3-5-2 7,2%, 5-3-2 6,4%, 4-2-2-2 1,1%. A contagem reflete o catálogo e o conjunto de partidas jogadas nesse ensaio.
 
 O custo de CPU por jogo completo caiu 16,5%. O rápido passou a modelar finalizações, disciplina, condição e ocorrências. O tempo P95 da rodada e o RSS aumentaram no ensaio de carreira, que também inclui preparar táticas, calendários e aplicar efeitos persistentes. Essa regressão de custo de carreira ainda exige avaliação nas máquinas de homologação.
+
+# Adendo · Fase 02.1
+
+A base é `3f24fb3`, e a revisão de homologação é `891fc88`. As comparações usam Node 24 e Linux x64. As medidas de relógio e RSS são amostras de todo o processo e sofrem influência de concorrência e decisões do coletor. Os ensaios de partidas, perfis e estresse rodaram no mesmo ambiente com carga variável. O perfil de cinco temporadas foi capturado sob o mesmo conjunto de opções de instrumentação para ambas as revisões. As amostras de CPU por partida e por rodada ajudam a separar trabalho do processo de espera pelo escalonador.
+
+| Medição | Fase 02 | Fase 02.1 |
+|---|---:|---:|
+| CPU por partida completa, lote de 8.000 | 159,16 ms | 143,93 ms |
+| CPU por partida rápida, lote de 92.000 | 21,46 µs | 19,38 µs |
+| P95 de relógio por rodada, ensaio sequencial de 5 temporadas | 228 ms | 170 ms |
+| RSS, ensaio sequencial de 5 temporadas | 330 MiB | 271 MiB |
+| P95 CPU por rodada, amostras de 5 temporadas | 423 ms | 300 ms |
+| Posição e função, amostras de CPU | 14,02% | 1,79% |
+| Marcação, amostras de CPU | 12,22% | 12,18% |
+| Movimento, amostras de CPU | 12,30% | 16,59% |
+| GC, amostras de CPU | 4,71% | 4,57% |
+| GC, eventos no perfil de cinco temporadas | 695 | 678 |
+| GC, pausas acumuladas no perfil | 2166,70 ms | 2291,78 ms |
+| Heap após coleta final do perfil | 17,2 MiB | 13,7 MiB |
+
+A contagem do GC usa os eventos Scavenge e Mark-Compact do V8, inclusive no encerramento do perfil. O heap tem amostragem por alocação. RSS inclui memória externa ao heap, binários, áreas reservadas e páginas que o V8 pode manter após a coleta. A queda do heap observado não basta para atribuir toda diferença do RSS à mesma estrutura. A carga variável impede atribuir as pausas acumuladas exclusivamente ao código.
+
+| Carreira | Partidas | Rodadas | P95 por rodada | RSS observado |
+|---|---:|---:|---:|---:|
+| Fase 02.1, 50 temporadas Brasil e Argentina | 21.176 | 1528 | 511 ms | 351 MiB |
+| Fase 02, 3 temporadas com todos os países | 4.718 | 122 | 1174 ms | 350 MiB |
+| Fase 02.1, 3 temporadas com todos os países | 4.754 | 118 | 295 ms | 287 MiB |
+
+Na corrida de 50 temporadas, a nova revisão teve 21.176 partidas, 0 W.O. e 400 mudanças de divisão. Os dez países do catálogo somaram 20 ligas e 160 clubes. Em três temporadas, o calendário e tabelas fecharam com 4.754 partidas, 120 mudanças de divisão e 0 W.O.
+
+O ensaio sequencial de cinco temporadas mediu o relógio após os lotes de partidas. O P95 de 170 ms e o RSS de 271 MiB ocorreram no ensaio curto com carga mais baixa. A corrida atual de 50 temporadas foi concorrente aos lotes estatísticos. A referência de 50 temporadas da Fase 01 era 188 ms de P95 e 296 MiB de RSS. Na corrida atual, os valores foram 511 ms e 351 MiB. O benchmark usa dias de rodada diferentes devido à progressão das copas. A verificação de renderização e hardware Windows real continua separada.
+
+Reprodução do perfil e dos cenários
+
+```bash
+node --cpu-prof --heap-prof --trace-gc tools/audit-stress.cjs 5
+node tools/audit-stress.cjs 5 bra . --cpu
+node tools/audit-stress.cjs 3 all
+node tools/audit-stress.cjs 50
+node tools/calibrate-football.cjs . 8000 92000 8
+node tools/audit-equilibrium.cjs . factor 8
+node tools/audit-equilibrium.cjs . league 8
+```

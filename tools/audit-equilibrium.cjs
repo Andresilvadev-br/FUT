@@ -38,7 +38,10 @@ function makeTeam(M, id, formation, style, level = 66, instruction, attribute, r
   const lineup = M.bestEleven(formation, attribute ? makeTeam(M, id, formation, style, level, instruction, null, roster).players : players);
   const mentality = 'equilibrada';
   const instructions = M.presetInstructions(mentality, style);
-  if (instruction) instructions[instruction] = M.valueAt(instruction, M.INSTRUCTION_LABELS[instruction].options.length - 1);
+  if (instruction) {
+    const last = M.valueAt(instruction, M.INSTRUCTION_LABELS[instruction].options.length - 1);
+    instructions[instruction] = last === instructions[instruction] ? M.valueAt(instruction, 0) : last;
+  }
   return { id, name: id, short: id, players, colors: { primary: '#29483c', secondary: '#f0f0f0' },
     tactic: { formation, lineup, bench: M.bestBench(players, lineup), mentality, style, instructions } };
 }

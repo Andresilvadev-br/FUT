@@ -16,14 +16,20 @@ const initialClubs = Object.keys(state.clubs).sort();
 const initialLeagues = Object.fromEntries(Object.entries(state.leagues).map(([id, league]) => [id, Object.keys(league.table).length]));
 const start = performance.now();
 let matches = 0, complete = 0, quick = 0, forfeits = 0, moves = 0, oldest = 0, peakRss = 0;
-const weeks = [], formations = {};
+const weeks = [], cpuWeeks = [], formations = {};
+const measureCpu = process.argv.includes('--cpu');
 for (let season = 0; season < seasons; season++) {
   while (!state.complete) {
     const coach = state.coaches[0];
     const offer = !coach.clubId && V2.jobsOf(state, 0).find(entry => entry.clubId);
     if (offer) V2.acceptJob(state, offer.id);
     const time = performance.now();
+    const cpu = measureCpu && process.cpuUsage();
     V2.submitTurn(state);
+    if (cpu) {
+      const used = process.cpuUsage(cpu);
+      cpuWeeks.push((used.user + used.system) / 1000);
+    }
     weeks.push(performance.now() - time);
     peakRss = Math.max(peakRss, process.memoryUsage.rss());
   }
@@ -61,11 +67,13 @@ for (let season = 0; season < seasons; season++) {
   if ((season + 1) % 10 === 0) process.stderr.write('Temporadas concluídas: ' + (season + 1) + '\n');
 }
 weeks.sort((a, b) => a - b);
+cpuWeeks.sort((a, b) => a - b);
 if (seasons >= 50) assert.ok(matches >= 10000);
 console.log(JSON.stringify({
   seasons, countries, leagues: Object.keys(initialLeagues).length, clubs: initialClubs.length,
   matches, complete, quick, forfeits, moves, oldest, formations, weeks: weeks.length,
   weekP50Ms: Math.round(weeks[Math.floor(weeks.length * 0.50)]),
+  ...(measureCpu ? { cpuWeekP95Ms: Math.round(cpuWeeks[Math.floor(cpuWeeks.length * .95)]) } : {}),
   weekP95Ms: Math.round(weeks[Math.floor(weeks.length * 0.95)]),
   maxRssMiB: Math.round(peakRss / 1024 ** 2),
   durationMs: Math.round(performance.now() - start)
