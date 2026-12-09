@@ -89,6 +89,8 @@ async function main() {
       const { state, revision } = await get('save:' + first.id);
       db.close();
       return { id: first.id, revision, activeCoach: state.activeCoach, week: state.week, coaches: state.coaches.length, results: state.results.length,
+        countries: state.countries.length, leagues: Object.keys(state.leagues).length,
+        coachTeams: state.coaches.map(coach => [state.clubs[coach.clubId]?.country, state.clubs[coach.clubId]?.division]),
         log: state.liveLog ? { tick: state.liveLog.tick, subs: state.liveLog.subs, decisions: state.liveLog.decisions.length } : null };
     }).toString() + ')()');
 
@@ -134,19 +136,51 @@ async function main() {
       return;
     }
 
-    if (process.argv.includes('--ten')) {
+    const worldArg = process.argv.indexOf('--world');
+    if (process.argv.includes('--ten') || worldArg !== -1) {
+      const world = worldArg !== -1;
+      if (world) {
+        const folder = resolve(process.argv[worldArg + 1]);
+        const index = JSON.parse(await readFile(join(folder, 'index.json'), 'utf8'));
+        const files = index.chunks.filter(({ file }) => file.startsWith('clubs-') || ['data.zip', 'national-teams.zip'].includes(file))
+          .map(({ file }) => join(folder, file));
+        const { root } = await cdp('DOM.getDocument');
+        const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#pack-input' });
+        await cdp('DOM.setFileInputFiles', { nodeId, files });
+        await until(() => found('.db-box.ready'), 'importação real de ZIP sem rede', 90000);
+      }
       await click(button('new'));
       await click(button('all-countries', 1));
+      const countries = world ? await evaluate(`Array.from(document.querySelectorAll('[data-input=country]'), input => ({
+        code: input.value,
+        name: input.closest('tr').cells[1].textContent,
+        divisions: Number(input.closest('tr').cells[2].textContent)
+      }))`) : [];
+      const choices = countries.filter(item => item.divisions > 1).slice(0, 10);
+      if (world) assert.equal(choices.length, 10);
       for (let i = 1; i < 10; i++) await click(button('add-coach'));
       for (let i = 0; i < 10; i++) {
         await evaluate('((field) => { field.value = "Treinador ' + i +
           '"; field.dispatchEvent(new Event("input", { bubbles: true })); })(document.querySelectorAll("[data-input=coach-name]")[' + i + '])');
         await click(button('pick-open', i));
-        for (let n = 0; n < i; n++) await click(button('pick-country', 1));
+        if (world) {
+          const country = () => evaluate('document.querySelector(".pick-card.country b").textContent');
+          for (let n = 0; await country() !== choices[i].name && n < countries.length; n++) await click(button('pick-country', 1));
+          assert.equal(await country(), choices[i].name);
+          await click(button('pick-division', -1));
+        } else {
+          for (let n = 0; n < i; n++) await click(button('pick-country', 1));
+        }
         await click(button('pick-confirm'));
       }
       await click(button('start'));
-      await until(async () => (await readSave())?.coaches === 10, 'careira de dez treinadores', 30000);
+      await until(async () => (await readSave())?.coaches === 10, 'carreira de dez treinadores', world ? 90000 : 30000);
+      const initial = await readSave();
+      if (world) {
+        assert.equal(initial.countries, countries.length);
+        assert.equal(initial.leagues, countries.reduce((sum, country) => sum + country.divisions, 0));
+        assert.deepEqual(initial.coachTeams, choices.map(item => [item.code, item.divisions]));
+      }
       for (let i = 1; i < 10; i++) {
         await click(button('advance'));
         await until(async () => (await readSave()).activeCoach === i, 'turno ' + i, 30000);
@@ -161,7 +195,8 @@ async function main() {
       assert.ok(stepCount >= 3);
       assert.deepEqual(remote, []);
       assert.deepEqual(exceptions, []);
-      console.log(JSON.stringify({ localCoaches: 10, simultaneousPanels: cards, sequentialEntries: stepCount, zeroExternalRequests: true, exceptions: 0 }));
+      console.log(JSON.stringify({ localCoaches: 10, countries: initial.countries, leagues: initial.leagues,
+        ...(world ? { coachTeams: initial.coachTeams } : {}), simultaneousPanels: cards, sequentialEntries: stepCount, zeroExternalRequests: true, exceptions: 0 }));
       return;
     }
 

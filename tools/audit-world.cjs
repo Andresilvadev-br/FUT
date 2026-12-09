@@ -8,6 +8,36 @@ require('../src/engine.js');
 require('../src/packs.js');
 require('../src/saves.js');
 
+function calendarBenchmark(state, baselinePath) {
+  const current = V2;
+  require(resolve(baselinePath, 'src/engine.js'));
+  const baseline = V2;
+  globalThis.V2 = current;
+  const weeks = state.lastWeek;
+  const repeats = 128;
+  const initial = state.week;
+  const run = engine => {
+    let positive = 0;
+    const start = performance.now(), cpu = process.cpuUsage();
+    for (let n = 0; n < repeats; n++) for (let week = 1; week <= weeks; week++) {
+      state.week = week;
+      if (engine.humanPlays(state)) positive++;
+    }
+    const times = process.cpuUsage(cpu);
+    return { positive, ms: performance.now() - start, cpuMs: (times.user + times.system) / 1000 };
+  };
+  const expected = run(baseline).positive;
+  assert.equal(run(current).positive, expected);
+  const samples = { baseline: [], current: [] };
+  for (let i = 0; i < 5; i++) for (const mode of (i % 2 === 0 ? ['baseline', 'current'] : ['current', 'baseline'])) {
+    const sample = run(mode === 'baseline' ? baseline : current);
+    assert.equal(sample.positive, expected);
+    samples[mode].push(sample);
+  }
+  state.week = initial;
+  console.log(JSON.stringify({ calendarBenchmark: { fixtures: state.fixtures.length, queries: repeats * weeks, samples } }, null, 2));
+}
+
 async function main() {
   const dir = resolve(process.argv[2]);
   const seasons = Number(process.argv[3] || 10);
@@ -40,6 +70,12 @@ async function main() {
     importAndSetupMs: Math.round(performance.now() - start)
   };
   console.log(JSON.stringify(metrics, null, 2));
+  const baseline = process.argv.indexOf('--calendar-baseline');
+  if (baseline !== -1) {
+    const clubId = Object.values(catalog.clubs).find(club => club.country === 'BRA' && club.division === 3).id;
+    const comparable = V2.createCareer(catalog, countries, [{ name: 'Teste', clubId }], 'world-bench');
+    calendarBenchmark(comparable, process.argv[baseline + 1]);
+  }
   V2Saves.validate(state);
   let total = 0, peak = 0, totalForfeits = 0;
   const weeks = [];
