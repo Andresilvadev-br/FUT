@@ -99,8 +99,9 @@ jobs:
             Start-Sleep -Seconds 2
           }
 
-          # 1. Sem atualização acessível: grava o jogo embutido e a versão dele e abre o jogo na janela própria (WebView2).
-          $line = Run dist/BRASFC-V2.exe
+          # O binário de teste usa o mesmo lançador e aponta as atualizações para localhost.
+          # 1. Sem servidor local: grava a versão embutida e abre a janela própria (WebView2).
+          $line = Run dist/BRASFC-V2-teste.exe
           if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne $version) { throw 'versao.txt local errado' }
           if ((Get-FileHash "$local/BRASFC-V2.html").Hash -ne (Get-FileHash dist/BRASFC-V2.html).Hash) { throw 'jogo local diferente do embutido' }
           if ($line -notlike 'janela *BRASFC-V2.html#app') { throw 'o jogo não abriu na janela própria' }
@@ -130,9 +131,9 @@ jobs:
           if ($line -notlike '*#atualizado=9.9.9') { throw 'o jogo não recebeu o aviso de atualização' }
           Close
 
-          # 3. Abrir de novo o lançador normal (0.x) não volta para a versão embutida, mais velha.
+          # 3. Após parar o servidor local, reabrir preserva a versão mais nova já gravada.
           Stop-Process $http -Force
-          $line = Run dist/BRASFC-V2.exe
+          $line = Run dist/BRASFC-V2-teste.exe
           if ((Get-Content "$local/versao.txt" -Raw).Trim() -ne '9.9.9') { throw 'o lançador sobrescreveu a versão baixada' }
           if (-not (Select-String -Quiet -SimpleMatch 'ATUALIZADO' "$local/BRASFC-V2.html")) { throw 'o lançador sobrescreveu o jogo baixado' }
           Close
@@ -165,7 +166,7 @@ jobs:
           New-Item -ItemType Directory -Force "$local/Perfil/Default/Teste", "$local/Perfil/Default/Cache" | Out-Null
           Set-Content -Path "$local/Perfil/Default/Teste/marca.txt" -Value 'save antigo'
           Set-Content -Path "$local/Perfil/Default/Cache/marca.txt" -Value 'cache'
-          $line = Run dist/BRASFC-V2.exe
+          $line = Run dist/BRASFC-V2-teste.exe
           if (-not (Select-String -Quiet -SimpleMatch 'save antigo' "$local/Janela/EBWebView/Default/Teste/marca.txt")) { throw 'os saves do Edge não foram copiados' }
           if (Test-Path "$local/Janela/EBWebView/Default/Cache/marca.txt") { throw 'o cache do Edge foi copiado' }
           Close
