@@ -6,7 +6,8 @@ globalThis.V2 = (() => {
   if (!M) throw Error('Motor do BRASFC não carregado.');
   const YEAR = 2026;
   const PREVIOUS_FOOTBALL = 'v2-football-1';
-  const FOOTBALL_VERSION = 'v2-football-2';
+  const EARLY_EQUILIBRIUM = 'v2-football-2';
+  const FOOTBALL_VERSION = 'v2-football-3';
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
   const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
@@ -2233,7 +2234,7 @@ globalThis.V2 = (() => {
   }
   function beginRound(state, revision = FOOTBALL_VERSION) {
     prepareState(state);
-    const equilibrium = revision === FOOTBALL_VERSION;
+    const equilibrium = revision === FOOTBALL_VERSION || revision === EARLY_EQUILIBRIUM;
     const advanced = equilibrium || revision === PREVIOUS_FOOTBALL;
     const humans = humanTeams(state);
     const reports = advanced ? publicReports(state.results) : null;
@@ -2248,7 +2249,8 @@ globalThis.V2 = (() => {
     const entries = fixtures.map(fixture => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
-      const context = advanced ? { ...fixtureContext(state, fixture, home, away, futureWeeks), equilibrium } : null;
+      const context = advanced ? { ...fixtureContext(state, fixture, home, away, futureWeeks), equilibrium,
+        projection: revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -2349,7 +2351,7 @@ globalThis.V2 = (() => {
     aiEconomy(state);
     const playedThisWeek = new Set(results.filter(result => !result.forfeit).flatMap(result => [result.home, result.away]));
     const selectedPlayers = new Set([...playedThisWeek].filter(id => id.startsWith('sel:')).flatMap(id => teamOf(state, id)?.callup || []));
-    const advanced = round.engine === FOOTBALL_VERSION || round.engine === PREVIOUS_FOOTBALL;
+    const advanced = round.engine === FOOTBALL_VERSION || round.engine === EARLY_EQUILIBRIUM || round.engine === PREVIOUS_FOOTBALL;
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players) {
         if (advanced && player.rehab > 0) player.rehab--;

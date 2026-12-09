@@ -85,7 +85,7 @@ globalThis.V2Saves = (() => {
     if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
           entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
-        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2'].includes(log.engine)) ||
+        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3'].includes(log.engine)) ||
         (log.stage !== undefined && !integer(log.stage, 0)) ||
         (log.panelTicks !== undefined && !list(log.panelTicks, tick => integer(tick, 0) && tick <= 10000 && tick <= log.tick)) ||
         (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||

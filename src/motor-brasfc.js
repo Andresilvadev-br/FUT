@@ -847,14 +847,16 @@ var BRASFC_MOTOR = (() => {
     const rng = createRng(deriveSeed(seed, "fast-football-v2"));
     const tuning = environment(context);
     const unified = context.equilibrium !== false;
+    const measuredPace = unified && context.projection !== "initial";
     const teams = { home: model(home), away: model(away) };
+    const opportunities = context.country === "BRA" ? 2.04 : context.country === "ENG" ? 1.76 : context.country === "GER" ? 1.82 : 1.96;
     const measured = unified ? { home: matchProfile(home), away: matchProfile(away) } : null;
     const score = { home: 0, away: 0 };
     const stats = { home: empty(), away: empty() };
     const events = [];
     const edge = measured ? { home: matchup(measured.home, measured.away), away: matchup(measured.away, measured.home) } : { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
     const homeAdvantage = context.homeAdvantage !== false ? 0.095 : 0;
-    const ceiling = unified ? 0.66 : 0.78;
+    const ceiling = measuredPace ? 0.72 : unified ? 0.66 : 0.78;
     const baseBalance = clamp((measured ? advantage(measured.home, measured.away, "home", context.homeAdvantage !== false) : (teams.home.ability - teams.away.ability) * 0.047 + homeAdvantage) + edge.home - edge.away, -ceiling, ceiling);
     const daily = createRng((seed ^ 2654435769) >>> 0);
     const form = unified ? (daily.next() - daily.next()) * 0.14 : 0;
@@ -895,7 +897,7 @@ var BRASFC_MOTOR = (() => {
           s.injuries++;
           events.push({ type: "injury", minute: start + rng.int(1, 15), side });
         }
-        const shoots = poisson(rng, (unified ? 2.29 : 2.36) * pace * (1 + (unified ? 0.39 : 0.32) * Math.abs(balance)) * Math.exp(sign * balance * 0.62 + edge[side]) / Math.cosh(balance * 0.62) * chasing * exposure);
+        const shoots = poisson(rng, (measuredPace ? opportunities : unified ? 2.29 : 2.36) * pace * (1 + (unified ? 0.39 : 0.32) * Math.abs(balance)) * Math.exp(sign * balance * 0.62 + edge[side]) / Math.cosh(balance * 0.62) * chasing * exposure);
         const penalty = rng.next() < (unified ? 0.018 : 0.0145) * Math.exp(sign * balance * 0.4);
         if (penalty) s.penalties++;
         for (let i = 0; i < shoots + Number(penalty); i++) {
