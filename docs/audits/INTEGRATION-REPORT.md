@@ -2,6 +2,8 @@
 
 A branch `codex/integrated-core` integra `6414270` da Fase 04 e `27f3a3be0ee2b5bf8edee2dbd27396abf1a89393` do multiplayer local. A árvore da build corresponde ao merge `5141437dbf6f7afae183f59582c3e2a48ce4383f`, com os dois históricos como pais. O jogo contém as cinco fases na mesma árvore e o motor de partidas distribuído continua na revisão `v2-football-5`.
 
+A [validação pré-lançamento do núcleo integrado](RELEASE-VALIDATION.md) acompanha a revisão posterior e detalha as pendências de paridade, regulamentos e desempenho.
+
 ## Integração
 
 | Área | Resultado |

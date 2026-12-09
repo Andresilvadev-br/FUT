@@ -321,3 +321,7 @@ O ensaio usa doze elencos equiparados novos, com semente `20270219` e 600 pares 
 Os intervalos inteiros ficaram dentro das duas margens em 0 de sete tratamentos. Pontos centrais dentro da margem indicam proximidade na amostra. A equivalência exige também precisão suficiente.
 
 No lote amplo independente, o maior desvio de médias foi 0,46 gol na Fase 02.1 e 0,36 na Fase 02.2. A maior diferença de vitórias foi 8,7 e 13,8 pontos percentuais, respectivamente. Essa comparação reaplica a Fase 02.1 aos novos elencos e sementes. Os resultados não alimentaram a calibragem.
+
+## Verificação pré-lançamento do núcleo integrado
+
+A [validação do núcleo integrado](RELEASE-VALIDATION.md) registra 100.000 simulações com seeds independentes da calibração anterior. O painel amplo contém 83.200 partidas e o ensaio espelhado contém 16.800 partidas. As taxas agregadas de resultados são próximas, mas 3-4-3, 4-3-3 com posse, pressão e velocidade isolada continuam com diferenças relevantes. A tolerância de ±5 pontos percentuais nas vitórias e ±0,15 gol por jogo ainda não foi homologada nos cenários controlados.

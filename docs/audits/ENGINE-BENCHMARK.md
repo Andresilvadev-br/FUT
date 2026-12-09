@@ -113,3 +113,34 @@ node tools/audit-stress.cjs 10 all . --cpu
 node tools/calibrate-football.cjs . 9600 90400 7 20270117
 node tools/audit-equilibrium.cjs . focus 7 1 3-4-3,4-3-3,4-2-3-1,posse,pressao,velocidade,posse\ +\ 4-3-3 20270219
 ```
+
+## Validação do núcleo integrado
+
+O ambiente usou Node 24 em Linux x64. A referência foi `15d09c8` e a revisão foi `e48f28a`. Foram usados o mesmo banco Brasfoot Next 2027.15 e dez treinadores no ensaio mundial. Os testes e os lotes de partidas compartilharam o ambiente e afetam o tempo de parede. As mudanças de acesso e a retirada do bônus do humano alteram os participantes em etapas posteriores da carreira.
+
+| Medição | Referência | Núcleo integrado |
+|---|---:|---:|
+| Save inicial do universo completo, JSON | 38,957 MiB | 38,966 MiB |
+| Primeira temporada mundial, partidas | 24.539 | 24.543 |
+| Pico de RSS amostrado na primeira temporada | 1.227 MiB | 1.111 MiB |
+| RSS das seis rodadas com profiling | 591 MiB | 582 MiB |
+| Heap usado amostrado nas seis rodadas | 370 MiB | 358 MiB |
+| Amostras de CPU em `assignMarking`, acumuladas | 2.588 ms | 2.339 ms |
+| Tempo de pausa do GC no log, incluindo importação | 1.419 ms | 892 ms |
+| Mediana de CPU por partida, microbenchmark com 32 seeds | 145,4 ms | 151,3 ms |
+
+No microbenchmark, foram cinco repetições com a ordem alternada, após aquecimento. Cada repetição teve hash idêntico de resultados para os dois motores completos. A diferença de CPU variou de −13,4 ms a +15,1 ms por jogo entre as repetições. A mediana aumentou nesse recorte. As seis rodadas com profiling tiveram menos amostras de marcação e pausas menores. Com o ambiente compartilhado, os ensaios permitem confirmar a remoção de objetos intermediários e observar a pressão de memória, mas não atribuir uma melhora de latência de carreira a essa mudança.
+
+As duas carreiras internas usaram a semente `foundation-stress` e Brasil e Argentina ativos. A referência completou 21.682 partidas e o núcleo integrado completou 21.524. Ambas tiveram zero W.O. e 400 mudanças de divisão.
+
+| Carreira interna de 50 temporadas | Referência | Núcleo integrado |
+|---|---:|---:|
+| P95 por rodada, relógio | 229 ms | 329 ms |
+| P95 por rodada, CPU | 239 ms | 252 ms |
+| Pico de RSS amostrado | 332 MiB | 336 MiB |
+
+A carga concorrente durante a execução do núcleo integrado foi maior. O P95 de CPU e o RSS também aumentaram nesse ensaio. A meta histórica de 188 ms e 296 MiB da Fase 01 ainda exige validação pareada em ambiente isolado.
+
+### Dez temporadas mundiais
+
+No Brasfoot Next 2027.15, 49 países e dez treinadores, o núcleo integrado concluiu 244.673 partidas entre 2026 e 2035. O pico amostrado de RSS chegou a 1.554 MiB na oitava temporada. O P95 de rodada foi 3.680 ms e a duração total foi 915.358 ms. O pico da primeira temporada foi de 1.111 MiB. A Fase 04 registrou 1.481 MiB e P95 de 2.782 ms num ensaio histórico de dez temporadas, em outro commit e sob outra carga. A redução do pico na primeira temporada frente a `15d09c8` não se sustentou como meta de memória ao longo da carreira. Os números não comprovam uma melhora de latência mundial.

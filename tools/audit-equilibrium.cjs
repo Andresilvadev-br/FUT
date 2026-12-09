@@ -71,12 +71,13 @@ function factor(M, V, item) {
   return { group, value, gamesPerEngine: pairs * 2, win: wins.map(estimate), goals: goals.map(estimate), winGap: estimate(winGap), goalsGap: estimate(goalsGap) };
 }
 
-function league(M, V, { index }) {
-  const teams = [60, 64, 68, 72].map((level, i) => makeTeam(M, String(i), M.FORMATION_IDS[(i + index) % 7], M.STYLES[(i * 2 + index) % M.STYLES.length], level, null, null, index % 8));
+function league(M, V, { index, baseSeed = 20261209 }) {
+  const population = baseSeed === 20261209 ? 757 : baseSeed;
+  const teams = [60, 64, 68, 72].map((level, i) => makeTeam(M, String(i), M.FORMATION_IDS[(i + index) % 7], M.STYLES[(i * 2 + index) % M.STYLES.length], level, null, null, index % 8, population));
   const scores = [0, 1].map(() => teams.map((_, i) => ({ i, pts: 0, diff: 0 })));
   for (const [i, home] of teams.entries()) for (const [j, away] of teams.entries()) {
     if (i === j) continue;
-    const seed = M.deriveSeed(20261209, 'equilibrium-league', index, i, j);
+    const seed = M.deriveSeed(baseSeed, 'equilibrium-league', index, i, j);
     const results = engines(M, V, home, away, seed, true);
     for (const [lane, r] of results.entries()) {
       const diff = r.homeGoals - r.awayGoals, a = scores[lane][i], b = scores[lane][j];
