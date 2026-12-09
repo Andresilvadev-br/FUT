@@ -768,7 +768,7 @@ var BRASFC_MOTOR = (() => {
       const numerical = (stats.away.reds - stats.home.reds) * 0.15;
       const tired = (teams.home.condition - teams.away.condition) * 3e-3;
       const balance = clamp(baseBalance + tired + numerical, -0.95, 0.95);
-      possession += 50 + balance * 19 + (teams.home.build - teams.away.build) * 0.17;
+      possession += 50 + balance * 8 + (teams.home.build - teams.away.build) * 0.08;
       periods++;
       const startScore = { ...score };
       for (const side of sides) {
@@ -807,7 +807,7 @@ var BRASFC_MOTOR = (() => {
           const minute = start + rng.int(1, 15);
           const roll = rng.next();
           const raw = kick ? 0.78 : roll < 0.65 ? 0.045 : roll < 0.93 ? 0.145 : 0.31;
-          const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * 0.49 + edge[side]) * tuning.conversion / (1 + 0.14 * Math.abs(balance)), 0.025, 0.62);
+          const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * 0.49 + edge[side]) * tuning.conversion / (1 + 0.18 * Math.abs(balance)), 0.025, 0.62);
           const hit = kick ? 0.89 : clamp(0.35 + (xg - 0.111) * 0.56 + (attack.finish - 64) * 15e-4, 0.25, 0.7);
           const conversion = clamp(xg * (1 + (attack.finish - defense.keeper) * 4e-3) / hit, 0.02, 0.95);
           s.shots++;
@@ -2053,6 +2053,9 @@ var BRASFC_MOTOR = (() => {
         const wide = s.x <= 25 || s.x >= 75;
         if (bx > 40 && depth > 0.4 && depth < 0.7 && (s.position === "PD" || s.position === "PE" || s.position === "MEI" && wide)) ax += 12;
         if (bx > 40 && s.position === "MEI" && !wide && depth > 0.55) ax += 5;
+        if (this.rules.football && bx > 36 && s.position === "VOL" && (s.x < 46 || s.x > 54)) {
+          ax += by < PITCH.width / 2 === s.x < 50 ? 5 : -3;
+        }
         if (bx > 70 && (s.position === "MC" || s.position === "MEI")) ax += p.boxRunners * 3;
         ay = PITCH.width / 2 + (lateral - PITCH.width / 2) * p.width;
         ay += (PITCH.width / 2 - ay) * Math.min(0.8, Math.max(-0.3, role.space.narrow / 20));
@@ -2066,6 +2069,9 @@ var BRASFC_MOTOR = (() => {
         ax = line + (effDepth - 0.24) / 0.6 * span;
         ax = Math.min(ax, Math.max(line + 4, bx + 6));
         ax += role.space.defend;
+        if (this.rules.football && bx < 65 && s.position === "VOL" && (s.x < 46 || s.x > 54)) {
+          ax += by < PITCH.width / 2 === s.x < 50 ? 1 : -5;
+        }
         const narrowCB = threeBack && s.position === "ZAG" ? 0.62 : 0.72;
         ay = PITCH.width / 2 + (lateral - PITCH.width / 2) * narrowCB + (by - PITCH.width / 2) * 0.32;
       }
@@ -2850,7 +2856,9 @@ var BRASFC_MOTOR = (() => {
       const opps = this.onPitch(OTHER2[side]);
       const pressure = opps.filter((o) => dist(o.x, o.y, shooter.x, shooter.y) < 4 * Math.sqrt(this.teams[OTHER2[side]].params.boxDefense)).length;
       let xg = penalty ? 0.78 : baseXg(ax, ay) * Math.pow(0.68, Math.min(3, pressure)) * (header ? 0.6 : 1) / Math.sqrt(this.teams[OTHER2[side]].params.boxDefense);
-      xg = Math.min(0.95, xg * (this.rules.football && !penalty ? 1.18 : 1));
+      const football = this.rules.football;
+      const finishingSpace = football && !penalty ? 1.18 * (1 + (football.conversion - 0.94) * 0.85) : 1;
+      xg = Math.min(0.95, xg * finishingSpace);
       const skillAttr = header ? a.cabeceio : a.finalizacao;
       const skill = (0.6 + skillAttr / 250 + a.compostura / 500 + (header ? 0 : a.tecnica / 2500)) * this.techFactor(shooter) * this.homeBoost(side);
       const gkState = this.states.get(this.teams[OTHER2[side]].gkId);

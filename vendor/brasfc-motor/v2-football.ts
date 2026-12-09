@@ -136,7 +136,7 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
     const numerical = (stats.away.reds - stats.home.reds) * .15;
     const tired = (teams.home.condition - teams.away.condition) * .003;
     const balance = clamp(baseBalance + tired + numerical, -.95, .95);
-    possession += 50 + balance * 19 + (teams.home.build - teams.away.build) * .17;
+    possession += 50 + balance * 8 + (teams.home.build - teams.away.build) * .08;
     periods++;
     const startScore = { ...score };
     for (const side of sides) {
@@ -167,7 +167,7 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
         const minute = start + rng.int(1, 15);
         const roll = rng.next();
         const raw = kick ? .78 : roll < .65 ? .045 : roll < .93 ? .145 : .31;
-        const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .14 * Math.abs(balance)), .025, .62);
+        const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .18 * Math.abs(balance)), .025, .62);
         const hit = kick ? .89 : clamp(.35 + (xg - .111) * .56 + (attack.finish - 64) * .0015, .25, .70);
         const conversion = clamp(xg * (1 + (attack.finish - defense.keeper) * .004) / hit, .02, .95);
         s.shots++;

@@ -866,6 +866,10 @@ export class Match {
 			const wide = s.x <= 25 || s.x >= 75;
 			if (bx > 40 && depth > 0.4 && depth < 0.7 && (s.position === 'PD' || s.position === 'PE' || (s.position === 'MEI' && wide))) ax += 12;
 			if (bx > 40 && s.position === 'MEI' && !wide && depth > 0.55) ax += 5;
+			if (this.rules.football && bx > 36 && s.position === 'VOL' && (s.x < 46 || s.x > 54)) {
+				// Dois volantes escalonam o apoio. O mais próximo da bola oferece um passe curto.
+				ax += (by < PITCH.width / 2) === (s.x < 50) ? 5 : -3;
+			}
 			if (bx > 70 && (s.position === 'MC' || s.position === 'MEI')) ax += p.boxRunners * 3;
 			ay = PITCH.width / 2 + (lateral - PITCH.width / 2) * p.width;
 			ay += (PITCH.width / 2 - ay) * Math.min(0.8, Math.max(-0.3, role.space.narrow / 20));
@@ -881,6 +885,10 @@ export class Match {
 			ax = line + ((effDepth - 0.24) / 0.6) * span;
 			ax = Math.min(ax, Math.max(line + 4, bx + 6));
 			ax += role.space.defend;
+			if (this.rules.football && bx < 65 && s.position === 'VOL' && (s.x < 46 || s.x > 54)) {
+				// O volante do lado oposto protege a entrada da área quando o outro fecha a bola.
+				ax += (by < PITCH.width / 2) === (s.x < 50) ? 1 : -5;
+			}
 			// Linha de 3/5: os zagueiros fecham o centro (os alas cuidam dos lados).
 			const narrowCB = threeBack && s.position === 'ZAG' ? 0.62 : 0.72;
 			ay = PITCH.width / 2 + (lateral - PITCH.width / 2) * narrowCB + (by - PITCH.width / 2) * 0.32;
@@ -1783,7 +1791,9 @@ export class Match {
 		const opps = this.onPitch(OTHER[side]);
 		const pressure = opps.filter((o) => dist(o.x, o.y, shooter.x, shooter.y) < 4 * Math.sqrt(this.teams[OTHER[side]].params.boxDefense)).length;
 		let xg = penalty ? 0.78 : baseXg(ax, ay) * Math.pow(0.68, Math.min(3, pressure)) * (header ? 0.6 : 1) / Math.sqrt(this.teams[OTHER[side]].params.boxDefense);
-		xg = Math.min(0.95, xg * (this.rules.football && !penalty ? 1.18 : 1));
+		const football = this.rules.football;
+		const finishingSpace = football && !penalty ? 1.18 * (1 + (football.conversion - .94) * .85) : 1;
+		xg = Math.min(0.95, xg * finishingSpace);
 		const skillAttr = header ? a.cabeceio : a.finalizacao;
 		const skill = (0.6 + skillAttr / 250 + a.compostura / 500 + (header ? 0 : a.tecnica / 2500)) * this.techFactor(shooter) * this.homeBoost(side);
 		const gkState = this.states.get(this.teams[OTHER[side]].gkId);
