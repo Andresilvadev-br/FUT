@@ -3,6 +3,21 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.4.0',
+    date: '2026-12-09',
+    title: 'Menu novo com estádio',
+    summary: 'Menu principal no estilo console: a câmera sai do túnel e entra no estádio lotado, com a torcida nas cores do seu clube; lista à esquerda e destaque ao lado.',
+    highlights: [
+      { demo: 'steps', title: 'Saída do túnel', text: 'Ao abrir o jogo, a câmera atravessa o túnel do vestiário e sai no gramado. Depois ela fica passeando pelo estádio com torcida pulando, bandeiras, sinalizadores, flashes de celular, refletores e placas de LED.' },
+      { demo: 'steps', title: 'Torcida do seu clube', text: 'A arquibancada e as bandeiras usam as cores da camisa da sua última carreira. Sem carreira, o estádio fica com as cores do BRASFC.' },
+      { demo: 'steps', title: 'Menu estilo console', text: 'Opções em lista grande à esquerda e um painel de destaque que muda ao passar o mouse ou usar as setas do teclado. Qualquer tecla ou o botão Pular entrada vai direto ao menu.' }
+    ],
+    novidades: ['Cena do estádio no fundo do menu principal, desenhada pelo próprio jogo (sem vídeo).', 'Menu principal novo com lista à esquerda e painel de destaque.'],
+    melhorias: ['Navegação do menu pelas setas do teclado.'],
+    otimizacoes: ['Perfil Econômico roda a cena a 24 quadros sem efeitos; movimento reduzido mostra o estádio parado.'],
+    correcoes: []
+  },
+  {
     version: '1.3.1',
     date: '2026-12-09',
     title: 'Sem voltar ao topo',

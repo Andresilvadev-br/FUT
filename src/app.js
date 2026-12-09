@@ -295,18 +295,69 @@
     const notice = update?.newer ? '<p class="update-note">' + esc(updateText()) + (fromLauncher() ? '' : ' <a href="' + releasesPage + '" target="_blank" rel="noopener">Página de downloads</a>') + '</p>' : '';
     return '<div class="update-box"><span>Versão ' + APP_VERSION + '</span>' + btn(label, 'check-update', '', 'small', update?.checking) + '</div>' + notice;
   }
-  function home() {
+  // Menu principal no estilo de jogo de console: lista à esquerda, destaque do item ao lado e o estádio ao fundo.
+  function menuItems() {
     const recent = saves[0];
     const catalog = activeCatalog();
+    const [countries, , clubs, players] = stats(catalog);
+    const news = (window.BRASFC_CHANGELOG || [])[0];
+    return [
+      ...(recent ? [{ id: 'continue', label: 'Continuar', action: 'load', value: recent.id, kicker: 'De volta ao vestiário', title: recent.label,
+        text: 'Temporada ' + recent.year + ', rodada ' + recent.week + '. O elenco está esperando a próxima preleção.' }] : []),
+      { id: 'new', label: 'Novo jogo', action: 'new', value: '', kicker: 'Pronto para o apito inicial?', title: 'Nova carreira',
+        text: 'Escolha o clube, monte o elenco e leve o time do túnel até a taça. Até 10 treinadores no mesmo computador, cada um na sua vez.' },
+      { id: 'load', label: 'Carregar jogo', action: 'route', value: 'saves', kicker: 'Suas carreiras', title: count(saves.length, 'jogo salvo', 'jogos salvos'),
+        text: 'Retome qualquer carreira do ponto em que parou, ou importe um backup.' },
+      { id: 'packs', label: 'Banco de dados', action: 'route', value: 'packs', kicker: imported ? 'Banco completo ativo' : 'Times e ligas de verdade', title: catalog.name,
+        text: fmt(countries) + ' países, ' + fmt(clubs) + ' clubes e ' + fmt(players) + ' jogadores. Atualize o banco ou importe patches.' },
+      { id: 'news', label: 'Novidades', action: 'news', value: '', kicker: 'Versão ' + APP_VERSION, title: news?.title || 'Novidades', text: news?.summary || '' },
+      { id: 'graphics', label: 'Gráficos', action: 'graphics', value: '', kicker: 'Gráficos e animações', title: 'Do Econômico ao Ultra Cinematic',
+        text: 'Ajuste partículas, efeitos e a cena do estádio para o seu computador.' }
+    ];
+  }
+  let menuFocus = '';
+  function menuFeature(item) {
+    return '<span class="fc-kicker">' + esc(item.kicker) + '</span><h2>' + esc(item.title) + '</h2><p>' + esc(item.text) + '</p>' +
+      '<span class="fc-press">' + btn((item.id === 'continue' ? 'Continuar carreira' : 'Abrir') + ' ›', item.action, item.value, 'primary') + '</span>';
+  }
+  function home() {
+    const catalog = activeCatalog();
+    const items = menuItems();
+    const focus = items.find(item => item.id === menuFocus) || items[0];
     const labels = ['países', 'divisões', 'clubes', 'jogadores'];
-    return '<main class="menu-screen"><div class="menu-corner">' + themeToggle() + '</div><section class="menu-card">' + logo(true) +
-      '<p class="menu-sub">Manager de futebol · Temporada ' + V2.YEAR + '</p><nav class="menu-list" aria-label="Menu principal">' +
-      btn('Novo jogo', 'new', '', 'primary big') +
-      (recent ? btn('Continuar <small>' + esc(recent.label) + ' · ' + recent.year + ' · R' + recent.week + '</small>', 'load', recent.id, 'big') : '') +
-      btn('Carregar jogo', 'route', 'saves', 'big') + btn('Banco de dados e patches', 'route', 'packs', 'big') +
-      '<div class="menu-pair">' + btn('Novidades <small>versão ' + esc(APP_VERSION) + '</small>', 'news', '', 'big') + btn('Gráficos e animações', 'graphics', '', 'big') + '</div>' +
-      '</nav>' + databaseBox() + '<div class="menu-stats">' + stats(catalog).map((n, i) => '<span><b>' + fmt(n) + '</b> ' + labels[i] + '</span>').join('') +
-      '</div>' + updateBox() + '<small class="menu-foot">' + esc(catalog.name) + ' · ' + esc(catalog.source) + '</small></section></main>';
+    const intro = window.MenuStadium && !MenuStadium.played;
+    return '<main class="fc-menu' + (intro ? ' fc-intro' : '') + '"><header class="fc-top"><div class="fc-brand">' + logo(true) + '<small>Manager de futebol · Temporada ' + V2.YEAR + '</small></div>' +
+      '<div class="menu-corner">' + themeToggle() + '</div></header>' +
+      '<div class="fc-body"><nav class="fc-nav" aria-label="Menu principal">' + items.map((item, i) =>
+        '<button type="button" class="fc-item' + (item === focus ? ' on' : '') + '" style="--i:' + i + '" data-menu="' + item.id + '" data-action="' + item.action + '" data-value="' + esc(item.value) + '">' +
+        '<span>' + esc(item.label) + '</span>' + (item.id === 'continue' ? '<small>' + esc(item.title) + '</small>' : '') + '</button>').join('') + '</nav>' +
+      '<section class="fc-feature" aria-live="polite">' + menuFeature(focus) + '</section></div>' +
+      '<footer class="fc-foot">' + databaseBox() + '<div class="fc-meta"><div class="menu-stats">' + stats(catalog).map((n, i) => '<span><b>' + fmt(n) + '</b> ' + labels[i] + '</span>').join('') + '</div>' +
+      updateBox() + '<small class="menu-foot">' + esc(catalog.name) + ' · ' + esc(catalog.source) + '</small></div></footer>' +
+      (intro ? '<button type="button" class="fc-skip" data-action="menu-skip">Pular entrada ›</button>' : '') + '</main>';
+  }
+  // Passar o mouse (ou o foco) num item troca o destaque sem redesenhar a tela.
+  function menuHover(event) {
+    const item = event.target.closest?.('.fc-item');
+    if (!item || route !== 'home' || item.dataset.menu === menuFocus && item.classList.contains('on')) return;
+    menuFocus = item.dataset.menu;
+    const data = menuItems().find(entry => entry.id === menuFocus);
+    const panel = app.querySelector('.fc-feature');
+    if (!data || !panel) return;
+    app.querySelectorAll('.fc-item.on').forEach(node => node.classList.remove('on'));
+    item.classList.add('on');
+    panel.innerHTML = menuFeature(data);
+    panel.classList.remove('swap'); void panel.offsetWidth; panel.classList.add('swap');
+  }
+  // Cores do clube da última carreira para a torcida do estádio.
+  function menuColors() {
+    const recent = saves[0];
+    if (!recent) return [];
+    const club = Object.values(activeCatalog().clubs).find(entry => recent.label.startsWith(entry.name));
+    if (!club) return [];
+    // Cores lidas da camisa (Flamengo vermelho e preto, mesmo que o banco traga outra cor principal).
+    const look = kitColors(club);
+    return look ? [look.a, look.b].filter(Boolean) : [club.color];
   }
   function frame(title, body, back = 'home') {
     return '<main class="menu-screen"><section class="dialog-page"><header class="dialog-head">' + logo() + '<h1>' + esc(title) + '</h1>' + themeToggle() +
@@ -1418,7 +1469,7 @@
         for (let y = h * .3; y < h * .9; y++) { const c = at(w / 2, y); if (c) column.push(side(c)); }
         for (let x = w * .32; x < w * .68; x++) { const c = at(x, h * .6); if (c) line.push(side(c)); }
         kitLook.set(club.id, { a: hex(a), b: b ? hex(b) : '', stripes: b && runs(column) >= 3 ? 'h' : b && runs(line) >= 3 ? 'v' : '' });
-        if (route === 'career' && view === 'finances' && financeTab === 'patrocinio') render();
+        if ((route === 'career' && view === 'finances' && financeTab === 'patrocinio') || route === 'home') render();
       } catch { /* imagem ilegível: fica a cor do clube */ }
     };
     image.src = club.kit;
@@ -2997,6 +3048,8 @@
     }
     if (document.getElementById('market-results')) fitMarket();
     motionAfterRender();
+    if (window.MenuStadium) { if (route === 'home') MenuStadium.show(menuColors()); else MenuStadium.hide(); }
+    app.classList.toggle('over-stadium', route === 'home');
     storyAfterRender();
     finAfterRender();
     if (focus) document.querySelector('[data-input="bid"]')?.focus();
@@ -3328,6 +3381,7 @@
         field.value = grouped.format(Math.ceil(dealTerms(player, modal.from).demand * 4 * Number(value) / 1000) * 1000);
         offerReadout(); break;
       }
+      case 'menu-skip': MenuStadium?.skip(); document.querySelector('.fc-skip')?.remove(); break;
       case 'rank-tab': rankFresh = true; rankTab = value === 'clubs' ? 'clubs' : 'coaches'; rankLimit = 50; if (rankTab === 'clubs' && ['human', 'free'].includes(rankScope)) rankScope = 'all'; render(); break;
       case 'rank-coach': rankCoach = value; render(); break;
       case 'rank-more': rankLimit += 50; render(); break;
@@ -3884,6 +3938,17 @@
     handle(target);
   });
   document.addEventListener('keydown', event => {
+    // Menu principal: setas sobem e descem entre os itens; qualquer tecla pula a entrada do túnel.
+    if (route === 'home' && !event.target.matches('input, select, textarea') && !document.querySelector('.cine-full, .cine-settings')) {
+      if (window.MenuStadium?.intro) { MenuStadium.skip(); document.querySelector('.fc-skip')?.remove(); }
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        const items = [...app.querySelectorAll('.fc-item')];
+        const at = items.indexOf(document.activeElement.closest?.('.fc-item') || app.querySelector('.fc-item.on'));
+        const next = items[(at + (event.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length];
+        if (next) { event.preventDefault(); next.focus(); }
+        return;
+      }
+    }
     if (route === 'setup' && draft?.picker && !event.target.matches('input, select, textarea')) {
       const keys = { ArrowLeft: ['pick-club', -1], ArrowRight: ['pick-club', 1], ArrowUp: ['pick-division', -1], ArrowDown: ['pick-division', 1], Enter: ['pick-confirm', ''], Escape: ['pick-cancel', ''] };
       const key = keys[event.key];
@@ -3895,6 +3960,8 @@
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-action]')) { event.preventDefault(); handle(event.target); }
   });
   app.addEventListener('pointermove', finHover, { passive: true });
+  app.addEventListener('pointerover', menuHover, { passive: true });
+  app.addEventListener('focusin', menuHover);
   app.addEventListener('pointerout', finLeave, { passive: true });
   app.addEventListener('input', event => {
     if (pending) return;
