@@ -7,7 +7,8 @@ globalThis.V2 = (() => {
   const YEAR = 2026;
   const PREVIOUS_FOOTBALL = 'v2-football-1';
   const EARLY_EQUILIBRIUM = 'v2-football-2';
-  const FOOTBALL_VERSION = 'v2-football-3';
+  const MEASURED_EQUILIBRIUM = 'v2-football-3';
+  const FOOTBALL_VERSION = 'v2-football-4';
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
   const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
@@ -1481,6 +1482,8 @@ globalThis.V2 = (() => {
   }
   function applyAftermath(played, home, away, entry, full) {
     const key = cupKey(entry.fixture);
+    const current = entry.revision === FOOTBALL_VERSION;
+    const yellowLimit = current ? 5 : 3;
     for (const [side, club] of [['home', home], ['away', away]]) {
       const lineup = entry.lineups[side];
       const byId = new Map(club.players.map(player => [player.id, player]));
@@ -1521,12 +1524,19 @@ globalThis.V2 = (() => {
         const player = byId.get(id);
         if (key) {
           player.cupYellows = { ...(player.cupYellows || {}), [key]: (player.cupYellows?.[key] || 0) + 1 };
-          if (player.cupYellows[key] >= YELLOW_LIMIT) { player.cupYellows[key] = 0; suspend(player); }
-        } else if (++player.yellows >= YELLOW_LIMIT) { player.yellows = 0; suspend(player); }
+          if (player.cupYellows[key] >= yellowLimit) { player.cupYellows[key] = 0; suspend(player); }
+        } else if (++player.yellows >= yellowLimit) { player.yellows = 0; suspend(player); }
       }
       for (const id of played.sentOff || []) if (byId.has(id)) suspend(byId.get(id));
       for (const id of played.injured || []) if (byId.has(id)) {
         const player = byId.get(id);
+        if (current) {
+          // A pancada encerra a participação no jogo. Só casos mais graves viram desfalque.
+          if (rng() >= .4) continue;
+          const roll = rng();
+          player.injury = Math.max(player.injury, player.fitness < 60 && roll < .25 ? 3 : roll < .7 ? 1 : 2);
+          continue;
+        }
         // Mesma faixa do BRASFC (7–18 dias, até 30 se esgotado), em rodadas semanais.
         const severity = entry.tactical ? Math.round((player.matchLoad || 0) / 11 + Math.max(0, player.age - 30) * .7) : 0;
         const days = 7 + Math.floor(rng() * ((player.fitness < 60 ? 30 : 18) + severity - 7 + 1));
@@ -2234,7 +2244,7 @@ globalThis.V2 = (() => {
   }
   function beginRound(state, revision = FOOTBALL_VERSION) {
     prepareState(state);
-    const equilibrium = revision === FOOTBALL_VERSION || revision === EARLY_EQUILIBRIUM;
+    const equilibrium = revision === FOOTBALL_VERSION || revision === MEASURED_EQUILIBRIUM || revision === EARLY_EQUILIBRIUM;
     const advanced = equilibrium || revision === PREVIOUS_FOOTBALL;
     const humans = humanTeams(state);
     const reports = advanced ? publicReports(state.results) : null;
@@ -2250,7 +2260,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, futureWeeks), equilibrium,
-        projection: revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        projection: revision === FOOTBALL_VERSION ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -2351,7 +2361,7 @@ globalThis.V2 = (() => {
     aiEconomy(state);
     const playedThisWeek = new Set(results.filter(result => !result.forfeit).flatMap(result => [result.home, result.away]));
     const selectedPlayers = new Set([...playedThisWeek].filter(id => id.startsWith('sel:')).flatMap(id => teamOf(state, id)?.callup || []));
-    const advanced = round.engine === FOOTBALL_VERSION || round.engine === EARLY_EQUILIBRIUM || round.engine === PREVIOUS_FOOTBALL;
+    const advanced = round.engine === FOOTBALL_VERSION || round.engine === MEASURED_EQUILIBRIUM || round.engine === EARLY_EQUILIBRIUM || round.engine === PREVIOUS_FOOTBALL;
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players) {
         if (advanced && player.rehab > 0) player.rehab--;

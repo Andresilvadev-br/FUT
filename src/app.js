@@ -3041,9 +3041,11 @@
         await storage('delete', 'pack'); imported = null; render(); announce('Banco BRASFC V2 ativado.'); break;
       case 'delete': {
         const entry = saves.find(save => save.id === value);
-        if (!entry || !confirm('Excluir a carreira de ' + entry.label + '?')) return;
+        if (!entry) return;
         await writeTail;
-        saves = await saveStore.remove(value);
+        const expected = entry.revision ?? (await saveStore.load(value)).revision;
+        if (!confirm('Excluir a carreira de ' + entry.label + '?')) return;
+        saves = await saveStore.remove(value, expected);
         if (saveId === value) { saveId = null; career = null; savedState = null; saveRevision = 0; }
         render(); announce('Carreira excluída.');
         break;

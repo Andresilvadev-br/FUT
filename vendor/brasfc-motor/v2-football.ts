@@ -1,3 +1,4 @@
+import { chanceAt, projectPossession } from './territory.ts';
 import { advantage, matchProfile, matchup, opportunity, PENALTY_XG, shotProbabilities } from './equilibrium.ts';
 // Política de simulação da carreira V2. O perfil original do Match continua disponível para reproduções.
 import { createRng, deriveSeed, type Rng } from '#lib/domain/rng.ts';
@@ -9,7 +10,7 @@ import type { MatchView } from '#lib/engine/ai-coach.ts';
 export interface FixtureContext {
   homeAdvantage?: boolean;
   equilibrium?: boolean;
-  projection?: 'initial' | 'measured';
+  projection?: 'initial' | 'measured' | 'territorial';
   country?: string;
   tier?: number;
   aggregate?: [number, number];
@@ -32,9 +33,10 @@ export function environment(context: FixtureContext) {
 }
 
 export function matchEngineRules(context: FixtureContext) {
+  const territorial = context.equilibrium !== false && (context.projection === undefined || context.projection === 'territorial');
   return {
     homeAdvantage: context.homeAdvantage !== false,
-    football: { ...environment(context), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
+    football: { ...environment(context), ...(territorial ? { territorial } : {}), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
       aggregate: context.aggregate || [0, 0] as [number, number], extraTime: !!context.extraTime }
   };
 }
@@ -127,6 +129,7 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
   const rng = createRng(deriveSeed(seed, 'fast-football-v2'));
   const tuning = environment(context);
   const unified = context.equilibrium !== false;
+  const territorial = unified && (context.projection === undefined || context.projection === 'territorial');
   const measuredPace = unified && context.projection !== 'initial';
   const teams = { home: model(home), away: model(away) };
   // O bloco agrega também posses que morrem na construção. A taxa depende do
@@ -136,10 +139,10 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
   const score = { home: 0, away: 0 };
   const stats = { home: empty(), away: empty() };
   const events: FastEvent[] = [];
-  const edge = measured ? { home: matchup(measured.home, measured.away), away: matchup(measured.away, measured.home) }
+  const edge = territorial ? { home: 0, away: 0 } : measured ? { home: matchup(measured.home, measured.away), away: matchup(measured.away, measured.home) }
     : { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
   const homeAdvantage = context.homeAdvantage !== false ? .095 : 0;
-  const ceiling = measuredPace ? .72 : unified ? .66 : .78;
+  const ceiling = territorial ? .63 : measuredPace ? .72 : unified ? .66 : .78;
   const baseBalance = clamp((measured ? advantage(measured.home, measured.away, 'home', context.homeAdvantage !== false)
     : (teams.home.ability - teams.away.ability) * .047 + homeAdvantage) + edge.home - edge.away, -ceiling, ceiling);
   const daily = createRng((seed ^ 0x9e3779b9) >>> 0);
@@ -174,18 +177,29 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
       s.corners += poisson(rng, (unified ? 1.00 : .78) * (1 + (instructions.amplitude - 3) * .10) * Math.exp(sign * balance * .40));
       const injuryChance = .027 * (1 + Math.max(0, 85 - attack.condition) * .043 + (start >= 90 ? .24 : 0));
       if (rng.next() < injuryChance) { s.injuries++; events.push({ type: 'injury', minute: start + rng.int(1, 15), side }); }
-      const shoots = poisson(rng, (measuredPace ? opportunities : unified ? 2.29 : 2.36) * pace * (1 + (unified ? .39 : .32) * Math.abs(balance)) * Math.exp(sign * balance * .62 + edge[side]) / Math.cosh(balance * .62) * chasing * exposure);
+      const finish = measured?.[side];
+      const marking = measured?.[opp];
+      const chances: number[] = [];
+      if (territorial && finish && marking) {
+        // A vantagem afeta quem progride e recebe espaço, antes de surgir o chute.
+        const possessions = poisson(rng, opportunities * 3.35 * pace * Math.exp(sign * balance * .37));
+        for (let i = 0; i < possessions; i++) {
+          const counter = rng.next() < clamp(.20 + (instructions.aoRecuperar === 'contra-ataque' ? .09 : 0) +
+            (marking.instructions.laterais - 2) * .035 + sign * balance * .11, .07, .42);
+          const attack = projectPossession(rng, finish, marking, counter, start >= 60 ? goalDiff : 0);
+          if (attack) chances.push(chanceAt(attack.x, attack.y, attack.pressure, tuning.conversion, false));
+        }
+      }
+      const shoots = territorial ? chances.length : poisson(rng, (measuredPace ? opportunities : unified ? 2.29 : 2.36) * pace * (1 + (unified ? .39 : .32) * Math.abs(balance)) * Math.exp(sign * balance * .62 + edge[side]) / Math.cosh(balance * .62) * chasing * exposure);
       const penalty = rng.next() < (unified ? .018 : .0145) * Math.exp(sign * balance * .4);
       if (penalty) s.penalties++;
       for (let i = 0; i < shoots + Number(penalty); i++) {
         const kick = i === shoots;
         const minute = start + rng.int(1, 15);
-        const roll = rng.next();
+        const roll = territorial ? 0 : rng.next();
         const raw = kick ? PENALTY_XG : roll < .65 ? .045 : roll < .93 ? .145 : .31;
-        const xg = kick ? raw : unified ? opportunity(raw, tuning.conversion, sign * balance * .47 + edge[side] * .44)
+        const xg = kick ? raw : territorial ? chances[i] : unified ? opportunity(raw, tuning.conversion, sign * balance * .47 + edge[side] * .44)
           : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .18 * Math.abs(balance)), .025, .62);
-        const finish = measured?.[side];
-        const marking = measured?.[opp];
         const blocked = marking && !kick ? clamp(.14 + (marking.backline - 60) * .003 + (marking.instructions.compactacao - 3) * .018, .07, .28) : 0;
         const sampled = finish && marking
           ? shotProbabilities(xg, finish.attack, marking.keeper, finish.condition - start * .14, marking.condition - start * .14, blocked, kick)

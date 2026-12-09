@@ -85,7 +85,7 @@ globalThis.V2Saves = (() => {
     if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
           entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
-        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3'].includes(log.engine)) ||
+        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4'].includes(log.engine)) ||
         (log.stage !== undefined && !integer(log.stage, 0)) ||
         (log.panelTicks !== undefined && !list(log.panelTicks, tick => integer(tick, 0) && tick <= 10000 && tick <= log.tick)) ||
         (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||
@@ -112,12 +112,18 @@ globalThis.V2Saves = (() => {
       catch { throw error; }
     }
   }
-  function updatedRecords(id, state, summary, expected, current, index) {
+  function requireRevision(current, expected) {
+    if (current?.format > format || (current?.state || current)?.schema > 1) throw Error('Esta carreira requer uma versão mais recente do jogo.');
     const actual = revision(current);
-    if (actual !== expected) throw Error('Esta carreira mudou em outra janela. Abra-a novamente antes de salvar.');
+    if (actual !== expected) throw Error('Esta carreira mudou em outra janela. Abra-a novamente.');
+    return actual;
+  }
+  function updatedRecords(id, state, summary, expected, current, index) {
+    validate(state);
+    const actual = requireRevision(current, expected);
     const next = integer(actual, 0) ? actual + 1 : 1;
     const records = [[keyFor(id), { format, revision: next, state }],
-      [indexKey, [summary, ...(Array.isArray(index) ? index : []).filter(entry => entry.id !== id)]]];
+      [indexKey, [{ ...summary, revision: next }, ...(Array.isArray(index) ? index : []).filter(entry => entry.id !== id)]]];
     if (current) {
       try { unpack(current); records.push([backupKey(id), current]); }
       catch { /* conserva o backup anterior, que pode ser a única cópia válida */ }
@@ -148,7 +154,8 @@ globalThis.V2Saves = (() => {
         for (const [key, value] of result.records) store.put(value, key);
         return result;
       }),
-      remove: id => run('readwrite', [indexKey], (store, index) => {
+      remove: (id, expected) => run('readwrite', [keyFor(id), indexKey], (store, current, index) => {
+        requireRevision(current, expected);
         const saves = (Array.isArray(index) ? index : []).filter(entry => entry.id !== id);
         store.put(saves, indexKey);
         store.delete(keyFor(id));
@@ -161,10 +168,18 @@ globalThis.V2Saves = (() => {
   function local(storage, prefix, locks) {
     const read = key => JSON.parse(storage.getItem(prefix + key) || 'null');
     const root = 'careers-v2';
-    function run(apply) {
+    const corrupt = {};
+    function run(apply, writeAccess = false) {
+      if (writeAccess && !locks?.request) {
+        return Promise.reject(Error('O navegador permite ler e exportar carreiras, mas bloqueou a gravação segura. Abra o jogo com IndexedDB ou Web Locks habilitado.'));
+      }
       const access = () => {
         const records = read(root) || {};
-        const get = key => Object.hasOwn(records, key) ? records[key] : read(key);
+        const get = key => {
+          if (Object.hasOwn(records, key)) return records[key];
+          try { return read(key); }
+          catch (error) { if (error instanceof SyntaxError && key.startsWith('save:')) return corrupt; throw error; }
+        };
         const write = changes => {
           for (const [key, value] of changes) records[key] = value;
           storage.setItem(prefix + root, JSON.stringify(records));
@@ -180,13 +195,14 @@ globalThis.V2Saves = (() => {
         const result = updatedRecords(id, state, summary, expected, get(keyFor(id)), get(indexKey));
         write(result.records);
         return result;
-      }),
-      remove: id => run((get, write) => {
+      }, true),
+      remove: (id, expected) => run((get, write) => {
+        requireRevision(get(keyFor(id)), expected);
         const index = get(indexKey);
         const saves = (Array.isArray(index) ? index : []).filter(entry => entry.id !== id);
         write([[indexKey, saves], [keyFor(id), null], [backupKey(id), null]]);
         return saves;
-      })
+      }, true)
     };
   }
 

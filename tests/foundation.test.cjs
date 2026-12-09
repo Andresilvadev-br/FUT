@@ -7,6 +7,15 @@ require('../src/engine.js');
 require('../src/packs.js');
 require('../src/saves.js');
 
+function serialLocks() {
+  let tail = Promise.resolve();
+  return { request(_key, action) {
+    const current = tail.then(action);
+    tail = current.catch(() => {});
+    return current;
+  } };
+}
+
 const catalog = V2.defaultCatalog();
 const career = (coaches = [{ name: 'A', clubId: 'bra-1-1' }]) => V2.createCareer(catalog, ['BRA', 'ARG'], coaches, 'foundation');
 
@@ -20,7 +29,8 @@ test('gravação atômica preserva o índice e a revisão anterior sob falta de 
       values.set(key, value);
     }
   };
-  const store = V2Saves.local(storage, 'test:');
+  const locks = serialLocks();
+  const store = V2Saves.local(storage, 'test:', locks);
   const state = career();
   const summary = { id: 'save' };
   await store.save('save', state, summary, null);
@@ -47,8 +57,9 @@ test('gravação atômica preserva o índice e a revisão anterior sob falta de 
 test('escritas concorrentes detectam revisões antigas e a exclusão impede recriar o save', async () => {
   const values = new Map();
   const storage = { getItem: key => values.get(key), setItem: (key, value) => values.set(key, value) };
-  const store = V2Saves.local(storage, 'test:');
-  const second = V2Saves.local(storage, 'test:');
+  const locks = serialLocks();
+  const store = V2Saves.local(storage, 'test:', locks);
+  const second = V2Saves.local(storage, 'test:', locks);
   const state = career();
   await store.save('a', state, { id: 'a' }, null);
   const results = await Promise.allSettled([store.save('a', state, { id: 'a' }, 1), second.save('a', state, { id: 'a' }, 1)]);
@@ -56,7 +67,8 @@ test('escritas concorrentes detectam revisões antigas e a exclusão impede recr
   assert.equal(results.filter(result => result.status === 'rejected').length, 1);
   await second.save('b', state, { id: 'b' }, null);
   assert.deepEqual((await store.list()).map(item => item.id), ['b', 'a']);
-  await second.remove('a');
+  await assert.rejects(second.remove('a', 1), /outra janela/);
+  await second.remove('a', 2);
   await assert.rejects(store.save('a', state, { id: 'a' }, 2), /outra janela/);
   assert.deepEqual((await store.list()).map(item => item.id), ['b']);
 });
@@ -157,4 +169,19 @@ test('fuzz de ZIP recusa arquivos truncados e CSV com aspas incompletas', async 
     await assert.rejects(V2Packs.fromFiles([file]));
   }
   assert.throws(() => V2Packs.csvRows('name,position\n"Teste,GK'), /aspas/);
+});
+
+test('fallback sem transação preserva leitura e evita duas janelas sobrescreverem a mesma carreira', async () => {
+  const state = career();
+  const values = new Map([['old:save:a', '{quebrado'], ['old:save-backup:a', JSON.stringify(state)]]);
+  const storage = {
+    getItem: key => values.get(key),
+    setItem: (key, value) => values.set(key, value)
+  };
+  const first = V2Saves.local(storage, 'old:');
+  const second = V2Saves.local(storage, 'old:');
+  assert.ok((await first.load('a')).recovered);
+  await assert.rejects(first.save('a', state, { id: 'a' }, 0), /gravação segura/);
+  await assert.rejects(second.remove('a', 0), /gravação segura/);
+  assert.equal(values.get('old:save:a'), '{quebrado');
 });

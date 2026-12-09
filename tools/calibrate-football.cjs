@@ -31,12 +31,12 @@ function collect(out, home, away, stats) {
   for (const key of ['shots', 'onTarget', 'xg', 'fouls', 'corners', 'yellows', 'reds', 'penalties', 'injuries', 'homePossession']) out[key] += stats[key];
 }
 
-function evaluate({ repo, from, to, full, fast }) {
+function evaluate({ repo, from, to, full, fast, baseSeed }) {
   require(join(repo, 'src/engine.js'));
   const v = globalThis.V2, m = v.motor;
   const pos = ['GOL', 'GOL', 'ZAG', 'ZAG', 'ZAG', 'LD', 'LE', 'LD', 'LE', 'VOL', 'VOL', 'MC', 'MC', 'MC', 'MEI', 'MEI', 'PD', 'PE', 'ATA', 'ATA', 'ATA', 'PE'];
   function setup(id, level, k) {
-    const rng = m.createRng(m.deriveSeed(919, id));
+    const rng = m.createRng(m.deriveSeed(baseSeed === 20261208 ? 919 : baseSeed, id));
     const profiles = Object.values(m.COACH_PROFILES), coach = profiles[k % profiles.length];
     const players = pos.map((position, i) => {
       const roll = rng.int(-5, 5);
@@ -81,7 +81,7 @@ function evaluate({ repo, from, to, full, fast }) {
       const index = n % configs.length, c = configs[index];
       const pair = c.pairings[Math.floor(n / configs.length) % c.pairings.length];
       const { home, away, hr, ar } = pair;
-      const seed = m.deriveSeed(20261208, 'football-audit', n);
+      const seed = m.deriveSeed(baseSeed, 'football-audit', n);
       if (kind === 'full') {
         const r = m.simulateMatch({ home, away, seed,
           rules: v.matchEngineRules ? v.matchEngineRules(c.context) : { homeAdvantage: c.context.homeAdvantage } });
@@ -109,15 +109,15 @@ function evaluate({ repo, from, to, full, fast }) {
 
 if (!isMainThread) parentPort.postMessage(evaluate(workerData));
 else {
-  const [folder = '.', fullArg = '2400', fastArg = '97600', workersArg = String(Math.min(8, availableParallelism()))] = process.argv.slice(2);
-  const [full, fast, workers] = [fullArg, fastArg, workersArg].map(Number);
-  assert.ok([full, fast, workers].every(n => Number.isInteger(n) && n > 0));
+  const [folder = '.', fullArg = '2400', fastArg = '97600', workersArg = String(Math.min(8, availableParallelism())), seedArg = '20261208'] = process.argv.slice(2);
+  const [full, fast, workers, baseSeed] = [fullArg, fastArg, workersArg, seedArg].map(Number);
+  assert.ok([full, fast, workers, baseSeed].every(n => Number.isInteger(n) && n > 0));
   const started = performance.now(), repo = resolve(folder);
   // Full is expensive and its seeds are a prefix. Balance full and fast independently across workers.
   const jobs = [];
   for (const [start, end] of [[0, Math.min(full, fast)], [Math.min(full, fast), Math.max(full, fast)]]) {
     const size = Math.ceil((end - start) / workers);
-    for (let from = start; from < end; from += size) jobs.push({ repo, from, to: Math.min(from + size, end), full, fast });
+    for (let from = start; from < end; from += size) jobs.push({ repo, from, to: Math.min(from + size, end), full, fast, baseSeed });
   }
   const all = scenarios.map(([label]) => ({ label, full: empty(), fast: empty(), tactics: { full: {}, fast: {} } }));
   const cpu = { full: 0, fast: 0 };
@@ -149,7 +149,7 @@ else {
   Promise.all(Array.from({ length: workers }, run)).then(() => {
     assert.equal(all.reduce((sum, x) => sum + x.full.n, 0), full);
     assert.equal(all.reduce((sum, x) => sum + x.fast.n, 0), fast);
-    console.log(JSON.stringify({ full, fast, workers, wallMs: Math.round(performance.now() - started),
+    console.log(JSON.stringify({ full, fast, workers, baseSeed, wallMs: Math.round(performance.now() - started),
       fullCpuMs: Math.round(cpu.full / 1000), fastCpuMs: Math.round(cpu.fast / 1000), maxProcessRssMiB: Math.round(rss / 1024 ** 2), groups: all }, null, 2));
   }).catch(error => { console.error(error); process.exitCode = 1; });
 }

@@ -100,6 +100,40 @@ async function main() {
     await cdp('Page.navigate', { url: pathToFileURL(resolve('dist/BRASFC-V2.html')).href });
     await menu();
 
+    if (process.argv.includes('--storage')) {
+      const result = await evaluate('(' + (async () => {
+        const open = () => new Promise((done, fail) => {
+          const request = indexedDB.open('BRASFC storage audit');
+          request.onupgradeneeded = () => request.result.createObjectStore('storage');
+          request.onsuccess = () => done(request.result);
+          request.onerror = () => fail(request.error);
+        });
+        const [firstDb, secondDb] = await Promise.all([open(), open()]);
+        try {
+          const state = V2.createCareer(V2.defaultCatalog(), ['BRA'], [{ clubId: 'bra-1-1', name: 'Teste' }], 'storage-audit');
+          const first = V2Saves.indexed(firstDb), second = V2Saves.indexed(secondDb);
+          await first.save('a', state, { id: 'a' }, null);
+          const attempts = await Promise.allSettled([first.save('a', state, { id: 'a' }, 1), second.save('a', state, { id: 'a' }, 1)]);
+          const stale = await Promise.allSettled([second.remove('a', 1)]);
+          const revision = (await first.load('a')).revision;
+          await first.remove('a', revision);
+          const index = await second.list();
+          // Duas instâncias do fallback, com o mesmo armazenamento real do navegador.
+          const memory = V2Saves.local(localStorage, 'audit-unlocked:');
+          const alternate = V2Saves.local(localStorage, 'audit-unlocked:');
+          const blocked = await Promise.allSettled([memory.save('a', state, { id: 'a' }, null), alternate.remove('a', null)]);
+          return { concurrentWrites: attempts.filter(x => x.status === 'fulfilled').length,
+            staleDeleteRejected: stale[0].status === 'rejected', revision, remaining: index.length,
+            unsafeWritesRejected: blocked.filter(x => x.status === 'rejected').length };
+        } finally { firstDb.close(); secondDb.close(); }
+      }).toString() + ')()');
+      assert.deepEqual(result, { concurrentWrites: 1, staleDeleteRejected: true, revision: 2, remaining: 0, unsafeWritesRejected: 2 });
+      assert.deepEqual(exceptions, []);
+      assert.deepEqual(remote, []);
+      console.log(JSON.stringify(result));
+      return;
+    }
+
     if (process.argv.includes('--ten')) {
       await click(button('new'));
       await click(button('all-countries', 1));

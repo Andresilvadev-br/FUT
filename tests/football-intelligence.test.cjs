@@ -211,3 +211,15 @@ test('mover um atleta para vaga livre no intervalo preserva nota, regras e later
   assert.equal(V.liveSquad(match, 'away').formation, rival.formation);
   assert.throws(() => V.liveDecide(match, 'home', { place: { id: rival.onPitch[1].id, key: updated.free[0].key } }), /não está em campo/);
 });
+
+test('rodada da projeção da Fase 02.1 preserva os eventos após o núcleo territorial', () => {
+  const state = V.createCareer(catalog, ['BRA', 'ARG'], [{ name: 'Legado', clubId: 'bra-1-1' }], 'equilibrium-old-replay');
+  const engine = 'v2-football-3';
+  const entry = V.beginRound(state, engine).entries.findIndex(item => item.match);
+  state.liveLog = { engine, week: state.week, year: state.year, tick: 1100,
+    decisions: [{ entry, side: 'home', tick: 425, change: { instructions: { linha: 5 } } }] };
+  const resumed = V.resumeRound(state, V2Saves.validate(state).liveLog);
+  const results = resumed.entries.map(item => item.match ? item.match.runToEnd() : item.quick);
+  assert.equal(createHash('sha256').update(JSON.stringify(results)).digest('hex'),
+    'fc42c4ea8eecbc52c8477853140d6365fefb5d597dc80e84eb0b1fc4925e0149');
+});

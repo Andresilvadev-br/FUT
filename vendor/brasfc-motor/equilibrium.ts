@@ -33,13 +33,14 @@ export function shotProbabilities(xg: number, finisher: number, keeper: number, 
   return { onTarget, goal };
 }
 
-interface MatchProfile {
+export interface MatchProfile {
   buildup: number;
   attack: number;
   backline: number;
   keeper: number;
   condition: number;
   speed: number;
+  coverSpeed: number;
   outlets: number;
   support: number;
   control: number;
@@ -54,7 +55,7 @@ export function matchProfile(team: TeamSetup): MatchProfile {
   const shape = FORMATIONS[team.tactic.formation];
   const instructions = team.tactic.instructions ?? presetInstructions(team.tactic.mentality, team.tactic.style);
   const params = paramsFromInstructions(team.tactic.mentality, team.tactic.style, instructions);
-  let buildup = 0, attack = 0, backline = 0, speed = 0, condition = 0;
+  let buildup = 0, attack = 0, backline = 0, speed = 0, coverSpeed = 0, condition = 0;
   let attackWeight = 0, backWeight = 0, total = 0, outlets = 0, support = 0;
   let keeper = 25;
   for (const [i, id] of team.tactic.lineup.entries()) {
@@ -71,6 +72,7 @@ export function matchProfile(team: TeamSetup): MatchProfile {
     attack += finishing(a) * ahead;
     backline += defending * behind;
     speed += (.65 * a.velocidade + .35 * a.aceleracao) * ahead;
+    coverSpeed += (.65 * a.velocidade + .35 * a.aceleracao) * behind;
     condition += player.condition;
     attackWeight += ahead;
     backWeight += behind;
@@ -80,7 +82,7 @@ export function matchProfile(team: TeamSetup): MatchProfile {
   }
   const result = { buildup: buildup / Math.max(1, total), attack: attack / Math.max(.1, attackWeight),
     backline: backline / Math.max(.1, backWeight), keeper, condition: condition / Math.max(1, total),
-    speed: speed / Math.max(.1, attackWeight), outlets, support, control: params.passAccuracy, instructions };
+    speed: speed / Math.max(.1, attackWeight), coverSpeed: coverSpeed / Math.max(.1, backWeight), outlets, support, control: params.passAccuracy, instructions };
   profiles.set(team, result);
   return result;
 }

@@ -24,8 +24,8 @@ function engines(M, V, home, away, seed, homeAdvantage = false) {
   return [full, fast];
 }
 
-function makeTeam(M, id, formation, style, level = 66, instruction, attribute, roster = 0) {
-  const rng = M.createRng(M.deriveSeed(757, roster));
+function makeTeam(M, id, formation, style, level = 66, instruction, attribute, roster = 0, population = 757) {
+  const rng = M.createRng(M.deriveSeed(population, roster));
   const positions = ['GOL', 'GOL', 'ZAG', 'ZAG', 'ZAG', 'LD', 'LE', 'LD', 'LE', 'VOL', 'VOL', 'MC', 'MC', 'MC', 'MEI', 'MEI', 'PD', 'PE', 'ATA', 'ATA', 'ATA', 'PE'];
   const players = positions.map((position, index) => {
     const { attributes } = M.generateAttributes(position, level + rng.int(-5, 5), rng);
@@ -35,7 +35,7 @@ function makeTeam(M, id, formation, style, level = 66, instruction, attribute, r
       condition: 94 + index % 7, age: 24, overall, potential: 70 };
   });
   // Só a formação altera quais atletas entram. Uma mudança de atributo mantém a escalação do controle.
-  const lineup = M.bestEleven(formation, attribute ? makeTeam(M, id, formation, style, level, instruction, null, roster).players : players);
+  const lineup = M.bestEleven(formation, attribute ? makeTeam(M, id, formation, style, level, instruction, null, roster, population).players : players);
   const mentality = 'equilibrada';
   const instructions = M.presetInstructions(mentality, style);
   if (instruction) {
@@ -47,18 +47,19 @@ function makeTeam(M, id, formation, style, level = 66, instruction, attribute, r
 }
 
 function factor(M, V, item) {
-  const { group, value, pairs } = item;
+  const { group, value, pairs, baseSeed = 20261209 } = item;
+  const population = baseSeed === 20261209 ? 757 : baseSeed;
   const formation = group === 'formação' ? value : group === 'combinação' ? '4-3-3' : '4-2-3-1';
   const style = group === 'estilo' ? value : group === 'combinação' ? 'posse' : 'vertical';
-  const nRosters = 4;
+  const nRosters = baseSeed === 20261209 ? 4 : 12;
   const teams = Array.from({ length: nRosters }, (_, index) => [
-    makeTeam(M, 'A', formation, style, 66, group === 'ordem' ? value : null, group === 'atributo' ? value : null, index),
-    makeTeam(M, 'B', '4-2-3-1', 'vertical', 66, null, null, index)
+    makeTeam(M, 'A', formation, style, 66, group === 'ordem' ? value : null, group === 'atributo' ? value : null, index, population),
+    makeTeam(M, 'B', '4-2-3-1', 'vertical', 66, null, null, index, population)
   ]);
   const wins = [moments(), moments()], goals = [moments(), moments()];
   const winGap = moments(), goalsGap = moments();
   for (let i = 0; i < pairs; i++) {
-    const seed = M.deriveSeed(20261209, 'equilibrium-factor', i);
+    const seed = M.deriveSeed(baseSeed, 'equilibrium-factor', i);
     const [a, b] = teams[i % teams.length];
     const home = engines(M, V, a, b, seed), away = engines(M, V, b, a, seed);
     const w = home.map((r, j) => .5 * (positive(r.homeGoals, r.awayGoals) + positive(away[j].awayGoals, away[j].homeGoals)));
@@ -95,20 +96,26 @@ if (!isMainThread) {
   const V = globalThis.V2, M = V.motor;
   parentPort.postMessage(jobs.map(job => job.index === undefined ? factor(M, V, job) : league(M, V, job)));
 } else {
-  const [rootArg = '.', mode = 'factor', workersArg = '8', multiplierArg = '1', selector] = process.argv.slice(2);
+  const [rootArg = '.', mode = 'factor', workersArg = '8', multiplierArg = '1', selector, seedArg = '20261209'] = process.argv.slice(2);
   const root = resolve(rootArg), workers = Number(workersArg), scale = Number(multiplierArg);
   assert.ok(Number.isInteger(workers) && workers > 0 && scale > 0);
   require(join(root, 'src/engine.js'));
   const M = globalThis.V2.motor;
   const make = (group, values, n) => values.map(value => ({ group, value, pairs: Math.max(1, Math.round(n * scale)) }));
-  const jobs = mode === 'league' ? Array.from({ length: Math.round(200 * scale) }, (_, index) => ({ index })) :
+  const focus = [
+    ...make('formação', ['3-4-3', '4-3-3', '4-2-3-1'], 600),
+    ...make('estilo', ['posse', 'pressao'], 600),
+    ...make('combinação', ['posse + 4-3-3'], 600),
+    ...make('atributo', ['velocidade'], 600)
+  ];
+  const jobs = mode === 'focus' ? focus : mode === 'league' ? Array.from({ length: Math.round(200 * scale) }, (_, index) => ({ index })) :
     [...make('formação', M.FORMATION_IDS, 160), ...make('estilo', M.STYLES, 160), ...make('combinação', ['posse + 4-3-3'], 256),
       ...make('ordem', M.INSTRUCTION_KEYS, 32), ...make('atributo', M.ALL_ATTRIBUTES, 32)];
   const batches = Array.from({ length: workers }, () => ({ size: 0, list: [] }));
   for (const job of jobs) {
     if (selector && !selector.split(',').includes(job.value)) continue;
     const batch = batches.reduce((best, item) => item.size < best.size ? item : best);
-    batch.list.push(job);
+    batch.list.push({ ...job, baseSeed: Number(seedArg) });
     batch.size += job.pairs || 6;
   }
   Promise.all(batches.filter(b => b.size).map(batch => new Promise((done, fail) => {

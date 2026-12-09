@@ -1,3 +1,4 @@
+import { arrivalShare, chanceAt, fieldPressure, mobility, routeCompletion, territoryUtility } from '../../territory.ts';
 import { advantage, finishing, goalkeeping, HOME_FACTOR, matchProfile, matchup, opportunity, PENALTY_XG, shotProbabilities } from '../../equilibrium.ts';
 import { fitsOrder, PLAYER_ORDERS, sanitizeCaptains, sanitizeOrders } from '#lib/domain/player-orders.ts';
 import { positionFit, type Position } from '#lib/domain/positions.ts';
@@ -1120,14 +1121,15 @@ export class Match {
 
 	private speed(s: PlayerState): number {
 		const a = this.player(s.id)!.attributes;
-		const base = 3.0 + a.velocidade * 0.042 + a.aceleracao * 0.01;
+		const territorial = this.rules.football?.territorial;
+		const base = territorial ? mobility(a.velocidade, a.aceleracao, s.condition) : 3.0 + a.velocidade * 0.042 + a.aceleracao * 0.01;
 		const t = this.teams[s.side];
 		const counter = this.tick < this.counterUntil[s.side] ? 1.1 : t.params.counterBoost && this.tick - t.regainTick < 8 ? 1 + 0.08 * t.params.counterBoost : 1;
 		// Recomposição: logo após perder a bola, quem recompõe volta mais rápido.
 		const other = this.teams[OTHER[s.side]];
 		const recover = this.tick - other.regainTick < 6 ? 1 + 0.08 * (t.params.retreat - 0.5) : 1;
 		const injured = s.injured ? 0.6 : 1;
-		return base * this.physFactor(s) * counter * recover * injured * (1 + (this.homeBoost(s.side) - 1) * 0.5);
+		return base * (territorial ? 1 : this.physFactor(s)) * counter * recover * injured * (1 + (this.homeBoost(s.side) - 1) * 0.5);
 	}
 
 	private physFactor(s: PlayerState): number {
@@ -1386,6 +1388,7 @@ export class Match {
 		}
 
 		// Passes
+		const territorial = this.rules.football?.territorial;
 		const visionRange = 22 + a.visao * 0.42;
 		const line = this.offsideLine(side);
 		for (const m of mates) {
@@ -1405,11 +1408,13 @@ export class Match {
 			const through = runner && tx > line - 7 && spaceBehind > depthNeed && a.visao > 50;
 			let throughFactor = 1;
 			if (through) {
-				const defenders = this.onPitch(OTHER[side]);
-				const defPace = defenders.reduce((acc, o) => acc + this.player(o.id)!.attributes.velocidade, 0) /
-					(this.rules.football ? Math.max(1, defenders.length) : 11);
 				tx = Math.min(PITCH.length - 9, line + Math.min(20, spaceBehind * 0.55));
-				throughFactor = clamp((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+				if (!territorial) {
+					const defenders = this.onPitch(OTHER[side]);
+					const defPace = defenders.reduce((acc, o) => acc + this.player(o.id)!.attributes.velocidade, 0) /
+						(this.rules.football ? Math.max(1, defenders.length) : 11);
+					throughFactor = clamp((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+				}
 			}
 			// Leitura do passe: quem tem boa visão/decisão quase nunca serve um atleta impedido.
 			// Leitura do impedimento: impedimentos claros quase nunca são servidos; os milimétricos
@@ -1422,7 +1427,12 @@ export class Match {
 				if (this.profiles) {
 					// A corrida mede se o atacante chega. A bola ainda pode ser interceptada no caminho.
 					const path = this.passSuccess(owner, absX, absY, opps, dist(owner.x, owner.y, absX, absY));
-					prob *= .58 + path * .42;
+					if (territorial && this.profiles) {
+						const rival = this.profiles[OTHER[side]];
+						const race = arrivalShare(mobility(mi.attributes.velocidade, mi.attributes.aceleracao, m.condition),
+							mobility(rival.coverSpeed, rival.coverSpeed, rival.condition), spaceBehind * .06);
+						prob = path * race;
+					} else prob *= .58 + path * .42;
 				}
 			} else prob = this.passSuccess(owner, absX, absY, opps, d);
 			const progress = tx - ax;
@@ -1430,6 +1440,7 @@ export class Match {
 			const space = Math.min(8, this.nearestOpponentDistanceTo(OTHER[side], absX, absY));
 			const pw = p.progressWeight * rb(bias.progress) * (this.tick < this.counterUntil[side] ? 1.4 : 1) * (justWon ? 1 - 0.2 * (p.retain - 0.5) : 1);
 			let u = Math.pow(prob, 1.2 * safety) * (0.4 + Math.max(0, progress) * 0.032 * pw + recvXg * 5 + space * 0.025);
+			if (territorial) u = .65 * u + .35 * territoryUtility(progress, prob, PITCH.length - tx, space);
 			if (d < 18) u += 0.12 * shortB;
 			if (d > 30) u += 0.12 * longB;
 			if (Math.abs(ty - PITCH.width / 2) > 22) u += 0.1 * p.wideBias;
@@ -1516,6 +1527,11 @@ export class Match {
 		if (trx > 80) {
 			for (const o of opps) if (dist(o.x, o.y, tx, ty) < 4.5) threat += 0.1;
 			void try_;
+		}
+		if (this.rules.football?.territorial) {
+			const skill = (.55 * a.passe + .25 * a.visao + .20 * a.tecnica) * this.techFactor(owner) * this.homeBoost(owner.side);
+			const pressureLoad = fieldPressure((1 - pressure) * 8, 0, this.tick < this.counterUntil[owner.side]);
+			return routeCompletion(d, skill * this.teams[owner.side].params.passAccuracy, pressureLoad, threat);
 		}
 		return clamp(base * pressure * (1 - Math.min(0.85, threat)), 0.05, 0.985);
 	}
@@ -1835,6 +1851,10 @@ export class Match {
 			// A trajetória avalia o espaço do lance. A pressão coletiva também fecha ou abre o chute.
 			xg = penalty ? PENALTY_XG : opportunity(geometry * .86 + .012,
 				(football?.conversion ?? 1) * 1.15, edge * .44 + this.opportunityEdge[side] * .09);
+			if (football?.territorial && !penalty) {
+				xg = chanceAt(ax, ay, fieldPressure(pressure * .72, boxDef, this.tick < this.counterUntil[side]),
+					football.conversion, header);
+			}
 			({ onTarget, goal: pGoalGivenTarget } = shotProbabilities(xg, finishing(a, header),
 				gk ? goalkeeping(gk) : 25, shooter.condition, gkState?.condition ?? 65, blockChance, penalty));
 		}

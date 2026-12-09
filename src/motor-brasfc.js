@@ -100,6 +100,50 @@ var BRASFC_MOTOR = (() => {
     valueAt: () => valueAt
   });
 
+  // vendor/brasfc-motor/lib/engine/types.ts
+  var PITCH = { length: 105, width: 68, goalWidth: 7.32, boxDepth: 16.5, boxWidth: 40.3 };
+  var LEGACY_ENGINE_VERSION = "0.5.0";
+  var ENGINE_VERSION = "0.5.3";
+  var DEFAULT_RULES = { maxSubs: 5, maxWindows: 3, halfMinutes: 45, homeAdvantage: true, redCardReorg: true };
+
+  // vendor/brasfc-motor/lib/engine/geometry.ts
+  function toRel(side, x, y) {
+    return side === "home" ? [x, y] : [PITCH.length - x, PITCH.width - y];
+  }
+  var toAbs = toRel;
+  function dist(ax, ay, bx, by) {
+    const dx = ax - bx;
+    const dy = ay - by;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function segmentDistance(px, py, ax, ay, bx, by) {
+    const vx = bx - ax;
+    const vy = by - ay;
+    const len2 = vx * vx + vy * vy || 1;
+    let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const ex = px - (ax + t * vx);
+    const ey = py - (ay + t * vy);
+    return { d: Math.sqrt(ex * ex + ey * ey), t };
+  }
+  function baseXg(ax, ay) {
+    const dx = Math.max(0.5, PITCH.length - ax);
+    const dy = Math.abs(PITCH.width / 2 - ay);
+    const d = Math.hypot(dx, dy);
+    const byDistance = 1 / (1 + Math.exp(0.18 * (d - 5)));
+    const half = PITCH.goalWidth / 2;
+    const angle = Math.atan2(PITCH.goalWidth * dx, dx * dx + dy * dy - half * half);
+    const central = Math.atan2(PITCH.goalWidth * d, d * d - half * half);
+    const angleFactor = Math.max(0.05, Math.min(1, angle / central));
+    return byDistance * angleFactor;
+  }
+  function inBox(ax, ay) {
+    return ax >= PITCH.length - PITCH.boxDepth && Math.abs(ay - PITCH.width / 2) <= PITCH.boxWidth / 2;
+  }
+  function clampToPitch(x, y) {
+    return [Math.max(0.5, Math.min(PITCH.length - 0.5, x)), Math.max(0.5, Math.min(PITCH.width - 0.5, y))];
+  }
+
   // vendor/brasfc-motor/lib/domain/player-orders.ts
   var PLAYER_ORDERS = {
     profundidade: { label: "Atacar profundidade", positions: ["ATA", "PD", "PE", "MEI"], attack: 7, defend: 0, width: 0 },
@@ -611,7 +655,7 @@ var BRASFC_MOTOR = (() => {
     const shape = FORMATIONS[team.tactic.formation];
     const instructions = team.tactic.instructions ?? presetInstructions(team.tactic.mentality, team.tactic.style);
     const params = paramsFromInstructions(team.tactic.mentality, team.tactic.style, instructions);
-    let buildup = 0, attack = 0, backline = 0, speed = 0, condition = 0;
+    let buildup = 0, attack = 0, backline = 0, speed = 0, coverSpeed = 0, condition = 0;
     let attackWeight = 0, backWeight = 0, total = 0, outlets = 0, support = 0;
     let keeper = 25;
     for (const [i, id] of team.tactic.lineup.entries()) {
@@ -631,6 +675,7 @@ var BRASFC_MOTOR = (() => {
       attack += finishing(a) * ahead;
       backline += defending * behind;
       speed += (0.65 * a.velocidade + 0.35 * a.aceleracao) * ahead;
+      coverSpeed += (0.65 * a.velocidade + 0.35 * a.aceleracao) * behind;
       condition += player.condition;
       attackWeight += ahead;
       backWeight += behind;
@@ -645,6 +690,7 @@ var BRASFC_MOTOR = (() => {
       keeper,
       condition: condition / Math.max(1, total),
       speed: speed / Math.max(0.1, attackWeight),
+      coverSpeed: coverSpeed / Math.max(0.1, backWeight),
       outlets,
       support,
       control: params.passAccuracy,
@@ -667,6 +713,72 @@ var BRASFC_MOTOR = (() => {
     const transition = pos(d.laterais - 2) * (a.aoRecuperar === "contra-ataque" ? 0.03 : 5e-3);
     const fatigue = (pos(a.ritmo - 3) + pos(a.pressao - 3)) * (100 - own.condition) * 65e-5;
     return limit(circulation + depth + width - pressing + risk + transition - fatigue, -0.19, 0.19);
+  }
+
+  // vendor/brasfc-motor/territory.ts
+  var cap = (v, min, max) => Math.max(min, Math.min(max, v));
+  function mobility(speed, acceleration, condition) {
+    return (4.9 + (0.7 * speed + 0.3 * acceleration - 60) * 0.027) * (0.72 + 28e-4 * condition);
+  }
+  function arrivalShare(runner, cover, headStart) {
+    return cap(0.5 + (runner - cover) * 0.19 + headStart * 0.04, 0.15, 0.85);
+  }
+  function fieldPressure(chasers, cover, transition) {
+    return cap(chasers * 0.12 + cover * 0.07 - (transition ? 0.07 : 0), 0, 0.54);
+  }
+  function routeCompletion(distance, skill, pressure, congestion, race = 0.5) {
+    return cap(0.93 - distance * 69e-4 + (skill - 60) * 31e-4 - pressure - congestion + (race - 0.5) * 0.24, 0.09, 0.97);
+  }
+  function territoryUtility(progress, probability, distanceToGoal, space) {
+    const gain2 = 0.38 + Math.max(0, progress) * 0.024 + (1 - cap(distanceToGoal / 55, 0, 1)) * 0.39 + space * 0.018;
+    return probability * gain2 - (1 - probability) * (distanceToGoal > 65 ? 0.58 : 0.19);
+  }
+  function chanceAt(x, y, pressure, conversion, headed) {
+    return opportunity(
+      baseXg(x, y) * (headed ? 0.62 : 1) + 8e-3,
+      conversion,
+      -0.25 - 1.15 * pressure
+    );
+  }
+  function projectPossession(rng, own, rival, transition, lead) {
+    const a = own.instructions, d = rival.instructions;
+    const lateRisk = lead < 0 ? 0.1 : lead > 0 ? -0.03 : 0;
+    const wide = rng.next() < cap(0.29 + (a.amplitude - 3) * 0.065 + (a.corredor - 2) * 0.075, 0.14, 0.62);
+    const compact = (d.compactacao - 3) * (wide ? -0.13 : 0.17);
+    const inside = wide ? 16 : 7;
+    const y = PITCH.width / 2 + (rng.next() - 0.5) * inside * 2;
+    let x = transition ? 52 + rng.next() * 14 : 32 + rng.next() * 23;
+    const race = arrivalShare(
+      mobility(own.speed, own.speed, own.condition),
+      mobility(rival.coverSpeed, rival.coverSpeed, rival.condition),
+      (d.linha - 3) * 0.6
+    );
+    const approach = 0.65 * own.buildup + 0.35 * own.attack;
+    let pressure = 0;
+    for (let step = 0; step < 4; step++) {
+      const press = x < 65 ? 0.62 + (d.pressao - 3) * 0.23 : 0.62;
+      const coverage = 0.9 + compact + (rival.backline - 55) * 0.019;
+      pressure = fieldPressure(press, coverage, transition && !step);
+      const near = PITCH.length - x;
+      const danger = baseXg(x, y);
+      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure };
+      const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
+      const support = cap((own.support - 3.5) * 0.036 + (wide ? (own.outlets - 1.5) * 0.037 : 0), -0.1, 0.12);
+      const control = (own.control - 1) * 0.5 + (a.construcao === 1 ? 0.026 : 0);
+      const ahead = Math.min(PITCH.length - 7, x + distance);
+      const contested = distance >= 19 && (a.profundidade >= 3 || transition);
+      const complete = routeCompletion(
+        ahead - x,
+        approach + 15 * (support + control),
+        pressure,
+        cap((rival.backline - 60) * 32e-4, -0.06, 0.09),
+        contested ? race : 0.5
+      );
+      const progress = territoryUtility(ahead - x, complete, PITCH.length - ahead, 3 + support * 20);
+      if (rng.next() >= complete) break;
+      x = progress >= 0.22 ? ahead : Math.min(PITCH.length - 8, x + distance * 0.55);
+    }
+    return null;
   }
 
   // vendor/brasfc-motor/lib/domain/rng.ts
@@ -706,50 +818,6 @@ var BRASFC_MOTOR = (() => {
     return hashString(`${seed}:${parts.join(":")}`);
   }
 
-  // vendor/brasfc-motor/lib/engine/types.ts
-  var PITCH = { length: 105, width: 68, goalWidth: 7.32, boxDepth: 16.5, boxWidth: 40.3 };
-  var LEGACY_ENGINE_VERSION = "0.5.0";
-  var ENGINE_VERSION = "0.5.3";
-  var DEFAULT_RULES = { maxSubs: 5, maxWindows: 3, halfMinutes: 45, homeAdvantage: true, redCardReorg: true };
-
-  // vendor/brasfc-motor/lib/engine/geometry.ts
-  function toRel(side, x, y) {
-    return side === "home" ? [x, y] : [PITCH.length - x, PITCH.width - y];
-  }
-  var toAbs = toRel;
-  function dist(ax, ay, bx, by) {
-    const dx = ax - bx;
-    const dy = ay - by;
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-  function segmentDistance(px, py, ax, ay, bx, by) {
-    const vx = bx - ax;
-    const vy = by - ay;
-    const len2 = vx * vx + vy * vy || 1;
-    let t = ((px - ax) * vx + (py - ay) * vy) / len2;
-    t = Math.max(0, Math.min(1, t));
-    const ex = px - (ax + t * vx);
-    const ey = py - (ay + t * vy);
-    return { d: Math.sqrt(ex * ex + ey * ey), t };
-  }
-  function baseXg(ax, ay) {
-    const dx = Math.max(0.5, PITCH.length - ax);
-    const dy = Math.abs(PITCH.width / 2 - ay);
-    const d = Math.hypot(dx, dy);
-    const byDistance = 1 / (1 + Math.exp(0.18 * (d - 5)));
-    const half = PITCH.goalWidth / 2;
-    const angle = Math.atan2(PITCH.goalWidth * dx, dx * dx + dy * dy - half * half);
-    const central = Math.atan2(PITCH.goalWidth * d, d * d - half * half);
-    const angleFactor = Math.max(0.05, Math.min(1, angle / central));
-    return byDistance * angleFactor;
-  }
-  function inBox(ax, ay) {
-    return ax >= PITCH.length - PITCH.boxDepth && Math.abs(ay - PITCH.width / 2) <= PITCH.boxWidth / 2;
-  }
-  function clampToPitch(x, y) {
-    return [Math.max(0.5, Math.min(PITCH.length - 0.5, x)), Math.max(0.5, Math.min(PITCH.width - 0.5, y))];
-  }
-
   // vendor/brasfc-motor/v2-football.ts
   var clamp = (x, low, high) => Math.max(low, Math.min(high, x));
   var level5 = (x) => clamp(x, 1, 5);
@@ -758,10 +826,12 @@ var BRASFC_MOTOR = (() => {
     return { ...base, pace: base.pace * (context.tier && context.tier > 1 ? 0.97 : 1) };
   }
   function matchEngineRules(context) {
+    const territorial = context.equilibrium !== false && (context.projection === void 0 || context.projection === "territorial");
     return {
       homeAdvantage: context.homeAdvantage !== false,
       football: {
         ...environment(context),
+        ...territorial ? { territorial } : {},
         equilibrium: context.equilibrium !== false,
         decisive: !!context.decisive,
         decider: !!context.decider,
@@ -847,6 +917,7 @@ var BRASFC_MOTOR = (() => {
     const rng = createRng(deriveSeed(seed, "fast-football-v2"));
     const tuning = environment(context);
     const unified = context.equilibrium !== false;
+    const territorial = unified && (context.projection === void 0 || context.projection === "territorial");
     const measuredPace = unified && context.projection !== "initial";
     const teams = { home: model(home), away: model(away) };
     const opportunities = context.country === "BRA" ? 2.04 : context.country === "ENG" ? 1.76 : context.country === "GER" ? 1.82 : 1.96;
@@ -854,9 +925,9 @@ var BRASFC_MOTOR = (() => {
     const score = { home: 0, away: 0 };
     const stats = { home: empty(), away: empty() };
     const events = [];
-    const edge = measured ? { home: matchup(measured.home, measured.away), away: matchup(measured.away, measured.home) } : { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
+    const edge = territorial ? { home: 0, away: 0 } : measured ? { home: matchup(measured.home, measured.away), away: matchup(measured.away, measured.home) } : { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
     const homeAdvantage = context.homeAdvantage !== false ? 0.095 : 0;
-    const ceiling = measuredPace ? 0.72 : unified ? 0.66 : 0.78;
+    const ceiling = territorial ? 0.63 : measuredPace ? 0.72 : unified ? 0.66 : 0.78;
     const baseBalance = clamp((measured ? advantage(measured.home, measured.away, "home", context.homeAdvantage !== false) : (teams.home.ability - teams.away.ability) * 0.047 + homeAdvantage) + edge.home - edge.away, -ceiling, ceiling);
     const daily = createRng((seed ^ 2654435769) >>> 0);
     const form = unified ? (daily.next() - daily.next()) * 0.14 : 0;
@@ -897,17 +968,26 @@ var BRASFC_MOTOR = (() => {
           s.injuries++;
           events.push({ type: "injury", minute: start + rng.int(1, 15), side });
         }
-        const shoots = poisson(rng, (measuredPace ? opportunities : unified ? 2.29 : 2.36) * pace * (1 + (unified ? 0.39 : 0.32) * Math.abs(balance)) * Math.exp(sign * balance * 0.62 + edge[side]) / Math.cosh(balance * 0.62) * chasing * exposure);
+        const finish = measured?.[side];
+        const marking = measured?.[opp];
+        const chances = [];
+        if (territorial && finish && marking) {
+          const possessions = poisson(rng, opportunities * 3.35 * pace * Math.exp(sign * balance * 0.37));
+          for (let i = 0; i < possessions; i++) {
+            const counter = rng.next() < clamp(0.2 + (instructions.aoRecuperar === "contra-ataque" ? 0.09 : 0) + (marking.instructions.laterais - 2) * 0.035 + sign * balance * 0.11, 0.07, 0.42);
+            const attack2 = projectPossession(rng, finish, marking, counter, start >= 60 ? goalDiff : 0);
+            if (attack2) chances.push(chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion, false));
+          }
+        }
+        const shoots = territorial ? chances.length : poisson(rng, (measuredPace ? opportunities : unified ? 2.29 : 2.36) * pace * (1 + (unified ? 0.39 : 0.32) * Math.abs(balance)) * Math.exp(sign * balance * 0.62 + edge[side]) / Math.cosh(balance * 0.62) * chasing * exposure);
         const penalty = rng.next() < (unified ? 0.018 : 0.0145) * Math.exp(sign * balance * 0.4);
         if (penalty) s.penalties++;
         for (let i = 0; i < shoots + Number(penalty); i++) {
           const kick = i === shoots;
           const minute = start + rng.int(1, 15);
-          const roll = rng.next();
+          const roll = territorial ? 0 : rng.next();
           const raw = kick ? PENALTY_XG : roll < 0.65 ? 0.045 : roll < 0.93 ? 0.145 : 0.31;
-          const xg = kick ? raw : unified ? opportunity(raw, tuning.conversion, sign * balance * 0.47 + edge[side] * 0.44) : clamp(raw * Math.exp(sign * balance * 0.49 + edge[side]) * tuning.conversion / (1 + 0.18 * Math.abs(balance)), 0.025, 0.62);
-          const finish = measured?.[side];
-          const marking = measured?.[opp];
+          const xg = kick ? raw : territorial ? chances[i] : unified ? opportunity(raw, tuning.conversion, sign * balance * 0.47 + edge[side] * 0.44) : clamp(raw * Math.exp(sign * balance * 0.49 + edge[side]) * tuning.conversion / (1 + 0.18 * Math.abs(balance)), 0.025, 0.62);
           const blocked = marking && !kick ? clamp(0.14 + (marking.backline - 60) * 3e-3 + (marking.instructions.compactacao - 3) * 0.018, 0.07, 0.28) : 0;
           const sampled = finish && marking ? shotProbabilities(xg, finish.attack, marking.keeper, finish.condition - start * 0.14, marking.condition - start * 0.14, blocked, kick) : null;
           const hit = sampled?.onTarget ?? (kick ? 0.89 : clamp(0.35 + (xg - 0.111) * 0.56 + (attack.finish - 64) * 15e-4, 0.25, 0.7));
@@ -2378,13 +2458,14 @@ var BRASFC_MOTOR = (() => {
     }
     speed(s) {
       const a = this.player(s.id).attributes;
-      const base = 3 + a.velocidade * 0.042 + a.aceleracao * 0.01;
+      const territorial = this.rules.football?.territorial;
+      const base = territorial ? mobility(a.velocidade, a.aceleracao, s.condition) : 3 + a.velocidade * 0.042 + a.aceleracao * 0.01;
       const t = this.teams[s.side];
       const counter = this.tick < this.counterUntil[s.side] ? 1.1 : t.params.counterBoost && this.tick - t.regainTick < 8 ? 1 + 0.08 * t.params.counterBoost : 1;
       const other = this.teams[OTHER2[s.side]];
       const recover = this.tick - other.regainTick < 6 ? 1 + 0.08 * (t.params.retreat - 0.5) : 1;
       const injured = s.injured ? 0.6 : 1;
-      return base * this.physFactor(s) * counter * recover * injured * (1 + (this.homeBoost(s.side) - 1) * 0.5);
+      return base * (territorial ? 1 : this.physFactor(s)) * counter * recover * injured * (1 + (this.homeBoost(s.side) - 1) * 0.5);
     }
     physFactor(s) {
       return 0.68 + 0.32 * (s.condition / 100);
@@ -2606,6 +2687,7 @@ var BRASFC_MOTOR = (() => {
         const restraint = this.rules.football && goalDist > 20 ? 0.8 : 1;
         options.push({ u: u * restraint * rb(bias.shoot), run: () => this.shoot(owner, false) });
       }
+      const territorial = this.rules.football?.territorial;
       const visionRange = 22 + a.visao * 0.42;
       const line = this.offsideLine(side);
       for (const m of mates) {
@@ -2622,10 +2704,12 @@ var BRASFC_MOTOR = (() => {
         const through = runner && tx > line - 7 && spaceBehind > depthNeed && a.visao > 50;
         let throughFactor = 1;
         if (through) {
-          const defenders = this.onPitch(OTHER2[side]);
-          const defPace = defenders.reduce((acc, o) => acc + this.player(o.id).attributes.velocidade, 0) / (this.rules.football ? Math.max(1, defenders.length) : 11);
           tx = Math.min(PITCH.length - 9, line + Math.min(20, spaceBehind * 0.55));
-          throughFactor = clamp4((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+          if (!territorial) {
+            const defenders = this.onPitch(OTHER2[side]);
+            const defPace = defenders.reduce((acc, o) => acc + this.player(o.id).attributes.velocidade, 0) / (this.rules.football ? Math.max(1, defenders.length) : 11);
+            throughFactor = clamp4((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+          }
         }
         if (offside && this.rng.next() > (1 - (a.visao + a.decisoes) / 200) * 0.22 / (1 + (tx - line) * 0.8)) continue;
         const [absX, absY] = toAbs(side, tx, ty);
@@ -2634,7 +2718,15 @@ var BRASFC_MOTOR = (() => {
           prob = clamp4(throughFactor * (0.8 + a.passe / 500), 0.15, 0.9);
           if (this.profiles) {
             const path = this.passSuccess(owner, absX, absY, opps, dist(owner.x, owner.y, absX, absY));
-            prob *= 0.58 + path * 0.42;
+            if (territorial && this.profiles) {
+              const rival = this.profiles[OTHER2[side]];
+              const race = arrivalShare(
+                mobility(mi.attributes.velocidade, mi.attributes.aceleracao, m.condition),
+                mobility(rival.coverSpeed, rival.coverSpeed, rival.condition),
+                spaceBehind * 0.06
+              );
+              prob = path * race;
+            } else prob *= 0.58 + path * 0.42;
           }
         } else prob = this.passSuccess(owner, absX, absY, opps, d);
         const progress = tx - ax;
@@ -2642,6 +2734,7 @@ var BRASFC_MOTOR = (() => {
         const space = Math.min(8, this.nearestOpponentDistanceTo(OTHER2[side], absX, absY));
         const pw = p.progressWeight * rb(bias.progress) * (this.tick < this.counterUntil[side] ? 1.4 : 1) * (justWon ? 1 - 0.2 * (p.retain - 0.5) : 1);
         let u = Math.pow(prob, 1.2 * safety) * (0.4 + Math.max(0, progress) * 0.032 * pw + recvXg * 5 + space * 0.025);
+        if (territorial) u = 0.65 * u + 0.35 * territoryUtility(progress, prob, PITCH.length - tx, space);
         if (d < 18) u += 0.12 * shortB;
         if (d > 30) u += 0.12 * longB;
         if (Math.abs(ty - PITCH.width / 2) > 22) u += 0.1 * p.wideBias;
@@ -2708,6 +2801,11 @@ var BRASFC_MOTOR = (() => {
       if (trx > 80) {
         for (const o of opps) if (dist(o.x, o.y, tx, ty) < 4.5) threat += 0.1;
         void try_;
+      }
+      if (this.rules.football?.territorial) {
+        const skill = (0.55 * a.passe + 0.25 * a.visao + 0.2 * a.tecnica) * this.techFactor(owner) * this.homeBoost(owner.side);
+        const pressureLoad = fieldPressure((1 - pressure) * 8, 0, this.tick < this.counterUntil[owner.side]);
+        return routeCompletion(d, skill * this.teams[owner.side].params.passAccuracy, pressureLoad, threat);
       }
       return clamp4(base * pressure * (1 - Math.min(0.85, threat)), 0.05, 0.985);
     }
@@ -3001,6 +3099,15 @@ var BRASFC_MOTOR = (() => {
           (football?.conversion ?? 1) * 1.15,
           edge * 0.44 + this.opportunityEdge[side] * 0.09
         );
+        if (football?.territorial && !penalty) {
+          xg = chanceAt(
+            ax,
+            ay,
+            fieldPressure(pressure * 0.72, boxDef, this.tick < this.counterUntil[side]),
+            football.conversion,
+            header
+          );
+        }
         ({ onTarget, goal: pGoalGivenTarget } = shotProbabilities(
           xg,
           finishing(a, header),
