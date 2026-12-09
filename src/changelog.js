@@ -5,9 +5,10 @@ window.BRASFC_CHANGELOG = [
   {
     version: '1.0.4',
     date: '2026-12-09',
-    title: 'Vagas no campo da partida',
-    summary: 'As posições fixas da Escalação também no campo da partida, elenco grande inteiro na tela e o retrato do técnico visível em qualquer cor de clube.',
+    title: 'Jogo mais justo',
+    summary: 'Time fraco volta a vencer, menos desfalques por cartão e lesão, propostas pelos seus jogadores ficam raras, vagas da Escalação no campo da partida e filtro de overall por faixa no Mercado.',
     highlights: [
+      { demo: 'moments', title: 'Jogo mais justo', text: 'Time fraco volta a vencer e empatar de vez em quando: a diferença de força pesa menos em cada partida, sem deixar de pesar. E menos desfalques: suspensão a cada 5 amarelos e a maioria das lesões é só pancada.' },
       { demo: 'shirts', title: 'Vagas no campo da partida', text: 'No intervalo e nas paradas, o campo mostra as vagas livres da Escalação (ATA, SA, MC, VOL…). Arraste um titular para uma delas e ele passa a jogar ali; a formação se ajusta sozinha.' },
       { demo: 'beginning', title: 'Retrato do técnico', text: 'Em "O início", o cartão do técnico mostra a silhueta e as iniciais com a tinta certa para a cor do clube: escura em clubes brancos ou amarelos, clara nos escuros.' }
     ],

@@ -92,11 +92,12 @@ O BRASFC V2 usa o motor do **BRASFC original** ([Andresilvadev-br/BRASFC](https:
 
 - **Jogos com treinador humano** rodam no motor completo, segundo a segundo, ao vivo. As decisões tomadas durante o jogo vão para o motor, e o placar gravado é o da partida assistida. Ele simula 22 atletas e a bola, usa 27 atributos e respeita formação, mentalidade, estilo e intensidade de marcação. As partidas têm faltas, cartões, pênaltis, impedimentos, lesões e substituições do treinador automático, além de notas, assistências, posse, finalizações e xG.
 - **Os demais jogos** usam o modelo rápido do próprio BRASFC (`quick.ts`). Esse modelo foi calibrado pelo motor completo. Pênaltis em copas usam a disputa do BRASFC. Como o `quick.ts` só produz placar, o V2 sorteia cartões e lesões nesses jogos nas taxas medidas no motor completo (240 jogos: 4,9 amarelos, 0,41 expulsão e 0,37 lesão por jogo).
+- **Equilíbrio competitivo.** Os dois motores transformam qualquer diferença de força em goleada: um time 20% mais fraco que a liga terminava a temporada sem vitórias. Em cada partida, a distância de nível entre os dois times encolhe para 70% (motor completo) ou 40% (modelo rápido) do que é. Dentro do elenco nada muda, e o craque segue melhor que o reserva.
 - **Atributos.** Os atributos completos vêm do gerador do BRASFC a partir da força, da posição detalhada (ZAG, LD, VOL, PE…) e do id de cada atleta. A tela de elenco mostra um resumo em 7 colunas e a ficha mostra os 27 atributos.
 - **Escalação.** A grade de vagas vira uma formação do próprio motor (cada vaga com a posição e as coordenadas que o motor usa), então a escalação montada no campo é a que joga: cada titular atua na vaga escolhida. Vaga vazia ou de quem está lesionado ou suspenso recebe o reserva que mais rende nela. Atleta fora da posição de origem rende menos, e o banco escolhido é o banco da partida. A seleção automática usa o "melhor 11" do BRASFC (algoritmo húngaro).
 - **Consequências das partidas.**
-  - Três amarelos ou uma expulsão suspendem por um jogo, como no regulamento padrão do BRASFC. Cartões e suspensões são contados por competição: a liga e cada copa têm sua própria contagem.
-  - Lesões duram de 7 a 18 dias, ou até 30 com o atleta esgotado. No V2 isso vira rodadas semanais.
+  - Cinco amarelos ou uma expulsão suspendem por um jogo (o regulamento padrão do BRASFC usa três amarelos, mas o motor dá ~2,5 amarelos por time e jogo e quase toda rodada alguém ficava de fora). Cartões e suspensões são contados por competição: a liga e cada copa têm sua própria contagem.
+  - 60% das lesões são pancadas, sem desfalque. As demais tiram 1 rodada, às vezes 2, e 3 só com o atleta esgotado.
   - A energia do atleta sai da condição final no motor. A recuperação semanal segue o BRASFC: cerca de 30 pontos, conforme a resistência.
 - **Clubes da IA.** Cada clube da IA recebe um dos sete perfis de treinador do BRASFC, com formação, mentalidade e estilo próprios e ajustes durante o jogo.
 
