@@ -303,7 +303,12 @@ globalThis.V2 = (() => {
     return state;
   }
   // Opções de competição da carreira (estaduais, regionais escolhidos e seleções); só valem quando o patch traz os dados.
-  const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true });
+  const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true, vantagem: 2 });
+  // Vantagem do treinador humano: pontos de força somados ao time dele em cada partida (contra outro humano, empata).
+  // Medido no motor completo (time médio da liga, 420 jogos): +3 leva de 1,66 a 2,01 pontos por jogo, +5 a ~2,2, +8 a ~2,4;
+  // um time 20% mais fraco que a liga vai de 0,50 a 0,73, ~0,9 e ~1,4.
+  const EDGE_LEVELS = [0, 3, 5, 8];
+  const coachEdge = state => EDGE_LEVELS[state.options?.vantagem ?? 2] ?? EDGE_LEVELS[2];
   // Criação da carreira em etapas reais (a tela "O início" mostra cada uma quando termina de verdade).
   // Cada yield devolve { step, ...números da etapa }; o valor final é o estado pronto.
   function* careerSteps(catalog, selected, coaches, seed = Date.now(), options = {}) {
@@ -815,7 +820,9 @@ globalThis.V2 = (() => {
   }
   function liveMatch(state, fixture, home, away) {
     const [homeShift, awayShift] = matchShifts(home, away, fixture);
-    return new M.Match({ home: teamSetup(home, fixture, homeShift), away: teamSetup(away, fixture, awayShift), seed: matchSeed(state, fixture), ai: { home: true, away: true },
+    const humans = humanTeams(state), edge = coachEdge(state);
+    const bonus = id => humans.has(id) ? edge : 0;
+    return new M.Match({ home: teamSetup(home, fixture, homeShift + bonus(home.id)), away: teamSetup(away, fixture, awayShift + bonus(away.id)), seed: matchSeed(state, fixture), ai: { home: true, away: true },
       ...(fixture.neutral ? { rules: { homeAdvantage: false } } : {}) });
   }
   function convertFull(state, fixture, home, away, result) {
@@ -2267,8 +2274,8 @@ globalThis.V2 = (() => {
     }
     return focus + ' concluído.';
   }
-  // Valor de mercado na curva do Brasfoot: dobra a cada 5 pontos de força (62 ≈ 1 milhão, 72 ≈ 4 mi, 82 ≈ 16 mi, 90 ≈ 48 mi).
-  function skillValue(skill) { return 1e6 * 2 ** ((skill - 62) / 5); }
+  // Valor de mercado: dobra a cada 4,5 pontos de força (na tela, overall 50 ≈ 1,5 mi, 60 ≈ 7 mi, 70 ≈ 33 mi, 75 ≈ 70 mi).
+  function skillValue(skill) { return 1.5e6 * 2 ** ((skill - 62) / 4.5); }
   function ageValue(age) { return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? .7 : .45; }
   // Preço pedido pelo clube dono: destaque do elenco e contrato longo custam bem acima do valor de mercado.
   function askingPrice(state, player, ownerId) {
@@ -2867,7 +2874,7 @@ globalThis.V2 = (() => {
   }
 
   return { nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
-    autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
+    autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions, EDGE_LEVELS,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,

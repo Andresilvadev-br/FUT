@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.5',
+    date: '2026-12-09',
+    title: 'Vantagem do treinador',
+    summary: 'Times de treinadores de verdade jogam com um pouco mais de força (ajustável), e jogadores bons ficaram bem mais caros.',
+    highlights: [
+      { demo: 'moments', title: 'Vantagem do treinador', text: 'Quem é comandado por um treinador de verdade joga com mais força: Nenhuma, Leve (+3), Normal (+5) ou Forte (+8). Escolha no início do jogo ou em Opções; entre dois treinadores, a vantagem se anula.' }
+    ],
+    novidades: [
+      'Vantagem do treinador (Dificuldade): Nenhuma, Leve, Normal ou Forte, nas Configurações iniciais e em Opções. O padrão é Normal, inclusive nas carreiras salvas.'
+    ],
+    melhorias: [
+      'Preços dos jogadores mais altos e mais íngremes: overall 60 ≈ 7 mi (era 4), 70 ≈ 33 mi (era 16), 75 ≈ 70 mi (era 32). Jogador fraco quase não muda.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '1.0.4',
     date: '2026-12-09',
     title: 'Jogo mais justo',

@@ -169,6 +169,11 @@
     return '<button type="button" class="button ' + style + '" data-umx-press data-action="' + action + '" data-value="' + esc(data) + '"' +
       (blocked ? ' disabled' : '') + extra + '>' + title + '</button>';
   }
+  // Vantagem do treinador humano (career.options.vantagem: índice de V2.EDGE_LEVELS).
+  const EDGE_NAMES = ['Nenhuma', 'Leve', 'Normal', 'Forte'];
+  const edgeSelect = (input, current) => '<select data-input="' + input + '" aria-label="Vantagem do treinador">' +
+    EDGE_NAMES.map((name, level) => option(level, name + (level ? ' (+' + V2.EDGE_LEVELS[level] + ' de força)' : ''), current ?? 2)).join('') + '</select>';
+  const EDGE_HINT = 'Os times comandados por treinadores de verdade jogam com um pouco mais de força nas partidas. Entre dois treinadores, a vantagem se anula.';
   function option(value, label, expected) {
     return '<option value="' + esc(value) + '"' + (String(value) === String(expected) ? ' selected' : '') + '>' + esc(label) + '</option>';
   }
@@ -388,7 +393,8 @@
     const competitions = '<section class="group"><h2>Competições</h2>' +
       '<p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p>' +
       '<div class="option-checks">' + check('opt-selecoes', '1', options.selecoes, 'Seleções e Copa do Mundo', !withNations) + '</div>' +
-      (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : '') + '</section>';
+      (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : '') + '</section>' +
+      '<section class="group"><h2>Dificuldade</h2><label class="option-row"><span><b>Vantagem do treinador</b><small>' + EDGE_HINT + '</small></span>' + edgeSelect('opt-edge', options.vantagem) + '</label></section>';
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + '<h1>Configurações iniciais</h1>' + themeToggle() + '</header>' +
       '<div class="setup-grid">' + '<div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div>' +
       '<footer class="dialog-foot">' + btn('« Voltar ao início', 'route', 'home') + btn('Iniciar jogo »', 'start', '', 'primary') + '</footer></section></main>';
@@ -1436,7 +1442,8 @@
     return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. ' +
       'Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? ' checked' : '') + '></label>' +
       '<label class="option-row"><span><b>Rodada com vários treinadores</b><small>Tela dividida: as ligas de todos os treinadores jogam ao mesmo tempo, cada uma no seu painel. ' +
-      'Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option('dividida', 'Tela dividida', liveLayout()) + option('sequencial', 'Uma liga por vez', liveLayout()) + '</select></label></div>';
+      'Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option('dividida', 'Tela dividida', liveLayout()) + option('sequencial', 'Uma liga por vez', liveLayout()) + '</select></label>' +
+      '<label class="option-row"><span><b>Vantagem do treinador</b><small>' + EDGE_HINT + ' Vale a partir da próxima rodada.</small></span>' + edgeSelect('edge', career.options?.vantagem) + '</label></div>';
   }
   /* ---------- janelas ---------- */
   function modalMarkup(club) {
@@ -3032,6 +3039,7 @@
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; render(); rememberSoon(); return;
+        case 'edge': if (!live) { (career.options ||= {}).vantagem = Number(value); render(); rememberSoon(); } return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':
@@ -3064,6 +3072,7 @@
           render(); break;
         case 'opt-estaduais': draft.options.estaduais = field.checked; render(); break;
         case 'opt-selecoes': draft.options.selecoes = field.checked; render(); break;
+        case 'opt-edge': draft.options.vantagem = Number(value); render(); break;
         case 'opt-regional': draft.options.regionais = field.checked ? [...new Set([...draft.options.regionais, value])] : draft.options.regionais.filter(key => key !== value); render(); break;
         case 'coach-country': draft.coaches[index].country = value; draft.coaches[index].clubId = ''; render(); break;
         case 'coach-club': draft.coaches[index].clubId = value; render(); break;
