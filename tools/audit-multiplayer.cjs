@@ -1,7 +1,7 @@
 'use strict';
 /* Fase 05 · E2E do multiplayer local (hot seat), totalmente offline.
    Uso: node tools/audit-multiplayer.cjs [--coaches 4] [--layout dividida|sequencial] [--mode countries|same|mixed]
-        [--size 1920x1080] [--rounds 1] [--crash] [--motion] [--shots pasta] [--transfer]
+        [--size 1920x1080] [--rounds 1] [--crash] [--motion] [--shots pasta] [--transfer] [--manual-reload]
    Cria a carreira pela interface, passa a vez de cada treinador, joga rodadas completas com intervenções
    individuais (substituição, mentalidade e arraste no campo), confere a fila por ordem de criação, o isolamento
    entre treinadores, a retomada depois de fechar o jogo à força e os resultados gravados no save. */
@@ -225,6 +225,11 @@ async function main() {
           log('retomada'); const resumed = await readSave();
           assert.ok(resumed.log, 'a rodada continua no save');
           assert.equal(resumed.log.decisions, saved.log.decisions, 'decisões preservadas');
+          if (saved.log.subs !== null && resumed.log.tick === saved.log.tick) {
+            assert.equal(resumed.log.actor, saved.log.actor, 'treinador da janela preservado');
+            assert.equal(resumed.log.reason, saved.log.reason, 'motivo da parada preservado');
+            assert.equal(resumed.log.queue, saved.log.queue, 'fila de intervenções preservada');
+          }
           assert.ok(resumed.log.tick >= saved.log.tick - 1, 'relógio preservado');
           report.crash = { tickBefore: saved.log.tick, tickResumed: resumed.log.tick, decisions: resumed.log.decisions };
           // Uma janela obrigatória ou a passagem de liga ocupa o lugar do botão
@@ -309,6 +314,7 @@ async function main() {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
   assert.equal(overflow, false, 'sem rolagem horizontal');
   report.heapMB = +((await page.evaluate(() => performance.memory?.usedJSHeapSize || 0)) / 1048576).toFixed(1);
+  if (flag('crash')) assert.ok(report.crash, 'a queda e a retomada foram exercitadas');
   assert.deepEqual(remote, [], 'nenhuma requisição externa');
   assert.deepEqual(errors, [], 'sem exceções na página');
   report.offline = true;
