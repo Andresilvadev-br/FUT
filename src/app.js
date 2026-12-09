@@ -2143,14 +2143,20 @@
   }
 
   /* ---------- propostas ---------- */
+  // Proposta pelo seu jogador é rara: depois de uma, o clube passa OFFER_REST rodadas sem outra; dali em diante a
+  // chance é 1 em OFFER_REST por rodada. Em média, uma proposta a cada ~28 rodadas.
+  const OFFER_REST = 14;
   function generateOffers(week) {
     career.offers = [];
     if (career.complete) return;
+    const wait = career.offerWait ||= {};
     for (const coach of career.coaches) {
       const club = career.clubs[coach.clubId];
       if (!club) continue;
+      if (wait[club.id] == null) wait[club.id] = OFFER_REST;
+      if (wait[club.id] > 0) { wait[club.id]--; continue; }
       const rng = V2.random(career.seed + '|oferta|' + career.year + '|' + week + '|' + club.id);
-      if (rng() > .38) continue;
+      if (rng() > 1 / OFFER_REST) continue;
       const candidates = club.players.filter(player => !player.loan && !player.retiring && player.position !== 'GOL' && club.players.filter(entry => entry.position === player.position).length > 3);
       if (!candidates.length || club.players.length <= 15) continue;
       const player = candidates.sort((a, b) => b.skill - a.skill)[Math.floor(rng() * Math.min(8, candidates.length))];
@@ -2159,6 +2165,7 @@
       if (!buyers.length) continue;
       const buyer = buyers[Math.floor(rng() * buyers.length)];
       career.offers.push({ id: club.id + '|' + week + '|' + player.id, clubId: club.id, buyer: buyer.id, playerId: player.id, price, countered: false });
+      wait[club.id] = OFFER_REST;
     }
   }
   function maybeShowOffer() {

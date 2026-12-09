@@ -20,6 +20,7 @@ window.BRASFC_CHANGELOG = [
     ],
     otimizacoes: [],
     correcoes: [
+      'Propostas de outros clubes pelos seus jogadores chegavam quase toda rodada: agora são raras, cerca de uma a cada 28 rodadas, nunca duas seguidas.',
       'Elenco com muitos jogadores era cortado no fim da tabela: agora a tabela rola, com o cabeçalho fixo.',
       'Retrato do técnico ficava todo branco em clubes de cor clara (como o Novorizontino).'
     ]
