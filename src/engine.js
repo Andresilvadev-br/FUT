@@ -303,12 +303,7 @@ globalThis.V2 = (() => {
     return state;
   }
   // Opções de competição da carreira (estaduais, regionais escolhidos e seleções); só valem quando o patch traz os dados.
-  const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true, vantagem: 2 });
-  // Vantagem do treinador humano: pontos de força somados ao time dele em cada partida (contra outro humano, empata).
-  // Medido no motor completo (time médio da liga, 420 jogos): +3 leva de 1,66 a 2,01 pontos por jogo, +5 a ~2,2, +8 a ~2,4;
-  // um time 20% mais fraco que a liga vai de 0,50 a 0,73, ~0,9 e ~1,4.
-  const EDGE_LEVELS = [0, 3, 5, 8];
-  const coachEdge = state => EDGE_LEVELS[state.options?.vantagem ?? 2] ?? EDGE_LEVELS[2];
+  const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true });
   // Criação da carreira em etapas reais (a tela "O início" mostra cada uma quando termina de verdade).
   // Cada yield devolve { step, ...números da etapa }; o valor final é o estado pronto.
   function* careerSteps(catalog, selected, coaches, seed = Date.now(), options = {}) {
@@ -818,11 +813,19 @@ globalThis.V2 = (() => {
     const a = levelOf(home, fixture), b = levelOf(away, fixture), mid = (a + b) / 2;
     return [(mid - a) * (1 - BALANCE), (mid - b) * (1 - BALANCE)];
   }
+  // Vantagem do treinador de verdade: força somada ao time dele na partida contra a IA. Base de EDGE_BASE pontos, mais
+  // EDGE_UNDERDOG de cada ponto que o adversário tem a mais. Com o pior time da liga ainda dá para brigar; com time
+  // forte o bônus é pequeno e o jogo não vira passeio.
+  const EDGE_BASE = typeof globalThis.BRASFC_EDGE_BASE === 'number' ? globalThis.BRASFC_EDGE_BASE : 1.5;
+  const EDGE_UNDERDOG = typeof globalThis.BRASFC_EDGE_UNDERDOG === 'number' ? globalThis.BRASFC_EDGE_UNDERDOG : .4;
+  const coachEdge = gap => EDGE_BASE + EDGE_UNDERDOG * Math.max(0, gap);
   function liveMatch(state, fixture, home, away) {
     const [homeShift, awayShift] = matchShifts(home, away, fixture);
-    const humans = humanTeams(state), edge = coachEdge(state);
-    const bonus = id => humans.has(id) ? edge : 0;
-    return new M.Match({ home: teamSetup(home, fixture, homeShift + bonus(home.id)), away: teamSetup(away, fixture, awayShift + bonus(away.id)), seed: matchSeed(state, fixture), ai: { home: true, away: true },
+    const humans = humanTeams(state), gap = levelOf(away, fixture) - levelOf(home, fixture);
+    // Contra outro humano a vantagem se anula; contra a IA, o treinador de verdade sempre leva a dele.
+    const homeEdge = humans.has(home.id) && !humans.has(away.id) ? coachEdge(gap) : 0;
+    const awayEdge = humans.has(away.id) && !humans.has(home.id) ? coachEdge(-gap) : 0;
+    return new M.Match({ home: teamSetup(home, fixture, homeShift + homeEdge), away: teamSetup(away, fixture, awayShift + awayEdge), seed: matchSeed(state, fixture), ai: { home: true, away: true },
       ...(fixture.neutral ? { rules: { homeAdvantage: false } } : {}) });
   }
   function convertFull(state, fixture, home, away, result) {
@@ -2874,7 +2877,7 @@ globalThis.V2 = (() => {
   }
 
   return { nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
-    autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions, EDGE_LEVELS,
+    autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     motor: M, engineVersion: M.ENGINE_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
