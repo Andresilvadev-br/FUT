@@ -149,12 +149,16 @@ jobs:
           $jogo = Join-Path $env:TEMP 'BRASFC-auto'
           New-Item -ItemType Directory -Force $jogo | Out-Null
           Copy-Item dist/BRASFC-V2-teste.exe "$jogo/BRASFC-V2-teste.exe"
-          Copy-Item dist/BRASFC-V2.exe "$server/BRASFC-V2-teste.exe"
+          $candidate = "$server/BRASFC-V2-teste.exe"
+          Copy-Item dist/BRASFC-V2-teste.exe $candidate
+          # Um byte ao fim do PE muda o hash e mantém o servidor de atualização local.
+          $stream = [IO.File]::Open((Resolve-Path $candidate).Path, 'Append')
+          try { $stream.WriteByte(0x42) } finally { $stream.Dispose() }
           Write-Checksums
           $http = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory srv -PassThru
           Start-Sleep -Seconds 3
           $line = Run "$jogo/BRASFC-V2-teste.exe"
-          if ((Get-FileHash "$jogo/BRASFC-V2-teste.exe").Hash -ne (Get-FileHash dist/BRASFC-V2.exe).Hash) { throw 'o .exe não se atualizou' }
+          if ((Get-FileHash "$jogo/BRASFC-V2-teste.exe").Hash -ne (Get-FileHash $candidate).Hash) { throw 'o .exe não se atualizou' }
           Close
           Stop-Process $http -Force
           $line = Run "$jogo/BRASFC-V2-teste.exe"
