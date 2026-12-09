@@ -369,7 +369,7 @@ globalThis.V2 = (() => {
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
-      schema: 1, seed, dateScale: 1000, management: 1, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
+      schema: 1, seed, dateScale: 1000, management: 1, financeEdition: 1, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
       catalogName: catalog.name, clubs: structuredClone(clubs), history: [],
       coaches: coaches.map(coach => ({ name: coach.name.trim(), clubId: coach.clubId })),
       latest: null, marketLedger: [], news: [], options: { ...defaultOptions(), ...options },
@@ -1489,12 +1489,16 @@ globalThis.V2 = (() => {
       }
     }
   }
-  // Premiação da liga pela colocação final: do campeão (meia cota de TV por semana da temporada) ao último (um décimo).
+  // A premiação da liga usa as datas da própria competição. Fases de copa,
+  // datas de seleções e ligas mais longas em outros países não ampliam a verba.
+  // A parcela comum concentra a distribuição sem retirar seu componente esportivo.
   function payLeaguePrizes(state) {
     for (const league of Object.values(state.leagues)) {
       const rows = sortTable(league.table, state.clubs, league.rulesEdition);
+      const dates = state.financeEdition ? fixtureIndex(state.fixtures).competition.get(league.id)?.size || 0 : state.lastWeek;
       rows.forEach((row, index) => {
-        const share = state.lastWeek * (rows.length > 1 ? .5 - .4 * index / (rows.length - 1) : .5);
+        const rank = rows.length > 1 ? 1 - index / (rows.length - 1) : 1;
+        const share = dates * (state.financeEdition ? .24 + .12 * rank : rows.length > 1 ? .5 - .4 * index / (rows.length - 1) : .5);
         cash(state.clubs[row.id], state.week, 'Premiação · ' + (index + 1) + 'º lugar', Math.round(league.tv * share / 1000) * 1000, 'premios');
       });
     }
@@ -2410,7 +2414,7 @@ globalThis.V2 = (() => {
     }
     const lateFrom = new Map();
     for (const [id, dates] of competition) lateFrom.set(id, [...dates].sort((a, b) => b - a)[3] ?? 0);
-    const index = { week, lateFrom, length: fixtures.length };
+    const index = { week, competition, lateFrom, length: fixtures.length };
     fixtureIndexes.set(fixtures, index);
     return index;
   }
@@ -2769,6 +2773,7 @@ globalThis.V2 = (() => {
     if (!state.complete) throw Error('Conclua a temporada para avançar.');
     const { rankings, moves } = seasonMoves(state);
     state.management ||= 1;
+    state.financeEdition = 1;
     nationCache.delete(state);
     const champions = rankings.map(({ league, rows }) => ({ competition: state.definitions[league.country].name + ' · ' + league.name,
       club: state.clubs[league.champion || rows[0].id].name }));
@@ -2816,7 +2821,6 @@ globalThis.V2 = (() => {
       }
       club.book = {};
       club.cashflow = [];
-      cash(club, state.lastWeek, 'Cota da nova temporada', club.division === 1 ? 1200000 : 700000, 'cotas');
     }
     state.year++;
     youthSeason(state);

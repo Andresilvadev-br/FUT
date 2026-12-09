@@ -115,6 +115,7 @@ globalThis.V2Saves = (() => {
       }
     }
     const log = value.liveLog;
+    const interventionReasons = ['half', 'extra', 'extra-half', 'red', 'injury'];
     if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
           entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
@@ -124,7 +125,15 @@ globalThis.V2Saves = (() => {
         (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||
         (log.progress !== undefined && !list(log.progress, entry => object(entry) && integer(entry.tick, 0) && entry.tick <= 10000 && entry.tick <= log.tick &&
           (entry.checkedEvents === undefined || integer(entry.checkedEvents, 0)) &&
-          (entry.breakPeriod === undefined || (integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)))))) invalid('rodada ao vivo');
+          (entry.breakPeriod === undefined || (integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)))) ||
+        // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
+        (log.subs !== undefined && log.subs !== null && !integer(log.subs, 0)) ||
+        (log.actor !== undefined && log.actor !== null && !['home', 'away'].includes(log.actor)) ||
+        (log.forced !== undefined && typeof log.forced !== 'boolean') ||
+        (log.reason != null && !interventionReasons.includes(log.reason)) ||
+        (log.resumePaused !== undefined && typeof log.resumePaused !== 'boolean') ||
+        (log.queue !== undefined && (!list(log.queue, item => object(item) && integer(item.entry, 0) && ['home', 'away'].includes(item.side) &&
+          interventionReasons.includes(item.reason)) || log.queue.length > 40)))) invalid('rodada ao vivo');
     return value;
   }
 
