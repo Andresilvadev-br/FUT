@@ -2,18 +2,17 @@ name: BRASFC V2 para Windows
 
 on:
   push:
-    branches: [main]
+    branches: [main, 'codex/operation-foundation']
     tags: ['v*']
   workflow_dispatch:
     inputs:
       publicar:
         description: Publicar a release depois dos testes
         type: boolean
-        default: true
+        default: false
 
 permissions:
-  contents: write
-  statuses: write
+  contents: read
 
 concurrency:
   group: brasfc-v2-${{ github.ref }}
@@ -43,9 +42,8 @@ jobs:
           BRASFC_UPDATE_TEST: '1'
         run: |
           bash tools/windows-build.sh
-          zip -j dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2.exe dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.html README.md windows/TERCEIROS.txt
-          cd dist
-          sha256sum BRASFC-V2-Windows-x64.zip BRASFC-V2.exe BRASFC-V2-Setup.exe BRASFC-V2.html > SHA256SUMS.txt
+          python3 tools/windows-package.py "$GITHUB_SHA" official
+          (cd dist && sha256sum -c SHA256SUMS.txt)
       - uses: actions/upload-artifact@v4
         with:
           name: BRASFC-V2-Windows-x64
@@ -57,6 +55,7 @@ jobs:
             dist/BRASFC-V2.html
             dist/versao.txt
             dist/SHA256SUMS.txt
+            dist/build.json
 
   # Roda o lançador num Windows de verdade: grava o jogo local e baixa uma versão mais nova de um servidor local.
   teste-windows:
@@ -67,6 +66,14 @@ jobs:
         with:
           name: BRASFC-V2-Windows-x64
           path: dist
+      - name: Conferir hashes e commit dos binários
+        shell: pwsh
+        run: |
+          $meta = Get-Content dist/build.json -Raw | ConvertFrom-Json
+          if ($meta.commit -ne $env:GITHUB_SHA) { throw 'Artefato de outro commit' }
+          foreach ($entry in $meta.sha256.PSObject.Properties) {
+            if ((Get-FileHash "dist/$($entry.Name)").Hash.ToLowerInvariant() -ne $entry.Value) { throw "Hash inválido $($entry.Name)" }
+          }
       - name: Testar o lançador e a atualização
         shell: pwsh
         run: |
@@ -104,10 +111,17 @@ jobs:
           Close
 
           # 2. Servidor local com a versão 9.9.9: o lançador de teste baixa e abre a versão nova.
-          $server = 'srv/x/releases/latest/download'
-          New-Item -ItemType Directory -Force $server | Out-Null
-          Set-Content -NoNewline -Path "$server/versao.txt" -Value "9.9.9`n"
+          $latest = 'srv/x/releases/latest/download'
+          $server = 'srv/x/releases/download/v9.9.9'
+          New-Item -ItemType Directory -Force $latest, $server | Out-Null
+          Set-Content -NoNewline -Path "$latest/versao.txt" -Value '9.9.9'
           (Get-Content dist/BRASFC-V2.html -Raw).Replace('<title>', '<title>ATUALIZADO ') | Set-Content -NoNewline "$server/BRASFC-V2.html"
+          function Write-Checksums {
+            Get-ChildItem $server -File | Where-Object Name -ne 'SHA256SUMS.txt' | ForEach-Object {
+              "$((Get-FileHash $_.FullName).Hash.ToLowerInvariant())  $($_.Name)"
+            } | Set-Content "$server/SHA256SUMS.txt"
+          }
+          Write-Checksums
           $http = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory srv -PassThru
           Start-Sleep -Seconds 3
           $line = Run dist/BRASFC-V2-teste.exe
@@ -135,6 +149,7 @@ jobs:
           New-Item -ItemType Directory -Force $jogo | Out-Null
           Copy-Item dist/BRASFC-V2-teste.exe "$jogo/BRASFC-V2-teste.exe"
           Copy-Item dist/BRASFC-V2.exe "$server/BRASFC-V2-teste.exe"
+          Write-Checksums
           $http = Start-Process python -ArgumentList '-m', 'http.server', '8765', '--bind', '127.0.0.1' -WorkingDirectory srv -PassThru
           Start-Sleep -Seconds 3
           $line = Run "$jogo/BRASFC-V2-teste.exe"
@@ -163,10 +178,34 @@ jobs:
           Close
           Write-Host 'Lançador e atualização ok.'
 
+  homologacao:
+    if: github.ref == 'refs/heads/codex/operation-foundation'
+    needs: [windows, teste-windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compilar pacote isolado
+        env:
+          BRASFC_HOMOLOGATION: '1'
+        run: |
+          bash tools/windows-build.sh
+          python3 tools/windows-package.py "$GITHUB_SHA" homologacao
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BRASFC-V2-homologacao-${{ github.sha }}
+          path: dist/BRASFC-V2-Homologacao-*.zip
+
   publicar:
     needs: [windows, teste-windows]
-    if: github.event_name != 'workflow_dispatch' || inputs.publicar
+    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || inputs.publicar)
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      statuses: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -178,10 +217,19 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           tag="v$(node -p "require('./package.json').version")"
-          if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then tag="$GITHUB_REF_NAME"; fi
-          # BRASFC-V2.html, versao.txt e os .exe são os arquivos que o jogo instalado baixa para se atualizar.
-          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.exe dist/BRASFC-V2.html dist/versao.txt dist/SHA256SUMS.txt)
+          if [[ "$GITHUB_REF_TYPE" == "tag" && "$GITHUB_REF_NAME" != "$tag" ]]; then
+            echo "::error::A tag não corresponde à versão do jogo."
+            exit 1
+          fi
+          test "$(jq -r .commit dist/build.json)" = "$GITHUB_SHA"
+          (cd dist && sha256sum -c SHA256SUMS.txt)
+          files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.exe dist/BRASFC-V2.html dist/versao.txt dist/SHA256SUMS.txt dist/build.json)
           if gh release view "$tag" >/dev/null 2>&1; then
+            git fetch --no-tags origin "refs/tags/$tag"
+            if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]]; then
+              echo "::error::Versão $tag já publicada de outro commit. Incremente a versão para publicar."
+              exit 1
+            fi
             assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
             for file in "${files[@]}"; do
               if ! grep -Fxq "$(basename "$file")" <<< "$assets"; then
@@ -191,9 +239,13 @@ jobs:
           else
             gh release create "$tag" --target "$GITHUB_SHA" --title "BRASFC V2 ${tag#v}" --latest --generate-notes "${files[@]}"
           fi
-          assets=$(gh release view "$tag" --json assets --jq '.assets[].name')
+          published=$(mktemp -d)
+          gh release download "$tag" --dir "$published"
           for file in "${files[@]}"; do
-            grep -Fxq "$(basename "$file")" <<< "$assets"
+            if ! cmp -s "$file" "$published/$(basename "$file")"; then
+              echo "::error::O arquivo publicado $(basename "$file") diverge do build deste commit."
+              exit 1
+            fi
           done
           gh api --method POST "repos/$GITHUB_REPOSITORY/statuses/$GITHUB_SHA" \
             -f state=success -f context=windows-release \
