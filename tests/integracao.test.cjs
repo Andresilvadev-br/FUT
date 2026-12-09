@@ -10,12 +10,13 @@ const career = (coaches, seed = 'integra') => V2.createCareer(base, ['BRA', 'ARG
 const rehire = (state) => state.coaches.forEach((coach, i) => { const offer = !coach.clubId && V2.jobsOf(state, i)[0]; if (offer) V2.acceptJob(state, offer.id); });
 const round = (state, hire = true) => { let latest = null; if (hire) rehire(state); for (let i = 0; i < state.coaches.length; i++) latest = V2.submitTurn(state) || latest; return latest; };
 
-test('jogos com treinador humano usam o motor completo; os demais, o modelo rápido do BRASFC', () => {
+test('motor rápido é o núcleo único: jogos com e sem treinador humano saem da mesma simulação', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }]);
   round(state);
   const week = state.results.filter((r) => r.week === 1);
   const mine = week.find((r) => r.home === 'bra-1-1' || r.away === 'bra-1-1');
-  assert.equal(mine.engine, 'completo');
+  assert.equal(mine.engine, 'rapido');
+  assert.ok(mine.simulation && week.every((r) => r.simulation === mine.simulation));
   assert.ok(mine.stats.home.passes > 100 && mine.stats.home.possession + mine.stats.away.possession === 100);
   assert.equal(mine.events.length, mine.hg + mine.ag);
   assert.ok(week.filter((r) => r !== mine).every((r) => r.engine === 'rapido'));
@@ -62,7 +63,7 @@ test('cartões, lesões e notas do motor chegam aos atletas', () => {
   const players = ['bra-1-1', 'arg-1-1'].flatMap((id) => state.clubs[id].players);
   assert.ok(players.some((p) => p.apps > 0 && p.ratingSum / p.apps >= 3 && p.ratingSum / p.apps <= 10));
   assert.ok(players.some((p) => p.assists > 0));
-  const full = state.results.filter((r) => r.engine === 'completo');
+  const full = state.results.filter((r) => r.engine === 'rapido' && r.moments);
   const goals = full.reduce((s, r) => s + r.hg + r.ag, 0);
   const tracked = players.reduce((s, p) => s + p.goals, 0);
   assert.ok(tracked <= state.results.reduce((s, r) => s + r.hg + r.ag, 0) && goals > 0);
@@ -564,7 +565,7 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   for (let i = 0; i < state.coaches.length; i++) V2.submitTurn(state);
   assert.equal(state.week, played + 1);
   for (let n = 0; n < 6 && !state.results.some(r => r.week >= played && (r.home === 'arg-1-1' || r.away === 'arg-1-1')); n++) round(state, false);
-  assert.ok(state.results.some(r => r.week >= played && (r.home === 'arg-1-1' || r.away === 'arg-1-1') && r.engine === 'completo'));
+  assert.ok(state.results.some(r => r.week >= played && (r.home === 'arg-1-1' || r.away === 'arg-1-1') && r.engine === 'rapido'));
   // Sem clube, chegam propostas novas de vez em quando, com prazo.
   let tries = 0;
   while (!V2.jobsOf(state, 0).length && tries++ < 12 && !state.complete) round(state, false);
@@ -578,7 +579,7 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   const from = state.week;
   for (let n = 0; n < 6 && !state.complete && !state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId)); n++) round(state);
   if (state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId))) {
-    assert.ok(state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'completo'));
+    assert.ok(state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId) && r.engine === 'rapido'));
   }
 });
 
@@ -681,11 +682,11 @@ test('escalação em grade: arrastar muda formação e vagas, o motor joga com a
   V2.loadLineupPreset(state, club.id, 0);
   assert.equal(club.tactic.grid.le, b);
   assert.equal(V2.teamSetup(club).tactic.instructions.corredor, 3);
-  // Save recarregado: a formação da grade é registrada de novo e a rodada roda no motor completo.
+  // Save recarregado: a formação da grade é registrada de novo e a rodada roda no motor rápido.
   const reloaded = V2.prepareState(JSON.parse(JSON.stringify(state)));
   round(reloaded);
   const mine = reloaded.results.find(r => r.home === 'bra-1-1' || r.away === 'bra-1-1');
-  assert.equal(mine.engine, 'completo');
+  assert.equal(mine.engine, 'rapido');
   assert.ok(Object.keys(mine.players).filter(id => id.startsWith('bra-1-1')).includes(club.tactic.grid.le));
 });
 

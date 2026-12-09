@@ -3,6 +3,34 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.1.0',
+    date: '2026-12-09',
+    title: 'Versão final',
+    summary: 'Um só motor rápido para todas as partidas, afinidade tática do treinador, interface premium do 1024×600 ao 4K, gestão e economia completas e multiplayer local de até 10 treinadores.',
+    highlights: [
+      { demo: 'moments', title: 'Afinidade tática', text: 'Quanto mais você joga com uma formação e um estilo, mais domina a tática, e o elenco ganha entrosamento. O bônus é moderado e dá cerca de 0,30 ponto a mais por jogo. O conhecimento vai com você para outro clube; o entrosamento fica no elenco.' },
+      { demo: 'profiles', title: 'Interface premium', text: 'Telas revisadas em todas as resoluções, do 1024×600 ao 4K, com escala automática em 2K e 4K. Mostram o banco e os reservas completos, sem cortes nem rolagem lateral.' },
+      { demo: 'split', title: 'Multiplayer local', text: 'De 1 a 10 treinadores na mesma carreira, com vez de cada um, fila de intervenções na rodada ao vivo e retomada depois de fechar o jogo.' }
+    ],
+    novidades: [
+      'Afinidade tática do treinador (formação e estilo) e entrosamento do elenco. É a vantagem exclusiva do treinador humano contra a IA.',
+      'Multiplayer local de 1 a 10 treinadores, com relógios e intervenções organizadas na rodada ao vivo.',
+      'Gestão e economia do clube: diretoria, finanças, contratos e mercado integrados à carreira.'
+    ],
+    melhorias: [
+      'Motor rápido como núcleo único de simulação: os jogos com e sem treinador humano saem da mesma simulação, com estatísticas, lances e notas dos atletas.',
+      'Camada visual premium com escala automática em 2K e 4K, rolagem visível no banco e afinidade na tela de escalação sem empurrar o restante.',
+      'Formatos antigos e adaptados das competições mantidos.'
+    ],
+    otimizacoes: [
+      'Rodadas mais rápidas, já que todas as partidas usam o mesmo motor leve.'
+    ],
+    correcoes: [
+      'Tabelas e elenco sem estouro horizontal em 4K e em telas de até 1440 px.',
+      'Substituições cabem em telas estreitas.'
+    ]
+  },
+  {
     version: '1.0.6',
     date: '2026-12-09',
     title: 'Acabamento',
