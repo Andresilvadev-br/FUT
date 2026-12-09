@@ -2405,13 +2405,14 @@ var BRASFC_MOTOR = (() => {
         if (x > 45) attackers.push({ player, lateral });
       }
       if (!attackers.length) return out;
-      const taken = /* @__PURE__ */ new Set();
-      const defenders = this.onPitch(defSide).filter((d) => d.id !== this.teams[defSide].gkId && !pressers.has(d.id)).map((d) => ({ d, home: target ? target(defSide, d.slot, false) : this.slotTarget(defSide, d.slot, false, ballX, ballY) }));
+      const defense = this.teams[defSide];
       const pairs = [];
-      const manMarking = this.teams[defSide].params.manMarking;
-      const formationSlots = FORMATIONS[this.teams[defSide].tactic.formation];
+      const manMarking = defense.params.manMarking;
+      const formationSlots = FORMATIONS[defense.tactic.formation];
       const reachMark = manMarking ? 16 : 11;
-      for (const { d, home } of defenders) {
+      for (const d of this.onPitch(defSide)) {
+        if (d.id === defense.gkId || pressers.has(d.id)) continue;
+        const home = target ? target(defSide, d.slot, false) : this.slotTarget(defSide, d.slot, false, ballX, ballY);
         const isCB = formationSlots[d.slot]?.position === "ZAG";
         for (const { player: a, lateral } of attackers) {
           if (isCB && !manMarking && Math.abs(lateral - PITCH.width / 2) > 15) continue;
@@ -2420,14 +2421,16 @@ var BRASFC_MOTOR = (() => {
           if (dd < reachMark) pairs.push({ d, a, home, dist: dd });
         }
       }
+      if (!pairs.length) return out;
       pairs.sort((x, y) => x.dist - y.dist);
+      const taken = /* @__PURE__ */ new Set();
       const used = /* @__PURE__ */ new Set();
       for (const { d, a, home } of pairs) {
         if (used.has(d.id) || taken.has(a.id)) continue;
         used.add(d.id);
         taken.add(a.id);
         const at = this.player(d.id).attributes;
-        const tight = this.teams[defSide].params.manMarking ? 0.97 : 0.5 + (at.posicionamento + at.antecipacao) / 400;
+        const tight = manMarking ? 0.97 : 0.5 + (at.posicionamento + at.antecipacao) / 400;
         const [ax, ay] = toRel(defSide, a.x, a.y);
         const [gx, gy] = [0, PITCH.width / 2];
         const k = 1.6 / Math.max(1.6, Math.hypot(ax - gx, ay - gy));

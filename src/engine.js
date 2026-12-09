@@ -9,9 +9,9 @@ globalThis.V2 = (() => {
   const EARLY_EQUILIBRIUM = 'v2-football-2';
   const MEASURED_EQUILIBRIUM = 'v2-football-3';
   const TERRITORIAL = 'v2-football-4';
-  // v2-football-5: núcleo territorial + vantagem do treinador de verdade contra a IA.
-  const FOOTBALL_VERSION = 'v2-football-5';
-  const territorial = revision => revision === FOOTBALL_VERSION || revision === TERRITORIAL;
+  const TERRITORIAL_WITH_EDGE = 'v2-football-5';
+  const FOOTBALL_VERSION = 'v2-football-6';
+  const territorial = revision => revision === FOOTBALL_VERSION || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
   const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
@@ -200,21 +200,40 @@ globalThis.V2 = (() => {
   function resetTable(ids) {
     return Object.fromEntries(ids.map(id => [id, { id, games: 0, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0, points: 0 }]));
   }
+  const BRA_SERIE_B = 'CBF-2026/serie-b';
   const leagueRules = Object.freeze({
+    [BRA_SERIE_B]: { order: ['points', 'wins', 'difference', 'gf'] },
     'next-standings-v1': { order: ['points', 'wins', 'difference', 'gf'] },
     'goal-difference-v1': { order: ['points', 'difference', 'gf', 'wins'] }
   });
   function rankValue(row, criterion) { return criterion === 'difference' ? row.gf - row.ga : row[criterion]; }
   function sortTable(rows, clubs, edition) {
     const order = leagueRules[edition]?.order || leagueRules['next-standings-v1'].order;
-    return Object.values(rows).sort((a, b) => {
+    const compare = (a, b) => {
       for (const criterion of order) {
         const delta = rankValue(b, criterion) - rankValue(a, criterion);
         if (delta) return delta;
       }
-      return clubs[a.id].name.localeCompare(clubs[b.id].name, 'pt-BR') || a.id.localeCompare(b.id);
-    });
+      return 0;
+    };
+    const byName = (a, b) => clubs[a.id].name.localeCompare(clubs[b.id].name, 'pt-BR') || a.id.localeCompare(b.id);
+    const ranked = Object.values(rows).sort((a, b) => compare(a, b) || byName(a, b));
+    if (edition !== BRA_SERIE_B) return ranked;
+    for (let start = 0; start < ranked.length;) {
+      let end = start + 1;
+      while (end < ranked.length && !compare(ranked[start], ranked[end])) end++;
+      if (end - start > 1) {
+        const tied = ranked.slice(start, end).sort((a, b) =>
+          (end - start === 2 ? -(a.headToHead?.[b.id] || 0) : 0) ||
+          (a.reds || 0) - (b.reds || 0) || (a.yellows || 0) - (b.yellows || 0) ||
+          a.draw - b.draw || byName(a, b));
+        ranked.splice(start, tied.length, ...tied);
+      }
+      start = end;
+    }
+    return ranked;
   }
+
   const seasonEditions = Object.freeze({
     'GER-1': [{ from: 2026, through: 2026, size: 18, lowerSize: 18, direct: 2, playoffLegs: 2,
       id: 'DFL-2026-27/ascenso' }],
@@ -222,8 +241,16 @@ globalThis.V2 = (() => {
       id: 'DFL-2026-27/ascenso' }]
   });
   const promotionEditions = Object.freeze({
+    'BRA-2': [{ id: BRA_SERIE_B, from: 2026, through: 2026, size: 20, upperSize: 20,
+      direct: 2, slots: 2, entrants: 4, roundRobin: true, stages: [
+        [2, { name: 'Acesso', aggregateTie: 'higherSeed', extraTime: false }]
+      ] }],
     'ENG-2': [{ id: 'EFL-2026-27/championship-play-offs', from: 2026, through: 2026, size: 24,
-      direct: 2, entrants: 6, automaticSemifinal: 2 }]
+      direct: 2, slots: 1, entrants: 6, automaticSemifinal: 2, stages: [
+        [1, { name: 'Eliminatória', extraTime: true }],
+        [2, { name: 'Semifinal', entry: 'promotionSemifinal', extraTime: true }],
+        [1, { name: 'Final', neutral: true, extraTime: true }]
+      ] }]
   });
   function seasonEdition(league, lower, year) {
     return seasonEditions[league.id]?.find(rule => year >= rule.from && year <= rule.through &&
@@ -300,16 +327,25 @@ globalThis.V2 = (() => {
       const rel = Math.min(league.relegated, Math.floor(size / 2), Math.floor(lowerSize / 2));
       const edition = seasonEdition(league, lower, state.year);
       const promotion = promotionEditions[lower.id]?.find(rule => state.year >= rule.from && state.year <= rule.through &&
-        lowerSize === rule.size && rel === rule.direct + 1 && lowerDef.promotion === rule.direct);
+        lowerSize === rule.size && rel === rule.direct + rule.slots &&
+        (!rule.upperSize || rule.upperSize === size) &&
+        (rule.roundRobin ? !lower.groups && !lower.playoff && lowerDef.twoRounds !== false &&
+          (!lowerDef.roundCount || lowerDef.roundCount === 2) && league.relegatedDirect === rel : lowerDef.promotion === rule.direct));
       if (promotion) {
+        if (promotion.roundRobin) {
+          lower.rulesEdition = promotion.id;
+          for (const fixture of state.fixtures) if (fixture.comp === lower.id) fixture.discipline = lower.id;
+          for (const row of Object.values(lower.table)) {
+            row.headToHead = {};
+            row.draw = hash(state.seed + '|' + state.year + '|' + lower.id + '|sorteio|' + row.id);
+          }
+        }
         const cup = newCup(lower.id + '-AC', lower.name + ' · Playoff de acesso', 'playoff', {
           country: league.country, rulesEdition: promotion.id,
           source: { type: 'promotion', league: lower.id, from: promotion.direct, count: promotion.entrants,
-            bypass: promotion.automaticSemifinal }
+            slots: promotion.slots, bypass: promotion.automaticSemifinal }
         });
-        cup.phases = [koPhase(1, { name: 'Eliminatória', extraTime: true }),
-          koPhase(2, { name: 'Semifinal', entry: 'promotionSemifinal', extraTime: true }),
-          koPhase(1, { name: 'Final', neutral: true, extraTime: true })];
+        cup.phases = promotion.stages.map(([legs, options]) => koPhase(legs, options));
         lower.promotionPlayoff = cup.id;
         tracks.post2.push({ cup });
       } else if (lowerDef.promotion > 0 && rel >= 1 && lowerSize >= rel + 3) {
@@ -559,7 +595,7 @@ globalThis.V2 = (() => {
     return state;
   }
   // Suspensão por competição: a liga usa ban/yellows; cada copa tem a sua contagem (cupBans/cupYellows).
-  function cupKey(fixture) { return fixture && fixture.cup ? fixture.comp : null; }
+  function cupKey(fixture) { return fixture?.discipline || (fixture?.cup ? fixture.comp : null); }
   function banFor(player, fixture) { const key = cupKey(fixture); return key ? (player.cupBans?.[key] || 0) : player.ban; }
   function available(player, fixture = null) { return !player.injury && !banFor(player, fixture); }
   // Meio-campista e meia ofensivo são a mesma função no Brasfoot ("M"): cada um conta a outra como posição secundária
@@ -1066,6 +1102,11 @@ globalThis.V2 = (() => {
     const r = M.simulateFastModel(setups.home, setups.away, seed, context);
     const rng = random(seed + '|lances');
     const events = [], moments = [], booked = [], sentOff = [], injured = [], players = {};
+    const needKickoff = context.equilibrium;
+    if (needKickoff) match.kickoff = {};
+    const [aggregateHome, aggregateAway] = context.aggregate;
+    const needsShootout = context.decider && !fixture.aggregateTie &&
+      r.homeGoals + aggregateHome === r.awayGoals + aggregateAway;
     for (const side of ['home', 'away']) {
       const setup = setups[side];
       const club = setup.id, byId = new Map(setup.players.map(p => [p.id, p]));
@@ -1127,15 +1168,20 @@ globalThis.V2 = (() => {
         events.push({ minute, team: club, type, pid: player.id, name: player.name });
         moments.push({ minute, team: club, type, name: player.name });
       }
+      const kickoff = needKickoff ? new Map() : null;
       for (const [id, item] of appeared) {
+        if (kickoff) kickoff.set(id, item.p.condition);
         const min = Math.max(1, item.stop - item.start);
         const cost = (15 + tactics.pressao * 1.7 + (100 - item.p.attributes.resistencia) * .05 +
           (item.p.matchReadiness?.load || 0) * .055) * min / 90;
         players[id] = { min, cond: Math.round(clamp(item.p.condition - cost, 20, 100)), g: item.g, a: item.a,
           rating: Math.round(clamp(6.25 + item.g * .8 + item.a * .55 - Number(seenYellow.has(id)) * .3 - Number(sentOff.includes(id)) * 1.2, 3, 10) * 10) / 10 };
       }
-      match.eligible ||= {};
-      match.eligible[side] = [...active.values()].filter(p => !injured.includes(p.id));
+      if (kickoff) match.kickoff[side] = kickoff;
+      if (!needKickoff || needsShootout) {
+        match.eligible ||= {};
+        match.eligible[side] = [...active.values()].filter(p => !injured.includes(p.id));
+      }
     }
     return { hg: r.homeGoals, ag: r.awayGoals, events, moments, booked, sentOff, injured, players,
       stats: r.stats, extraTime: r.extraTime, engine: 'rapido', seed, simulation: match.revision };
@@ -1558,18 +1604,21 @@ globalThis.V2 = (() => {
     played.events.sort((a, b) => a.minute - b.minute);
     if (!entry.forfeit) applyAftermath(played, home, away, entry, full);
     else for (const club of [home, away]) for (const player of club.players) serveBan(player, cupKey(fixture));
-    // Jogo que decide confronto: jogo único ou volta (placar agregado com a ida); empate vai para os pênaltis.
+    // Jogo único ou volta: o regulamento define o desempate do agregado.
     const decider = fixture.decider ?? Boolean(fixture.cup);
     let penaltyWinner = null, penalties = null, advance = null;
     if (decider) {
       if (entry.forfeit && entry.forfeit !== 'both') advance = entry.forfeit === 'home' ? away.id : home.id;
       const total = [played.hg + (fixture.agg?.[0] || 0), played.ag + (fixture.agg?.[1] || 0)];
       if (!advance && total[0] === total[1]) {
-        const shootout = ((entry.setups || entry.eligible) && shootoutOf(entry, played.seed)) ||
-          M.penaltyShootout(entry.ratings.home, entry.ratings.away, played.seed);
-        penaltyWinner = shootout.winner === 'home' ? home.id : away.id;
-        penalties = [shootout.home, shootout.away];
-        advance = penaltyWinner;
+        if (fixture.aggregateTie === 'higherSeed') advance = home.id; // O cabeça de chave manda a volta.
+        else {
+          const shootout = ((entry.setups || entry.eligible) && shootoutOf(entry, played.seed)) ||
+            M.penaltyShootout(entry.ratings.home, entry.ratings.away, played.seed);
+          penaltyWinner = shootout.winner === 'home' ? home.id : away.id;
+          penalties = [shootout.home, shootout.away];
+          advance = penaltyWinner;
+        }
       } else if (!advance) advance = total[0] > total[1] ? home.id : away.id;
     }
     const { injured, sentOff, booked, ...stored } = played;
@@ -1598,7 +1647,7 @@ globalThis.V2 = (() => {
   function applyAftermath(played, home, away, entry, full) {
     const key = cupKey(entry.fixture);
     const current = territorial(entry.revision);
-    const yellowLimit = current ? 5 : 3;
+    const yellowLimit = current && entry.fixture.discipline !== 'BRA-2' ? 5 : 3;
     for (const [side, club] of [['home', home], ['away', away]]) {
       const lineup = entry.lineups[side];
       const byId = new Map(club.players.map(player => [player.id, player]));
@@ -1665,8 +1714,17 @@ globalThis.V2 = (() => {
     }
   }
   function updateTable(state, result) {
-    const table = state.leagues[result.comp].table;
+    const { table, rulesEdition } = state.leagues[result.comp];
     const home = table[result.home], away = table[result.away];
+    if (rulesEdition === BRA_SERIE_B) {
+      const difference = result.hg - result.ag;
+      home.headToHead[away.id] = (home.headToHead[away.id] || 0) + difference;
+      away.headToHead[home.id] = (away.headToHead[home.id] || 0) - difference;
+      for (const [row, side] of [[home, 'home'], [away, 'away']]) {
+        row.reds = (row.reds || 0) + (result.stats?.[side]?.reds || 0);
+        row.yellows = (row.yellows || 0) + (result.stats?.[side]?.yellows || 0);
+      }
+    }
     for (const [row, goals, conceded] of [[home, result.hg, result.ag], [away, result.ag, result.hg]]) {
       row.games++;
       row.gf += goals;
@@ -2159,6 +2217,12 @@ globalThis.V2 = (() => {
     if (p === 0) {
       const list = [...new Set([...resolveEntrants(state, cup), ...extra])];
       cup.teams = list;
+      if (cup.rulesEdition === BRA_SERIE_B) {
+        for (const id of list) for (const player of state.clubs[id].players) {
+          // O saldo de amarelos zera, mas as suspensões já aplicadas seguem válidas.
+          if (player.cupYellows) delete player.cupYellows[cup.source.league];
+        }
+      }
       if (cup.source?.type === 'mundial' && list.length >= 2) state.news.unshift({ week: state.week, text: 'Mundial de Clubes definido: ' + list.map(id => state.clubs[id].name).join(', ') + '.' });
       if (phase.kind === 'groups') seedGroups(state, cup, phase, list, rng);
       else if (cup.source?.type === 'relegation') {
@@ -2263,7 +2327,9 @@ globalThis.V2 = (() => {
             const second = day === 1;
             list.push({ id: cup.id + '-' + p + '-' + t + '-' + day, home: second ? tie.b : tie.a, away: second ? tie.a : tie.b, week, comp: cup.id, cup: true,
               phase: p, tie: t, leg: day, decider: phase.legs === 1 || second, agg: second && tie.legs ? [tie.gb, tie.ga] : [0, 0],
-              stage: phase.name + (phase.legs === 2 ? (second ? ' · volta' : ' · ida') : ''), ...neutral });
+              stage: phase.name + (phase.legs === 2 ? (second ? ' · volta' : ' · ida') : ''),
+              ...(second && phase.aggregateTie ? { aggregateTie: phase.aggregateTie } : {}),
+              ...(cup.rulesEdition === BRA_SERIE_B ? { discipline: cup.source.league } : {}), ...neutral });
           });
         }
       });
@@ -2391,8 +2457,7 @@ globalThis.V2 = (() => {
   function humanTeams(state) {
     return new Set(state.coaches.flatMap(coach => [coach.clubId, coach.nation && 'sel:' + coach.nation]).filter(Boolean));
   }
-  // Vantagem do treinador: EDGE_BASE pontos em todos os atributos do time humano, mais EDGE_UNDERDOG de cada ponto de
-  // força que o adversário tiver a mais. Com o pior time do campeonato ainda dá para brigar; com time forte, o bônus é pequeno.
+  // Bônus da revisão 5 mantido para reconstituir rodadas antigas salvas.
   const EDGE_BASE = typeof globalThis.BRASFC_EDGE_BASE === 'number' ? globalThis.BRASFC_EDGE_BASE : .5;
   const EDGE_UNDERDOG = typeof globalThis.BRASFC_EDGE_UNDERDOG === 'number' ? globalThis.BRASFC_EDGE_UNDERDOG : .45;
   const coachEdge = gap => EDGE_BASE + EDGE_UNDERDOG * Math.max(0, gap);
@@ -2460,8 +2525,7 @@ globalThis.V2 = (() => {
         played.add(away.id);
         if (advanced) {
           entry.setups = { home: left.setup, away: right.setup };
-          // Vantagem do treinador de verdade (revisão 5): só contra a IA; entre dois humanos se anula.
-          if (revision === FOOTBALL_VERSION && humans.has(home.id) !== humans.has(away.id)) {
+          if (revision === TERRITORIAL_WITH_EDGE && humans.has(home.id) !== humans.has(away.id)) {
             const side = humans.has(home.id) ? 'home' : 'away', rival = side === 'home' ? 'away' : 'home';
             entry.edge = { side, points: Math.round(coachEdge(ratings[rival] - ratings[side]) * 10) / 10 };
             entry.setups[side] = withEdge(entry.setups[side], entry.edge.points);
@@ -2472,15 +2536,7 @@ globalThis.V2 = (() => {
               aiTactics: { home: !humans.has(home.id), away: !humans.has(away.id) } });
           } else {
             entry.quick = simulateQuick(state, fixture, entry);
-            if (equilibrium) {
-              entry.kickoff = {
-                home: new Map(left.setup.players.filter(p => entry.quick.players[p.id]).map(p => [p.id, p.condition])),
-                away: new Map(right.setup.players.filter(p => entry.quick.players[p.id]).map(p => [p.id, p.condition]))
-              };
-              entry.setups = null;
-              const [h, a] = context.aggregate;
-              if (!context.decider || entry.quick.hg + h !== entry.quick.ag + a) entry.eligible = null;
-            }
+            if (equilibrium) entry.setups = null;
           }
         } else if (humans.has(home.id) || humans.has(away.id)) entry.match = liveMatch(state, fixture, home, away, lineups, shortRest);
         else entry.quick = quickMatchOf(state, fixture, home, away, lineups, ratings);
@@ -2565,7 +2621,7 @@ globalThis.V2 = (() => {
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
       }
     }
-    if (state.management && round.engine === FOOTBALL_VERSION) cpuMarket(state);
+    if (state.management && (round.engine === FOOTBALL_VERSION || round.engine === TERRITORIAL_WITH_EDGE)) cpuMarket(state);
     youthGrowth(state);
     if (state.week === retireWeek(state)) announceRetirements(state);
     reviewCoaches(state, state.week === state.lastWeek);
@@ -3362,9 +3418,13 @@ globalThis.V2 = (() => {
       const direct = playoff ? Math.min(count, playoff.source.direct) : count;
       const down = rows.slice(rows.length - direct).map(row => row.id);
       const up = below.rows.slice(0, direct).map(row => row.id);
-      // Playoff de acesso (ex.: Inglaterra): sobem os primeiros direto e o campeão do playoff fica com a última vaga.
-      const promo = below.league.promotionPlayoff && lastWinners(below.league.promotionPlayoff);
-      if (promo?.length === 1 && !up.slice(0, count - 1).includes(promo[0])) up.splice(count - 1, 1, promo[0]);
+      const promotion = state.cups?.[below.league.promotionPlayoff];
+      const promo = promotion && lastWinners(promotion.id);
+      const slots = promotion?.source.slots ?? 1;
+      if (slots <= up.length && promo?.length === slots && new Set(promo).size === slots &&
+          promo.every(id => Object.hasOwn(below.league.table, id) && !up.slice(0, count - slots).includes(id))) {
+        up.splice(count - slots, slots, ...promo);
+      }
       // Playoff de rebaixamento (ex.: Alemanha): quem vence fica (ou sobe) na divisão de cima.
       if (playoff?.phases?.[0]?.done) {
         for (const { a, b, winner } of playoff.phases[0].ties || []) {

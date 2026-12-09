@@ -120,3 +120,66 @@ test('reposição de goleiro na virada preserva elencos importados acima do teto
   assert.ok(club.players.filter(player => player.position === 'GOL').length >= 2);
   V2Saves.validate(state);
 });
+
+test('Série B 2026 promove dois clubes diretamente e os dois vencedores do playoff', () => {
+  const catalog = V2.defaultCatalog();
+  Object.assign(catalog.leagues.BRA.divisions[0], { size: 20, relegated: 4, relegatedDirect: 4 });
+  Object.assign(catalog.leagues.BRA.divisions[1], { size: 20, promotion: 0 });
+  for (const division of [1, 2]) {
+    const template = catalog.clubs['bra-' + division + '-1'];
+    for (let i = 9; i <= 20; i++) {
+      const id = 'bra-' + division + '-' + i;
+      const club = structuredClone(template);
+      Object.assign(club, { id, name: id });
+      club.players.forEach((player, index) => { player.id = id + ':' + index; });
+      catalog.clubs[id] = club;
+    }
+  }
+  let state = V2.createCareer(catalog, ['BRA'], [{ name: 'Pessoa', clubId: 'bra-1-1' }], 'world-cbf');
+  const cupId = 'BRA-2-AC';
+  const edition = state.cups[cupId].rulesEdition;
+  assert.equal(edition, 'CBF-2026/serie-b');
+  assert.equal(state.fixtures.filter(fixture => fixture.comp === 'BRA-2').length, 380);
+
+  // Em empate duplo vale o confronto direto. Em empate triplo valem os cartões.
+  const ids = ['bra-2-1', 'bra-2-2', 'bra-2-3'];
+  const [a, b, c] = ids.map((id, i) => ({ id, points: 7, wins: 2, gf: 5, ga: 3, reds: 2 - i, draw: i }));
+  a.headToHead = { [b.id]: 1 };
+  b.headToHead = { [a.id]: -1 };
+  assert.deepEqual(V2.sortTable({ a, b }, state.clubs, edition).map(row => row.id), ids.slice(0, 2));
+  assert.deepEqual(V2.sortTable({ a, b, c }, state.clubs, edition).map(row => row.id), [...ids].reverse());
+
+  const first = state.cups[cupId].phases[0].dates[0];
+  while (state.week < first - 1) V2.submitTurn(state);
+  const ranking = V2.sortTable(state.leagues['BRA-2'].table, state.clubs, edition).map(row => row.id);
+  const [suspended] = state.clubs[ranking[2]].players;
+  suspended.cupYellows = { 'BRA-2': 2, LIB: 1 };
+  suspended.cupBans = { 'BRA-2': 1 };
+  V2.submitTurn(state);
+  const phase = state.cups[cupId].phases[0];
+  assert.deepEqual(phase.ties.map(tie => [tie.a, tie.b]), [[ranking[5], ranking[2]], [ranking[4], ranking[3]]]);
+  assert.equal(suspended.cupYellows['BRA-2'], undefined);
+  assert.equal(suspended.cupYellows.LIB, 1);
+  assert.equal(suspended.cupBans['BRA-2'], 1);
+  // Uma chave termina empatada no agregado. A outra é vencida pela pior campanha.
+  const fixedScores = [[[1, 0], [1, 0]], [[2, 0], [0, 0]]];
+  while (!state.complete) {
+    const round = V2.beginRound(state);
+    for (const entry of round.entries.filter(entry => entry.fixture.comp === cupId)) {
+      assert.ok(entry.quick && !entry.forfeit);
+      [entry.quick.hg, entry.quick.ag] = fixedScores[entry.fixture.tie][entry.fixture.leg];
+    }
+    V2.finishRound(state, round);
+    if (round.week === first) state = V2.prepareState(V2Saves.validate(JSON.parse(JSON.stringify(state))));
+  }
+  const games = state.results.filter(result => result.comp === cupId);
+  assert.equal(games.length, 4);
+  const deciders = games.filter(game => game.decider);
+  assert.deepEqual(deciders.map(game => game.advance), [ranking[2], ranking[4]]);
+  assert.ok(deciders.every(game => !game.penalties && !game.extraTime));
+  V2.nextSeason(state);
+  for (const id of [ranking[0], ranking[1], ranking[2], ranking[4]]) assert.equal(state.clubs[id].division, 1);
+  for (const id of [ranking[3], ranking[5]]) assert.equal(state.clubs[id].division, 2);
+  assert.deepEqual(Object.values(state.leagues).map(league => Object.keys(league.table).length), [20, 20]);
+  assert.equal(state.cups[cupId], undefined);
+});

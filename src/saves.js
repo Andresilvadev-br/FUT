@@ -76,7 +76,10 @@ globalThis.V2Saves = (() => {
     for (const [id, league] of Object.entries(leagues)) {
       if (!object(league) || league.id !== id || !has(definitions, league.country) || !object(league.table) ||
           !Object.entries(league.table).every(([id, row]) => has(clubs, id) && object(row) && row.id === id &&
-            ['games', 'wins', 'draws', 'losses', 'gf', 'ga', 'points'].every(key => Number.isFinite(row[key])))) invalid('ligas ou classificação');
+            ['games', 'wins', 'draws', 'losses', 'gf', 'ga', 'points'].every(key => Number.isFinite(row[key])) &&
+            (league.rulesEdition !== 'CBF-2026/serie-b' || (integer(row.draw, 0) && integer(row.reds ?? 0, 0) &&
+              integer(row.yellows ?? 0, 0) && object(row.headToHead) && Object.entries(row.headToHead).every(([rival, goals]) =>
+                rival !== id && has(league.table, rival) && Number.isSafeInteger(goals)))))) invalid('ligas ou classificação');
     }
     for (const [id, cup] of Object.entries(cups)) {
       if (!object(cup) || (cup.id !== id && cup.id !== undefined) || (cup.champion && !team(cup.champion)) ||
@@ -119,7 +122,7 @@ globalThis.V2Saves = (() => {
     if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
           entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
-        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4', 'v2-football-5'].includes(log.engine)) ||
+        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4', 'v2-football-5', 'v2-football-6'].includes(log.engine)) ||
         (log.stage !== undefined && !integer(log.stage, 0)) ||
         (log.panelTicks !== undefined && !list(log.panelTicks, tick => integer(tick, 0) && tick <= 10000 && tick <= log.tick)) ||
         (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||

@@ -14,7 +14,9 @@
   const posOrder = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
   const statusOf = player => player.injury > 0 ? { cls: 'out', text: 'Lesionado · ' + player.injury + (player.injury > 1 ? ' rodadas' : ' rodada') } :
     player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } :
+    player.cupBans?.['BRA-2'] > 0 ? { cls: 'out', text: 'Suspenso na Série B' } :
     Object.entries(player.cupBans || {}).some(([, n]) => n > 0) ? { cls: 'out', text: 'Suspenso na copa', cup: true } : null;
+  const domesticYellows = player => player.cupYellows?.['BRA-2'] || player.yellows;
   const avgRating = player => player.apps && player.ratingSum ? (player.ratingSum / player.apps).toFixed(1) : '—';
   const posName = { GOL: 'Goleiro', DEF: 'Defensor', MEI: 'Meio-campo', ATA: 'Atacante' };
   const intensityLabel = { Baixa: 'Leve', Normal: 'Normal', Alta: 'Forte' };
@@ -658,7 +660,7 @@
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
         (options.own ? '<td>' + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(career.clubs[player.loan.from]?.name || '') + '">Emprestado</span> ' : '') +
           (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : '') + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + '</span>' : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') +
-          (player.yellows ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + player.yellows + '</span>' : '') + '</td>' : '') + '</tr>';
+          (domesticYellows(player) ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + domesticYellows(player) + '</span>' : '') + '</td>' : '') + '</tr>';
     }).join('');
     // A altura das linhas se ajusta ao tamanho do elenco para caber na tela sem rolar.
     return '<div class="table-wrap squad-wrap" style="--n:' + players.length + '"><table class="squad-table"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>';
@@ -838,7 +840,7 @@
     return /^(jr\.?|júnior|junior|filho|neto|sobrinho|ii|iii)$/i.test(last) ? parts.slice(-2).join(' ') : last;
   }
   function playerChip(club, player, coming, where, slot) {
-    const status = !V2.available(player, coming) ? (player.injury ? statusOf(player) : { text: coming?.cup ? 'Suspenso na copa' : statusOf(player)?.text || 'Suspenso' }) : null;
+    const status = !V2.available(player, coming) ? (player.injury ? statusOf(player) : { text: coming?.discipline === 'BRA-2' ? 'Suspenso na Série B' : coming?.cup ? 'Suspenso na copa' : statusOf(player)?.text || 'Suspenso' }) : null;
     const fit = slot ? V2.slotFit(player, slot.position) : 1;
     const picked = gridPick === player.id ? ' picked' : '';
     const title = player.name + ' · ' + posCode(player) + (slot ? ' jogando de ' + slot.label + ' · ' + fitText(fit) : '') + (status ? ' · ' + status.text : '');
@@ -1044,10 +1046,13 @@
     const upper = career.leagues[league.country + '-' + (league.division - 1)];
     const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
     const up = upper ? Math.min(upper.relegated, Math.floor(rows.length / 2)) : 0;
+    const promotion = career.cups[league.promotionPlayoff]?.source;
+    const playoff = promotion?.slots > 1 ? promotion : null;
+    const direct = playoff?.from ?? up;
     // Vagas continentais da 1ª divisão (principal e segunda copa da confederação).
     const seats = league.division === 1 ? V2.seatsOf(career, league.country) : { main: 0, second: 0 };
     const conf = V2.CONTINENTAL[V2.confOf(league.country)];
-    const zone = i => i < up ? 'zone-up' : i < seats.main ? 'zone-int' : i < seats.main + seats.second ? 'zone-sec' : i >= rows.length - down ? 'zone-down' : '';
+    const zone = i => i < direct ? 'zone-up' : playoff && i < direct + playoff.count ? 'zone-sec' : i < seats.main ? 'zone-int' : i < seats.main + seats.second ? 'zone-sec' : i >= rows.length - down ? 'zone-down' : '';
     const ids = new Set(Object.keys(league.table));
     const kinds = { goals: ['Artilharia', p => p.goals || 0], assists: ['Assistências', p => p.assists || 0],
       rating: ['Melhores notas', p => (p.apps || 0) >= 3 ? Math.round((p.ratingSum || 0) / p.apps * 10) / 10 : 0] };
@@ -1056,10 +1061,10 @@
       .sort((a, b) => metric(b.player) - metric(a.player) || a.player.name.localeCompare(b.player.name, 'pt-BR')).slice(0, 15);
     const tablesMarkup = league.groups?.length > 1 ? '<div class="group-grid">' + league.groups.map((group, g) => '<div class="group-box"><h4>Grupo ' + String.fromCharCode(65 + g) + '</h4>' +
       standingsTable(V2.sortTable(Object.fromEntries(group.map(id => [id, league.table[id]])), career.clubs, league.rulesEdition), club) + '</div>').join('') + '</div>' : standingsTable(rows, club, zone);
-    const extra = [league.playoff && 'Mata-mata do título depois dos pontos corridos', league.relegationPlayoff && 'Playoff de rebaixamento', league.promotionPlayoff && 'Playoff de acesso'].filter(Boolean);
+    const extra = [league.playoff && 'Mata-mata do título depois dos pontos corridos', league.relegationPlayoff && 'Playoff de rebaixamento', league.promotionPlayoff && !playoff && 'Playoff de acesso'].filter(Boolean);
     const mineCups = club ? clubCups(club.id) : [];
-    return head + '<div class="tables-grid fill"><section class="panel">' + tablesMarkup + '<div class="legend">' + (up ? '<span class="zone-up">Acesso</span>' : '') +
-      (seats.main ? '<span class="zone-int">' + esc(conf.mainName) + '</span>' : '') + (seats.second ? '<span class="zone-sec">' + esc(conf.secondName) + '</span>' : '') +
+    return head + '<div class="tables-grid fill"><section class="panel">' + tablesMarkup + '<div class="legend">' + (up ? '<span class="zone-up">' + (playoff ? 'Acesso direto' : 'Acesso') + '</span>' : '') +
+      (playoff ? '<span class="zone-sec">Playoff de acesso</span>' : '') + (seats.main ? '<span class="zone-int">' + esc(conf.mainName) + '</span>' : '') + (seats.second ? '<span class="zone-sec">' + esc(conf.secondName) + '</span>' : '') +
       (down ? '<span class="zone-down">Rebaixamento</span>' : '') + extra.map(text => '<span>' + esc(text) + '</span>').join('') + '</div></section>' +
       '<div class="stack"><section class="panel"><div class="group-head"><select data-input="leaders" aria-label="Ranking">' +
         Object.entries(kinds).map(([kind, [label]]) => option(kind, label + ' · top 15', leaderKind)).join('') + '</select></div>' +
@@ -1687,7 +1692,7 @@
         V2.attributeKeys.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') +
         '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + '</b></li><li><span>Potencial</span><b>' + '★'.repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + '</b></li><li><span>Energia</span><b>' + player.fitness +
         '%</b></li><li><span>Jogos · nota média</span><b>' + (player.apps || 0) + ' · ' + avgRating(player) + '</b></li><li><span>Gols · assistências</span><b>' + player.goals + ' · ' + (player.assists || 0) +
-        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (player.yellows ? player.yellows + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? ' · Multa ' + money(player.releaseClause) : '') +
+        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (domesticYellows(player) ? domesticYellows(player) + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? ' · Multa ' + money(player.releaseClause) : '') +
         (player.record ? ' · Recorde sazonal ' + player.record.bestGoals + ' gols · ' + player.record.goals + ' gols em temporadas arquivadas' : '') +
         (player.injuryCount ? ' · ' + count(player.injuryCount, 'lesão registrada', 'lesões registradas') : '') + '</p></div>';
     } else if (['free', 'precontract', 'renew-talk'].includes(modal.type)) {
