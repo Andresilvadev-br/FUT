@@ -32,7 +32,7 @@ PY
 # Versão embutida e endereço das atualizações (última release do repositório).
 version=$(node -p "require('./package.json').version")
 repo="${BRASFC_UPDATE_REPO:-Andresilvadev-br/FUT}"
-printf '#define APP_VERSION "%s"\n#define APP_VERSION_WIDE L"%s"\n#define UPDATE_PATH L"/%s/releases/latest/download/"\n' "$version" "$version" "$repo" > dist/windows-build/version.h
+printf '#define APP_VERSION "%s"\n#define APP_VERSION_WIDE L"%s"\n#define UPDATE_LATEST L"/%s/releases/latest/download/"\n#define UPDATE_ROOT L"/%s/releases/download/v"\n' "$version" "$version" "$repo" "$repo" > dist/windows-build/version.h
 printf '%s\n' "$version" > dist/versao.txt
 names=(BRASFC-V2 BRASFC-V2-Setup)
 # BRASFC_UPDATE_TEST=1 também gera o lançador de teste da atualização (servidor local, usado no CI).
@@ -41,6 +41,7 @@ for name in "${names[@]}"; do
   args=()
   if [[ "$name" == *-Setup ]]; then args=(-DINSTALLER); fi
   if [[ "$name" == *-teste ]]; then args=(-DUPDATE_TEST); fi
+  if [[ "${BRASFC_HOMOLOGATION:-}" == 1 ]]; then args+=(-DHOMOLOGATION); fi
   gcc -std=c17 -Wall -Wextra -Werror -Os -m64 -mabi=ms -fshort-wchar -fpie -fno-ident \
     -ffreestanding -mno-red-zone -fno-stack-protector -fno-asynchronous-unwind-tables \
     -fno-unwind-tables -I dist/windows-build "${args[@]}" -c windows/launcher.c -o dist/windows-build/launcher.o

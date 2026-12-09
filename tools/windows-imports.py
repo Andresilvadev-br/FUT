@@ -20,6 +20,10 @@ DLLS = {
     ),
     "SHELL32.dll": ("ShellExecuteW", "SHGetFolderPathW"),
     "OLE32.dll": ("CoInitializeEx", "CoCreateInstance", "CoUninitialize", "CoTaskMemFree"),
+    "BCRYPT.dll": (
+        "BCryptOpenAlgorithmProvider", "BCryptCreateHash", "BCryptHashData", "BCryptFinishHash",
+        "BCryptDestroyHash", "BCryptCloseAlgorithmProvider",
+    ),
     "WINHTTP.dll": (
         "WinHttpOpen", "WinHttpSetTimeouts", "WinHttpConnect", "WinHttpOpenRequest", "WinHttpSendRequest",
         "WinHttpReceiveResponse", "WinHttpQueryHeaders", "WinHttpReadData", "WinHttpCloseHandle",

@@ -112,16 +112,16 @@
         umx.scheduler.add(task);
         return () => { alive = false; umx.scheduler.remove(task); };
       }
-      let previous = performance.now();
+      let previous = performance.now(), frameId;
       const frame = now => {
         if (!alive) return;
         const dt = Math.min(.05, (now - previous) / 1000); previous = now; time += dt;
         update(dt, time);
         if (gate(now)) render(time);
-        requestAnimationFrame(frame);
+        frameId = requestAnimationFrame(frame);
       };
-      requestAnimationFrame(frame);
-      return () => { alive = false; };
+      frameId = requestAnimationFrame(frame);
+      return () => { alive = false; cancelAnimationFrame(frameId); };
     }
     function refresh() {
       const stats = umx?.scheduler.stats.summary();
@@ -155,6 +155,10 @@
       host.prepend(shade); host.prepend(canvas);
       const [dimEl, , flashEl] = shade.children;
       const ctx = canvas.getContext('2d', { alpha: false, desynchronized: true });
+      if (!ctx) {
+        canvas.remove();
+        return { canvas, stop: () => shade.remove() };
+      }
       let w = 0, h = 0, dpr = 1, zoom = -1, dim = -1, flash = -1;
       const size = () => {
         // Resolução do cenário pelo perfil e com teto de pixels: é fundo de atmosfera, não precisa de 4K.
@@ -469,7 +473,7 @@
         }
       }, () => {});
       sfx('impact', 4.48, 1); sfx('shimmer', 4.5); sfx('crowd', 4.8, 2.6, .9);
-      while (!skipped && performance.now() - start < 6200) await sleep(40);
+      while (!skipped && performance.now() - start < 7000) await sleep(40);
       // Segura no logotipo até o jogo terminar de carregar de verdade (mostrando a etapa real).
       while (!done) { statusLine.textContent = status() || 'Carregando…'; statusLine.classList.add('on'); await sleep(60); }
       timeline();
@@ -510,7 +514,7 @@
     function stagger(list, step = 45) {
       [...list].forEach((el, i) => {
         if (i >= 16) { el.style.opacity = ''; return; }
-        setTimeout(() => { el.style.opacity = ''; spring(el, { y: 0, opacity: 1 }, { spring: 'gentle', from: { y: 14, opacity: 0 } }); }, i * step);
+        setTimeout(() => { if (!el.isConnected) return; el.style.opacity = ''; spring(el, { y: 0, opacity: 1 }, { spring: 'gentle', from: { y: 14, opacity: 0 } }); }, i * step);
       });
     }
 

@@ -29,7 +29,7 @@ export function teamStatsFromEvents(events: MatchEvent[]): Record<Side, TeamStat
 		if (!e.side) continue;
 		const s = t[e.side];
 		switch (e.type) {
-			case 'goal': s.goals++; s.shotsOnTarget++; break;
+			case 'goal': s.goals++; if (!e.data?.ownGoal) s.shotsOnTarget++; break;
 			case 'shot': s.shots++; s.xg += Number(e.data?.xg ?? 0); break;
 			case 'shot_saved': t[OTHER[e.side]].shotsOnTarget++; break;
 			case 'pass': s.passes++; s.passesCompleted++; break;
@@ -68,8 +68,7 @@ export function playerStatsFromEvents(m: Match): Record<string, PlayerStats> {
 		const p = get(e.player);
 		switch (e.type) {
 			case 'goal': {
-				p!.goals++;
-				p!.shotsOnTarget++;
+				if (!e.data?.ownGoal) { p!.goals++; p!.shotsOnTarget++; }
 				const assist = get(e.data?.assist as string | undefined);
 				if (assist) assist.assists++;
 				const err = get(e.data?.error as string | undefined);

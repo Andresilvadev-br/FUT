@@ -13,7 +13,7 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Recurso | Estado | Observações |
 |---|---|---|
 | Carreira de treinador | Tem | Esse é o único modo de jogo. |
-| Vários treinadores locais | Tem | De 1 a 4 treinadores, em turnos. O save continua no meio dos turnos. |
+| Vários treinadores locais | Tem | De 1 a 10 treinadores, em turnos. O save continua no meio dos turnos. |
 | Escolher clube em qualquer divisão | Tem | |
 | Objetivos da diretoria | Parcial | Os objetivos aparecem e são marcados como cumpridos; a cobrança vem pela confiança da diretoria. |
 | Confiança da diretoria e da torcida | Tem | Reagem a campanha, resultados, ingresso e dívida. Confiança baixa gera ultimato e demissão. |
@@ -27,7 +27,7 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 |---|---|---|
 | Ligas com acesso e descenso | Tem | Turno ou turno e returno, com mando de campo alternado (calendário de Berger). |
 | Copas nacionais | Tem | Mata-mata com pênaltis do BRASFC; ida e volta até 16 clubes, jogo único antes disso. |
-| Estaduais e regionais | Tem | Com patch: estaduais antes do Brasileirão no formato do patch (fase de pontos + mata-mata); Copa do Nordeste, Copa Verde, Sul-Minas e Rio-São Paulo opcionais. |
+| Estaduais e regionais | Não tem | As opções foram retiradas da versão 1.0.2 por dados incompletos. |
 | Copas continentais | Tem | Libertadores (com Pré-Libertadores) e Sul-Americana; Champions (com preliminar) e Liga Europa; copas da CONCACAF, África, Ásia e Oceania. Grupos de 4 em turno e returno, mata-mata em ida e volta, final única. Todos os clubes da base jogam como convidados; os treinadores só dirigem clubes dos países escolhidos. |
 | Mundial de Clubes | Tem | No fim da temporada, em campo neutro: campeões continentais primeiro, depois campeões nacionais (8 clubes, ou 4 com uma só copa continental). |
 | Copa do Mundo de seleções | Tem | Com patch, a cada 4 anos no meio da temporada: 32 seleções por cota de confederação, grupos de 4 e mata-mata em campo neutro. |
@@ -84,5 +84,5 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Importar patches | Tem | ZIP no formato aberto do Brasfoot Next, mais download do banco opcional. |
 | Megapatch e formato legado do Brasfoot | Não tem | Precisa de um conversor próprio. |
 | Editor de times dentro do jogo | Não tem | |
-| Executável para Windows | Parcial | Abre em janela do Edge ou do Chrome em modo aplicativo, não em WebView2 nativo. O ícone da janela é o do navegador. |
-| Funcionar sem internet | Tem | A internet só é usada para baixar o banco opcional. |
+| Executável para Windows | Tem | Janela própria com WebView2, ícone do BRASFC V2 e fallback para Edge ou Chrome em modo aplicativo. |
+| Funcionar sem internet | Tem | A carreira usa os dados locais. A internet permite baixar o banco opcional e verificar atualizações. |

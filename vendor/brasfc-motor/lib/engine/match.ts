@@ -1,9 +1,12 @@
+import { arrivalShare, chanceAt, fieldPressure, mobility, routeCompletion, territoryUtility } from '../../territory.ts';
+import { advantage, finishing, goalkeeping, HOME_FACTOR, matchProfile, matchup, opportunity, PENALTY_XG, shotProbabilities } from '../../equilibrium.ts';
 import { fitsOrder, PLAYER_ORDERS, sanitizeCaptains, sanitizeOrders } from '#lib/domain/player-orders.ts';
 import { positionFit, type Position } from '#lib/domain/positions.ts';
 import { createRng, deriveSeed, type Rng } from '#lib/domain/rng.ts';
 import { FORMATIONS, type FormationId } from '#lib/domain/tactics.ts';
 import type { Attributes } from './attributes.ts';
 import { baseXg, clampToPitch, dist, inBox, segmentDistance, toAbs, toRel } from './geometry.ts';
+import { decisionView } from '../../v2-football.ts';
 import { computeResult } from './stats.ts';
 import { paramsFromInstructions, presetInstructions, overridesOf, type AdvancedParams, type TacticalInstructions } from './instructions.ts';
 import { DEFAULT_ROLE, defaultRoleForSlot, ROLES, roleCompatibility, type RoleDef, type RoleId } from './roles.ts';
@@ -86,6 +89,7 @@ export interface MatchOptions {
 	rules?: Partial<MatchRules>;
 	/** quais lados o "treinador automático" controla (substituições e ajustes) */
 	ai?: Partial<Record<Side, boolean>>;
+	aiTactics?: Partial<Record<Side, boolean>>;
 	/** decisões já registradas (reprodução autoritativa no servidor) */
 	replay?: AppliedDecision[];
 }
@@ -112,13 +116,13 @@ export function matchLevelShift(home: TeamSetup, away: TeamSetup): number {
 	return Math.round((sum / n - LEVEL_REFERENCE) * 10) / 10;
 }
 
-function shiftSetup(setup: TeamSetup, shift: number): TeamSetup {
-	if (!shift) return setup;
+function shiftSetup(setup: TeamSetup, shift: number, spread = 1): TeamSetup {
+	if (!shift && spread === 1) return setup;
 	return {
 		...setup,
 		players: setup.players.map((p) => {
 			const attributes = { ...p.attributes };
-			for (const k of Object.keys(attributes) as Array<keyof typeof attributes>) attributes[k] = Math.max(1, Math.min(99, Math.round((attributes[k] - shift) * 10) / 10));
+			for (const k of Object.keys(attributes) as Array<keyof typeof attributes>) attributes[k] = Math.max(1, Math.min(99, Math.round((LEVEL_REFERENCE + (attributes[k] - shift - LEVEL_REFERENCE) * spread) * 10) / 10));
 			return { ...p, attributes };
 		})
 	};
@@ -159,6 +163,12 @@ export class Match {
 	phase: Phase = 'first_half';
 	half: 1 | 2 = 1;
 	added: [number, number] = [0, 0];
+	period = 1;
+	readonly periodStarts = [0];
+	private extraAdded = 0;
+	private readonly aiTactics: Record<Side, boolean>;
+	private readonly profiles: Record<Side, ReturnType<typeof matchProfile>> | null;
+	private readonly opportunityEdge: Record<Side, number>;
 	ball: BallState;
 
 	private rng: Rng;
@@ -187,6 +197,11 @@ export class Match {
 	constructor(opts: MatchOptions) {
 		this.rules = { ...DEFAULT_RULES, ...(opts.rules ?? {}) };
 		this.seed = opts.seed >>> 0;
+		this.profiles = this.rules.football?.equilibrium ? { home: matchProfile(opts.home), away: matchProfile(opts.away) } : null;
+		const possessionBalance = this.profiles
+			? advantage(this.profiles.home, this.profiles.away, 'home', this.rules.homeAdvantage) : 0;
+		this.opportunityEdge = { home: possessionBalance, away: -possessionBalance };
+		this.aiTactics = { home: opts.aiTactics?.home ?? true, away: opts.aiTactics?.away ?? true };
 		this.allowDisallowedGoals = opts.version !== LEGACY_ENGINE_VERSION;
 		this.usePressingLanes = (opts.version ?? ENGINE_VERSION) === ENGINE_VERSION;
 		this.rng = createRng(this.seed);
@@ -196,9 +211,10 @@ export class Match {
 		// Dois times fortes não criam mais chances só por serem fortes (no futebol real a média
 		// de gols é parecida entre divisões); a DIFERENÇA entre os times é preservada.
 		this.levelShift = matchLevelShift(opts.home, opts.away);
+		const spread = this.profiles ? .80 : this.rules.football ? .89 : 1;
 		this.teams = {
-			home: this.makeTeam(shiftSetup(opts.home, this.levelShift), opts.ai?.home ?? true),
-			away: this.makeTeam(shiftSetup(opts.away, this.levelShift), opts.ai?.away ?? true)
+			home: this.makeTeam(shiftSetup(opts.home, this.levelShift, spread), opts.ai?.home ?? true),
+			away: this.makeTeam(shiftSetup(opts.away, this.levelShift, spread), opts.ai?.away ?? true)
 		};
 		if (opts.replay) {
 			this.replay = new Map();
@@ -243,7 +259,7 @@ export class Match {
 		return {
 			setup,
 			tactic,
-			params: withFormation(paramsFromInstructions(tactic.mentality, tactic.style, instructions), tactic.formation),
+			params: this.matchParams(tactic.mentality, tactic.style, instructions, tactic.formation),
 			instructions,
 			roles,
 			coach: setup.coach ?? COACH_PROFILES.equilibrado,
@@ -265,12 +281,41 @@ export class Match {
 		return Math.floor(this.tick / 60);
 	}
 
+	private matchParams(mentality: TeamTactic['mentality'], style: TeamTactic['style'], instructions: TacticalInstructions, formation: FormationId): AdvancedParams {
+		const p = withFormation(paramsFromInstructions(mentality, style, instructions), formation);
+		if (!this.rules.football) return p;
+		// O incremento em densidade já afeta os bloqueios e não deve multiplicar toda a defesa.
+		p.boxDefense = 1 + (p.boxDefense - 1) * .44;
+		p.pressDistance = 12 + (p.pressDistance - 12) * .60;
+		p.pressers = Math.min(2, p.pressers);
+		p.width = 1 + (p.width - 1) * .62;
+		p.support = .50 + (p.support - .50) * .60;
+		p.defLine = 31 + (p.defLine - 31) * .67;
+		p.blockLength = 39 + (p.blockLength - 39) * .62;
+		p.shortBias *= .55;
+		p.longBias *= .55;
+		p.wideBias *= .55;
+		p.counterBoost *= .70;
+		p.tempo = (2.55 + (p.tempo - 2.55) * .42) / this.rules.football.pace;
+		p.progressWeight = 1 + (p.progressWeight - 1) * .64;
+		p.safetyWeight = 1 + (p.safetyWeight - 1) * .66;
+		p.passAccuracy = 1 + (p.passAccuracy - 1) * (this.profiles ? .36 : .62);
+		p.fatigueCost += Math.max(0, instructions.pressao - 2) * .006 + Math.max(0, instructions.ritmo - 3) * .012;
+		return p;
+	}
+
+	get elapsedMinute(): number {
+		const starts = [0, 45, 90, 105];
+		return starts[this.period - 1] + Math.floor((this.tick - this.periodStarts[this.period - 1]) / 60);
+	}
+
 	get finished(): boolean {
 		return this.phase === 'finished';
 	}
 
 	/** Relógio de jogo no formato do placar ("45+2", "67"). */
 	clock(): string {
+		if (this.period > 2) return this.minuteLabel(this.tick);
 		const regular = this.half === 1 ? 45 : 90;
 		const elapsed = this.half === 1 ? this.tick : this.tick - this.halfEnd + 45 * 60;
 		const m = Math.floor(elapsed / 60);
@@ -281,12 +326,19 @@ export class Match {
 
 	/** Minuto "oficial" de um tick (ex.: 47 no 1º tempo vira "45+2"). */
 	minuteLabel(tick: number): string {
-		const half2 = tick >= this.halfEnd && this.halfEnd > 0 && (this.half === 2 || this.phase === 'finished');
+		if (this.periodStarts.length > 2 && tick >= this.periodStarts[2]) {
+			const second = this.periodStarts.length > 3 && tick >= this.periodStarts[3];
+			const limit = second ? 120 : 105;
+			const minute = (second ? 106 : 91) + Math.floor((tick - this.periodStarts[second ? 3 : 2]) / 60);
+			return (minute > limit ? limit + '+' + (minute - limit) : minute) + "'";
+		}
+		const secondStart = this.periodStarts[1] ?? this.halfEnd;
+		const half2 = tick >= secondStart && this.halfEnd > 0 && (this.half === 2 || this.phase === 'finished');
 		if (!half2) {
 			const m = Math.floor(tick / 60) + 1;
 			return m > 45 ? `45+${m - 45}` : `${m}'`;
 		}
-		const m = Math.floor((tick - this.halfEnd) / 60) + 46;
+		const m = Math.floor((tick - secondStart) / 60) + 46;
 		return m > 90 ? `90+${m - 90}` : `${m}'`;
 	}
 
@@ -365,7 +417,7 @@ export class Match {
 
 		this.applyDecisions();
 		if (this.phase === 'half_time') {
-			this.startSecondHalf();
+			this.startPeriod();
 			return true;
 		}
 
@@ -399,6 +451,17 @@ export class Match {
 	// ──────────────────────────────────────────────── tempo e fases
 
 	private checkClock() {
+		if (this.period > 2) {
+			const regularEnd = this.periodStarts[this.period - 1] + 15 * 60;
+			if (this.tick === regularEnd) this.extraAdded = Math.min(3, Math.max(1, Math.round(this.stoppageSeconds / 60)));
+			if (this.tick >= regularEnd + this.extraAdded * 60) {
+				if (this.period === 3) {
+					this.phase = 'half_time';
+					this.emit('extra_half', {});
+				} else this.endMatch();
+			}
+			return;
+		}
 		if (this.phase === 'first_half' && this.tick === HALF_LENGTH_TICKS) {
 			this.added[0] = this.addedMinutes(1);
 			this.halfEnd = HALF_LENGTH_TICKS + this.added[0] * 60;
@@ -412,10 +475,11 @@ export class Match {
 			const regularEnd = this.halfEnd + HALF_LENGTH_TICKS;
 			if (this.tick === regularEnd) this.added[1] = this.addedMinutes(2);
 			if (this.tick >= regularEnd + this.added[1] * 60 && this.tick >= regularEnd) {
-				this.phase = 'finished';
-				this.ball.owner = null;
-				this.ball.flight = null;
-				this.emit('full_time', {});
+				const rules = this.rules.football;
+				if (rules?.extraTime && this.score.home + rules.aggregate[0] === this.score.away + rules.aggregate[1]) {
+					this.phase = 'half_time';
+					this.emit('extra_time', {});
+				} else this.endMatch();
 			}
 		}
 	}
@@ -426,7 +490,20 @@ export class Match {
 		return Math.max(half === 1 ? 1 : 2, Math.min(half === 1 ? 5 : 8, extra + 1));
 	}
 
-	private startSecondHalf() {
+	private endMatch() {
+		this.phase = 'finished';
+		this.ball.owner = null;
+		this.ball.flight = null;
+		this.emit('full_time', {});
+	}
+
+	private startPeriod() {
+		this.period++;
+		this.periodStarts.push(this.tick);
+		if (this.period > 2) {
+			this.startExtraPeriod();
+			return;
+		}
 		this.half = 2;
 		this.phase = 'second_half';
 		for (const s of this.states.values()) if (s.onPitch) s.condition = Math.min(100, s.condition + 4);
@@ -436,6 +513,22 @@ export class Match {
 		this.ball.flight = null;
 		this.setRestart({ type: 'kickoff', side: 'away', x: HALF_LENGTH, y: PITCH.width / 2 }, 0);
 		this.emit('second_half', {});
+		this.tick++;
+	}
+
+	private startExtraPeriod() {
+		this.phase = 'second_half';
+		this.stoppageSeconds = 0;
+		this.extraAdded = 0;
+		for (const s of this.states.values()) if (s.onPitch) s.condition = Math.min(100, s.condition + 2);
+		const first = (this.seed & 1) ? 'home' : 'away';
+		const side = this.period === 3 ? first : OTHER[first];
+		this.kickoffSide = side;
+		this.ball.owner = null;
+		this.ball.flight = null;
+		this.lastPass = null;
+		this.setRestart({ type: 'kickoff', side, x: HALF_LENGTH, y: PITCH.width / 2 }, 0);
+		this.emit(this.period === 3 ? 'kickoff' : 'extra_second', { side, data: { extra: true } });
 		this.tick++;
 	}
 
@@ -484,6 +577,26 @@ export class Match {
 			this.emit('tactic', { side, player: d.playerId, data: { kind: 'individual', value: d.order ?? 'padrao' } });
 			return;
 		}
+		if (d.type === 'role') {
+			const player = this.states.get(d.playerId);
+			const shape = FORMATIONS[t.tactic.formation];
+			const slot = player && shape[player.slot];
+			const role = d.role && Object.hasOwn(ROLES, d.role) ? ROLES[d.role] : null;
+			if (!player?.onPitch || player.side !== side || !slot || (d.role && !role?.positions.includes(slot.position))) {
+				return record('Função incompatível com a posição em campo');
+			}
+			t.roles[player.slot] = role?.id ?? defaultRoleForSlot(shape, player.slot);
+			record();
+			this.emit('tactic', { side, player: d.playerId, data: { kind: 'role', value: t.roles[player.slot] } });
+			return;
+		}
+		if (d.type === 'freedom') {
+			if (![1, 2, 3].includes(d.value)) return record('Liberdade criativa inválida');
+			t.tactic.freedom = d.value;
+			record();
+			this.emit('tactic', { side, data: { kind: 'freedom', value: d.value } });
+			return;
+		}
 		if (d.type === 'captains') {
 			const eligible = sanitizeCaptains(d.order, [...t.byId.values()]);
 			if (d.order.length && eligible?.length !== d.order.length) return record('Hierarquia de capitães inválida');
@@ -498,14 +611,14 @@ export class Match {
 			if (d.type === 'mentality') t.tactic.mentality = d.value;
 			else t.tactic.style = d.value;
 			t.instructions = { ...presetInstructions(t.tactic.mentality, t.tactic.style), ...custom };
-			t.params = withFormation(paramsFromInstructions(t.tactic.mentality, t.tactic.style, t.instructions), t.tactic.formation);
+			t.params = this.matchParams(t.tactic.mentality, t.tactic.style, t.instructions, t.tactic.formation);
 			record();
 			this.emit('tactic', { side, data: { kind: d.type, value: d.value } });
 			return;
 		}
 		if (d.type === 'instructions') {
 			t.instructions = { ...d.value };
-			t.params = withFormation(paramsFromInstructions(t.tactic.mentality, t.tactic.style, t.instructions), t.tactic.formation);
+			t.params = this.matchParams(t.tactic.mentality, t.tactic.style, t.instructions, t.tactic.formation);
 			record();
 			this.emit('tactic', { side, data: { kind: 'instructions' } });
 			return;
@@ -530,7 +643,7 @@ export class Match {
 			t.tactic.lineup = lineup.map((id) => id || gone.shift() || '');
 			const gk = lineup.findIndex((_, i) => FORMATIONS[d.value][i].position === 'GOL');
 			if (gk >= 0 && lineup[gk]) t.gkId = lineup[gk];
-			t.params = withFormation(paramsFromInstructions(t.tactic.mentality, t.tactic.style, t.instructions), d.value);
+			t.params = this.matchParams(t.tactic.mentality, t.tactic.style, t.instructions, d.value);
 			t.roles = FORMATIONS[d.value].map((_, i) => {
 				const r = d.roles?.[i];
 				return r && ROLES[r] ? r : defaultRoleForSlot(FORMATIONS[d.value], i);
@@ -650,9 +763,10 @@ export class Match {
 		if (this.queue[side].length) return;
 		const stopped = this.restart !== null || this.phase === 'half_time';
 		if (stopped && t.subsUsed < this.rules.maxSubs) {
-			const minute = this.minute;
+			const minute = this.rules.football ? this.elapsedMinute : this.minute;
 			const candidates = this.onPitch(side)
-				.filter((s) => s.injured || (minute >= 58 && s.condition < 66) || (minute >= 70 && s.condition < 72 && s.yellow > 0))
+				.filter((s) => s.injured || (minute >= 58 && s.condition < 66) || (minute >= 70 && s.condition < 72 && s.yellow > 0) ||
+					(!!this.rules.football && minute >= 45 && s.condition < 74 && (this.player(s.id)?.matchReadiness?.load ?? 0) > 55))
 				.sort((a, b) => Number(b.injured) - Number(a.injured) || a.condition - b.condition);
 			const newWindow = !t.windows.includes(this.tick) && this.phase !== 'half_time';
 			const canOpen = !newWindow || t.windows.length < this.rules.maxWindows;
@@ -662,19 +776,22 @@ export class Match {
 					const slotPos = FORMATIONS[t.tactic.formation][out.slot]?.position ?? this.player(out.id)!.position;
 					const best = this.bench(side)
 						.filter((p) => !this.queue[side].some((q) => q.type === 'sub' && q.inId === p.id))
-						.sort((a, b) => fitScore(b, slotPos) - fitScore(a, slotPos))[0];
+						.sort((a, b) => fitScore(b, slotPos) - fitScore(a, slotPos) +
+							(this.rules.football ? (b.condition - a.condition) * .22 : 0))[0];
 					if (best) this.queue[side].push({ type: 'sub', outId: out.id, inId: best.id });
 				}
 			}
 		}
 		// Expulsão na defesa: a IA recompõe a linha (reserva na vaga, tirando um atacante; sem trocas, recua um atacante).
-		if (this.rules.redCardReorg !== false) {
+		if (this.rules.redCardReorg !== false && this.aiTactics[side]) {
 			const plan = this.redCardPlan(side, stopped);
 			if (plan) this.queue[side].push(plan);
 		}
 		// Leitura do jogo a cada 5 minutos: o treinador ajusta instruções com o que dá para ver.
-		if (this.tick % 300 === 0 && this.tick >= 15 * 60 && this.phase !== 'half_time') {
-			const adj = inMatchAdjustment(t.coach, t.instructions, t.tactic.mentality, this.matchView(side), t.aiDone, hashNoise(this.tick, side === 'home' ? 7 : 11, 3) * 0.5 + 0.5);
+		if (this.aiTactics[side] && this.tick % 300 === 0 && this.tick >= 15 * 60 && this.phase !== 'half_time') {
+			const visible = this.matchView(side);
+			const view = this.rules.football ? decisionView(visible, this.rules.football, side, this.elapsedMinute) : visible;
+			const adj = inMatchAdjustment(t.coach, t.instructions, t.tactic.mentality, view, t.aiDone, hashNoise(this.tick, side === 'home' ? 7 : 11, 3) * 0.5 + 0.5);
 			if (adj) {
 				t.aiDone.add(adj.key);
 				if (adj.mentality && adj.mentality !== t.tactic.mentality) this.queue[side].push({ type: 'mentality', value: adj.mentality });
@@ -739,27 +856,34 @@ export class Match {
 		}
 		const chosen = ROLES[t.roles[slot] ?? DEFAULT_ROLE[s.position]];
 		const std = ROLES[DEFAULT_ROLE[s.position]];
-		const role = { space: { attack: chosen.space.attack - std.space.attack, defend: chosen.space.defend - std.space.defend, narrow: chosen.space.narrow - std.space.narrow } };
+		const attack = chosen.space.attack - std.space.attack;
+		const defend = chosen.space.defend - std.space.defend;
+		const narrow = chosen.space.narrow - std.space.narrow;
 		if (inPossession) {
 			const line = clamp(p.defLine + 10 + (bx - 52) * 0.4, 20, 64);
 			const span = Math.min(p.blockLength + 14 + p.spacing, 98 - line);
 			const shape = shapeOf(t.tactic.formation);
-			ax = line + ((depth - 0.24) / 0.6) * span;
+			const attackDepth = this.profiles ? .47 + (depth - .47) * .86 : depth;
+			ax = line + ((attackDepth - 0.24) / 0.6) * span;
 			if ((s.position === 'LD' || s.position === 'LE') && bx > 45) ax += 8 * p.support + 4;
 			// Esquemas com 3 zagueiros: os alas são a amplitude do time e sobem como pontas.
 			if (shape.threeBack && (s.position === 'LD' || s.position === 'LE') && bx > 35) ax += 9 * (0.6 + p.support * 0.8);
 			// Sem pontas (dois atacantes centralizados), os meias chegam ao último terço para dar opção.
 			if (shape.wideForwards === 0 && (s.position === 'MC' || s.position === 'MEI') && bx > 40) ax += 6;
 			// Função: avança/recua e aproxima do centro; presença na área empurra meias no último terço.
-			ax += role.space.attack * (bx > 40 ? 1 : 0.5);
+			ax += attack * (bx > 40 ? 1 : 0.5);
 			// Meias abertos e meias-atacantes de esquemas com 2 atacantes sobem em posse
 			// (o 4-4-2 vira 4-2-4 no ataque; o 4-2-2-2 abre os meias por dentro).
 			const wide = s.x <= 25 || s.x >= 75;
 			if (bx > 40 && depth > 0.4 && depth < 0.7 && (s.position === 'PD' || s.position === 'PE' || (s.position === 'MEI' && wide))) ax += 12;
 			if (bx > 40 && s.position === 'MEI' && !wide && depth > 0.55) ax += 5;
+			if (this.rules.football && bx > 36 && s.position === 'VOL' && (s.x < 46 || s.x > 54)) {
+				// Dois volantes escalonam o apoio. O mais próximo da bola oferece um passe curto.
+				ax += (by < PITCH.width / 2) === (s.x < 50) ? 5 : -3;
+			}
 			if (bx > 70 && (s.position === 'MC' || s.position === 'MEI')) ax += p.boxRunners * 3;
 			ay = PITCH.width / 2 + (lateral - PITCH.width / 2) * p.width;
-			ay += (PITCH.width / 2 - ay) * Math.min(0.8, Math.max(-0.3, role.space.narrow / 20));
+			ay += (PITCH.width / 2 - ay) * Math.min(0.8, Math.max(-0.3, narrow / 20));
 			ay += (by - PITCH.width / 2) * 0.12;
 		} else {
 			let line = clamp(p.defLine + (bx - 52) * 0.28, 11, 52);
@@ -771,7 +895,11 @@ export class Match {
 			const span = bx < 40 ? p.blockLength * (0.62 + (bx / 40) * 0.38) / Math.sqrt(p.boxDefense) : p.blockLength;
 			ax = line + ((effDepth - 0.24) / 0.6) * span;
 			ax = Math.min(ax, Math.max(line + 4, bx + 6));
-			ax += role.space.defend;
+			ax += defend;
+			if (this.rules.football && bx < 65 && s.position === 'VOL' && (s.x < 46 || s.x > 54)) {
+				// O volante do lado oposto protege a entrada da área quando o outro fecha a bola.
+				ax += (by < PITCH.width / 2) === (s.x < 50) ? 1 : -5;
+			}
 			// Linha de 3/5: os zagueiros fecham o centro (os alas cuidam dos lados).
 			const narrowCB = threeBack && s.position === 'ZAG' ? 0.62 : 0.72;
 			ay = PITCH.width / 2 + (lateral - PITCH.width / 2) * narrowCB + (by - PITCH.width / 2) * 0.32;
@@ -796,26 +924,26 @@ export class Match {
 	 * Atacantes que leem o jogo usam esta previsão para não ficarem impedidos na linha-burra.
 	 */
 	private predictedOffsideLine(attacking: Side): number {
-		const defenders = this.onPitch(OTHER[attacking])
-			.map((s) => {
-				const [x] = toRel(attacking, s.x, s.y);
-				const [px] = toRel(attacking, s.px, s.py);
-				return x + Math.min(0, x - px) * 1.2;
-			})
-			.sort((a, b) => b - a);
-		const second = defenders[1] ?? HALF_LENGTH;
-		const [bx] = toRel(attacking, this.ball.x, this.ball.y);
-		return Math.max(second, bx, HALF_LENGTH);
+		return this.defensiveLine(attacking, true);
 	}
 
-	/** Linha de impedimento (relativa ao lado que ataca): penúltimo defensor ou a bola. */
 	private offsideLine(attacking: Side): number {
-		const defenders = this.onPitch(OTHER[attacking])
-			.map((s) => toRel(attacking, s.x, s.y)[0])
-			.sort((a, b) => b - a);
-		const second = defenders[1] ?? HALF_LENGTH;
-		const [bx] = toRel(attacking, this.ball.x, this.ball.y);
-		return Math.max(second, bx, HALF_LENGTH);
+		return this.defensiveLine(attacking, false);
+	}
+
+	/** As duas maiores coordenadas bastam. Empates continuam contando dois defensores. */
+	private defensiveLine(attacking: Side, predicted: boolean): number {
+		let first = -Infinity, second = -Infinity;
+		const fromHome = attacking === 'home';
+		for (const player of this.onPitch(OTHER[attacking])) {
+			const x = fromHome ? player.x : PITCH.length - player.x;
+			const previous = fromHome ? player.px : PITCH.length - player.px;
+			const at = predicted ? x + Math.min(0, x - previous) * 1.2 : x;
+			if (at >= first) { second = first; first = at; }
+			else if (at > second) second = at;
+		}
+		const ball = fromHome ? this.ball.x : PITCH.length - this.ball.x;
+		return Math.max(second, ball, HALF_LENGTH);
 	}
 
 	private movePlayers() {
@@ -831,7 +959,7 @@ export class Match {
 			// Pressão pós-perda: por alguns segundos o time ataca a bola com mais gente.
 			const gegen = this.tick < dt.counterPressUntil;
 			// Time que ainda não domina o sistema coordena pior a pressão (um a menos).
-			const pressersN = Math.max(1, (gegen ? Math.max(p.pressers, 3) : p.pressers) - (this.execution(def) < 0.35 ? 1 : 0));
+			const pressersN = Math.max(1, (gegen ? Math.max(p.pressers, this.rules.football ? 2 : 3) : p.pressers) - (this.execution(def) < 0.35 ? 1 : 0));
 			const pressDist = gegen ? Math.max(p.pressDistance, 20) : p.pressDistance;
 			const near = this.onPitch(def)
 				.filter((s) => s.id !== this.teams[def].gkId)
@@ -928,32 +1056,34 @@ export class Match {
 	private assignMarking(defSide: Side, pressers: ReadonlyMap<string, number>, ballX: number, ballY: number, target?: (side: Side, slot: number, inPos: boolean) => [number, number]): Map<string, [number, number]> {
 		const out = new Map<string, [number, number]>();
 		const attSide = OTHER[defSide];
-		const attackers = this.onPitch(attSide).filter((a) => a.id !== this.ball.owner && a.id !== this.teams[attSide].gkId);
+		const attackers: Array<{ player: PlayerState; lateral: number }> = [];
+		for (const player of this.onPitch(attSide)) {
+			if (player.id === this.ball.owner || player.id === this.teams[attSide].gkId) continue;
+			const [x, lateral] = toRel(attSide, player.x, player.y);
+			if (x > 45) attackers.push({ player, lateral });
+		}
+		if (!attackers.length) return out;
 		const taken = new Set<string>();
 		const defenders = this.onPitch(defSide)
 			.filter((d) => d.id !== this.teams[defSide].gkId && !pressers.has(d.id))
 			.map((d) => ({ d, home: target ? target(defSide, d.slot, false) : this.slotTarget(defSide, d.slot, false, ballX, ballY) }));
-		const homeOf = new Map(defenders.map((x) => [x.d.id, x.home]));
-		const pairs: Array<{ d: PlayerState; a: PlayerState; dist: number }> = [];
+		const pairs: Array<{ d: PlayerState; a: PlayerState; home: [number, number]; dist: number }> = [];
 		const manMarking = this.teams[defSide].params.manMarking;
 		const formationSlots = FORMATIONS[this.teams[defSide].tactic.formation];
 		const reachMark = manMarking ? 16 : 11;
-		const attRel = attackers.map((a) => toRel(attSide, a.x, a.y));
 		for (const { d, home } of defenders) {
 			// Zagueiros guardam o corredor central (na zona); pontas abertos ficam com laterais/alas.
 			const isCB = formationSlots[d.slot]?.position === 'ZAG';
-			for (let i = 0; i < attackers.length; i++) {
-				const a = attackers[i];
-				const [arx, ary] = attRel[i];
-				if (isCB && !manMarking && Math.abs(ary - PITCH.width / 2) > 15) continue;
+			for (const { player: a, lateral } of attackers) {
+				if (isCB && !manMarking && Math.abs(lateral - PITCH.width / 2) > 15) continue;
+				if (Math.abs(home[0] - a.x) >= reachMark || Math.abs(home[1] - a.y) >= reachMark) continue;
 				const dd = dist(home[0], home[1], a.x, a.y);
-				// Marcação individual acompanha de mais longe (e é arrastada para fora da zona).
-				if (dd < reachMark && arx > 45) pairs.push({ d, a, dist: dd });
+				if (dd < reachMark) pairs.push({ d, a, home, dist: dd });
 			}
 		}
 		pairs.sort((x, y) => x.dist - y.dist);
 		const used = new Set<string>();
-		for (const { d, a } of pairs) {
+		for (const { d, a, home } of pairs) {
 			if (used.has(d.id) || taken.has(a.id)) continue;
 			used.add(d.id);
 			taken.add(a.id);
@@ -964,7 +1094,7 @@ export class Match {
 			const k = 1.6 / Math.max(1.6, Math.hypot(ax - gx, ay - gy));
 			const mx = ax + (gx - ax) * k;
 			const my = ay + (gy - ay) * k;
-			const [hx, hy] = toRel(defSide, ...homeOf.get(d.id)!);
+			const [hx, hy] = toRel(defSide, ...home);
 			out.set(d.id, toAbs(defSide, hx + (mx - hx) * tight, hy + (my - hy) * tight));
 		}
 		return out;
@@ -991,14 +1121,15 @@ export class Match {
 
 	private speed(s: PlayerState): number {
 		const a = this.player(s.id)!.attributes;
-		const base = 3.0 + a.velocidade * 0.042 + a.aceleracao * 0.01;
+		const territorial = this.rules.football?.territorial;
+		const base = territorial ? mobility(a.velocidade, a.aceleracao, s.condition) : 3.0 + a.velocidade * 0.042 + a.aceleracao * 0.01;
 		const t = this.teams[s.side];
 		const counter = this.tick < this.counterUntil[s.side] ? 1.1 : t.params.counterBoost && this.tick - t.regainTick < 8 ? 1 + 0.08 * t.params.counterBoost : 1;
 		// Recomposição: logo após perder a bola, quem recompõe volta mais rápido.
 		const other = this.teams[OTHER[s.side]];
 		const recover = this.tick - other.regainTick < 6 ? 1 + 0.08 * (t.params.retreat - 0.5) : 1;
 		const injured = s.injured ? 0.6 : 1;
-		return base * this.physFactor(s) * counter * recover * injured * (1 + (this.homeBoost(s.side) - 1) * 0.5);
+		return base * (territorial ? 1 : this.physFactor(s)) * counter * recover * injured * (1 + (this.homeBoost(s.side) - 1) * 0.5);
 	}
 
 	private physFactor(s: PlayerState): number {
@@ -1057,7 +1188,7 @@ export class Match {
 	}
 
 	private homeBoost(side: Side): number {
-		return (this.rules.homeAdvantage && side === 'home' ? 1.09 : 1) * this.form[side];
+		return (this.rules.homeAdvantage && side === 'home' ? (this.profiles ? HOME_FACTOR : this.rules.football ? 1.045 : 1.09) : 1) * this.form[side];
 	}
 
 	private fatigue() {
@@ -1066,7 +1197,8 @@ export class Match {
 			if (!s.onPitch) continue;
 			const a = this.player(s.id)!.attributes;
 			const t = this.teams[s.side];
-			const perMinute = 0.13 + (100 - a.resistencia) * 0.0024 + t.params.fatigueCost * 3 + (s.id === this.ball.owner ? 0.05 : 0);
+			const load = this.rules.football ? (this.player(s.id)!.matchReadiness?.load ?? 0) * .00065 : 0;
+			const perMinute = 0.13 + (100 - a.resistencia) * 0.0024 + t.params.fatigueCost * 3 + load + (s.id === this.ball.owner ? 0.05 : 0);
 			s.condition = Math.max(5, s.condition - perMinute / 60);
 		}
 	}
@@ -1112,7 +1244,7 @@ export class Match {
 		const t = this.teams[s.side].params;
 		const pressured = this.nearestOpponentDistance(s) < 4;
 		const tempo = t.tempo * (1.25 - a.decisoes / 220) * (pressured ? 0.6 : 1);
-		const counter = this.tick < this.counterUntil[s.side] ? 0.6 : t.counterBoost && this.tick - this.teams[s.side].regainTick < 6 ? 1 - 0.3 * t.counterBoost : 1;
+		const counter = this.tick < this.counterUntil[s.side] ? (this.rules.football ? .77 : .6) : t.counterBoost && this.tick - this.teams[s.side].regainTick < 6 ? 1 - 0.3 * t.counterBoost : 1;
 		this.actAt = this.tick + Math.max(1, reactionTicks ?? Math.round(tempo * counter + this.rng.next() * 1.2));
 	}
 
@@ -1168,8 +1300,9 @@ export class Match {
 		// Dentro da própria área o defensor evita o contato (risco de pênalti).
 		const inOwnBox = inBox(...toRel(att.side, att.x, att.y));
 		const caution = (def.yellow > 0 ? 0.55 : 1) * (inOwnBox ? 0.22 : 1);
-		const foulChance = (0.075 + Math.max(0, 62 - da.desarme) / 500 + (1 - def.condition / 100) * 0.06 + (takeOn ? 0.03 : 0)) * caution * Math.pow(aggr, 1.6);
-		if (r < foulChance) {
+		const foulChance = (0.075 + Math.max(0, 62 - da.desarme) / 500 + (1 - def.condition / 100) * 0.06 + (takeOn ? 0.03 : 0)) * caution * Math.pow(aggr, this.rules.football ? 1.18 : 1.6);
+		const zone = this.rules.football ? inOwnBox ? .32 : .91 : 1;
+		if (r < foulChance * zone * (this.rules.football?.discipline ?? 1)) {
 			this.foul(def, att);
 			return 'foul';
 		}
@@ -1198,7 +1331,11 @@ export class Match {
 
 	private injuryCheck(s: PlayerState, base: number) {
 		if (s.injured || !s.onPitch) return;
-		const p = base * (1.6 - s.condition / 100) * (1.3 - this.player(s.id)!.attributes.forca / 250);
+		const player = this.player(s.id)!;
+		const readiness = player.matchReadiness;
+		const medical = this.rules.football ? 1 + (readiness?.load ?? 0) / 250 +
+			(readiness?.returning ? .24 : 0) + Math.max(0, (player.age ?? 25) - 29) * .025 : 1;
+		const p = base * (1.6 - s.condition / 100) * (1.3 - player.attributes.forca / 250) * medical * (this.rules.football ? .88 : 1);
 		if (this.rng.next() < p) {
 			s.injured = true;
 			this.stoppageSeconds += 60;
@@ -1226,7 +1363,8 @@ export class Match {
 		const rb = (v: number) => 1 + (v - 1) * 0.3;
 		// Recém-recuperou a bola e o plano é manter a posse: joga mais seguro.
 		const justWon = this.tick - this.teams[side].regainTick < 8;
-		const safety = p.safetyWeight * rb(bias.safe) * (justWon ? 1 + 0.3 * (p.retain - 0.5) : 1);
+		const freedom = this.rules.football ? (this.teams[side].tactic.freedom ?? 2) - 2 : 0;
+		const safety = p.safetyWeight * rb(bias.safe) * (justWon ? 1 + 0.3 * (p.retain - 0.5) : 1) * (1 - freedom * .085);
 		const ownHalf = ax < 35;
 		const shortB = p.shortBias - (ownHalf ? p.buildDirect * 0.3 : 0);
 		const longB = p.longBias + (ownHalf ? p.buildDirect * 0.5 : 0);
@@ -1245,10 +1383,12 @@ export class Match {
 			if (goalDist < 16 && xg < threshold && xg >= threshold * 0.6) u = Math.max(u, 0.06 + xg * 3 + (a.finalizacao - 60) / 300 + (a.compostura - 60) / 600);
 			// Chute de fora da área: arma de quem finaliza bem e tem espaço.
 			if (goalDist > 16.5 && goalDist < 28 && pressure === 0) u = Math.max(u, 0.04 + a.finalizacao / 330 + a.tecnica / 900 - (goalDist - 16.5) * 0.02);
-			options.push({ u: u * rb(bias.shoot), run: () => this.shoot(owner, false) });
+			const restraint = this.rules.football && goalDist > 20 ? .80 : 1;
+			options.push({ u: u * restraint * rb(bias.shoot), run: () => this.shoot(owner, false) });
 		}
 
 		// Passes
+		const territorial = this.rules.football?.territorial;
 		const visionRange = 22 + a.visao * 0.42;
 		const line = this.offsideLine(side);
 		for (const m of mates) {
@@ -1268,21 +1408,39 @@ export class Match {
 			const through = runner && tx > line - 7 && spaceBehind > depthNeed && a.visao > 50;
 			let throughFactor = 1;
 			if (through) {
-				const defPace = this.onPitch(OTHER[side]).reduce((acc, o) => acc + this.player(o.id)!.attributes.velocidade, 0) / 11;
 				tx = Math.min(PITCH.length - 9, line + Math.min(20, spaceBehind * 0.55));
-				throughFactor = clamp((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+				if (!territorial) {
+					const defenders = this.onPitch(OTHER[side]);
+					const defPace = defenders.reduce((acc, o) => acc + this.player(o.id)!.attributes.velocidade, 0) /
+						(this.rules.football ? Math.max(1, defenders.length) : 11);
+					throughFactor = clamp((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+				}
 			}
 			// Leitura do passe: quem tem boa visão/decisão quase nunca serve um atleta impedido.
 			// Leitura do impedimento: impedimentos claros quase nunca são servidos; os milimétricos
 			// enganam mais quem tem pouca visão/decisão.
 			if (offside && this.rng.next() > ((1 - (a.visao + a.decisoes) / 200) * 0.22) / (1 + (tx - line) * 0.8)) continue;
 			const [absX, absY] = toAbs(side, tx, ty);
-			const prob = through ? clamp(throughFactor * (0.8 + a.passe / 500), 0.15, 0.9) : this.passSuccess(owner, absX, absY, opps, d);
+			let prob: number;
+			if (through) {
+				prob = clamp(throughFactor * (0.8 + a.passe / 500), 0.15, 0.9);
+				if (this.profiles) {
+					// A corrida mede se o atacante chega. A bola ainda pode ser interceptada no caminho.
+					const path = this.passSuccess(owner, absX, absY, opps, dist(owner.x, owner.y, absX, absY));
+					if (territorial && this.profiles) {
+						const rival = this.profiles[OTHER[side]];
+						const race = arrivalShare(mobility(mi.attributes.velocidade, mi.attributes.aceleracao, m.condition),
+							mobility(rival.coverSpeed, rival.coverSpeed, rival.condition), spaceBehind * .06);
+						prob = path * race;
+					} else prob *= .58 + path * .42;
+				}
+			} else prob = this.passSuccess(owner, absX, absY, opps, d);
 			const progress = tx - ax;
 			const recvXg = baseXg(tx, ty);
 			const space = Math.min(8, this.nearestOpponentDistanceTo(OTHER[side], absX, absY));
 			const pw = p.progressWeight * rb(bias.progress) * (this.tick < this.counterUntil[side] ? 1.4 : 1) * (justWon ? 1 - 0.2 * (p.retain - 0.5) : 1);
 			let u = Math.pow(prob, 1.2 * safety) * (0.4 + Math.max(0, progress) * 0.032 * pw + recvXg * 5 + space * 0.025);
+			if (territorial) u = .65 * u + .35 * territoryUtility(progress, prob, PITCH.length - tx, space);
 			if (d < 18) u += 0.12 * shortB;
 			if (d > 30) u += 0.12 * longB;
 			if (Math.abs(ty - PITCH.width / 2) > 22) u += 0.1 * p.wideBias;
@@ -1320,7 +1478,7 @@ export class Match {
 
 		// Afastar (sob pressão na própria área)
 		if (ax < 35 && this.nearestOpponentDistance(owner) < 5) {
-			options.push({ u: 0.32 + (ax < 20 ? 0.15 : 0) + (p.safetyWeight - 1) * 0.3 + (60 - a.compostura) / 250, run: () => this.clear(owner) });
+			options.push({ u: 0.32 + (ax < 20 ? (this.rules.football ? .23 : .15) : 0) + (p.safetyWeight - 1) * 0.3 + (60 - a.compostura) / 250, run: () => this.clear(owner) });
 		}
 
 		if (!options.length) {
@@ -1331,7 +1489,8 @@ export class Match {
 		// Atleta adaptado à função e time que domina o sistema também escolhem melhor.
 		const fitMult = 1 + ((56 - this.roleFit(owner)) / 100) * 0.8;
 		const execMult = 1 - (this.execution(side) - 0.6) * 0.7;
-		const temp = Math.max(0.05, 0.22 - a.decisoes / 650) * fitMult * execMult;
+		const temp = Math.max(0.05, 0.22 - a.decisoes / 650) * fitMult * execMult *
+			(1 + freedom * (.14 - (a.visao - 55) / 500));
 		const max = Math.max(...options.map((o) => o.u));
 		const weights = options.map((o) => Math.exp((o.u - max) / temp));
 		const total = weights.reduce((s, w) => s + w, 0);
@@ -1368,6 +1527,11 @@ export class Match {
 		if (trx > 80) {
 			for (const o of opps) if (dist(o.x, o.y, tx, ty) < 4.5) threat += 0.1;
 			void try_;
+		}
+		if (this.rules.football?.territorial) {
+			const skill = (.55 * a.passe + .25 * a.visao + .20 * a.tecnica) * this.techFactor(owner) * this.homeBoost(owner.side);
+			const pressureLoad = fieldPressure((1 - pressure) * 8, 0, this.tick < this.counterUntil[owner.side]);
+			return routeCompletion(d, skill * this.teams[owner.side].params.passAccuracy, pressureLoad, threat);
 		}
 		return clamp(base * pressure * (1 - Math.min(0.85, threat)), 0.05, 0.985);
 	}
@@ -1560,6 +1724,11 @@ export class Match {
 		const ty = clampToPitch(0, ay + (this.rng.next() - 0.5) * 40)[1];
 		const [x, y] = toAbs(owner.side, tx, ty);
 		this.emit('clearance', { side: owner.side, player: owner.id, x: owner.x, y: owner.y });
+		if (this.rules.football && ax < 13 && Math.abs(ay - PITCH.width / 2) < 14 &&
+			this.nearestOpponentDistance(owner) < 4 &&
+			this.rng.next() < .009 + Math.max(0, 65 - a.tecnica) * .00042 + (100 - owner.condition) * .00016) {
+			return this.goal(owner, undefined, true);
+		}
 		if (ax < 18 && this.rng.next() < 0.12) {
 			this.lastTouch = { side: owner.side, player: owner.id };
 			return this.outOfPlay('corner', OTHER[owner.side], ...this.cornerSpot(OTHER[owner.side], owner.y));
@@ -1657,19 +1826,38 @@ export class Match {
 		const [ax, ay] = toRel(side, shooter.x, shooter.y);
 		const opps = this.onPitch(OTHER[side]);
 		const pressure = opps.filter((o) => dist(o.x, o.y, shooter.x, shooter.y) < 4 * Math.sqrt(this.teams[OTHER[side]].params.boxDefense)).length;
-		let xg = penalty ? 0.78 : baseXg(ax, ay) * Math.pow(0.68, Math.min(3, pressure)) * (header ? 0.6 : 1) / Math.sqrt(this.teams[OTHER[side]].params.boxDefense);
-		xg = Math.min(0.95, xg);
+		let xg = penalty ? PENALTY_XG : baseXg(ax, ay) * Math.pow(0.68, Math.min(3, pressure)) * (header ? 0.6 : 1) / Math.sqrt(this.teams[OTHER[side]].params.boxDefense);
+		const football = this.rules.football;
+		const finishingSpace = football && !penalty ? 1.18 * (1 + (football.conversion - .94) * .85) : 1;
+		xg = Math.min(0.95, xg * finishingSpace);
 		const skillAttr = header ? a.cabeceio : a.finalizacao;
 		const skill = (0.6 + skillAttr / 250 + a.compostura / 500 + (header ? 0 : a.tecnica / 2500)) * this.techFactor(shooter) * this.homeBoost(side);
 		const gkState = this.states.get(this.teams[OTHER[side]].gkId);
 		const gk = gkState?.onPitch ? this.player(gkState.id)!.attributes : null;
 		const gkRating = gk ? gk.reflexos * 0.45 + gk.posicionamentoGol * 0.3 + gk.defesa * 0.15 + gk.agilidade * 0.1 : 25;
 		const gkFactor = 1.07 - (gkRating / 100) * 0.36 * (gkState ? this.physFactor(gkState) / 0.98 : 0);
-		const pGoal = clamp(xg * skill * gkFactor, 0.005, 0.97);
+		const ready = this.player(shooter.id)!.matchReadiness;
+		const execution = this.rules.football && !penalty ? this.rules.football.conversion *
+			(1 + (ready?.confidence ?? 0) * .002 + (this.rules.football.decisive ? (ready?.experience ?? 0) * .002 : 0)) : 1;
+		const pGoal = clamp(xg * skill * gkFactor * execution, 0.005, 0.97);
 		const boxDef = this.teams[OTHER[side]].params.boxDefense;
 		const blockChance = penalty ? 0 : clamp((0.06 + this.defendersInLane(shooter) * 0.11) * boxDef, 0, 0.45);
-		const onTarget = clamp(0.5 + (skillAttr - 60) / 160 + (a.compostura - 60) / 320 - pressure * 0.07 - Math.max(0, PITCH.length - ax - 16) * 0.005, 0.16, 0.86) * this.techFactor(shooter);
-		const pGoalGivenTarget = clamp(pGoal / onTarget / (1 - blockChance), 0.02, 0.96);
+		let onTarget = clamp(0.5 + (skillAttr - 60) / 160 + (a.compostura - 60) / 320 - pressure * 0.07 - Math.max(0, PITCH.length - ax - 16) * 0.005, 0.16, 0.86) * this.techFactor(shooter);
+		let pGoalGivenTarget = clamp(pGoal / onTarget / (1 - blockChance), 0.02, 0.96);
+		if (this.profiles) {
+			const other = OTHER[side], own = this.profiles[side], rival = this.profiles[other];
+			const edge = matchup(own, rival, this.teams[side].instructions, this.teams[other].instructions);
+			const geometry = xg / finishingSpace;
+			// A trajetória avalia o espaço do lance. A pressão coletiva também fecha ou abre o chute.
+			xg = penalty ? PENALTY_XG : opportunity(geometry * .86 + .012,
+				(football?.conversion ?? 1) * 1.15, edge * .44 + this.opportunityEdge[side] * .09);
+			if (football?.territorial && !penalty) {
+				xg = chanceAt(ax, ay, fieldPressure(pressure * .72, boxDef, this.tick < this.counterUntil[side]),
+					football.conversion, header);
+			}
+			({ onTarget, goal: pGoalGivenTarget } = shotProbabilities(xg, finishing(a, header),
+				gk ? goalkeeping(gk) : 25, shooter.condition, gkState?.condition ?? 65, blockChance, penalty));
+		}
 		if (offsidePasser !== undefined) {
 			// An invalidated finish is never an official shot, goal or assist and does not consume the match RNG.
 			const review = createRng(deriveSeed(this.seed, 'offside-finish', this.tick, shooter.id));
@@ -1727,13 +1915,13 @@ export class Match {
 		return toAbs(side, PITCH.length, ry < PITCH.width / 2 ? 0 : PITCH.width);
 	}
 
-	private goal(scorer: PlayerState, assist?: string) {
-		const side = scorer.side;
+	private goal(scorer: PlayerState, assist?: string, ownGoal = false) {
+		const side = ownGoal ? OTHER[scorer.side] : scorer.side;
 		this.score[side]++;
 		const error = this.recentLosses.filter((l) => l.side === OTHER[side] && this.tick - l.tick <= 12).at(-1);
 		this.emit('goal', {
 			side, player: scorer.id, x: scorer.x, y: scorer.y,
-			data: { score: `${this.score.home}-${this.score.away}`, ...(assist ? { assist } : {}), ...(error ? { error: error.player } : {}) },
+			data: { score: `${this.score.home}-${this.score.away}`, ...(assist ? { assist } : {}), ...(error && !ownGoal ? { error: error.player } : {}), ...(ownGoal ? { ownGoal: true } : {}) },
 			...(assist ? { other: assist } : {})
 		});
 		this.stoppageSeconds += 35;
@@ -1751,10 +1939,10 @@ export class Match {
 		this.ball.owner = null;
 		this.ball.flight = null;
 		const da = this.player(offender.id)!.attributes;
-		const severity = 0.15 + (counter ? 0.25 : 0) + (inBox(vx, vy) ? 0.05 : 0) + (60 - da.desarme) / 500 + (60 - da.concentracao) / 700;
+		const severity = 0.15 + (counter ? (this.rules.football ? .19 : .25) : 0) + (inBox(vx, vy) ? 0.05 : 0) + (60 - da.desarme) / 500 + (60 - da.concentracao) / 700;
 		const r = this.rng.next();
 		if (r < 0.001 + (counter ? 0.002 : 0)) this.card(offender, 'red');
-		else if (r < severity) this.card(offender, 'yellow');
+		else if (r < severity * (this.rules.football && offender.yellow ? .46 : 1)) this.card(offender, 'yellow');
 		this.stoppageSeconds += 15;
 		if (inBox(vx, vy)) {
 			return this.setRestart({ type: 'penalty', side: victim.side, ...absPoint(toAbs(victim.side, PITCH.length - 11, PITCH.width / 2)) }, 45);

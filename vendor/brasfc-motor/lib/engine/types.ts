@@ -31,7 +31,9 @@ export interface EnginePlayer {
 	condition: number;
 	/** Atleta de elenco pendente (sem dados reais). */
 	pending?: boolean;
-	/** idade conhecida (só exibição; o motor não usa) */
+	/** Recuperação recente, experiência e regularidade na carreira V2. */
+	matchReadiness?: { load: number; returning: boolean; confidence: number; experience: number; consistency: number };
+	/** idade conhecida */
 	age?: number;
 }
 
@@ -47,6 +49,7 @@ export interface TeamTactic {
 	instructions?: TacticalInstructions;
 	/** função de cada slot (mesma ordem de `lineup`); ausente = função padrão da posição */
 	roles?: RoleId[];
+	freedom?: number;
 	captains?: string[];
 	playerOrders?: PlayerOrders;
 }
@@ -84,6 +87,19 @@ export interface MatchRules {
 	/** duração de cada tempo em minutos */
 	halfMinutes: number;
 	homeAdvantage: boolean;
+	/** Regras opcionais da carreira V2. A ausência reproduz o motor original. */
+	football?: {
+		equilibrium?: boolean;
+		territorial?: boolean;
+		pace: number;
+		conversion: number;
+		discipline: number;
+		decisive: boolean;
+		decider: boolean;
+		mustWin?: Partial<Record<Side, boolean>>;
+		aggregate: [number, number];
+		extraTime: boolean;
+	};
 	/**
 	 * Treinador 2.0 (motor 0.5.3): a IA reorganiza a defesa depois de uma expulsão. Reproduções de
 	 * partidas gravadas em versões anteriores desligam para chegar ao mesmo resultado.
@@ -95,6 +111,8 @@ export const DEFAULT_RULES: MatchRules = { maxSubs: 5, maxWindows: 3, halfMinute
 
 export type Decision =
 	| { type: 'individual'; playerId: string; order: PlayerOrder | null }
+	| { type: 'role'; playerId: string; role: RoleId | null }
+	| { type: 'freedom'; value: number }
 	| { type: 'captains'; order: string[] }
 	/** `slot`: posição que o reserva ocupa (a do atleta que sai ou uma vaga aberta por expulsão) */
 	| { type: 'sub'; outId: string; inId: string; slot?: number }
@@ -117,7 +135,7 @@ export interface AppliedDecision {
 }
 
 export type EventType =
-	| 'kickoff' | 'half_time' | 'second_half' | 'full_time'
+	| 'kickoff' | 'half_time' | 'second_half' | 'full_time' | 'extra_time' | 'extra_half' | 'extra_second'
 	| 'pass' | 'pass_fail' | 'interception' | 'dribble' | 'dribble_fail' | 'tackle' | 'cross' | 'clearance'
 	| 'shot' | 'shot_saved' | 'shot_off' | 'shot_blocked' | 'goal' | 'goal_disallowed' | 'aerial'
 	| 'corner' | 'throw_in' | 'goal_kick' | 'free_kick' | 'penalty' | 'penalty_miss' | 'foul' | 'offside'

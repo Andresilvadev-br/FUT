@@ -11,6 +11,7 @@ for (const [placeholder, name] of Object.entries({
   APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
   APP_PACKS: 'packs.js',
+  APP_SAVES: 'saves.js',
   // Ultra Motion X 1.3.0 (Andresilvadev-br/ULTRA-MOTION-X, commit 25344fb), pacote pronto sem dependências.
   APP_MOTION: 'vendor/ultra-motion-x.js',
   // Premium Motion: manifesto de novidades e a camada cinematográfica sobre o Ultra Motion X.

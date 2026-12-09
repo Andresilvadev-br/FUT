@@ -10,7 +10,7 @@
   const key = 'brasfc-v2:';
   const posLetter = { GOL: 'G', DEF: 'D', MEI: 'M', ATA: 'A' };
   // Posição detalhada do motor do BRASFC (ZAG, LD, VOL, PE…); a cor continua pelo setor.
-  const posCode = player => player.pos || posCode(player);
+  const posCode = player => player.pos || player.position;
   const posOrder = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
   const statusOf = player => player.injury > 0 ? { cls: 'out', text: 'Lesionado · ' + player.injury + (player.injury > 1 ? ' rodadas' : ' rodada') } :
     player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } :
@@ -29,7 +29,8 @@
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
   let market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' };
   let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', gridPick = '', presetName = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals', financeTab = 'resumo';
-  let theme = localStorage.getItem(key + 'theme') || 'dark';
+  let theme = 'dark';
+  try { theme = localStorage.getItem(key + 'theme') === 'light' ? 'light' : 'dark'; } catch { /* preferências indisponíveis */ }
 
   const esc = value => String(value ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;')
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
@@ -241,7 +242,9 @@
     update = { checking: true };
     if (manual) render();
     try {
-      const response = await fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', { headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store' });
+      const response = await fetch('https://api.github.com/repos/' + UPDATE_REPO + '/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(8000)
+      });
       if (!response.ok) throw Error('HTTP ' + response.status);
       const latest = String((await response.json()).tag_name || '').replace(/^v/, '');
       update = { latest, newer: newerVersion(latest, APP_VERSION) };
@@ -250,9 +253,11 @@
       update = { error: true };
       if (manual) announce('Não foi possível verificar atualizações. Confira a conexão com a internet.', true);
     }
-    render();
+    if (route === 'home') render();
   }
-  const fromLauncher = () => sessionStorage.getItem('brasfc-launcher') === '1';
+  function fromLauncher() {
+    try { return sessionStorage.getItem('brasfc-launcher') === '1'; } catch { return false; }
+  }
   function updateText() {
     return 'Versão ' + update.latest + ' disponível. ' + (fromLauncher() ? 'Feche e abra o jogo para atualizar.' : 'Abra pelo BRASFC-V2.exe para atualizar.');
   }
@@ -441,17 +446,22 @@
   }
   function upcoming(club, limit = 3) {
     if (career.complete) return [];
-    return [...V2.cupFixtures(career), ...career.fixtures].filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))
+    return [...V2.cupFixtures(career, true), ...career.fixtures].filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))
       .sort((a, b) => a.week - b.week).slice(0, limit);
   }
   // Rodada da competição (não a semana do calendário): na liga, conta as datas da liga até o jogo; na copa, a fase.
-  const leagueWeeks = new Map();
+  const leagueWeeks = new WeakMap();
   function fixtureRound(match) {
     if (match.cup) return match.stage || '';
-    let weeks = leagueWeeks.get(match.comp);
-    if (!weeks || weeks.year !== career.year || weeks.state !== career) {
+    let calendar = leagueWeeks.get(career);
+    if (calendar?.year !== career.year) {
+      calendar = { year: career.year, competitions: new Map() };
+      leagueWeeks.set(career, calendar);
+    }
+    let weeks = calendar.competitions.get(match.comp);
+    if (!weeks) {
       weeks = [...new Set(career.fixtures.filter(entry => entry.comp === match.comp).map(entry => entry.week))].sort((a, b) => a - b);
-      weeks.year = career.year; weeks.state = career; leagueWeeks.set(match.comp, weeks);
+      calendar.competitions.set(match.comp, weeks);
     }
     const index = weeks.indexOf(match.week);
     return index >= 0 ? (index + 1) + 'ª rodada' : '';
@@ -828,7 +838,7 @@
         '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
       '<div class="opponent">' + (rival ? crest(rival, '') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + ' · ' + esc(compName(next)) + '</small><b>' + esc(rival.name) + '</b></div>' :
         '<small class="muted">Sem adversário definido.</small>') +
-      btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
+      btn('Tática avançada', 'advanced-tactics', '', 'small') + btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
   }
   // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
   let nationTab = 'callup';
@@ -862,13 +872,13 @@
     return kind === 'nacional' ? ['copa', 'Copa'] : kind === 'estadual' || kind === 'regional' ? ['copa', 'Est.'] : kind === 'selecoes' ? ['intl', 'Sel.'] : ['intl', 'Intl'];
   }
   function agenda(club) {
-    const cupsNow = V2.cupFixtures(career).filter(match => match.home === club.id || match.away === club.id);
+    const cupsNow = V2.cupFixtures(career, true).filter(match => match.home === club.id || match.away === club.id);
     const played = clubResults(club).map(match => ({ match, played: true }));
     const future = career.complete ? [] : [...cupsNow, ...career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))]
       .sort((x, y) => x.week - y.week).map(match => ({ match, played: false }));
     const games = [...played, ...future];
     if (!games.length) return '<div class="board-head"><h1>Agenda</h1></div><p class="empty">Nenhuma partida.</p>';
-    const comps = [...new Map(games.map(({ match }) => [compTag(match)[1], compName(match)])).entries()];
+    const comps = [...new Map(games.map(({ match }) => [match.comp, [compTag(match)[1], compName(match)]])).values()];
     const rows = games.map(({ match, played: done }) => {
       const home = match.home === club.id, rival = career.clubs[home ? match.away : match.home];
       const [cls, tag] = compTag(match);
@@ -877,7 +887,7 @@
       return '<div class="ag-row' + (done ? ' done' : '') + (next ? ' next' : '') + '" title="' + esc(compName(match) + (fixtureRound(match) ? ' · ' + fixtureRound(match) : '') + ' · semana ' + match.week) + '">' +
         '<span class="ag-week">' + match.week + '</span><span class="ag-comp ' + cls + '">' + tag + '</span><span class="ag-where">' + (home ? 'C' : 'F') + '</span>' +
         '<span class="ag-club">' + crest(rival, 'tiny') + esc(rival.name) + '</span>' +
-        (done ? '<b class="ag-score">' + match.hg + '–' + match.ag + (match.penaltyWinner ? '<small>p</small>' : '') + '</b><span class="res res-' + result + '">' + result + '</span>' :
+        (done ? '<b class="ag-score">' + match.hg + '–' + match.ag + (match.forfeit ? '<small>WO</small>' : match.penaltyWinner ? '<small>p</small>' : '') + '</b><span class="res res-' + result + '">' + result + '</span>' :
           '<span class="ag-score muted">' + (next ? 'próximo' : '–') + '</span><span></span>') + '</div>';
     });
     const per = Math.max(10, Math.ceil(rows.length / 2));
@@ -1439,10 +1449,51 @@
       'Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option('dividida', 'Tela dividida', liveLayout()) + option('sequencial', 'Uma liga por vez', liveLayout()) + '</select></label></div>';
   }
   /* ---------- janelas ---------- */
+  function advancedFields(values, freedom, side = '') {
+    const motor = V2.motor, sideAttr = side ? ' data-side="' + side + '"' : '';
+    const fields = motor.INSTRUCTION_KEYS.map(key => {
+      const set = motor.INSTRUCTION_LABELS[key];
+      return '<label class="field">' + esc(set.label) + '<select data-input="advanced-value" data-name="' + key + '"' + sideAttr + '>' +
+        set.options.map((label, n) => option(String(n), label, String(motor.optionIndex(key, values[key])))).join('') + '</select></label>';
+    });
+    fields.push('<label class="field">Liberdade criativa<select data-input="advanced-value" data-name="freedom"' + sideAttr + '>' +
+      [[1, 'Disciplinada'], [2, 'Equilibrada'], [3, 'Livre']].map(([key, label]) => option(String(key), label, String(freedom))).join('') +
+      '</select></label>');
+    return '<div class="tactic-advanced-fields">' + fields.join('') + '</div>';
+  }
+  function individualFields(rows, selected, side = '') {
+    const motor = V2.motor, sideAttr = side ? ' data-side="' + side + '"' : '';
+    const choice = rows.find(row => row.id === selected) || rows[0];
+    if (!choice) return '';
+    const player = esc(choice.id), attributes = sideAttr + ' data-player="' + player + '" data-slot="' + choice.slot + '"';
+    const roles = Object.values(motor.ROLES).filter(role => role.positions.includes(choice.slotPos));
+    const orders = Object.entries(motor.PLAYER_ORDERS).filter(([key]) => motor.fitsOrder(key, choice.slotPos) && motor.fitsOrder(key, choice.player.position));
+    return '<div class="tactic-advanced-fields"><label class="field">Jogador<select data-input="advanced-player"' + sideAttr + '>' +
+      rows.map(row => option(row.id, row.player.name, choice.id)).join('') +
+      '</select></label><label class="field">Função<select data-input="advanced-role"' + attributes + '>' +
+      option('', 'Padrão da posição', choice.role || '') + roles.map(role => option(role.id, role.label, choice.role)).join('') +
+      '</select></label><label class="field">Instrução individual<select data-input="advanced-order"' + attributes + '>' +
+      option('', 'Sem instrução', choice.order || '') + orders.map(([key, value]) => option(key, value.label, choice.order)).join('') + '</select></label></div>';
+  }
+
   function modalMarkup(club) {
     if (!modal) return '';
     let title = '', body = '';
-    if (modal.type === 'options') {
+    if (modal.type === 'advanced-tactics') {
+      const team = lineupTeam();
+      const next = upcoming(team, 1)[0];
+      const lineup = V2.lineUp(team, next);
+      const engine = V2.motor;
+      const preset = engine.presetInstructions(team.tactic.mentality, team.tactic.style);
+      if (team.tactic.corridor) preset.corredor = team.tactic.corridor;
+      const active = engine.sanitizeInstructions(team.tactic.instructions, preset);
+      const rows = lineup.map((player, i) => ({ id: player.id, player: { name: player.name, position: V2.engineProfile(player).pos },
+        slot: i, slotPos: V2.slots(team.tactic.formation)[i].position,
+        order: team.tactic.orders?.[player.id], role: team.tactic.roles?.[team.tactic.formation]?.[i] }));
+      title = 'Tática avançada';
+      body = advancedFields(active, team.tactic.freedom || 2) + individualFields(rows, modal.playerId) +
+        '<div class="actions">' + btn('Restaurar instruções do estilo', 'tactics-reset', '', 'small') + '</div>';
+    } else if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
         btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
@@ -1605,7 +1656,7 @@
   }
   /* ---------- rodada ao vivo (estilo Brasfoot, motor do BRASFC) ---------- */
   const TICKS_PER_FRAME = 9; // 1x: 90 ticks (segundos de jogo) por segundo real ≈ 1 min por partida
-  const halfLabel = half => half === 2 ? '2º' : '1º';
+  const halfLabel = half => half > 2 ? (half - 2) + 'º extra' : half === 2 ? '2º' : '1º';
   const inkFor = color => {
     const hex = /^#[0-9a-f]{6}$/i.test(color) ? color : '#1c7f6c';
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -1625,7 +1676,7 @@
     return (country ? country + ' · ' : '') + (league?.name || '') + ' · ' + (games + 1) + 'ª rodada';
   }
   // Minuto "global" da rodada para os jogos do modelo rápido (que só têm o minuto dos gols).
-  const matchMinute = match => match.finished ? 90 : match.half === 1 ? Math.min(45, Math.floor(match.tick / 60)) : Math.min(90, 45 + Math.floor((match.tick - (match.halfEnd || 2700)) / 60));
+  const matchMinute = match => match.finished ? (match.period > 2 ? 120 : 90) : Math.min(match.period > 2 ? 120 : 90, match.elapsedMinute);
   function roundMinute() {
     const featured = live.entries[live.focus]?.match || live.entries.find(entry => entry.match)?.match;
     return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
@@ -1641,11 +1692,12 @@
   function livePanels(entries) {
     const panels = [], byComp = new Map();
     for (const coach of career.coaches) for (const id of [coach.clubId, coach.nation && 'sel:' + coach.nation].filter(Boolean)) {
-      const index = entries.findIndex(entry => entry.match && (entry.fixture.home === id || entry.fixture.away === id));
-      if (index < 0) continue;
-      const comp = entries[index].fixture.comp;
-      if (!byComp.has(comp)) { byComp.set(comp, { comp, matches: [], tick: 0 }); panels.push(byComp.get(comp)); }
-      if (!byComp.get(comp).matches.includes(index)) byComp.get(comp).matches.push(index);
+      for (const [index, entry] of entries.entries()) {
+        if (!entry.match || (entry.fixture.home !== id && entry.fixture.away !== id)) continue;
+        const comp = entry.fixture.comp;
+        if (!byComp.has(comp)) { byComp.set(comp, { comp, matches: [], tick: 0 }); panels.push(byComp.get(comp)); }
+        if (!byComp.get(comp).matches.includes(index)) byComp.get(comp).matches.push(index);
+      }
     }
     panels.forEach((panel, n) => entries.forEach(entry => { if (entry.fixture.comp === panel.comp) entry.panel = n; }));
     return panels;
@@ -1665,7 +1717,8 @@
       const last = view.highlights.filter(item => ['goal', 'yellow', 'red'].includes(item.type)).at(-1);
       return { hg: view.home.goals, ag: view.away.goals, last, view, finished: entry.match.finished };
     }
-    const shown = entry.quick.events.filter(event => event.minute <= minute);
+    if (entry.forfeit) return { hg: entry.quick.hg, ag: entry.quick.ag, finished: true };
+    const shown = entry.quick.events.filter(event => event.minute <= minute).sort((a, b) => a.minute - b.minute);
     const goals = shown.filter(event => !event.type || event.type === 'goal');
     const last = shown.filter(event => ['goal', 'yellow', 'red'].includes(event.type || 'goal')).at(-1);
     return { hg: goals.filter(event => event.team === entry.fixture.home).length, ag: goals.filter(event => event.team === entry.fixture.away).length,
@@ -1701,7 +1754,7 @@
       const mine = () => entry.match ? index : null;
       return '<div class="bf-row' + (entry.match ? ' human' : '') + (live.focus === index ? ' focus' : '') + '"' + (focusable ? ' data-action="live-focus" data-value="' + index + '" role="button" tabindex="0"' : '') + '>' +
         '<span class="bf-venue">' + esc(home.stadium || 'Estádio') + ' | ' + entry.crowd.toLocaleString('pt-BR') + '</span>' + teamBar(home, 'home', '', mine('home')) +
-        '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away', '', mine('away')) + lastEvent(state.last) + '</div>';
+        '<b class="bf-goal">' + state.hg + '</b><b class="bf-goal">' + state.ag + '</b>' + teamBar(away, 'away', '', mine('away')) + (entry.forfeit ? '<span class="bf-last">W.O. · elenco insuficiente</span>' : lastEvent(state.last)) + '</div>';
     }).join('') + '</div>').join('');
   }
   function statsTable(view) {
@@ -1774,6 +1827,10 @@
     const current = (squad.pending.find(d => d.type === 'formation') || {}).value || squad.formation;
     const shapes = Object.keys(V2.formations);
     const select = (label, name, options, value) => '<label>' + label + '<select data-input="live-tactic" data-name="' + name + '" data-side="' + side + '">' + options.map(([key, text]) => option(String(key), text, String(value))).join('') + '</select></label>';
+    const advance = human ? '<div class="live-advanced">' +
+      btn(live.advancedSide === side ? 'Fechar tática avançada' : 'Tática avançada', 'live-advanced', side, 'small') +
+      (live.advancedSide === side ? advancedFields(squad.instructions, squad.freedom, side) +
+        individualFields(squad.onPitch, live.advancedPlayer, side) : '') + '</div>' : '';
     const controls = human ? '<div class="bf-controls">' +
       select('Formação', 'formation', [...(shapes.includes(current) ? [] : [[current, liveFormationName(current) + ' (atual)']]), ...shapes.map(value => [value, value])], current) +
       select('Mentalidade', 'mentality', Object.entries(V2.mentalities), squad.mentality) +
@@ -1785,7 +1842,7 @@
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + '</section>';
+      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + advance + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -1801,31 +1858,30 @@
       '<ul class="bf-events center">' + view.highlights.slice(-8).map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' +
       '<p class="hint">' + hint + '</p>' + btn('⚽ Voltar ao jogo', 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
   }
-  function liveSwap(side, outId, inId) {
+  async function liveSwap(side, outId, inId) {
     const entry = live.entries[live.subs];
     const leaving = entry.match.player(outId)?.name, coming = entry.match.player(inId)?.name;
     live.pick = null; live.pickSide = null; live.pickWhere = null;
-    try { decide(entry, side, { sub: { out: outId, in: inId } }); announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.'); }
+    try { await decide(entry, side, { sub: { out: outId, in: inId } }); announce(coming + ' entra no lugar de ' + leaving + ' na próxima parada.'); }
     catch (error) { fail(error); }
     paintLive();
   }
-  function livePlace(side, a, b) {
+  async function livePlace(side, a, b) {
     const entry = live.entries[live.subs];
     const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
     const one = entry.match.player(a)?.name, two = entry.match.player(b)?.name;
     live.pick = null; live.pickSide = null; live.pickWhere = null;
-    try { decide(entry, side, { swap: [a, b] }); announce(one + ' e ' + two + ' trocaram de posição.'); paintLive(); settleLive(before); }
-    catch (error) { fail(error); }
-    paintLive();
+    try { await decide(entry, side, { swap: [a, b] }); announce(one + ' e ' + two + ' trocaram de posição.'); paintLive(); settleLive(before); }
+    catch (error) { fail(error); paintLive(); }
   }
   // Titular levado para uma vaga livre: a formação muda só naquela vaga, e o jogador desliza até lá.
-  function liveMove(side, id, key) {
+  async function liveMove(side, id, key) {
     const entry = live.entries[live.subs];
     const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
     const name = entry.match.player(id)?.name, label = V2.GRID.find(slot => slot.key === key)?.label || key;
     live.pick = null; live.pickSide = null; live.pickWhere = null;
     try {
-      decide(entry, side, { place: { id, key } });
+      await decide(entry, side, { place: { id, key } });
       announce(name + ' vai jogar de ' + label + (entry.match.phase === 'half_time' ? '.' : ' a partir da próxima parada.'));
       paintLive(); settleLive(before);
     } catch (error) { fail(error); }
@@ -1989,76 +2045,87 @@
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
   function liveTick() {
-    if (!live || live.paused || live.waiting || live.done || live.subs !== null) return;
+    if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
     const step = TICKS_PER_FRAME * live.speed, sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
     for (const entry of live.entries) {
-      if (!entry.match) continue;
+      if (!entry.match || (sequential && entry.panel !== live.stage)) continue;
       const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
-      const stopAtBreak = () => entry.match.phase === 'half_time' && !entry.halftime && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
+      const stopAtBreak = () => entry.match.phase === 'half_time' && (entry.breakPeriod || 0) < entry.match.period && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
       while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) entry.match.step();
       if (stopAtBreak() && live.subs === null) {
-        entry.halftime = true;
+        entry.breakPeriod = entry.match.period;
         live.subs = live.entries.indexOf(entry); live.pick = null; live.pickSide = null; live.paused = true;
-        announce('Intervalo! Faça as substituições e ajustes para o segundo tempo.');
-        continue;
+        announce(entry.match.period === 2 ? 'Empate no confronto. Prepare o time para a prorrogação.' :
+          entry.match.period === 3 ? 'Intervalo da prorrogação. Confira o time.' : 'Intervalo! Faça as substituições e ajustes para o segundo tempo.');
+        break;
       }
-      // Lesão num time comandado por humano (assistente desligado): pausa e abre a tela de substituição.
-      const injuries = entry.match.events.filter(event => event.type === 'injury' && isHuman(entry.fixture[event.side]) && !entry.match.teams[event.side].ai).length;
-      if (injuries > (entry.injuries || 0)) {
-        entry.injuries = injuries;
+      const events = entry.match.events;
+      const alert = events.slice(entry.checkedEvents || 0).find(event => isHuman(entry.fixture[event.side]) &&
+        (event.type === 'red' || (event.type === 'injury' && !entry.match.teams[event.side].ai)));
+      entry.checkedEvents = events.length;
+      if (alert && !entry.match.finished) {
         live.subs = live.entries.indexOf(entry); live.pick = null; live.paused = true;
-        announce('Jogador lesionado! Faça a substituição.');
+        announce(alert.type === 'red' ? 'Cartão vermelho. Confira a escalação.' : 'Jogador lesionado. Confira as substituições.');
+        break;
       }
     }
     // Uma liga por vez: a da vez terminou, espera o clique para começar a próxima.
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
-    saveLiveProgress();
+    saveLiveProgress(live.paused || live.waiting || live.done);
     paintLive();
   }
   // Registro da rodada ao vivo no save: decisões do treinador e minuto atual, para retomar se o jogo fechar.
-  function logDecision(entry, side, change) {
-    if (!career.liveLog) return;
-    career.liveLog.decisions.push({ entry: live.entries.indexOf(entry), side, change, tick: entry.match.tick });
-    career.liveLog.tick = live.tick;
-    remember(true).catch(() => {});
+  function recordLiveProgress() {
+    const log = career.liveLog;
+    log.tick = live.tick;
+    log.panelTicks = live.panels.map(panel => panel.tick);
+    log.stage = live.stage;
+    log.speed = live.speed;
+    log.progress = live.entries.map(entry => ({
+      tick: entry.match?.tick || 0, breakPeriod: entry.breakPeriod || 0, checkedEvents: entry.checkedEvents || 0
+    }));
+    log.subs = live.subs;
   }
-  // Cada painel tem o seu relógio: o save guarda o minuto de cada partida e a liga da vez.
-  function syncLog() {
-    if (!live || !career.liveLog) return;
-    career.liveLog.tick = Math.min(live.tick, 6000);
-    career.liveLog.panelTicks = live.panels.map(panel => Math.min(panel.tick, 6000));
-    career.liveLog.stage = live.stage;
-    career.liveLog.entryTicks = Object.fromEntries(live.entries.flatMap((entry, index) => entry.match ? [[index, entry.match.tick]] : []));
-  }
+  let progressWrite;
   function saveLiveProgress(force = false) {
-    if (!live || !career.liveLog || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
+    if (!live || !career.liveLog || pending || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
+    if (progressWrite) {
+      if (force) progressWrite.then(() => saveLiveProgress(true));
+      return;
+    }
     live.savedAt = Date.now();
-    syncLog();
-    remember(true).catch(() => {});
+    recordLiveProgress();
+    progressWrite = remember(true).catch(fail).finally(() => { progressWrite = null; });
   }
-  // Ao esconder ou fechar a janela, grava o minuto atual da rodada (o resto já está no save).
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
   window.addEventListener('pagehide', () => saveLiveProgress(true));
-  // Janela própria (BRASFC-V2.exe com WebView2): ao fechar, o lançador pede para gravar e espera a resposta.
-  window.chrome?.webview?.addEventListener('message', event => {
+  window.chrome?.webview?.addEventListener('message', async event => {
     if (event.data !== 'fechar') return;
-    let pending = Promise.resolve();
-    if (career && (saveTimer || live)) {
-      syncLog();
-      pending = remember();
-    }
-    pending.catch(() => {}).finally(() => window.chrome.webview.postMessage('fechar'));
+    try {
+      await progressWrite;
+      await writeTail;
+      if (live && career.liveLog && !pending) {
+        recordLiveProgress();
+        await remember(true);
+      }
+    } catch (error) { fail(error); }
+    finally { window.chrome.webview.postMessage('fechar'); }
   });
-  function decide(entry, side, change) {
+  async function decide(entry, side, change) {
+    await progressWrite;
+    if (!live || !career.liveLog || live.entries[live.subs] !== entry) throw Error('Abra as substituições para ajustar o time.');
+    if (!['home', 'away'].includes(side) || !isHuman(entry.fixture[side])) throw Error('Este lado é controlado pelo computador.');
     V2.liveDecide(entry.match, side, change);
-    logDecision(entry, side, change);
+    career.liveLog.decisions.push({ entry: live.entries.indexOf(entry), side, change, tick: entry.match.tick });
+    recordLiveProgress();
+    await remember(true);
   }
-  function startLive(round, resumeAt = 0) {
+  function startLive(round, resumeAt = null) {
     stopLive();
     const entries = round.entries;
     const panels = livePanels(entries);
@@ -2071,31 +2138,39 @@
       live.filter = liveGroups()[0]?.comp || 'todos';
     }
     if (!entries.length) live.done = true;
-    if (resumeAt) {
-      live.tick = resumeAt; live.paused = true;
-      const log = career.liveLog || {};
-      panels.forEach((panel, n) => { panel.tick = log.panelTicks?.[n] ?? resumeAt; });
+    if (resumeAt !== null) {
+      live.tick = resumeAt;
+      live.paused = true;
+      const log = career.liveLog;
+      live.subs = log.subs ?? null;
+      live.speed = [1, 2, 4, 8].includes(log.speed) ? log.speed : live.speed;
+      panels.forEach((panel, n) => { panel.tick = log.panelTicks?.[n] ?? Math.max(...panel.matches.map(index => entries[index].match.tick)); });
       live.stage = Math.min(Math.max(0, log.stage || 0), Math.max(0, panels.length - 1));
-      if (panels.length && panelOver(panels[live.stage]) && nextStage() >= 0) live.stage = nextStage();
-      if (isSequential()) live.focus = panels[live.stage].matches[0];
-      for (const entry of entries) if (entry.match) entry.injuries = entry.match.events.filter(event => event.type === 'injury' && isHuman(entry.fixture[event.side]) && !entry.match.teams[event.side].ai).length;
+      if (isSequential()) {
+        live.waiting = panelOver(panels[live.stage]) && nextStage() >= 0;
+        live.focus = panels[live.stage].matches[0];
+      }
+      for (const [index, entry] of entries.entries()) {
+        if (!entry.match) continue;
+        const progress = log.progress?.[index];
+        entry.breakPeriod = progress?.breakPeriod ?? ((progress?.halftime || entry.match.half > 1) ? 1 : 0);
+        entry.checkedEvents = progress?.checkedEvents ?? entry.match.events.length;
+      }
       if (!entries.some(entry => entry.match && !entry.match.finished) && resumeAt >= 90 * 60) live.done = true;
-    } else {
-      career.liveLog = { year: round.year, week: round.week, tick: 0, decisions: [] };
-      remember(true).catch(() => {});
     }
     live.timer = setInterval(liveTick, 100);
     cinema.gameActive(true);
     // Entrada em campo do jogo em destaque (só numa rodada nova com treinador humano).
     const featured = entries[live.focus];
-    if (!resumeAt && anyHuman && featured?.match) {
+    if (resumeAt === null && anyHuman && featured?.match) {
       live.paused = true;
       const home = teamOf(featured.fixture.home), away = teamOf(featured.fixture.away);
       cinema.moment('matchday', { home, away, comp: compName(featured.fixture) + (fixtureRound(featured.fixture) ? ' · ' + fixtureRound(featured.fixture) : ''), venue: home.stadium || '' })
-        .then(() => { if (live && live.round === round && !live.subs) { live.paused = false; paintLive(); } });
+        .then(() => { if (live && live.round === round && live.subs === null) { live.paused = false; paintLive(); } });
     }
   }
   function paintLive() {
+    if (!live) return;
     const node = document.querySelector('#live');
     if (!node) return;
     // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
@@ -2214,74 +2289,77 @@
     return { id, updated: Date.now(), year: state.year, week: state.week, coaches: state.coaches.length,
       label: state.coaches.map(coach => state.clubs[coach.clubId]?.name || coach.name + ' (sem clube)').join(' / ') };
   }
-  // Salvar o save inteiro custa caro com o banco completo: a tela redesenha primeiro e o salvamento vem
-  // logo depois, juntando várias ações seguidas (arrastar jogadores, mexer na tática) num salvamento só.
-  let saveTimer = 0;
-  function rememberSoon(delay = 600) {
-    clearTimeout(saveTimer);
-    saveTimer = setTimeout(() => { saveTimer = 0; remember().catch(fail); }, delay);
-  }
-  function flushSave() { if (saveTimer) { clearTimeout(saveTimer); saveTimer = 0; remember().catch(() => {}); } }
-  window.addEventListener('pagehide', flushSave);
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushSave(); });
+  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve();
   function remember(quiet = false) {
     const writing = write();
     return quiet ? writing : cinema.saving(writing);
   }
+  function commit(target, state, expected) {
+    V2Saves.validate(state);
+    const copy = structuredClone(state);
+    const writing = writeTail.then(() => saveStore.save(target, copy, saveSummary(target, copy), expected()));
+    writeTail = writing.catch(() => {});
+    return writing.then(result => {
+      saves = result.saves;
+      return { state: copy, revision: result.revision };
+    });
+  }
+  function setCareer(target, state, record) {
+    saveId = target;
+    career = state;
+    savedState = record.state;
+    saveRevision = record.revision;
+  }
   async function write() {
-    clearTimeout(saveTimer); saveTimer = 0;
-    const summary = saveSummary(saveId, career);
-    const updated = [summary, ...saves.filter(save => save.id !== saveId)];
-    if (db) {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('storage', 'readwrite');
-        const store = tx.objectStore('storage');
-        store.put(career, 'save:' + saveId);
-        store.put(updated, 'saves');
-        tx.oncomplete = resolve;
-        tx.onerror = tx.onabort = () => reject(tx.error || Error('Falha ao salvar a carreira.'));
-      });
-    } else {
-      await storage('set', 'save:' + saveId, career);
-      await storage('set', 'saves', updated);
+    const target = saveId;
+    try {
+      const record = await commit(target, career, () => saveRevision);
+      savedState = record.state;
+      saveRevision = record.revision;
+    } catch (error) {
+      if (savedState && target === saveId) {
+        const wasLive = live;
+        stopLive();
+        career = V2.prepareState(structuredClone(savedState));
+        const round = career.liveLog && V2.resumeRound(career, career.liveLog);
+        if (round) startLive(round, career.liveLog.tick);
+        if (wasLive && live) live.focus = wasLive.focus;
+        modal = null;
+        if (route === 'career') render();
+      }
+      throw error;
     }
-    saves = updated;
+  }
+  async function createSave(state) {
+    const target = id();
+    const record = await commit(target, state, () => null);
+    setCareer(target, state, record);
   }
   function id() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2); }
-  function validSave(value) {
-    return value?.schema === 1 && Number.isInteger(value.year) && Number.isInteger(value.week) &&
-      Number.isInteger(value.lastWeek) && Array.isArray(value.coaches) && value.coaches.length >= 1 && value.coaches.length <= 10 &&
-      Number.isInteger(value.activeCoach) && value.activeCoach >= 0 && value.activeCoach < value.coaches.length &&
-      value.coaches.every(coach => typeof coach.name === 'string' && (Object.hasOwn(value.clubs || {}, coach.clubId) || (coach.clubId === null && coach.fired))) &&
-      Object.values(value.clubs || {}).every(club => typeof club.name === 'string' && typeof club.budget === 'number' &&
-        typeof club.id === 'string' && Array.isArray(club.players) && Array.isArray(club.finances) && Array.isArray(club.tactic?.starters)) &&
-      Array.isArray(value.countries) && Array.isArray(value.fixtures) && Array.isArray(value.results) &&
-      Array.isArray(value.ready) && Array.isArray(value.history) && Array.isArray(value.marketLedger) &&
-      value.definitions && value.leagues && value.cups;
-  }
   function enterCareer() {
     view = 'squad'; currentCompetition = ''; selected = null; browseClub = ''; swapPick = ''; modal = null; stopLive();
     navigate('career');
   }
   async function loadCareer(target) {
-    const value = target === saveId && career ? career : await storage('get', 'save:' + target);
-    if (!validSave(value)) throw Error('A carreira salva está ausente ou usa um formato incompatível.');
-    career = V2.prepareState(value);
-    saveId = target;
+    await writeTail;
+    const record = await saveStore.load(target);
+    const value = V2.prepareState(structuredClone(record.state));
+    V2Saves.validate(value);
+    const round = value.liveLog && V2.resumeRound(value, value.liveLog);
+    setCareer(target, value, record);
     enterCareer();
     const coach = career.coaches[0], club = coach && career.clubs[coach.clubId];
     if (!career.liveLog) cinema.moment('load', { club, label: saves.find(save => save.id === target)?.label || club?.name || '', when: 'Temporada ' + career.year + ' · semana ' + career.week });
-    // Rodada que ficou pela metade: refaz até o minuto salvo, com as mesmas decisões, e espera o treinador.
-    const round = career.liveLog && V2.resumeRound(career, career.liveLog);
     if (round) {
-      startLive(round, career.liveLog.tick || 1);
+      startLive(round, career.liveLog.tick);
       render();
-      announce('Rodada retomada no minuto ' + Math.min(90, Math.floor((career.liveLog.tick || 0) / 60) + 1) + '. Clique em Continuar.');
-    } else if (career.liveLog) { delete career.liveLog; }
+      announce('Rodada retomada no minuto ' + Math.min(90, Math.floor(career.liveLog.tick / 60) + 1) + '.');
+    }
+    if (record.recovered) announce('O save atual está inválido. A última cópia válida foi recuperada.');
   }
   async function backup(target) {
-    const value = target === saveId && career ? career : await storage('get', 'save:' + target);
-    if (!validSave(value)) throw Error('A carreira não pôde ser exportada.');
+    await writeTail;
+    const { state: value } = await saveStore.load(target);
     const url = URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
@@ -2293,10 +2371,8 @@
     if (!file || file.size > 100 * 1024 * 1024) throw Error('Escolha um backup de carreira de até 100 MB.');
     let value;
     try { value = JSON.parse(await file.text()); } catch { throw Error('O arquivo selecionado não é um backup JSON válido.'); }
-    if (!validSave(value)) throw Error('O arquivo não é uma carreira do BRASFC V2.');
-    career = V2.prepareState(value);
-    saveId = id();
-    await remember();
+    V2Saves.validate(value);
+    await createSave(V2.prepareState(value));
     navigate('saves');
     announce('Carreira importada.');
   }
@@ -2471,13 +2547,9 @@
             if (next.done) { state = next.value; break; }
             await show?.step(next.value.step, details[next.value.step](next.value));
           }
-          career = state;
-          career.offers = [];
-          saveId = id();
-          await write();
-          // Validação do save: lê de volta o que foi gravado e confere o formato.
-          const back = await storage('get', 'save:' + saveId);
-          if (!validSave(back) || back.coaches.length !== career.coaches.length) throw Error('O save gravado não pôde ser conferido.');
+          state.offers = [];
+          await createSave(state);
+          await saveStore.load(saveId);
           await show?.step('save', 'gravado e conferido');
         } catch (error) {
           show?.fail(error);
@@ -2499,7 +2571,7 @@
       }
       case 'choose-tv': {
         const offer = V2.chooseTv(career, selectedClub().id, value);
-        render(); rememberSoon(); announce('Contrato de TV assinado: ' + offer.name + '.'); break;
+        await remember(true); render(); announce('Contrato de TV assinado: ' + offer.name + '.'); break;
       }
       case 'loan-quick': {
         const field = document.querySelector('[data-input="loan-amount"]');
@@ -2530,10 +2602,10 @@
       case 'callup-toggle': {
         const nation = myNation();
         try { V2.toggleCallup(career, nation.code, value); } catch (error) { render(); throw error; }
-        render(); rememberSoon(); break;
+        await remember(true); render(); break;
       }
-      case 'callup-auto': { const nation = myNation(); V2.autoCallup(career, nation.code); nation.tactic.grid = null; delete nation.tactic.grid; delete nation.tactic.bench; render(); rememberSoon(); announce('Convocação automática feita: os ' + nation.callup.length + ' melhores.'); break; }
-      case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; render(); rememberSoon(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
+      case 'callup-auto': { const nation = myNation(); V2.autoCallup(career, nation.code); nation.tactic.grid = null; delete nation.tactic.grid; delete nation.tactic.bench; await remember(true); render(); announce('Convocação automática feita: os ' + nation.callup.length + ' melhores.'); break; }
+      case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; await remember(true); render(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
       case 'competition-open': currentCompetition = value; view = 'tables'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
       case 'news': await cinema.whatsNew({ history: true }); break;
@@ -2561,7 +2633,7 @@
         if (!V2.available(incoming, coming)) throw Error(incoming.name + ' está ' + (incoming.injury ? 'lesionado' : 'suspenso') + '.');
         club.tactic.starters = lineup.map(player => player.id === out.id ? incoming.id : player.id);
         swapPick = '';
-        render(); rememberSoon(); announce(incoming.name + ' entra no lugar de ' + out.name + '.');
+        await remember(true); render(); announce(incoming.name + ' entra no lugar de ' + out.name + '.');
         break;
       }
       case 'auto-lineup': {
@@ -2570,27 +2642,27 @@
         V2.autoGrid(career, club.id);
         delete club.tactic.bench;
         swapPick = ''; gridPick = '';
-        render(); rememberSoon(); settle(before);
+        await remember(true); render(); settle(before);
         announce('Time escalado com os melhores disponíveis na formação ' + V2.formationName(Object.keys(club.tactic.grid)) + '.');
         break;
       }
       case 'preset-save': {
         const club = lineupTeam();
         const preset = V2.saveLineupPreset(career, club.id, document.querySelector('[data-input="preset-name"]')?.value);
-        render(); rememberSoon(); announce('Escalação "' + preset.name + '" salva.'); break;
+        await remember(true); render(); announce('Escalação "' + preset.name + '" salva.'); break;
       }
       case 'preset-load': {
         const club = lineupTeam();
         const before = chipRects();
         const preset = V2.loadLineupPreset(career, club.id, Number(value));
-        render(); rememberSoon(); settle(before); announce('Escalação "' + preset.name + '" carregada.'); break;
+        await remember(true); render(); settle(before); announce('Escalação "' + preset.name + '" carregada.'); break;
       }
       case 'preset-delete': {
         const club = lineupTeam();
         const preset = club.tactic.presets?.[Number(value)];
         if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
         V2.deleteLineupPreset(career, club.id, Number(value));
-        render(); rememberSoon(); announce('Escalação apagada.'); break;
+        await remember(true); render(); announce('Escalação apagada.'); break;
       }
       case 'advance': {
         swapPick = '';
@@ -2608,7 +2680,14 @@
           modal = { type: 'skipped', weeks };
           render(); moments(before); break;
         }
-        if (outcome?.round) { modal = null; startLive(outcome.round); render(); break; }
+        if (outcome?.round) {
+          career.liveLog = { year: career.year, week: career.week, engine: outcome.round.engine, tick: 0, decisions: [] };
+          await remember();
+          modal = null;
+          startLive(outcome.round);
+          render();
+          break;
+        }
         await remember();
         view = 'squad';
         selected = null;
@@ -2618,16 +2697,31 @@
       }
       case 'live-speed': if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
       case 'live-pause': if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
+      case 'advanced-tactics': modal = { type: 'advanced-tactics', playerId: null }; render(); return;
+      case 'tactics-reset': {
+        const team = lineupTeam();
+        delete team.tactic.instructions;
+        delete team.tactic.freedom;
+        await remember(true); render(); return;
+      }
+      case 'live-advanced': {
+        if (!live || live.subs === null || !isHuman(live.entries[live.subs].fixture[value])) return;
+        live.advancedSide = live.advancedSide === value ? null : value;
+        live.advancedPlayer = null;
+        paintLive(); return;
+      }
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
       case 'live-layout': {
         if (!live || (value !== 'dividida' && value !== 'sequencial') || liveLayout() === value) return;
-        career.liveLayout = value; rememberSoon();
+        career.liveLayout = value;
         if (value === 'sequencial') {
           const stage = panelOver(live.panels[live.stage] || live.panels[0]) ? nextStage() : live.stage;
           live.stage = stage >= 0 ? stage : 0; live.waiting = false; live.expanded = null;
           live.focus = live.panels[live.stage].matches[0];
         } else live.waiting = false;
+        recordLiveProgress();
+        await remember(true);
         announce(value === 'sequencial' ? 'Uma liga por vez: as outras esperam a vez.' : 'Tela dividida: todas as ligas ao mesmo tempo.');
         paintLive(); return;
       }
@@ -2648,15 +2742,17 @@
       case 'live-pick': {
         const [side, id, where] = value.split('|');
         if (!live) return;
-        if (where === 'slot') { if (live.pick && live.pickSide === side && live.pickWhere === 'pitch') liveMove(side, live.pick, id); return; }
-        if (live.pick && live.pick !== id && live.pickSide === side && live.pickWhere === 'pitch' && where === 'pitch') { livePlace(side, live.pick, id); return; }
-        if (live.pick && live.pickSide === side && live.pickWhere !== where) { liveSwap(side, live.pickWhere === 'pitch' ? live.pick : id, live.pickWhere === 'pitch' ? id : live.pick); return; }
+        if (where === 'slot') { if (live.pick && live.pickSide === side && live.pickWhere === 'pitch') await liveMove(side, live.pick, id); return; }
+        if (live.pick && live.pick !== id && live.pickSide === side && live.pickWhere === 'pitch' && where === 'pitch') { await livePlace(side, live.pick, id); return; }
+        if (live.pick && live.pickSide === side && live.pickWhere !== where) { await liveSwap(side, live.pickWhere === 'pitch' ? live.pick : id, live.pickWhere === 'pitch' ? id : live.pick); return; }
         if (live.pick === id) { live.pick = null; live.pickSide = null; live.pickWhere = null; }
         else { live.pick = id; live.pickSide = side; live.pickWhere = where; }
         paintLive();
         return;
       }
       case 'live-close': {
+        await progressWrite;
+        if (!live?.done) return;
         const before = snapshot();
         const latest = V2.finishRound(career, live.round);
         delete career.liveLog;
@@ -2670,13 +2766,13 @@
       }
       case 'next-season': {
         const before = snapshot();
-        V2.nextSeason(career); career.offers = []; currentCompetition = ''; render(); rememberSoon(); announce('Temporada ' + career.year + ' iniciada.');
+        V2.nextSeason(career); career.offers = []; currentCompetition = ''; await remember(true); render(); announce('Temporada ' + career.year + ' iniciada.');
         moments(before);
         break;
       }
       case 'train': {
         const message = V2.train(career, selectedClub().id, value);
-        render(); rememberSoon(); announce(message);
+        await remember(true); render(); announce(message);
         break;
       }
       case 'offer': {
@@ -2708,7 +2804,7 @@
           career.offers = [...(career.offers || []).filter(entry => entry.id !== offer.id), offer];
           career.negotiation = { offerId: offer.id, step: 'seller' };
           modal = { type: 'handoff' };
-          render(); rememberSoon(); break;
+          await remember(true); render(); break;
         }
         const rng = V2.random(career.seed + '|lance|' + career.week + '|' + player.id + '|' + amount);
         const chance = amount >= asking ? 1 : amount < asking * .8 ? 0 : (amount / asking - .8) / .2;
@@ -2720,7 +2816,7 @@
         const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, { salary: modal.salary, years: modal.years });
         modal = null;
         selected = { club: club.id, id: player.id };
-        render(); rememberSoon(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
+        await remember(true); render(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
         cinema.moment('transfer', { kind: 'compra', player: deal.player.name, from: seller, to: club, price: money(deal.price) });
         break;
       }
@@ -2728,21 +2824,21 @@
       case 'base-tab': baseTab = value; render(); break;
       case 'set-academy': {
         const level = V2.setAcademy(career, selectedClub().id, value);
-        render(); rememberSoon(); announce('Investimento na base: nível ' + level + ' (' + money(V2.academyCost(selectedClub(), level)) + ' por rodada).'); break;
+        await remember(true); render(); announce('Investimento na base: nível ' + level + ' (' + money(V2.academyCost(selectedClub(), level)) + ' por rodada).'); break;
       }
       case 'sign-prospect': {
         const player = V2.signProspect(career, selectedClub().id, value);
-        render(); rememberSoon(); announce(player.name + ' chegou à base do ' + selectedClub().name + '.'); break;
+        await remember(true); render(); announce(player.name + ' chegou à base do ' + selectedClub().name + '.'); break;
       }
       case 'promote-youth': {
         const player = V2.promoteYouth(career, selectedClub().id, value);
-        render(); rememberSoon(); announce(player.name + ' subiu ao time profissional com contrato de três temporadas.'); break;
+        await remember(true); render(); announce(player.name + ' subiu ao time profissional com contrato de três temporadas.'); break;
       }
       case 'release-youth': {
         const player = selectedClub().youth.find(entry => entry.id === value);
         if (!player || !confirm('Dispensar ' + player.name + ' da base?')) break;
         V2.releaseYouth(career, selectedClub().id, value);
-        render(); rememberSoon(); announce(player.name + ' foi dispensado da base.'); break;
+        await remember(true); render(); announce(player.name + ' foi dispensado da base.'); break;
       }
       case 'lend-open': {
         const suitors = V2.loanSuitors(career, selectedClub().id, value);
@@ -2753,7 +2849,7 @@
         const suitor = modal.suitors[Number(value)], club = selectedClub();
         const player = V2.lendPlayer(career, club.id, suitor.clubId, modal.id, suitor.share, suitor.fee);
         modal = null; selected = null;
-        render(); rememberSoon(); announce(player.name + ' foi emprestado ao ' + career.clubs[suitor.clubId].name + ' até o fim da temporada.'); break;
+        await remember(true); render(); announce(player.name + ' foi emprestado ao ' + career.clubs[suitor.clubId].name + ' até o fim da temporada.'); break;
       }
       case 'borrow-open': {
         const [from, id] = value.split('|');
@@ -2773,9 +2869,9 @@
         const talk = career.retireTalks.find(entry => entry.id === modal.id), club = selectedClub();
         const player = club.players.find(entry => entry.id === talk.id);
         modal = null;
-        if (action === 'retire-accept') { V2.acceptRetirement(career, club.id, talk.id); render(); rememberSoon(); announce(player.name + ' se despede no fim da temporada.'); break; }
+        if (action === 'retire-accept') { V2.acceptRetirement(career, club.id, talk.id); await remember(true); render(); announce(player.name + ' se despede no fim da temporada.'); break; }
         const answer = V2.convinceToStay(career, club.id, talk.id, Number(value));
-        render(); rememberSoon();
+        await remember(true); render();
         announce(answer.stays ? player.name + ' aceitou jogar mais uma temporada!' : player.name + ' agradeceu, mas manteve a decisão de se aposentar.', !answer.stays); break;
       }
       case 'alert-ok': modal = null; if (value) view = value; if (value === 'base') baseTab = 'peneira'; render(); break;
@@ -2787,19 +2883,19 @@
         if (offer.nation) {
           modal = null; jobFocus = '';
           if (offer.coach === career.activeCoach && career.coaches[offer.coach].clubId) view = 'nation';
-          render(); rememberSoon(); announce('Você assumiu a seleção ' + team.name + '. Faça a convocação para a Copa.'); break;
+          await remember(true); render(); announce('Você assumiu a seleção ' + team.name + '. Faça a convocação para a Copa.'); break;
         }
         if (old) career.offers = (career.offers || []).filter(entry => entry.clubId !== old && entry.buyer !== old);
         career.alerts = (career.alerts || []).filter(entry => entry.coach !== offer.coach);
         modal = null; selected = null; jobFocus = '';
         if (offer.coach === career.activeCoach) view = 'squad';
-        render(); rememberSoon(); announce((career.coaches.length > 1 ? career.coaches[offer.coach].name + ': b' : 'B') + 'em-vindo ao ' + team.name + '! Monte o time e confira a base.'); break;
+        await remember(true); render(); announce((career.coaches.length > 1 ? career.coaches[offer.coach].name + ': b' : 'B') + 'em-vindo ao ' + team.name + '! Monte o time e confira a base.'); break;
       }
       case 'job-decline': {
         const offer = (career.jobOffers || []).find(entry => entry.id === value);
         V2.declineJob(career, value);
         if (modal?.type === 'job') modal = null;
-        render(); rememberSoon(); announce(offer?.nation ? 'Você recusou o convite da seleção ' + teamOf(offerKey(offer)).name + '.' : 'Você recusou a proposta do ' + (offer ? career.clubs[offer.clubId].name : 'clube') + '.'); break;
+        await remember(true); render(); announce(offer?.nation ? 'Você recusou o convite da seleção ' + teamOf(offerKey(offer)).name + '.' : 'Você recusou a proposta do ' + (offer ? career.clubs[offer.clubId].name : 'clube') + '.'); break;
       }
       case 'job-focus': {
         const [coach, clubId] = value.split('|');
@@ -2823,37 +2919,37 @@
       case 'set-ticket': {
         const club = selectedClub();
         const price = V2.setTicket(career, club.id, document.querySelector('[data-input="ticket"]')?.value);
-        render(); rememberSoon(); announce('Ingresso a ' + money(price) + ' a partir do próximo jogo em casa.'); break;
+        await remember(true); render(); announce('Ingresso a ' + money(price) + ' a partir do próximo jogo em casa.'); break;
       }
       case 'expand-stadium': {
         const club = selectedClub();
         const works = V2.expandStadium(career, club.id, value);
-        render(); rememberSoon(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
+        await remember(true); render(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
       }
       case 'sponsor-pick': sponsorPick = Number(value); render(); break;
       case 'tv-pick': tvPick = value; render(); break;
       case 'choose-sponsor': {
         const sponsor = V2.chooseSponsor(career, selectedClub().id, value);
-        render(); rememberSoon(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
+        await remember(true); render(); announce('Contrato assinado com ' + sponsor.name + '.'); break;
       }
       case 'negotiate-sponsor': {
         const [index, pct] = value.split('|');
         const { accepted, offer } = V2.negotiateSponsor(career, selectedClub().id, index, pct);
-        render(); rememberSoon();
+        await remember(true); render();
         announce(accepted ? offer.name + ' aceitou: ' + money(offer.perRound) + ' por rodada.' : offer.name + ' não aceitou e retirou a proposta.', !accepted); break;
       }
       case 'take-loan': {
         const loan = V2.takeLoan(career, selectedClub().id, digits(document.querySelector('[data-input="loan-amount"]')?.value), Number(document.querySelector('[data-input="loan-term"]')?.value));
-        render(); rememberSoon(); announce('Empréstimo de ' + money(loan.principal) + ' liberado. Parcela de ' + money(loan.installment) + ' por rodada.'); break;
+        await remember(true); render(); announce('Empréstimo de ' + money(loan.principal) + ' liberado. Parcela de ' + money(loan.installment) + ' por rodada.'); break;
       }
       case 'repay-loan': {
         const paid = V2.repayLoan(career, selectedClub().id, value);
-        render(); rememberSoon(); announce('Empréstimo quitado por ' + money(paid) + '.'); break;
+        await remember(true); render(); announce('Empréstimo quitado por ' + money(paid) + '.'); break;
       }
       case 'renew': {
         const [playerId, years] = value.split('|');
         const player = V2.renewContract(career, selectedClub().id, playerId, Number(years));
-        render(); rememberSoon(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(player.salary) + ' por rodada.'); break;
+        await remember(true); render(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(player.salary) + ' por rodada.'); break;
       }
       case 'sell': {
         const club = selectedClub(), player = club.players.find(entry => entry.id === value);
@@ -2871,7 +2967,7 @@
         if (career.negotiation.step === 'done') {
           const note = career.negotiation.note;
           delete career.negotiation; modal = null;
-          render(); rememberSoon(); announce(note); break;
+          await remember(true); render(); announce(note); break;
         }
         modal = { type: 'negotiation' }; render(); break;
       }
@@ -2885,20 +2981,20 @@
           note = done.player.name + ' foi vendido por ' + career.clubs[deal.clubId].name + ' a ' + career.clubs[deal.buyer].name + ' por ' + money(done.price) + '.';
         } catch (error) { note = 'Negociação de ' + (player?.name || 'jogador') + ' cancelada: ' + error.message; }
         career.offers = career.offers.filter(entry => entry.id !== deal.id);
-        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; render(); rememberSoon(); announce(note); break; }
+        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; await remember(true); render(); announce(note); break; }
         career.negotiation = { offerId: null, step: 'done', note, back: deal.buyer };
         modal = { type: 'handoff' }; selected = null;
-        render(); rememberSoon(); break;
+        await remember(true); render(); break;
       }
       case 'negotiation-refuse': {
         const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
         const player = findPlayer(deal.clubId, deal.playerId);
         const note = career.negotiation.step === 'seller' ? coachOf(deal.clubId).name + ' recusou a proposta por ' + (player?.name || 'o jogador') + '.' : coachOf(deal.buyer).name + ' não aceitou a contraproposta por ' + (player?.name || 'o jogador') + '.';
         career.offers = career.offers.filter(entry => entry.id !== deal.id);
-        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; render(); rememberSoon(); announce(note); break; }
+        if (career.negotiation.step === 'buyer') { delete career.negotiation; modal = null; await remember(true); render(); announce(note); break; }
         career.negotiation = { offerId: null, step: 'done', note, back: deal.buyer };
         modal = { type: 'handoff' };
-        render(); rememberSoon(); break;
+        await remember(true); render(); break;
       }
       case 'negotiation-counter': {
         const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
@@ -2907,33 +3003,34 @@
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: 'buyer' };
         modal = { type: 'handoff' };
-        render(); rememberSoon(); break;
+        await remember(true); render(); break;
       }
       case 'accept-offer': {
         const offer = career.offers.find(entry => entry.id === value);
         const deal = V2.transfer(career, offer.clubId, offer.buyer, offer.playerId, true, offer.price);
         career.offers = career.offers.filter(entry => entry.playerId !== offer.playerId);
         modal = null; selected = null;
-        render(); rememberSoon(); announce(deal.player.name + ' vendido para ' + deal.destination.name + ' por ' + money(deal.price) + '.');
+        await remember(true); render(); announce(deal.player.name + ' vendido para ' + deal.destination.name + ' por ' + money(deal.price) + '.');
         cinema.moment('transfer', { kind: 'venda', player: deal.player.name, from: career.clubs[offer.clubId], to: deal.destination, price: money(deal.price) });
         break;
       }
       case 'reject-offer':
         career.offers = career.offers.filter(entry => entry.id !== value);
-        modal = null; render(); rememberSoon(); announce('Proposta recusada.'); break;
+        modal = null; await remember(true); render(); announce('Proposta recusada.'); break;
       case 'counter-offer': {
         const offer = career.offers.find(entry => entry.id === value);
         const rng = V2.random(career.seed + '|contra|' + offer.id);
         const raised = Math.round(offer.price * 1.2 / 10000) * 10000;
+        let message;
         if (rng() < .55 && career.clubs[offer.buyer].budget >= raised) {
           offer.price = raised; offer.countered = true;
-          announce(career.clubs[offer.buyer].name + ' aceitou pagar ' + money(raised) + '. Confirme a venda.');
+          message = career.clubs[offer.buyer].name + ' aceitou pagar ' + money(raised) + '. Confirme a venda.';
         } else {
           career.offers = career.offers.filter(entry => entry.id !== offer.id);
           modal = null;
-          announce(career.clubs[offer.buyer].name + ' desistiu da negociação.');
+          message = career.clubs[offer.buyer].name + ' desistiu da negociação.';
         }
-        render(); rememberSoon(); break;
+        await remember(true); render(); announce(message); break;
       }
       case 'load': await loadCareer(value); break;
       case 'backup': await backup(value); break;
@@ -2944,21 +3041,12 @@
         await storage('delete', 'pack'); imported = null; render(); announce('Banco BRASFC V2 ativado.'); break;
       case 'delete': {
         const entry = saves.find(save => save.id === value);
-        if (!entry || !confirm('Excluir a carreira de ' + entry.label + '?')) return;
-        const updated = saves.filter(save => save.id !== value);
-        if (db) {
-          await new Promise((resolve, reject) => {
-            const tx = db.transaction('storage', 'readwrite');
-            const store = tx.objectStore('storage');
-            store.delete('save:' + value); store.put(updated, 'saves');
-            tx.oncomplete = resolve;
-            tx.onerror = tx.onabort = () => reject(tx.error || Error('Falha ao excluir a carreira.'));
-          });
-        } else {
-          await storage('set', 'saves', updated); await storage('delete', 'save:' + value);
-        }
-        saves = updated;
-        if (saveId === value) { saveId = null; career = null; }
+        if (!entry) return;
+        await writeTail;
+        const expected = entry.revision ?? (await saveStore.load(value)).revision;
+        if (!confirm('Excluir a carreira de ' + entry.label + '?')) return;
+        saves = await saveStore.remove(value, expected);
+        if (saveId === value) { saveId = null; career = null; savedState = null; saveRevision = 0; }
         render(); announce('Carreira excluída.');
         break;
       }
@@ -2970,13 +3058,17 @@
     if (!target || pending) return;
     const action = target.dataset.action;
     if (action === 'route' && importing) { navigate(target.dataset.value); return; }
-    pending = !instant.includes(action) && !(action.startsWith('live-') && action !== 'live-close');
-    if (pending && target.tagName === 'BUTTON') target.disabled = true;
-    try { await dispatch(action, target.dataset.value); }
+    const locked = !instant.includes(action) && (!action.startsWith('live-') || ['live-close', 'live-pick', 'live-layout'].includes(action));
+    if (locked) pending = true;
+    if (locked && target.tagName === 'BUTTON') target.disabled = true;
+    try {
+      if (locked) await progressWrite;
+      if (target.isConnected) await dispatch(action, target.dataset.value);
+    }
     catch (error) { fail(error); }
     finally {
-      pending = false;
-      if (target.isConnected && target.tagName === 'BUTTON') target.disabled = false;
+      if (locked) pending = false;
+      if (locked && target.isConnected && target.tagName === 'BUTTON') target.disabled = false;
     }
   }
   // Na rodada ao vivo o quadro é redesenhado várias vezes por segundo, e um clique (apertar e soltar) podia cair num elemento
@@ -3000,13 +3092,14 @@
     if (route === 'setup' && draft?.picker && !event.target.matches('input, select, textarea')) {
       const keys = { ArrowLeft: ['pick-club', -1], ArrowRight: ['pick-club', 1], ArrowUp: ['pick-division', -1], ArrowDown: ['pick-division', 1], Enter: ['pick-confirm', ''], Escape: ['pick-cancel', ''] };
       const key = keys[event.key];
-      if (key && !(event.key === 'Enter' && event.target.matches('button'))) { event.preventDefault(); dispatch(key[0], String(key[1])).catch(fail); return; }
+      if (!pending && key && !(event.key === 'Enter' && event.target.matches('button'))) { event.preventDefault(); dispatch(key[0], String(key[1])).catch(fail); return; }
     }
     if (event.key === 'Escape' && live?.subs !== null && live?.subs !== undefined && !modal) { handle(document.querySelector('[data-action="live-back"]')); return; }
     if (event.key === 'Escape' && modal && !career?.negotiation && !lockedModals.has(modal.type)) { modal = null; render(); return; }
     if ((event.key === 'Enter' || event.key === ' ') && event.target.matches('tr[data-action]')) { event.preventDefault(); handle(event.target); }
   });
   app.addEventListener('input', event => {
+    if (pending) return;
     const name = event.target.dataset.input;
     if (name === 'coach-name') draft.coaches[Number(event.target.dataset.index)].name = event.target.value;
     else if (name === 'mk-q') {
@@ -3028,10 +3121,13 @@
   app.addEventListener('change', async event => {
     const field = event.target, value = field.value, index = Number(field.dataset.index);
     if (pending) return;
+    pending = true;
     try {
+      await progressWrite;
+      if (!field.isConnected) return;
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
-        case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; render(); rememberSoon(); return;
+        case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; await remember(true); render(); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':
@@ -3040,19 +3136,55 @@
           render(); return;
         case 'auto-renew': {
           V2.setAutoRenew(career, career.activeCoach, field.checked);
-          render(); rememberSoon();
+          await remember(true); render();
           announce(field.checked ? 'Renovação automática ligada.' : 'Renovação automática desligada: renove os contratos em Finanças.'); return;
         }
         case 'live-assistant': {
           const entry = live.entries[live.subs];
-          decide(entry, field.dataset.side, { assistant: field.checked });
+          await decide(entry, field.dataset.side, { assistant: field.checked });
           announce(field.checked ? 'O assistente volta a fazer as trocas.' : 'Você assumiu as trocas deste time.');
           paintLive(); return;
+        }
+        case 'advanced-value': {
+          const { side, name } = field.dataset;
+          const update = name === 'freedom' ? { freedom: Number(value) } : { instructions: { [name]: V2.motor.valueAt(name, Number(value)) } };
+          if (side) {
+            await decide(live.entries[live.subs], side, update);
+            paintLive(); return;
+          }
+          const team = lineupTeam();
+          if (update.instructions) team.tactic.instructions = { ...team.tactic.instructions, ...update.instructions };
+          else team.tactic.freedom = update.freedom;
+          await remember(true); render(); return;
+        }
+        case 'advanced-player':
+          if (field.dataset.side) { live.advancedPlayer = value; paintLive(); }
+          else { modal.playerId = value; render(); }
+          return;
+        case 'advanced-role':
+        case 'advanced-order': {
+          const { side, player, slot, input } = field.dataset;
+          if (side) {
+            const update = input === 'advanced-role' ? { role: { playerId: player, role: value || null } } : { individual: { playerId: player, order: value || null } };
+            await decide(live.entries[live.subs], side, update);
+            paintLive(); return;
+          }
+          const team = lineupTeam();
+          if (input === 'advanced-role') {
+            team.tactic.roles ||= {};
+            team.tactic.roles[team.tactic.formation] ||= Array(11).fill(null);
+            team.tactic.roles[team.tactic.formation][Number(slot)] = value || null;
+          } else {
+            team.tactic.orders ||= {};
+            if (value) team.tactic.orders[player] = value;
+            else delete team.tactic.orders[player];
+          }
+          await remember(true); render(); return;
         }
         case 'live-tactic': {
           const entry = live.entries[live.subs];
           const name = field.dataset.name;
-          decide(entry, field.dataset.side, { [name]: name === 'corridor' ? Number(value) : value });
+          await decide(entry, field.dataset.side, { [name]: name === 'corridor' ? Number(value) : value });
           announce('Ajuste enviado ao time.');
           paintLive(); return;
         }
@@ -3093,13 +3225,14 @@
             const before = chipRects();
             V2.applyShape(career, club.id, value);
             gridPick = '';
-            render(); rememberSoon(); settle(before); announce('Formação ' + value + ': os titulares foram para as vagas em que mais rendem.'); break;
+            await remember(true); render(); settle(before); announce('Formação ' + value + ': os titulares foram para as vagas em que mais rendem.'); break;
           }
           club.tactic[name] = name === 'corridor' ? Number(value) : value;
-          render(); rememberSoon(); break;
+          await remember(true); render(); break;
         }
       }
     } catch (error) { fail(error); }
+    finally { pending = false; }
   });
 
   /* ---------- escalação: arrastar e soltar ---------- */
@@ -3146,13 +3279,23 @@
     }
   }
   async function gridMove(id, target, from = null) {
+    if (pending || route !== 'career' || live) return false;
     const club = lineupTeam();
     const player = club.players.find(entry => entry.id === id);
     const before = chipRects();
     const shape = V2.formationName(Object.keys(V2.gridOf(club)));
-    try { V2.moveInGrid(career, club.id, id, target); } catch (error) { gridPick = ''; render(); fail(error); return false; }
+    pending = true;
+    try {
+      V2.moveInGrid(career, club.id, id, target);
+      await remember(true);
+    } catch (error) {
+      gridPick = '';
+      render();
+      fail(error);
+      return false;
+    } finally { pending = false; }
     gridPick = '';
-    render(); rememberSoon(); settle(before, id, from);
+    render(); settle(before, id, from);
     const now = V2.formationName(Object.keys(club.tactic.grid));
     const slot = V2.gridSlots(Object.keys(club.tactic.grid)).find(entry => club.tactic.grid[entry.key] === id);
     announce(player.name + (slot ? ' na vaga de ' + slot.label : target === 'banco' ? ' no banco' : ' fora da relação') + (now !== shape ? '. Formação: ' + now + '.' : '.'));
@@ -3193,7 +3336,7 @@
     document.body.classList.remove('is-dragging');
   }
   app.addEventListener('pointerdown', event => {
-    if (view !== 'lineup' || route !== 'career' || live || modal || event.button !== 0 || !event.target.closest('.bf-lineup')) return;
+    if (pending || view !== 'lineup' || route !== 'career' || live || modal || event.button !== 0 || !event.target.closest('.bf-lineup')) return;
     const chip = event.target.closest('[data-drag]'), drop = event.target.closest('[data-drop]');
     if (!chip && !drop) return;
     drag = { id: chip?.dataset.drag || '', chip, drop, x: event.clientX, y: event.clientY, started: false };
@@ -3222,7 +3365,7 @@
   });
   window.addEventListener('pointercancel', () => { if (drag?.started) { cleanDrag(drag); drag.ghost.remove(); } drag = null; });
   app.addEventListener('keydown', async event => {
-    if (view !== 'lineup' || !event.target.closest?.('.bf-lineup')) return;
+    if (pending || view !== 'lineup' || !event.target.closest?.('.bf-lineup')) return;
     if (event.key === 'Escape' && gridPick) { event.stopPropagation(); gridPick = ''; render(); return; }
     if (event.key !== 'Enter' && event.key !== ' ') return;
     const chip = event.target.closest('[data-drag]'), drop = event.target.closest('[data-drop]');
@@ -3287,9 +3430,12 @@
     if (d.hover) {
       d.ghost.remove();
       const [, other, place] = d.hover.dataset.ldrag.split('|'), mine = d.key.split('|')[1];
-      if (d.where === 'pitch' && place === 'slot') liveMove(d.side, mine, other);
-      else if (d.where === 'pitch' && place === 'pitch') livePlace(d.side, mine, other);
-      else liveSwap(d.side, d.where === 'pitch' ? mine : other, d.where === 'pitch' ? other : mine);
+      if (pending || !live || live.subs === null) return;
+      pending = true;
+      const change = d.where === 'pitch' && place === 'slot' ? liveMove(d.side, mine, other) :
+        d.where === 'pitch' && place === 'pitch' ? livePlace(d.side, mine, other) :
+        liveSwap(d.side, d.where === 'pitch' ? mine : other, d.where === 'pitch' ? other : mine);
+      change.catch(fail).finally(() => { pending = false; });
       return;
     }
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,1.3,.5,1)' }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
@@ -3315,9 +3461,13 @@
   }
   async function load() {
     db = await connectStorage();
+    saveStore = db ? V2Saves.indexed(db) : V2Saves.local({
+      getItem: name => localStorage.getItem(name),
+      setItem: (name, value) => localStorage.setItem(name, value)
+    }, key, navigator.locks);
     try {
       loadingStep = 'Lendo as carreiras salvas';
-      saves = await storage('get', 'saves') || [];
+      saves = await saveStore.list();
       loadingStep = 'Carregando o banco de dados';
       imported = await storage('get', 'pack') || null;
     } catch (error) { fail(error); }
@@ -3325,12 +3475,13 @@
     // O BRASFC-V2.exe abre o jogo com #app, ou #atualizado=<versão> quando acabou de baixar uma versão nova.
     const hash = location.hash.slice(1);
     if (hash === 'app' || hash.startsWith('atualizado=')) {
-      sessionStorage.setItem('brasfc-launcher', '1');
-      window.history.replaceState(null, '', location.pathname + location.search);
+      try {
+        sessionStorage.setItem('brasfc-launcher', '1');
+        window.history.replaceState(null, '', location.pathname + location.search);
+      } catch { /* sessão do navegador indisponível */ }
     }
     render();
-    if (hash.startsWith('atualizado=')) announce('Jogo atualizado para a versão ' + decodeURIComponent(hash.slice(11)) + '.');
-    checkUpdate();
+    if (/^atualizado=\d+\.\d+\.\d+$/.test(hash)) announce('Jogo atualizado para a versão ' + hash.slice(11) + '.');
   }
   init();
 })();

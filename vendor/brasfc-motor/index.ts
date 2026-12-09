@@ -1,5 +1,5 @@
 // Ponto de entrada do motor do BRASFC original dentro do BRASFC V2.
-// Os arquivos em lib/ são cópias sem alteração de Andresilvadev-br/BRASFC (src/lib), ver ORIGEM.md.
+// Os módulos da base e as extensões do V2 estão descritos em ORIGEM.md.
 export { Match, simulateMatch, matchLevelShift, HALF_LENGTH_TICKS, LEVEL_REFERENCE } from '#lib/engine/match.ts';
 export { ENGINE_VERSION, DEFAULT_RULES, PITCH } from '#lib/engine/types.ts';
 export { ALL_ATTRIBUTES, ATTRIBUTE_LABELS, TECHNICAL, PHYSICAL, MENTAL, GOALKEEPING, computeOverall, generateAttributes, roleGroup, averageOf } from '#lib/engine/attributes.ts';
@@ -15,3 +15,6 @@ export { FORMATIONS, FORMATION_IDS, MENTALITIES, MENTALITY_LABELS, STYLES, STYLE
 export { quickMatch, penaltyShootout, QUICK_MODEL } from '#lib/domain/quick.ts';
 export { bestEleven, bestBench, lineupScore, slotValue } from '#lib/domain/lineup-optimizer.ts';
 export { initialTacticalState, learnFromMatch, syncSquad, teamMastery, engineFamiliarity, sanitizeTacticalState } from '#lib/domain/tactical.ts';
+export { sanitizeInstructions, overridesOf, valueAt, optionIndex } from '#lib/engine/instructions.ts';
+export { PLAYER_ORDERS, isPlayerOrder, fitsOrder } from '#lib/domain/player-orders.ts';
+export { level5, loadAdjustedPlan, matchEngineRules, simulateFastModel, shootoutFromPlayers } from './v2-football.ts';
