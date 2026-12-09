@@ -31,6 +31,8 @@ IMPORT(DWord, GetModuleFileNameW, Handle, WChar *, DWord);
 IMPORT(Bool, CopyFileW, const WChar *, const WChar *, Bool);
 IMPORT(int, lstrcmpiW, const WChar *, const WChar *);
 IMPORT(void, ExitProcess, DWord);
+IMPORT(Handle, CreateThread, void *, UIntPtr, DWord (*)(void *), void *, DWord, DWord *);
+IMPORT(void, Sleep, DWord);
 IMPORT(int, MessageBoxW, Handle, const WChar *, const WChar *, unsigned int);
 IMPORT(Handle, ShellExecuteW, Handle, const WChar *, const WChar *, const WChar *, const WChar *, int);
 IMPORT(HResult, CoInitializeEx, void *, DWord);
@@ -58,6 +60,7 @@ IMPORT(Handle, LoadIconW, Handle, const WChar *);
 IMPORT(Handle, LoadCursorW, Handle, const WChar *);
 IMPORT(Bool, SetProcessDPIAware, void);
 IMPORT(UIntPtr, SetTimer, Handle, UIntPtr, unsigned int, void *);
+IMPORT(Bool, PostMessageW, Handle, unsigned int, UIntPtr, long long);
 IMPORT(HResult, SHGetFolderPathW, Handle, int, Handle, DWord, WChar *);
 IMPORT(Handle, WinHttpOpen, const WChar *, DWord, const WChar *, const WChar *, DWord);
 IMPORT(Bool, WinHttpSetTimeouts, Handle, int, int, int, int);
@@ -248,6 +251,20 @@ static Bool write_local_version(const char *version)
     return 1;
 }
 
+/* Progresso da atualização pedida dentro do jogo: cada arquivo grande ocupa uma faixa da barra
+ * (progress_from..progress_to, em décimos de %) e o lançador avisa a janela a cada pedaço baixado. */
+static Handle progress_window;
+static int progress_from, progress_to, progress_sent = -1;
+static void progress(long long done, long long size)
+{
+    if (!progress_window || size <= 0) return;
+    if (done > size) done = size;
+    const int value = progress_from + (int)((progress_to - progress_from) * done / size);
+    if (value - progress_sent < 5 && value != progress_to) return;
+    progress_sent = value;
+    WIN(PostMessageW)(progress_window, 0x8001, (UIntPtr)value, 0);
+}
+
 /* GET https://<UPDATE_HOST><UPDATE_PATH><name>. Com output, guarda até capacity bytes;
  * com file, grava o corpo no arquivo. Devolve o total de bytes, ou -1 em erro. */
 static long long download(const WChar *folder, const WChar *name, char *output, DWord capacity, Handle file, int receive_timeout)
@@ -266,9 +283,10 @@ static long long download(const WChar *folder, const WChar *name, char *output, 
     if (request && WIN(WinHttpSendRequest)(request, 0, 0, 0, 0, 0, 0) && WIN(WinHttpReceiveResponse)(request, 0)) {
         DWord status = 0, size = sizeof(status);
         if (WIN(WinHttpQueryHeaders)(request, 19 | 0x20000000, 0, &status, &size, 0) && status == 200) {
-            DWord read = 0;
+            DWord read = 0, expected = 0, expected_size = sizeof(expected);
             Bool ok;
             total = 0;
+            if (!WIN(WinHttpQueryHeaders)(request, 5 | 0x20000000, 0, &expected, &expected_size, 0)) expected = 0;
             while ((ok = WIN(WinHttpReadData)(request, chunk, sizeof(chunk), &read)) && read) {
                 if (output) {
                     if (total + read > capacity) { total = -1; break; }
@@ -278,6 +296,7 @@ static long long download(const WChar *folder, const WChar *name, char *output, 
                     if (total + read > 64 * 1024 * 1024 ||
                         !WIN(WriteFile)(file, chunk, read, &written, 0) || written != read) { total = -1; break; }
                     total += read;
+                    progress(total, expected);
                 }
                 read = 0;
             }
@@ -401,9 +420,11 @@ static Bool update_page(void)
     if (bytes <= 0) return 0;
     manifest[bytes] = 0;
     if (!new_page) {
+        progress_from = 0; progress_to = 1000;
         if (new_exe) update_self(folder, manifest);
         return 0;
     }
+    progress_from = 0; progress_to = new_exe ? 450 : 1000;
     if (!temp_name() || !join(staged, temp, L".html") || !join(previous, temp, L".old") ||
         !download_verified(folder, L"BRASFC-V2.html", staged, manifest, 0)) return 0;
     Bool ok = 0;
@@ -413,6 +434,7 @@ static Bool update_page(void)
     }
     WIN(DeleteFileW)(staged);
     WIN(DeleteFileW)(previous);
+    progress_from = 450; progress_to = 1000;
     if (ok && new_exe) update_self(folder, manifest);
     return ok;
 }
@@ -603,6 +625,8 @@ static void resize(void)
     if (controller && WIN(GetClientRect)(window, &bounds)) METHOD(controller, 6, CallBounds)(controller, bounds);
 }
 
+static void update_progress(int value);
+static void update_finished(int result);
 static long long window_procedure(Handle handle, unsigned int message, UIntPtr wparam, long long lparam)
 {
     switch (message) {
@@ -629,6 +653,12 @@ static long long window_procedure(Handle handle, unsigned int message, UIntPtr w
             return 0;
         }
         break;
+    case 0x8001: /* progresso da atualização (décimos de %) */
+        update_progress((int)wparam);
+        return 0;
+    case 0x8002: /* atualização terminou: 1 baixada, 0 nada novo, 2 erro */
+        update_finished((int)wparam);
+        return 0;
     case 0x0113: /* WM_TIMER */
         WIN(DestroyWindow)(handle);
         return 0;
@@ -717,6 +747,62 @@ static void paint_caption(Bool light)
 
 static Bool same(const WChar *a, const WChar *b);
 typedef HResult (*CallTextOut)(ComObject *, WChar **);
+
+/* ---------- atualização pedida dentro do jogo ----------
+ * O jogo manda "atualizar"; um trabalhador baixa e confere a versão nova (o mesmo caminho da abertura)
+ * enquanto a janela recebe "atualizacao:progresso:<décimos de %>", e no fim "atualizacao:pronta:<versão>",
+ * "atualizacao:nada" ou "atualizacao:erro". Com "reiniciar" o lançador fecha a janela e se abre de novo. */
+static Bool updating, restarting;
+static void post_text(const WChar *text)
+{
+    if (webview) METHOD(webview, 33, CallText)(webview, text);
+}
+static void post_status(const WChar *prefix, const char *tail)
+{
+    static WChar line[96];
+    unsigned int i = 0;
+    while (prefix[i] && i < 60) { line[i] = prefix[i]; ++i; }
+    for (unsigned int j = 0; tail[j] && i < 94; ++j) line[i++] = (WChar)tail[j];
+    line[i] = 0;
+    post_text(line);
+}
+static void update_progress(int value)
+{
+    char digits[8];
+    int n = 0;
+    char reversed[8];
+    do { reversed[n++] = (char)('0' + value % 10); value /= 10; } while (value && n < 7);
+    for (int i = 0; i < n; ++i) digits[i] = reversed[n - 1 - i];
+    digits[n] = 0;
+    post_status(L"atualizacao:progresso:", digits);
+}
+static DWord update_worker(void *unused)
+{
+    (void)unused;
+    const Bool ok = update_page();
+    progress_window = 0;
+    /* Sem versão lida, ou com versão mais nova que não foi gravada: erro. */
+    const int result = ok ? 1 : !latest_version[0] || compare_versions(latest_version, local_version) > 0 ? 2 : 0;
+    WIN(PostMessageW)(window, 0x8002, (UIntPtr)result, 0);
+    return 0;
+}
+static void update_finished(int result)
+{
+    updating = 0;
+    if (result == 1) post_status(L"atualizacao:pronta:", latest_version);
+    else if (result == 0) post_status(L"atualizacao:nada:", latest_version);
+    else post_text(L"atualizacao:erro");
+}
+static void start_update(void)
+{
+    if (updating) return;
+    updating = 1;
+    latest_version[0] = 0;
+    progress_sent = -1;
+    progress_window = window;
+    post_text(L"atualizacao:progresso:0"); /* o jogo sabe na hora que este lançador baixa sozinho */
+    if (!WIN(CreateThread)(0, 0, update_worker, 0, 0, 0)) { progress_window = 0; update_finished(2); }
+}
 static HResult message_received(ComObject *self, ComObject *sender, ComObject *args)
 {
     (void)self;
@@ -726,6 +812,8 @@ static HResult message_received(ComObject *self, ComObject *sender, ComObject *a
     if (args && METHOD(args, 5, CallTextOut)(args, &message) >= 0 && message) {
         if (same(message, L"tema:claro")) paint_caption(1);
         else if (same(message, L"tema:escuro")) paint_caption(0);
+        else if (same(message, L"atualizar")) start_update();
+        else if (same(message, L"reiniciar")) { restarting = 1; WIN(DestroyWindow)(window); }
         else if (closing) WIN(DestroyWindow)(window);
         WIN(CoTaskMemFree)(message);
         return 0;
@@ -930,7 +1018,15 @@ void entry(void)
         hash[i] = 0;
     } else join(hash, L"#app", L"");
     if (!build_address(hash)) stop(L"O caminho do jogo é muito longo.", 1);
-    if (open_game() || open_window()) stop(0, 0);
+    if (open_game()) {
+        /* "Reiniciar" depois de baixar: espera o WebView2 soltar o perfil e abre o lançador de novo. */
+        if (restarting && locate_self()) {
+            WIN(Sleep)(1500);
+            WIN(ShellExecuteW)(0, L"open", self_path, 0, base, 1);
+        }
+        stop(0, 0);
+    }
+    if (open_window()) stop(0, 0);
     if ((UIntPtr)WIN(ShellExecuteW)(0, L"open", page, 0, base, 1) <= 32) {
         stop(L"Não foi possível abrir o jogo no navegador padrão.", 1);
     }

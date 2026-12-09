@@ -275,9 +275,15 @@
         headers: { Accept: 'application/vnd.github+json' }, cache: 'no-store', signal: AbortSignal.timeout(8000)
       });
       if (!response.ok) throw Error('HTTP ' + response.status);
-      const latest = String((await response.json()).tag_name || '').replace(/^v/, '');
+      const release = await response.json();
+      const latest = String(release.tag_name || '').replace(/^v/, '');
       update = { latest, newer: newerVersion(latest, APP_VERSION) };
-      if (manual) announce(update.newer ? updateText() : 'Você já está na versão mais recente (' + APP_VERSION + ').');
+      if (manual && update.newer && window.BrasfcUpdate) {
+        // Pop-up cinematográfico: baixa pelo lançador e reinicia; no navegador leva à página de downloads.
+        const asset = (release.assets || []).find(item => item.name === 'BRASFC-V2.html');
+        window.BrasfcUpdate.open({ current: APP_VERSION, latest, name: release.name || '', body: release.body || '', date: release.published_at,
+          bytes: asset?.size || 0, page: releasesPage, launcher: fromLauncher() && !!window.chrome?.webview, beforeRestart: flushForExit });
+      } else if (manual) announce(update.newer ? updateText() : 'Você já está na versão mais recente (' + APP_VERSION + ').');
     } catch (error) {
       update = { error: true };
       if (manual) announce('Não foi possível verificar atualizações. Confira a conexão com a internet.', true);
@@ -2836,16 +2842,18 @@
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
   window.addEventListener('pagehide', () => saveLiveProgress(true));
+  // Antes de fechar ou reiniciar: termina as gravações pendentes e guarda a partida ao vivo.
+  async function flushForExit() {
+    await progressWrite;
+    await writeTail;
+    if (live && career.liveLog && !pending) {
+      recordLiveProgress();
+      await remember(true);
+    }
+  }
   window.chrome?.webview?.addEventListener('message', async event => {
     if (event.data !== 'fechar') return;
-    try {
-      await progressWrite;
-      await writeTail;
-      if (live && career.liveLog && !pending) {
-        recordLiveProgress();
-        await remember(true);
-      }
-    } catch (error) { fail(error); }
+    try { await flushForExit(); } catch (error) { fail(error); }
     finally { window.chrome.webview.postMessage('fechar'); }
   });
   async function decide(entry, side, change) {
@@ -4357,7 +4365,8 @@
       } catch { /* sessão do navegador indisponível */ }
     }
     render();
-    if (/^atualizado=\d+\.\d+\.\d+$/.test(hash)) announce('Jogo atualizado para a versão ' + hash.slice(11) + '.');
+    const updated = /^atualizado=\d+\.\d+\.\d+$/.test(hash) ? hash.slice(11) : '';
+    if (!window.BrasfcUpdate?.welcome(updated, APP_VERSION) && updated) announce('Jogo atualizado para a versão ' + updated + '.');
   }
   init();
 })();

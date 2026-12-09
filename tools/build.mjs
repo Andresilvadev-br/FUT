@@ -21,6 +21,7 @@ for (const [placeholder, name] of Object.entries({
   APP_SPONSORS: 'sponsor-art.js',
   // Cena do menu principal (túnel e estádio desenhados em canvas).
   APP_STADIUM: 'menu-stadium.js',
+  APP_UPDATE: 'update-cine.js',
   APP_CINEMA: 'cinema.js',
   APP_INTERFACE: 'app.js'
 })) {
