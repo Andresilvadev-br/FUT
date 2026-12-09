@@ -13,7 +13,7 @@ export { createRng, deriveSeed, hashString } from '#lib/domain/rng.ts';
 export { POSITIONS, POSITION_INFO, positionFit } from '#lib/domain/positions.ts';
 export { FORMATIONS, FORMATION_IDS, MENTALITIES, MENTALITY_LABELS, STYLES, STYLE_LABELS, MATCH_BENCH_SIZE, autoLineup } from '#lib/domain/tactics.ts';
 export { quickMatch, penaltyShootout, QUICK_MODEL } from '#lib/domain/quick.ts';
-export { bestEleven, bestBench, lineupScore, slotValue } from '#lib/domain/lineup-optimizer.ts';
+export { bestEleven, bestBench, lineupScore, slotValue, slotFit, positionExecution } from '#lib/domain/lineup-optimizer.ts';
 export { initialTacticalState, learnFromMatch, syncSquad, teamMastery, engineFamiliarity, sanitizeTacticalState } from '#lib/domain/tactical.ts';
 export { sanitizeInstructions, overridesOf, valueAt, optionIndex } from '#lib/engine/instructions.ts';
 export { PLAYER_ORDERS, isPlayerOrder, fitsOrder } from '#lib/domain/player-orders.ts';

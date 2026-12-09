@@ -26,6 +26,7 @@ export interface EnginePlayer {
 	shortName: string;
 	number: number;
 	position: Position;
+	secondary?: Position[];
 	attributes: Attributes;
 	/** 0–100 no início da partida */
 	condition: number;
@@ -91,6 +92,7 @@ export interface MatchRules {
 	football?: {
 		equilibrium?: boolean;
 		territorial?: boolean;
+		positionAware?: boolean;
 		pace: number;
 		conversion: number;
 		discipline: number;

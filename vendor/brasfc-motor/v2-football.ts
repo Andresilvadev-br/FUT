@@ -10,6 +10,7 @@ import type { MatchView } from '#lib/engine/ai-coach.ts';
 export interface FixtureContext {
   homeAdvantage?: boolean;
   equilibrium?: boolean;
+  positionAware?: boolean;
   projection?: 'initial' | 'measured' | 'territorial';
   country?: string;
   tier?: number;
@@ -36,7 +37,7 @@ export function matchEngineRules(context: FixtureContext) {
   const territorial = context.equilibrium !== false && (context.projection === undefined || context.projection === 'territorial');
   return {
     homeAdvantage: context.homeAdvantage !== false,
-    football: { ...environment(context), ...(territorial ? { territorial } : {}), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
+    football: { ...environment(context), ...(territorial ? { territorial } : {}), ...(context.positionAware ? { positionAware: true } : {}), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
       aggregate: context.aggregate || [0, 0] as [number, number], extraTime: !!context.extraTime }
   };
 }
@@ -135,7 +136,7 @@ export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number
   // O bloco agrega também posses que morrem na construção. A taxa depende do
   // ambiente competitivo e é medida antes da resolução de gols.
   const opportunities = context.country === 'BRA' ? 2.04 : context.country === 'ENG' ? 1.76 : context.country === 'GER' ? 1.82 : 1.96;
-  const measured = unified ? { home: matchProfile(home), away: matchProfile(away) } : null;
+  const measured = unified ? { home: matchProfile(home, context.positionAware), away: matchProfile(away, context.positionAware) } : null;
   const score = { home: 0, away: 0 };
   const stats = { home: empty(), away: empty() };
   const events: FastEvent[] = [];

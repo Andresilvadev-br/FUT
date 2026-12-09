@@ -79,6 +79,7 @@ var BRASFC_MOTOR = (() => {
     penaltyShootout: () => penaltyShootout,
     planAgainst: () => planAgainst,
     playerStatsFromEvents: () => playerStatsFromEvents,
+    positionExecution: () => positionExecution,
     positionFit: () => positionFit,
     possessionPct: () => possessionPct,
     presetInstructions: () => presetInstructions,
@@ -92,6 +93,7 @@ var BRASFC_MOTOR = (() => {
     shootoutFromPlayers: () => shootoutFromPlayers,
     simulateFastModel: () => simulateFastModel,
     simulateMatch: () => simulateMatch,
+    slotFit: () => slotFit,
     slotValue: () => slotValue,
     syncSquad: () => syncSquad,
     teamMastery: () => teamMastery,
@@ -100,48 +102,103 @@ var BRASFC_MOTOR = (() => {
     valueAt: () => valueAt
   });
 
-  // vendor/brasfc-motor/lib/engine/types.ts
-  var PITCH = { length: 105, width: 68, goalWidth: 7.32, boxDepth: 16.5, boxWidth: 40.3 };
-  var LEGACY_ENGINE_VERSION = "0.5.0";
-  var ENGINE_VERSION = "0.5.3";
-  var DEFAULT_RULES = { maxSubs: 5, maxWindows: 3, halfMinutes: 45, homeAdvantage: true, redCardReorg: true };
+  // vendor/brasfc-motor/lib/engine/roles.ts
+  var B = { shoot: 1, dribble: 1, cross: 1, progress: 1, safe: 1, run: 1 };
+  var ROLES = {
+    "gk-tradicional": { id: "gk-tradicional", label: "Goleiro tradicional", positions: ["GOL"], key: { reflexos: 3, posicionamentoGol: 3, defesa: 2, jogoAereo: 1 }, space: { attack: 0, defend: 0, narrow: 0 }, bias: { ...B, safe: 1.2 }, summary: "Fica sob as traves e prioriza a defesa.", risk: "Pouco ajuda contra bolas nas costas da defesa." },
+    "gk-libero": { id: "gk-libero", label: "Goleiro-líbero", positions: ["GOL"], key: { saidas: 3, reposicao: 2, passe: 2, velocidade: 1, decisoes: 1 }, space: { attack: 9, defend: 5, narrow: 0 }, bias: { ...B, progress: 1.2 }, summary: "Joga adiantado, corta lançamentos e participa da saída.", risk: "Fica exposto a chutes de longe e erros na saída." },
+    "zag-tradicional": { id: "zag-tradicional", label: "Zagueiro tradicional", positions: ["ZAG"], key: { desarme: 3, cabeceio: 2, posicionamento: 2, forca: 2 }, space: { attack: -2, defend: -1, narrow: 0 }, bias: { ...B, safe: 1.3, progress: 0.8, dribble: 0.6 }, summary: "Protege a área, ganha pelo alto e joga simples.", risk: "Contribui pouco para a construção." },
+    "zag-construtor": { id: "zag-construtor", label: "Zagueiro construtor", positions: ["ZAG"], key: { passe: 3, visao: 2, compostura: 2, desarme: 2 }, space: { attack: 2, defend: 0, narrow: 0 }, bias: { ...B, progress: 1.25, safe: 0.95 }, summary: "Inicia jogadas com passes verticais.", risk: "Uma perda na saída vira chance clara do rival." },
+    "lat-defensivo": { id: "lat-defensivo", label: "Lateral defensivo", positions: ["LD", "LE"], key: { desarme: 3, posicionamento: 2, velocidade: 1, concentracao: 1 }, space: { attack: -6, defend: -1, narrow: 2 }, bias: { ...B, cross: 0.7, safe: 1.2 }, summary: "Fica atrás e fecha o corredor.", risk: "O time perde amplitude no ataque." },
+    "lat-ofensivo": { id: "lat-ofensivo", label: "Lateral ofensivo", positions: ["LD", "LE"], key: { cruzamento: 3, velocidade: 2, resistencia: 2, drible: 1 }, space: { attack: 6, defend: 0, narrow: 0 }, bias: { ...B, cross: 1.3, progress: 1.15 }, summary: "Apoia, cruza e dá amplitude.", risk: "Deixa espaço nas costas para o contra-ataque." },
+    ala: { id: "ala", label: "Ala", positions: ["LD", "LE"], key: { resistencia: 3, velocidade: 2, cruzamento: 2, drible: 1 }, space: { attack: 11, defend: 2, narrow: -1 }, bias: { ...B, cross: 1.35, dribble: 1.15, progress: 1.2 }, summary: "Ocupa todo o corredor, quase como ponta.", risk: "Cansa rápido e expõe a defesa." },
+    "vol-marcador": { id: "vol-marcador", label: "Volante marcador", positions: ["VOL", "MC"], key: { desarme: 3, posicionamento: 2, antecipacao: 2, resistencia: 1 }, space: { attack: -5, defend: -2, narrow: 3 }, bias: { ...B, safe: 1.3, progress: 0.85, shoot: 0.5, dribble: 0.6 }, summary: "Protege a zaga e rouba bolas.", risk: "Pouca criação a partir do meio." },
+    "vol-construtor": { id: "vol-construtor", label: "Organizador recuado", positions: ["VOL", "MC"], key: { passe: 3, visao: 3, compostura: 2, decisoes: 1 }, space: { attack: -3, defend: -1, narrow: 3 }, bias: { ...B, progress: 1.25, shoot: 0.6 }, summary: "Dita o ritmo de trás com passes longos e verticais.", risk: "Marcado de perto, a saída trava." },
+    "mc-organizador": { id: "mc-organizador", label: "Construtor", positions: ["MC", "VOL", "MEI"], key: { passe: 3, visao: 2, tecnica: 2, decisoes: 2 }, space: { attack: 0, defend: 0, narrow: 2 }, bias: { ...B, progress: 1.15, safe: 1.05 }, summary: "Faz a bola circular e liga defesa e ataque.", risk: "Pouca chegada à área." },
+    "mc-area-a-area": { id: "mc-area-a-area", label: "Área a área", positions: ["MC"], key: { resistencia: 3, desarme: 1, passe: 1, finalizacao: 1, trabalhoEquipe: 2 }, space: { attack: 5, defend: -1, narrow: 0 }, bias: { ...B, shoot: 1.15, run: 1.2 }, summary: "Defende e chega à área adversária.", risk: "Cansa e pode deixar o meio desprotegido." },
+    "mc-infiltrador": { id: "mc-infiltrador", label: "Meia infiltrador", positions: ["MC", "MEI"], key: { antecipacao: 3, finalizacao: 2, velocidade: 1, compostura: 1 }, space: { attack: 9, defend: 1, narrow: 2 }, bias: { ...B, shoot: 1.3, run: 1.4, safe: 0.9 }, summary: "Entra na área vindo de trás.", risk: "Abre um buraco no meio quando o time perde a bola." },
+    "mei-armador": { id: "mei-armador", label: "Armador avançado", positions: ["MEI", "MC"], key: { visao: 3, passe: 3, tecnica: 2, drible: 1 }, space: { attack: 2, defend: 1, narrow: 3 }, bias: { ...B, progress: 1.3, shoot: 0.9 }, summary: "Cria as chances entre as linhas.", risk: "Marca pouco." },
+    "mei-infiltrador": { id: "mei-infiltrador", label: "Meia-atacante infiltrador", positions: ["MEI"], key: { antecipacao: 3, finalizacao: 2, drible: 1, aceleracao: 1 }, space: { attack: 7, defend: 2, narrow: 2 }, bias: { ...B, shoot: 1.35, run: 1.4 }, summary: "Ataca o espaço como um segundo atacante.", risk: "Some da construção." },
+    "pt-classico": { id: "pt-classico", label: "Ponta clássico", positions: ["PD", "PE"], key: { cruzamento: 3, velocidade: 2, drible: 2 }, space: { attack: 2, defend: 0, narrow: -3 }, bias: { ...B, cross: 1.4, dribble: 1.1, shoot: 0.85 }, summary: "Fica aberto, vai à linha de fundo e cruza.", risk: "Depende de gente na área." },
+    "pt-invertido": { id: "pt-invertido", label: "Ponta invertido", positions: ["PD", "PE"], key: { drible: 3, finalizacao: 2, tecnica: 2, aceleracao: 1 }, space: { attack: 2, defend: 0, narrow: 7 }, bias: { ...B, shoot: 1.3, dribble: 1.2, cross: 0.6 }, summary: "Corta para dentro e finaliza com a perna boa.", risk: "Precisa do lateral para dar amplitude." },
+    "pt-interior": { id: "pt-interior", label: "Atacante interior", positions: ["PD", "PE", "MEI"], key: { finalizacao: 3, antecipacao: 2, velocidade: 2 }, space: { attack: 6, defend: 1, narrow: 9 }, bias: { ...B, shoot: 1.35, run: 1.35, cross: 0.5 }, summary: "Ataca a área pela diagonal.", risk: "Some do corredor e o time fica estreito." },
+    "ata-referencia": { id: "ata-referencia", label: "Centroavante de referência", positions: ["ATA"], key: { cabeceio: 3, forca: 3, finalizacao: 2, dominio: 1 }, space: { attack: 1, defend: 2, narrow: 3 }, bias: { ...B, run: 0.7, shoot: 1.1, safe: 1.1 }, summary: "Segura a bola, briga pelo alto e finaliza na área.", risk: "Pouco útil contra linhas altas e rápidas." },
+    "ata-movel": { id: "ata-movel", label: "Atacante móvel", positions: ["ATA"], key: { velocidade: 3, antecipacao: 2, finalizacao: 2, aceleracao: 1 }, space: { attack: 3, defend: 1, narrow: 0 }, bias: { ...B, run: 1.45, dribble: 1.1 }, summary: "Ataca a profundidade e se movimenta muito.", risk: "Contra bloco baixo, falta espaço e sobra impedimento." },
+    "ata-falso9": { id: "ata-falso9", label: "Falso 9", positions: ["ATA", "MEI"], key: { visao: 3, passe: 2, tecnica: 2, drible: 2 }, space: { attack: -7, defend: 0, narrow: 2 }, bias: { ...B, progress: 1.25, run: 0.5, shoot: 0.85 }, summary: "Recua para criar e arrasta os zagueiros.", risk: "Sem ninguém atacando a área, falta finalizador." }
+  };
+  var ROLE_IDS = Object.keys(ROLES);
+  var DEFAULT_ROLE = {
+    GOL: "gk-tradicional",
+    ZAG: "zag-tradicional",
+    LD: "lat-ofensivo",
+    LE: "lat-ofensivo",
+    VOL: "vol-marcador",
+    MC: "mc-organizador",
+    MEI: "mei-armador",
+    PD: "pt-invertido",
+    PE: "pt-invertido",
+    ATA: "ata-referencia"
+  };
+  function defaultRoleForSlot(shape, i) {
+    const pos = shape[i].position;
+    if (pos === "ATA" && shape.slice(0, i).some((s) => s.position === "ATA")) return "ata-movel";
+    if ((pos === "LD" || pos === "LE") && shape.filter((s) => s.position === "ZAG").length === 3) return "ala";
+    if (pos === "MC" && !shape.some((s) => s.position === "PD" || s.position === "PE") && !shape.slice(0, i).some((s) => s.position === "MC")) return "mc-area-a-area";
+    return DEFAULT_ROLE[pos];
+  }
+  function rolesFor(position) {
+    return ROLE_IDS.map((id) => ROLES[id]).filter((r) => r.positions.includes(position));
+  }
+  function roleCompatibility(attrs, role, slotPosition) {
+    const def = ROLES[role];
+    let sum = 0;
+    let w = 0;
+    for (const [k, wt] of Object.entries(def.key)) {
+      sum += attrs[k] * wt;
+      w += wt;
+    }
+    const keyAvg = sum / Math.max(1, w);
+    let score = 50 + (keyAvg - 60) * 1.6;
+    if (slotPosition && !def.positions.includes(slotPosition)) score -= 25;
+    return Math.max(0, Math.min(100, Math.round(score)));
+  }
+  function recommendRoles(attrs, position) {
+    return rolesFor(position).map((role) => {
+      const strongest = Object.keys(role.key).sort((a, b) => attrs[b] - attrs[a]).slice(0, 2);
+      return { role, score: roleCompatibility(attrs, role.id, position), reason: strongest.map((k) => `${k} ${attrs[k]}`).join(", ") };
+    }).sort((a, b) => b.score - a.score);
+  }
 
-  // vendor/brasfc-motor/lib/engine/geometry.ts
-  function toRel(side, x, y) {
-    return side === "home" ? [x, y] : [PITCH.length - x, PITCH.width - y];
-  }
-  var toAbs = toRel;
-  function dist(ax, ay, bx, by) {
-    const dx = ax - bx;
-    const dy = ay - by;
-    return Math.sqrt(dx * dx + dy * dy);
-  }
-  function segmentDistance(px, py, ax, ay, bx, by) {
-    const vx = bx - ax;
-    const vy = by - ay;
-    const len2 = vx * vx + vy * vy || 1;
-    let t = ((px - ax) * vx + (py - ay) * vy) / len2;
-    t = Math.max(0, Math.min(1, t));
-    const ex = px - (ax + t * vx);
-    const ey = py - (ay + t * vy);
-    return { d: Math.sqrt(ex * ex + ey * ey), t };
-  }
-  function baseXg(ax, ay) {
-    const dx = Math.max(0.5, PITCH.length - ax);
-    const dy = Math.abs(PITCH.width / 2 - ay);
-    const d = Math.hypot(dx, dy);
-    const byDistance = 1 / (1 + Math.exp(0.18 * (d - 5)));
-    const half = PITCH.goalWidth / 2;
-    const angle = Math.atan2(PITCH.goalWidth * dx, dx * dx + dy * dy - half * half);
-    const central = Math.atan2(PITCH.goalWidth * d, d * d - half * half);
-    const angleFactor = Math.max(0.05, Math.min(1, angle / central));
-    return byDistance * angleFactor;
-  }
-  function inBox(ax, ay) {
-    return ax >= PITCH.length - PITCH.boxDepth && Math.abs(ay - PITCH.width / 2) <= PITCH.boxWidth / 2;
-  }
-  function clampToPitch(x, y) {
-    return [Math.max(0.5, Math.min(PITCH.length - 0.5, x)), Math.max(0.5, Math.min(PITCH.width - 0.5, y))];
+  // vendor/brasfc-motor/lib/domain/positions.ts
+  var POSITIONS = ["GOL", "LD", "ZAG", "LE", "VOL", "MC", "MEI", "PD", "PE", "ATA"];
+  var POSITION_INFO = {
+    GOL: { label: "Goleiro", sector: "goleiro" },
+    LD: { label: "Lateral direito", sector: "defesa" },
+    ZAG: { label: "Zagueiro", sector: "defesa" },
+    LE: { label: "Lateral esquerdo", sector: "defesa" },
+    VOL: { label: "Volante", sector: "meio" },
+    MC: { label: "Meio-campista", sector: "meio" },
+    MEI: { label: "Meia ofensivo", sector: "meio" },
+    PD: { label: "Ponta direita", sector: "ataque" },
+    PE: { label: "Ponta esquerda", sector: "ataque" },
+    ATA: { label: "Atacante", sector: "ataque" }
+  };
+  var RELATED = {
+    GOL: [],
+    LD: ["ZAG", "PD"],
+    ZAG: ["VOL", "LD", "LE"],
+    LE: ["ZAG", "PE"],
+    VOL: ["MC", "ZAG"],
+    MC: ["VOL", "MEI"],
+    MEI: ["MC", "PD", "PE", "ATA"],
+    PD: ["PE", "MEI", "ATA"],
+    PE: ["PD", "MEI", "ATA"],
+    ATA: ["PD", "PE", "MEI"]
+  };
+  function positionFit(natural, slot) {
+    if (natural === slot) return 1;
+    if (RELATED[natural].includes(slot)) return 0.6;
+    return 0.2;
   }
 
   // vendor/brasfc-motor/lib/domain/player-orders.ts
@@ -382,105 +439,6 @@ var BRASFC_MOTOR = (() => {
     return ORDER[k] ? ORDER[k][idx] : idx + 1;
   }
 
-  // vendor/brasfc-motor/lib/engine/roles.ts
-  var B = { shoot: 1, dribble: 1, cross: 1, progress: 1, safe: 1, run: 1 };
-  var ROLES = {
-    "gk-tradicional": { id: "gk-tradicional", label: "Goleiro tradicional", positions: ["GOL"], key: { reflexos: 3, posicionamentoGol: 3, defesa: 2, jogoAereo: 1 }, space: { attack: 0, defend: 0, narrow: 0 }, bias: { ...B, safe: 1.2 }, summary: "Fica sob as traves e prioriza a defesa.", risk: "Pouco ajuda contra bolas nas costas da defesa." },
-    "gk-libero": { id: "gk-libero", label: "Goleiro-líbero", positions: ["GOL"], key: { saidas: 3, reposicao: 2, passe: 2, velocidade: 1, decisoes: 1 }, space: { attack: 9, defend: 5, narrow: 0 }, bias: { ...B, progress: 1.2 }, summary: "Joga adiantado, corta lançamentos e participa da saída.", risk: "Fica exposto a chutes de longe e erros na saída." },
-    "zag-tradicional": { id: "zag-tradicional", label: "Zagueiro tradicional", positions: ["ZAG"], key: { desarme: 3, cabeceio: 2, posicionamento: 2, forca: 2 }, space: { attack: -2, defend: -1, narrow: 0 }, bias: { ...B, safe: 1.3, progress: 0.8, dribble: 0.6 }, summary: "Protege a área, ganha pelo alto e joga simples.", risk: "Contribui pouco para a construção." },
-    "zag-construtor": { id: "zag-construtor", label: "Zagueiro construtor", positions: ["ZAG"], key: { passe: 3, visao: 2, compostura: 2, desarme: 2 }, space: { attack: 2, defend: 0, narrow: 0 }, bias: { ...B, progress: 1.25, safe: 0.95 }, summary: "Inicia jogadas com passes verticais.", risk: "Uma perda na saída vira chance clara do rival." },
-    "lat-defensivo": { id: "lat-defensivo", label: "Lateral defensivo", positions: ["LD", "LE"], key: { desarme: 3, posicionamento: 2, velocidade: 1, concentracao: 1 }, space: { attack: -6, defend: -1, narrow: 2 }, bias: { ...B, cross: 0.7, safe: 1.2 }, summary: "Fica atrás e fecha o corredor.", risk: "O time perde amplitude no ataque." },
-    "lat-ofensivo": { id: "lat-ofensivo", label: "Lateral ofensivo", positions: ["LD", "LE"], key: { cruzamento: 3, velocidade: 2, resistencia: 2, drible: 1 }, space: { attack: 6, defend: 0, narrow: 0 }, bias: { ...B, cross: 1.3, progress: 1.15 }, summary: "Apoia, cruza e dá amplitude.", risk: "Deixa espaço nas costas para o contra-ataque." },
-    ala: { id: "ala", label: "Ala", positions: ["LD", "LE"], key: { resistencia: 3, velocidade: 2, cruzamento: 2, drible: 1 }, space: { attack: 11, defend: 2, narrow: -1 }, bias: { ...B, cross: 1.35, dribble: 1.15, progress: 1.2 }, summary: "Ocupa todo o corredor, quase como ponta.", risk: "Cansa rápido e expõe a defesa." },
-    "vol-marcador": { id: "vol-marcador", label: "Volante marcador", positions: ["VOL", "MC"], key: { desarme: 3, posicionamento: 2, antecipacao: 2, resistencia: 1 }, space: { attack: -5, defend: -2, narrow: 3 }, bias: { ...B, safe: 1.3, progress: 0.85, shoot: 0.5, dribble: 0.6 }, summary: "Protege a zaga e rouba bolas.", risk: "Pouca criação a partir do meio." },
-    "vol-construtor": { id: "vol-construtor", label: "Organizador recuado", positions: ["VOL", "MC"], key: { passe: 3, visao: 3, compostura: 2, decisoes: 1 }, space: { attack: -3, defend: -1, narrow: 3 }, bias: { ...B, progress: 1.25, shoot: 0.6 }, summary: "Dita o ritmo de trás com passes longos e verticais.", risk: "Marcado de perto, a saída trava." },
-    "mc-organizador": { id: "mc-organizador", label: "Construtor", positions: ["MC", "VOL", "MEI"], key: { passe: 3, visao: 2, tecnica: 2, decisoes: 2 }, space: { attack: 0, defend: 0, narrow: 2 }, bias: { ...B, progress: 1.15, safe: 1.05 }, summary: "Faz a bola circular e liga defesa e ataque.", risk: "Pouca chegada à área." },
-    "mc-area-a-area": { id: "mc-area-a-area", label: "Área a área", positions: ["MC"], key: { resistencia: 3, desarme: 1, passe: 1, finalizacao: 1, trabalhoEquipe: 2 }, space: { attack: 5, defend: -1, narrow: 0 }, bias: { ...B, shoot: 1.15, run: 1.2 }, summary: "Defende e chega à área adversária.", risk: "Cansa e pode deixar o meio desprotegido." },
-    "mc-infiltrador": { id: "mc-infiltrador", label: "Meia infiltrador", positions: ["MC", "MEI"], key: { antecipacao: 3, finalizacao: 2, velocidade: 1, compostura: 1 }, space: { attack: 9, defend: 1, narrow: 2 }, bias: { ...B, shoot: 1.3, run: 1.4, safe: 0.9 }, summary: "Entra na área vindo de trás.", risk: "Abre um buraco no meio quando o time perde a bola." },
-    "mei-armador": { id: "mei-armador", label: "Armador avançado", positions: ["MEI", "MC"], key: { visao: 3, passe: 3, tecnica: 2, drible: 1 }, space: { attack: 2, defend: 1, narrow: 3 }, bias: { ...B, progress: 1.3, shoot: 0.9 }, summary: "Cria as chances entre as linhas.", risk: "Marca pouco." },
-    "mei-infiltrador": { id: "mei-infiltrador", label: "Meia-atacante infiltrador", positions: ["MEI"], key: { antecipacao: 3, finalizacao: 2, drible: 1, aceleracao: 1 }, space: { attack: 7, defend: 2, narrow: 2 }, bias: { ...B, shoot: 1.35, run: 1.4 }, summary: "Ataca o espaço como um segundo atacante.", risk: "Some da construção." },
-    "pt-classico": { id: "pt-classico", label: "Ponta clássico", positions: ["PD", "PE"], key: { cruzamento: 3, velocidade: 2, drible: 2 }, space: { attack: 2, defend: 0, narrow: -3 }, bias: { ...B, cross: 1.4, dribble: 1.1, shoot: 0.85 }, summary: "Fica aberto, vai à linha de fundo e cruza.", risk: "Depende de gente na área." },
-    "pt-invertido": { id: "pt-invertido", label: "Ponta invertido", positions: ["PD", "PE"], key: { drible: 3, finalizacao: 2, tecnica: 2, aceleracao: 1 }, space: { attack: 2, defend: 0, narrow: 7 }, bias: { ...B, shoot: 1.3, dribble: 1.2, cross: 0.6 }, summary: "Corta para dentro e finaliza com a perna boa.", risk: "Precisa do lateral para dar amplitude." },
-    "pt-interior": { id: "pt-interior", label: "Atacante interior", positions: ["PD", "PE", "MEI"], key: { finalizacao: 3, antecipacao: 2, velocidade: 2 }, space: { attack: 6, defend: 1, narrow: 9 }, bias: { ...B, shoot: 1.35, run: 1.35, cross: 0.5 }, summary: "Ataca a área pela diagonal.", risk: "Some do corredor e o time fica estreito." },
-    "ata-referencia": { id: "ata-referencia", label: "Centroavante de referência", positions: ["ATA"], key: { cabeceio: 3, forca: 3, finalizacao: 2, dominio: 1 }, space: { attack: 1, defend: 2, narrow: 3 }, bias: { ...B, run: 0.7, shoot: 1.1, safe: 1.1 }, summary: "Segura a bola, briga pelo alto e finaliza na área.", risk: "Pouco útil contra linhas altas e rápidas." },
-    "ata-movel": { id: "ata-movel", label: "Atacante móvel", positions: ["ATA"], key: { velocidade: 3, antecipacao: 2, finalizacao: 2, aceleracao: 1 }, space: { attack: 3, defend: 1, narrow: 0 }, bias: { ...B, run: 1.45, dribble: 1.1 }, summary: "Ataca a profundidade e se movimenta muito.", risk: "Contra bloco baixo, falta espaço e sobra impedimento." },
-    "ata-falso9": { id: "ata-falso9", label: "Falso 9", positions: ["ATA", "MEI"], key: { visao: 3, passe: 2, tecnica: 2, drible: 2 }, space: { attack: -7, defend: 0, narrow: 2 }, bias: { ...B, progress: 1.25, run: 0.5, shoot: 0.85 }, summary: "Recua para criar e arrasta os zagueiros.", risk: "Sem ninguém atacando a área, falta finalizador." }
-  };
-  var ROLE_IDS = Object.keys(ROLES);
-  var DEFAULT_ROLE = {
-    GOL: "gk-tradicional",
-    ZAG: "zag-tradicional",
-    LD: "lat-ofensivo",
-    LE: "lat-ofensivo",
-    VOL: "vol-marcador",
-    MC: "mc-organizador",
-    MEI: "mei-armador",
-    PD: "pt-invertido",
-    PE: "pt-invertido",
-    ATA: "ata-referencia"
-  };
-  function defaultRoleForSlot(shape, i) {
-    const pos = shape[i].position;
-    if (pos === "ATA" && shape.slice(0, i).some((s) => s.position === "ATA")) return "ata-movel";
-    if ((pos === "LD" || pos === "LE") && shape.filter((s) => s.position === "ZAG").length === 3) return "ala";
-    if (pos === "MC" && !shape.some((s) => s.position === "PD" || s.position === "PE") && !shape.slice(0, i).some((s) => s.position === "MC")) return "mc-area-a-area";
-    return DEFAULT_ROLE[pos];
-  }
-  function rolesFor(position) {
-    return ROLE_IDS.map((id) => ROLES[id]).filter((r) => r.positions.includes(position));
-  }
-  function roleCompatibility(attrs, role, slotPosition) {
-    const def = ROLES[role];
-    let sum = 0;
-    let w = 0;
-    for (const [k, wt] of Object.entries(def.key)) {
-      sum += attrs[k] * wt;
-      w += wt;
-    }
-    const keyAvg = sum / Math.max(1, w);
-    let score = 50 + (keyAvg - 60) * 1.6;
-    if (slotPosition && !def.positions.includes(slotPosition)) score -= 25;
-    return Math.max(0, Math.min(100, Math.round(score)));
-  }
-  function recommendRoles(attrs, position) {
-    return rolesFor(position).map((role) => {
-      const strongest = Object.keys(role.key).sort((a, b) => attrs[b] - attrs[a]).slice(0, 2);
-      return { role, score: roleCompatibility(attrs, role.id, position), reason: strongest.map((k) => `${k} ${attrs[k]}`).join(", ") };
-    }).sort((a, b) => b.score - a.score);
-  }
-
-  // vendor/brasfc-motor/lib/domain/positions.ts
-  var POSITIONS = ["GOL", "LD", "ZAG", "LE", "VOL", "MC", "MEI", "PD", "PE", "ATA"];
-  var POSITION_INFO = {
-    GOL: { label: "Goleiro", sector: "goleiro" },
-    LD: { label: "Lateral direito", sector: "defesa" },
-    ZAG: { label: "Zagueiro", sector: "defesa" },
-    LE: { label: "Lateral esquerdo", sector: "defesa" },
-    VOL: { label: "Volante", sector: "meio" },
-    MC: { label: "Meio-campista", sector: "meio" },
-    MEI: { label: "Meia ofensivo", sector: "meio" },
-    PD: { label: "Ponta direita", sector: "ataque" },
-    PE: { label: "Ponta esquerda", sector: "ataque" },
-    ATA: { label: "Atacante", sector: "ataque" }
-  };
-  var RELATED = {
-    GOL: [],
-    LD: ["ZAG", "PD"],
-    ZAG: ["VOL", "LD", "LE"],
-    LE: ["ZAG", "PE"],
-    VOL: ["MC", "ZAG"],
-    MC: ["VOL", "MEI"],
-    MEI: ["MC", "PD", "PE", "ATA"],
-    PD: ["PE", "MEI", "ATA"],
-    PE: ["PD", "MEI", "ATA"],
-    ATA: ["PD", "PE", "MEI"]
-  };
-  function positionFit(natural, slot) {
-    if (natural === slot) return 1;
-    if (RELATED[natural].includes(slot)) return 0.6;
-    return 0.2;
-  }
-
   // vendor/brasfc-motor/lib/domain/tactics.ts
   var FORMATIONS = {
     "4-3-3": [
@@ -624,6 +582,201 @@ var BRASFC_MOTOR = (() => {
     return position === "GOL" ? 0 : position === "LD" || position === "LE" ? 1 : 2;
   }
 
+  // vendor/brasfc-motor/lib/domain/lineup-optimizer.ts
+  function slotFit(p, slot) {
+    if (p.position === slot) return 1;
+    if (p.secondary?.includes(slot)) return 0.92;
+    return positionFit(p.position, slot);
+  }
+  function positionExecution(player, slot) {
+    return 1 - (1 - slotFit(player, slot)) * 0.3;
+  }
+  var rolesByPosition = /* @__PURE__ */ new Map();
+  var compatibilityByAttributes = /* @__PURE__ */ new WeakMap();
+  function positionCompatibility(attributes, position) {
+    const immutable = Object.isFrozen(attributes);
+    let known = immutable ? compatibilityByAttributes.get(attributes) : void 0;
+    const previous = known?.get(position);
+    if (previous !== void 0) return previous;
+    let roles = rolesByPosition.get(position);
+    if (!roles) {
+      roles = rolesFor(position);
+      rolesByPosition.set(position, roles);
+    }
+    let best = -Infinity;
+    for (const role of roles) best = Math.max(best, roleCompatibility(attributes, role.id, position));
+    if (immutable) {
+      if (!known) compatibilityByAttributes.set(attributes, known = /* @__PURE__ */ new Map());
+      known.set(position, best);
+    }
+    return best;
+  }
+  function slotValue(p, slot, fitness) {
+    const fit = slotFit(p, slot);
+    const attrs = positionCompatibility(p.attributes, slot);
+    const condition = fitness?.[p.id] ?? p.condition ?? 95;
+    const cond = condition >= 85 ? 1 : condition >= 70 ? 0.96 : condition >= 55 ? 0.88 : 0.75;
+    const quality = p.overall * 0.65 + attrs * 0.35;
+    return Math.pow(fit, 1.6) * quality * cond;
+  }
+  function hungarian(cost) {
+    const n = cost.length;
+    const m = cost[0]?.length ?? 0;
+    const INF = 1e18;
+    const u = new Array(n + 1).fill(0);
+    const v = new Array(m + 1).fill(0);
+    const p = new Array(m + 1).fill(0);
+    const way = new Array(m + 1).fill(0);
+    for (let i = 1; i <= n; i++) {
+      p[0] = i;
+      let j0 = 0;
+      const minv = new Array(m + 1).fill(INF);
+      const used = new Array(m + 1).fill(false);
+      do {
+        used[j0] = true;
+        const i0 = p[j0];
+        let delta = INF;
+        let j1 = 0;
+        for (let j = 1; j <= m; j++) {
+          if (used[j]) continue;
+          const cur = cost[i0 - 1][j - 1] - u[i0] - v[j];
+          if (cur < minv[j]) {
+            minv[j] = cur;
+            way[j] = j0;
+          }
+          if (minv[j] < delta) {
+            delta = minv[j];
+            j1 = j;
+          }
+        }
+        for (let j = 0; j <= m; j++) {
+          if (used[j]) {
+            u[p[j]] += delta;
+            v[j] -= delta;
+          } else minv[j] -= delta;
+        }
+        j0 = j1;
+      } while (p[j0] !== 0);
+      do {
+        const j1 = way[j0];
+        p[j0] = p[j1];
+        j0 = j1;
+      } while (j0);
+    }
+    const result = new Array(n).fill(-1);
+    for (let j = 1; j <= m; j++) if (p[j] > 0) result[p[j] - 1] = j - 1;
+    return result;
+  }
+  function bestEleven(formation, squad, o = {}) {
+    const slots = FORMATIONS[formation];
+    const pool = squad.filter((p) => !o.unavailable?.has(p.id));
+    if (!pool.length) return new Array(slots.length).fill("");
+    const hasKeeper = pool.some((p) => p.position === "GOL");
+    const rows = /* @__PURE__ */ new Map();
+    let max = -Infinity;
+    const value = slots.map(({ position }) => {
+      let row = rows.get(position);
+      if (!row) {
+        row = pool.map((p) => {
+          const value2 = hasKeeper && position === "GOL" !== (p.position === "GOL") ? -1e3 : slotValue(p, position, o.fitness);
+          max = Math.max(max, value2);
+          return value2;
+        });
+        rows.set(position, row);
+      }
+      return row;
+    });
+    if (pool.length < slots.length) {
+      const out = new Array(slots.length).fill("");
+      const used = /* @__PURE__ */ new Set();
+      slots.map((_, i) => i).sort((a, b) => Math.max(...value[b]) - Math.max(...value[a])).forEach((i) => {
+        const j = value[i].map((v, k) => [v, k]).filter(([, k]) => !used.has(k)).sort((a, b) => b[0] - a[0])[0]?.[1];
+        if (j !== void 0) {
+          used.add(j);
+          out[i] = pool[j].id;
+        }
+      });
+      return out;
+    }
+    const costs = /* @__PURE__ */ new Map();
+    const assignment = hungarian(value.map((row) => {
+      let cost = costs.get(row);
+      if (!cost) costs.set(row, cost = row.map((v) => max - v));
+      return cost;
+    }));
+    return assignment.map((j) => j >= 0 ? pool[j].id : "");
+  }
+  function bestBench(squad, lineup, o = {}) {
+    const size = o.size ?? MATCH_BENCH_SIZE;
+    const rest = squad.filter((p) => !lineup.includes(p.id) && !o.unavailable?.has(p.id));
+    const score = (p) => p.overall * ((o.fitness?.[p.id] ?? p.condition ?? 95) >= 70 ? 1 : 0.9);
+    const sorted = [...rest].sort((a, b) => score(b) - score(a));
+    const out = [];
+    const take = (pred) => {
+      const p = sorted.find((x) => pred(x) && !out.includes(x.id));
+      if (p && out.length < size) out.push(p.id);
+    };
+    take((p) => p.position === "GOL");
+    take((p) => ["ZAG", "LD", "LE"].includes(p.position));
+    take((p) => ["VOL", "MC", "MEI"].includes(p.position));
+    take((p) => ["PD", "PE", "ATA"].includes(p.position));
+    for (const p of sorted) {
+      if (out.length >= size) break;
+      if (!out.includes(p.id) && p.position !== "GOL") out.push(p.id);
+    }
+    return out;
+  }
+  function lineupScore(formation, lineup, squad, fitness) {
+    const byId = new Map(squad.map((p) => [p.id, p]));
+    const slots = FORMATIONS[formation];
+    const total = lineup.reduce((s, id, i) => s + (byId.get(id) ? slotValue(byId.get(id), slots[i].position, fitness) : 0), 0);
+    return Math.round(total / slots.length * 10) / 10;
+  }
+
+  // vendor/brasfc-motor/lib/engine/types.ts
+  var PITCH = { length: 105, width: 68, goalWidth: 7.32, boxDepth: 16.5, boxWidth: 40.3 };
+  var LEGACY_ENGINE_VERSION = "0.5.0";
+  var ENGINE_VERSION = "0.5.3";
+  var DEFAULT_RULES = { maxSubs: 5, maxWindows: 3, halfMinutes: 45, homeAdvantage: true, redCardReorg: true };
+
+  // vendor/brasfc-motor/lib/engine/geometry.ts
+  function toRel(side, x, y) {
+    return side === "home" ? [x, y] : [PITCH.length - x, PITCH.width - y];
+  }
+  var toAbs = toRel;
+  function dist(ax, ay, bx, by) {
+    const dx = ax - bx;
+    const dy = ay - by;
+    return Math.sqrt(dx * dx + dy * dy);
+  }
+  function segmentDistance(px, py, ax, ay, bx, by) {
+    const vx = bx - ax;
+    const vy = by - ay;
+    const len2 = vx * vx + vy * vy || 1;
+    let t = ((px - ax) * vx + (py - ay) * vy) / len2;
+    t = Math.max(0, Math.min(1, t));
+    const ex = px - (ax + t * vx);
+    const ey = py - (ay + t * vy);
+    return { d: Math.sqrt(ex * ex + ey * ey), t };
+  }
+  function baseXg(ax, ay) {
+    const dx = Math.max(0.5, PITCH.length - ax);
+    const dy = Math.abs(PITCH.width / 2 - ay);
+    const d = Math.hypot(dx, dy);
+    const byDistance = 1 / (1 + Math.exp(0.18 * (d - 5)));
+    const half = PITCH.goalWidth / 2;
+    const angle = Math.atan2(PITCH.goalWidth * dx, dx * dx + dy * dy - half * half);
+    const central = Math.atan2(PITCH.goalWidth * d, d * d - half * half);
+    const angleFactor = Math.max(0.05, Math.min(1, angle / central));
+    return byDistance * angleFactor;
+  }
+  function inBox(ax, ay) {
+    return ax >= PITCH.length - PITCH.boxDepth && Math.abs(ay - PITCH.width / 2) <= PITCH.boxWidth / 2;
+  }
+  function clampToPitch(x, y) {
+    return [Math.max(0.5, Math.min(PITCH.length - 0.5, x)), Math.max(0.5, Math.min(PITCH.width - 0.5, y))];
+  }
+
   // vendor/brasfc-motor/equilibrium.ts
   var limit = (value, min, max) => Math.max(min, Math.min(max, value));
   var HOME_FACTOR = 1.035;
@@ -648,8 +801,10 @@ var BRASFC_MOTOR = (() => {
     return { onTarget, goal };
   }
   var profiles = /* @__PURE__ */ new WeakMap();
-  function matchProfile(team) {
-    const saved = profiles.get(team);
+  var positionalProfiles = /* @__PURE__ */ new WeakMap();
+  function matchProfile(team, positionAware = false) {
+    const cache = positionAware ? positionalProfiles : profiles;
+    const saved = cache.get(team);
     if (saved) return saved;
     const players = new Map(team.players.map((player) => [player.id, player]));
     const shape = FORMATIONS[team.tactic.formation];
@@ -663,17 +818,18 @@ var BRASFC_MOTOR = (() => {
       const spot = shape[i];
       if (!player || !spot) continue;
       const a = player.attributes;
+      const execution = positionAware ? positionExecution(player, spot.position) : 1;
       if (spot.position === "GOL") {
-        keeper = goalkeeping(a);
+        keeper = goalkeeping(a) * execution;
         continue;
       }
       const creation = 0.3 * a.passe + 0.2 * a.visao + 0.2 * a.decisoes + 0.15 * a.tecnica + 0.15 * a.dominio;
       const defending = 0.32 * a.desarme + 0.28 * a.antecipacao + 0.26 * a.posicionamento + 0.14 * a.concentracao;
       const ahead = limit((64 - spot.y) / 44, 0.12, 1);
       const behind = limit((spot.y - 28) / 45, 0.1, 1);
-      buildup += creation;
-      attack += finishing(a) * ahead;
-      backline += defending * behind;
+      buildup += creation * execution;
+      attack += finishing(a) * ahead * execution;
+      backline += defending * behind * execution;
       speed += (0.65 * a.velocidade + 0.35 * a.aceleracao) * ahead;
       coverSpeed += (0.65 * a.velocidade + 0.35 * a.aceleracao) * behind;
       condition += player.condition;
@@ -696,7 +852,7 @@ var BRASFC_MOTOR = (() => {
       control: params.passAccuracy,
       instructions
     };
-    profiles.set(team, result);
+    cache.set(team, result);
     return result;
   }
   function advantage(own, opp, side, homeAdvantage) {
@@ -832,6 +988,7 @@ var BRASFC_MOTOR = (() => {
       football: {
         ...environment(context),
         ...territorial ? { territorial } : {},
+        ...context.positionAware ? { positionAware: true } : {},
         equilibrium: context.equilibrium !== false,
         decisive: !!context.decisive,
         decider: !!context.decider,
@@ -921,7 +1078,7 @@ var BRASFC_MOTOR = (() => {
     const measuredPace = unified && context.projection !== "initial";
     const teams = { home: model(home), away: model(away) };
     const opportunities = context.country === "BRA" ? 2.04 : context.country === "ENG" ? 1.76 : context.country === "GER" ? 1.82 : 1.96;
-    const measured = unified ? { home: matchProfile(home), away: matchProfile(away) } : null;
+    const measured = unified ? { home: matchProfile(home, context.positionAware), away: matchProfile(away, context.positionAware) } : null;
     const score = { home: 0, away: 0 };
     const stats = { home: empty(), away: empty() };
     const events = [];
@@ -1615,7 +1772,7 @@ var BRASFC_MOTOR = (() => {
       __publicField(this, "pendingPass", null);
       this.rules = { ...DEFAULT_RULES, ...opts.rules ?? {} };
       this.seed = opts.seed >>> 0;
-      this.profiles = this.rules.football?.equilibrium ? { home: matchProfile(opts.home), away: matchProfile(opts.away) } : null;
+      this.profiles = this.rules.football?.equilibrium ? { home: matchProfile(opts.home, this.rules.football.positionAware), away: matchProfile(opts.away, this.rules.football.positionAware) } : null;
       const possessionBalance = this.profiles ? advantage(this.profiles.home, this.profiles.away, "home", this.rules.homeAdvantage) : 0;
       this.opportunityEdge = { home: possessionBalance, away: -possessionBalance };
       this.aiTactics = { home: opts.aiTactics?.home ?? true, away: opts.aiTactics?.away ?? true };
@@ -2153,7 +2310,8 @@ var BRASFC_MOTOR = (() => {
           const maxNow = candidates[0].injured ? 2 : t.windows.length >= this.rules.maxWindows - 1 ? 3 : 2;
           for (const out of candidates.slice(0, Math.min(maxNow, this.rules.maxSubs - t.subsUsed))) {
             const slotPos = FORMATIONS[t.tactic.formation][out.slot]?.position ?? this.player(out.id).position;
-            const best = this.bench(side).filter((p) => !this.queue[side].some((q) => q.type === "sub" && q.inId === p.id)).sort((a, b) => fitScore(b, slotPos) - fitScore(a, slotPos) + (this.rules.football ? (b.condition - a.condition) * 0.22 : 0))[0];
+            const aware = this.rules.football?.positionAware;
+            const best = this.bench(side).filter((p) => (!aware || p.position === "GOL" === (slotPos === "GOL")) && !this.queue[side].some((q) => q.type === "sub" && q.inId === p.id)).sort((a, b) => fitScore(b, slotPos, aware) - fitScore(a, slotPos, aware) + (this.rules.football ? (b.condition - a.condition) * 0.22 : 0))[0];
             if (best) this.queue[side].push({ type: "sub", outId: out.id, inId: best.id });
           }
         }
@@ -2194,14 +2352,15 @@ var BRASFC_MOTOR = (() => {
       const need = formation[vacant].position;
       const newWindow = !t.windows.includes(this.tick) && this.phase !== "half_time";
       const canSub = stopped && t.subsUsed < this.rules.maxSubs && (!newWindow || t.windows.length < this.rules.maxWindows);
-      const best = this.bench(side).filter((p) => p.position !== "GOL" || need === "GOL").sort((a, b) => fitScore(b, need) - fitScore(a, need))[0];
-      if (canSub && best && positionFit(best.position, need) >= 0.6) {
+      const aware = this.rules.football?.positionAware;
+      const best = this.bench(side).filter((p) => p.position !== "GOL" || need === "GOL").sort((a, b) => fitScore(b, need, aware) - fitScore(a, need, aware))[0];
+      if (canSub && best && (aware ? slotFit(best, need) : positionFit(best.position, need)) >= 0.6) {
         const out = [...attackers].sort((a, b) => a.condition - b.condition || this.player(a.id).attributes.desarme - this.player(b.id).attributes.desarme)[0];
         t.aiDone.add(key);
         return { type: "sub", outId: out.id, inId: best.id, slot: vacant };
       }
       if (!stopped && t.subsUsed < this.rules.maxSubs && best) return null;
-      const mover = [...attackers].sort((a, b) => fitScore(this.player(b.id), need) - fitScore(this.player(a.id), need))[0];
+      const mover = [...attackers].sort((a, b) => fitScore(this.player(b.id), need, aware) - fitScore(this.player(a.id), need, aware))[0];
       t.aiDone.add(key);
       return { type: "move", playerId: mover.id, slot: vacant };
     }
@@ -2474,7 +2633,11 @@ var BRASFC_MOTOR = (() => {
       return 0.68 + 0.32 * (s.condition / 100);
     }
     techFactor(s) {
-      return 0.86 + 0.14 * (s.condition / 100);
+      const condition = 0.86 + 0.14 * (s.condition / 100);
+      if (!this.rules.football?.positionAware) return condition;
+      const slot = FORMATIONS[this.teams[s.side].tactic.formation][s.slot]?.position;
+      const player = this.player(s.id);
+      return slot && player ? condition * positionExecution(player, slot) : condition;
     }
     /** Execução coletiva 0–1 (domínio tático da equipe); 0,6 = referência da calibração. */
     execution(side) {
@@ -3366,8 +3529,8 @@ var BRASFC_MOTOR = (() => {
   function absPoint([x, y]) {
     return { x, y };
   }
-  function fitScore(p, slot) {
-    return positionFit(p.position, slot) * 100 + overallish(p.attributes) + p.condition * 0.1;
+  function fitScore(p, slot, aware = false) {
+    return (aware ? slotFit(p, slot) : positionFit(p.position, slot)) * 100 + overallish(p.attributes) + p.condition * 0.1;
   }
   function overallish(a) {
     return (a.passe + a.drible + a.desarme + a.finalizacao + a.velocidade + a.posicionamento + a.decisoes) / 7;
@@ -3527,154 +3690,6 @@ var BRASFC_MOTOR = (() => {
     }
     if (h === a) take("home", true);
     return { home: h, away: a, winner: h > a ? "home" : "away", kicks };
-  }
-
-  // vendor/brasfc-motor/lib/domain/lineup-optimizer.ts
-  function slotFit(p, slot) {
-    if (p.position === slot) return 1;
-    if (p.secondary?.includes(slot)) return 0.92;
-    return positionFit(p.position, slot);
-  }
-  var rolesByPosition = /* @__PURE__ */ new Map();
-  var compatibilityByAttributes = /* @__PURE__ */ new WeakMap();
-  function positionCompatibility(attributes, position) {
-    const immutable = Object.isFrozen(attributes);
-    let known = immutable ? compatibilityByAttributes.get(attributes) : void 0;
-    const previous = known?.get(position);
-    if (previous !== void 0) return previous;
-    let roles = rolesByPosition.get(position);
-    if (!roles) {
-      roles = rolesFor(position);
-      rolesByPosition.set(position, roles);
-    }
-    let best = -Infinity;
-    for (const role of roles) best = Math.max(best, roleCompatibility(attributes, role.id, position));
-    if (immutable) {
-      if (!known) compatibilityByAttributes.set(attributes, known = /* @__PURE__ */ new Map());
-      known.set(position, best);
-    }
-    return best;
-  }
-  function slotValue(p, slot, fitness) {
-    const fit = slotFit(p, slot);
-    const attrs = positionCompatibility(p.attributes, slot);
-    const condition = fitness?.[p.id] ?? p.condition ?? 95;
-    const cond = condition >= 85 ? 1 : condition >= 70 ? 0.96 : condition >= 55 ? 0.88 : 0.75;
-    const quality = p.overall * 0.65 + attrs * 0.35;
-    return Math.pow(fit, 1.6) * quality * cond;
-  }
-  function hungarian(cost) {
-    const n = cost.length;
-    const m = cost[0]?.length ?? 0;
-    const INF = 1e18;
-    const u = new Array(n + 1).fill(0);
-    const v = new Array(m + 1).fill(0);
-    const p = new Array(m + 1).fill(0);
-    const way = new Array(m + 1).fill(0);
-    for (let i = 1; i <= n; i++) {
-      p[0] = i;
-      let j0 = 0;
-      const minv = new Array(m + 1).fill(INF);
-      const used = new Array(m + 1).fill(false);
-      do {
-        used[j0] = true;
-        const i0 = p[j0];
-        let delta = INF;
-        let j1 = 0;
-        for (let j = 1; j <= m; j++) {
-          if (used[j]) continue;
-          const cur = cost[i0 - 1][j - 1] - u[i0] - v[j];
-          if (cur < minv[j]) {
-            minv[j] = cur;
-            way[j] = j0;
-          }
-          if (minv[j] < delta) {
-            delta = minv[j];
-            j1 = j;
-          }
-        }
-        for (let j = 0; j <= m; j++) {
-          if (used[j]) {
-            u[p[j]] += delta;
-            v[j] -= delta;
-          } else minv[j] -= delta;
-        }
-        j0 = j1;
-      } while (p[j0] !== 0);
-      do {
-        const j1 = way[j0];
-        p[j0] = p[j1];
-        j0 = j1;
-      } while (j0);
-    }
-    const result = new Array(n).fill(-1);
-    for (let j = 1; j <= m; j++) if (p[j] > 0) result[p[j] - 1] = j - 1;
-    return result;
-  }
-  function bestEleven(formation, squad, o = {}) {
-    const slots = FORMATIONS[formation];
-    const pool = squad.filter((p) => !o.unavailable?.has(p.id));
-    if (!pool.length) return new Array(slots.length).fill("");
-    const hasKeeper = pool.some((p) => p.position === "GOL");
-    const rows = /* @__PURE__ */ new Map();
-    let max = -Infinity;
-    const value = slots.map(({ position }) => {
-      let row = rows.get(position);
-      if (!row) {
-        row = pool.map((p) => {
-          const value2 = hasKeeper && position === "GOL" !== (p.position === "GOL") ? -1e3 : slotValue(p, position, o.fitness);
-          max = Math.max(max, value2);
-          return value2;
-        });
-        rows.set(position, row);
-      }
-      return row;
-    });
-    if (pool.length < slots.length) {
-      const out = new Array(slots.length).fill("");
-      const used = /* @__PURE__ */ new Set();
-      slots.map((_, i) => i).sort((a, b) => Math.max(...value[b]) - Math.max(...value[a])).forEach((i) => {
-        const j = value[i].map((v, k) => [v, k]).filter(([, k]) => !used.has(k)).sort((a, b) => b[0] - a[0])[0]?.[1];
-        if (j !== void 0) {
-          used.add(j);
-          out[i] = pool[j].id;
-        }
-      });
-      return out;
-    }
-    const costs = /* @__PURE__ */ new Map();
-    const assignment = hungarian(value.map((row) => {
-      let cost = costs.get(row);
-      if (!cost) costs.set(row, cost = row.map((v) => max - v));
-      return cost;
-    }));
-    return assignment.map((j) => j >= 0 ? pool[j].id : "");
-  }
-  function bestBench(squad, lineup, o = {}) {
-    const size = o.size ?? MATCH_BENCH_SIZE;
-    const rest = squad.filter((p) => !lineup.includes(p.id) && !o.unavailable?.has(p.id));
-    const score = (p) => p.overall * ((o.fitness?.[p.id] ?? p.condition ?? 95) >= 70 ? 1 : 0.9);
-    const sorted = [...rest].sort((a, b) => score(b) - score(a));
-    const out = [];
-    const take = (pred) => {
-      const p = sorted.find((x) => pred(x) && !out.includes(x.id));
-      if (p && out.length < size) out.push(p.id);
-    };
-    take((p) => p.position === "GOL");
-    take((p) => ["ZAG", "LD", "LE"].includes(p.position));
-    take((p) => ["VOL", "MC", "MEI"].includes(p.position));
-    take((p) => ["PD", "PE", "ATA"].includes(p.position));
-    for (const p of sorted) {
-      if (out.length >= size) break;
-      if (!out.includes(p.id) && p.position !== "GOL") out.push(p.id);
-    }
-    return out;
-  }
-  function lineupScore(formation, lineup, squad, fitness) {
-    const byId = new Map(squad.map((p) => [p.id, p]));
-    const slots = FORMATIONS[formation];
-    const total = lineup.reduce((s, id, i) => s + (byId.get(id) ? slotValue(byId.get(id), slots[i].position, fitness) : 0), 0);
-    return Math.round(total / slots.length * 10) / 10;
   }
 
   // vendor/brasfc-motor/lib/domain/tactical.ts

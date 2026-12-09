@@ -1,3 +1,4 @@
+import { positionExecution, slotFit } from '#lib/domain/lineup-optimizer.ts';
 import { arrivalShare, chanceAt, fieldPressure, mobility, routeCompletion, territoryUtility } from '../../territory.ts';
 import { advantage, finishing, goalkeeping, HOME_FACTOR, matchProfile, matchup, opportunity, PENALTY_XG, shotProbabilities } from '../../equilibrium.ts';
 import { fitsOrder, PLAYER_ORDERS, sanitizeCaptains, sanitizeOrders } from '#lib/domain/player-orders.ts';
@@ -197,7 +198,7 @@ export class Match {
 	constructor(opts: MatchOptions) {
 		this.rules = { ...DEFAULT_RULES, ...(opts.rules ?? {}) };
 		this.seed = opts.seed >>> 0;
-		this.profiles = this.rules.football?.equilibrium ? { home: matchProfile(opts.home), away: matchProfile(opts.away) } : null;
+		this.profiles = this.rules.football?.equilibrium ? { home: matchProfile(opts.home, this.rules.football.positionAware), away: matchProfile(opts.away, this.rules.football.positionAware) } : null;
 		const possessionBalance = this.profiles
 			? advantage(this.profiles.home, this.profiles.away, 'home', this.rules.homeAdvantage) : 0;
 		this.opportunityEdge = { home: possessionBalance, away: -possessionBalance };
@@ -774,9 +775,11 @@ export class Match {
 				const maxNow = candidates[0].injured ? 2 : t.windows.length >= this.rules.maxWindows - 1 ? 3 : 2;
 				for (const out of candidates.slice(0, Math.min(maxNow, this.rules.maxSubs - t.subsUsed))) {
 					const slotPos = FORMATIONS[t.tactic.formation][out.slot]?.position ?? this.player(out.id)!.position;
+					const aware = this.rules.football?.positionAware;
 					const best = this.bench(side)
-						.filter((p) => !this.queue[side].some((q) => q.type === 'sub' && q.inId === p.id))
-						.sort((a, b) => fitScore(b, slotPos) - fitScore(a, slotPos) +
+						.filter((p) => (!aware || (p.position === 'GOL') === (slotPos === 'GOL')) &&
+							!this.queue[side].some((q) => q.type === 'sub' && q.inId === p.id))
+						.sort((a, b) => fitScore(b, slotPos, aware) - fitScore(a, slotPos, aware) +
 							(this.rules.football ? (b.condition - a.condition) * .22 : 0))[0];
 					if (best) this.queue[side].push({ type: 'sub', outId: out.id, inId: best.id });
 				}
@@ -821,14 +824,15 @@ export class Match {
 		const need = formation[vacant].position;
 		const newWindow = !t.windows.includes(this.tick) && this.phase !== 'half_time';
 		const canSub = stopped && t.subsUsed < this.rules.maxSubs && (!newWindow || t.windows.length < this.rules.maxWindows);
-		const best = this.bench(side).filter((p) => p.position !== 'GOL' || need === 'GOL').sort((a, b) => fitScore(b, need) - fitScore(a, need))[0];
-		if (canSub && best && positionFit(best.position, need) >= 0.6) {
+		const aware = this.rules.football?.positionAware;
+		const best = this.bench(side).filter((p) => p.position !== 'GOL' || need === 'GOL').sort((a, b) => fitScore(b, need, aware) - fitScore(a, need, aware))[0];
+		if (canSub && best && (aware ? slotFit(best, need) : positionFit(best.position, need)) >= 0.6) {
 			const out = [...attackers].sort((a, b) => a.condition - b.condition || this.player(a.id)!.attributes.desarme - this.player(b.id)!.attributes.desarme)[0];
 			t.aiDone.add(key);
 			return { type: 'sub', outId: out.id, inId: best.id, slot: vacant };
 		}
 		if (!stopped && t.subsUsed < this.rules.maxSubs && best) return null; // espera a próxima parada para trocar
-		const mover = [...attackers].sort((a, b) => fitScore(this.player(b.id)!, need) - fitScore(this.player(a.id)!, need))[0];
+		const mover = [...attackers].sort((a, b) => fitScore(this.player(b.id)!, need, aware) - fitScore(this.player(a.id)!, need, aware))[0];
 		t.aiDone.add(key);
 		return { type: 'move', playerId: mover.id, slot: vacant };
 	}
@@ -1138,7 +1142,11 @@ export class Match {
 	}
 
 	private techFactor(s: PlayerState): number {
-		return 0.86 + 0.14 * (s.condition / 100);
+		const condition = 0.86 + 0.14 * (s.condition / 100);
+		if (!this.rules.football?.positionAware) return condition;
+		const slot = FORMATIONS[this.teams[s.side].tactic.formation][s.slot]?.position;
+		const player = this.player(s.id);
+		return slot && player ? condition * positionExecution(player, slot) : condition;
 	}
 
 	/** Execução coletiva 0–1 (domínio tático da equipe); 0,6 = referência da calibração. */
@@ -2127,8 +2135,8 @@ function absPoint([x, y]: [number, number]) {
 	return { x, y };
 }
 
-function fitScore(p: EnginePlayer, slot: Position): number {
-	return positionFit(p.position, slot) * 100 + overallish(p.attributes) + p.condition * 0.1;
+function fitScore(p: EnginePlayer, slot: Position, aware = false): number {
+	return (aware ? slotFit(p, slot) : positionFit(p.position, slot)) * 100 + overallish(p.attributes) + p.condition * 0.1;
 }
 
 function overallish(a: Attributes): number {

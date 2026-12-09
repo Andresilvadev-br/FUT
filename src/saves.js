@@ -7,6 +7,10 @@ globalThis.V2Saves = (() => {
   const list = (value, check) => Array.isArray(value) && value.every(check);
   const distinct = values => new Set(values).size === values.length;
   const positions = new Set(['GOL', 'DEF', 'MEI', 'ATA']);
+  const detailed = new Set(['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA']);
+  const legalPositions = player => (player.preferredSide === undefined || ['E', 'D', 'A'].includes(player.preferredSide)) &&
+    (player.secondary === undefined || (detailed.has(player.pos) && list(player.secondary, position =>
+      detailed.has(position) && position !== player.pos && (position === 'GOL') === (player.pos === 'GOL')) && distinct(player.secondary)));
   const badKeys = new Set(['__proto__', 'constructor', 'prototype']);
   const indexKey = 'saves';
   const keyFor = id => 'save:' + id;
@@ -36,7 +40,7 @@ globalThis.V2Saves = (() => {
     const players = new Set();
     const player = entry => {
       if (!object(entry) || typeof entry.id !== 'string' || !entry.id || players.has(entry.id) ||
-          typeof entry.name !== 'string' || !positions.has(entry.position) || !integer(entry.age, 1) ||
+          typeof entry.name !== 'string' || !positions.has(entry.position) || !legalPositions(entry) || !integer(entry.age, 1) ||
           !Number.isFinite(entry.skill) || !Number.isFinite(entry.fitness) || !Number.isFinite(entry.salary)) return false;
       players.add(entry.id);
       return (!entry.loan || (has(clubs, entry.loan.from) &&
@@ -53,7 +57,7 @@ globalThis.V2Saves = (() => {
           (club.staff !== undefined && (!object(club.staff) || Object.values(club.staff).some(level => ![1, 2, 3].includes(level)))) ||
           !Array.isArray(club.finances) || !object(club.tactic) || !list(club.tactic.starters, id => typeof id === 'string') ||
           (club.youth !== undefined && !list(club.youth, entry => {
-            if (!object(entry) || typeof entry.id !== 'string' || players.has(entry.id) || !positions.has(entry.position)) return false;
+            if (!object(entry) || typeof entry.id !== 'string' || players.has(entry.id) || !positions.has(entry.position) || !legalPositions(entry)) return false;
             players.add(entry.id);
             return true;
           }))) invalid('clubes ou jogadores');
@@ -122,7 +126,7 @@ globalThis.V2Saves = (() => {
     if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
           entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
-        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4', 'v2-football-5', 'v2-football-6'].includes(log.engine)) ||
+        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4', 'v2-football-5', 'v2-football-6', 'v2-football-7'].includes(log.engine)) ||
         (log.stage !== undefined && !integer(log.stage, 0)) ||
         (log.panelTicks !== undefined && !list(log.panelTicks, tick => integer(tick, 0) && tick <= 10000 && tick <= log.tick)) ||
         (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||

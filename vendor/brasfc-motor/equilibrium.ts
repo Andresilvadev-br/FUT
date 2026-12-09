@@ -1,3 +1,4 @@
+import { positionExecution } from '#lib/domain/lineup-optimizer.ts';
 import { FORMATIONS } from '#lib/domain/tactics.ts';
 import { paramsFromInstructions, presetInstructions } from '#lib/engine/instructions.ts';
 import type { TacticalInstructions } from '#lib/engine/instructions.ts';
@@ -48,8 +49,10 @@ export interface MatchProfile {
 }
 
 const profiles = new WeakMap<TeamSetup, MatchProfile>();
-export function matchProfile(team: TeamSetup): MatchProfile {
-  const saved = profiles.get(team);
+const positionalProfiles = new WeakMap<TeamSetup, MatchProfile>();
+export function matchProfile(team: TeamSetup, positionAware = false): MatchProfile {
+  const cache = positionAware ? positionalProfiles : profiles;
+  const saved = cache.get(team);
   if (saved) return saved;
   const players = new Map(team.players.map(player => [player.id, player]));
   const shape = FORMATIONS[team.tactic.formation];
@@ -63,14 +66,15 @@ export function matchProfile(team: TeamSetup): MatchProfile {
     const spot = shape[i];
     if (!player || !spot) continue;
     const a = player.attributes;
-    if (spot.position === 'GOL') { keeper = goalkeeping(a); continue; }
+    const execution = positionAware ? positionExecution(player, spot.position) : 1;
+    if (spot.position === 'GOL') { keeper = goalkeeping(a) * execution; continue; }
     const creation = .30 * a.passe + .20 * a.visao + .20 * a.decisoes + .15 * a.tecnica + .15 * a.dominio;
     const defending = .32 * a.desarme + .28 * a.antecipacao + .26 * a.posicionamento + .14 * a.concentracao;
     const ahead = limit((64 - spot.y) / 44, .12, 1);
     const behind = limit((spot.y - 28) / 45, .10, 1);
-    buildup += creation;
-    attack += finishing(a) * ahead;
-    backline += defending * behind;
+    buildup += creation * execution;
+    attack += finishing(a) * ahead * execution;
+    backline += defending * behind * execution;
     speed += (.65 * a.velocidade + .35 * a.aceleracao) * ahead;
     coverSpeed += (.65 * a.velocidade + .35 * a.aceleracao) * behind;
     condition += player.condition;
@@ -83,7 +87,7 @@ export function matchProfile(team: TeamSetup): MatchProfile {
   const result = { buildup: buildup / Math.max(1, total), attack: attack / Math.max(.1, attackWeight),
     backline: backline / Math.max(.1, backWeight), keeper, condition: condition / Math.max(1, total),
     speed: speed / Math.max(.1, attackWeight), coverSpeed: coverSpeed / Math.max(.1, backWeight), outlets, support, control: params.passAccuracy, instructions };
-  profiles.set(team, result);
+  cache.set(team, result);
   return result;
 }
 

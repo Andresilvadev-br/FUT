@@ -188,9 +188,36 @@ globalThis.V2Packs = (() => {
     }
     return LEVEL_CURVE.at(-1)[1];
   }
+  const FORMAT_POSITIONS = 2;
+  const NEXT_SECTOR = { GK: 'GOL', FB: 'DEF', CB: 'DEF', MF: 'MEI', FW: 'ATA' };
+  function playerPosition(row, id) {
+    const code = row.position.trim().toUpperCase();
+    const side = row.side?.trim().toUpperCase();
+    const preferredSide = side === 'L' ? 'E' : side === 'R' ? 'D' : undefined;
+    const traits = [row.trait1, row.trait2];
+    const has = trait => traits.includes(trait);
+    const wide = side === 'L' ? 'PE' : 'PD';
+    let pos = Object.hasOwn(V2.coarseOf, code) ? code : { GK: 'GOL', CB: 'ZAG', MF: 'MC', FW: 'ATA' }[code] || 'MC';
+    let inferred = [];
+    if (code === 'FB') {
+      pos = side === 'L' || (!preferredSide && V2.hash(id) % 2 === 0) ? 'LE' : 'LD';
+      if (!preferredSide) inferred = [pos === 'LE' ? 'LD' : 'LE'];
+    } else if (code === 'MF') {
+      if (has('marking') || has('tackling')) pos = 'VOL';
+      else if (has('playmaking') && (has('dribbling') || has('finishing'))) inferred = ['MEI'];
+    } else if (code === 'FW' && has('dribbling') && !has('heading')) {
+      if (preferredSide) pos = wide;
+      else inferred = ['PE', 'PD'];
+    }
+    const secondary = row.secondary === undefined ? inferred : row.secondary.toUpperCase().split(/[|,;/]/).map(value => value.trim());
+    return { position: Object.hasOwn(NEXT_SECTOR, code) ? NEXT_SECTOR[code] : V2.coarseOf[pos], pos, preferredSide,
+      secondary: [...new Set(secondary.filter(value => Object.hasOwn(V2.coarseOf, value) && value !== pos && (value === 'GOL') === (pos === 'GOL')))] };
+  }
+
   function createPlayer(player, id, strength, index) {
-    const position = { GK: 'GOL', FB: 'DEF', CB: 'DEF', MF: 'MEI', FW: 'ATA' }[player.position] || 'MEI';
-    const result = V2.fictionalPlayer(id, index, strength, position);
+    const detail = playerPosition({ ...player, position: player.position || '' }, id + ':j' + index);
+    const result = V2.fictionalPlayer(id, index, strength, detail.position);
+    Object.assign(result, detail);
     result.name = safeString(player.name, result.name);
     result.age = V2.clamp(Number(player.age) || result.age, 16, 48);
     result.potential = V2.clamp(Number(player.potential) || 0, 0, 10);
@@ -203,19 +230,7 @@ globalThis.V2Packs = (() => {
     if (traits.length) result.traits = traits;
     result.skill = V2.clamp(Math.round(strength + (starter ? 2 : -5) + bonus + youth + rng() * 6 - 3), 30, 95);
     result.salary = Math.round(V2.baseWage(result.skill) / 100) * 100;
-    // Lateral (FB) e zagueiro (CB) do pacote viram posições detalhadas do motor do BRASFC.
-    // Nacionalidade (trigrama da FIFA): monta as seleções e a Copa do Mundo.
     if (/^[A-Z]{3}$/.test(player.country)) result.nat = player.country;
-    if (player.position === 'CB') result.pos = 'ZAG';
-    else if (player.position === 'FB') result.pos = player.side === 'L' ? 'LE' : player.side === 'R' ? 'LD' : index % 2 ? 'LE' : 'LD';
-    // Meio e ataque pelas características do banco: criativo é meia, marcador é volante, driblador é ponta.
-    else if (player.position === 'MF' && traits.length) {
-      const has = code => traits.includes(code);
-      result.pos = has('ARM') || has('DRI') || has('FIN') ? 'MEI' : has('MAR') || has('DES') ? 'VOL' : 'MC';
-    } else if (player.position === 'FW' && traits.length) {
-      const wide = traits.includes('DRI') || (traits.includes('VEL') && !traits.includes('FIN') && !traits.includes('CAB'));
-      result.pos = wide ? (player.side === 'L' ? 'PE' : 'PD') : 'ATA';
-    }
     return result;
   }
   function catalogFromFiles(input, previous, preferredManifest) {
@@ -284,7 +299,9 @@ globalThis.V2Packs = (() => {
         const pos = V2.positions[index];
         const count = players.filter(player => player.position === pos).length;
         for (let i = count; i < needed[index]; i++) {
-          players.push(V2.fictionalPlayer(id, players.length, strength - 8, pos));
+          const player = V2.fictionalPlayer(id, players.length, strength - 8, pos);
+          player.pos = V2.rosterPosition(players, pos);
+          players.push(player);
           skippedPlayers++;
         }
       }
@@ -346,7 +363,7 @@ globalThis.V2Packs = (() => {
     }
     if (!Object.keys(catalog.leagues).length) throw Error('Nenhum país tem pelo menos dois clubes válidos para montar uma liga.');
     if (manifest.kind === 'patch') manifest = { ...manifest, base: manifest.base || previous.manifest.base || previous.manifest.id };
-    return { catalog, files: sources, manifest, simplified, reservePlayers: skippedPlayers };
+    return { catalog, files: sources, manifest, simplified, reservePlayers: skippedPlayers, positionFormat: FORMAT_POSITIONS };
   }
   async function fromFiles(archives, previous, progress = () => {}) {
     if (!archives.length) throw Error('Escolha pelo menos um ZIP.');
@@ -405,5 +422,57 @@ globalThis.V2Packs = (() => {
       clearTimeout(timer);
     }
   }
-  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles };
+  // Atualiza o banco persistido pelos CSVs já guardados no IndexedDB, sem baixar ou recriar elencos.
+  function upgradePositions(pack) {
+    if (!pack?.files || pack.positionFormat === FORMAT_POSITIONS) return pack;
+    const files = new Map(Object.entries(pack.files));
+    for (const clubs of [pack.catalog.clubs, pack.catalog.reserves]) {
+      for (const club of Object.values(clubs || {})) for (const [file, roster, prefix] of [
+        ['squad.csv', club.players, club.id], ['youth.csv', club.youth, club.id + ':academy']
+      ]) {
+        const byId = new Map((roster || []).map(player => [player.id, player]));
+        csvRows(text(files, 'clubs/' + club.id + '/' + file)).slice(0, 90).forEach((row, index) => {
+          const id = prefix + ':j' + index;
+          const player = byId.get(id);
+          if (player) Object.assign(player, playerPosition({ ...row, position: row.position || '' }, id));
+        });
+      }
+    }
+    pack.positionFormat = FORMAT_POSITIONS;
+    return pack;
+  }
+
+  const positionIndexes = new WeakMap();
+  function repairCareerPositions(state, pack) {
+    if (!pack || state.liveLog || pack.positionFormat !== FORMAT_POSITIONS) return 0;
+    let source = positionIndexes.get(pack);
+    if (!source) {
+      source = new Map();
+      for (const clubs of [pack.catalog.clubs, pack.catalog.reserves]) {
+        for (const club of Object.values(clubs || {})) for (const player of [...club.players, ...(club.youth || [])]) {
+          if (Array.isArray(player.secondary)) source.set(player.id, player);
+        }
+      }
+      positionIndexes.set(pack, source);
+    }
+    let corrected = 0;
+    const repair = player => {
+      if (Array.isArray(player.secondary)) return;
+      const row = source.get(player.id);
+      // IDs do Next usam a linha do CSV. Nome e nacionalidade impedem aplicar a posição de outro atleta de um patch.
+      if (!row || row.name !== player.name || row.nat !== player.nat || Math.abs(row.age + state.year - V2.YEAR - player.age) > 1) return;
+      const { position, pos, preferredSide, secondary } = row;
+      Object.assign(player, { position, pos, preferredSide, secondary: [...secondary] });
+      corrected++;
+    };
+    for (const club of Object.values(state.clubs)) {
+      for (const player of club.players) repair(player);
+      for (const player of club.youth || []) repair(player);
+    }
+    for (const { player } of state.freeAgents || []) repair(player);
+    if (corrected) V2.invalidateNationalSquads(state);
+    return corrected;
+  }
+
+  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, repairCareerPositions };
 })();

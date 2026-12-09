@@ -453,11 +453,14 @@
   // na tela, força e atributos aparecem 12 pontos abaixo, mais perto da escala do Brasfoot.
   const FORCE_SHIFT = 12;
   const F = value => value === '' || value == null ? '' : Math.max(1, Math.round(Number(value)) - FORCE_SHIFT);
-  const attrCache = new Map();
+  const attrCache = new WeakMap();
   function attrs(player) {
-    const cacheKey = player.id + '|' + player.skill + '|' + player.position;
-    if (!attrCache.has(cacheKey)) attrCache.set(cacheKey, V2.attributes(player));
-    return attrCache.get(cacheKey);
+    const key = player.id + '|' + player.skill + '|' + player.pos + '|' + player.preferredSide;
+    const cached = attrCache.get(player);
+    if (cached?.key === key) return cached.value;
+    const value = V2.attributes(player);
+    attrCache.set(player, { key, value });
+    return value;
   }
   function clubResults(club) {
     return career.results.filter(result => result.home === club.id || result.away === club.id);
@@ -830,7 +833,7 @@
   }
   // Escalação no estilo Brasfoot: vagas fixas no campo, arrastar e soltar com encaixe, banco e não relacionados.
   const fitClass = fit => fit >= .92 ? 'fit-ok' : fit >= .6 ? 'fit-mid' : 'fit-bad';
-  const fitText = fit => fit >= .92 ? 'Na posição' : fit >= .6 ? 'Adaptado (' + Math.round(fit * 100) + '%)' : 'Improvisado (' + Math.round(fit * 100) + '%)';
+  const fitText = fit => fit === 1 ? 'Posição natural' : fit >= .92 ? 'Posição secundária' : fit >= .6 ? 'Adaptado (' + Math.round(fit * 100) + '%)' : 'Improvisado (' + Math.round(fit * 100) + '%)';
   // Camisa com nome e "POS - F:66 E:100", como no Brasfoot. No campo e nos blocos de reservas.
   // Nome curto para o campo (como no Brasfoot): o último sobrenome, ou os dois últimos nomes quando o último é Júnior, Filho, Neto...
   function shortName(name) {
@@ -1683,12 +1686,13 @@
       const player = findPlayer(modal.club, modal.id);
       if (!player) { modal = null; return ''; }
       const a = attrs(player), owner = career.clubs[modal.club];
+      const alternative = player.secondary?.length ? player.secondary.map(pos => V2.detailed[pos]).join(', ') : '';
       title = player.name;
       const groups = [['Técnicos', V2.motor.TECHNICAL], ['Físicos', V2.motor.PHYSICAL], ['Mentais', V2.motor.MENTAL], ['Goleiro', V2.motor.GOALKEEPING]];
       const full = '<div class="sheet-full">' + groups.map(([label, keys]) => '<section><h4>' + label + '</h4>' + keys.map(key =>
         '<div><span>' + esc(V2.motor.ATTRIBUTE_LABELS[key]) + '</span><b class="' + (a.all[key] >= 70 ? 'hi' : a.all[key] < 30 ? 'lo' : '') + '">' + Math.round(a.all[key]) + '</b></div>').join('') + '</section>').join('') + '</div>';
       body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(F(player.skill))) + '<div><b>' + esc(V2.detailed[a.pos] || posName[player.position]) + '</b><small>' + esc(owner.name) + '</small><small>' + player.age +
-        ' anos · Lado ' + sideLabel[a.side].toLowerCase() + '</small><small>' + esc(a.traits.join(' / ')) + '</small></div></div><div class="sheet-attrs">' +
+        ' anos · Lado ' + sideLabel[a.side].toLowerCase() + '</small>' + (alternative ? '<small>Secundárias · ' + esc(alternative) + '</small>' : '') + '<small>' + esc(a.traits.join(' / ')) + '</small></div></div><div class="sheet-attrs">' +
         V2.attributeKeys.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') +
         '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + '</b></li><li><span>Potencial</span><b>' + '★'.repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + '</b></li><li><span>Energia</span><b>' + player.fitness +
         '%</b></li><li><span>Jogos · nota média</span><b>' + (player.apps || 0) + ' · ' + avgRating(player) + '</b></li><li><span>Gols · assistências</span><b>' + player.goals + ' · ' + (player.assists || 0) +
@@ -2563,9 +2567,13 @@
   }
   async function loadCareer(target) {
     await writeTail;
-    const record = await saveStore.load(target);
-    const value = V2.prepareState(structuredClone(record.state));
+    let record = await saveStore.load(target);
+    const value = structuredClone(record.state);
+    const repaired = V2Packs.repairCareerPositions(value, imported);
+    V2.prepareState(value);
     V2Saves.validate(value);
+    const recovered = record.recovered;
+    if (repaired) record = await commit(target, value, () => record.revision);
     const round = value.liveLog && V2.resumeRound(value, value.liveLog);
     setCareer(target, value, record);
     enterCareer();
@@ -2576,7 +2584,8 @@
       render();
       announce('Rodada retomada no minuto ' + Math.min(90, Math.floor(career.liveLog.tick / 60) + 1) + '.');
     }
-    if (record.recovered) announce('O save atual está inválido. A última cópia válida foi recuperada.');
+    if (recovered) announce('O save atual está inválido. A última cópia válida foi recuperada.');
+    else if (repaired) announce('Posições conferidas com o banco de origem.');
   }
   async function backup(target) {
     await writeTail;
@@ -2593,6 +2602,7 @@
     let value;
     try { value = JSON.parse(await file.text()); } catch { throw Error('O arquivo selecionado não é um backup JSON válido.'); }
     V2Saves.validate(value);
+    V2Packs.repairCareerPositions(value, imported);
     await createSave(V2.prepareState(value));
     navigate('saves');
     announce('Carreira importada.');
@@ -2995,6 +3005,7 @@
         const before = snapshot();
         const latest = V2.finishRound(career, live.round);
         delete career.liveLog;
+        V2Packs.repairCareerPositions(career, imported);
         stopLive();
         generateOffers(latest.week);
         await remember();
@@ -3743,7 +3754,7 @@
       loadingStep = 'Lendo as carreiras salvas';
       saves = await saveStore.list();
       loadingStep = 'Carregando o banco de dados';
-      imported = await storage('get', 'pack') || null;
+      imported = V2Packs.upgradePositions(await storage('get', 'pack')) || null;
     } catch (error) { fail(error); }
     loadingStep = 'Preparando o menu';
     // O BRASFC-V2.exe abre o jogo com #app, ou #atualizado=<versão> quando acabou de baixar uma versão nova.

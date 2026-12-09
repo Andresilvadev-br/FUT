@@ -23,6 +23,11 @@ export function slotFit(p: Pick<SquadPlayer, 'position' | 'secondary'>, slot: Po
 	return positionFit(p.position, slot);
 }
 
+/** Multiplicador de execução para o papel atual. A aptidão de escalação continua separada. */
+export function positionExecution(player: Pick<SquadPlayer, 'position' | 'secondary'>, slot: Position): number {
+	return 1 - (1 - slotFit(player, slot)) * 0.30;
+}
+
 const rolesByPosition = new Map<Position, RoleDef[]>();
 const compatibilityByAttributes = new WeakMap<SquadPlayer['attributes'], Map<Position, number>>();
 
