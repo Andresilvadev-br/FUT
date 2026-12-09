@@ -1,0 +1,172 @@
+'use strict';
+
+const assert = require('node:assert/strict');
+const { spawn } = require('node:child_process');
+const { mkdtemp, readFile, rm } = require('node:fs/promises');
+const { tmpdir } = require('node:os');
+const { join, resolve } = require('node:path');
+const { setTimeout: delay } = require('node:timers/promises');
+const { pathToFileURL } = require('node:url');
+
+async function until(check, label, milliseconds = 15000) {
+  const end = Date.now() + milliseconds;
+  do {
+    const value = await check();
+    if (value) return value;
+    await delay(60);
+  } while (Date.now() < end);
+  throw Error('Tempo esgotado: ' + label);
+}
+
+async function main() {
+  const profile = await mkdtemp(join(tmpdir(), 'brasfc-e2e-'));
+  const browser = spawn(process.env.CHROMIUM || 'chromium', [
+    '--headless', '--no-sandbox', '--disable-dev-shm-usage', '--remote-debugging-port=0',
+    '--window-size=1280,720', '--disable-background-networking', '--user-data-dir=' + profile, 'about:blank'
+  ], { stdio: 'ignore' });
+  let connection;
+  try {
+    const port = await until(async () => (await readFile(join(profile, 'DevToolsActivePort'), 'utf8').catch(() => '')).split('\n')[0], 'Chromium');
+    const tabs = await (await fetch('http://localhost:' + port + '/json/list')).json();
+    connection = new WebSocket(tabs.find(tab => tab.type === 'page').webSocketDebuggerUrl);
+    await new Promise((done, reject) => {
+      connection.addEventListener('open', done, { once: true });
+      connection.addEventListener('error', reject, { once: true });
+    });
+    const pending = new Map(), exceptions = [], remote = [];
+    let counter = 0;
+    connection.addEventListener('message', message => {
+      const event = JSON.parse(message.data);
+      const response = pending.get(event.id);
+      if (response) {
+        pending.delete(event.id);
+        if (event.error) response.reject(Error(event.error.message));
+        else response.done(event.result);
+      } else if (event.method === 'Runtime.exceptionThrown') {
+        exceptions.push(event.params.exceptionDetails.exception?.description || event.params.exceptionDetails.text);
+      } else if (event.method === 'Network.requestWillBeSent' && event.params.request.url.startsWith('http')) {
+        remote.push(event.params.request.url);
+      }
+    });
+    const cdp = (method, params = {}) => new Promise((done, reject) => {
+      const id = ++counter;
+      pending.set(id, { done, reject });
+      connection.send(JSON.stringify({ id, method, params }));
+    });
+    const evaluate = async expression => {
+      const result = await cdp('Runtime.evaluate', { expression, awaitPromise: true, returnByValue: true });
+      if (result.exceptionDetails) throw Error(result.exceptionDetails.exception?.description || result.exceptionDetails.text);
+      return result.result.value;
+    };
+    const found = selector => evaluate('!!document.querySelector(' + JSON.stringify(selector) + ')');
+    const click = async selector => {
+      await until(() => found(selector), selector);
+      assert.ok(await evaluate('(element => { if (element.disabled) return false; element.click(); return true; })(document.querySelector(' +
+        JSON.stringify(selector) + '))'), selector);
+    };
+    const button = (action, value) => '[data-action="' + action + '"]' + (value === undefined ? '' : '[data-value="' + value + '"]');
+    const menu = async () => {
+      await until(() => found(button('new')), 'menu');
+      await delay(150);
+      if (await found('.wn-close')) await click('.wn-close');
+    };
+    const readSave = () => evaluate('(' + (async () => {
+      const db = await new Promise((yes, no) => {
+        const open = indexedDB.open('BRASFC V2', 1);
+        open.onsuccess = () => yes(open.result);
+        open.onerror = () => no(open.error);
+      });
+      const get = key => new Promise((yes, no) => {
+        const read = db.transaction('storage').objectStore('storage').get(key);
+        read.onsuccess = () => yes(read.result);
+        read.onerror = () => no(read.error);
+      });
+      const [first] = await get('saves') || [];
+      if (!first) { db.close(); return null; }
+      const { state, revision } = await get('save:' + first.id);
+      db.close();
+      return { id: first.id, revision, activeCoach: state.activeCoach, week: state.week, results: state.results.length,
+        log: state.liveLog ? { tick: state.liveLog.tick, subs: state.liveLog.subs } : null };
+    }).toString() + ')()');
+
+    await cdp('Page.enable');
+    await cdp('Runtime.enable');
+    await cdp('Network.enable');
+    await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
+    await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
+    await cdp('Page.navigate', { url: pathToFileURL(resolve('dist/BRASFC-V2.html')).href });
+    await menu();
+
+    await click(button('new'));
+    await click(button('add-coach'));
+    for (let i = 0; i < 2; i++) {
+      await evaluate('((field) => { field.value = "Treinador ' + i +
+        '"; field.dispatchEvent(new Event("input", { bubbles: true })); })(document.querySelectorAll("[data-input=coach-name]")[' + i + '])');
+      await click(button('pick-open', i));
+      await click(button('pick-confirm'));
+    }
+    await click(button('start'));
+    await until(() => found(button('advance')), 'primeira carreira');
+    await until(async () => (await readSave())?.revision === 1, 'save da criação');
+
+    await evaluate('window.normalPut = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function () { throw new DOMException("teste de quota", "QuotaExceededError"); };');
+    await click(button('advance'));
+    await until(async () => evaluate('document.querySelector("#toast").classList.contains("error")'), 'erro de persistência na rodada');
+    assert.equal((await readSave()).activeCoach, 0);
+    await evaluate('IDBObjectStore.prototype.put = window.normalPut;');
+    await evaluate('document.querySelector("[data-action=advance]").click(); document.querySelector("[data-action=advance]")?.click();');
+    const between = await until(async () => { const value = await readSave(); return value.activeCoach === 1 && value; }, 'save entre turnos');
+    assert.equal(between.week, 1);
+    assert.equal(between.results, 0);
+    assert.equal(between.revision, 2);
+
+    await cdp('Page.reload');
+    await menu();
+    await click(button('load', between.id));
+    await click(button('advance'));
+    await until(() => found(button('live-speed', 8)), 'rodada de dois treinadores');
+    await click(button('live-speed', 8));
+    await until(() => found(button('live-back')), 'primeiro ajuste', 22000);
+    const paused = await until(async () => { const value = await readSave(); return value.log?.subs != null && value; }, 'save da pausa');
+    const subs = paused.log.subs;
+    await cdp('Page.reload');
+    await menu();
+    await click(button('load', between.id));
+    await until(() => found(button('live-back')), 'abrir novamente o ajuste salvo');
+    assert.equal((await readSave()).log.subs, subs);
+    for (let i = 0; i < 12; i++) {
+      const next = await until(async () => {
+        for (const action of ['live-close', 'live-back']) if (await found(button(action))) return action;
+      }, 'ajuste ou fim de jogo', 22000);
+      if (next === 'live-close') { await click(button(next)); break; }
+      await click(button(next));
+      await delay(160);
+    }
+    const final = await until(async () => { const value = await readSave(); return value.week === 2 && value; }, 'primeira rodada consolidada');
+    assert.equal(final.activeCoach, 0);
+    assert.ok(final.results > 0);
+    assert.equal(final.log, null);
+    assert.deepEqual(exceptions, []);
+    assert.deepEqual(remote, []);
+
+    for (const [width, height] of [[1024, 600], [1920, 1080]]) {
+      await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: false });
+      for (const view of ['squad', 'agenda', 'lineup', 'tables', 'teams', 'finances']) {
+        await click(button('view', view));
+        assert.ok(await evaluate('document.querySelector(".board h1").textContent.trim().length > 0'), view);
+      }
+    }
+    assert.deepEqual(exceptions, []);
+    console.log(JSON.stringify({ offline: true, remoteRequests: remote.length, seconds: Math.round(performance.now() / 1000),
+      revisionBeforeRound: between.revision, roundResults: final.results, browserExceptions: exceptions.length,
+      resolutions: ['1280x720', '1024x600', '1920x1080'] }, null, 2));
+  } finally {
+    connection?.close();
+    const stopped = new Promise(done => browser.once('exit', done));
+    browser.kill();
+    await Promise.race([stopped, delay(2000)]);
+    await rm(profile, { recursive: true, force: true, maxRetries: 3 });
+  }
+}
+
+main().catch(error => { console.error(error); process.exitCode = 1; });

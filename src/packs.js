@@ -1,7 +1,7 @@
 'use strict';
 
 globalThis.V2Packs = (() => {
-  const textDecoder = new TextDecoder();
+  const textDecoder = new TextDecoder('utf-8', { fatal: true });
   const MAX_COMPRESSED = 88 * 1024 * 1024;
   const MAX_EXPANDED = 132 * 1024 * 1024;
   const MAX_ENTRY = 2 * 1024 * 1024;
@@ -9,10 +9,11 @@ globalThis.V2Packs = (() => {
   const safeKey = /^[a-z0-9][a-z0-9_-]{0,77}$/;
   const packPaths = /^(manifest\.toml|clubs\/[a-z0-9-]+\/[a-z0-9_-]+\/(?:club\.toml|squad\.csv|crest\.png|kit[23]?\.png)|leagues\/[a-z0-9-]+\.toml|state-leagues\/[a-z]{2}\.toml|national-teams\/[a-z0-9]{3}\/crest\.png)$/;
   const roots = ['clubs', 'leagues', 'state-leagues', 'national-teams'];
+  const pngSignature = [137, 80, 78, 71, 13, 10, 26, 10];
 
   function contentPath(name) {
     const parts = name.replaceAll('\\', '/').split('/');
-    if (parts.some(part => part === '..') || parts.length > 5) return '';
+    if (parts.some(part => part === '..' || part === '.') || !parts[0] || parts.length > 5) return '';
     if (parts.length > 1 && !roots.includes(parts[0])) parts.shift();
     const path = parts.join('/');
     return packPaths.test(path) ? path : '';
@@ -56,28 +57,41 @@ globalThis.V2Packs = (() => {
     const count = view.getUint16(end + 10, true);
     let cursor = view.getUint32(end + 16, true);
     const centralEnd = cursor + view.getUint32(end + 12, true);
-    if (count > 24000 || centralEnd > end || view.getUint16(end + 4, true)) throw Error('Estrutura ZIP incompatível.');
+    limits.entries = (limits.entries || 0) + count;
+    if (limits.entries > 24000 || centralEnd !== end || view.getUint16(end + 4, true) ||
+        view.getUint16(end + 6, true) || view.getUint16(end + 8, true) !== count) throw Error('Estrutura ZIP incompatível.');
     for (let i = 0; i < count; i++) {
       if (cursor + 46 > centralEnd || view.getUint32(cursor, true) !== 0x02014b50) throw Error('Índice ZIP inválido.');
       const flag = view.getUint16(cursor + 8, true), method = view.getUint16(cursor + 10, true);
       const checksum = view.getUint32(cursor + 16, true), packed = view.getUint32(cursor + 20, true);
       const length = view.getUint32(cursor + 24, true), nameLength = view.getUint16(cursor + 28, true);
       const local = view.getUint32(cursor + 42, true);
-      if (cursor + 46 + nameLength > centralEnd) throw Error('Entrada ZIP incompleta.');
-      const path = contentPath(textDecoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength)));
-      cursor += 46 + nameLength + view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
+      const next = cursor + 46 + nameLength + view.getUint16(cursor + 30, true) + view.getUint16(cursor + 32, true);
+      if (next > centralEnd || view.getUint16(cursor + 34, true)) throw Error('Entrada ZIP incompleta.');
+      const name = textDecoder.decode(bytes.subarray(cursor + 46, cursor + 46 + nameLength));
+      const path = contentPath(name);
+      cursor = next;
       if (!path) continue;
       limits.expanded += length;
       if (length > MAX_ENTRY || limits.expanded > MAX_EXPANDED) throw Error('O conteúdo descompactado excede o limite do importador.');
-      if (flag & 1 || ![0, 8].includes(method) || local + 30 > view.byteLength ||
-          view.getUint32(local, true) !== 0x04034b50) throw Error('Método ZIP incompatível.');
-      const start = local + 30 + view.getUint16(local + 26, true) + view.getUint16(local + 28, true);
-      if (start + packed > view.byteLength || (method === 0 && packed !== length)) throw Error('Arquivo compactado truncado.');
+      const centralStart = view.getUint32(end + 16, true);
+      if (flag & 1 || ![0, 8].includes(method) || local + 30 > centralStart ||
+          view.getUint32(local, true) !== 0x04034b50 || view.getUint16(local + 6, true) !== flag ||
+          view.getUint16(local + 8, true) !== method) throw Error('Método ZIP incompatível.');
+      const nameEnd = local + 30 + view.getUint16(local + 26, true);
+      const start = nameEnd + view.getUint16(local + 28, true);
+      if (start + packed > centralStart || (method === 0 && packed !== length) ||
+          textDecoder.decode(bytes.subarray(local + 30, nameEnd)) !== name) throw Error('Arquivo compactado truncado ou inconsistente.');
       const compressed = bytes.subarray(start, start + packed);
       const data = method === 0 ? compressed.slice() : await inflate(compressed, length);
       if (crc32(data) !== checksum) throw Error('O ZIP está corrompido em ' + path + '.');
+      const previous = files.get(path);
+      if (previous && (previous.length !== data.length || previous.some((byte, index) => byte !== data[index]))) {
+        throw Error('O pacote contém arquivos divergentes para ' + path + '.');
+      }
       files.set(path, data);
     }
+    if (cursor !== centralEnd) throw Error('O índice ZIP contém entradas não declaradas.');
   }
   function uncomment(line) {
     let quote = '', escaped = false;
@@ -139,12 +153,17 @@ globalThis.V2Packs = (() => {
         if (ch === '\n') { rows.push(row); row = []; }
       } else value += ch;
     }
+    if (quoted) throw Error('O CSV do elenco tem um campo entre aspas sem fechamento.');
     if (row.length || value) rows.push([...row, value]);
     const headers = rows.shift() || [];
+    if (new Set(headers).size !== headers.length) throw Error('O CSV do elenco tem colunas duplicadas.');
     return rows.filter(entry => entry.some(Boolean)).map(entry => Object.fromEntries(headers.map((key, index) => [key, entry[index] || ''])));
   }
   function png(bytes) {
-    if (!bytes?.length || bytes[0] !== 137 || bytes[1] !== 80 || bytes[2] !== 78 || bytes[3] !== 71) return '';
+    if (!bytes || bytes.length < 33 || !pngSignature.every((byte, index) => bytes[index] === byte)) return '';
+    const header = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    if (header.getUint32(8) !== 13 || header.getUint32(12) !== 0x49484452 ||
+        !header.getUint32(16) || !header.getUint32(20) || header.getUint32(16) > 2048 || header.getUint32(20) > 2048) return '';
     let binary = '';
     for (let i = 0; i < bytes.length; i += 8192) binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
     return 'data:image/png;base64,' + btoa(binary);
@@ -202,11 +221,12 @@ globalThis.V2Packs = (() => {
   function catalogFromFiles(input, previous, preferredManifest) {
     const files = Object.fromEntries(input);
     let manifest = preferredManifest || parseToml(text(input, 'manifest.toml'));
-    if (!Object.keys(manifest).length && previous?.files) manifest = previous.manifest;
     if (!manifest || Number(manifest.format) !== 1 || !['base', 'patch'].includes(manifest.kind)) throw Error('O pacote não tem um manifest.toml compatível com o formato 1.');
     let sources = files;
     if (manifest.kind === 'patch') {
       if (!previous?.files) throw Error('Importe primeiro a base correspondente a este patch.');
+      const baseId = previous.manifest.base || previous.manifest.id;
+      if (manifest.base && manifest.base !== baseId) throw Error('O patch foi criado para outra base.');
       sources = { ...previous.files, ...files };
       const removals = manifest.remove || {};
       for (const id of Array.isArray(removals.clubs) ? removals.clubs : []) {
@@ -302,6 +322,7 @@ globalThis.V2Packs = (() => {
       if (divisions.length) catalog.leagues[country] = { country, name: V2.countryName(country), divisions };
     }
     if (!Object.keys(catalog.leagues).length) throw Error('Nenhum país tem pelo menos dois clubes válidos para montar uma liga.');
+    if (manifest.kind === 'patch') manifest = { ...manifest, base: manifest.base || previous.manifest.base || previous.manifest.id };
     return { catalog, files: sources, manifest, simplified, reservePlayers: skippedPlayers };
   }
   async function fromFiles(archives, previous, progress = () => {}) {
@@ -326,22 +347,34 @@ globalThis.V2Packs = (() => {
       progress('Consultando o banco oficial…');
       const index = await (await request('index.json')).json();
       if (index.format !== 1 || !Array.isArray(index.chunks) || !index.chunks.length || index.chunks.length > 40 ||
-          index.chunks.some(chunk => !/^[a-z0-9-]+\.zip$/.test(chunk.file) || !/^[0-9a-f]{64}$/.test(chunk.sha256))) {
+          index.chunks.some(chunk => !chunk || !/^[a-z0-9-]+\.zip$/.test(chunk.file) || !/^[0-9a-f]{64}$/.test(chunk.sha256) ||
+            !Number.isSafeInteger(chunk.size) || chunk.size < 22)) {
         throw Error('O índice oficial tem um formato inesperado.');
       }
-      if (index.chunks.reduce((sum, chunk) => sum + Number(chunk.size), 0) > MAX_COMPRESSED) throw Error('O pacote oficial excede o limite de download.');
+      if (index.chunks.reduce((sum, chunk) => sum + chunk.size, 0) > MAX_COMPRESSED) throw Error('O pacote oficial excede o limite de download.');
       const files = new Map(), limits = { compressed: 0, expanded: 0 };
       const chunks = index.chunks.filter(chunk => chunk.file.startsWith('clubs-') || chunk.file === 'data.zip' || chunk.file === 'national-teams.zip');
       for (let i = 0; i < chunks.length; i++) {
         const chunk = chunks[i];
         progress('Baixando banco oficial · ' + (i + 1) + '/' + chunks.length + '…');
-        const bytes = await (await request(chunk.file)).arrayBuffer();
-        if (crypto.subtle) {
-          const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-          const hash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
-          if (hash !== chunk.sha256) throw Error('O arquivo ' + chunk.file + ' falhou na verificação SHA-256.');
-        }
-        await readZip(bytes, files, limits);
+        const response = await request(chunk.file);
+        const reader = response.body.getReader();
+        const bytes = new Uint8Array(chunk.size);
+        let offset = 0;
+        try {
+          for (;;) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            if (offset + value.length > bytes.length) throw Error('O tamanho do arquivo oficial diverge do índice.');
+            bytes.set(value, offset);
+            offset += value.length;
+          }
+        } finally { await reader.cancel().catch(() => {}); }
+        if (offset !== bytes.length || !globalThis.crypto?.subtle) throw Error('Não foi possível verificar o arquivo oficial.');
+        const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
+        const hash = Array.from(digest, byte => byte.toString(16).padStart(2, '0')).join('');
+        if (hash !== chunk.sha256) throw Error('O arquivo ' + chunk.file + ' falhou na verificação SHA-256.');
+        await readZip(bytes.buffer, files, limits);
       }
       return catalogFromFiles(files, null, index.manifest);
     } finally {

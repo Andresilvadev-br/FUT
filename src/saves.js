@@ -1,0 +1,192 @@
+'use strict';
+
+globalThis.V2Saves = (() => {
+  const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+  const integer = (value, min) => Number.isSafeInteger(value) && value >= min;
+  const has = (map, id) => typeof id === 'string' && Object.hasOwn(map, id);
+  const list = (value, check) => Array.isArray(value) && value.every(check);
+  const distinct = values => new Set(values).size === values.length;
+  const positions = new Set(['GOL', 'DEF', 'MEI', 'ATA']);
+  const badKeys = new Set(['__proto__', 'constructor', 'prototype']);
+  const indexKey = 'saves';
+  const keyFor = id => 'save:' + id;
+  const backupKey = id => 'save-backup:' + id;
+  const format = 2;
+
+  function checkData(value, depth = 0, seen = new Set()) {
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (!value || typeof value !== 'object') return typeof value !== 'function' && typeof value !== 'bigint';
+    if (depth > 30 || seen.has(value)) return false;
+    seen.add(value);
+    const valid = Object.keys(value).every(key => !badKeys.has(key) && checkData(value[key], depth + 1, seen));
+    seen.delete(value);
+    return valid;
+  }
+
+  function validate(value) {
+    if (value?.schema !== 1) throw Error('Esta carreira usa um formato de save incompatível.');
+    const invalid = section => { throw Error('A carreira tem dados inválidos em ' + section + '.'); };
+    const { clubs, countries, definitions, leagues, cups, coaches, nations = {} } = value;
+    if (!object(clubs) || !object(definitions) || !object(leagues) || !object(cups) || !object(nations) ||
+        !integer(value.year, 1) || !integer(value.week, 1) || !integer(value.lastWeek, value.week) ||
+        !['string', 'number'].includes(typeof value.seed) || !checkData(value)) invalid('estrutura');
+    if (!list(countries, code => has(definitions, code) && list(definitions[code]?.divisions, division => object(division) && integer(division.number, 1))) ||
+        !countries.length || !distinct(countries)) invalid('países');
+
+    const players = new Set();
+    const player = entry => {
+      if (!object(entry) || typeof entry.id !== 'string' || !entry.id || players.has(entry.id) ||
+          typeof entry.name !== 'string' || !positions.has(entry.position) || !integer(entry.age, 1) ||
+          !Number.isFinite(entry.skill) || !Number.isFinite(entry.fitness) || !Number.isFinite(entry.salary)) return false;
+      players.add(entry.id);
+      return !entry.loan || has(clubs, entry.loan.from);
+    };
+    for (const [id, club] of Object.entries(clubs)) {
+      if (!object(club) || club.id !== id || !has(definitions, club.country) || !integer(club.division, 1) ||
+          typeof club.name !== 'string' || !Number.isFinite(club.budget) || !list(club.players, player) ||
+          !Array.isArray(club.finances) || !object(club.tactic) || !list(club.tactic.starters, id => typeof id === 'string') ||
+          (club.youth !== undefined && !list(club.youth, entry => {
+            if (!object(entry) || typeof entry.id !== 'string' || players.has(entry.id) || !positions.has(entry.position)) return false;
+            players.add(entry.id);
+            return true;
+          }))) invalid('clubes ou jogadores');
+    }
+
+    if (!list(coaches, coach => object(coach) && typeof coach.name === 'string' &&
+        (coach.clubId === null ? coach.fired : has(clubs, coach.clubId) && !clubs[coach.clubId].guest) &&
+        (!coach.nation || has(nations, coach.nation))) || !coaches.length || coaches.length > 10 ||
+        !distinct(coaches.map(coach => coach.clubId).filter(Boolean)) ||
+        !distinct(coaches.map(coach => coach.nation).filter(Boolean)) ||
+        !integer(value.activeCoach, 0) || value.activeCoach >= coaches.length ||
+        !list(value.ready, id => coaches.some((coach, index) => (coach.clubId || 'livre:' + index) === id)) ||
+        !distinct(value.ready)) invalid('treinadores ou turnos');
+
+    const team = id => has(clubs, id) || (typeof id === 'string' && id.startsWith('sel:') && has(nations, id.slice(4)));
+    for (const [id, league] of Object.entries(leagues)) {
+      if (!object(league) || league.id !== id || !has(definitions, league.country) || !object(league.table) ||
+          !Object.entries(league.table).every(([id, row]) => has(clubs, id) && object(row) && row.id === id &&
+            ['games', 'wins', 'draws', 'losses', 'gf', 'ga', 'points'].every(key => Number.isFinite(row[key])))) invalid('ligas ou classificação');
+    }
+    for (const [id, cup] of Object.entries(cups)) {
+      if (!object(cup) || (cup.id !== id && cup.id !== undefined) || (cup.champion && !team(cup.champion)) ||
+          (cup.teams !== undefined && !list(cup.teams, team)) ||
+          (cup.phases !== undefined && !list(cup.phases, phase => object(phase) && list(phase.dates, week => integer(week, 1)) &&
+            (phase.ties == null || list(phase.ties, tie => object(tie) && team(tie.a) && (!tie.b || team(tie.b)))) &&
+            (phase.groups == null || list(phase.groups, group => object(group) && list(group.ids, team)))))) invalid('copas');
+    }
+    const fixture = match => object(match) && typeof match.id === 'string' && match.home !== match.away &&
+      team(match.home) && team(match.away) && integer(match.week, 1) && match.week <= value.lastWeek &&
+      has(match.cup ? cups : leagues, match.comp) &&
+      (match.cup || (has(leagues[match.comp].table, match.home) && has(leagues[match.comp].table, match.away)));
+    if (!list(value.fixtures, fixture) || !distinct(value.fixtures.map(match => match.id)) ||
+        !list(value.results, match => fixture(match) && integer(match.hg, 0) && integer(match.ag, 0) && Array.isArray(match.events)) ||
+        !distinct(value.results.map(match => match.id)) || !Array.isArray(value.history) || !Array.isArray(value.marketLedger)) invalid('calendário ou resultados');
+    const log = value.liveLog;
+    if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
+        !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
+          entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
+        (log.stage !== undefined && !integer(log.stage, 0)) ||
+        (log.panelTicks !== undefined && !list(log.panelTicks, tick => integer(tick, 0) && tick <= 10000 && tick <= log.tick)) ||
+        (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||
+        (log.progress !== undefined && !list(log.progress, entry => object(entry) && integer(entry.tick, 0) && entry.tick <= 10000 && entry.tick <= log.tick &&
+          (entry.checkedEvents === undefined || integer(entry.checkedEvents, 0)))))) invalid('rodada ao vivo');
+    return value;
+  }
+
+  function revision(record) {
+    if (!record) return null;
+    return record.format === format && integer(record.revision, 1) ? record.revision : 0;
+  }
+  function unpack(record) {
+    if (!record) throw Error('A carreira salva está ausente.');
+    if (record.format === format && !integer(record.revision, 1)) throw Error('A revisão da carreira é inválida.');
+    return validate(record.format === format ? record.state : record);
+  }
+  function recover(current, backup) {
+    try { return { state: unpack(current), revision: revision(current), recovered: false }; }
+    catch (error) {
+      if (current?.format > format || (current?.state || current)?.schema > 1) throw error;
+      try { return { state: unpack(backup), revision: revision(current), recovered: true }; }
+      catch { throw error; }
+    }
+  }
+  function updatedRecords(id, state, summary, expected, current, index) {
+    const actual = revision(current);
+    if (actual !== expected) throw Error('Esta carreira mudou em outra janela. Abra-a novamente antes de salvar.');
+    const next = integer(actual, 0) ? actual + 1 : 1;
+    const records = [[keyFor(id), { format, revision: next, state }],
+      [indexKey, [summary, ...(Array.isArray(index) ? index : []).filter(entry => entry.id !== id)]]];
+    if (current) {
+      try { unpack(current); records.push([backupKey(id), current]); }
+      catch { /* conserva o backup anterior, que pode ser a única cópia válida */ }
+    }
+    return { records, revision: next, saves: records[1][1] };
+  }
+
+  function indexed(db) {
+    function run(mode, keys, apply) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction('storage', mode, mode === 'readwrite' ? { durability: 'strict' } : undefined);
+        const store = tx.objectStore('storage');
+        const requests = keys.map(key => store.get(key));
+        let result, failure;
+        requests.at(-1).onsuccess = () => {
+          try { result = apply(store, ...requests.map(request => request.result)); }
+          catch (error) { failure = error; tx.abort(); }
+        };
+        tx.oncomplete = () => resolve(result);
+        tx.onabort = () => reject(failure || tx.error || Error('O armazenamento local não concluiu a operação.'));
+      });
+    }
+    return {
+      list: () => run('readonly', [indexKey], (_, index) => Array.isArray(index) ? index : []),
+      load: id => run('readonly', [keyFor(id), backupKey(id)], (_, current, backup) => recover(current, backup)),
+      save: (id, state, summary, expected) => run('readwrite', [keyFor(id), indexKey], (store, current, index) => {
+        const result = updatedRecords(id, state, summary, expected, current, index);
+        for (const [key, value] of result.records) store.put(value, key);
+        return result;
+      }),
+      remove: id => run('readwrite', [indexKey], (store, index) => {
+        const saves = (Array.isArray(index) ? index : []).filter(entry => entry.id !== id);
+        store.put(saves, indexKey);
+        store.delete(keyFor(id));
+        store.delete(backupKey(id));
+        return saves;
+      })
+    };
+  }
+
+  function local(storage, prefix, locks) {
+    const read = key => JSON.parse(storage.getItem(prefix + key) || 'null');
+    const root = 'careers-v2';
+    function run(apply) {
+      const access = () => {
+        const records = read(root) || {};
+        const get = key => Object.hasOwn(records, key) ? records[key] : read(key);
+        const write = changes => {
+          for (const [key, value] of changes) records[key] = value;
+          storage.setItem(prefix + root, JSON.stringify(records));
+        };
+        return apply(get, write);
+      };
+      return locks ? locks.request(prefix + root, access) : Promise.resolve().then(access);
+    }
+    return {
+      list: () => run(get => Array.isArray(get(indexKey)) ? get(indexKey) : []),
+      load: id => run(get => recover(get(keyFor(id)), get(backupKey(id)))),
+      save: (id, state, summary, expected) => run((get, write) => {
+        const result = updatedRecords(id, state, summary, expected, get(keyFor(id)), get(indexKey));
+        write(result.records);
+        return result;
+      }),
+      remove: id => run((get, write) => {
+        const index = get(indexKey);
+        const saves = (Array.isArray(index) ? index : []).filter(entry => entry.id !== id);
+        write([[indexKey, saves], [keyFor(id), null], [backupKey(id), null]]);
+        return saves;
+      })
+    };
+  }
+
+  return { validate, indexed, local };
+})();
