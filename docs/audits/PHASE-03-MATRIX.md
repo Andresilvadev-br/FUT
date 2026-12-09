@@ -56,6 +56,8 @@ O ensaio abriu localmente os ZIPs do Brasfoot Next 2027.15 e criou as 75 divisõ
 
 Total de 1.315 clubes nas ligas e 244 clubes preservados no catálogo. fora das vagas das divisões carregadas.
 
+Senegal entrou por ter clubes suficientes para a regra genérica do importador. O pacote testado não traz um TOML de campeonato nacional para SEN, portanto a primeira divisão desse país tem calendário adaptado.
+
 O banco interno conserva 20 divisões fictícias de ARG, BRA, ENG, ESP, FRA, GER, ITA, MEX, NED e POR. O banco real é importado à parte.
 
 | Competições adicionais | Cobertura nesta fase |

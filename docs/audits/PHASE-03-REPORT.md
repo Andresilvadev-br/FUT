@@ -11,6 +11,10 @@ A Fase 03 iniciou em `d1393fc` e está em homologação no [PR draft #3](https:/
 - O histórico guarda campeão, tabela final, acessos, rebaixamentos, ordem de elegibilidade continental e recordes sazonais de pontos e gols. A interface exibe a tabela e os movimentos da divisão em que o clube consultado jogou. Registros antigos de campeões continuam legíveis.
 - O motor indexa jogos por semana e competição e reutiliza os índices durante a temporada. A montagem interrompe partidas duplicadas na mesma rodada antes da simulação. Os compromissos de clube e seleção ocupam as trilhas de calendário existentes, com uma trilha própria para a Recopa.
 
+## Resultados de homologação
+
+A suíte integrada passou em 73 testes. O banco interno completou 50 temporadas consecutivas no cenário Brasil e Argentina e dez com os dez países ativos, com zero W.O. nos dois ensaios. O banco real completou dez temporadas com os 49 países ativos e 244.667 partidas, com zero W.O. e sem choques de agenda. A série mundial usou a revisão anterior ao chaveamento da Championship. A build final passou no cenário real de uma temporada com 24.539 partidas e no E2E offline de dez treinadores em dez países, incluindo os modos simultâneo e sequencial. A memória alcançou 1.516 MiB na série longa, um limite prático para PCs com pouca RAM.
+
 ## Relatórios
 
 - [Matriz de países, divisões e competições](PHASE-03-MATRIX.md)
