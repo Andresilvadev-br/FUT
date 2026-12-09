@@ -251,3 +251,13 @@ tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var
   .head-facts .affinity .aff-bar { display: none; }
   .board-head:has(.lineup-help) .head-facts span { padding: 4px 8px; }
 }
+/* Classificação: a coluna da artilharia não vaza com nomes de clube longos. */
+.tables-grid > * { min-width: 0; }
+.scorers .who { min-width: 0; }
+/* Elenco em telas estreitas: células um pouco mais justas para a coluna Situação caber inteira. */
+@media (max-width: 1440px) {
+  .squad-table th, .squad-table td { padding-left: 5px; padding-right: 5px; }
+  .squad-table .energy { min-width: 74px; }
+}
+.tables-grid > .stack > * { min-width: 0; max-width: 100%; overflow: hidden; }
+.scorers li { min-width: 0; }
