@@ -24,6 +24,12 @@
   const okColor = c => /^#[0-9a-f]{6}$/i.test(c || '') ? c : '#1c7f6c';
   const rgb = hex => { const n = parseInt(okColor(hex).slice(1), 16); return [n >> 16 & 255, n >> 8 & 255, n & 255]; };
   const rgba = (hex, a) => 'rgba(' + rgb(hex).join(',') + ',' + a + ')';
+  // Tinta legível sobre a cor do clube: escura em cores claras (branco, amarelo), branca nas escuras.
+  const inkOn = hex => { const [r, g, b] = rgb(hex); return r * .299 + g * .587 + b * .114 > 150 ? '#141a21' : '#ffffff'; };
+  // Silhueta do técnico (cabeça, ombros, gola e gravata), pintada com a tinta do escudo.
+  const COACH_ICON = '<svg class="coach-svg" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="22" r="11" fill="currentColor"/>' +
+    '<path d="M12 60c0-12 8.5-20 20-20s20 8 20 20z" fill="currentColor"/><path d="M26 41l6 7 6-7" fill="none" stroke="var(--av-bg)" stroke-width="2.4" stroke-linejoin="round"/>' +
+    '<path d="M32 48l-2.6 4 2.6 8 2.6-8z" fill="var(--av-bg)"/></svg>';
   // Cor do clube legível sobre o fundo escuro (escudos pretos/azul-marinho viram um tom claro do mesmo matiz).
   function glowColor(hex) {
     let [r, g, b] = rgb(hex);
@@ -620,7 +626,7 @@
         const coach = coaches[i];
         host.style.setProperty('--club', okColor(coach.color)); host.style.setProperty('--glow', glowColor(coach.color));
         host.querySelector('.bg-crest').innerHTML = '<div class="halo"></div>' + crest(coach.club, 'huge') + '<b>' + esc(coach.club.name) + '</b><small>' + esc(coach.division) + '</small>';
-        host.querySelector('.bg-coach').innerHTML = '<small class="cap">Identidade do técnico</small><div class="who"><span class="avatar">' + esc(initials(coach.name)) + '</span><div><b>' + esc(coach.name) + '</b><ul>' +
+        host.querySelector('.bg-coach').innerHTML = '<small class="cap">Identidade do técnico</small><div class="who"><span class="avatar" style="--ink:' + inkOn(coach.color) + ';--av-bg:' + okColor(coach.color) + '">' + COACH_ICON + '<em>' + esc(initials(coach.name)) + '</em></span><div><b>' + esc(coach.name) + '</b><ul>' +
           '<li><span>País</span>' + esc(coach.country) + '</li><li><span>Divisão</span>' + esc(coach.division) + '</li><li><span>Temporada</span>' + esc(info.year) + '</li></ul></div></div><small class="cap">Carreira nova' + (coaches.length > 1 ? ' · treinador ' + (i + 1) + ' de ' + coaches.length : '') + '</small>';
         host.querySelector('.bg-board').innerHTML = board(coach.formation);
         host.querySelectorAll('.bg-dots i').forEach((dot, k) => dot.classList.toggle('on', k === i));

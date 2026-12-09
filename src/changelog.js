@@ -3,6 +3,24 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.0.4',
+    date: '2026-12-09',
+    title: 'Ajustes de tela',
+    summary: 'Elenco grande inteiro na tela e o retrato do técnico visível em qualquer cor de clube.',
+    highlights: [
+      { demo: 'beginning', title: 'Retrato do técnico', text: 'Em "O início", o cartão do técnico mostra a silhueta e as iniciais com a tinta certa para a cor do clube: escura em clubes brancos ou amarelos, clara nos escuros.' }
+    ],
+    novidades: [],
+    melhorias: [
+      'Retrato do técnico em "O início" com silhueta e iniciais.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Elenco com muitos jogadores era cortado no fim da tabela: agora a tabela rola, com o cabeçalho fixo.',
+      'Retrato do técnico ficava todo branco em clubes de cor clara (como o Novorizontino).'
+    ]
+  },
+  {
     version: '1.0.3',
     date: '2026-12-09',
     title: 'Nota ao vivo',

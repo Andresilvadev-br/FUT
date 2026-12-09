@@ -996,7 +996,10 @@ button.cup-row:hover span { color: var(--accent); }
 .bf-lineup .opponent { margin-top: 0; padding: 6px 10px; }
 .bf-lineup .opponent > div { flex: 1; }
 
-.squad-wrap { overflow: hidden; align-self: stretch; }
+/* Elenco: as linhas encolhem para caber; com elenco grande (mais de ~30), a tabela rola na vertical, com o cabeçalho fixo
+   e uma barra fina à vista para mostrar que há mais jogadores. */
+.squad-wrap { overflow-x: hidden; overflow-y: auto; align-self: stretch; overscroll-behavior: contain; }
+.squad-wrap { scrollbar-width: thin; scrollbar-color: var(--line-2) transparent; }
 .squad-table tbody td { height: clamp(17px, calc((100vh - 200px) / var(--n, 30)), 24px); padding-top: 0; padding-bottom: 0; }
 /* Sem barras de rolagem à vista (a rolagem continua funcionando com a roda do mouse onde existir). */
 * { scrollbar-width: none; }
