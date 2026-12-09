@@ -12,6 +12,7 @@ for (const [placeholder, name] of Object.entries({
   APP_PREMIUM_STYLES: 'premium.css',
   APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
+  APP_POSITIONS: 'posicoes-reais.js',
   APP_PACKS: 'packs.js',
   APP_SAVES: 'saves.js',
   // Ultra Motion X 1.3.0 (Andresilvadev-br/ULTRA-MOTION-X, commit 25344fb), pacote pronto sem dependências.

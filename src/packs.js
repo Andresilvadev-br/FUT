@@ -188,10 +188,40 @@ globalThis.V2Packs = (() => {
     }
     return LEVEL_CURVE.at(-1)[1];
   }
-  const FORMAT_POSITIONS = 2;
+  // 3: posições reais conferidas (posicoes-reais.js) e goleiros cadastrados na linha.
+  const FORMAT_POSITIONS = 3;
   const NEXT_SECTOR = { GK: 'GOL', FB: 'DEF', CB: 'DEF', MF: 'MEI', FW: 'ATA' };
+  if (!globalThis.BRASFC_REAL_POSITIONS && typeof require === 'function') { try { require('./posicoes-reais.js'); } catch { /* sem a tabela */ } }
+  // Tabela "Nome=POS/SEC; ..." por clube → Map(nome → [pos, ...secundárias]), lida uma vez por clube.
+  const realCache = new Map();
+  function realPosition(clubId, name) {
+    const table = globalThis.BRASFC_REAL_POSITIONS;
+    if (!table || !Object.hasOwn(table, clubId)) return null;
+    let map = realCache.get(clubId);
+    if (!map) {
+      map = new Map();
+      for (const entry of String(table[clubId]).split(';')) {
+        const at = entry.lastIndexOf('=');
+        if (at < 1) continue;
+        const codes = entry.slice(at + 1).trim().toUpperCase().split('/').map(code => code.trim()).filter(code => Object.hasOwn(V2.coarseOf, code));
+        if (codes.length) map.set(entry.slice(0, at).trim().toLowerCase(), codes);
+      }
+      realCache.set(clubId, map);
+    }
+    return map.get(String(name || '').trim().toLowerCase()) || null;
+  }
+  const GK_TRAITS = ['reflexes', 'penalty-saving', 'rushing-out'];
   function playerPosition(row, id) {
-    const code = row.position.trim().toUpperCase();
+    const real = realPosition(String(id).split(':')[0], row.name);
+    if (real) {
+      const [pos, ...secondary] = real;
+      const side = /^(LE|PE)$/.test(pos) ? 'E' : /^(LD|PD)$/.test(pos) ? 'D' : row.side?.trim().toUpperCase() === 'L' ? 'E' : row.side?.trim().toUpperCase() === 'R' ? 'D' : undefined;
+      return { position: V2.coarseOf[pos], pos, preferredSide: side, secondary: [...new Set(secondary.filter(code => code !== pos && (code === 'GOL') === (pos === 'GOL')))] };
+    }
+    let code = row.position.trim().toUpperCase();
+    // Goleiro cadastrado como jogador de linha: as duas características são de goleiro (reflexo, pênalti, saída, colocação).
+    const keeper = [row.trait1, row.trait2];
+    if (code !== 'GK' && keeper.some(trait => GK_TRAITS.includes(trait)) && keeper.every(trait => GK_TRAITS.includes(trait) || trait === 'positioning')) code = 'GK';
     const side = row.side?.trim().toUpperCase();
     const preferredSide = side === 'L' ? 'E' : side === 'R' ? 'D' : undefined;
     const traits = [row.trait1, row.trait2];
@@ -510,12 +540,15 @@ globalThis.V2Packs = (() => {
       positionIndexes.set(pack, source);
     }
     let corrected = 0;
+    // Carreira de antes das posições reais: refaz a posição de todos os atletas do banco (uma vez por formato).
+    const refresh = (state.positionFormat || 0) < FORMAT_POSITIONS;
     const repair = player => {
-      if (Array.isArray(player.secondary)) return;
+      if (Array.isArray(player.secondary) && !refresh) return;
       const row = source.get(player.id);
       // IDs do Next usam a linha do CSV. Nome e nacionalidade impedem aplicar a posição de outro atleta de um patch.
       if (!row || row.name !== player.name || row.nat !== player.nat || Math.abs(row.age + state.year - V2.YEAR - player.age) > 1) return;
       const { position, pos, preferredSide, secondary } = row;
+      if (player.pos === pos && player.position === position && player.preferredSide === preferredSide && String(player.secondary) === String(secondary)) return;
       Object.assign(player, { position, pos, preferredSide, secondary: [...secondary] });
       corrected++;
     };
@@ -524,6 +557,7 @@ globalThis.V2Packs = (() => {
       for (const player of club.youth || []) repair(player);
     }
     for (const { player } of state.freeAgents || []) repair(player);
+    state.positionFormat = FORMAT_POSITIONS;
     if (corrected) V2.invalidateNationalSquads(state);
     return corrected;
   }

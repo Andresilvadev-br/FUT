@@ -3,6 +3,19 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.4.1',
+    date: '2026-12-09',
+    title: 'Posições reais no Brasileirão',
+    summary: 'Volantes, meias, pontas e laterais dos clubes da Série A com as posições reais, conferidas jogador por jogador, inclusive nas carreiras já salvas.',
+    highlights: [
+      { demo: 'steps', title: 'Cada um na sua posição', text: 'O banco de dados só separa meio-campo e ataque, e o jogo deduzia o resto pelas características, o que colocava, por exemplo, Matheus Pereira de volante e Lucas Romero de meia. Agora os clubes da Série A usam uma tabela de posições reais, com posição principal, secundárias e o lado certo dos laterais e pontas.' }
+    ],
+    novidades: ['Tabela de posições reais conferidas para os clubes do Brasileirão (posição principal e secundárias).'],
+    melhorias: ['Carreiras já salvas recebem as posições corrigidas ao abrir, sem mexer em força, contrato ou escalação gravada.'],
+    otimizacoes: [],
+    correcoes: ['Laterais com o lado trocado no banco (Khellven, Alex Sandro, Ayrton Lucas, Emerson Royal e outros) agora jogam do lado certo.', 'Goleiros cadastrados no banco como jogadores de linha voltam a ser goleiros.']
+  },
+  {
     version: '1.4.0',
     date: '2026-12-09',
     title: 'Menu com estádio e atualização no jogo',

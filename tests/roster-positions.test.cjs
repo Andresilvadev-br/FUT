@@ -158,3 +158,43 @@ test('prospecto tem posição detalhada antes de subir e a preserva ao virar pro
   V2.promoteYouth(state, id, athlete.id);
   assert.equal(state.clubs[id].players.find(p => p.id === athlete.id).pos, original);
 });
+
+test('posições reais conferidas valem sobre as características e goleiro na linha vira goleiro', () => {
+  const saved = globalThis.BRASFC_REAL_POSITIONS;
+  globalThis.BRASFC_REAL_POSITIONS = { ...saved, 'bra/real': 'Meia de verdade=MEI/MC; Volante de verdade=VOL/LD; Lateral trocado=LE' };
+  try {
+    const input = new Map();
+    const write = (path, content) => input.set(path, new TextEncoder().encode(content));
+    write('manifest.toml', 'format = 1\nkind = "base"\nid = "positions"');
+    write('leagues/bra.toml', '[[divisions]]\ndivision=1\nteams=2');
+    write('clubs/bra/real/club.toml', 'name = "Real"');
+    write('clubs/bra/outro/club.toml', 'name = "Outro"');
+    write('clubs/bra/outro/squad.csv', 'name,position,side,trait1,trait2,age,country\nMeia de verdade,MF,L,stamina,tackling,25,BRA');
+    write('clubs/bra/real/squad.csv', 'name,position,side,trait1,trait2,age,country\n' + [
+      'Meia de verdade,MF,L,stamina,tackling', 'Volante de verdade,MF,R,passing,stamina', 'Lateral trocado,FB,R,pace,crossing',
+      'Goleiro na linha,FW,R,reflexes,positioning', 'Atacante comum,FW,R,positioning,finishing'].map(row => row + ',25,BRA').join('\n'));
+    const players = V2Packs.catalogFromFiles(input).catalog.clubs['bra/real'].players;
+    const by = name => players.find(p => p.name === name);
+    assert.deepEqual([by('Meia de verdade').pos, by('Meia de verdade').secondary], ['MEI', ['MC']]);
+    assert.deepEqual([by('Volante de verdade').pos, by('Volante de verdade').secondary], ['VOL', ['LD']]);
+    assert.deepEqual([by('Lateral trocado').pos, by('Lateral trocado').preferredSide, by('Lateral trocado').position], ['LE', 'E', 'DEF']);
+    assert.equal(by('Goleiro na linha').pos, 'GOL');
+    assert.equal(by('Atacante comum').position, 'ATA');
+    // A tabela é por clube: o homônimo de outro clube segue a regra automática.
+    assert.equal(V2Packs.catalogFromFiles(input).catalog.clubs['bra/outro'].players.find(p => p.name === 'Meia de verdade').pos, 'VOL');
+  } finally { globalThis.BRASFC_REAL_POSITIONS = saved; }
+});
+
+test('tabela de posições reais só usa siglas válidas e sem nomes repetidos por clube', () => {
+  require('../src/posicoes-reais.js');
+  for (const [club, list] of Object.entries(globalThis.BRASFC_REAL_POSITIONS)) {
+    const names = new Set();
+    for (const entry of list.split(';')) {
+      const [name, codes] = entry.split('=').map(part => part.trim());
+      assert.ok(name && codes, club + ': ' + entry);
+      assert.ok(!names.has(name), club + ' repete ' + name);
+      names.add(name);
+      for (const code of codes.split('/')) assert.ok(Object.hasOwn(V2.coarseOf, code), club + ' ' + name + ' ' + code);
+    }
+  }
+});
