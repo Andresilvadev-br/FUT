@@ -12,7 +12,7 @@ const initialClubs = Object.keys(state.clubs).sort();
 const initialLeagues = Object.fromEntries(Object.entries(state.leagues).map(([id, league]) => [id, Object.keys(league.table).length]));
 const start = performance.now();
 let matches = 0, complete = 0, quick = 0, forfeits = 0, moves = 0, oldest = 0, peakRss = 0;
-const weeks = [];
+const weeks = [], formations = {};
 for (let season = 0; season < seasons; season++) {
   while (!state.complete) {
     const coach = state.coaches[0];
@@ -28,6 +28,12 @@ for (let season = 0; season < seasons; season++) {
   complete += state.results.filter(match => match.engine === 'completo').length;
   quick += state.results.filter(match => match.engine === 'rapido').length;
   forfeits += state.results.filter(match => match.forfeit).length;
+  for (const game of state.results) {
+    for (const side of ['home', 'away']) {
+      const shape = game.tactical?.[side]?.formation;
+      if (shape && !V2.humanTeams(state).has(game[side])) formations[shape] = (formations[shape] || 0) + 1;
+    }
+  }
   assert.deepEqual(Object.keys(state.clubs).sort(), initialClubs);
   for (const [id, league] of Object.entries(state.leagues)) {
     assert.equal(Object.keys(league.table).length, initialLeagues[id]);
@@ -52,7 +58,7 @@ for (let season = 0; season < seasons; season++) {
 weeks.sort((a, b) => a - b);
 if (seasons >= 50) assert.ok(matches >= 10000);
 console.log(JSON.stringify({
-  seasons, matches, complete, quick, forfeits, moves, oldest, weeks: weeks.length,
+  seasons, matches, complete, quick, forfeits, moves, oldest, formations, weeks: weeks.length,
   weekP50Ms: Math.round(weeks[Math.floor(weeks.length * 0.50)]),
   weekP95Ms: Math.round(weeks[Math.floor(weeks.length * 0.95)]),
   maxRssMiB: Math.round(peakRss / 1024 ** 2),

@@ -835,7 +835,7 @@
         '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
       '<div class="opponent">' + (rival ? crest(rival, '') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + ' · ' + esc(compName(next)) + '</small><b>' + esc(rival.name) + '</b></div>' :
         '<small class="muted">Sem adversário definido.</small>') +
-      btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
+      btn('Tática avançada', 'advanced-tactics', '', 'small') + btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
   }
   // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
   let nationTab = 'callup';
@@ -1446,10 +1446,51 @@
       'Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option('dividida', 'Tela dividida', liveLayout()) + option('sequencial', 'Uma liga por vez', liveLayout()) + '</select></label></div>';
   }
   /* ---------- janelas ---------- */
+  function advancedFields(values, freedom, side = '') {
+    const motor = V2.motor, sideAttr = side ? ' data-side="' + side + '"' : '';
+    const fields = motor.INSTRUCTION_KEYS.map(key => {
+      const set = motor.INSTRUCTION_LABELS[key];
+      return '<label class="field">' + esc(set.label) + '<select data-input="advanced-value" data-name="' + key + '"' + sideAttr + '>' +
+        set.options.map((label, n) => option(String(n), label, String(motor.optionIndex(key, values[key])))).join('') + '</select></label>';
+    });
+    fields.push('<label class="field">Liberdade criativa<select data-input="advanced-value" data-name="freedom"' + sideAttr + '>' +
+      [[1, 'Disciplinada'], [2, 'Equilibrada'], [3, 'Livre']].map(([key, label]) => option(String(key), label, String(freedom))).join('') +
+      '</select></label>');
+    return '<div class="tactic-advanced-fields">' + fields.join('') + '</div>';
+  }
+  function individualFields(rows, selected, side = '') {
+    const motor = V2.motor, sideAttr = side ? ' data-side="' + side + '"' : '';
+    const choice = rows.find(row => row.id === selected) || rows[0];
+    if (!choice) return '';
+    const player = esc(choice.id), attributes = sideAttr + ' data-player="' + player + '" data-slot="' + choice.slot + '"';
+    const roles = Object.values(motor.ROLES).filter(role => role.positions.includes(choice.slotPos));
+    const orders = Object.entries(motor.PLAYER_ORDERS).filter(([key]) => motor.fitsOrder(key, choice.slotPos) && motor.fitsOrder(key, choice.player.position));
+    return '<div class="tactic-advanced-fields"><label class="field">Jogador<select data-input="advanced-player"' + sideAttr + '>' +
+      rows.map(row => option(row.id, row.player.name, choice.id)).join('') +
+      '</select></label><label class="field">Função<select data-input="advanced-role"' + attributes + '>' +
+      option('', 'Padrão da posição', choice.role || '') + roles.map(role => option(role.id, role.label, choice.role)).join('') +
+      '</select></label><label class="field">Instrução individual<select data-input="advanced-order"' + attributes + '>' +
+      option('', 'Sem instrução', choice.order || '') + orders.map(([key, value]) => option(key, value.label, choice.order)).join('') + '</select></label></div>';
+  }
+
   function modalMarkup(club) {
     if (!modal) return '';
     let title = '', body = '';
-    if (modal.type === 'options') {
+    if (modal.type === 'advanced-tactics') {
+      const team = lineupTeam();
+      const next = upcoming(team, 1)[0];
+      const lineup = V2.lineUp(team, next);
+      const engine = V2.motor;
+      const preset = engine.presetInstructions(team.tactic.mentality, team.tactic.style);
+      if (team.tactic.corridor) preset.corredor = team.tactic.corridor;
+      const active = engine.sanitizeInstructions(team.tactic.instructions, preset);
+      const rows = lineup.map((player, i) => ({ id: player.id, player: { name: player.name, position: V2.engineProfile(player).pos },
+        slot: i, slotPos: V2.slots(team.tactic.formation)[i].position,
+        order: team.tactic.orders?.[player.id], role: team.tactic.roles?.[team.tactic.formation]?.[i] }));
+      title = 'Tática avançada';
+      body = advancedFields(active, team.tactic.freedom || 2) + individualFields(rows, modal.playerId) +
+        '<div class="actions">' + btn('Restaurar instruções do estilo', 'tactics-reset', '', 'small') + '</div>';
+    } else if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
         btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
@@ -1612,7 +1653,7 @@
   }
   /* ---------- rodada ao vivo (estilo Brasfoot, motor do BRASFC) ---------- */
   const TICKS_PER_FRAME = 9; // 1x: 90 ticks (segundos de jogo) por segundo real ≈ 1 min por partida
-  const halfLabel = half => half === 2 ? '2º' : '1º';
+  const halfLabel = half => half > 2 ? (half - 2) + 'º extra' : half === 2 ? '2º' : '1º';
   const inkFor = color => {
     const hex = /^#[0-9a-f]{6}$/i.test(color) ? color : '#1c7f6c';
     const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
@@ -1632,7 +1673,7 @@
     return (country ? country + ' · ' : '') + (league?.name || '') + ' · ' + (games + 1) + 'ª rodada';
   }
   // Minuto "global" da rodada para os jogos do modelo rápido (que só têm o minuto dos gols).
-  const matchMinute = match => match.finished ? 90 : match.half === 1 ? Math.min(45, Math.floor(match.tick / 60)) : Math.min(90, 45 + Math.floor((match.tick - (match.halfEnd || 2700)) / 60));
+  const matchMinute = match => match.finished ? (match.period > 2 ? 120 : 90) : Math.min(match.period > 2 ? 120 : 90, match.elapsedMinute);
   function roundMinute() {
     const featured = live.entries[live.focus]?.match || live.entries.find(entry => entry.match)?.match;
     return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
@@ -1776,6 +1817,10 @@
     const current = (squad.pending.find(d => d.type === 'formation') || {}).value || squad.formation;
     const shapes = Object.keys(V2.formations);
     const select = (label, name, options, value) => '<label>' + label + '<select data-input="live-tactic" data-name="' + name + '" data-side="' + side + '">' + options.map(([key, text]) => option(String(key), text, String(value))).join('') + '</select></label>';
+    const advance = human ? '<div class="live-advanced">' +
+      btn(live.advancedSide === side ? 'Fechar tática avançada' : 'Tática avançada', 'live-advanced', side, 'small') +
+      (live.advancedSide === side ? advancedFields(squad.instructions, squad.freedom, side) +
+        individualFields(squad.onPitch, live.advancedPlayer, side) : '') + '</div>' : '';
     const controls = human ? '<div class="bf-controls">' +
       select('Formação', 'formation', [...(shapes.includes(current) ? [] : [[current, liveFormationName(current) + ' (atual)']]), ...shapes.map(value => [value, value])], current) +
       select('Mentalidade', 'mentality', Object.entries(V2.mentalities), squad.mentality) +
@@ -1787,7 +1832,7 @@
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + controls + '</section>';
+      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + pitch + '</div></div>' + controls + advance + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -1985,12 +2030,13 @@
       if (!entry.match || (sequential && entry.panel !== live.stage)) continue;
       const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
-      const stopAtBreak = () => entry.match.phase === 'half_time' && !entry.halftime && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
+      const stopAtBreak = () => entry.match.phase === 'half_time' && (entry.breakPeriod || 0) < entry.match.period && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
       while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) entry.match.step();
       if (stopAtBreak() && live.subs === null) {
-        entry.halftime = true;
+        entry.breakPeriod = entry.match.period;
         live.subs = live.entries.indexOf(entry); live.pick = null; live.pickSide = null; live.paused = true;
-        announce('Intervalo! Faça as substituições e ajustes para o segundo tempo.');
+        announce(entry.match.period === 2 ? 'Empate no confronto. Prepare o time para a prorrogação.' :
+          entry.match.period === 3 ? 'Intervalo da prorrogação. Confira o time.' : 'Intervalo! Faça as substituições e ajustes para o segundo tempo.');
         break;
       }
       const events = entry.match.events;
@@ -2018,7 +2064,7 @@
     log.stage = live.stage;
     log.speed = live.speed;
     log.progress = live.entries.map(entry => ({
-      tick: entry.match?.tick || 0, halftime: !!entry.halftime, checkedEvents: entry.checkedEvents || 0
+      tick: entry.match?.tick || 0, breakPeriod: entry.breakPeriod || 0, checkedEvents: entry.checkedEvents || 0
     }));
     log.subs = live.subs;
   }
@@ -2050,6 +2096,7 @@
   async function decide(entry, side, change) {
     await progressWrite;
     if (!live || !career.liveLog || live.entries[live.subs] !== entry) throw Error('Abra as substituições para ajustar o time.');
+    if (!['home', 'away'].includes(side) || !isHuman(entry.fixture[side])) throw Error('Este lado é controlado pelo computador.');
     V2.liveDecide(entry.match, side, change);
     career.liveLog.decisions.push({ entry: live.entries.indexOf(entry), side, change, tick: entry.match.tick });
     recordLiveProgress();
@@ -2083,7 +2130,7 @@
       for (const [index, entry] of entries.entries()) {
         if (!entry.match) continue;
         const progress = log.progress?.[index];
-        entry.halftime = progress?.halftime ?? entry.match.half > 1;
+        entry.breakPeriod = progress?.breakPeriod ?? ((progress?.halftime || entry.match.half > 1) ? 1 : 0);
         entry.checkedEvents = progress?.checkedEvents ?? entry.match.events.length;
       }
       if (!entries.some(entry => entry.match && !entry.match.finished) && resumeAt >= 90 * 60) live.done = true;
@@ -2604,7 +2651,7 @@
           render(); moments(before); break;
         }
         if (outcome?.round) {
-          career.liveLog = { year: career.year, week: career.week, tick: 0, decisions: [] };
+          career.liveLog = { year: career.year, week: career.week, engine: outcome.round.engine, tick: 0, decisions: [] };
           await remember();
           modal = null;
           startLive(outcome.round);
@@ -2620,6 +2667,19 @@
       }
       case 'live-speed': if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
       case 'live-pause': if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
+      case 'advanced-tactics': modal = { type: 'advanced-tactics', playerId: null }; render(); return;
+      case 'tactics-reset': {
+        const team = lineupTeam();
+        delete team.tactic.instructions;
+        delete team.tactic.freedom;
+        await remember(true); render(); return;
+      }
+      case 'live-advanced': {
+        if (!live || live.subs === null || !isHuman(live.entries[live.subs].fixture[value])) return;
+        live.advancedSide = live.advancedSide === value ? null : value;
+        live.advancedPlayer = null;
+        paintLive(); return;
+      }
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       case 'live-subs': if (live) { live.subs = Number(value); live.pick = null; live.pickSide = null; paintLive(); } return;
       case 'live-layout': {
@@ -3051,6 +3111,42 @@
           await decide(entry, field.dataset.side, { assistant: field.checked });
           announce(field.checked ? 'O assistente volta a fazer as trocas.' : 'Você assumiu as trocas deste time.');
           paintLive(); return;
+        }
+        case 'advanced-value': {
+          const { side, name } = field.dataset;
+          const update = name === 'freedom' ? { freedom: Number(value) } : { instructions: { [name]: V2.motor.valueAt(name, Number(value)) } };
+          if (side) {
+            await decide(live.entries[live.subs], side, update);
+            paintLive(); return;
+          }
+          const team = lineupTeam();
+          if (update.instructions) team.tactic.instructions = { ...team.tactic.instructions, ...update.instructions };
+          else team.tactic.freedom = update.freedom;
+          await remember(true); render(); return;
+        }
+        case 'advanced-player':
+          if (field.dataset.side) { live.advancedPlayer = value; paintLive(); }
+          else { modal.playerId = value; render(); }
+          return;
+        case 'advanced-role':
+        case 'advanced-order': {
+          const { side, player, slot, input } = field.dataset;
+          if (side) {
+            const update = input === 'advanced-role' ? { role: { playerId: player, role: value || null } } : { individual: { playerId: player, order: value || null } };
+            await decide(live.entries[live.subs], side, update);
+            paintLive(); return;
+          }
+          const team = lineupTeam();
+          if (input === 'advanced-role') {
+            team.tactic.roles ||= {};
+            team.tactic.roles[team.tactic.formation] ||= Array(11).fill(null);
+            team.tactic.roles[team.tactic.formation][Number(slot)] = value || null;
+          } else {
+            team.tactic.orders ||= {};
+            if (value) team.tactic.orders[player] = value;
+            else delete team.tactic.orders[player];
+          }
+          await remember(true); render(); return;
         }
         case 'live-tactic': {
           const entry = live.entries[live.subs];

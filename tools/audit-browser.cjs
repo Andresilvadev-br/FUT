@@ -137,12 +137,17 @@ async function main() {
     const subs = paused.log.subs;
     await evaluate('((field) => { field.value = "4-4-2"; field.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector("[data-input=live-tactic][data-name=formation]"))');
     await until(async () => (await readSave()).log?.decisions === 1, 'ajuste tático gravado');
+    const panelSide = await evaluate('document.querySelector("[data-action=live-advanced]").dataset.value');
+    assert.ok(['home', 'away'].includes(panelSide));
+    await click(button('live-advanced', panelSide));
+    await evaluate('((field) => { field.value = "4"; field.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector("[data-input=advanced-value][data-name=linha][data-side]"))');
+    await until(async () => (await readSave()).log?.decisions === 2, 'linha defensiva gravada');
     await cdp('Page.reload');
     await menu();
     await click(button('load', between.id));
     await until(() => found(button('live-back')), 'abrir novamente o ajuste salvo');
     assert.equal((await readSave()).log.subs, subs);
-    assert.equal((await readSave()).log.decisions, 1);
+    assert.equal((await readSave()).log.decisions, 2);
     let nextLeague = 0;
     for (let i = 0; i < 12; i++) {
       const next = await until(async () => {
@@ -168,9 +173,18 @@ async function main() {
         assert.ok(await evaluate('document.querySelector(".board h1").textContent.trim().length > 0'), view);
       }
     }
+    await click(button('view', 'lineup'));
+    await click(button('advanced-tactics'));
+    const field = '[data-input=advanced-value][data-name=compactacao]:not([data-side])';
+    await until(() => found(field), 'instruções avançadas na escalação');
+    const beforeAdvanced = await readSave();
+    await evaluate('((field) => { field.value = "4"; field.dispatchEvent(new Event("change", { bubbles: true })); })(document.querySelector(' + JSON.stringify(field) + '))');
+    await until(async () => (await readSave()).revision > beforeAdvanced.revision, 'instruções da escalação gravadas');
+    assert.equal(await evaluate('document.querySelector(' + JSON.stringify(field) + ').value'), '4');
     assert.deepEqual(exceptions, []);
+    assert.deepEqual(remote, []);
     console.log(JSON.stringify({ offline: true, remoteRequests: remote.length, seconds: Math.round(performance.now() / 1000),
-      revisionBeforeRound: between.revision, nextLeague, roundResults: final.results, browserExceptions: exceptions.length,
+      revisionBeforeRound: between.revision, advancedDecisionsSaved: 2, nextLeague, roundResults: final.results, browserExceptions: exceptions.length,
       resolutions: ['1280x720', '1024x600', '1920x1080'] }, null, 2));
   } finally {
     connection?.close();

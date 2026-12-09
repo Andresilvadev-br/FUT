@@ -1119,3 +1119,17 @@ img, svg { -webkit-user-drag: none; }
   .sp-grid.two .sp-foot { min-height: 24px; }
   .sp-grid.two .sp-foot .button.small { min-height: 24px; padding: 2px 9px; }
 }
+
+.tactic-advanced-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .55rem .75rem;
+  margin-block: .65rem;
+}
+.live-advanced {
+  padding: .4rem .65rem;
+}
+.live-advanced .tactic-advanced-fields {
+  max-height: 11rem;
+  overflow: auto;
+}

@@ -39,9 +39,9 @@ test('o pacote corresponde ao código em vendor/brasfc-motor', async () => {
 });
 
 const original = process.env.BRASFC_ORIGINAL || new URL('../../andresilvadev-br/brasfc', import.meta.url).pathname;
-test('os arquivos de vendor/ são cópias sem alteração do BRASFC original', { skip: !existsSync(original + '/src/lib/engine/match.ts') && 'repositório original ausente' }, () => {
+test('os módulos de vendor sem integração V2 coincidem com o BRASFC original', { skip: !existsSync(original + '/src/lib/engine/match.ts') && 'repositório original ausente' }, () => {
   const dir = new URL('../vendor/brasfc-motor/lib/', import.meta.url).pathname;
-  for (const f of ['engine/match.ts', 'engine/types.ts', 'engine/attributes.ts', 'engine/geometry.ts', 'engine/tactics.ts', 'engine/instructions.ts', 'engine/roles.ts', 'engine/stats.ts', 'engine/ai-coach.ts', 'engine/narration.ts', 'engine/teams.ts',
+  for (const f of ['engine/attributes.ts', 'engine/geometry.ts', 'engine/tactics.ts', 'engine/instructions.ts', 'engine/roles.ts', 'engine/ai-coach.ts', 'engine/narration.ts', 'engine/teams.ts',
     'domain/rng.ts', 'domain/positions.ts', 'domain/player-orders.ts', 'domain/tactics.ts', 'domain/quick.ts', 'domain/tactical.ts', 'domain/lineup-optimizer.ts']) {
     assert.equal(readFileSync(dir + f, 'utf8'), readFileSync(original + '/src/lib/' + f, 'utf8'), f);
   }

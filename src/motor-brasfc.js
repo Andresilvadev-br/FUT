@@ -43,6 +43,7 @@ var BRASFC_MOTOR = (() => {
     Match: () => Match,
     PHYSICAL: () => PHYSICAL,
     PITCH: () => PITCH,
+    PLAYER_ORDERS: () => PLAYER_ORDERS,
     POSITIONS: () => POSITIONS,
     POSITION_INFO: () => POSITION_INFO,
     QUICK_MODEL: () => QUICK_MODEL,
@@ -60,13 +61,20 @@ var BRASFC_MOTOR = (() => {
     createRng: () => createRng,
     deriveSeed: () => deriveSeed,
     engineFamiliarity: () => engineFamiliarity,
+    fitsOrder: () => fitsOrder,
     generateAttributes: () => generateAttributes,
     hashString: () => hashString,
     initialTacticalState: () => initialTacticalState,
+    isPlayerOrder: () => isPlayerOrder,
     learnFromMatch: () => learnFromMatch,
+    level5: () => level5,
     lineupScore: () => lineupScore,
+    loadAdjustedPlan: () => loadAdjustedPlan,
+    matchEngineRules: () => matchEngineRules,
     matchLevelShift: () => matchLevelShift,
     narrate: () => narrate,
+    optionIndex: () => optionIndex,
+    overridesOf: () => overridesOf,
     paramsFromInstructions: () => paramsFromInstructions,
     penaltyShootout: () => penaltyShootout,
     planAgainst: () => planAgainst,
@@ -78,13 +86,17 @@ var BRASFC_MOTOR = (() => {
     recommendRoles: () => recommendRoles,
     roleCompatibility: () => roleCompatibility,
     roleGroup: () => roleGroup,
+    sanitizeInstructions: () => sanitizeInstructions,
     sanitizeTacticalState: () => sanitizeTacticalState,
+    shootoutFromPlayers: () => shootoutFromPlayers,
+    simulateFastModel: () => simulateFastModel,
     simulateMatch: () => simulateMatch,
     slotValue: () => slotValue,
     syncSquad: () => syncSquad,
     teamMastery: () => teamMastery,
     teamStatsFromEvents: () => teamStatsFromEvents,
-    toEnginePlayer: () => toEnginePlayer
+    toEnginePlayer: () => toEnginePlayer,
+    valueAt: () => valueAt
   });
 
   // vendor/brasfc-motor/lib/domain/player-orders.ts
@@ -299,6 +311,19 @@ var BRASFC_MOTOR = (() => {
   function presetInstructions(mentality, style) {
     return { ...NEUTRAL, ...MENTALITY_PRESET[mentality], ...STYLE_PRESET[style] };
   }
+  var LEVEL3_KEYS = ["construcao", "corredor", "laterais", "passe", "abordagem", "bloco"];
+  var LEVEL5_KEYS = ["ritmo", "distancia", "amplitude", "profundidade", "presencaArea", "linha", "pressao", "compactacao", "agressividade"];
+  function sanitizeInstructions(input, base) {
+    const out = { ...base };
+    if (!input || typeof input !== "object") return out;
+    const raw = input;
+    for (const k of LEVEL3_KEYS) if ([1, 2, 3].includes(raw[k])) out[k] = raw[k];
+    for (const k of LEVEL5_KEYS) if ([1, 2, 3, 4, 5].includes(raw[k])) out[k] = raw[k];
+    if (raw.marcacao === "zona" || raw.marcacao === "individual") out.marcacao = raw.marcacao;
+    if (raw.aoRecuperar === "contra-ataque" || raw.aoRecuperar === "equilibrado" || raw.aoRecuperar === "reter") out.aoRecuperar = raw.aoRecuperar;
+    if (raw.aposPerder === "pressionar" || raw.aposPerder === "equilibrado" || raw.aposPerder === "recompor") out.aposPerder = raw.aposPerder;
+    return out;
+  }
   function overridesOf(instr, preset) {
     const out = {};
     for (const k of INSTRUCTION_KEYS) if (instr[k] !== preset[k]) out[k] = instr[k];
@@ -373,6 +398,13 @@ var BRASFC_MOTOR = (() => {
     aoRecuperar: { label: "Ao recuperar a bola", options: ["Contra-atacar", "Equilibrado", "Manter a posse"], group: "transicao", hint: "Contra-ataque explora a desorganização; manter a posse controla o ritmo." },
     aposPerder: { label: "Ao perder a bola", options: ["Pressionar", "Equilibrado", "Recompor"], group: "transicao", hint: "Pressionar recupera rápido (e cansa); recompor protege a defesa." }
   };
+  var ORDER = { marcacao: ["zona", "individual"], aoRecuperar: ["contra-ataque", "equilibrado", "reter"], aposPerder: ["pressionar", "equilibrado", "recompor"] };
+  function optionIndex(k, v) {
+    return ORDER[k] ? ORDER[k].indexOf(v) : Number(v) - 1;
+  }
+  function valueAt(k, idx) {
+    return ORDER[k] ? ORDER[k][idx] : idx + 1;
+  }
 
   // vendor/brasfc-motor/lib/engine/roles.ts
   var B = { shoot: 1, dribble: 1, cross: 1, progress: 1, safe: 1, run: 1 };
@@ -628,6 +660,210 @@ var BRASFC_MOTOR = (() => {
     return [Math.max(0.5, Math.min(PITCH.length - 0.5, x)), Math.max(0.5, Math.min(PITCH.width - 0.5, y))];
   }
 
+  // vendor/brasfc-motor/v2-football.ts
+  var clamp = (x, low, high) => Math.max(low, Math.min(high, x));
+  var level5 = (x) => clamp(x, 1, 5);
+  function environment(context) {
+    const base = context.country === "ENG" ? { pace: 1.05, conversion: 1.04, discipline: 0.98 } : context.country === "GER" ? { pace: 1.04, conversion: 1.03, discipline: 1 } : context.country === "BRA" ? { pace: 0.95, conversion: 0.94, discipline: 1.12 } : { pace: 1, conversion: 1, discipline: 1 };
+    return { ...base, pace: base.pace * (context.tier && context.tier > 1 ? 0.97 : 1) };
+  }
+  function matchEngineRules(context) {
+    return {
+      homeAdvantage: context.homeAdvantage !== false,
+      football: {
+        ...environment(context),
+        decisive: !!context.decisive,
+        decider: !!context.decider,
+        mustWin: context.mustWin,
+        aggregate: context.aggregate || [0, 0],
+        extraTime: !!context.extraTime
+      }
+    };
+  }
+  function decisionView(view, context, side, elapsed) {
+    const [home, away] = context.aggregate;
+    const diff = view.goalDiff + (context.decider ? side === "home" ? home - away : away - home : 0);
+    return { ...view, minute: elapsed, goalDiff: diff === 0 && context.mustWin?.[side] ? -1 : diff };
+  }
+  function loadAdjustedPlan(base, condition, urgency, away) {
+    const tired = condition < 81;
+    return {
+      ...base,
+      pressao: level5(base.pressao - (tired ? 1 : 0)),
+      ritmo: level5(base.ritmo - (tired ? 1 : 0)),
+      linha: level5(base.linha - (tired && away ? 1 : 0)),
+      presencaArea: level5(base.presencaArea + urgency)
+    };
+  }
+  var modelCache = /* @__PURE__ */ new WeakMap();
+  function model(team) {
+    const cached = modelCache.get(team);
+    if (cached) return cached;
+    const players = new Map(team.players.map((p) => [p.id, p]));
+    const starters = team.tactic.lineup.map((id) => players.get(id));
+    const outfield = starters.filter((p) => p.position !== "GOL");
+    const forwards = starters.filter((_, n) => ["ATA", "PD", "PE", "MEI"].includes(FORMATIONS[team.tactic.formation][n].position));
+    const backs = starters.filter((_, n) => ["ZAG", "LD", "LE", "VOL"].includes(FORMATIONS[team.tactic.formation][n].position));
+    const keeper = starters[0].attributes;
+    const average = (list, read) => list.reduce((sum, p) => sum + read(p), 0) / Math.max(list.length, 1);
+    const a = (p) => p.attributes;
+    const build = average(outfield, (p) => 0.45 * a(p).passe + 0.3 * a(p).decisoes + 0.25 * a(p).tecnica);
+    const finish = average(forwards.length ? forwards : outfield, (p) => 0.55 * a(p).finalizacao + 0.25 * a(p).compostura + 0.2 * a(p).cabeceio);
+    const marking = average(backs.length ? backs : outfield, (p) => 0.38 * a(p).antecipacao + 0.33 * a(p).posicionamento + 0.29 * a(p).desarme);
+    const speed = average(forwards.length ? forwards : outfield, (p) => a(p).velocidade);
+    const condition = average(outfield, (p) => p.condition);
+    const keeperRating = 0.42 * keeper.reflexos + 0.34 * keeper.posicionamentoGol + 0.24 * keeper.defesa;
+    const width = FORMATIONS[team.tactic.formation].filter((slot) => ["LE", "LD", "PE", "PD"].includes(slot.position)).length;
+    const ability = 0.28 * build + 0.24 * finish + 0.26 * marking + 0.14 * keeperRating + 0.08 * speed;
+    const output = {
+      ability,
+      build,
+      finish,
+      keeper: keeperRating,
+      condition,
+      width,
+      speed,
+      marking,
+      instructions: team.tactic.instructions ?? presetInstructions(team.tactic.mentality, team.tactic.style)
+    };
+    modelCache.set(team, output);
+    return output;
+  }
+  function tacticalEdge(own, opp) {
+    const a = own.instructions, d = opp.instructions;
+    const range = (x) => Math.max(0, x);
+    const space = range(d.linha - 3) * range(a.profundidade - 2) * (5e-3 + range(own.speed - opp.speed + 8) * 32e-5);
+    const wide = range(a.amplitude - 2) * range(d.compactacao - 2) * (3e-3 + own.width * 15e-4);
+    const press = range(d.pressao - 2) * (0.011 - (a.construcao - 2) * 8e-3 - (own.build - opp.marking) * 32e-5);
+    const combinations = range(a.presencaArea - 2) * 0.013 + (a.ritmo - 3) * 8e-3 - (d.compactacao - 3) * 0.013;
+    const exposure = range(d.laterais - 2) * (a.aoRecuperar === "contra-ataque" ? 0.025 : 6e-3);
+    const costs = range(a.ritmo - 3) * (100 - own.condition) * 55e-5 + range(a.pressao - 3) * (100 - own.condition) * 65e-5;
+    return clamp(space + wide - press + combinations + exposure - costs, -0.1, 0.1);
+  }
+  function poisson(rng, mean) {
+    let product = 1, n = 0;
+    const end = Math.exp(-mean);
+    while (n < 32) {
+      product *= rng.next();
+      if (product <= end) break;
+      n++;
+    }
+    return n;
+  }
+  var empty = () => ({ shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, yellows: 0, reds: 0, penalties: 0, injuries: 0, possession: 0 });
+  function simulateFastModel(home, away, seed, context = {}) {
+    const sides = ["home", "away"];
+    const rng = createRng(deriveSeed(seed, "fast-football-v2"));
+    const tuning = environment(context);
+    const teams = { home: model(home), away: model(away) };
+    const score = { home: 0, away: 0 };
+    const stats = { home: empty(), away: empty() };
+    const events = [];
+    const edge = { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
+    const homeAdvantage = context.homeAdvantage !== false ? 0.095 : 0;
+    const baseBalance = clamp((teams.home.ability - teams.away.ability) * 0.047 + edge.home - edge.away + homeAdvantage, -0.78, 0.78);
+    const [aggH, aggA] = context.aggregate || [0, 0];
+    let possession = 0, periods = 0;
+    const block = (start) => {
+      const numerical = (stats.away.reds - stats.home.reds) * 0.15;
+      const tired = (teams.home.condition - teams.away.condition) * 3e-3;
+      const balance = clamp(baseBalance + tired + numerical, -0.95, 0.95);
+      possession += 50 + balance * 19 + (teams.home.build - teams.away.build) * 0.17;
+      periods++;
+      const startScore = { ...score };
+      for (const side of sides) {
+        const isHome = side === "home";
+        const opp = isHome ? "away" : "home";
+        const attack = teams[side], defense = teams[opp], s = stats[side];
+        const sign = isHome ? 1 : -1;
+        const instructions = attack.instructions;
+        const goalDiff = startScore[side] - startScore[opp] + (context.decider ? sign * (aggH - aggA) : 0);
+        const chasing = start >= 60 && (goalDiff < 0 || goalDiff === 0 && context.mustWin?.[side]) ? 1.08 : 1;
+        const exposure = start >= 60 && goalDiff > 0 ? 1.05 : 1;
+        const pace = tuning.pace * (1 + (instructions.ritmo - 3) * 0.035 + (instructions.presencaArea - 3) * 0.023);
+        const foulCount = poisson(rng, 1.75 * tuning.discipline * (1 + (instructions.agressividade - 3) * 0.12));
+        s.fouls += foulCount;
+        for (let f = 0; f < foulCount; f++) {
+          const minute = start + rng.int(1, 15);
+          if (rng.next() < 85e-4 && s.reds < 3) {
+            s.reds++;
+            events.push({ type: "red", minute, side });
+          } else if (rng.next() < 0.189) {
+            s.yellows++;
+            events.push({ type: "yellow", minute, side });
+          }
+        }
+        s.corners += poisson(rng, 0.78 * (1 + (instructions.amplitude - 3) * 0.1) * Math.exp(sign * balance * 0.4));
+        const injuryChance = 0.027 * (1 + Math.max(0, 85 - attack.condition) * 0.043 + (start >= 90 ? 0.24 : 0));
+        if (rng.next() < injuryChance) {
+          s.injuries++;
+          events.push({ type: "injury", minute: start + rng.int(1, 15), side });
+        }
+        const shoots = poisson(rng, 2.36 * pace * (1 + 0.32 * Math.abs(balance)) * Math.exp(sign * balance * 0.62 + edge[side]) / Math.cosh(balance * 0.62) * chasing * exposure);
+        const penalty = rng.next() < 0.0145 * Math.exp(sign * balance * 0.4);
+        if (penalty) s.penalties++;
+        for (let i = 0; i < shoots + Number(penalty); i++) {
+          const kick = i === shoots;
+          const minute = start + rng.int(1, 15);
+          const roll = rng.next();
+          const raw = kick ? 0.78 : roll < 0.65 ? 0.045 : roll < 0.93 ? 0.145 : 0.31;
+          const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * 0.49 + edge[side]) * tuning.conversion / (1 + 0.14 * Math.abs(balance)), 0.025, 0.62);
+          const hit = kick ? 0.89 : clamp(0.35 + (xg - 0.111) * 0.56 + (attack.finish - 64) * 15e-4, 0.25, 0.7);
+          const conversion = clamp(xg * (1 + (attack.finish - defense.keeper) * 4e-3) / hit, 0.02, 0.95);
+          s.shots++;
+          s.xg += xg;
+          if (rng.next() < hit) {
+            s.onTarget++;
+            if (rng.next() < conversion) {
+              score[side]++;
+              events.push({ type: "goal", minute, side, ...kick ? { penalty: true } : {} });
+              continue;
+            }
+          }
+          if (kick) events.push({ type: "penalty_miss", minute, side, penalty: true });
+        }
+      }
+    };
+    for (let minute = 0; minute < 90; minute += 15) block(minute);
+    const extraTime = !!(context.extraTime && score.home + aggH === score.away + aggA);
+    if (extraTime) {
+      block(90);
+      block(105);
+    }
+    stats.home.possession = Math.round(clamp(possession / periods, 25, 75));
+    stats.away.possession = 100 - stats.home.possession;
+    const totals = { shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, yellows: 0, reds: 0, penalties: 0, injuries: 0, homePossession: stats.home.possession };
+    for (const key of ["shots", "onTarget", "xg", "fouls", "corners", "yellows", "reds", "penalties", "injuries"]) totals[key] = stats.home[key] + stats.away[key];
+    return { homeGoals: score.home, awayGoals: score.away, extraTime, events: events.sort((a, b) => a.minute - b.minute), stats, totals };
+  }
+  function shootoutFromPlayers(home, away, seed) {
+    const rng = createRng(deriveSeed(seed, "shootout-football-v2"));
+    const size = Math.min(home.takers.length, away.takers.length);
+    if (!size) return null;
+    const quality = (p) => p.attributes.finalizacao * 0.48 + p.attributes.tecnica * 0.12 + p.attributes.compostura * 0.3 + p.condition * 0.1;
+    const order = (team) => team.takers.slice().sort((a, b) => quality(b) - quality(a) || a.id.localeCompare(b.id)).slice(0, size);
+    const takers = { home: order(home), away: order(away) };
+    const score = { home: 0, away: 0 };
+    const kicks = [];
+    const first = rng.next() < 0.5 ? "home" : "away";
+    const second = first === "home" ? "away" : "home";
+    const take = (side, i) => {
+      const keeper = (side === "home" ? away : home).keeper;
+      const taker = takers[side][i % size];
+      const saving = 0.6 * keeper.attributes.reflexos + 0.4 * keeper.attributes.posicionamentoGol;
+      const scored = rng.next() < clamp(0.75 + (quality(taker) - saving) * 4e-3, 0.58, 0.88);
+      if (scored) score[side]++;
+      kicks.push({ side, player: taker.id, scored });
+    };
+    for (let i = 0; i < 5 || score.home === score.away; i++) {
+      take(first, i);
+      if (i < 5 && (score[first] > score[second] + 5 - i || score[second] > score[first] + 4 - i)) break;
+      take(second, i);
+      if (i < 5 && Math.abs(score.home - score.away) > 4 - i) break;
+    }
+    return { ...score, winner: score.home > score.away ? "home" : "away", kicks };
+  }
+
   // vendor/brasfc-motor/lib/engine/attributes.ts
   var TECHNICAL = ["passe", "finalizacao", "drible", "dominio", "cruzamento", "cabeceio", "desarme", "tecnica"];
   var PHYSICAL = ["velocidade", "aceleracao", "resistencia", "forca", "agilidade", "impulsao"];
@@ -747,7 +983,7 @@ var BRASFC_MOTOR = (() => {
       { id: "velocista", label: "Atacante de profundidade", mod: { velocidade: 10, aceleracao: 9, antecipacao: 5, forca: -6, cabeceio: -5 } }
     ]
   };
-  var clamp = (v) => Math.max(20, Math.min(99, Math.round(v)));
+  var clamp2 = (v) => Math.max(20, Math.min(99, Math.round(v)));
   function generateAttributes(position, target, rng, archetypeId) {
     const group = roleGroup(position);
     const options = ARCHETYPES[group];
@@ -767,7 +1003,7 @@ var BRASFC_MOTOR = (() => {
       if (delta === 0) break;
       for (const k of Object.keys(weights)) attrs[k] += delta;
     }
-    for (const k of ALL_ATTRIBUTES) attrs[k] = clamp(attrs[k]);
+    for (const k of ALL_ATTRIBUTES) attrs[k] = clamp2(attrs[k]);
     return { attributes: attrs, archetype: arche.id };
   }
   function averageOf(attrs, keys) {
@@ -831,7 +1067,7 @@ var BRASFC_MOTOR = (() => {
       switch (e.type) {
         case "goal":
           s.goals++;
-          s.shotsOnTarget++;
+          if (!e.data?.ownGoal) s.shotsOnTarget++;
           break;
         case "shot":
           s.shots++;
@@ -894,8 +1130,10 @@ var BRASFC_MOTOR = (() => {
       const p = get(e.player);
       switch (e.type) {
         case "goal": {
-          p.goals++;
-          p.shotsOnTarget++;
+          if (!e.data?.ownGoal) {
+            p.goals++;
+            p.shotsOnTarget++;
+          }
           const assist = get(e.data?.assist);
           if (assist) assist.assists++;
           const err = get(e.data?.error);
@@ -1113,13 +1351,13 @@ var BRASFC_MOTOR = (() => {
     if (!n) return 0;
     return Math.round((sum / n - LEVEL_REFERENCE) * 10) / 10;
   }
-  function shiftSetup(setup, shift) {
-    if (!shift) return setup;
+  function shiftSetup(setup, shift, spread = 1) {
+    if (!shift && spread === 1) return setup;
     return {
       ...setup,
       players: setup.players.map((p) => {
         const attributes = { ...p.attributes };
-        for (const k of Object.keys(attributes)) attributes[k] = Math.max(1, Math.min(99, Math.round((attributes[k] - shift) * 10) / 10));
+        for (const k of Object.keys(attributes)) attributes[k] = Math.max(1, Math.min(99, Math.round((LEVEL_REFERENCE + (attributes[k] - shift - LEVEL_REFERENCE) * spread) * 10) / 10));
         return { ...p, attributes };
       })
     };
@@ -1157,6 +1395,10 @@ var BRASFC_MOTOR = (() => {
       __publicField(this, "phase", "first_half");
       __publicField(this, "half", 1);
       __publicField(this, "added", [0, 0]);
+      __publicField(this, "period", 1);
+      __publicField(this, "periodStarts", [0]);
+      __publicField(this, "extraAdded", 0);
+      __publicField(this, "aiTactics");
       __publicField(this, "ball");
       __publicField(this, "rng");
       __publicField(this, "allowDisallowedGoals");
@@ -1189,15 +1431,17 @@ var BRASFC_MOTOR = (() => {
       __publicField(this, "pendingPass", null);
       this.rules = { ...DEFAULT_RULES, ...opts.rules ?? {} };
       this.seed = opts.seed >>> 0;
+      this.aiTactics = { home: opts.aiTactics?.home ?? true, away: opts.aiTactics?.away ?? true };
       this.allowDisallowedGoals = opts.version !== LEGACY_ENGINE_VERSION;
       this.usePressingLanes = (opts.version ?? ENGINE_VERSION) === ENGINE_VERSION;
       this.rng = createRng(this.seed);
       const formRng = createRng((this.seed ^ 2654435769) >>> 0);
       this.form = { home: 0.9 + formRng.next() * 0.2, away: 0.9 + formRng.next() * 0.2 };
       this.levelShift = matchLevelShift(opts.home, opts.away);
+      const spread = this.rules.football ? 0.89 : 1;
       this.teams = {
-        home: this.makeTeam(shiftSetup(opts.home, this.levelShift), opts.ai?.home ?? true),
-        away: this.makeTeam(shiftSetup(opts.away, this.levelShift), opts.ai?.away ?? true)
+        home: this.makeTeam(shiftSetup(opts.home, this.levelShift, spread), opts.ai?.home ?? true),
+        away: this.makeTeam(shiftSetup(opts.away, this.levelShift, spread), opts.ai?.away ?? true)
       };
       if (opts.replay) {
         this.replay = /* @__PURE__ */ new Map();
@@ -1253,7 +1497,7 @@ var BRASFC_MOTOR = (() => {
       return {
         setup,
         tactic,
-        params: withFormation(paramsFromInstructions(tactic.mentality, tactic.style, instructions), tactic.formation),
+        params: this.matchParams(tactic.mentality, tactic.style, instructions, tactic.formation),
         instructions,
         roles,
         coach: setup.coach ?? COACH_PROFILES.equilibrado,
@@ -1272,11 +1516,37 @@ var BRASFC_MOTOR = (() => {
     get minute() {
       return Math.floor(this.tick / 60);
     }
+    matchParams(mentality, style, instructions, formation) {
+      const p = withFormation(paramsFromInstructions(mentality, style, instructions), formation);
+      if (!this.rules.football) return p;
+      p.boxDefense = 1 + (p.boxDefense - 1) * 0.44;
+      p.pressDistance = 12 + (p.pressDistance - 12) * 0.6;
+      p.pressers = Math.min(2, p.pressers);
+      p.width = 1 + (p.width - 1) * 0.62;
+      p.support = 0.5 + (p.support - 0.5) * 0.6;
+      p.defLine = 31 + (p.defLine - 31) * 0.67;
+      p.blockLength = 39 + (p.blockLength - 39) * 0.62;
+      p.shortBias *= 0.55;
+      p.longBias *= 0.55;
+      p.wideBias *= 0.55;
+      p.counterBoost *= 0.7;
+      p.tempo = (2.55 + (p.tempo - 2.55) * 0.42) / this.rules.football.pace;
+      p.progressWeight = 1 + (p.progressWeight - 1) * 0.64;
+      p.safetyWeight = 1 + (p.safetyWeight - 1) * 0.66;
+      p.passAccuracy = 1 + (p.passAccuracy - 1) * 0.62;
+      p.fatigueCost += Math.max(0, instructions.pressao - 2) * 6e-3 + Math.max(0, instructions.ritmo - 3) * 0.012;
+      return p;
+    }
+    get elapsedMinute() {
+      const starts = [0, 45, 90, 105];
+      return starts[this.period - 1] + Math.floor((this.tick - this.periodStarts[this.period - 1]) / 60);
+    }
     get finished() {
       return this.phase === "finished";
     }
     /** Relógio de jogo no formato do placar ("45+2", "67"). */
     clock() {
+      if (this.period > 2) return this.minuteLabel(this.tick);
       const regular = this.half === 1 ? 45 : 90;
       const elapsed = this.half === 1 ? this.tick : this.tick - this.halfEnd + 45 * 60;
       const m = Math.floor(elapsed / 60);
@@ -1286,12 +1556,19 @@ var BRASFC_MOTOR = (() => {
     }
     /** Minuto "oficial" de um tick (ex.: 47 no 1º tempo vira "45+2"). */
     minuteLabel(tick) {
-      const half2 = tick >= this.halfEnd && this.halfEnd > 0 && (this.half === 2 || this.phase === "finished");
+      if (this.periodStarts.length > 2 && tick >= this.periodStarts[2]) {
+        const second = this.periodStarts.length > 3 && tick >= this.periodStarts[3];
+        const limit = second ? 120 : 105;
+        const minute = (second ? 106 : 91) + Math.floor((tick - this.periodStarts[second ? 3 : 2]) / 60);
+        return (minute > limit ? limit + "+" + (minute - limit) : minute) + "'";
+      }
+      const secondStart = this.periodStarts[1] ?? this.halfEnd;
+      const half2 = tick >= secondStart && this.halfEnd > 0 && (this.half === 2 || this.phase === "finished");
       if (!half2) {
         const m2 = Math.floor(tick / 60) + 1;
         return m2 > 45 ? `45+${m2 - 45}` : `${m2}'`;
       }
-      const m = Math.floor((tick - this.halfEnd) / 60) + 46;
+      const m = Math.floor((tick - secondStart) / 60) + 46;
       return m > 90 ? `90+${m - 90}` : `${m}'`;
     }
     player(id) {
@@ -1352,7 +1629,7 @@ var BRASFC_MOTOR = (() => {
       this.ball.py = this.ball.y;
       this.applyDecisions();
       if (this.phase === "half_time") {
-        this.startSecondHalf();
+        this.startPeriod();
         return true;
       }
       const dead = this.restart !== null;
@@ -1380,6 +1657,17 @@ var BRASFC_MOTOR = (() => {
     }
     // ──────────────────────────────────────────────── tempo e fases
     checkClock() {
+      if (this.period > 2) {
+        const regularEnd = this.periodStarts[this.period - 1] + 15 * 60;
+        if (this.tick === regularEnd) this.extraAdded = Math.min(3, Math.max(1, Math.round(this.stoppageSeconds / 60)));
+        if (this.tick >= regularEnd + this.extraAdded * 60) {
+          if (this.period === 3) {
+            this.phase = "half_time";
+            this.emit("extra_half", {});
+          } else this.endMatch();
+        }
+        return;
+      }
       if (this.phase === "first_half" && this.tick === HALF_LENGTH_TICKS) {
         this.added[0] = this.addedMinutes(1);
         this.halfEnd = HALF_LENGTH_TICKS + this.added[0] * 60;
@@ -1393,10 +1681,11 @@ var BRASFC_MOTOR = (() => {
         const regularEnd = this.halfEnd + HALF_LENGTH_TICKS;
         if (this.tick === regularEnd) this.added[1] = this.addedMinutes(2);
         if (this.tick >= regularEnd + this.added[1] * 60 && this.tick >= regularEnd) {
-          this.phase = "finished";
-          this.ball.owner = null;
-          this.ball.flight = null;
-          this.emit("full_time", {});
+          const rules = this.rules.football;
+          if (rules?.extraTime && this.score.home + rules.aggregate[0] === this.score.away + rules.aggregate[1]) {
+            this.phase = "half_time";
+            this.emit("extra_time", {});
+          } else this.endMatch();
         }
       }
     }
@@ -1405,7 +1694,19 @@ var BRASFC_MOTOR = (() => {
       this.stoppageSeconds = 0;
       return Math.max(half === 1 ? 1 : 2, Math.min(half === 1 ? 5 : 8, extra + 1));
     }
-    startSecondHalf() {
+    endMatch() {
+      this.phase = "finished";
+      this.ball.owner = null;
+      this.ball.flight = null;
+      this.emit("full_time", {});
+    }
+    startPeriod() {
+      this.period++;
+      this.periodStarts.push(this.tick);
+      if (this.period > 2) {
+        this.startExtraPeriod();
+        return;
+      }
       this.half = 2;
       this.phase = "second_half";
       for (const s of this.states.values()) if (s.onPitch) s.condition = Math.min(100, s.condition + 4);
@@ -1415,6 +1716,21 @@ var BRASFC_MOTOR = (() => {
       this.ball.flight = null;
       this.setRestart({ type: "kickoff", side: "away", x: HALF_LENGTH, y: PITCH.width / 2 }, 0);
       this.emit("second_half", {});
+      this.tick++;
+    }
+    startExtraPeriod() {
+      this.phase = "second_half";
+      this.stoppageSeconds = 0;
+      this.extraAdded = 0;
+      for (const s of this.states.values()) if (s.onPitch) s.condition = Math.min(100, s.condition + 2);
+      const first = this.seed & 1 ? "home" : "away";
+      const side = this.period === 3 ? first : OTHER2[first];
+      this.kickoffSide = side;
+      this.ball.owner = null;
+      this.ball.flight = null;
+      this.lastPass = null;
+      this.setRestart({ type: "kickoff", side, x: HALF_LENGTH, y: PITCH.width / 2 }, 0);
+      this.emit(this.period === 3 ? "kickoff" : "extra_second", { side, data: { extra: true } });
       this.tick++;
     }
     // ──────────────────────────────────────────────── decisões do treinador
@@ -1458,6 +1774,26 @@ var BRASFC_MOTOR = (() => {
         this.emit("tactic", { side, player: d.playerId, data: { kind: "individual", value: d.order ?? "padrao" } });
         return;
       }
+      if (d.type === "role") {
+        const player = this.states.get(d.playerId);
+        const shape = FORMATIONS[t.tactic.formation];
+        const slot2 = player && shape[player.slot];
+        const role = d.role && Object.hasOwn(ROLES, d.role) ? ROLES[d.role] : null;
+        if (!player?.onPitch || player.side !== side || !slot2 || d.role && !role?.positions.includes(slot2.position)) {
+          return record("Função incompatível com a posição em campo");
+        }
+        t.roles[player.slot] = role?.id ?? defaultRoleForSlot(shape, player.slot);
+        record();
+        this.emit("tactic", { side, player: d.playerId, data: { kind: "role", value: t.roles[player.slot] } });
+        return;
+      }
+      if (d.type === "freedom") {
+        if (![1, 2, 3].includes(d.value)) return record("Liberdade criativa inválida");
+        t.tactic.freedom = d.value;
+        record();
+        this.emit("tactic", { side, data: { kind: "freedom", value: d.value } });
+        return;
+      }
       if (d.type === "captains") {
         const eligible = sanitizeCaptains(d.order, [...t.byId.values()]);
         if (d.order.length && eligible?.length !== d.order.length) return record("Hierarquia de capitães inválida");
@@ -1471,14 +1807,14 @@ var BRASFC_MOTOR = (() => {
         if (d.type === "mentality") t.tactic.mentality = d.value;
         else t.tactic.style = d.value;
         t.instructions = { ...presetInstructions(t.tactic.mentality, t.tactic.style), ...custom };
-        t.params = withFormation(paramsFromInstructions(t.tactic.mentality, t.tactic.style, t.instructions), t.tactic.formation);
+        t.params = this.matchParams(t.tactic.mentality, t.tactic.style, t.instructions, t.tactic.formation);
         record();
         this.emit("tactic", { side, data: { kind: d.type, value: d.value } });
         return;
       }
       if (d.type === "instructions") {
         t.instructions = { ...d.value };
-        t.params = withFormation(paramsFromInstructions(t.tactic.mentality, t.tactic.style, t.instructions), t.tactic.formation);
+        t.params = this.matchParams(t.tactic.mentality, t.tactic.style, t.instructions, t.tactic.formation);
         record();
         this.emit("tactic", { side, data: { kind: "instructions" } });
         return;
@@ -1500,7 +1836,7 @@ var BRASFC_MOTOR = (() => {
         t.tactic.lineup = lineup.map((id) => id || gone.shift() || "");
         const gk = lineup.findIndex((_, i) => FORMATIONS[d.value][i].position === "GOL");
         if (gk >= 0 && lineup[gk]) t.gkId = lineup[gk];
-        t.params = withFormation(paramsFromInstructions(t.tactic.mentality, t.tactic.style, t.instructions), d.value);
+        t.params = this.matchParams(t.tactic.mentality, t.tactic.style, t.instructions, d.value);
         t.roles = FORMATIONS[d.value].map((_, i) => {
           const r = d.roles?.[i];
           return r && ROLES[r] ? r : defaultRoleForSlot(FORMATIONS[d.value], i);
@@ -1622,25 +1958,27 @@ var BRASFC_MOTOR = (() => {
       if (this.queue[side].length) return;
       const stopped = this.restart !== null || this.phase === "half_time";
       if (stopped && t.subsUsed < this.rules.maxSubs) {
-        const minute = this.minute;
-        const candidates = this.onPitch(side).filter((s) => s.injured || minute >= 58 && s.condition < 66 || minute >= 70 && s.condition < 72 && s.yellow > 0).sort((a, b) => Number(b.injured) - Number(a.injured) || a.condition - b.condition);
+        const minute = this.rules.football ? this.elapsedMinute : this.minute;
+        const candidates = this.onPitch(side).filter((s) => s.injured || minute >= 58 && s.condition < 66 || minute >= 70 && s.condition < 72 && s.yellow > 0 || !!this.rules.football && minute >= 45 && s.condition < 74 && (this.player(s.id)?.matchReadiness?.load ?? 0) > 55).sort((a, b) => Number(b.injured) - Number(a.injured) || a.condition - b.condition);
         const newWindow = !t.windows.includes(this.tick) && this.phase !== "half_time";
         const canOpen = !newWindow || t.windows.length < this.rules.maxWindows;
         if (candidates.length && canOpen) {
           const maxNow = candidates[0].injured ? 2 : t.windows.length >= this.rules.maxWindows - 1 ? 3 : 2;
           for (const out of candidates.slice(0, Math.min(maxNow, this.rules.maxSubs - t.subsUsed))) {
             const slotPos = FORMATIONS[t.tactic.formation][out.slot]?.position ?? this.player(out.id).position;
-            const best = this.bench(side).filter((p) => !this.queue[side].some((q) => q.type === "sub" && q.inId === p.id)).sort((a, b) => fitScore(b, slotPos) - fitScore(a, slotPos))[0];
+            const best = this.bench(side).filter((p) => !this.queue[side].some((q) => q.type === "sub" && q.inId === p.id)).sort((a, b) => fitScore(b, slotPos) - fitScore(a, slotPos) + (this.rules.football ? (b.condition - a.condition) * 0.22 : 0))[0];
             if (best) this.queue[side].push({ type: "sub", outId: out.id, inId: best.id });
           }
         }
       }
-      if (this.rules.redCardReorg !== false) {
+      if (this.rules.redCardReorg !== false && this.aiTactics[side]) {
         const plan = this.redCardPlan(side, stopped);
         if (plan) this.queue[side].push(plan);
       }
-      if (this.tick % 300 === 0 && this.tick >= 15 * 60 && this.phase !== "half_time") {
-        const adj = inMatchAdjustment(t.coach, t.instructions, t.tactic.mentality, this.matchView(side), t.aiDone, hashNoise(this.tick, side === "home" ? 7 : 11, 3) * 0.5 + 0.5);
+      if (this.aiTactics[side] && this.tick % 300 === 0 && this.tick >= 15 * 60 && this.phase !== "half_time") {
+        const visible = this.matchView(side);
+        const view = this.rules.football ? decisionView(visible, this.rules.football, side, this.elapsedMinute) : visible;
+        const adj = inMatchAdjustment(t.coach, t.instructions, t.tactic.mentality, view, t.aiDone, hashNoise(this.tick, side === "home" ? 7 : 11, 3) * 0.5 + 0.5);
         if (adj) {
           t.aiDone.add(adj.key);
           if (adj.mentality && adj.mentality !== t.tactic.mentality) this.queue[side].push({ type: "mentality", value: adj.mentality });
@@ -1698,13 +2036,13 @@ var BRASFC_MOTOR = (() => {
         const libero = t.roles[slot] === "gk-libero" ? inPossession ? 1 : 0.6 : 0;
         ax = Math.max(3, Math.min(16 + libero * 8, 4 + (bx - 30) * (0.12 + libero * 0.08)));
         ay = PITCH.width / 2 + (by - PITCH.width / 2) * 0.15;
-        return toAbs(side, adjustment ? clamp2(ax + (inPossession ? adjustment.attack : adjustment.defend), 2, 23) : ax, ay);
+        return toAbs(side, adjustment ? clamp4(ax + (inPossession ? adjustment.attack : adjustment.defend), 2, 23) : ax, ay);
       }
       const chosen = ROLES[t.roles[slot] ?? DEFAULT_ROLE[s.position]];
       const std = ROLES[DEFAULT_ROLE[s.position]];
       const role = { space: { attack: chosen.space.attack - std.space.attack, defend: chosen.space.defend - std.space.defend, narrow: chosen.space.narrow - std.space.narrow } };
       if (inPossession) {
-        const line = clamp2(p.defLine + 10 + (bx - 52) * 0.4, 20, 64);
+        const line = clamp4(p.defLine + 10 + (bx - 52) * 0.4, 20, 64);
         const span = Math.min(p.blockLength + 14 + p.spacing, 98 - line);
         const shape = shapeOf(t.tactic.formation);
         ax = line + (depth - 0.24) / 0.6 * span;
@@ -1720,7 +2058,7 @@ var BRASFC_MOTOR = (() => {
         ay += (PITCH.width / 2 - ay) * Math.min(0.8, Math.max(-0.3, role.space.narrow / 20));
         ay += (by - PITCH.width / 2) * 0.12;
       } else {
-        let line = clamp2(p.defLine + (bx - 52) * 0.28, 11, 52);
+        let line = clamp4(p.defLine + (bx - 52) * 0.28, 11, 52);
         const threeBack = threeBackOf(t.tactic.formation);
         const effDepth = threeBack && (s.position === "LD" || s.position === "LE") ? 0.3 : depth;
         line = Math.min(line, Math.max(8, bx - 4));
@@ -1748,21 +2086,26 @@ var BRASFC_MOTOR = (() => {
      * Atacantes que leem o jogo usam esta previsão para não ficarem impedidos na linha-burra.
      */
     predictedOffsideLine(attacking) {
-      const defenders = this.onPitch(OTHER2[attacking]).map((s) => {
-        const [x] = toRel(attacking, s.x, s.y);
-        const [px] = toRel(attacking, s.px, s.py);
-        return x + Math.min(0, x - px) * 1.2;
-      }).sort((a, b) => b - a);
-      const second = defenders[1] ?? HALF_LENGTH;
-      const [bx] = toRel(attacking, this.ball.x, this.ball.y);
-      return Math.max(second, bx, HALF_LENGTH);
+      return this.defensiveLine(attacking, true);
     }
-    /** Linha de impedimento (relativa ao lado que ataca): penúltimo defensor ou a bola. */
     offsideLine(attacking) {
-      const defenders = this.onPitch(OTHER2[attacking]).map((s) => toRel(attacking, s.x, s.y)[0]).sort((a, b) => b - a);
-      const second = defenders[1] ?? HALF_LENGTH;
-      const [bx] = toRel(attacking, this.ball.x, this.ball.y);
-      return Math.max(second, bx, HALF_LENGTH);
+      return this.defensiveLine(attacking, false);
+    }
+    /** As duas maiores coordenadas bastam. Empates continuam contando dois defensores. */
+    defensiveLine(attacking, predicted) {
+      let first = -Infinity, second = -Infinity;
+      const fromHome = attacking === "home";
+      for (const player of this.onPitch(OTHER2[attacking])) {
+        const x = fromHome ? player.x : PITCH.length - player.x;
+        const previous = fromHome ? player.px : PITCH.length - player.px;
+        const at = predicted ? x + Math.min(0, x - previous) * 1.2 : x;
+        if (at >= first) {
+          second = first;
+          first = at;
+        } else if (at > second) second = at;
+      }
+      const ball = fromHome ? this.ball.x : PITCH.length - this.ball.x;
+      return Math.max(second, ball, HALF_LENGTH);
     }
     movePlayers() {
       const ownerState = this.ball.owner ? this.states.get(this.ball.owner) : null;
@@ -1775,7 +2118,7 @@ var BRASFC_MOTOR = (() => {
         const dt = this.teams[def];
         const p = dt.params;
         const gegen = this.tick < dt.counterPressUntil;
-        const pressersN = Math.max(1, (gegen ? Math.max(p.pressers, 3) : p.pressers) - (this.execution(def) < 0.35 ? 1 : 0));
+        const pressersN = Math.max(1, (gegen ? Math.max(p.pressers, this.rules.football ? 2 : 3) : p.pressers) - (this.execution(def) < 0.35 ? 1 : 0));
         const pressDist = gegen ? Math.max(p.pressDistance, 20) : p.pressDistance;
         const near = this.onPitch(def).filter((s) => s.id !== this.teams[def].gkId).map((s) => ({ s, d: dist(s.x, s.y, ownerState.x, ownerState.y) })).sort((a, b) => a.d - b.d);
         const [cax] = toRel(ownerState.side, ownerState.x, ownerState.y);
@@ -1932,7 +2275,7 @@ var BRASFC_MOTOR = (() => {
     }
     /** Execução coletiva 0–1 (domínio tático da equipe); 0,6 = referência da calibração. */
     execution(side) {
-      return clamp2((this.teams[side].setup.familiarity?.execution ?? 60) / 100, 0, 1);
+      return clamp4((this.teams[side].setup.familiarity?.execution ?? 60) / 100, 0, 1);
     }
     roleOf(s) {
       const t = this.teams[s.side];
@@ -1973,7 +2316,7 @@ var BRASFC_MOTOR = (() => {
       return v;
     }
     homeBoost(side) {
-      return (this.rules.homeAdvantage && side === "home" ? 1.09 : 1) * this.form[side];
+      return (this.rules.homeAdvantage && side === "home" ? this.rules.football ? 1.045 : 1.09 : 1) * this.form[side];
     }
     fatigue() {
       if (this.restart !== null && this.tick % 2 === 1) return;
@@ -1981,7 +2324,8 @@ var BRASFC_MOTOR = (() => {
         if (!s.onPitch) continue;
         const a = this.player(s.id).attributes;
         const t = this.teams[s.side];
-        const perMinute = 0.13 + (100 - a.resistencia) * 24e-4 + t.params.fatigueCost * 3 + (s.id === this.ball.owner ? 0.05 : 0);
+        const load = this.rules.football ? (this.player(s.id).matchReadiness?.load ?? 0) * 65e-5 : 0;
+        const perMinute = 0.13 + (100 - a.resistencia) * 24e-4 + t.params.fatigueCost * 3 + load + (s.id === this.ball.owner ? 0.05 : 0);
         s.condition = Math.max(5, s.condition - perMinute / 60);
       }
     }
@@ -2022,7 +2366,7 @@ var BRASFC_MOTOR = (() => {
       const t = this.teams[s.side].params;
       const pressured = this.nearestOpponentDistance(s) < 4;
       const tempo = t.tempo * (1.25 - a.decisoes / 220) * (pressured ? 0.6 : 1);
-      const counter = this.tick < this.counterUntil[s.side] ? 0.6 : t.counterBoost && this.tick - this.teams[s.side].regainTick < 6 ? 1 - 0.3 * t.counterBoost : 1;
+      const counter = this.tick < this.counterUntil[s.side] ? this.rules.football ? 0.77 : 0.6 : t.counterBoost && this.tick - this.teams[s.side].regainTick < 6 ? 1 - 0.3 * t.counterBoost : 1;
       this.actAt = this.tick + Math.max(1, reactionTicks ?? Math.round(tempo * counter + this.rng.next() * 1.2));
     }
     nearestOpponentDistance(s) {
@@ -2071,8 +2415,9 @@ var BRASFC_MOTOR = (() => {
       const r = this.rng.next();
       const inOwnBox = inBox(...toRel(att.side, att.x, att.y));
       const caution = (def.yellow > 0 ? 0.55 : 1) * (inOwnBox ? 0.22 : 1);
-      const foulChance = (0.075 + Math.max(0, 62 - da.desarme) / 500 + (1 - def.condition / 100) * 0.06 + (takeOn ? 0.03 : 0)) * caution * Math.pow(aggr, 1.6);
-      if (r < foulChance) {
+      const foulChance = (0.075 + Math.max(0, 62 - da.desarme) / 500 + (1 - def.condition / 100) * 0.06 + (takeOn ? 0.03 : 0)) * caution * Math.pow(aggr, this.rules.football ? 1.18 : 1.6);
+      const zone = this.rules.football ? inOwnBox ? 0.32 : 0.91 : 1;
+      if (r < foulChance * zone * (this.rules.football?.discipline ?? 1)) {
         this.foul(def, att);
         return "foul";
       }
@@ -2099,7 +2444,10 @@ var BRASFC_MOTOR = (() => {
     }
     injuryCheck(s, base) {
       if (s.injured || !s.onPitch) return;
-      const p = base * (1.6 - s.condition / 100) * (1.3 - this.player(s.id).attributes.forca / 250);
+      const player = this.player(s.id);
+      const readiness = player.matchReadiness;
+      const medical = this.rules.football ? 1 + (readiness?.load ?? 0) / 250 + (readiness?.returning ? 0.24 : 0) + Math.max(0, (player.age ?? 25) - 29) * 0.025 : 1;
+      const p = base * (1.6 - s.condition / 100) * (1.3 - player.attributes.forca / 250) * medical * (this.rules.football ? 0.88 : 1);
       if (this.rng.next() < p) {
         s.injured = true;
         this.stoppageSeconds += 60;
@@ -2122,7 +2470,8 @@ var BRASFC_MOTOR = (() => {
       const bias = this.relativeBias(owner);
       const rb = (v) => 1 + (v - 1) * 0.3;
       const justWon = this.tick - this.teams[side].regainTick < 8;
-      const safety = p.safetyWeight * rb(bias.safe) * (justWon ? 1 + 0.3 * (p.retain - 0.5) : 1);
+      const freedom = this.rules.football ? (this.teams[side].tactic.freedom ?? 2) - 2 : 0;
+      const safety = p.safetyWeight * rb(bias.safe) * (justWon ? 1 + 0.3 * (p.retain - 0.5) : 1) * (1 - freedom * 0.085);
       const ownHalf = ax < 35;
       const shortB = p.shortBias - (ownHalf ? p.buildDirect * 0.3 : 0);
       const longB = p.longBias + (ownHalf ? p.buildDirect * 0.5 : 0);
@@ -2135,7 +2484,8 @@ var BRASFC_MOTOR = (() => {
         let u = xg >= threshold ? 0.26 + xg * 5 : xg >= threshold * 0.6 ? 0.04 + xg * 2 : xg;
         if (goalDist < 16 && xg < threshold && xg >= threshold * 0.6) u = Math.max(u, 0.06 + xg * 3 + (a.finalizacao - 60) / 300 + (a.compostura - 60) / 600);
         if (goalDist > 16.5 && goalDist < 28 && pressure === 0) u = Math.max(u, 0.04 + a.finalizacao / 330 + a.tecnica / 900 - (goalDist - 16.5) * 0.02);
-        options.push({ u: u * rb(bias.shoot), run: () => this.shoot(owner, false) });
+        const restraint = this.rules.football && goalDist > 20 ? 0.8 : 1;
+        options.push({ u: u * restraint * rb(bias.shoot), run: () => this.shoot(owner, false) });
       }
       const visionRange = 22 + a.visao * 0.42;
       const line = this.offsideLine(side);
@@ -2153,13 +2503,14 @@ var BRASFC_MOTOR = (() => {
         const through = runner && tx > line - 7 && spaceBehind > depthNeed && a.visao > 50;
         let throughFactor = 1;
         if (through) {
-          const defPace = this.onPitch(OTHER2[side]).reduce((acc, o) => acc + this.player(o.id).attributes.velocidade, 0) / 11;
+          const defenders = this.onPitch(OTHER2[side]);
+          const defPace = defenders.reduce((acc, o) => acc + this.player(o.id).attributes.velocidade, 0) / (this.rules.football ? Math.max(1, defenders.length) : 11);
           tx = Math.min(PITCH.length - 9, line + Math.min(20, spaceBehind * 0.55));
-          throughFactor = clamp2((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
+          throughFactor = clamp4((0.22 + (a.visao + a.passe) / 650 + (mi.attributes.velocidade - defPace) / 110 + (inCounter ? 0.15 : 0)) * (0.85 + 0.3 * p.runDepth), 0.1, 0.72);
         }
         if (offside && this.rng.next() > (1 - (a.visao + a.decisoes) / 200) * 0.22 / (1 + (tx - line) * 0.8)) continue;
         const [absX, absY] = toAbs(side, tx, ty);
-        const prob = through ? clamp2(throughFactor * (0.8 + a.passe / 500), 0.15, 0.9) : this.passSuccess(owner, absX, absY, opps, d);
+        const prob = through ? clamp4(throughFactor * (0.8 + a.passe / 500), 0.15, 0.9) : this.passSuccess(owner, absX, absY, opps, d);
         const progress = tx - ax;
         const recvXg = baseXg(tx, ty);
         const space = Math.min(8, this.nearestOpponentDistanceTo(OTHER2[side], absX, absY));
@@ -2190,7 +2541,7 @@ var BRASFC_MOTOR = (() => {
         options.push({ u: 0.45 + a.drible / 400, run: () => this.carryAction(owner) });
       }
       if (ax < 35 && this.nearestOpponentDistance(owner) < 5) {
-        options.push({ u: 0.32 + (ax < 20 ? 0.15 : 0) + (p.safetyWeight - 1) * 0.3 + (60 - a.compostura) / 250, run: () => this.clear(owner) });
+        options.push({ u: 0.32 + (ax < 20 ? this.rules.football ? 0.23 : 0.15 : 0) + (p.safetyWeight - 1) * 0.3 + (60 - a.compostura) / 250, run: () => this.clear(owner) });
       }
       if (!options.length) {
         this.carryAction(owner);
@@ -2198,7 +2549,7 @@ var BRASFC_MOTOR = (() => {
       }
       const fitMult = 1 + (56 - this.roleFit(owner)) / 100 * 0.8;
       const execMult = 1 - (this.execution(side) - 0.6) * 0.7;
-      const temp = Math.max(0.05, 0.22 - a.decisoes / 650) * fitMult * execMult;
+      const temp = Math.max(0.05, 0.22 - a.decisoes / 650) * fitMult * execMult * (1 + freedom * (0.14 - (a.visao - 55) / 500));
       const max = Math.max(...options.map((o) => o.u));
       const weights = options.map((o) => Math.exp((o.u - max) / temp));
       const total = weights.reduce((s, w) => s + w, 0);
@@ -2232,7 +2583,7 @@ var BRASFC_MOTOR = (() => {
         for (const o of opps) if (dist(o.x, o.y, tx, ty) < 4.5) threat += 0.1;
         void try_;
       }
-      return clamp2(base * pressure * (1 - Math.min(0.85, threat)), 0.05, 0.985);
+      return clamp4(base * pressure * (1 - Math.min(0.85, threat)), 0.05, 0.985);
     }
     pass(owner, mate, tx, ty, prob, offside, d, runTicks = 0) {
       const side = owner.side;
@@ -2302,7 +2653,7 @@ var BRASFC_MOTOR = (() => {
             for (const d of this.onPitch(OTHER2[r.side])) {
               if (d.id === this.teams[d.side].gkId || dist(d.x, d.y, r.x, r.y) > 3) continue;
               const da = this.player(d.id).attributes;
-              const pWin = clamp2((0.3 + (da.posicionamento + da.desarme + da.antecipacao) / 3 / 300 - (ra.dominio + ra.forca + ra.agilidade) / 3 / 380) * this.teams[d.side].params.boxDefense, 0.1, 0.6);
+              const pWin = clamp4((0.3 + (da.posicionamento + da.desarme + da.antecipacao) / 3 / 300 - (ra.dominio + ra.forca + ra.agilidade) / 3 / 380) * this.teams[d.side].params.boxDefense, 0.1, 0.6);
               if (this.rng.next() < pWin) {
                 if (pp) this.emit("pass", { side: pp.side, player: pp.from, other: pp.to });
                 this.emit("interception", { side: d.side, player: d.id, x: r.x, y: r.y, data: { marking: true } });
@@ -2408,6 +2759,9 @@ var BRASFC_MOTOR = (() => {
       const ty = clampToPitch(0, ay + (this.rng.next() - 0.5) * 40)[1];
       const [x, y] = toAbs(owner.side, tx, ty);
       this.emit("clearance", { side: owner.side, player: owner.id, x: owner.x, y: owner.y });
+      if (this.rules.football && ax < 13 && Math.abs(ay - PITCH.width / 2) < 14 && this.nearestOpponentDistance(owner) < 4 && this.rng.next() < 9e-3 + Math.max(0, 65 - a.tecnica) * 42e-5 + (100 - owner.condition) * 16e-5) {
+        return this.goal(owner, void 0, true);
+      }
       if (ax < 18 && this.rng.next() < 0.12) {
         this.lastTouch = { side: owner.side, player: owner.id };
         return this.outOfPlay("corner", OTHER2[owner.side], ...this.cornerSpot(OTHER2[owner.side], owner.y));
@@ -2420,7 +2774,7 @@ var BRASFC_MOTOR = (() => {
     cross(owner) {
       const side = owner.side;
       const a = this.player(owner.id).attributes;
-      const ok = this.rng.next() < clamp2(0.42 + a.cruzamento / 220 - (this.nearestOpponentDistance(owner) < 2 ? 0.15 : 0), 0.2, 0.85) * this.techFactor(owner);
+      const ok = this.rng.next() < clamp4(0.42 + a.cruzamento / 220 - (this.nearestOpponentDistance(owner) < 2 ? 0.15 : 0), 0.2, 0.85) * this.techFactor(owner);
       this.emit("cross", { side, player: owner.id, x: owner.x, y: owner.y, data: { ok } });
       this.ball.owner = null;
       this.lastTouch = { side, player: owner.id };
@@ -2447,7 +2801,7 @@ var BRASFC_MOTOR = (() => {
       if (gk?.onPitch) {
         const ga = this.player(gk.id).attributes;
         const [, rely] = toRel(side, tx, ty);
-        const claim = clamp2(0.12 + (ga.saidas + ga.jogoAereo - 110) / 300 - Math.abs(rely - PITCH.width / 2) / 60, 0.03, 0.4);
+        const claim = clamp4(0.12 + (ga.saidas + ga.jogoAereo - 110) / 300 - Math.abs(rely - PITCH.width / 2) / 60, 0.03, 0.4);
         if (this.rng.next() < claim) {
           this.emit("aerial", { side: OTHER2[side], player: gk.id, data: { claim: true } });
           this.ball.x = gk.x;
@@ -2496,18 +2850,20 @@ var BRASFC_MOTOR = (() => {
       const opps = this.onPitch(OTHER2[side]);
       const pressure = opps.filter((o) => dist(o.x, o.y, shooter.x, shooter.y) < 4 * Math.sqrt(this.teams[OTHER2[side]].params.boxDefense)).length;
       let xg = penalty ? 0.78 : baseXg(ax, ay) * Math.pow(0.68, Math.min(3, pressure)) * (header ? 0.6 : 1) / Math.sqrt(this.teams[OTHER2[side]].params.boxDefense);
-      xg = Math.min(0.95, xg);
+      xg = Math.min(0.95, xg * (this.rules.football && !penalty ? 1.18 : 1));
       const skillAttr = header ? a.cabeceio : a.finalizacao;
       const skill = (0.6 + skillAttr / 250 + a.compostura / 500 + (header ? 0 : a.tecnica / 2500)) * this.techFactor(shooter) * this.homeBoost(side);
       const gkState = this.states.get(this.teams[OTHER2[side]].gkId);
       const gk = gkState?.onPitch ? this.player(gkState.id).attributes : null;
       const gkRating = gk ? gk.reflexos * 0.45 + gk.posicionamentoGol * 0.3 + gk.defesa * 0.15 + gk.agilidade * 0.1 : 25;
       const gkFactor = 1.07 - gkRating / 100 * 0.36 * (gkState ? this.physFactor(gkState) / 0.98 : 0);
-      const pGoal = clamp2(xg * skill * gkFactor, 5e-3, 0.97);
+      const ready = this.player(shooter.id).matchReadiness;
+      const execution = this.rules.football && !penalty ? this.rules.football.conversion * (1 + (ready?.confidence ?? 0) * 2e-3 + (this.rules.football.decisive ? (ready?.experience ?? 0) * 2e-3 : 0)) : 1;
+      const pGoal = clamp4(xg * skill * gkFactor * execution, 5e-3, 0.97);
       const boxDef = this.teams[OTHER2[side]].params.boxDefense;
-      const blockChance = penalty ? 0 : clamp2((0.06 + this.defendersInLane(shooter) * 0.11) * boxDef, 0, 0.45);
-      const onTarget = clamp2(0.5 + (skillAttr - 60) / 160 + (a.compostura - 60) / 320 - pressure * 0.07 - Math.max(0, PITCH.length - ax - 16) * 5e-3, 0.16, 0.86) * this.techFactor(shooter);
-      const pGoalGivenTarget = clamp2(pGoal / onTarget / (1 - blockChance), 0.02, 0.96);
+      const blockChance = penalty ? 0 : clamp4((0.06 + this.defendersInLane(shooter) * 0.11) * boxDef, 0, 0.45);
+      const onTarget = clamp4(0.5 + (skillAttr - 60) / 160 + (a.compostura - 60) / 320 - pressure * 0.07 - Math.max(0, PITCH.length - ax - 16) * 5e-3, 0.16, 0.86) * this.techFactor(shooter);
+      const pGoalGivenTarget = clamp4(pGoal / onTarget / (1 - blockChance), 0.02, 0.96);
       if (offsidePasser !== void 0) {
         const review = createRng(deriveSeed(this.seed, "offside-finish", this.tick, shooter.id));
         if (review.next() >= blockChance && review.next() < onTarget && review.next() < pGoalGivenTarget) {
@@ -2542,7 +2898,7 @@ var BRASFC_MOTOR = (() => {
       if (this.rng.next() < pGoalGivenTarget) return this.goal(shooter, assist);
       if (gkState) this.emit("shot_saved", { side: OTHER2[side], player: gkState.id, other: shooter.id, data: { xg: data.xg } });
       if (penalty) this.emit("penalty_miss", { side, player: shooter.id });
-      const hold = gk ? clamp2(0.42 + gk.defesa / 280, 0.3, 0.8) : 0.3;
+      const hold = gk ? clamp4(0.42 + gk.defesa / 280, 0.3, 0.8) : 0.3;
       if (gkState && this.rng.next() < hold) {
         this.ball.x = gkState.x;
         this.ball.y = gkState.y;
@@ -2565,8 +2921,8 @@ var BRASFC_MOTOR = (() => {
       const [, ry] = toRel(side, 0, nearY);
       return toAbs(side, PITCH.length, ry < PITCH.width / 2 ? 0 : PITCH.width);
     }
-    goal(scorer, assist) {
-      const side = scorer.side;
+    goal(scorer, assist, ownGoal = false) {
+      const side = ownGoal ? OTHER2[scorer.side] : scorer.side;
       this.score[side]++;
       const error = this.recentLosses.filter((l) => l.side === OTHER2[side] && this.tick - l.tick <= 12).at(-1);
       this.emit("goal", {
@@ -2574,7 +2930,7 @@ var BRASFC_MOTOR = (() => {
         player: scorer.id,
         x: scorer.x,
         y: scorer.y,
-        data: { score: `${this.score.home}-${this.score.away}`, ...assist ? { assist } : {}, ...error ? { error: error.player } : {} },
+        data: { score: `${this.score.home}-${this.score.away}`, ...assist ? { assist } : {}, ...error && !ownGoal ? { error: error.player } : {}, ...ownGoal ? { ownGoal: true } : {} },
         ...assist ? { other: assist } : {}
       });
       this.stoppageSeconds += 35;
@@ -2590,10 +2946,10 @@ var BRASFC_MOTOR = (() => {
       this.ball.owner = null;
       this.ball.flight = null;
       const da = this.player(offender.id).attributes;
-      const severity = 0.15 + (counter ? 0.25 : 0) + (inBox(vx, vy) ? 0.05 : 0) + (60 - da.desarme) / 500 + (60 - da.concentracao) / 700;
+      const severity = 0.15 + (counter ? this.rules.football ? 0.19 : 0.25 : 0) + (inBox(vx, vy) ? 0.05 : 0) + (60 - da.desarme) / 500 + (60 - da.concentracao) / 700;
       const r = this.rng.next();
       if (r < 1e-3 + (counter ? 2e-3 : 0)) this.card(offender, "red");
-      else if (r < severity) this.card(offender, "yellow");
+      else if (r < severity * (this.rules.football && offender.yellow ? 0.46 : 1)) this.card(offender, "yellow");
       this.stoppageSeconds += 15;
       if (inBox(vx, vy)) {
         return this.setRestart({ type: "penalty", side: victim.side, ...absPoint(toAbs(victim.side, PITCH.length - 11, PITCH.width / 2)) }, 45);
@@ -2711,7 +3067,7 @@ var BRASFC_MOTOR = (() => {
       if (r.type === "goal_kick") {
         const a = this.player(taker.id).attributes;
         const p = t.params;
-        const long = this.rng.next() < clamp2(0.5 + p.longBias * 0.3 - p.shortBias * 0.3 + (p.buildDirect - 0.5) * 0.4 - (a.reposicao - 60) / 150, 0.1, 0.92);
+        const long = this.rng.next() < clamp4(0.5 + p.longBias * 0.3 - p.shortBias * 0.3 + (p.buildDirect - 0.5) * 0.4 - (a.reposicao - 60) / 150, 0.1, 0.92);
         if (long) {
           const [tx, ty] = toAbs(r.side, 55 + this.rng.next() * 15, PITCH.width / 2 + (this.rng.next() - 0.5) * 30);
           this.ball.flight = { toX: tx, toY: ty, arrive: this.tick + 3, target: null, outcome: { kind: "loose" } };
@@ -2747,7 +3103,7 @@ var BRASFC_MOTOR = (() => {
     h = Math.imul(h ^ h >>> 13, 1274126177) >>> 0;
     return ((h ^ h >>> 16) >>> 0) / 21474836475e-1 - 1;
   }
-  function clamp2(v, lo, hi) {
+  function clamp4(v, lo, hi) {
     return Math.max(lo, Math.min(hi, v));
   }
   function absPoint([x, y]) {
@@ -2866,7 +3222,7 @@ var BRASFC_MOTOR = (() => {
     /** origem dos parâmetros: 280 jogos do motor completo (2,41 gols/jogo; mandante vence 39%) */
     fonte: "scripts/quick-calibrate.ts"
   };
-  function poisson(rng, lambda) {
+  function poisson2(rng, lambda) {
     const l = Math.exp(-lambda);
     let k = 0;
     let p = 1;
@@ -2882,7 +3238,7 @@ var BRASFC_MOTOR = (() => {
     const adv = neutral ? (QUICK_MODEL.home + QUICK_MODEL.away) / 2 : 0;
     const lh = (neutral ? adv : QUICK_MODEL.home) * Math.exp(QUICK_MODEL.beta * d);
     const la = (neutral ? adv : QUICK_MODEL.away) * Math.exp(-QUICK_MODEL.beta * d);
-    return { homeGoals: poisson(rng, lh), awayGoals: poisson(rng, la) };
+    return { homeGoals: poisson2(rng, lh), awayGoals: poisson2(rng, la) };
   }
   function penaltyShootout(homeStrength, awayStrength, seed) {
     const rng = createRng(deriveSeed(seed, "penaltis"));
@@ -3032,7 +3388,7 @@ var BRASFC_MOTOR = (() => {
 
   // vendor/brasfc-motor/lib/domain/tactical.ts
   var TACTICAL_VERSION = 1;
-  var clamp4 = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
+  var clamp6 = (v, lo = 0, hi = 100) => Math.max(lo, Math.min(hi, v));
   var round1 = (v) => Math.round(v * 10) / 10;
   function initialTacticalState(squad, formation, style) {
     const formations = Object.fromEntries(FORMATION_IDS.map((f) => [f, f === formation ? 45 : 22 + similarity(f, formation) * 12]));
@@ -3080,7 +3436,7 @@ var BRASFC_MOTOR = (() => {
   function learningRate(p) {
     const a = p.attributes;
     const m = (a.decisoes + a.posicionamento + a.trabalhoEquipe + a.concentracao + a.antecipacao) / 5;
-    return clamp4(0.75 + (m - 45) / 80, 0.75, 1.25);
+    return clamp6(0.75 + (m - 45) / 80, 0.75, 1.25);
   }
   function instructionsKey(i) {
     return i ? INSTRUCTION_KEYS.map((k) => String(i[k])).join("|") : "";
@@ -3102,43 +3458,43 @@ var BRASFC_MOTOR = (() => {
     const rate2 = used.length ? used.reduce((s, a) => s + learningRate(byId.get(a.id)) * a.minutes, 0) / used.reduce((s, a) => s + a.minutes, 0) : 1;
     for (const f of FORMATION_IDS) {
       const v = st.formations[f] ?? 20;
-      if (f === m.formation) st.formations[f] = clamp4(v + gain(v, 3.2) * rate2);
+      if (f === m.formation) st.formations[f] = clamp6(v + gain(v, 3.2) * rate2);
       else {
         const sim = similarity(f, m.formation);
         const next = sim >= 0.5 ? v + gain(v, 3.2) * rate2 * sim * 0.45 : v - (v > 30 ? 0.25 : 0);
-        st.formations[f] = clamp4(next, 15);
+        st.formations[f] = clamp6(next, 15);
       }
       st.formations[f] = round1(st.formations[f]);
     }
     for (const s of STYLES) {
       const v = st.styles[s] ?? 20;
-      if (s === m.style) st.styles[s] = clamp4(v + gain(v, 3) * rate2);
+      if (s === m.style) st.styles[s] = clamp6(v + gain(v, 3) * rate2);
       else {
         const sim = styleSimilarity(s, m.style);
-        st.styles[s] = clamp4(sim >= 0.35 ? v + gain(v, 3) * rate2 * sim * 0.4 : v - (v > 30 ? 0.25 : 0), 15);
+        st.styles[s] = clamp6(sim >= 0.35 ? v + gain(v, 3) * rate2 * sim * 0.4 : v - (v > 30 ? 0.25 : 0), 15);
       }
       st.styles[s] = round1(st.styles[s]);
     }
     const key = instructionsKey(m.instructions);
     const changed = changedInstructions(st.instructionsKey, key);
-    st.instructions = round1(clamp4(st.instructions - Math.min(30, changed * 4) + gain(st.instructions - Math.min(30, changed * 4), 4) * rate2, 10));
+    st.instructions = round1(clamp6(st.instructions - Math.min(30, changed * 4) + gain(st.instructions - Math.min(30, changed * 4), 4) * rate2, 10));
     st.instructionsKey = key;
     const playing = new Set(used.map((a) => a.id));
     for (const p of m.squad) {
       const cur = st.integration[p.id] ?? 15;
       if (playing.has(p.id)) {
         const a = used.find((u) => u.id === p.id);
-        st.integration[p.id] = round1(clamp4(cur + gain(cur, 3.5) * (a.minutes / 90) * learningRate(p)));
+        st.integration[p.id] = round1(clamp6(cur + gain(cur, 3.5) * (a.minutes / 90) * learningRate(p)));
         const roles = (_a = st.roles)[_b = p.id] ?? (_a[_b] = {});
         const rv = roles[a.role] ?? 20;
-        roles[a.role] = round1(clamp4(rv + gain(rv, 5) * (a.minutes / 90) * learningRate(p)));
+        roles[a.role] = round1(clamp6(rv + gain(rv, 5) * (a.minutes / 90) * learningRate(p)));
         for (const other of Object.values(ROLES)) {
           if (other.id === a.role || !other.positions.includes(p.position)) continue;
           const ov = roles[other.id] ?? 20;
-          roles[other.id] = round1(clamp4(ov + gain(ov, 5) * (a.minutes / 90) * 0.2));
+          roles[other.id] = round1(clamp6(ov + gain(ov, 5) * (a.minutes / 90) * 0.2));
         }
       } else {
-        st.integration[p.id] = round1(clamp4(cur - 0.4, 10));
+        st.integration[p.id] = round1(clamp6(cur - 0.4, 10));
       }
     }
     for (const id of Object.keys(st.integration)) if (!byId.has(id)) delete st.integration[id];
@@ -3157,7 +3513,7 @@ var BRASFC_MOTOR = (() => {
     const f = st.formations[formation] ?? 20;
     const s = st.styles[style] ?? 20;
     const pending = changedInstructions(st.instructionsKey, instructionsKey(instructions));
-    const i = clamp4(st.instructions - Math.min(30, pending * 4));
+    const i = clamp6(st.instructions - Math.min(30, pending * 4));
     const cohesion = lineup.length ? lineup.reduce((acc, id) => acc + (st.integration[id] ?? 15), 0) / lineup.length : 0;
     const execution = f * 0.35 + s * 0.25 + i * 0.15 + cohesion * 0.25;
     return { formation: round1(f), style: round1(s), instructions: round1(i), cohesion: round1(cohesion), execution: round1(execution) };
@@ -3174,7 +3530,7 @@ var BRASFC_MOTOR = (() => {
     const base = initialTacticalState(squad, formation, style);
     if (!input || typeof input !== "object") return base;
     const raw = input;
-    const num = (v, d) => typeof v === "number" && Number.isFinite(v) ? clamp4(v) : d;
+    const num = (v, d) => typeof v === "number" && Number.isFinite(v) ? clamp6(v) : d;
     const st = {
       v: TACTICAL_VERSION,
       formations: Object.fromEntries(FORMATION_IDS.map((f) => [f, num(raw.formations?.[f], base.formations[f])])),
@@ -3189,7 +3545,7 @@ var BRASFC_MOTOR = (() => {
     for (const p of squad) {
       st.integration[p.id] = num(raw.integration?.[p.id], base.integration[p.id]);
       const r = raw.roles?.[p.id];
-      st.roles[p.id] = r && typeof r === "object" ? Object.fromEntries(Object.entries(r).filter(([k, v]) => k in ROLES && typeof v === "number").map(([k, v]) => [k, clamp4(v)])) : base.roles[p.id];
+      st.roles[p.id] = r && typeof r === "object" ? Object.fromEntries(Object.entries(r).filter(([k, v]) => k in ROLES && typeof v === "number").map(([k, v]) => [k, clamp6(v)])) : base.roles[p.id];
     }
     return st;
   }

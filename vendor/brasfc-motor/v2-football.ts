@@ -1,0 +1,220 @@
+// Política de simulação da carreira V2. O perfil original do Match continua disponível para reproduções.
+import { createRng, deriveSeed, type Rng } from '#lib/domain/rng.ts';
+import { FORMATIONS } from '#lib/domain/tactics.ts';
+import { type TacticalInstructions, presetInstructions } from '#lib/engine/instructions.ts';
+import type { TeamSetup, EnginePlayer, Side } from '#lib/engine/types.ts';
+import type { MatchView } from '#lib/engine/ai-coach.ts';
+
+export interface FixtureContext {
+  homeAdvantage?: boolean;
+  country?: string;
+  tier?: number;
+  aggregate?: [number, number];
+  decider?: boolean;
+  extraTime?: boolean;
+  decisive?: boolean;
+  mustWin?: Partial<Record<Side, boolean>>;
+}
+
+const clamp = (x: number, low: number, high: number) => Math.max(low, Math.min(high, x));
+export const level5 = (x: number) => clamp(x, 1, 5) as 1 | 2 | 3 | 4 | 5;
+
+export function environment(context: FixtureContext) {
+  // Amostras de clima competitivo. Demais países usam a referência neutra de ritmo.
+  const base = context.country === 'ENG' ? { pace: 1.05, conversion: 1.04, discipline: .98 }
+    : context.country === 'GER' ? { pace: 1.04, conversion: 1.03, discipline: 1 }
+      : context.country === 'BRA' ? { pace: .95, conversion: .94, discipline: 1.12 }
+        : { pace: 1, conversion: 1, discipline: 1 };
+  return { ...base, pace: base.pace * (context.tier && context.tier > 1 ? .97 : 1) };
+}
+
+export function matchEngineRules(context: FixtureContext) {
+  return {
+    homeAdvantage: context.homeAdvantage !== false,
+    football: { ...environment(context), decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
+      aggregate: context.aggregate || [0, 0] as [number, number], extraTime: !!context.extraTime }
+  };
+}
+
+export function decisionView(view: MatchView, context: { decider: boolean; aggregate: [number, number]; mustWin?: Partial<Record<Side, boolean>> }, side: Side, elapsed: number): MatchView {
+  const [home, away] = context.aggregate;
+  const diff = view.goalDiff + (context.decider ? side === 'home' ? home - away : away - home : 0);
+  return { ...view, minute: elapsed, goalDiff: diff === 0 && context.mustWin?.[side] ? -1 : diff };
+}
+
+export function loadAdjustedPlan(base: TacticalInstructions, condition: number, urgency: number, away: boolean): TacticalInstructions {
+  const tired = condition < 81;
+  return {
+    ...base,
+    pressao: level5(base.pressao - (tired ? 1 : 0)),
+    ritmo: level5(base.ritmo - (tired ? 1 : 0)),
+    linha: level5(base.linha - (tired && away ? 1 : 0)),
+    presencaArea: level5(base.presencaArea + urgency)
+  };
+}
+
+interface TeamModel {
+  ability: number;
+  build: number;
+  finish: number;
+  keeper: number;
+  condition: number;
+  width: number;
+  speed: number;
+  marking: number;
+  instructions: TacticalInstructions;
+}
+
+const modelCache = new WeakMap<TeamSetup, TeamModel>();
+function model(team: TeamSetup): TeamModel {
+  const cached = modelCache.get(team);
+  if (cached) return cached;
+  const players = new Map(team.players.map(p => [p.id, p]));
+  const starters = team.tactic.lineup.map(id => players.get(id)!);
+  const outfield = starters.filter(p => p.position !== 'GOL');
+  const forwards = starters.filter((_, n) => ['ATA', 'PD', 'PE', 'MEI'].includes(FORMATIONS[team.tactic.formation][n].position));
+  const backs = starters.filter((_, n) => ['ZAG', 'LD', 'LE', 'VOL'].includes(FORMATIONS[team.tactic.formation][n].position));
+  const keeper = starters[0].attributes;
+  const average = (list: EnginePlayer[], read: (p: EnginePlayer) => number) => list.reduce((sum, p) => sum + read(p), 0) / Math.max(list.length, 1);
+  const a = (p: EnginePlayer) => p.attributes;
+  const build = average(outfield, p => .45 * a(p).passe + .30 * a(p).decisoes + .25 * a(p).tecnica);
+  const finish = average(forwards.length ? forwards : outfield, p => .55 * a(p).finalizacao + .25 * a(p).compostura + .2 * a(p).cabeceio);
+  const marking = average(backs.length ? backs : outfield, p => .38 * a(p).antecipacao + .33 * a(p).posicionamento + .29 * a(p).desarme);
+  const speed = average(forwards.length ? forwards : outfield, p => a(p).velocidade);
+  const condition = average(outfield, p => p.condition);
+  const keeperRating = .42 * keeper.reflexos + .34 * keeper.posicionamentoGol + .24 * keeper.defesa;
+  const width = FORMATIONS[team.tactic.formation].filter(slot => ['LE', 'LD', 'PE', 'PD'].includes(slot.position)).length;
+  const ability = .28 * build + .24 * finish + .26 * marking + .14 * keeperRating + .08 * speed;
+  const output = { ability, build, finish, keeper: keeperRating, condition, width, speed, marking,
+    instructions: team.tactic.instructions ?? presetInstructions(team.tactic.mentality, team.tactic.style) };
+  modelCache.set(team, output);
+  return output;
+}
+
+export function tacticalEdge(own: TeamModel, opp: TeamModel): number {
+  const a = own.instructions, d = opp.instructions;
+  const range = (x: number) => Math.max(0, x);
+  const space = range(d.linha - 3) * range(a.profundidade - 2) * (.005 + range(own.speed - opp.speed + 8) * .00032);
+  const wide = range(a.amplitude - 2) * range(d.compactacao - 2) * (.003 + own.width * .0015);
+  const press = range(d.pressao - 2) * (.011 - (a.construcao - 2) * .008 - (own.build - opp.marking) * .00032);
+  const combinations = range(a.presencaArea - 2) * .013 + (a.ritmo - 3) * .008 - (d.compactacao - 3) * .013;
+  const exposure = range(d.laterais - 2) * (a.aoRecuperar === 'contra-ataque' ? .025 : .006);
+  const costs = range(a.ritmo - 3) * (100 - own.condition) * .00055 + range(a.pressao - 3) * (100 - own.condition) * .00065;
+  return clamp(space + wide - press + combinations + exposure - costs, -.10, .10);
+}
+
+function poisson(rng: Rng, mean: number) {
+  let product = 1, n = 0;
+  const end = Math.exp(-mean);
+  while (n < 32) {
+    product *= rng.next();
+    if (product <= end) break;
+    n++;
+  }
+  return n;
+}
+
+type FastEvent = { type: 'goal' | 'yellow' | 'red' | 'injury' | 'penalty_miss'; minute: number; side: Side; penalty?: boolean; secondYellow?: boolean };
+type FastStats = { shots: number; onTarget: number; xg: number; fouls: number; corners: number; yellows: number; reds: number; penalties: number; injuries: number; possession: number };
+const empty = (): FastStats => ({ shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, yellows: 0, reds: 0, penalties: 0, injuries: 0, possession: 0 });
+
+/** Partida rápida em blocos de jogo. Cada gol sai de uma finalização amostrada, com qualidade e alvo. */
+export function simulateFastModel(home: TeamSetup, away: TeamSetup, seed: number, context: FixtureContext = {}) {
+  const sides = ['home', 'away'] as const;
+  const rng = createRng(deriveSeed(seed, 'fast-football-v2'));
+  const tuning = environment(context);
+  const teams = { home: model(home), away: model(away) };
+  const score = { home: 0, away: 0 };
+  const stats = { home: empty(), away: empty() };
+  const events: FastEvent[] = [];
+  const edge = { home: tacticalEdge(teams.home, teams.away), away: tacticalEdge(teams.away, teams.home) };
+  const homeAdvantage = context.homeAdvantage !== false ? .095 : 0;
+  const baseBalance = clamp((teams.home.ability - teams.away.ability) * .047 + edge.home - edge.away + homeAdvantage, -.78, .78);
+  const [aggH, aggA] = context.aggregate || [0, 0];
+  let possession = 0, periods = 0;
+  const block = (start: number) => {
+    const numerical = (stats.away.reds - stats.home.reds) * .15;
+    const tired = (teams.home.condition - teams.away.condition) * .003;
+    const balance = clamp(baseBalance + tired + numerical, -.95, .95);
+    possession += 50 + balance * 19 + (teams.home.build - teams.away.build) * .17;
+    periods++;
+    const startScore = { ...score };
+    for (const side of sides) {
+      const isHome = side === 'home';
+      const opp = isHome ? 'away' : 'home';
+      const attack = teams[side], defense = teams[opp], s = stats[side];
+      const sign = isHome ? 1 : -1;
+      const instructions = attack.instructions;
+      const goalDiff = startScore[side] - startScore[opp] + (context.decider ? sign * (aggH - aggA) : 0);
+      const chasing = start >= 60 && (goalDiff < 0 || (goalDiff === 0 && context.mustWin?.[side])) ? 1.08 : 1;
+      const exposure = start >= 60 && goalDiff > 0 ? 1.05 : 1;
+      const pace = tuning.pace * (1 + (instructions.ritmo - 3) * .035 + (instructions.presencaArea - 3) * .023);
+      const foulCount = poisson(rng, 1.75 * tuning.discipline * (1 + (instructions.agressividade - 3) * .12));
+      s.fouls += foulCount;
+      for (let f = 0; f < foulCount; f++) {
+        const minute = start + rng.int(1, 15);
+        if (rng.next() < .0085 && s.reds < 3) { s.reds++; events.push({ type: 'red', minute, side }); }
+        else if (rng.next() < .189) { s.yellows++; events.push({ type: 'yellow', minute, side }); }
+      }
+      s.corners += poisson(rng, .78 * (1 + (instructions.amplitude - 3) * .10) * Math.exp(sign * balance * .40));
+      const injuryChance = .027 * (1 + Math.max(0, 85 - attack.condition) * .043 + (start >= 90 ? .24 : 0));
+      if (rng.next() < injuryChance) { s.injuries++; events.push({ type: 'injury', minute: start + rng.int(1, 15), side }); }
+      const shoots = poisson(rng, 2.36 * pace * (1 + .32 * Math.abs(balance)) * Math.exp(sign * balance * .62 + edge[side]) / Math.cosh(balance * .62) * chasing * exposure);
+      const penalty = rng.next() < .0145 * Math.exp(sign * balance * .4);
+      if (penalty) s.penalties++;
+      for (let i = 0; i < shoots + Number(penalty); i++) {
+        const kick = i === shoots;
+        const minute = start + rng.int(1, 15);
+        const roll = rng.next();
+        const raw = kick ? .78 : roll < .65 ? .045 : roll < .93 ? .145 : .31;
+        const xg = kick ? raw : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .14 * Math.abs(balance)), .025, .62);
+        const hit = kick ? .89 : clamp(.35 + (xg - .111) * .56 + (attack.finish - 64) * .0015, .25, .70);
+        const conversion = clamp(xg * (1 + (attack.finish - defense.keeper) * .004) / hit, .02, .95);
+        s.shots++;
+        s.xg += xg;
+        if (rng.next() < hit) {
+          s.onTarget++;
+          if (rng.next() < conversion) { score[side]++; events.push({ type: 'goal', minute, side, ...(kick ? { penalty: true } : {}) }); continue; }
+        }
+        if (kick) events.push({ type: 'penalty_miss', minute, side, penalty: true });
+      }
+    }
+  };
+  for (let minute = 0; minute < 90; minute += 15) block(minute);
+  const extraTime = !!(context.extraTime && score.home + aggH === score.away + aggA);
+  if (extraTime) { block(90); block(105); }
+  stats.home.possession = Math.round(clamp(possession / periods, 25, 75));
+  stats.away.possession = 100 - stats.home.possession;
+  const totals = { shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, yellows: 0, reds: 0, penalties: 0, injuries: 0, homePossession: stats.home.possession };
+  for (const key of ['shots', 'onTarget', 'xg', 'fouls', 'corners', 'yellows', 'reds', 'penalties', 'injuries'] as const) totals[key] = stats.home[key] + stats.away[key];
+  return { homeGoals: score.home, awayGoals: score.away, extraTime, events: events.sort((a, b) => a.minute - b.minute), stats, totals };
+}
+
+type KickTeam = { takers: EnginePlayer[]; keeper: EnginePlayer };
+export function shootoutFromPlayers(home: KickTeam, away: KickTeam, seed: number) {
+  const rng = createRng(deriveSeed(seed, 'shootout-football-v2'));
+  const size = Math.min(home.takers.length, away.takers.length);
+  if (!size) return null;
+  const quality = (p: EnginePlayer) => p.attributes.finalizacao * .48 + p.attributes.tecnica * .12 + p.attributes.compostura * .3 + p.condition * .1;
+  const order = (team: KickTeam) => team.takers.slice().sort((a, b) => quality(b) - quality(a) || a.id.localeCompare(b.id)).slice(0, size);
+  const takers = { home: order(home), away: order(away) };
+  const score = { home: 0, away: 0 };
+  const kicks: { side: Side; player: string; scored: boolean }[] = [];
+  const first = rng.next() < .5 ? 'home' : 'away';
+  const second = first === 'home' ? 'away' : 'home';
+  const take = (side: Side, i: number) => {
+    const keeper = (side === 'home' ? away : home).keeper;
+    const taker = takers[side][i % size];
+    const saving = .6 * keeper.attributes.reflexos + .4 * keeper.attributes.posicionamentoGol;
+    const scored = rng.next() < clamp(.75 + (quality(taker) - saving) * .004, .58, .88);
+    if (scored) score[side]++;
+    kicks.push({ side, player: taker.id, scored });
+  };
+  for (let i = 0; i < 5 || score.home === score.away; i++) {
+    take(first, i);
+    if (i < 5 && (score[first] > score[second] + 5 - i || score[second] > score[first] + 4 - i)) break;
+    take(second, i);
+    if (i < 5 && Math.abs(score.home - score.away) > 4 - i) break;
+  }
+  return { ...score, winner: score.home > score.away ? 'home' as const : 'away' as const, kicks };
+}
