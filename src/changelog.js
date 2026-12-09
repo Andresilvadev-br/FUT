@@ -14,10 +14,13 @@ window.BRASFC_CHANGELOG = [
       'Vantagem do treinador de verdade contra a IA, maior quanto mais fraco o seu time for em relação ao adversário. Vale para todas as carreiras, inclusive as salvas; entre dois treinadores, se anula.'
     ],
     melhorias: [
-      'Preços dos jogadores mais altos e mais íngremes: overall 60 ≈ 7 mi (era 4), 70 ≈ 33 mi (era 16), 75 ≈ 70 mi (era 32). Jogador fraco quase não muda.'
+      'Preços dos jogadores mais altos e mais íngremes: overall 60 ≈ 7 mi (era 4), 70 ≈ 33 mi (era 16), 75 ≈ 70 mi (era 32). Jogador fraco quase não muda.',
+      'Painéis da rodada ao vivo mostram um personagem do treinador (terno e gravata na cor do clube) no lugar do escudo, que repetia o do jogo logo abaixo.'
     ],
     otimizacoes: [],
-    correcoes: []
+    correcoes: [
+      'Rodada salva no meio com a revisão nova das regras era recusada como "dados inválidos" ao abrir.'
+    ]
   },
   {
     version: '1.0.4',

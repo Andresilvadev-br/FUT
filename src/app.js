@@ -179,6 +179,27 @@
     const image = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || '') ? '<img src="' + club.crest + '" alt="">' : esc(code);
     return '<span class="crest ' + size + '" style="--club:' + color + '" aria-hidden="true">' + image + '</span>';
   }
+  // Personagem do treinador: rosto, cabelo (ou boné do clube), terno e gravata na cor do clube. A aparência sai do nome,
+  // então cada treinador tem sempre a mesma cara.
+  function coachFace(name, club, size = '') {
+    const color = /^#[0-9a-f]{6}$/i.test(club?.color) ? club.color : '#1c7f6c';
+    const n = V2.hash(String(name || 'Treinador'));
+    const skin = ['#f2c9a0', '#d9a273', '#b07a4f', '#7d5536'][n % 4];
+    const hair = ['#2a1d14', '#5a3a22', '#9a9a9a', '#1b1b1b', '#b5782f'][(n >> 3) % 5];
+    const style = (n >> 6) % 4;
+    const top = style === 0 ? '<path d="M20.5 25c-1-10 6-15.5 11.5-15.5S44.5 15 43.5 25c-2-5-6-7.5-11.5-7.5S22.5 20 20.5 25z" fill="' + hair + '"/>'
+      : style === 1 ? '<path d="M20 22c0-8 5.5-12.5 12-12.5S44 14 44 22H20z" fill="' + color + '" stroke="#0005" stroke-width="1"/><path d="M18 22.5h28c0 2.2-1 3.2-3 3.2H21c-2 0-3-1-3-3.2z" fill="' + color + '" stroke="#0005" stroke-width="1"/><circle cx="32" cy="10.4" r="1.4" fill="#fff9"/>'
+      : style === 2 ? '<path d="M20.6 26c-.8-4 0-7 1.6-8.6M43.4 26c.8-4 0-7-1.6-8.6" stroke="' + hair + '" stroke-width="3.2" stroke-linecap="round" fill="none"/>'
+      : '<path d="M20.5 27c-2-12 5-17.5 11.5-17.5S45.5 15 43.5 27c-1-4-2-6-3-7-3 1.5-13 1.5-16 0-1 1-2 3-4 7z" fill="' + hair + '"/>';
+    return '<span class="coach-face ' + size + '" style="--club:' + color + '" aria-hidden="true"><svg viewBox="0 0 64 64">' +
+      '<path d="M9 64c0-13.5 10-21 23-21s23 7.5 23 21z" fill="#263443" stroke="#0007" stroke-width="1.2"/>' +
+      '<path d="M25.5 43.5L32 55l6.5-11.5z" fill="#f4f4f4"/><path d="M32 46.5l-2.6 3.2 2.6 10.3 2.6-10.3z" fill="' + color + '" stroke="#0006" stroke-width=".8"/>' +
+      '<rect x="28" y="35" width="8" height="9" rx="3" fill="' + skin + '"/>' +
+      '<circle cx="20.3" cy="28" r="2.6" fill="' + skin + '"/><circle cx="43.7" cy="28" r="2.6" fill="' + skin + '"/>' +
+      '<ellipse cx="32" cy="27" rx="11.5" ry="12.8" fill="' + skin + '"/>' + top +
+      '<circle cx="27.6" cy="28" r="1.5" fill="#1d1d1d"/><circle cx="36.4" cy="28" r="1.5" fill="#1d1d1d"/>' +
+      '<path d="M28.2 33.4q3.8 2.8 7.6 0" stroke="#5b2e1f" stroke-width="1.6" stroke-linecap="round" fill="none"/></svg></span>';
+  }
   function shirt(club, label = '') {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
     if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.kit || '')) return '<img class="shirt" src="' + club.kit + '" alt="">';
@@ -1969,7 +1990,7 @@
     const side = (club, key, goals) => '<span class="sp-side ' + key + (sides.includes(key) ? ' mine' : '') + '"' + ' data-action="live-subs" data-value="' + index + '" role="button" tabindex="0" title="' + (sides.includes(key) ? 'Substituições e tática' : 'Ver escalação') + '">' +
       crest(club, 'large') + '<span class="sp-name">' + esc(club.name) + '</span></span>';
     return '<article class="sp-card ' + state + '" style="--club:' + colorOf(lead) + ';--home:' + colorOf(home) + ';--away:' + colorOf(away) + '">' +
-      '<header class="sp-coach">' + crest(lead, 'large') + '<div><b>' + esc(names || lead.name) + '</b><small>' + esc(lead.name) + '</small></div>' +
+      '<header class="sp-coach">' + coachFace(names.split(' × ')[0], lead, 'large') + '<div><b>' + esc(names || lead.name) + '</b><small>' + esc(lead.name) + '</small></div>' +
         '<span class="sp-clock"><b>' + esc(clock.label) + '</b>' + (clock.period ? '<small>' + esc(clock.period) + '</small>' : '') + result + '</span></header>' +
       '<div class="sp-score">' + side(home, 'home') + '<span class="sp-nums"><b>' + view.home.goals + '</b><i>×</i><b>' + view.away.goals + '</b></span>' + side(away, 'away') + '</div>' +
       '<div class="sp-progress"><i style="width:' + Math.round(clock.progress * 100) + '%"></i></div>' +

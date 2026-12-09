@@ -223,3 +223,20 @@ test('rodada da projeção da Fase 02.1 preserva os eventos após o núcleo terr
   assert.equal(createHash('sha256').update(JSON.stringify(results)).digest('hex'),
     'fc42c4ea8eecbc52c8477853140d6365fefb5d597dc80e84eb0b1fc4925e0149');
 });
+
+test('a revisão atual aplica a vantagem do treinador só contra a IA e retoma a rodada salva', () => {
+  const state = V.createCareer(catalog, ['BRA'], [{ name: 'Atual', clubId: 'bra-1-1' }], 'vantagem-treinador');
+  const round = V.beginRound(state);
+  const index = round.entries.findIndex(item => item.match);
+  assert.equal(round.engine, V.engineVersion);
+  assert.ok(round.entries[index].edge.points >= .5, 'o time humano recebe a vantagem');
+  assert.equal(round.entries.filter(item => item.edge).length, 1, 'jogos só da IA não recebem vantagem');
+  assert.equal(V.beginRound(state, 'v2-football-4').entries[index].edge, undefined, 'a revisão anterior segue sem vantagem');
+  state.liveLog = { engine: round.engine, week: state.week, year: state.year, tick: 600, decisions: [] };
+  const recovered = V.prepareState(V2Saves.validate(JSON.parse(JSON.stringify(state))));
+  const resumed = V.resumeRound(recovered, recovered.liveLog);
+  assert.deepEqual(resumed.entries[index].match.runToEnd(), round.entries[index].match.runToEnd());
+  const duelState = V.createCareer(catalog, ['BRA'], [{ name: 'A', clubId: 'bra-1-1' }, { name: 'B', clubId: 'bra-1-2' }], 'vantagem-duelo');
+  const derby = V.beginRound(duelState).entries.find(item => item.match && ['bra-1-1', 'bra-1-2'].includes(item.fixture.home) && ['bra-1-1', 'bra-1-2'].includes(item.fixture.away));
+  if (derby) assert.equal(derby.edge, undefined, 'entre dois treinadores a vantagem se anula');
+});

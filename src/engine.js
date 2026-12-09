@@ -8,7 +8,10 @@ globalThis.V2 = (() => {
   const PREVIOUS_FOOTBALL = 'v2-football-1';
   const EARLY_EQUILIBRIUM = 'v2-football-2';
   const MEASURED_EQUILIBRIUM = 'v2-football-3';
-  const FOOTBALL_VERSION = 'v2-football-4';
+  const TERRITORIAL = 'v2-football-4';
+  // v2-football-5: núcleo territorial + vantagem do treinador de verdade contra a IA.
+  const FOOTBALL_VERSION = 'v2-football-5';
+  const territorial = revision => revision === FOOTBALL_VERSION || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
   const formations = Object.fromEntries(M.FORMATION_IDS.map(id => {
@@ -1482,7 +1485,7 @@ globalThis.V2 = (() => {
   }
   function applyAftermath(played, home, away, entry, full) {
     const key = cupKey(entry.fixture);
-    const current = entry.revision === FOOTBALL_VERSION;
+    const current = territorial(entry.revision);
     const yellowLimit = current ? 5 : 3;
     for (const [side, club] of [['home', home], ['away', away]]) {
       const lineup = entry.lineups[side];
@@ -2242,9 +2245,19 @@ globalThis.V2 = (() => {
   function humanTeams(state) {
     return new Set(state.coaches.flatMap(coach => [coach.clubId, coach.nation && 'sel:' + coach.nation]).filter(Boolean));
   }
+  // Vantagem do treinador: EDGE_BASE pontos em todos os atributos do time humano, mais EDGE_UNDERDOG de cada ponto de
+  // força que o adversário tiver a mais. Com o pior time do campeonato ainda dá para brigar; com time forte, o bônus é pequeno.
+  const EDGE_BASE = typeof globalThis.BRASFC_EDGE_BASE === 'number' ? globalThis.BRASFC_EDGE_BASE : .5;
+  const EDGE_UNDERDOG = typeof globalThis.BRASFC_EDGE_UNDERDOG === 'number' ? globalThis.BRASFC_EDGE_UNDERDOG : .45;
+  const coachEdge = gap => EDGE_BASE + EDGE_UNDERDOG * Math.max(0, gap);
+  function withEdge(setup, edge) {
+    if (!setup || !(edge > 0)) return setup;
+    return { ...setup, players: setup.players.map(player => ({ ...player,
+      attributes: Object.fromEntries(Object.entries(player.attributes).map(([key, value]) => [key, typeof value === 'number' ? clamp(value + edge, 1, 99) : value])) })) };
+  }
   function beginRound(state, revision = FOOTBALL_VERSION) {
     prepareState(state);
-    const equilibrium = revision === FOOTBALL_VERSION || revision === MEASURED_EQUILIBRIUM || revision === EARLY_EQUILIBRIUM;
+    const equilibrium = territorial(revision) || revision === MEASURED_EQUILIBRIUM || revision === EARLY_EQUILIBRIUM;
     const advanced = equilibrium || revision === PREVIOUS_FOOTBALL;
     const humans = humanTeams(state);
     const reports = advanced ? publicReports(state.results) : null;
@@ -2260,7 +2273,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, futureWeeks), equilibrium,
-        projection: revision === FOOTBALL_VERSION ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -2281,6 +2294,12 @@ globalThis.V2 = (() => {
         played.add(away.id);
         if (advanced) {
           entry.setups = { home: left.setup, away: right.setup };
+          // Vantagem do treinador de verdade (revisão 5): só contra a IA; entre dois humanos se anula.
+          if (revision === FOOTBALL_VERSION && humans.has(home.id) !== humans.has(away.id)) {
+            const side = humans.has(home.id) ? 'home' : 'away', rival = side === 'home' ? 'away' : 'home';
+            entry.edge = { side, points: Math.round(coachEdge(ratings[rival] - ratings[side]) * 10) / 10 };
+            entry.setups[side] = withEdge(entry.setups[side], entry.edge.points);
+          }
           entry.tactical = { home: observedPlan(left.setup), away: observedPlan(right.setup) };
           if (humans.has(home.id) || humans.has(away.id)) {
             entry.match = new M.Match({ ...entry.setups, seed, rules: M.matchEngineRules(context),
@@ -2361,7 +2380,7 @@ globalThis.V2 = (() => {
     aiEconomy(state);
     const playedThisWeek = new Set(results.filter(result => !result.forfeit).flatMap(result => [result.home, result.away]));
     const selectedPlayers = new Set([...playedThisWeek].filter(id => id.startsWith('sel:')).flatMap(id => teamOf(state, id)?.callup || []));
-    const advanced = round.engine === FOOTBALL_VERSION || round.engine === MEASURED_EQUILIBRIUM || round.engine === EARLY_EQUILIBRIUM || round.engine === PREVIOUS_FOOTBALL;
+    const advanced = territorial(round.engine) || round.engine === MEASURED_EQUILIBRIUM || round.engine === EARLY_EQUILIBRIUM || round.engine === PREVIOUS_FOOTBALL;
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players) {
         if (advanced && player.rehab > 0) player.rehab--;
