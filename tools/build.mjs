@@ -18,6 +18,7 @@ for (const [placeholder, name] of Object.entries({
   APP_MOTION: 'vendor/ultra-motion-x.js',
   // Premium Motion: manifesto de novidades e a camada cinematográfica sobre o Ultra Motion X.
   APP_CHANGELOG: 'changelog.js',
+  APP_SPONSORS: 'sponsor-art.js',
   APP_CINEMA: 'cinema.js',
   APP_INTERFACE: 'app.js'
 })) {

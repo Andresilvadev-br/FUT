@@ -316,3 +316,7 @@ tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var
 .coach-market table { width: 100%; table-layout: fixed; }
 .coach-market td, .coach-market th { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .coach-market th:last-child, .coach-market td:last-child { width: 3.6em; }
+/* Logos dos patrocinadores: placa 240×96 (5:2) com emblema e nome */
+.brand-plate { display: inline-block; flex: none; aspect-ratio: 5 / 2; border-radius: 10px; overflow: hidden; box-shadow: 0 4px 12px #0005, inset 0 0 0 1px #ffffff14; }
+.brand-plate img { display: block; width: 100%; height: 100%; }
+.brand-card .brand-plate { margin: 0 auto 4px; }

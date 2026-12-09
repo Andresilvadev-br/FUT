@@ -1246,7 +1246,7 @@
       '<p class="muted">Nada nesta temporada.</p>') + '</section>';
     const recent = club.finances.slice(0, 8);
     return '<div class="finance-grid fill"><div class="stack">' + bookTable('Receitas da temporada', income) + bookTable('Despesas da temporada', costs) + '</div>' +
-      '<div class="stack">' + (club.sponsor && club.sponsor.until >= career.year ? '<section class="panel sponsor-mini">' + brandLogo(club.sponsor.name, 40, club.sponsor.sponsorId) +
+      '<div class="stack">' + (club.sponsor && club.sponsor.until >= career.year ? '<section class="panel sponsor-mini">' + brandLogo(club.sponsor.name, 40, club.sponsor.sponsorId, club.sponsor.kind) +
         '<div><small>Patrocinador master' + scopeTag(club.sponsor.scope) + '</small><b>' + esc(club.sponsor.name) + '</b></div><span>' + short(club.sponsor.perRound) + '<i>/rodada</i></span></section>' : '') +
       '<section class="panel"><h3>Saldo na temporada</h3>' + cashChart(club) + '</section>' +
       '<section class="panel"><h3>Últimas movimentações</h3>' + (recent.length ? tableMarkup(['Sem.', 'Categoria', 'Descrição', 'Valor'], recent.map(entry =>
@@ -1277,36 +1277,12 @@
         '<p class="hint">A obra é paga na hora. A capacidade nova vale quando a obra termina; a manutenção cresce com o estádio.</p>') + '</section></div>';
   }
   // Marca de cada patrocinador: ícone do ramo e cor própria (empresas fictícias do jogo).
-  const BRANDS = {
-    Banco: ['#1d4ed8', '<path d="M3 9l9-5 9 5M5 10v7M9.5 10v7M14.5 10v7M19 10v7M3 20h18"/>'],
-    Rede: ['#ea580c', '<path d="M3 5h2l2.2 10.5h11L20 8H6.4"/><circle cx="9" cy="19" r="1.4"/><circle cx="17" cy="19" r="1.4"/>'],
-    Viação: ['#0f766e', '<rect x="4" y="4" width="16" height="13" rx="2.5"/><path d="M4 11h16M7.5 20v-3M16.5 20v-3"/><circle cx="8" cy="14" r=".8"/><circle cx="16" cy="14" r=".8"/>'],
-    Seguros: ['#0369a1', '<path d="M12 3l7 3v5.5c0 4.2-3 7.4-7 9.5-4-2.1-7-5.3-7-9.5V6z"/><path d="M8.8 12l2.3 2.3 4.2-4.6"/>'],
-    Construtora: ['#a16207', '<path d="M4 21V9l6-4v16M10 21h10V11l-6-3M14 13h2M14 17h2M6.5 13h1M6.5 17h1"/>'],
-    Telecom: ['#7c3aed', '<path d="M12 20v-7M8.5 9.5a5 5 0 017 0M6 7a8.5 8.5 0 0112 0M12 13a1.2 1.2 0 100-.1"/>'],
-    Cervejaria: ['#b45309', '<path d="M6 7h10v12a2 2 0 01-2 2H8a2 2 0 01-2-2zM16 10h2.2a1.8 1.8 0 011.8 1.8v2.4a1.8 1.8 0 01-1.8 1.8H16M6 7a3 3 0 013-3 3 3 0 015 0 2.5 2.5 0 012 3"/>'],
-    Farmácias: ['#16a34a', '<path d="M9.5 4h5v5.5H20v5h-5.5V20h-5v-5.5H4v-5h5.5z"/>'],
-    Energia: ['#ca8a04', '<path d="M13 3L5 13.5h6L10 21l8-10.5h-6z"/>'],
-    Supermercados: ['#dc2626', '<path d="M4 9h16l-1.6 10.2a1.8 1.8 0 01-1.8 1.5H7.4a1.8 1.8 0 01-1.8-1.5zM8 9l3-5M16 9l-3-5M9 13v4M12 13v4M15 13v4"/>'],
-    Aço: ['#475569', '<path d="M5 5h14M5 19h14M12 5v14M8 5v2M16 5v2M8 17v2M16 17v2"/>'],
-    Linhas: ['#0284c7', '<path d="M21 15.5l-8-3.2V6a1.5 1.5 0 00-3 0v6.3L2 15.5v2l8-2V19l-2.5 1.6V22L11.5 21l4 1v-1.4L13 19v-3.5l8 2z"/>'],
-    Café: ['#78350f', '<path d="M5 9h11v6a5 5 0 01-5 5h-1a5 5 0 01-5-5zM16 10.5h1.6a2.4 2.4 0 010 4.8H16M8.5 3.5c-.8 1 .8 2 0 3M12 3.5c-.8 1 .8 2 0 3"/>'],
-    Moto: ['#be123c', '<circle cx="6" cy="16" r="3.2"/><circle cx="18" cy="16" r="3.2"/><path d="M6 16l4.5-6h4l3.5 6M10.5 10L9 7H6.5M14.5 10l1.5-3h2.5"/>'],
-    Imobiliária: ['#059669', '<path d="M3 11l9-7 9 7M5.5 9.5V20h13V9.5M10 20v-5.5h4V20"/>'],
-    Frigorífico: ['#b91c1c', '<path d="M6 4h12v16H6zM6 10h12M9 7h.01M9 13v3"/>'],
-    Moinho: ['#a16207', '<path d="M12 12L5 5M12 12l7-7M12 12l-7 7M12 12l7 7"/><circle cx="12" cy="12" r="1.5"/>'],
-    Atacadão: ['#ea580c', '<path d="M3 10l9-6 9 6v10H3zM8 20v-6h8v6"/>'],
-    Posto: ['#0f766e', '<path d="M5 20V5a1 1 0 011-1h7a1 1 0 011 1v15M4 20h11M14 9h2a2 2 0 012 2v5a1.5 1.5 0 003 0V9l-3-3M7 8h5"/>'],
-    Laticínio: ['#0ea5e9', '<path d="M9 3h6M10 3v3l-3 4v10h10V10l-3-4V3M7 14h10"/>'],
-    Grupo: ['#4f46e5', '<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>'],
-    Têxtil: ['#db2777', '<path d="M8 4l-4 3 2.5 3.5L8 9.5V20h8V9.5l1.5 1L20 7l-4-3c-.5 1.6-2 2.6-4 2.6S8.5 5.6 8 4z"/>']
-  };
-  function brandLogo(name, size = 46, sponsorId = '') {
+  function brandLogo(name, size = 46, sponsorId = '', kind = '') {
     // Logo oficial só de pacote com licença declarada, guardado no banco local (funciona offline).
     const def = sponsorId && V2.sponsorDef(career, sponsorId);
     if (def?.logo) return '<span class="brand-logo licensed" style="width:' + size + 'px;height:' + size + 'px" title="' + esc('Licença: ' + def.license) + '"><img src="' + def.logo + '" alt="' + esc(def.name) + '"></span>';
-    const [color, glyph] = BRANDS[String(name).split(' ')[0]] || ['#334155', '<circle cx="12" cy="12" r="7"/>'];
-    return '<span class="brand-logo" style="--brand:' + color + ';width:' + size + 'px;height:' + size + 'px"><svg viewBox="0 0 24 24" width="' + Math.round(size * .56) + '" height="' + Math.round(size * .56) + '" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + glyph + '</svg></span>';
+    // Logo da marca: imagem própria do jogo (placa com emblema e nome).
+    return '<span class="brand-plate" style="height:' + size + 'px"><img src="' + SponsorArt.logo(name, kind) + '" alt="' + esc(name) + '"></span>';
   }
   const TV_ICONS = {
     liga: '<path d="M7 4h10v4a5 5 0 01-10 0zM12 13v4M8 20h8M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3"/>',
@@ -1326,15 +1302,15 @@
     if (!offers[sponsorPick] || offers[sponsorPick].withdrawn) sponsorPick = offers.findIndex(offer => !offer.withdrawn);
     const pick = offers[sponsorPick];
     const sponsorBody = active ?
-      '<div class="brand-contract">' + brandLogo(club.sponsor.name, 64, club.sponsor.sponsorId) + '<div><small>Patrocinador master' + scopeTag(club.sponsor.scope) + '</small><b>' + esc(club.sponsor.name) + '</b><span>Contrato até ' + club.sponsor.until + '</span></div></div>' +
+      '<div class="brand-contract">' + brandLogo(club.sponsor.name, 64, club.sponsor.sponsorId, club.sponsor.kind) + '<div><small>Patrocinador master' + scopeTag(club.sponsor.scope) + '</small><b>' + esc(club.sponsor.name) + '</b><span>Contrato até ' + club.sponsor.until + '</span></div></div>' +
         '<div class="deal-stats"><div><small>Por rodada</small><b class="positive">' + short(club.sponsor.perRound) + '</b></div><div><small>Na temporada</small><b>' + season(club.sponsor.perRound) + '</b></div>' +
         '<div><small>Bônus por vitória</small><b>' + (club.sponsor.winBonus ? short(club.sponsor.winBonus) : '—') + '</b></div></div>' +
         '<p class="hint">Novas propostas chegam quando o contrato terminar.</p>' :
       '<div class="brand-picker" role="radiogroup" aria-label="Propostas de patrocínio">' + offers.map((offer, index) =>
         '<button type="button" class="brand-card' + (index === sponsorPick ? ' on' : '') + (offer.withdrawn ? ' gone' : '') + '" role="radio" aria-checked="' + (index === sponsorPick) + '" data-umx-press data-action="sponsor-pick" data-value="' + index + '"' + (offer.withdrawn ? ' disabled' : '') + '>' +
-          brandLogo(offer.name, 46, offer.sponsorId) + '<b>' + esc(offer.name) + '</b><small>' + kinds[offer.id] + scopeTag(offer.scope) + '</small><span>' + short(offer.perRound) + '<i>/rodada</i></span>' +
+          brandLogo(offer.name, 56, offer.sponsorId, offer.kind) + '<b>' + esc(offer.name) + '</b><small>' + kinds[offer.id] + scopeTag(offer.scope) + '</small><span>' + short(offer.perRound) + '<i>/rodada</i></span>' +
           (offer.withdrawn ? '<em class="tag-out">Retirou</em>' : offer.talk ? '<em class="tag-up">+' + offer.talk.slice(2) + '%</em>' : '') + '</button>').join('') + '</div>' +
-        (pick ? '<div class="brand-detail">' + brandLogo(pick.name, 58, pick.sponsorId) + '<div class="bd-text"><b>' + esc(pick.name) + '</b><small>' + esc(pick.note) + '</small></div>' +
+        (pick ? '<div class="brand-detail">' + brandLogo(pick.name, 58, pick.sponsorId, pick.kind) + '<div class="bd-text"><b>' + esc(pick.name) + '</b><small>' + esc(pick.note) + '</small></div>' +
           '<div class="deal-stats"><div><small>Por rodada</small><b class="positive">' + short(pick.perRound) + '</b></div><div><small>Na temporada</small><b>' + season(pick.perRound) + '</b></div>' +
           '<div><small>Bônus por vitória</small><b>' + (pick.winBonus ? short(pick.winBonus) : '—') + '</b></div><div><small>Duração</small><b>' + count(pick.seasons, 'temporada', 'temporadas') + '</b></div></div>' +
           '<div class="actions">' + btn('Assinar com ' + esc(pick.name), 'choose-sponsor', String(pick.id), 'primary', career.complete) +

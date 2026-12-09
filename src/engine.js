@@ -1325,11 +1325,19 @@ globalThis.V2 = (() => {
     return Math.round(median(ids.map(id => wagesOf(state.clubs[id]))) * .5 / 1000) * 1000;
   }
   // Patrocinadores fictícios por alcance. Marcas reais só entram por pacote com licença declarada (state.sponsorDefs).
-  const SPONSORS = ['Banco Horizonte', 'Rede Mercantil', 'Viação Estrela', 'Seguros Atlântico', 'Construtora Pilar', 'Telecom Aurora', 'Cervejaria Serra', 'Farmácias Vida',
-    'Energia Delta', 'Supermercados Real', 'Aço Brasil Sul', 'Linhas Aéreas Rota', 'Café Planalto', 'Moto Veloz', 'Imobiliária Norte', 'Têxtil Garra'];
-  const SPONSORS_GLOBAL = ['Linhas Aéreas Atlântida', 'Banco Meridiano Global', 'Telecom Órbita', 'Energia Boreal', 'Seguros Continental', 'Aço Titan', 'Moto Zenith', 'Café Ultramar'];
+  // Marcas inspiradas no conceito de patrocinadores reais do futebol, com nomes próprios (sem logos nem nomes reais).
+  // [nome, segmento]: o segmento escolhe o ícone e a cor na tela. Marcas reais só entram por pacote licenciado.
+  const SPONSORS_GLOBAL = [['Tribanda', 'esporte'], ['Vitorex', 'esporte'], ['Jaguara Sports', 'esporte'], ['Dunas Airways', 'aerea'], ['Golfo Air', 'aerea'],
+    ['Rubi Cola', 'refri'], ['Onda Azul Cola', 'refri'], ['Estrela Verde Lager', 'cerveja'], ['Três Estrelas Eletrônicos', 'eletronico'], ['Duplo Card', 'cartao'],
+    ['Bisão Energy', 'energetico'], ['Kansei Motors', 'carro'], ['Orbis Telecom', 'telecom'], ['Banco Meridiano', 'banco']];
+  const SPONSORS_BRA = [['Cerveja Braúna', 'cerveja'], ['Itaquara Cerveja', 'cerveja'], ['Cofre Federal', 'banco'], ['Banco da Nação', 'banco'], ['Banco Bravo', 'banco'],
+    ['Petrolar', 'energia'], ['Vivaz Telecom', 'telecom'], ['Clarim Telecom', 'telecom'], ['Magazine Lúcia', 'varejo'], ['Casas Pará', 'varejo'],
+    ['Guaraná Ártico', 'refri'], ['Palpitex Bet', 'aposta'], ['Pixaposta', 'aposta'], ['Esportiva Bet', 'aposta'], ['Penalty Max', 'esporte'], ['Unimédica Saúde', 'saude']];
+  const SPONSORS = [['Banco Horizonte', 'banco'], ['Rede Mercantil', 'varejo'], ['Viação Estrela', 'onibus'], ['Seguros Atlântico', 'seguro'], ['Construtora Pilar', 'construtora'],
+    ['Telecom Aurora', 'telecom'], ['Cervejaria Serra', 'cerveja'], ['Farmácias Vida', 'saude'], ['Energia Delta', 'energia'], ['Supermercados Real', 'varejo'],
+    ['Linhas Aéreas Rota', 'aerea'], ['Moto Veloz', 'carro'], ['Imobiliária Norte', 'construtora'], ['Palpite Certo Bet', 'aposta']];
   // Regionais: setor + praça (cidade do clube ou o gentílico do estado: "Café Paulista", "Banco Gaúcho").
-  const SPONSORS_LOCAL = ['Café', 'Banco', 'Frigorífico', 'Moinho', 'Atacadão', 'Posto', 'Laticínio', 'Grupo'];
+  const SPONSORS_LOCAL = [['Café', 'cafe'], ['Banco', 'banco'], ['Frigorífico', 'frigorifico'], ['Moinho', 'moinho'], ['Atacadão', 'varejo'], ['Posto', 'energia'], ['Laticínio', 'laticinio'], ['Grupo', 'grupo']];
   const SPONSOR_SCOPES = { internacional: 'Internacional', nacional: 'Nacional', regional: 'Regional' };
   // Alcance de cada proposta (fixo, por vitória, equilibrado) pelo porte do clube.
   function sponsorScopes(club) {
@@ -1347,15 +1355,15 @@ globalThis.V2 = (() => {
     const local = club.city || STATE_NAMES[club.state] || countryName(club.country);
     const fictional = {
       internacional: [...SPONSORS_GLOBAL].sort(() => rng() - .5),
-      nacional: [...SPONSORS].sort(() => rng() - .5),
-      regional: [...SPONSORS_LOCAL].sort(() => rng() - .5).map(word => word + ' ' + local)
+      nacional: [...(club.country === 'BRA' ? SPONSORS_BRA : SPONSORS)].sort(() => rng() - .5),
+      regional: [...SPONSORS_LOCAL].sort(() => rng() - .5).map(([word, kind]) => [word + ' ' + local, kind])
     };
     return sponsorScopes(club).map(scope => {
       const licensed = licensedFor(state, club, scope).filter(def => !used.has(def.name)).sort(() => rng() - .5)[0];
       if (licensed) { used.add(licensed.name); return { name: licensed.name, scope, sponsorId: licensed.id }; }
-      const name = fictional[scope].find(entry => !used.has(entry)) || SPONSORS.find(entry => !used.has(entry));
+      const [name, kind] = fictional[scope].find(([entry]) => !used.has(entry)) || SPONSORS.find(([entry]) => !used.has(entry));
       used.add(name);
-      return { name, scope };
+      return { name, scope, kind };
     });
   }
   function sponsorOffers(state, club) {
@@ -1404,7 +1412,7 @@ globalThis.V2 = (() => {
       if (!offer || Number(index) !== 2) throw Error('Essa empresa retirou a proposta.');
     }
     if (!offer) throw Error('Proposta de patrocínio inválida.');
-    club.sponsor = { name: offer.name, scope: offer.scope, ...(offer.sponsorId ? { sponsorId: offer.sponsorId } : {}), perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
+    club.sponsor = { name: offer.name, scope: offer.scope, ...(offer.kind ? { kind: offer.kind } : {}), ...(offer.sponsorId ? { sponsorId: offer.sponsorId } : {}), perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
     return club.sponsor;
   }
   // Contrato de TV: o clube escolhe o modelo na temporada (o longo prende por três).

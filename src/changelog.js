@@ -3,6 +3,22 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.2.1',
+    date: '2026-12-09',
+    title: 'Marcas com cara de futebol',
+    summary: 'Patrocinadores inspirados nas marcas que vestem o futebol, com nomes próprios: material esportivo, cerveja, banco, aposta, telecom, companhia aérea.',
+    highlights: [
+      { demo: 'steps', title: 'Patrocinadores repaginados', text: 'Tribanda, Vitorex, Dunas Airways e Três Estrelas Eletrônicos para os grandes; Cerveja Braúna, Cofre Federal, Guaraná Ártico e Palpitex Bet no Brasil; empresas da região para os menores. Cada marca tem o próprio logo, uma imagem desenhada para o jogo que aparece nas propostas, no contrato e nas finanças.' }
+    ],
+    novidades: [],
+    melhorias: [
+      'Patrocinadores nacionais do Brasil com o jeitão das marcas do Brasileirão (bancos, cervejas, apostas, telecom e varejo); clubes de outros países recebem marcas genéricas.',
+      'Logo de cada patrocinador como imagem (emblema e nome), gerado no próprio jogo e disponível offline.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '1.2.0',
     date: '2026-12-09',
     title: 'Realismo',
