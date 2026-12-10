@@ -47,6 +47,14 @@ jobs:
             files+=(BRASFC-V2.apk)
           fi
           dir=$(mktemp -d)
+          printf '%s\n' "${files[@]}" | jq -R . | jq -s --arg tag "$tag" '{tag:$tag,files:.}' > "$dir/latest.json"
+          # Avoid repeatedly downloading releases and inflating GitHub's counter.
+          if aws s3 cp "s3://$R2_BUCKET/latest.json" "$dir/previous.json" --endpoint-url "$endpoint" --only-show-errors 2>/dev/null; then
+            if jq -e --slurpfile current "$dir/latest.json" '. == $current[0]' "$dir/previous.json" >/dev/null; then
+              echo "Release já sincronizada: $tag"
+              exit 0
+            fi
+          fi
           gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" --pattern SHA256SUMS.txt
           for file in "${files[@]}"; do
             gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" --pattern "$file"
@@ -61,6 +69,5 @@ jobs:
             echo "::notice::Uma versão mais nova foi publicada durante a cópia."
             exit 0
           fi
-          printf '%s\n' "${files[@]}" | jq -R . | jq -s --arg tag "$tag" '{tag:$tag,files:.}' > "$dir/latest.json"
           # Publish the manifest last so partial uploads never become visible.
           aws s3 cp "$dir/latest.json" "s3://$R2_BUCKET/latest.json" --endpoint-url "$endpoint" --content-type application/json --cache-control no-store --only-show-errors
