@@ -94,9 +94,63 @@ function badge(snapshot) {
 </svg>`;
 }
 
+
+const releaseFiles = new Set(['BRASFC-V2-Setup.exe', 'BRASFC-V2.exe', 'BRASFC-V2.apk']);
+const releaseBase = 'https://github.com/Andresilvadev-br/FUT/releases/latest/download/';
+function attachmentHeaders(name, length) {
+  const headers = new Headers({
+    'Content-Type': 'application/octet-stream',
+    'Content-Disposition': 'attachment; filename="' + name + '"',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+  });
+  if (length != null) headers.set('Content-Length', String(length));
+  return headers;
+}
+function unavailable(status = 503) {
+  return new Response('Download indisponível no momento. Tente novamente em instantes.', {
+    status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store' },
+  });
+}
+async function downloadFile(request, env, pathname) {
+  const name = pathname.slice('/download/'.length);
+  if (!releaseFiles.has(name)) return unavailable(404);
+  if (!['GET', 'HEAD'].includes(request.method)) {
+    return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
+  }
+  const head = request.method === 'HEAD';
+  // Once configured, R2 serves the last fully synchronized official release.
+  if (env.BRASFC_DOWNLOADS) {
+    try {
+      const manifestObject = await env.BRASFC_DOWNLOADS.get('latest.json');
+      const manifest = await manifestObject?.json();
+      if (manifest && /^v[0-9][0-9A-Za-z.-]*$/.test(manifest.tag) && Array.isArray(manifest.files)) {
+        if (!manifest.files.includes(name)) return unavailable(404);
+        const key = 'releases/' + manifest.tag + '/' + name;
+        const object = head ? await env.BRASFC_DOWNLOADS.head(key) : await env.BRASFC_DOWNLOADS.get(key);
+        if (object) return new Response(head ? null : object.body, { headers: attachmentHeaders(name, object.size) });
+      }
+    } catch {
+      // Keep downloads available through the fixed upstream while storage is unavailable.
+    }
+  }
+  // The browser never follows a GitHub redirect; the Worker streams the asset.
+  try {
+    const upstream = await fetch(releaseBase + name, { method: request.method, redirect: 'follow' });
+    if (!upstream.ok) return unavailable(upstream.status === 404 ? 404 : 503);
+    if (/text\/html/i.test(upstream.headers.get('Content-Type') || '')) return unavailable();
+    return new Response(head ? null : upstream.body, {
+      headers: attachmentHeaders(name, upstream.headers.get('Content-Length')),
+    });
+  } catch {
+    return unavailable();
+  }
+}
+
 export default {
   async fetch(request, env, context) {
     const url = new URL(request.url);
+    if (url.pathname.startsWith('/download/')) return downloadFile(request, env, url.pathname);
     const image = url.pathname === '/api/downloads.svg';
     if (!image && url.pathname !== '/api/downloads') return env.ASSETS.fetch(request);
     if (!['GET', 'HEAD'].includes(request.method)) return new Response(null, { status: 405, headers: { Allow: 'GET, HEAD' } });
