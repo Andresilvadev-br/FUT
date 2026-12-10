@@ -166,7 +166,7 @@ tr.is-active, tr.is-active:hover, tr.is-active:nth-child(even) { background: var
   .picker-left { gap: 8px; }
   .pick-card { padding: 8px 12px; }
   .pick-card.team { gap: 6px; }
-  .pick-card.team .crest { width: 112px !important; height: 112px !important; font-size: 1.9rem !important; }
+  html:not([data-mob]) .pick-card.team .crest { width: 112px; height: 112px; font-size: 1.9rem; }
   .pick-card.team h3 { font-size: 1.2rem; }
   .pick-stars { font-size: 1.05rem; }
   .bf-man .shirt { width: 22px; height: 22px; }

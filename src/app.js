@@ -426,7 +426,7 @@
     const { list, club } = pickCurrent();
     const league = catalog.leagues[p.country];
     const division = club && league.divisions.find(item => item.number === club.division);
-    const arrow = (action, step, label) => btn(step < 0 ? '◀' : '▶', action, step, 'pick-arrow', false, ' aria-label="' + label + '"');
+    const arrow = (action, step, label, disabled = false) => btn(step < 0 ? '‹' : '›', action, step, 'pick-arrow', disabled, ' aria-label="' + label + '"');
     const many = draft.countries.length > 1;
     let left, right;
     if (!club) {
@@ -434,21 +434,23 @@
       right = '';
     } else {
       const view = preview(club);
-      left = '<div class="pick-card team active"><h3>' + esc(club.name) + '</h3><div class="pick-crest-row">' + arrow('pick-club', -1, 'Clube anterior') +
-        crest(club, 'huge') + arrow('pick-club', 1, 'Próximo clube') + '</div>' + starRow(clubStars(club)) +
+      const oneDivision = list.every(entry => entry.division === club.division);
+      left = '<div class="pick-card team active"><h3>' + esc(club.name) + '</h3><div class="pick-crest-row">' + arrow('pick-club', -1, 'Clube anterior', list.length < 2) +
+        crest(club, 'huge') + arrow('pick-club', 1, 'Próximo clube', list.length < 2) + '</div>' + starRow(clubStars(club)) +
         '<div class="pick-ratings">' + ['ATA', 'MEI', 'DEF'].map(key => '<span><small>' + key + '</small><b>' + F(view.ratings[key]) + '</b></span>').join('') + '</div>' +
-        '<small class="pick-count">' + (list.indexOf(club) + 1) + ' de ' + list.length + ' · ' + esc(club.stadium || '') + '</small></div>' +
-        '<div class="pick-card league">' + arrow('pick-division', -1, 'Divisão anterior') + '<div><small>' + esc(league.name) + '</small><b>' + esc(division?.name || '') + '</b></div>' +
-        arrow('pick-division', 1, 'Próxima divisão') + '</div>';
-      const spots = view.eleven.map(({ player, slot }) => '<div class="pick-spot' + (slot.position === 'GOL' ? ' keeper' : '') + '" style="top:' + (6 + slot.y * .84) + '%;left:' + slot.x + '%">' +
+        '<small class="pick-count">' + (list.indexOf(club) + 1) + ' de ' + list.length + (club.stadium ? '<span> · ' + esc(club.stadium) + '</span>' : '') + '</small></div>' +
+        '<div class="pick-card league">' + arrow('pick-division', -1, 'Divisão anterior', oneDivision) + '<div><small>' + esc(league.name) + '</small><b>' + esc(division?.name || '') + '</b></div>' +
+        arrow('pick-division', 1, 'Próxima divisão', oneDivision) + '</div>';
+      const spots = view.eleven.map(({ player, slot }) => '<div class="pick-spot' + (slot.position === 'GOL' ? ' keeper' : '') + '" title="' + esc(player.name) +
+        '" style="top:' + (6 + slot.y * .84) + '%;--pick-x:' + slot.x + '">' +
         shirt(slot.position === 'GOL' ? { ...club, kit: '', color: '#2b6cb0' } : club) + '<b>' + F(player.skill) + '</b><span>' + esc(player.name.split(/[ ,]+/).filter(Boolean).pop()) + '</span></div>').join('');
       right = '<section class="pick-panel"><h2>Padrão <span>' + esc(club.name) + '</span></h2><p class="pick-formation">' + esc(view.formation) + '</p>' +
         '<div class="pick-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + spots + '</div></section>';
     }
     return '<main class="menu-screen picker-screen"><section class="picker"><header class="picker-head">' + logo() + '<p>Treinador ' + (p.index + 1) +
       (coach.name.trim() ? ' · <b>' + esc(coach.name.trim()) + '</b>' : '') + '</p>' + themeToggle() + '</header>' +
-      '<div class="picker-body"><div class="picker-left"><div class="pick-card country">' + (many ? arrow('pick-country', -1, 'País anterior') : '<span></span>') +
-      '<b>' + esc(league?.name || '') + '</b>' + (many ? arrow('pick-country', 1, 'Próximo país') : '<span></span>') + '</div>' + left + '</div>' + right + '</div>' +
+      '<div class="picker-body"><div class="picker-left"><div class="pick-card country' + (many ? '' : ' single') + '">' + (many ? arrow('pick-country', -1, 'País anterior') : '') +
+      '<b>' + esc(league?.name || '') + '</b>' + (many ? arrow('pick-country', 1, 'Próximo país') : '') + '</div>' + left + '</div>' + right + '</div>' +
       '<footer class="picker-foot"><small class="muted">← → troca o clube · ↑ ↓ troca a divisão · Enter seleciona · Esc volta</small><div class="actions">' +
       btn('Voltar', 'pick-cancel', '') + btn('Selecionar', 'pick-confirm', '', 'primary', !club) + '</div></footer></section></main>';
   }
@@ -503,25 +505,9 @@
       count(clubs.length, 'clube', 'clubes') + '</p>',
       btn('Voltar', 'route', 'home') + btn('Iniciar carreira', 'start', '', 'primary'));
   }
-  function mobilePicker() {
-    const catalog = activeCatalog(), p = draft.picker, { list, club } = pickCurrent();
-    const league = catalog.leagues[p.country];
-    const division = club?.division;
-    const select = (label, input, items, value) => '<label class="field">' + label + '<select data-input="' + input + '"' + (!items.length ? ' disabled' : '') + '>' +
-      items.map(([id, name]) => option(id, name, value)).join('') + '</select></label>';
-    const divisions = league.divisions.filter(item => list.some(entry => entry.division === item.number));
-    const filters = select('País', 'setup-pick-country', draft.countries.map(code => [code, catalog.leagues[code].name]), p.country) +
-      select('Divisão', 'setup-pick-division', divisions.map(item => [item.number, item.name]), division) +
-      select('Clube', 'setup-pick-club', list.filter(item => item.division === division).map(item => [item.id, item.name]), club?.id);
-    const card = club ? '<div class="ms-picked">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b>' +
-      starRow(clubStars(club)) + '</div><small>' + esc(preview(club).formation) + '</small></div>' :
-      '<p class="muted">Nenhum clube disponível neste país.</p>';
-    return mobileSetupFrame('Escolher clube', '<div class="ms-content ms-picker"><div class="ms-pick-fields">' + filters +
-      '</div>' + card + '</div>', btn('Voltar', 'pick-cancel') + btn('Selecionar', 'pick-confirm', '', 'primary', !club));
-  }
   function creation() {
+    if (draft.picker) return picker();
     const mobile = Boolean(window.BRASFCMobile?.layout);
-    if (draft.picker) return mobile ? mobilePicker() : picker();
     const catalog = activeCatalog();
     const leagues = Object.values(catalog.leagues).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const chosen = draft.countries.map(code => catalog.leagues[code]).filter(Boolean);
@@ -4376,6 +4362,26 @@
     if (target?.classList.contains('modal-back') && event.target !== target) return;
     handle(target);
   });
+  let pickerSwipe;
+  app.addEventListener('pointerdown', event => {
+    const card = event.target.closest('.pick-card.team.active');
+    if (card && event.isPrimary && event.pointerType === 'touch' && !event.target.closest('button')) {
+      pickerSwipe = { card, id: event.pointerId, x: event.clientX, y: event.clientY };
+    }
+  });
+  app.addEventListener('pointercancel', event => {
+    if (event.pointerId === pickerSwipe?.id) pickerSwipe = null;
+  });
+  app.addEventListener('pointerup', event => {
+    if (event.pointerId !== pickerSwipe?.id) return;
+    const { card, x, y } = pickerSwipe;
+    pickerSwipe = null;
+    const dx = event.clientX - x;
+    if (card.isConnected && Math.abs(dx) >= 30 && Math.abs(dx) > Math.abs(event.clientY - y) * 1.5) {
+      const arrow = card.querySelector('[data-value="' + (dx < 0 ? 1 : -1) + '"]');
+      if (!arrow.disabled) handle(arrow);
+    }
+  });
   document.addEventListener('keydown', event => {
     // Menu principal: setas sobem e descem entre os itens; qualquer tecla pula a entrada do túnel.
     if (route === 'home' && !event.target.matches('input, select, textarea') && !document.querySelector('.cine-full, .cine-settings')) {
@@ -4504,16 +4510,6 @@
           announce('Ajuste enviado ao time.');
           paintLive(); return;
         }
-        case 'setup-pick-country':
-          draft.picker.country = value;
-          draft.picker.clubId = '';
-          render(); break;
-        case 'setup-pick-division':
-          draft.picker.clubId = pickCurrent().list.find(club => club.division === Number(value))?.id || '';
-          render(); break;
-        case 'setup-pick-club':
-          draft.picker.clubId = value;
-          render(); break;
         case 'country':
           draft.countries = field.checked ? [...draft.countries, value] : draft.countries.filter(code => code !== value);
           for (const coach of draft.coaches) {

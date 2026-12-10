@@ -147,40 +147,69 @@ html[data-mob="port"] .dialog-head h1 { order: 3; flex: 1 0 100%; text-align: le
 html[data-mob] .dialog-head .theme-toggle { display: none; }
 
 /* ---------- escolha do clube ---------- */
-html[data-mob] .picker-screen { padding: 8px max(10px, var(--safe-right)) 8px max(10px, var(--safe-left)); }
-html[data-mob] .picker { gap: 8px; }
-html[data-mob] .picker-head .theme-toggle { display: none; }
-html[data-mob] .picker-foot small { display: none; }
-html[data-mob] .picker-foot { justify-content: flex-end; }
-html[data-mob] .picker-foot .button { padding: 11px 20px; }
-html[data-mob] .pick-card { padding: 8px 10px; }
-html[data-mob] .pick-card.team { gap: 6px; }
-html[data-mob] .pick-card.team h3 { font-size: 1.1rem; }
-html[data-mob] .crest.huge { width: 74px; height: 74px; font-size: 1.2rem; border-radius: 14px 14px 26px 26px; }
-html[data-mob] .pick-arrow { padding: 12px; font-size: 1.2rem; }
-html[data-mob] .pick-ratings { grid-template-columns: repeat(3, 60px); }
-html[data-mob] .pick-ratings b { font-size: 1.35rem; }
-html[data-mob] .pick-panel { padding: 8px 12px 10px; }
-html[data-mob] .pick-panel h2 { font-size: 1.15rem; }
-html[data-mob] .pick-formation { margin: 0 0 6px; font-size: .9rem; }
-html[data-mob] .pick-spot .shirt { width: 28px; height: 28px; }
-html[data-mob] .pick-spot b { font-size: .78rem; padding-bottom: 2px; }
-html[data-mob] .pick-spot span { font-size: .66rem; }
-html[data-mob="land"] .picker { height: calc(var(--vh, 100vh) / var(--ui-zoom) - 16px); }
-html[data-mob="land"] .picker-body { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); gap: 10px; overflow: hidden; }
-html[data-mob="land"] .picker-left { grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; overflow: auto; }
-html[data-mob="land"] .pick-pitch { min-height: 0; }
+html[data-mob] .picker-screen {
+  min-height: var(--vh, 100vh); place-items: center;
+  padding: max(8px, var(--safe-top)) max(8px, var(--safe-right)) max(8px, var(--safe-bottom)) max(8px, var(--safe-left));
+}
+html[data-mob] .picker { height: auto; gap: 8px; }
+html[data-mob] .picker-head { gap: 8px; min-width: 0; }
+html[data-mob] .picker-head .logo { font-size: .9rem; }
+html[data-mob] .picker-head .mark { width: 28px; height: 28px; }
+html[data-mob] .picker-head p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: .8rem; }
+html[data-mob] .picker-head .theme-toggle, html[data-mob] .picker-foot small { display: none; }
+html[data-mob] .picker-foot, html[data-mob] .picker-foot .actions { justify-content: flex-end; }
+html[data-mob] .picker-foot .button { min-height: 44px; padding: 8px 14px; }
+html[data-mob] .picker-body { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 8px; overflow: visible; }
+html[data-mob] .picker-left { grid-template-rows: auto 1fr auto; gap: 7px; min-width: 0; }
+html[data-mob] .pick-card { padding: 4px; min-width: 0; }
+html[data-mob] .pick-card.country, html[data-mob] .pick-card.league {
+  grid-template-columns: 24px minmax(0, 1fr) 24px; gap: 2px; min-height: 46px;
+}
+html[data-mob] .pick-card.country.single { grid-template-columns: minmax(0, 1fr); }
+html[data-mob] .pick-card.country b, html[data-mob] .pick-card.league b {
+  font-size: clamp(.72rem, 2.7vw, .95rem); overflow-wrap: anywhere; line-height: 1.14;
+}
+html[data-mob] .pick-card.league small { display: none; }
+html[data-mob] .pick-card.team { gap: 5px; padding: 8px 4px; touch-action: pan-y pinch-zoom; }
+html[data-mob] .pick-card.team h3 { font-size: clamp(.86rem, 3vw, 1.25rem); line-height: 1.14; text-wrap: balance; overflow-wrap: anywhere; }
+html[data-mob] .pick-card.team .crest {
+  width: clamp(44px, 16vw, 82px); height: clamp(44px, 16vw, 82px); font-size: 1.25rem;
+  border-radius: 10px 10px 18px 18px;
+}
+html[data-mob] .pick-crest-row { grid-template-columns: 30px auto 30px; gap: 0; }
+html[data-mob] .pick-arrow { min-height: 42px; width: 100%; padding: 4px; font-size: 1.5rem; line-height: 1; }
+html[data-mob] .pick-stars { font-size: .95rem; }
+html[data-mob] .pick-ratings { grid-template-columns: repeat(3, minmax(28px, 1fr)); gap: 4px; }
+html[data-mob] .pick-ratings small { font-size: .63rem; }
+html[data-mob] .pick-ratings b { font-size: 1.06rem; }
+html[data-mob] .pick-count { font-size: .65rem; }
+html[data-mob] .pick-count span { display: none; }
+html[data-mob] .pick-panel { padding: 7px 6px 6px; min-width: 0; }
+html[data-mob] .pick-panel h2 { font-size: clamp(.8rem, 2.8vw, 1.1rem); overflow-wrap: anywhere; }
+html[data-mob] .pick-formation { margin: 2px 0 5px; font-size: .75rem; }
+html[data-mob] .pick-pitch { min-height: 0; }
+html[data-mob] .pick-spot {
+  left: calc(8% + var(--pick-x) * .84%); max-width: 22%;
+  grid-template-columns: minmax(0, auto) auto; column-gap: 1px;
+}
+html[data-mob] .pick-spot .shirt { width: clamp(14px, 4.5vw, 24px); height: clamp(14px, 4.5vw, 24px); }
+html[data-mob] .pick-spot b { font-size: .63rem; padding-bottom: 1px; }
+html[data-mob] .pick-spot > span:last-child { max-width: 100%; font-size: .62rem; overflow: hidden; text-overflow: ellipsis; }
+
+html[data-mob="port"] .picker-body { min-height: clamp(330px, 58vh, 515px); }
+html[data-mob="land"] .picker-body { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); min-height: clamp(220px, 70vh, 365px); }
 html[data-mob="land"] .picker-head { display: none; }
-html[data-mob="port"] .picker { height: calc(var(--vh, 100vh) - 16px); }
-html[data-mob="port"] .picker-body { grid-template-columns: 1fr; grid-template-rows: auto minmax(0, 1fr); gap: 8px; overflow: hidden; }
-html[data-mob="port"] .picker-left { grid-template-rows: auto auto auto; gap: 6px; }
-html[data-mob="port"] .pick-card.team { grid-template-columns: auto 1fr; grid-template-areas: 'name name' 'crest stars' 'crest ratings' 'count count'; justify-items: start; text-align: left; column-gap: 10px; }
-html[data-mob="port"] .pick-card.team h3 { grid-area: name; }
-html[data-mob="port"] .pick-crest-row { grid-area: crest; gap: 4px; }
-html[data-mob="port"] .pick-card.team .pick-stars { grid-area: stars; align-self: end; }
-html[data-mob="port"] .pick-ratings { grid-area: ratings; }
-html[data-mob="port"] .pick-count { grid-area: count; }
-html[data-mob="port"] .pick-pitch { min-height: 0; }
+html[data-mob="land"] .pick-card.team .crest { width: clamp(42px, 16vh, 74px); height: clamp(42px, 16vh, 74px); }
+html[data-mob="land"] .pick-spot .shirt { width: clamp(14px, 5.5vh, 24px); height: clamp(14px, 5.5vh, 24px); }
+@media (max-height: 360px) {
+  html[data-mob="land"] .picker-left { gap: 5px; }
+  html[data-mob="land"] .pick-card.team { grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: center; gap: 4px; padding: 5px 4px; }
+  html[data-mob="land"] .pick-card.team h3, html[data-mob="land"] .pick-crest-row { grid-column: 1 / -1; }
+  html[data-mob="land"] .pick-count { display: none; }
+  html[data-mob="land"] .pick-ratings { gap: 2px; grid-template-columns: repeat(3, minmax(24px, 1fr)); }
+  html[data-mob="land"] .pick-card.country, html[data-mob="land"] .pick-card.league { min-height: 40px; padding-block: 2px; }
+  html[data-mob="land"] .pick-card.country .pick-arrow, html[data-mob="land"] .pick-card.league .pick-arrow { min-height: 36px; }
+}
 
 /* ---------- barra (os dois modos): 4 abas principais + Mais ---------- */
 .tool-more, .tool-mob { display: none !important; }
@@ -406,10 +435,6 @@ html[data-mob="port"] .tvx-card > * { grid-column: 1 !important; grid-row: auto 
 html[data-mob="port"] .tvx-art { aspect-ratio: 2 / 1; height: auto; }
 html[data-mob="land"] .tv-main .team-head > div { min-width: 0; flex: 1 1 auto; }
 html[data-mob="land"] .tv-main .team-head .tabs { flex: 0 1 auto; }
-html[data-mob="port"] .pick-card.team { grid-template-columns: auto minmax(0, 1fr); }
-html[data-mob="port"] .pick-ratings { grid-template-columns: repeat(3, minmax(0, 52px)); }
-html[data-mob="port"] .pick-ratings b { font-size: 1.5rem; }
-html[data-mob="port"] .pick-card.league, html[data-mob="port"] .pick-card.country { grid-template-columns: 36px minmax(0, 1fr) 36px; }
 html[data-mob="port"] .picker-left, html[data-mob="port"] .picker-left > * { min-width: 0; }
 /* Mercado em pé: toque na linha abre a ficha com Oferta/Observar. */
 html[data-mob="port"] .market-table th:last-child, html[data-mob="port"] .market-table td:last-child { display: none; }
@@ -909,7 +934,7 @@ html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: no
 .ms-head .mark { width: 24px; height: 24px; font-size: .78rem; }
 .ms-head > small, .ms-summary { color: #b8c9bc; font-size: .75rem; }
 .ms-head h1 { grid-column: 1 / -1; margin: 0; font-size: clamp(1.2rem, 5vw, 1.65rem); line-height: 1.16; letter-spacing: -.02em; }
-.ms-tabs, .ms-leagues, .ms-pick-fields { display: grid; gap: 6px; }
+.ms-tabs, .ms-leagues { display: grid; gap: 6px; }
 .ms-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .ms-tabs .button { min-width: 0; min-height: 42px; padding: 5px 4px; justify-content: center; border: 1px solid var(--ms-border); background: #192c20; color: #c3d4c6; }
 .ms-tabs .button[aria-current], .ms-league.on { background: #263d22; color: var(--ms-lime); border-color: #8db751; }
@@ -922,7 +947,7 @@ html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: no
 .ms-summary b { color: var(--ms-lime); }
 .ms-page { justify-content: space-between; font-size: .82rem; }
 .ms-page .button { min-width: 40px; min-height: 36px; font-size: 1.05rem; justify-content: center; }
-.ms-league-top, .ms-coach, .ms-options, .ms-picker, #ms-league-results { display: grid; gap: 7px; align-content: start; }
+.ms-league-top, .ms-coach, .ms-options, #ms-league-results { display: grid; gap: 7px; align-content: start; }
 .ms-league-top { grid-template-columns: minmax(0, 1fr) auto auto; }
 .ms-content input:not([type="checkbox"]), .ms-content select {
   width: 100%; min-width: 0; min-height: 40px; font-size: 16px; color: #eef7ee; background: #0d1911; border: 1px solid var(--ms-border);
@@ -933,7 +958,7 @@ html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: no
   color: #edf6ee; background: #17291e; border: 1px solid var(--ms-border); border-radius: 9px;
 }
 .ms-league input { flex: none; margin: 0; accent-color: var(--ms-lime); }
-.ms-league span, .ms-picked > div { min-width: 0; }
+.ms-league span { min-width: 0; }
 .ms-league b, .ms-league small { display: block; overflow-wrap: anywhere; font-size: .77rem; line-height: 1.15; }
 .ms-league small { color: #b8c9bc; font-size: .66rem; }
 .ms-coach .pick-chip { width: 100%; min-width: 0; min-height: 56px; padding: 8px; }
@@ -943,12 +968,6 @@ html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: no
 .ms-options .db-box .button { min-height: 36px; padding: 4px; white-space: normal; justify-content: center; line-height: 1.15; }
 .ms-options .group > p.hint { display: none; }
 .ms-options .group h2 { font-size: .92rem; }
-.ms-pick-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-.ms-pick-fields > :last-child { grid-column: 1 / -1; }
-.ms-picked { display: flex; align-items: center; gap: 9px; min-height: 56px; padding: 6px 8px; border: 1px solid var(--ms-border); border-radius: 9px; }
-.ms-picked b { display: block; overflow-wrap: anywhere; }
-.ms-picked small { margin-left: auto; white-space: nowrap; }
-.ms-picked .pick-stars { display: block; font-size: .72rem; }
 html[data-mob="port"] .ms-tabs + .ms-content { min-height: 242px; }
 html[data-mob="land"] .ms-panel { width: min(100%, 720px); gap: 5px; padding: 7px; }
 html[data-mob="land"] .ms-head h1 { grid-row: 1; grid-column: 2; font-size: 1.17rem; }
@@ -960,5 +979,3 @@ html[data-mob="land"] .ms-coach, html[data-mob="land"] .ms-options { grid-templa
 html[data-mob="land"] .ms-options .db-box, html[data-mob="land"] .ms-options .group { padding: 6px; gap: 5px; }
 html[data-mob="land"] .ms-coach .ms-page { grid-row: 2; }
 html[data-mob="land"] .ms-coach-actions { grid-row: 2; justify-content: flex-end; }
-html[data-mob="land"] .ms-pick-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-html[data-mob="land"] .ms-pick-fields > :last-child { grid-column: auto; }

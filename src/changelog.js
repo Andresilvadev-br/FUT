@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.7.4',
+    date: '2026-12-10',
+    title: 'Seletor de clubes clássico',
+    summary: 'País em cima, clube com escudo no centro, divisão embaixo e a escalação ao lado. Use as setas ou deslize sobre o escudo para trocar de clube no celular.',
+    highlights: [],
+    novidades: [],
+    melhorias: ['O seletor mostra a formação e os titulares de cada clube enquanto você navega.'],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '1.7.3',
     date: '2026-12-10',
     title: 'Nova carreira no celular',

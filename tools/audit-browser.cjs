@@ -154,6 +154,7 @@ async function main() {
         await resize(width, height);
         const insets = width < height ? [32, 0, 24, 0] : [0, 31, 14, 31];
         await evaluate(`['top', 'right', 'bottom', 'left'].forEach((edge, i) => document.documentElement.style.setProperty('--safe-' + edge, ${JSON.stringify(insets)}[i] + 'px'))`);
+        await evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))');
         await fits('.fc-top, .fc-brand');
         const header = await evaluate(`({
           top: document.querySelector('.fc-brand .mark').getBoundingClientRect().top,
@@ -165,23 +166,52 @@ async function main() {
         await setupFits('.ms-panel, .ms-tabs, .ms-content, .ms-footer');
         await click(button('setup-panel', 'leagues'));
         await setupFits('.ms-panel, .ms-leagues, .ms-footer');
+        if (width === 390) await click(button('all-countries', 1));
         await click(button('setup-panel', 'options'));
         await setupFits('.ms-panel, .ms-options, .ms-footer');
         await click(button('setup-panel', 'coaches'));
         await click(button('pick-open', 0));
-        await setupFits('.ms-panel, .ms-pick-fields, .ms-picked, .ms-footer');
+        await fits('.picker, .picker-left, .pick-card, .pick-panel, .picker-foot');
+        const picker = await evaluate(`(() => {
+          const rect = selector => document.querySelector(selector).getBoundingClientRect();
+          const pitch = rect('.pick-pitch');
+          return {
+            countryAbove: rect('.pick-card.country').bottom <= rect('.pick-card.team').top,
+            leagueBelow: rect('.pick-card.team').bottom <= rect('.pick-card.league').top,
+            rosterRight: rect('.pick-panel').left >= rect('.picker-left').right,
+            fits: document.documentElement.scrollHeight <= visualViewport.height + 1 &&
+              rect('.picker-foot').bottom <= visualViewport.height,
+            players: [...document.querySelectorAll('.pick-spot')].filter(player => {
+              const box = player.getBoundingClientRect();
+              return box.left >= pitch.left && box.right <= pitch.right && box.top >= pitch.top && box.bottom <= pitch.bottom;
+            }).length
+          };
+        })()`);
+        assert.deepEqual(picker, { countryAbove: true, leagueBelow: true, rosterRight: true, fits: true, players: 11 }, width + 'x' + height);
         if (width === 390) {
-          const choose = async name => evaluate(`(() => {
-            const field = document.querySelector('[data-input="setup-pick-${name}"]');
-            field.selectedIndex = 1;
-            const choice = field.selectedOptions[0].textContent;
-            field.dispatchEvent(new Event('change', { bubbles: true }));
-            return choice;
+          const label = selector => evaluate('document.querySelector(' + JSON.stringify(selector) + ').textContent');
+          const country = await label('.pick-card.country b');
+          await click(button('pick-country', 1));
+          assert.notEqual(await label('.pick-card.country b'), country);
+          await click(button('pick-country', -1));
+          assert.equal(await label('.pick-card.country b'), country);
+          const division = await label('.pick-card.league b');
+          await click(button('pick-division', 1));
+          assert.notEqual(await label('.pick-card.league b'), division);
+          const before = await label('.pick-card.team h3');
+          const { x, y } = await evaluate(`(() => {
+            const box = document.querySelector('.pick-crest-row .crest').getBoundingClientRect();
+            return { x: box.x + box.width / 2, y: box.y + box.height / 2 };
           })()`);
-          await choose('division');
-          assert.equal(await evaluate("document.querySelector('[data-input=setup-pick-division]').selectedIndex"), 1);
-          const club = await choose('club');
-          assert.equal(await evaluate("document.querySelector('.ms-picked b').textContent"), club);
+          await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+          await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x - 40, y }] });
+          await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+          const club = await label('.pick-card.team h3');
+          assert.notEqual(club, before);
+          assert.equal(await label('.pick-panel h2 span'), club);
+          await click(button('pick-club', -1));
+          assert.equal(await label('.pick-card.team h3'), before);
+          await click(button('pick-club', 1));
           await click(button('pick-confirm'));
           assert.equal(await evaluate("document.querySelector('.ms-coach .pick-chip b').textContent"), club);
         } else await click(button('pick-cancel'));
