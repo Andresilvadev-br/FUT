@@ -317,6 +317,60 @@ async function showLatestVersion() {
   }
 }
 
+function setupDownloadCount() {
+  const counter = document.querySelector('[data-download-count]');
+  const number = counter.querySelector('strong');
+  const announcement = counter.querySelector('[role="status"]');
+  const format = new Intl.NumberFormat('pt-BR');
+  const storageKey = 'brasfc-site:downloads-v1';
+  const refreshAfter = 300_000;
+  const progress = motion?.value(0, { spring: { response: .82, damping: 1 }, rest: .5 });
+  const write = value => { number.textContent = format.format(Math.round(value)); };
+  progress?.on('change', write);
+  let latest;
+  let lastFetch = 0;
+
+  function show(snapshot) {
+    if (!Number.isSafeInteger(snapshot?.total) || snapshot.total < 0 ||
+        !Number.isSafeInteger(snapshot.updatedAt) || snapshot.updatedAt <= 0 ||
+        (latest && snapshot.updatedAt < latest.updatedAt)) return false;
+    const changed = latest?.total !== snapshot.total;
+    latest = snapshot;
+    if (!changed) return true;
+
+    counter.hidden = false;
+    announcement.textContent = `${format.format(snapshot.total)} downloads no GitHub`;
+    if (progress && canAnimate()) {
+      write(progress.get());
+      progress.set(snapshot.total);
+    } else if (progress) progress.jump(snapshot.total);
+    else write(snapshot.total);
+    return true;
+  }
+
+  try { show(JSON.parse(localStorage.getItem(storageKey))); } catch { /* armazenamento indisponível */ }
+  reduceMotion.addEventListener('change', () => {
+    if (reduceMotion.matches && latest) progress?.jump(latest.total);
+  });
+
+  async function refresh() {
+    if (document.hidden || Date.now() - lastFetch < refreshAfter) return;
+    lastFetch = Date.now();
+    try {
+      const response = await fetch('/api/downloads');
+      if (!response.ok) return;
+      const snapshot = await response.json();
+      if (show(snapshot)) localStorage.setItem(storageKey, JSON.stringify(snapshot));
+    } catch {
+      // Preserve the last confirmed total even when this request fails.
+    }
+  }
+
+  refresh();
+  setInterval(refresh, refreshAfter);
+  document.addEventListener('visibilitychange', refresh);
+}
+
 // No celular o botão principal leva ao que funciona ali: APK no Android, navegador no iPhone.
 function setupPlatform() {
   const ua = navigator.userAgent;
@@ -338,3 +392,4 @@ setupFeatureTabs(syncVideos);
 setupEntrance();
 setupMotionDetails();
 showLatestVersion();
+setupDownloadCount();

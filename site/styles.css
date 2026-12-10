@@ -318,6 +318,35 @@ h2 em {
   gap: 8px 20px;
   margin-top: 26px;
 }
+.download-count {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  margin: 12px 0 0;
+  color: var(--muted);
+  font-size: .85rem;
+}
+.download-count > svg {
+  align-self: center;
+  width: 15px;
+  height: 15px;
+  color: var(--accent);
+}
+.download-count strong {
+  color: var(--accent);
+  font-size: 1.25rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+.download-count-announcement {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  clip-path: inset(50%);
+  overflow: hidden;
+  white-space: nowrap;
+}
 .release-meta {
   margin: 12px 0 0;
   color: #b8c3af;
