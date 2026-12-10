@@ -6,7 +6,7 @@
   const starterCatalog = V2.defaultCatalog();
   const locale = new Intl.NumberFormat('pt-BR');
   const decimal = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
-  const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 });
+  const currency = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', minimumFractionDigits: 0, maximumFractionDigits: 0 });
   const key = 'brasfc-v2:';
   const posLetter = { GOL: 'G', DEF: 'D', MEI: 'M', ATA: 'A' };
   // Posição detalhada do motor do BRASFC (ZAG, LD, VOL, PE…); a cor continua pelo setor.

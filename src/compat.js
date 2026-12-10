@@ -87,6 +87,23 @@
     } });
   }
 
+  // Intl antigo (Chrome < 84, Safari < 14.1): só maximumFractionDigits abaixo do mínimo padrão dá RangeError.
+  try { new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL', maximumFractionDigits: 0 }); }
+  catch (error) {
+    var Native = Intl.NumberFormat, fix = function (options) {
+      if (!options || options.maximumFractionDigits === undefined || options.minimumFractionDigits !== undefined) return options;
+      var copy = Object.assign({}, options);
+      copy.minimumFractionDigits = Math.min(Number(options.maximumFractionDigits) || 0, options.style === 'currency' ? 2 : 0);
+      return copy;
+    };
+    var Patched = function NumberFormat(locales, options) { return new Native(locales, fix(options)); };
+    Patched.prototype = Native.prototype;
+    Patched.supportedLocalesOf = Native.supportedLocalesOf;
+    Intl.NumberFormat = Patched;
+    var toLocale = Number.prototype.toLocaleString;
+    Number.prototype.toLocaleString = function (locales, options) { return toLocale.call(this, locales, fix(options)); };
+  }
+
   if (typeof AbortSignal !== 'undefined' && typeof AbortController !== 'undefined') {
     define(AbortSignal, 'timeout', function (ms) {
       var controller = new AbortController();
