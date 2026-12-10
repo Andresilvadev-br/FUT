@@ -12,6 +12,8 @@ for (const [placeholder, name] of Object.entries({
   APP_PREMIUM_STYLES: 'premium.css',
   // Celular (deitado e em pé): carregado depois de tudo para valer sobre o layout do computador.
   APP_MOBILE_STYLES: 'mobile.css',
+  // Funções que faltam em WebViews e Safaris mais antigos (vem antes de todos os scripts).
+  APP_COMPAT: 'compat.js',
   APP_MOBILE: 'mobile.js',
   APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
@@ -37,6 +39,19 @@ for (const [placeholder, name] of Object.entries({
 const { version } = JSON.parse(await readFile(root + 'package.json', 'utf8'));
 const repo = process.env.BRASFC_UPDATE_REPO || 'Andresilvadev-br/FUT';
 html = html.replace("'__BRASFC_VERSION__'", JSON.stringify(version)).replace("'__BRASFC_REPO__'", JSON.stringify(repo));
+// Sintaxe nova (||=, ??=, campos e blocos estáticos de classe) rebaixada para Chrome 80 / Safari 14:
+// o APK roda em WebViews desatualizados e o site em iPhones com iOS 14 e 15. As funções novas vêm do compat.js.
+try {
+  const { transformSync } = await import('esbuild');
+  html = html.replace(/<script>([\s\S]*?)<\/script>/g, (whole, code) => {
+    if (!code.trim()) return whole;
+    const out = transformSync(code, { target: ['chrome80', 'safari14'], supported: { destructuring: true }, charset: 'utf8', legalComments: 'inline' }).code;
+    return '<script>' + out.replace(/<\/script/gi, '<\\/script') + '</script>';
+  });
+} catch (error) {
+  if (process.env.CI) throw error;
+  process.stderr.write('Aviso: sem esbuild (rode npm ci); o jogo sai sem a compatibilidade com navegadores antigos.\n');
+}
 await mkdir(dirname(output), { recursive: true });
 await writeFile(output, html);
 process.stdout.write(output + '\n');

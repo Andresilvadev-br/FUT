@@ -424,8 +424,9 @@ public class MainActivity extends Activity {
         // Avisos e erros do jogo vão para o logcat (tag BRASFC): é por eles que o teste do emulador confere a abertura.
         @Override
         public boolean onConsoleMessage(ConsoleMessage message) {
-            if (message.messageLevel() != ConsoleMessage.MessageLevel.LOG && message.messageLevel() != ConsoleMessage.MessageLevel.DEBUG)
-                Log.i("BRASFC", message.messageLevel() + " " + message.message() + " (" + message.sourceId() + ":" + message.lineNumber() + ")");
+            // console.info chega como LOG no WebView; só DEBUG fica de fora.
+            if (message.messageLevel() != ConsoleMessage.MessageLevel.DEBUG)
+                Log.i("BRASFC", message.messageLevel() + " " + message.message() + " (" + message.lineNumber() + ")");
             return true;
         }
 

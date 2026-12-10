@@ -18,17 +18,26 @@ adb logcat -c
 wait_ready() {
   local label=$1
   for _ in $(seq 1 90); do
-    if adb logcat -d -s BRASFC:I | grep -q "BRASFC pronto"; then
-      adb logcat -d -s BRASFC:I | grep "BRASFC pronto" | tail -1
+    local found
+    found=$(adb logcat -d -s BRASFC:I 2>/dev/null | grep "BRASFC pronto" | tail -1 || true)
+    if [[ -n "$found" ]]; then
+      echo "$found"
+      ready_line=$found
       return 0
     fi
     sleep 2
   done
-  echo "::error::O jogo não abriu no APK ($label)."
-  adb logcat -d | tail -200
+  # O log do job não é lido de fora: o resumo vai numa anotação (linhas separadas por %0A).
+  local webview
+  webview=$(adb shell dumpsys package com.google.android.webview 2>/dev/null | grep -m1 versionName | tr -d ' \r' || true)
+  local log
+  log=$(adb logcat -d | grep -E "BRASFC|chromium|AndroidRuntime|FATAL|WebView|cr_" | tail -40 | tr -d '\r' | sed 's/%/%25/g' | tr '\n' '\001' | sed 's/\x01/%0A/g' || true)
+  echo "::error::O jogo não abriu no APK ($label). WebView $webview%0A$log"
   return 1
 }
 
+ready_line=""
+echo "WebView: $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName || true)"
 adb shell am start -W -n "$pkg/.MainActivity"
 wait_ready "em pé"
 sleep 3
@@ -51,13 +60,14 @@ wait_ready "reabertura"
 sleep 2
 adb exec-out screencap -p > "$out/3-reaberto.png"
 
-if adb logcat -d | grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $pkg"; then
+full=$(adb logcat -d 2>/dev/null || true)
+if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $pkg" <<< "$full"; then
   echo "::error::Erro fatal no app."
   exit 1
 fi
-if adb logcat -d -s BRASFC:I | grep -E "ERROR .*Uncaught"; then
+if grep -E "BRASFC.*ERROR .*Uncaught" <<< "$full"; then
   echo "::error::Erro de JavaScript no jogo."
   exit 1
 fi
 adb logcat -d -s BRASFC:I > "$out/logcat-brasfc.txt" || true
-echo "APK ok no emulador."
+echo "::notice::APK ok no emulador. $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tr -d '\r' | xargs) · ${ready_line:-}"

@@ -270,6 +270,7 @@ jobs:
         env:
           BRASFC_HOMOLOGATION: '1'
         run: |
+          npm ci
           bash tools/windows-build.sh
           python3 tools/windows-package.py "$GITHUB_SHA" homologacao
           (cd dist && sha256sum -c SHA256SUMS.txt)
