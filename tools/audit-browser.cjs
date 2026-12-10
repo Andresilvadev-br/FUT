@@ -73,6 +73,17 @@ async function main() {
       await delay(150);
       if (await found('.wn-close')) await click('.wn-close');
     };
+    const worldArg = process.argv.indexOf('--world');
+    const importWorld = async () => {
+      const folder = resolve(process.argv[worldArg + 1]);
+      const index = JSON.parse(await readFile(join(folder, 'index.json'), 'utf8'));
+      const files = index.chunks.filter(({ file }) => file.startsWith('clubs-') || ['data.zip', 'national-teams.zip'].includes(file))
+        .map(({ file }) => join(folder, file));
+      const { root } = await cdp('DOM.getDocument');
+      const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#pack-input' });
+      await cdp('DOM.setFileInputFiles', { nodeId, files });
+      await until(() => found('.db-box.ready'), 'importação real de ZIP sem rede', 90000);
+    };
     const readSave = () => evaluate('(' + (async () => {
       const db = await new Promise((yes, no) => {
         const open = indexedDB.open('BRASFC V2', 1);
@@ -129,8 +140,78 @@ async function main() {
       await resize(568, 320);
       await fits('.wn, .wn-head, .wn-details, .wn-strip, .wn-foot');
       await click('.wn-close');
+      if (worldArg !== -1) await importWorld();
+      const viewportChecks = [[320, 568], [390, 844], [430, 932], [568, 320], [844, 390]];
+      const setupFits = async selector => {
+        await fits(selector);
+        const sizes = await evaluate(`(() => {
+          const panel = document.querySelector('.ms-panel').getBoundingClientRect();
+          return { top: panel.top, bottom: panel.bottom, height: visualViewport.height, pageHeight: document.documentElement.scrollHeight };
+        })()`);
+        assert.ok(sizes.top >= 0 && sizes.bottom <= sizes.height + 1 && sizes.pageHeight <= sizes.height + 1, JSON.stringify(sizes));
+      };
+      for (const [width, height] of viewportChecks) {
+        await resize(width, height);
+        const insets = width < height ? [32, 0, 24, 0] : [0, 31, 14, 31];
+        await evaluate(`['top', 'right', 'bottom', 'left'].forEach((edge, i) => document.documentElement.style.setProperty('--safe-' + edge, ${JSON.stringify(insets)}[i] + 'px'))`);
+        await fits('.fc-top, .fc-brand');
+        const header = await evaluate(`({
+          top: document.querySelector('.fc-brand .mark').getBoundingClientRect().top,
+          inset: parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--safe-top')),
+          scroll: scrollY
+        })`);
+        assert.ok(header.top >= header.inset, JSON.stringify({ width, height, ...header }));
+        await click(button('new'));
+        await setupFits('.ms-panel, .ms-tabs, .ms-content, .ms-footer');
+        await click(button('setup-panel', 'leagues'));
+        await setupFits('.ms-panel, .ms-leagues, .ms-footer');
+        await click(button('setup-panel', 'options'));
+        await setupFits('.ms-panel, .ms-options, .ms-footer');
+        await click(button('setup-panel', 'coaches'));
+        await click(button('pick-open', 0));
+        await setupFits('.ms-panel, .ms-pick-fields, .ms-picked, .ms-footer');
+        if (width === 390) {
+          const choose = async name => evaluate(`(() => {
+            const field = document.querySelector('[data-input="setup-pick-${name}"]');
+            field.selectedIndex = 1;
+            const choice = field.selectedOptions[0].textContent;
+            field.dispatchEvent(new Event('change', { bubbles: true }));
+            return choice;
+          })()`);
+          await choose('division');
+          assert.equal(await evaluate("document.querySelector('[data-input=setup-pick-division]').selectedIndex"), 1);
+          const club = await choose('club');
+          assert.equal(await evaluate("document.querySelector('.ms-picked b').textContent"), club);
+          await click(button('pick-confirm'));
+          assert.equal(await evaluate("document.querySelector('.ms-coach .pick-chip b').textContent"), club);
+        } else await click(button('pick-cancel'));
+        await click(button('route', 'home'));
+      }
       await resize(390, 844);
       await click(button('new'));
+      await click(button('setup-panel', 'leagues'));
+      if (worldArg !== -1) {
+        await click(button('all-countries', 1));
+        assert.match(await evaluate("document.querySelector('.ms-summary').textContent"), /^49 países/);
+        await click(button('all-countries', 0));
+      }
+      await click(button('setup-league-page', 1));
+      assert.match(await evaluate("document.querySelector('.ms-page span').textContent"), /^2 \/ /);
+      await evaluate(`(() => {
+        const search = document.querySelector('[data-input="setup-league-search"]');
+        search.focus();
+        search.value = 'Brasil';
+        search.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      assert.ok(await evaluate("document.activeElement.dataset.input === 'setup-league-search' && document.querySelectorAll('.ms-league').length === 1 && document.querySelector('.ms-league').textContent.includes('Brasil')"));
+      if (worldArg !== -1) await click('.ms-league input');
+      await click(button('setup-panel', 'coaches'));
+      await click(button('add-coach'));
+      assert.ok(await found(button('pick-open', 1)));
+      await click(button('setup-coach-page', -1));
+      assert.ok(await found(button('pick-open', 0)));
+      await click(button('setup-coach-page', 1));
+      await click(button('remove-coach', 1));
       await evaluate(`(() => {
         const name = document.querySelector('[data-input="coach-name"]');
         name.value = 'Mobile';
@@ -143,7 +224,6 @@ async function main() {
       await until(() => found('.squad-wrap'), 'elenco no celular');
       if (await found('.modal-back [data-action="close-modal"]')) await click('.modal-back [data-action="close-modal"]');
 
-      const viewportChecks = [[320, 568], [390, 844], [430, 932], [568, 320], [844, 390]];
       for (const [width, height] of viewportChecks) {
         const portrait = width < height;
         await resize(width, height);
@@ -310,19 +390,9 @@ async function main() {
       return;
     }
 
-    const worldArg = process.argv.indexOf('--world');
     if (process.argv.includes('--ten') || worldArg !== -1) {
       const world = worldArg !== -1;
-      if (world) {
-        const folder = resolve(process.argv[worldArg + 1]);
-        const index = JSON.parse(await readFile(join(folder, 'index.json'), 'utf8'));
-        const files = index.chunks.filter(({ file }) => file.startsWith('clubs-') || ['data.zip', 'national-teams.zip'].includes(file))
-          .map(({ file }) => join(folder, file));
-        const { root } = await cdp('DOM.getDocument');
-        const { nodeId } = await cdp('DOM.querySelector', { nodeId: root.nodeId, selector: '#pack-input' });
-        await cdp('DOM.setFileInputFiles', { nodeId, files });
-        await until(() => found('.db-box.ready'), 'importação real de ZIP sem rede', 90000);
-      }
+      if (world) await importWorld();
       await click(button('new'));
       await click(button('all-countries', 1));
       const countries = world ? await evaluate(`Array.from(document.querySelectorAll('[data-input=country]'), input => ({

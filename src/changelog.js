@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.7.3',
+    date: '2026-12-10',
+    title: 'Nova carreira no celular',
+    summary: 'Monte sua carreira em uma tela, com ligas em cartões, escolha de clube por país e divisão e acesso rápido a cada treinador.',
+    highlights: [],
+    novidades: [],
+    melhorias: ['Busca de países e painéis de ligas, treinadores e opções com o botão Iniciar carreira sempre à vista.'],
+    otimizacoes: [],
+    correcoes: ['O logo do menu inicial respeita a área segura do celular.']
+  },
+  {
     version: '1.7.2',
     date: '2026-12-10',
     title: 'Telas e tática por toque',

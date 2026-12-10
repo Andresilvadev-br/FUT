@@ -2630,10 +2630,18 @@ html[data-mob="port"] .game-body { min-height: 0; }
 
 /* ---------- menu principal ---------- */
 html[data-mob] .fc-skip { right: 14px; bottom: calc(14px + var(--safe-bottom)); }
-html[data-mob="land"] .fc-menu { min-height: calc(var(--vh, 100vh) / var(--ui-zoom)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr);
-  column-gap: 22px; padding: 0 max(18px, var(--safe-right)) 0 max(18px, var(--safe-left)); }
-html[data-mob="land"] .fc-top { grid-column: 1 / -1; padding: 14px 0 4px; }
-html[data-mob="land"] .fc-brand .logo.big { font-size: 1.5rem; }
+html[data-mob] .fc-menu { min-height: var(--vh, 100vh); padding-bottom: var(--safe-bottom); overflow-anchor: none; }
+html[data-mob] .fc-top { gap: 10px; padding-top: calc(14px + var(--safe-top)); }
+html[data-mob] .fc-brand { min-width: 0; }
+html[data-mob] .fc-brand .logo.big { font-size: clamp(1.1rem, 5vw, 1.7rem); gap: 8px; }
+html[data-mob] .fc-brand .logo.big .mark { flex: none; width: 42px; height: 42px; border-radius: 10px; font-size: 1.25rem; }
+html[data-mob] .fc-brand small { letter-spacing: .07em; font-size: .63rem; }
+html[data-mob] .fc-top .menu-corner { flex: none; }
+html[data-mob] .fc-intro .fc-top { animation-name: fc-mobile-head; }
+@keyframes fc-mobile-head { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+html[data-mob="land"] .fc-menu { grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: auto minmax(0, 1fr);
+  column-gap: 22px; padding-inline: max(16px, var(--safe-left)) max(16px, var(--safe-right)); }
+html[data-mob="land"] .fc-top { grid-column: 1 / -1; padding-inline: 0; }
 html[data-mob="land"] .fc-body { grid-template-columns: 1fr; padding: 0; align-content: center; }
 html[data-mob="land"] .fc-item { padding: 7px 0 7px 18px; }
 html[data-mob="land"] .fc-item span { font-size: 1.12rem; }
@@ -2641,13 +2649,14 @@ html[data-mob="land"] .fc-foot { grid-template-columns: 1fr; align-content: cent
 html[data-mob="land"] .fc-foot .db-box { padding: 12px 14px; }
 html[data-mob="land"] .fc-meta { justify-items: start; text-align: left; gap: 6px; }
 html[data-mob="land"] .fc-meta .menu-stats { justify-content: flex-start; flex-wrap: wrap; }
-html[data-mob="port"] .fc-menu { min-height: var(--vh, 100vh); padding-bottom: var(--safe-bottom); }
-html[data-mob="port"] .fc-top { padding: calc(18px + var(--safe-top)) 20px 0; }
+html[data-mob="port"] .fc-menu { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="port"] .fc-top { padding-inline: max(16px, var(--safe-left)) max(16px, var(--safe-right)); }
 html[data-mob="port"] .fc-body { padding: 0 20px; align-content: center; }
-html[data-mob="port"] .fc-item { padding: 12px 0 12px 20px; }
-html[data-mob="port"] .fc-item span { font-size: 1.45rem; }
+html[data-mob="port"] .fc-item { padding: clamp(7px, 1.4vh, 12px) 0 clamp(7px, 1.4vh, 12px) 20px; }
+html[data-mob="port"] .fc-item span { font-size: clamp(1.14rem, 5vw, 1.45rem); }
 html[data-mob="port"] .fc-foot { padding: 0 16px 18px; gap: 12px; }
-html[data-mob="port"] .fc-meta .menu-stats { flex-wrap: wrap; gap: 4px 12px; }
+html[data-mob="port"] .fc-foot .db-box { padding: 10px; gap: 6px; }
+html[data-mob="port"] .fc-meta .menu-stats { flex-wrap: wrap; gap: 2px 12px; }
 
 /* ---------- telas de menu (carregar, banco, nova carreira) ---------- */
 html[data-mob] .menu-screen { padding: 10px; padding-top: max(10px, var(--safe-top)); padding-bottom: max(10px, var(--safe-bottom)); place-items: start center; }
@@ -3397,6 +3406,81 @@ html[data-mob] .upd { padding: max(10px, var(--safe-top)) max(10px, var(--safe-r
 html[data-mob] .upd-card { width: min(100%, 620px); max-height: 100%; overflow-y: auto; padding: 14px; }
 html[data-mob] .upd-version { font-size: clamp(2.3rem, 10vw, 3.2rem); }
 html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: normal; }
+
+/* ---------- criação da carreira ---------- */
+.ms-setup {
+  color-scheme: dark;
+  min-height: var(--vh, 100vh);
+  display: grid; place-items: center;
+  padding: max(8px, var(--safe-top)) max(10px, var(--safe-right)) max(8px, var(--safe-bottom)) max(10px, var(--safe-left));
+  background: radial-gradient(100% 70% at 65% 0, #254b32, #0c1b13 62%, #07100b);
+}
+.ms-panel {
+  --ms-lime: #c5fb79; --ms-border: #365744;
+  --ink: #eef7ee; --dim: #b8c9bc; --panel-2: #192c20; --line: var(--ms-border); --line-2: var(--ms-border);
+  width: min(100%, 550px); min-width: 0;
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px;
+  background: #111e18; color: #eef7ee; border: 1px solid var(--ms-border); border-radius: 16px;
+  box-shadow: 0 16px 40px #0005;
+}
+.ms-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 8px; align-items: center; }
+.ms-head .logo { font-size: .88rem; }
+.ms-head .mark { width: 24px; height: 24px; font-size: .78rem; }
+.ms-head > small, .ms-summary { color: #b8c9bc; font-size: .75rem; }
+.ms-head h1 { grid-column: 1 / -1; margin: 0; font-size: clamp(1.2rem, 5vw, 1.65rem); line-height: 1.16; letter-spacing: -.02em; }
+.ms-tabs, .ms-leagues, .ms-pick-fields { display: grid; gap: 6px; }
+.ms-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.ms-tabs .button { min-width: 0; min-height: 42px; padding: 5px 4px; justify-content: center; border: 1px solid var(--ms-border); background: #192c20; color: #c3d4c6; }
+.ms-tabs .button[aria-current], .ms-league.on { background: #263d22; color: var(--ms-lime); border-color: #8db751; }
+.ms-content { min-width: 0; }
+.ms-footer, .ms-page, .ms-coach-actions { display: flex; align-items: center; gap: 8px; }
+.ms-footer { border-top: 1px solid var(--ms-border); padding-top: 8px; }
+.ms-footer .button { min-height: 44px; justify-content: center; }
+.ms-footer .primary { flex: 1; }
+.ms-summary { margin: 0; }
+.ms-summary b { color: var(--ms-lime); }
+.ms-page { justify-content: space-between; font-size: .82rem; }
+.ms-page .button { min-width: 40px; min-height: 36px; font-size: 1.05rem; justify-content: center; }
+.ms-league-top, .ms-coach, .ms-options, .ms-picker, #ms-league-results { display: grid; gap: 7px; align-content: start; }
+.ms-league-top { grid-template-columns: minmax(0, 1fr) auto auto; }
+.ms-content input:not([type="checkbox"]), .ms-content select {
+  width: 100%; min-width: 0; min-height: 40px; font-size: 16px; color: #eef7ee; background: #0d1911; border: 1px solid var(--ms-border);
+}
+.ms-leagues { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ms-league {
+  display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 46px; padding: 4px 7px;
+  color: #edf6ee; background: #17291e; border: 1px solid var(--ms-border); border-radius: 9px;
+}
+.ms-league input { flex: none; margin: 0; accent-color: var(--ms-lime); }
+.ms-league span, .ms-picked > div { min-width: 0; }
+.ms-league b, .ms-league small { display: block; overflow-wrap: anywhere; font-size: .77rem; line-height: 1.15; }
+.ms-league small { color: #b8c9bc; font-size: .66rem; }
+.ms-coach .pick-chip { width: 100%; min-width: 0; min-height: 56px; padding: 8px; }
+.ms-coach .pick-chip.empty small { display: none; }
+.ms-options .db-box, .ms-options .group { min-width: 0; padding: 9px; gap: 7px; }
+.ms-options .db-box .actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; }
+.ms-options .db-box .button { min-height: 36px; padding: 4px; white-space: normal; justify-content: center; line-height: 1.15; }
+.ms-options .group > p.hint { display: none; }
+.ms-options .group h2 { font-size: .92rem; }
+.ms-pick-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ms-pick-fields > :last-child { grid-column: 1 / -1; }
+.ms-picked { display: flex; align-items: center; gap: 9px; min-height: 56px; padding: 6px 8px; border: 1px solid var(--ms-border); border-radius: 9px; }
+.ms-picked b { display: block; overflow-wrap: anywhere; }
+.ms-picked small { margin-left: auto; white-space: nowrap; }
+.ms-picked .pick-stars { display: block; font-size: .72rem; }
+html[data-mob="port"] .ms-tabs + .ms-content { min-height: 242px; }
+html[data-mob="land"] .ms-panel { width: min(100%, 720px); gap: 5px; padding: 7px; }
+html[data-mob="land"] .ms-head h1 { grid-row: 1; grid-column: 2; font-size: 1.17rem; }
+html[data-mob="land"] .ms-head > small { display: none; }
+html[data-mob="land"] .ms-tabs .button { min-height: 34px; }
+html[data-mob="land"] .ms-leagues { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+html[data-mob="land"] .ms-league { min-height: 42px; }
+html[data-mob="land"] .ms-coach, html[data-mob="land"] .ms-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-mob="land"] .ms-options .db-box, html[data-mob="land"] .ms-options .group { padding: 6px; gap: 5px; }
+html[data-mob="land"] .ms-coach .ms-page { grid-row: 2; }
+html[data-mob="land"] .ms-coach-actions { grid-row: 2; justify-content: flex-end; }
+html[data-mob="land"] .ms-pick-fields { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-mob="land"] .ms-pick-fields > :last-child { grid-column: auto; }
 </style>
 </head>
 <body>
@@ -16431,6 +16515,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.7.3",
+    date: "2026-12-10",
+    title: "Nova carreira no celular",
+    summary: "Monte sua carreira em uma tela, com ligas em cartões, escolha de clube por país e divisão e acesso rápido a cada treinador.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Busca de países e painéis de ligas, treinadores e opções com o botão Iniciar carreira sempre à vista."],
+    otimizacoes: [],
+    correcoes: ["O logo do menu inicial respeita a área segura do celular."]
+  },
+  {
     version: "1.7.2",
     date: "2026-12-10",
     title: "Telas e tática por toque",
@@ -20255,13 +20350,13 @@ globalThis.SponsorArt = (() => {
   function logo(big = false) {
     return '<span class="logo' + (big ? " big" : "") + '"><span class="mark" aria-hidden="true">B</span><span>BRASFC <b>V2</b></span></span>';
   }
-  function databaseBox() {
+  function databaseBox(compact = false) {
     const catalog = activeCatalog();
     const [countries, , clubs] = stats(catalog);
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
-    return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
+    return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.7.2", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.7.3", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -20499,12 +20594,65 @@ globalThis.SponsorArt = (() => {
     }
     return '<main class="menu-screen picker-screen"><section class="picker"><header class="picker-head">' + logo() + "<p>Treinador " + (p.index + 1) + (coach.name.trim() ? " · <b>" + esc(coach.name.trim()) + "</b>" : "") + "</p>" + themeToggle() + '</header><div class="picker-body"><div class="picker-left"><div class="pick-card country">' + (many ? arrow("pick-country", -1, "País anterior") : "<span></span>") + "<b>" + esc((league == null ? void 0 : league.name) || "") + "</b>" + (many ? arrow("pick-country", 1, "Próximo país") : "<span></span>") + "</div>" + left + "</div>" + right + '</div><footer class="picker-foot"><small class="muted">← → troca o clube · ↑ ↓ troca a divisão · Enter seleciona · Esc volta</small><div class="actions">' + btn("Voltar", "pick-cancel", "") + btn("Selecionar", "pick-confirm", "", "primary", !club) + "</div></footer></section></main>";
   }
+  function mobileSetupFrame(title, content, footer) {
+    return '<main class="ms-setup"><section class="ms-panel"><header class="ms-head">' + logo() + "<small>Temporada " + V2.YEAR + "</small><h1>" + title + "</h1></header>" + content + '<footer class="ms-footer">' + footer + "</footer></section></main>";
+  }
+  const setupTabs = { leagues: "Ligas", coaches: "Treinadores", options: "Opções" };
+  const setupPanel = () => draft.panel || "coaches";
+  function mobileLeagueCards(leagues) {
+    const query = plain(draft.leagueQuery || "").trim();
+    const matches = leagues.filter((league) => plain(league.name + " " + league.country).includes(query));
+    const pageSize = BRASFCMobile.layout === "land" ? 4 : 6;
+    const last = Math.max(0, Math.ceil(matches.length / pageSize) - 1);
+    const page = Math.min(draft.leaguePage || 0, last);
+    draft.leaguePage = page;
+    const cards = matches.slice(page * pageSize, (page + 1) * pageSize).map((league) => {
+      const selected2 = draft.countries.includes(league.country);
+      return '<label class="ms-league' + (selected2 ? " on" : "") + '"><input type="checkbox" data-input="country" value="' + esc(league.country) + '"' + (selected2 ? " checked" : "") + "><span><b>" + esc(league.name) + "</b><small>" + count(league.divisions.length, "divisão", "divisões") + "</small></span></label>";
+    }).join("");
+    return '<div class="ms-leagues">' + (cards || '<p class="muted">Nenhum país encontrado.</p>') + '</div><div class="ms-page">' + btn("‹", "setup-league-page", -1, "small", !page, ' aria-label="Página anterior"') + '<span aria-live="polite">' + (page + 1) + " / " + (last + 1) + "</span>" + btn("›", "setup-league-page", 1, "small", page === last, ' aria-label="Próxima página"') + "</div>";
+  }
+  function mobileCreation(leagues, chosen, clubs, competitions) {
+    const mode = setupPanel(), i = draft.coachIndex || 0;
+    const coach = draft.coaches[i], total = draft.coaches.length;
+    const tabs = Object.entries(setupTabs).map(([id2, label]) => btn(label, "setup-panel", id2, "ms-tab", false, id2 === mode ? ' aria-current="true"' : "")).join("");
+    let panel;
+    if (mode === "leagues") {
+      panel = '<div class="ms-league-top"><input type="search" data-input="setup-league-search" aria-label="Buscar país" placeholder="Buscar país" value="' + esc(draft.leagueQuery || "") + '">' + btn("Todas", "all-countries", "1", "small") + btn("Limpar", "all-countries", "0", "small") + '</div><div id="ms-league-results">' + mobileLeagueCards(leagues) + "</div>";
+    } else if (mode === "options") {
+      panel = '<div class="ms-options">' + databaseBox(true) + competitions + "</div>";
+    } else {
+      panel = '<div class="ms-coach"><div class="ms-page">' + btn("‹", "setup-coach-page", -1, "small", !i, ' aria-label="Treinador anterior"') + "<b>Treinador " + (i + 1) + " / " + total + "</b>" + btn("›", "setup-coach-page", 1, "small", i === total - 1, ' aria-label="Próximo treinador"') + '</div><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' + (total < 10 && total < clubs.length ? btn("+ Treinador", "add-coach", "", "small") : "") + (total > 1 ? btn("Remover", "remove-coach", i, "small") : "") + "</div></div>";
+    }
+    return mobileSetupFrame(
+      "Nova carreira",
+      '<nav class="ms-tabs" aria-label="Configuração da carreira">' + tabs + '</nav><div class="ms-content">' + panel + '</div><p class="ms-summary"><b>' + count(chosen.length, "país", "países") + "</b> · " + count(chosen.reduce((sum, league) => sum + league.divisions.length, 0), "divisão", "divisões") + " · " + count(clubs.length, "clube", "clubes") + "</p>",
+      btn("Voltar", "route", "home") + btn("Iniciar carreira", "start", "", "primary")
+    );
+  }
+  function mobilePicker() {
+    const catalog = activeCatalog(), p = draft.picker, { list, club } = pickCurrent();
+    const league = catalog.leagues[p.country];
+    const division = club == null ? void 0 : club.division;
+    const select = (label, input, items, value) => '<label class="field">' + label + '<select data-input="' + input + '"' + (!items.length ? " disabled" : "") + ">" + items.map(([id2, name]) => option(id2, name, value)).join("") + "</select></label>";
+    const divisions = league.divisions.filter((item) => list.some((entry) => entry.division === item.number));
+    const filters = select("País", "setup-pick-country", draft.countries.map((code) => [code, catalog.leagues[code].name]), p.country) + select("Divisão", "setup-pick-division", divisions.map((item) => [item.number, item.name]), division) + select("Clube", "setup-pick-club", list.filter((item) => item.division === division).map((item) => [item.id, item.name]), club == null ? void 0 : club.id);
+    const card = club ? '<div class="ms-picked">' + crest(club, "large") + "<div><b>" + esc(club.name) + "</b>" + starRow(clubStars(club)) + "</div><small>" + esc(preview(club).formation) + "</small></div>" : '<p class="muted">Nenhum clube disponível neste país.</p>';
+    return mobileSetupFrame("Escolher clube", '<div class="ms-content ms-picker"><div class="ms-pick-fields">' + filters + "</div>" + card + "</div>", btn("Voltar", "pick-cancel") + btn("Selecionar", "pick-confirm", "", "primary", !club));
+  }
   function creation() {
-    if (draft.picker) return picker();
+    var _a2;
+    const mobile = Boolean((_a2 = window.BRASFCMobile) == null ? void 0 : _a2.layout);
+    if (draft.picker) return mobile ? mobilePicker() : picker();
     const catalog = activeCatalog();
     const leagues = Object.values(catalog.leagues).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
     const chosen = draft.countries.map((code) => catalog.leagues[code]).filter(Boolean);
     const clubs = Object.values(catalog.clubs).filter((club) => draft.countries.includes(club.country));
+    const options = draft.options || (draft.options = V2.defaultOptions());
+    const withNations = Object.values(catalog.clubs).some((club) => club.players.some((player) => player.nat));
+    const check = (input, value, on, label, blocked) => '<label class="check' + (blocked ? " off" : "") + '"><input type="checkbox" data-input="' + input + '" value="' + esc(value) + '"' + (on && !blocked ? " checked" : "") + (blocked ? " disabled" : "") + "> " + esc(label) + "</label>";
+    const competitions = '<section class="group"><h2>Competições</h2><p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p><div class="option-checks">' + check("opt-selecoes", "1", options.selecoes, "Seleções e Copa do Mundo", !withNations) + "</div>" + (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : "") + "</section>";
+    if (mobile) return mobileCreation(leagues, chosen, clubs, competitions);
     const clubCount = (code) => Object.values(catalog.clubs).filter((club) => club.country === code).length;
     const countries = '<section class="group"><div class="group-head"><h2>Ligas nacionais</h2><div class="actions">' + btn("Marcar todas", "all-countries", "1", "small") + btn("Limpar", "all-countries", "0", "small") + '</div></div><div class="table-wrap tall"><table class="grid-table"><thead><tr><th>Jogar</th><th>País</th><th class="num">Divisões</th><th class="num">Times</th></tr></thead><tbody>' + leagues.map((league) => '<tr><td><input type="checkbox" data-input="country" aria-label="Jogar ' + esc(league.name) + '" value="' + esc(league.country) + '"' + (draft.countries.includes(league.country) ? " checked" : "") + "></td><td>" + esc(league.name) + '</td><td class="num">' + league.divisions.length + '</td><td class="num">' + clubCount(league.country) + "</td></tr>").join("") + "</tbody></table></div></section>";
     const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' + (draft.coaches.length < 10 && draft.coaches.length < clubs.length ? btn("+ Adicionar", "add-coach", "", "small") : "") + "</div>" + draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + (i ? btn(icon("close", 16), "remove-coach", i, "icon-only", false, ' aria-label="Remover treinador"') : "<span></span>") + "</div>").join("") + '<p class="hint">Até dez treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
@@ -20514,10 +20662,6 @@ globalThis.SponsorArt = (() => {
       ["Clubes", clubs.length],
       ["Jogadores", clubs.reduce((sum, club) => sum + club.players.length, 0)]
     ].map(([label, value]) => "<li><span>" + label + "</span><b>" + fmt(value) + "</b></li>").join("") + "<li><span>Temporada de início</span><b>" + V2.YEAR + '</b></li></ul><p class="hint">Banco: ' + esc(catalog.name) + ".</p></section>";
-    const options = draft.options || (draft.options = V2.defaultOptions());
-    const withNations = Object.values(catalog.clubs).some((club) => club.players.some((player) => player.nat));
-    const check = (input, value, on, label, blocked) => '<label class="check' + (blocked ? " off" : "") + '"><input type="checkbox" data-input="' + input + '" value="' + esc(value) + '"' + (on && !blocked ? " checked" : "") + (blocked ? " disabled" : "") + "> " + esc(label) + "</label>";
-    const competitions = '<section class="group"><h2>Competições</h2><p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p><div class="option-checks">' + check("opt-selecoes", "1", options.selecoes, "Seleções e Copa do Mundo", !withNations) + "</div>" + (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : "") + "</section>";
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + "<h1>Configurações iniciais</h1>" + themeToggle() + '</header><div class="setup-grid"><div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div><footer class="dialog-foot">' + btn("« Voltar ao início", "route", "home") + btn("Iniciar jogo »", "start", "", "primary") + "</footer></section></main>";
   }
   function saveList() {
@@ -23457,7 +23601,7 @@ globalThis.SponsorArt = (() => {
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q;
+    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s;
     switch (action) {
       case "route":
         modal = null;
@@ -23484,6 +23628,18 @@ globalThis.SponsorArt = (() => {
       case "new":
         startDraft();
         break;
+      case "setup-panel":
+        if (Object.prototype.hasOwnProperty.call(setupTabs, value)) draft.panel = value;
+        render();
+        break;
+      case "setup-league-page":
+        draft.leaguePage = Math.max(0, (draft.leaguePage || 0) + Number(value));
+        render();
+        break;
+      case "setup-coach-page":
+        draft.coachIndex = V2.clamp((draft.coachIndex || 0) + Number(value), 0, draft.coaches.length - 1);
+        render();
+        break;
       case "all-countries":
         draft.countries = value === "1" ? Object.keys(activeCatalog().leagues) : [];
         for (const coach of draft.coaches) {
@@ -23498,6 +23654,10 @@ globalThis.SponsorArt = (() => {
         const coach = draft.coaches[Number(value)];
         const country = draft.countries.includes(coach.country) ? coach.country : draft.countries[0];
         if (!country) {
+          if ((_b2 = window.BRASFCMobile) == null ? void 0 : _b2.layout) {
+            draft.panel = "leagues";
+            render();
+          }
           announce("Marque pelo menos um país antes de escolher o time.", true);
           break;
         }
@@ -23540,16 +23700,29 @@ globalThis.SponsorArt = (() => {
         break;
       case "add-coach":
         draft.coaches.push({ name: "", country: draft.countries[0], clubId: "" });
+        draft.coachIndex = draft.coaches.length - 1;
         render();
         break;
       case "remove-coach":
         draft.coaches.splice(Number(value), 1);
+        draft.coachIndex = Math.min(draft.coachIndex || 0, draft.coaches.length - 1);
         render();
         break;
       case "start": {
+        if ((_c2 = window.BRASFCMobile) == null ? void 0 : _c2.layout) {
+          const incomplete = draft.coaches.findIndex((coach) => !coach.name.trim() || !coach.clubId);
+          if (!draft.countries.length) {
+            draft.panel = "leagues";
+            render();
+          } else if (incomplete >= 0) {
+            draft.panel = "coaches";
+            draft.coachIndex = incomplete;
+            render();
+          }
+        }
         checkDraftCoaches();
         const catalog = activeCatalog();
-        const show = (_b2 = cinema.beginning) == null ? void 0 : _b2.call(cinema, {
+        const show = (_d2 = cinema.beginning) == null ? void 0 : _d2.call(cinema, {
           year: V2.YEAR,
           countries: draft.countries.map((code) => {
             var _a3;
@@ -23611,7 +23784,7 @@ globalThis.SponsorArt = (() => {
       case "pick": {
         const [club, player] = value.split("|");
         selected = { club, id: player };
-        if (((_c2 = window.BRASFCMobile) == null ? void 0 : _c2.layout) && findPlayer(club, player)) modal = { type: "player", club, id: player };
+        if (((_e = window.BRASFCMobile) == null ? void 0 : _e.layout) && findPlayer(club, player)) modal = { type: "player", club, id: player };
         render();
         break;
       }
@@ -23682,7 +23855,7 @@ globalThis.SponsorArt = (() => {
       }
       case "menu-skip":
         MenuStadium == null ? void 0 : MenuStadium.skip();
-        (_d2 = document.querySelector(".fc-skip")) == null ? void 0 : _d2.remove();
+        (_f = document.querySelector(".fc-skip")) == null ? void 0 : _f.remove();
         break;
       case "rank-tab":
         rankFresh = true;
@@ -23768,10 +23941,10 @@ globalThis.SponsorArt = (() => {
         render();
         break;
       case "drawer":
-        (_e = window.BRASFCMobile) == null ? void 0 : _e.drawer();
+        (_g = window.BRASFCMobile) == null ? void 0 : _g.drawer();
         break;
       case "fullscreen":
-        await ((_f = window.BRASFCMobile) == null ? void 0 : _f.fullscreen());
+        await ((_h = window.BRASFCMobile) == null ? void 0 : _h.fullscreen());
         render();
         break;
       case "news":
@@ -23849,7 +24022,7 @@ globalThis.SponsorArt = (() => {
       }
       case "preset-save": {
         const club = lineupTeam();
-        const preset = V2.saveLineupPreset(career, club.id, (_g = document.querySelector('[data-input="preset-name"]')) == null ? void 0 : _g.value);
+        const preset = V2.saveLineupPreset(career, club.id, (_i = document.querySelector('[data-input="preset-name"]')) == null ? void 0 : _i.value);
         await remember(true);
         render();
         announce('Escalação "' + preset.name + '" salva.');
@@ -23867,7 +24040,7 @@ globalThis.SponsorArt = (() => {
       }
       case "preset-delete": {
         const club = lineupTeam();
-        const preset = (_h = club.tactic.presets) == null ? void 0 : _h[Number(value)];
+        const preset = (_j = club.tactic.presets) == null ? void 0 : _j[Number(value)];
         if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
         V2.deleteLineupPreset(career, club.id, Number(value));
         await remember(true);
@@ -23940,7 +24113,7 @@ globalThis.SponsorArt = (() => {
         return;
       }
       case "live-focus":
-        if (live && ((_i = live.entries[Number(value)]) == null ? void 0 : _i.match)) {
+        if (live && ((_k = live.entries[Number(value)]) == null ? void 0 : _k.match)) {
           live.focus = Number(value);
           paintLive();
         }
@@ -24135,11 +24308,11 @@ globalThis.SponsorArt = (() => {
       case "bid": {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
-        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_j = document.querySelector('[data-input="bid"]')) == null ? void 0 : _j.value);
+        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_l = document.querySelector('[data-input="bid"]')) == null ? void 0 : _l.value);
         if (!player) throw Error("O jogador já saiu desse clube.");
         modal.bid = amount;
-        modal.salary = Math.round(digits((_k = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _k.value) / 4);
-        modal.years = Number(((_l = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _l.value) || 3);
+        modal.salary = Math.round(digits((_m = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _m.value) / 4);
+        modal.years = Number(((_n = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _n.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
         const terms = dealTerms(player, modal.from);
         if (!terms.appeal) {
@@ -24377,7 +24550,7 @@ globalThis.SponsorArt = (() => {
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_m = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _m.value);
+        const price = V2.setTicket(career, club.id, (_o = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _o.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -24423,7 +24596,7 @@ globalThis.SponsorArt = (() => {
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_n = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _n.value), Number((_o = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _o.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_p = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _p.value), Number((_q = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _q.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
@@ -24517,7 +24690,7 @@ globalThis.SponsorArt = (() => {
       }
       case "negotiation-counter": {
         const deal = career.offers.find((entry) => entry.id === career.negotiation.offerId);
-        const amount = Math.round(Number(((_p = document.querySelector('[data-input="counter"]')) == null ? void 0 : _p.value) || 0));
+        const amount = Math.round(Number(((_r = document.querySelector('[data-input="counter"]')) == null ? void 0 : _r.value) || 0));
         if (!Number.isSafeInteger(amount) || amount <= deal.price) throw Error("A contraproposta precisa ser maior que a oferta recebida.");
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: "buyer" };
@@ -24532,7 +24705,7 @@ globalThis.SponsorArt = (() => {
         const club = selectedClub(), offer = V2.marketOffers(career, club.id).find((entry) => entry.id === value);
         if (!offer) throw Error("Esta proposta já foi encerrada.");
         const decision = action === "accept-offer" ? "accept" : action === "reject-offer" ? "reject" : "counter";
-        const amount = Number((_q = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _q.value);
+        const amount = Number((_s = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _s.value);
         const deal = V2.actMarketOffer(career, club.id, offer.id, decision, amount);
         if (decision !== "counter" || deal.withdrawn) modal = { type: "market-inbox", playerId: offer.playerId };
         if (deal == null ? void 0 : deal.player) selected = null;
@@ -24619,6 +24792,9 @@ globalThis.SponsorArt = (() => {
     "live-speed",
     "menu",
     "all-countries",
+    "setup-panel",
+    "setup-league-page",
+    "setup-coach-page",
     "offer",
     "show-offer",
     "drawer",
@@ -24716,7 +24892,12 @@ globalThis.SponsorArt = (() => {
     if (pending) return;
     const name = event.target.dataset.input;
     if (name === "coach-name") draft.coaches[Number(event.target.dataset.index)].name = event.target.value;
-    else if (name === "mk-q") {
+    else if (name === "setup-league-search") {
+      draft.leagueQuery = event.target.value;
+      draft.leaguePage = 0;
+      const leagues = Object.values(activeCatalog().leagues).sort((a, b) => a.name.localeCompare(b.name, "pt-BR"));
+      document.querySelector("#ms-league-results").innerHTML = mobileLeagueCards(leagues);
+    } else if (name === "mk-q") {
       market.q = event.target.value;
       marketPage = 0;
       clearTimeout(marketTimer);
@@ -24737,7 +24918,7 @@ globalThis.SponsorArt = (() => {
   });
   let marketTimer = 0;
   app.addEventListener("change", async (event) => {
-    var _a2, _b2, _c2, _d2, _e;
+    var _a2, _b2, _c2, _d2, _e, _f;
     const field = event.target, value = field.value, index = Number(field.dataset.index);
     if (pending) return;
     pending = true;
@@ -24854,6 +25035,19 @@ globalThis.SponsorArt = (() => {
           paintLive();
           return;
         }
+        case "setup-pick-country":
+          draft.picker.country = value;
+          draft.picker.clubId = "";
+          render();
+          break;
+        case "setup-pick-division":
+          draft.picker.clubId = ((_f = pickCurrent().list.find((club) => club.division === Number(value))) == null ? void 0 : _f.id) || "";
+          render();
+          break;
+        case "setup-pick-club":
+          draft.picker.clubId = value;
+          render();
+          break;
         case "country":
           draft.countries = field.checked ? [...draft.countries, value] : draft.countries.filter((code) => code !== value);
           for (const coach of draft.coaches) {
@@ -25322,7 +25516,7 @@ globalThis.SponsorArt = (() => {
       node.dataset.controls = "";
       live.dirty = true;
     }
-    if (route === "career" && !live && !drag) render();
+    if (route === "setup" || route === "career" && !live && !drag) render();
   });
   window.addEventListener("resize", () => {
     if (live == null ? void 0 : live.mm) {

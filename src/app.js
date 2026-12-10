@@ -241,12 +241,12 @@
   function logo(big = false) {
     return '<span class="logo' + (big ? ' big' : '') + '"><span class="mark" aria-hidden="true">B</span><span>BRASFC <b>V2</b></span></span>';
   }
-  function databaseBox() {
+  function databaseBox(compact = false) {
     const catalog = activeCatalog();
     const [countries, , clubs] = stats(catalog);
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || 'Importando…') + '</p>' : '';
-    return '<section class="db-box' + (imported ? ' ready' : '') + '"><div><b>' + (imported ? 'Banco completo ativo' : 'Times e ligas de verdade') + '</b><small>' +
-      (imported ? esc(catalog.name) + ' · ' + fmt(countries) + ' países · ' + fmt(clubs) + ' clubes' :
+    return '<section class="db-box' + (imported ? ' ready' : '') + '"><div><b>' + (imported ? 'Banco completo ativo' : compact ? 'Banco de dados' : 'Times e ligas de verdade') + '</b><small>' +
+      (imported ? esc(catalog.name) + ' · ' + fmt(countries) + ' países · ' + fmt(clubs) + ' clubes' : compact ? 'Banco fictício ativo. Baixe o oficial ou importe um ZIP.' :
         'Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.') + '</small></div>' +
       '<div class="actions">' + btn(imported ? 'Atualizar banco' : 'Baixar banco completo', 'official', '', imported ? 'small' : 'small primary', importing) +
       btn('Importar arquivo', 'choose-pack', '', 'small', importing) + '</div>' + busy +
@@ -452,12 +452,90 @@
       '<footer class="picker-foot"><small class="muted">← → troca o clube · ↑ ↓ troca a divisão · Enter seleciona · Esc volta</small><div class="actions">' +
       btn('Voltar', 'pick-cancel', '') + btn('Selecionar', 'pick-confirm', '', 'primary', !club) + '</div></footer></section></main>';
   }
+  function mobileSetupFrame(title, content, footer) {
+    return '<main class="ms-setup"><section class="ms-panel"><header class="ms-head">' + logo() +
+      '<small>Temporada ' + V2.YEAR + '</small><h1>' + title + '</h1></header>' +
+      content + '<footer class="ms-footer">' + footer + '</footer></section></main>';
+  }
+  const setupTabs = { leagues: 'Ligas', coaches: 'Treinadores', options: 'Opções' };
+  const setupPanel = () => draft.panel || 'coaches';
+  function mobileLeagueCards(leagues) {
+    const query = plain(draft.leagueQuery || '').trim();
+    const matches = leagues.filter(league => plain(league.name + ' ' + league.country).includes(query));
+    const pageSize = BRASFCMobile.layout === 'land' ? 4 : 6;
+    const last = Math.max(0, Math.ceil(matches.length / pageSize) - 1);
+    const page = Math.min(draft.leaguePage || 0, last);
+    draft.leaguePage = page;
+    const cards = matches.slice(page * pageSize, (page + 1) * pageSize).map(league => {
+      const selected = draft.countries.includes(league.country);
+      return '<label class="ms-league' + (selected ? ' on' : '') + '"><input type="checkbox" data-input="country" value="' + esc(league.country) + '"' +
+        (selected ? ' checked' : '') + '><span><b>' + esc(league.name) + '</b><small>' + count(league.divisions.length, 'divisão', 'divisões') + '</small></span></label>';
+    }).join('');
+    return '<div class="ms-leagues">' + (cards || '<p class="muted">Nenhum país encontrado.</p>') + '</div>' +
+      '<div class="ms-page">' + btn('‹', 'setup-league-page', -1, 'small', !page, ' aria-label="Página anterior"') +
+      '<span aria-live="polite">' + (page + 1) + ' / ' + (last + 1) + '</span>' +
+      btn('›', 'setup-league-page', 1, 'small', page === last, ' aria-label="Próxima página"') + '</div>';
+  }
+  function mobileCreation(leagues, chosen, clubs, competitions) {
+    const mode = setupPanel(), i = draft.coachIndex || 0;
+    const coach = draft.coaches[i], total = draft.coaches.length;
+    const tabs = Object.entries(setupTabs).map(([id, label]) =>
+      btn(label, 'setup-panel', id, 'ms-tab', false, id === mode ? ' aria-current="true"' : '')).join('');
+    let panel;
+    if (mode === 'leagues') {
+      panel = '<div class="ms-league-top"><input type="search" data-input="setup-league-search" aria-label="Buscar país" placeholder="Buscar país" value="' +
+        esc(draft.leagueQuery || '') + '">' + btn('Todas', 'all-countries', '1', 'small') + btn('Limpar', 'all-countries', '0', 'small') + '</div>' +
+        '<div id="ms-league-results">' + mobileLeagueCards(leagues) + '</div>';
+    } else if (mode === 'options') {
+      panel = '<div class="ms-options">' + databaseBox(true) + competitions + '</div>';
+    } else {
+      panel = '<div class="ms-coach"><div class="ms-page">' + btn('‹', 'setup-coach-page', -1, 'small', !i, ' aria-label="Treinador anterior"') +
+        '<b>Treinador ' + (i + 1) + ' / ' + total + '</b>' +
+        btn('›', 'setup-coach-page', 1, 'small', i === total - 1, ' aria-label="Próximo treinador"') + '</div>' +
+        '<label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) +
+        '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' +
+        (total < 10 && total < clubs.length ? btn('+ Treinador', 'add-coach', '', 'small') : '') +
+        (total > 1 ? btn('Remover', 'remove-coach', i, 'small') : '') + '</div></div>';
+    }
+    return mobileSetupFrame('Nova carreira', '<nav class="ms-tabs" aria-label="Configuração da carreira">' + tabs + '</nav><div class="ms-content">' + panel +
+      '</div><p class="ms-summary"><b>' + count(chosen.length, 'país', 'países') + '</b> · ' +
+      count(chosen.reduce((sum, league) => sum + league.divisions.length, 0), 'divisão', 'divisões') + ' · ' +
+      count(clubs.length, 'clube', 'clubes') + '</p>',
+      btn('Voltar', 'route', 'home') + btn('Iniciar carreira', 'start', '', 'primary'));
+  }
+  function mobilePicker() {
+    const catalog = activeCatalog(), p = draft.picker, { list, club } = pickCurrent();
+    const league = catalog.leagues[p.country];
+    const division = club?.division;
+    const select = (label, input, items, value) => '<label class="field">' + label + '<select data-input="' + input + '"' + (!items.length ? ' disabled' : '') + '>' +
+      items.map(([id, name]) => option(id, name, value)).join('') + '</select></label>';
+    const divisions = league.divisions.filter(item => list.some(entry => entry.division === item.number));
+    const filters = select('País', 'setup-pick-country', draft.countries.map(code => [code, catalog.leagues[code].name]), p.country) +
+      select('Divisão', 'setup-pick-division', divisions.map(item => [item.number, item.name]), division) +
+      select('Clube', 'setup-pick-club', list.filter(item => item.division === division).map(item => [item.id, item.name]), club?.id);
+    const card = club ? '<div class="ms-picked">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b>' +
+      starRow(clubStars(club)) + '</div><small>' + esc(preview(club).formation) + '</small></div>' :
+      '<p class="muted">Nenhum clube disponível neste país.</p>';
+    return mobileSetupFrame('Escolher clube', '<div class="ms-content ms-picker"><div class="ms-pick-fields">' + filters +
+      '</div>' + card + '</div>', btn('Voltar', 'pick-cancel') + btn('Selecionar', 'pick-confirm', '', 'primary', !club));
+  }
   function creation() {
-    if (draft.picker) return picker();
+    const mobile = Boolean(window.BRASFCMobile?.layout);
+    if (draft.picker) return mobile ? mobilePicker() : picker();
     const catalog = activeCatalog();
     const leagues = Object.values(catalog.leagues).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
     const chosen = draft.countries.map(code => catalog.leagues[code]).filter(Boolean);
     const clubs = Object.values(catalog.clubs).filter(club => draft.countries.includes(club.country));
+    // Competições: as continentais e o Mundial sempre; estaduais, regionais e seleções só com patch que traga os dados.
+    const options = draft.options ||= V2.defaultOptions();
+    const withNations = Object.values(catalog.clubs).some(club => club.players.some(player => player.nat));
+    const check = (input, value, on, label, blocked) => '<label class="check' + (blocked ? ' off' : '') + '"><input type="checkbox" data-input="' + input + '" value="' + esc(value) + '"' +
+      (on && !blocked ? ' checked' : '') + (blocked ? ' disabled' : '') + '> ' + esc(label) + '</label>';
+    const competitions = '<section class="group"><h2>Competições</h2>' +
+      '<p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p>' +
+      '<div class="option-checks">' + check('opt-selecoes', '1', options.selecoes, 'Seleções e Copa do Mundo', !withNations) + '</div>' +
+      (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : '') + '</section>';
+    if (mobile) return mobileCreation(leagues, chosen, clubs, competitions);
     const clubCount = code => Object.values(catalog.clubs).filter(club => club.country === code).length;
     const countries = '<section class="group"><div class="group-head"><h2>Ligas nacionais</h2><div class="actions">' +
       btn('Marcar todas', 'all-countries', '1', 'small') + btn('Limpar', 'all-countries', '0', 'small') + '</div></div>' +
@@ -476,15 +554,6 @@
         ['Jogadores', clubs.reduce((sum, club) => sum + club.players.length, 0)]]
         .map(([label, value]) => '<li><span>' + label + '</span><b>' + fmt(value) + '</b></li>').join('') + '<li><span>Temporada de início</span><b>' + V2.YEAR + '</b></li>' +
       '</ul><p class="hint">Banco: ' + esc(catalog.name) + '.</p></section>';
-    // Competições: as continentais e o Mundial sempre; estaduais, regionais e seleções só com patch que traga os dados.
-    const options = draft.options ||= V2.defaultOptions();
-    const withNations = Object.values(catalog.clubs).some(club => club.players.some(player => player.nat));
-    const check = (input, value, on, label, blocked) => '<label class="check' + (blocked ? ' off' : '') + '"><input type="checkbox" data-input="' + input + '" value="' + esc(value) + '"' +
-      (on && !blocked ? ' checked' : '') + (blocked ? ' disabled' : '') + '> ' + esc(label) + '</label>';
-    const competitions = '<section class="group"><h2>Competições</h2>' +
-      '<p class="hint">Copas nacionais, Libertadores (com a Pré), Sul-Americana, Liga dos Campeões, Liga Europa e o Mundial de Clubes. Os clubes dos países que não estão na carreira entram só nas copas continentais, sem treinador humano.</p>' +
-      '<div class="option-checks">' + check('opt-selecoes', '1', options.selecoes, 'Seleções e Copa do Mundo', !withNations) + '</div>' +
-      (!withNations ? '<p class="hint">Seleções precisam da nacionalidade dos jogadores (o banco oficial do Brasfoot Next traz).</p>' : '') + '</section>';
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + '<h1>Configurações iniciais</h1>' + themeToggle() + '</header>' +
       '<div class="setup-grid">' + '<div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div>' +
       '<footer class="dialog-foot">' + btn('« Voltar ao início', 'route', 'home') + btn('Iniciar jogo »', 'start', '', 'primary') + '</footer></section></main>';
@@ -3615,6 +3684,9 @@
         localStorage.setItem(key + 'theme', theme);
         render(); break;
       case 'new': startDraft(); break;
+      case 'setup-panel': if (Object.prototype.hasOwnProperty.call(setupTabs, value)) draft.panel = value; render(); break;
+      case 'setup-league-page': draft.leaguePage = Math.max(0, (draft.leaguePage || 0) + Number(value)); render(); break;
+      case 'setup-coach-page': draft.coachIndex = V2.clamp((draft.coachIndex || 0) + Number(value), 0, draft.coaches.length - 1); render(); break;
       case 'all-countries':
         draft.countries = value === '1' ? Object.keys(activeCatalog().leagues) : [];
         for (const coach of draft.coaches) {
@@ -3624,7 +3696,11 @@
       case 'pick-open': {
         const coach = draft.coaches[Number(value)];
         const country = draft.countries.includes(coach.country) ? coach.country : draft.countries[0];
-        if (!country) { announce('Marque pelo menos um país antes de escolher o time.', true); break; }
+        if (!country) {
+          if (window.BRASFCMobile?.layout) { draft.panel = 'leagues'; render(); }
+          announce('Marque pelo menos um país antes de escolher o time.', true);
+          break;
+        }
         draft.picker = { index: Number(value), country, clubId: coach.clubId };
         render(); break;
       }
@@ -3655,9 +3731,14 @@
         render(); break;
       }
       case 'pick-cancel': draft.picker = null; render(); break;
-      case 'add-coach': draft.coaches.push({ name: '', country: draft.countries[0], clubId: '' }); render(); break;
-      case 'remove-coach': draft.coaches.splice(Number(value), 1); render(); break;
+      case 'add-coach': draft.coaches.push({ name: '', country: draft.countries[0], clubId: '' }); draft.coachIndex = draft.coaches.length - 1; render(); break;
+      case 'remove-coach': draft.coaches.splice(Number(value), 1); draft.coachIndex = Math.min(draft.coachIndex || 0, draft.coaches.length - 1); render(); break;
       case 'start': {
+        if (window.BRASFCMobile?.layout) {
+          const incomplete = draft.coaches.findIndex(coach => !coach.name.trim() || !coach.clubId);
+          if (!draft.countries.length) { draft.panel = 'leagues'; render(); }
+          else if (incomplete >= 0) { draft.panel = 'coaches'; draft.coachIndex = incomplete; render(); }
+        }
         checkDraftCoaches();
         const catalog = activeCatalog();
         // "O início": cada etapa da criação só aparece concluída quando terminou de verdade.
@@ -4259,7 +4340,8 @@
     }
   }
   const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer', 'drawer', 'fullscreen'];
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
+    'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
     if (!target || pending) return;
     const action = target.dataset.action;
@@ -4324,7 +4406,12 @@
     if (pending) return;
     const name = event.target.dataset.input;
     if (name === 'coach-name') draft.coaches[Number(event.target.dataset.index)].name = event.target.value;
-    else if (name === 'mk-q') {
+    else if (name === 'setup-league-search') {
+      draft.leagueQuery = event.target.value;
+      draft.leaguePage = 0;
+      const leagues = Object.values(activeCatalog().leagues).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
+      document.querySelector('#ms-league-results').innerHTML = mobileLeagueCards(leagues);
+    } else if (name === 'mk-q') {
       market.q = event.target.value; marketPage = 0;
       clearTimeout(marketTimer);
       marketTimer = setTimeout(() => { const box = document.getElementById('market-results'); if (box && selectedClub()) box.innerHTML = marketContent(selectedClub()); }, 160);
@@ -4417,6 +4504,16 @@
           announce('Ajuste enviado ao time.');
           paintLive(); return;
         }
+        case 'setup-pick-country':
+          draft.picker.country = value;
+          draft.picker.clubId = '';
+          render(); break;
+        case 'setup-pick-division':
+          draft.picker.clubId = pickCurrent().list.find(club => club.division === Number(value))?.id || '';
+          render(); break;
+        case 'setup-pick-club':
+          draft.picker.clubId = value;
+          render(); break;
         case 'country':
           draft.countries = field.checked ? [...draft.countries, value] : draft.countries.filter(code => code !== value);
           for (const coach of draft.coaches) {
@@ -4723,7 +4820,7 @@
   window.addEventListener('brasfc-layout', () => {
     const node = document.querySelector('#live');
     if (live && node) { node.dataset.controls = ''; live.dirty = true; }
-    if (route === 'career' && !live && !drag) render();
+    if (route === 'setup' || (route === 'career' && !live && !drag)) render();
   });
   window.addEventListener('resize', () => { if (live?.mm) { mobileMeasure(); live.dirty = true; } });
   window.addEventListener('resize', () => {
