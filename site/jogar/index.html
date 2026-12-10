@@ -2942,6 +2942,37 @@ html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
       return copy(value);
     };
   }
+  if (typeof Animation !== "undefined" && !("finished" in Animation.prototype)) {
+    var promises = /* @__PURE__ */ new WeakMap();
+    Object.defineProperty(Animation.prototype, "finished", { configurable: true, get: function() {
+      var animation = this, held = promises.get(animation);
+      if (!held) {
+        held = new Promise(function(resolve, reject) {
+          if (animation.playState === "finished") return resolve(animation);
+          animation.addEventListener("finish", function() {
+            resolve(animation);
+          }, { once: true });
+          animation.addEventListener("cancel", function() {
+            reject(new DOMException("A animação foi cancelada", "AbortError"));
+          }, { once: true });
+        });
+        held.catch(function() {
+        });
+        promises.set(animation, held);
+      }
+      return held;
+    } });
+  }
+  if (typeof Animation !== "undefined" && !("ready" in Animation.prototype)) {
+    Object.defineProperty(Animation.prototype, "ready", { configurable: true, get: function() {
+      var animation = this;
+      return new Promise(function(resolve) {
+        requestAnimationFrame(function() {
+          resolve(animation);
+        });
+      });
+    } });
+  }
   if (typeof AbortSignal !== "undefined" && typeof AbortController !== "undefined") {
     define(AbortSignal, "timeout", function(ms) {
       var controller = new AbortController();

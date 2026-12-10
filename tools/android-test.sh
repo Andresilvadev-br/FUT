@@ -65,9 +65,11 @@ if grep -E "FATAL EXCEPTION|AndroidRuntime: Process: $pkg" <<< "$full"; then
   echo "::error::Erro fatal no app."
   exit 1
 fi
-if grep -E "BRASFC.*ERROR .*Uncaught" <<< "$full"; then
-  echo "::error::Erro de JavaScript no jogo."
+errors=$(grep -E "BRASFC.*ERROR" <<< "$full" | tail -15 | tr -d '\r' | sed 's/%/%25/g' | tr '\n' '\001' | sed 's/\x01/%0A/g' || true)
+if grep -qE "BRASFC.*ERROR .*Uncaught" <<< "$full"; then
+  echo "::error::Erro de JavaScript no jogo (${ready_line:-}):%0A$errors"
   exit 1
 fi
+[[ -n "$errors" ]] && echo "::warning::Avisos do jogo:%0A$errors"
 adb logcat -d -s BRASFC:I > "$out/logcat-brasfc.txt" || true
 echo "::notice::APK ok no emulador. $(adb shell dumpsys package com.google.android.webview | grep -m1 versionName | tr -d '\r' | xargs) · ${ready_line:-}"
