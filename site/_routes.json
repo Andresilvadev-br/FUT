@@ -1,5 +1,9 @@
 {
   "version": 1,
-  "include": ["/api/downloads", "/api/downloads.svg"],
+  "include": [
+    "/api/downloads",
+    "/api/downloads.svg",
+    "/download/*"
+  ],
   "exclude": []
 }
