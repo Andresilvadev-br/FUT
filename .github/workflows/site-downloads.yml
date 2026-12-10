@@ -1,0 +1,73 @@
+name: Sincronizar downloads do site
+
+on:
+  workflow_run:
+    workflows: ['BRASFC V2 para Windows e Android']
+    types: [completed]
+  release:
+    types: [published]
+  workflow_dispatch:
+  schedule:
+    - cron: '31 */6 * * *'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: brasfc-r2-downloads
+  cancel-in-progress: false
+
+jobs:
+  mirror:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main' || startsWith(github.event.workflow_run.head_branch, 'v')
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      AWS_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+      AWS_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+      R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+      AWS_DEFAULT_REGION: auto
+      AWS_EC2_METADATA_DISABLED: 'true'
+      R2_BUCKET: brasfc-downloads
+    steps:
+      - name: Sincronizar a última release oficial validada
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$AWS_ACCESS_KEY_ID" || -z "$AWS_SECRET_ACCESS_KEY" || -z "$R2_ACCOUNT_ID" ]]; then
+            echo "::notice::R2 ainda não configurado. O Worker do site usa o download direto por streaming."
+            exit 0
+          fi
+          endpoint="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          [[ "$tag" =~ ^v[0-9][0-9A-Za-z.-]*$ ]]
+          assets=$(gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          files=(BRASFC-V2-Setup.exe BRASFC-V2.exe)
+          if grep -Fxq BRASFC-V2.apk <<< "$assets"; then
+            files+=(BRASFC-V2.apk)
+          fi
+          dir=$(mktemp -d)
+          printf '%s\n' "${files[@]}" | jq -R . | jq -s --arg tag "$tag" '{tag:$tag,files:.}' > "$dir/latest.json"
+          # Avoid repeatedly downloading releases and inflating GitHub's counter.
+          if aws s3 cp "s3://$R2_BUCKET/latest.json" "$dir/previous.json" --endpoint-url "$endpoint" --only-show-errors 2>/dev/null; then
+            if jq -e --slurpfile current "$dir/latest.json" '. == $current[0]' "$dir/previous.json" >/dev/null; then
+              echo "Release já sincronizada: $tag"
+              exit 0
+            fi
+          fi
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" --pattern SHA256SUMS.txt
+          for file in "${files[@]}"; do
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir "$dir" --pattern "$file"
+            (cd "$dir" && awk -v file="$file" '$2 == file {print; found=1} END {if (!found) exit 1}' SHA256SUMS.txt | sha256sum -c -)
+          done
+          for file in "${files[@]}"; do
+            aws s3 cp "$dir/$file" "s3://$R2_BUCKET/releases/$tag/$file" --endpoint-url "$endpoint" --content-type application/octet-stream --only-show-errors
+          done
+          # Recheck latest to prevent publishing a pointer to an obsolete release.
+          current=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [[ "$current" != "$tag" ]]; then
+            echo "::notice::Uma versão mais nova foi publicada durante a cópia."
+            exit 0
+          fi
+          # Publish the manifest last so partial uploads never become visible.
+          aws s3 cp "$dir/latest.json" "s3://$R2_BUCKET/latest.json" --endpoint-url "$endpoint" --content-type application/json --cache-control no-store --only-show-errors
