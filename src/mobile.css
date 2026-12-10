@@ -582,3 +582,130 @@ html[data-mob="land"] .bf-subs.mland .bf-pitch .bf-man small { display: block; f
 html[data-mob="land"] .bf-subs.mland .bf-pitch .bf-man b { font-size: .62rem; }
 html[data-mob="land"] .bf-subs.mland .bf-pitch .bf-man .shirt { width: 22px; height: 22px; }
 html[data-mob="land"] .mm-team b { -webkit-line-clamp: 3; font-size: .78rem; }
+
+/* =====================================================================================================
+   VISUAL ESTÁDIO (celular): uma linguagem só em todas as telas.
+   Noite de estádio no fundo, cartões de vidro escuro, verde-limão de destaque, e o MESMO campo
+   (gramado listrado, linhas brancas, redes, luz dos refletores) com a MESMA camisa de jogador na
+   Escalação, no Intervalo, em Times e na Partida.
+   ===================================================================================================== */
+html[data-mob] { --m-lime: #c5fb79; --m-lime-2: #9fe04f; --m-card: #0f2117; --m-card-2: #16301f; --m-edge: #ffffff16; --m-mut: #9db8a4; --m-ink: #eef7ef; }
+html[data-mob] body, html[data-mob] .game { background: radial-gradient(130% 50% at 50% -6%, #1e5030 0%, #0b1d12 50%, #050c07 100%); }
+html[data-mob] .board { background: transparent; }
+
+/* Cabeçalho do clube: cartão com a cor do clube e o botão de jogar aceso. */
+html[data-mob] .toolbar { background: linear-gradient(180deg, #0b1a11f2, #08140ce6); border-bottom: 1px solid var(--m-edge); box-shadow: 0 10px 30px #0008; }
+html[data-mob] .tool-club { border-radius: 14px; border: 1px solid var(--m-edge); background: linear-gradient(100deg, color-mix(in srgb, var(--club, #1c7f6c) 38%, #0f2117) 0%, #0f2117 75%); box-shadow: inset 3px 0 0 var(--club, #1c7f6c); }
+html[data-mob] .tool-club b { font-weight: 850; letter-spacing: -.01em; }
+html[data-mob] .tool-club small { color: var(--m-lime); font-weight: 750; }
+html[data-mob] .button.primary, html[data-mob] button.primary { background: linear-gradient(180deg, #dcff9c 0%, var(--m-lime) 45%, var(--m-lime-2) 100%); color: #0a1a06; border-color: #d9ff9a; box-shadow: 0 6px 18px #c5fb7938, inset 0 1px 0 #ffffffa0; font-weight: 850; }
+html[data-mob] .toolbar .button.play { border-radius: 14px; animation: m-glow 2.6s ease-in-out infinite; }
+@keyframes m-glow { 0%, 100% { box-shadow: 0 6px 18px #c5fb7930, inset 0 1px 0 #ffffffa0; } 50% { box-shadow: 0 6px 28px #c5fb7975, inset 0 1px 0 #ffffffa0; } }
+html[data-calm="1"] .toolbar .button.play { animation: none; }
+html[data-mob] .button:not(.primary) { border-radius: 10px; }
+
+/* Barra de baixo (em pé) e trilho (deitado): vidro escuro, aba ativa em pílula limão. */
+html[data-mob="port"] .tools { background: #07120bdd; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--m-edge); box-shadow: 0 -10px 30px #0009; }
+html[data-mob] .tools .tool[aria-current], html[data-mob] .tools .tool-more[data-on] { color: var(--m-lime); }
+html[data-mob] .tools .tool[aria-current] svg, html[data-mob] .tools .tool-more[data-on] svg { filter: drop-shadow(0 0 6px #c5fb7988); }
+html[data-mob="port"] .tools .tool[aria-current]::before { content: ''; position: absolute; top: 4px; left: 50%; width: 46px; height: 28px; translate: -50% 0; border-radius: 999px; background: #c5fb7922; z-index: -1; }
+html[data-mob="port"] .tools .tool { position: relative; isolation: isolate; }
+
+/* Títulos e chips de resumo. */
+html[data-mob] .board-head h1 { font-size: 1.55rem; font-weight: 900; letter-spacing: -.025em; background: linear-gradient(90deg, #fff 40%, var(--m-lime)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-mob] .head-facts span, html[data-mob] .head-facts > * { border-radius: 999px; background: #ffffff0b; border: 1px solid var(--m-edge); }
+html[data-mob] .head-facts b { color: var(--m-lime); }
+
+/* Cartões. */
+html[data-mob] :is(.panel, .group, .tile, .bench, .tactic-box, .pitch-wrap, .table-wrap, .opponent, .save-row, .tv-side, .fin-kpi, .fin-hero, .agenda-list > *) {
+  border-radius: 16px; border-color: var(--m-edge); }
+html[data-mob] :is(.panel, .group, .tactic-box, .pitch-wrap, .table-wrap, .tv-side) { background: linear-gradient(180deg, var(--m-card-2), var(--m-card)); box-shadow: 0 8px 24px #0006; }
+html[data-mob] .table-wrap thead th { color: var(--m-lime); font-weight: 800; letter-spacing: .06em; background: #0c1b12; }
+html[data-mob] .table-wrap tbody tr:nth-child(even) { background: #ffffff05; }
+html[data-mob] select, html[data-mob] input[type="text"], html[data-mob] input[type="search"] { border-radius: 10px; background-color: #0a1810; border-color: #ffffff22; }
+
+/* ---------- o campo (igual em todas as telas) ---------- */
+html[data-mob] :is(.pitch, .bf-pitch, .mm-pitch) {
+  border-radius: 14px; border: 2px solid #ffffff66; overflow: hidden;
+  background: radial-gradient(90% 70% at 50% -10%, #ffffff2a 0%, transparent 60%), radial-gradient(120% 120% at 50% 50%, transparent 55%, #00000059 100%),
+    repeating-linear-gradient(90deg, #33933f 0 9.09%, #2b8236 9.09% 18.18%) !important;
+  box-shadow: 0 12px 30px #000a, inset 0 0 0 1px #0004; }
+html[data-mob] :is(.pitch, .bf-pitch) :is(.half, .circle, .box) { border-color: #ffffffb8; }
+html[data-mob] .mm-l { border-color: #ffffffb8; }
+html[data-mob] :is(.pitch, .bf-pitch).horiz::before, html[data-mob] :is(.pitch, .bf-pitch).horiz::after { content: ''; position: absolute; top: 44%; height: 12%; width: 1.8%; pointer-events: none;
+  background: repeating-linear-gradient(45deg, #ffffff66 0 2px, transparent 2px 5px); border: 2px solid #fff; }
+html[data-mob] :is(.pitch, .bf-pitch).horiz::before { left: -2px; border-left: 0; }
+html[data-mob] :is(.pitch, .bf-pitch).horiz::after { right: -2px; border-right: 0; }
+
+/* ---------- o jogador no campo: camisa + nome em pílula + força/energia ---------- */
+html[data-mob] :is(.pitch, .bf-pitch) .shirt, html[data-mob] .mm-p .shirt { filter: drop-shadow(0 3px 3px #0009); }
+html[data-mob] .pitch.horiz .slot .gp { width: 70px; min-width: 0; max-width: 70px; padding: 0; background: none; border: 0; gap: 1px; }
+html[data-mob] .pitch.horiz .slot .gp .shirt { width: 28px; height: 28px; }
+html[data-mob] :is(.pitch .gp-name, .bf-pitch .bf-man b, .mm-p span) { display: inline-block; max-width: 100%; padding: 1px 6px; border-radius: 999px; background: #04100acc; color: #fff;
+  font-size: .64rem; font-weight: 800; line-height: 1.35; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px #0008; }
+html[data-mob] .pitch .gp-meta, html[data-mob] .bf-pitch .bf-man small { font-size: .54rem; font-weight: 750; color: #e9f6ea; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+html[data-mob] .pitch .gp-meta .gp-p { display: none; }
+html[data-mob] .bf-pitch .bf-man { padding: 0; gap: 1px; }
+html[data-mob] .bf-pitch .bf-man .shirt { width: 26px; height: 26px; }
+html[data-mob] .bf-man.active, html[data-mob] .pitch .gp.picked { background: none; border-color: transparent; }
+html[data-mob] .bf-man.active .shirt, html[data-mob] .pitch .gp.picked .shirt { filter: drop-shadow(0 0 6px var(--m-lime)) drop-shadow(0 0 2px var(--m-lime)); }
+html[data-mob] .bf-man.active b, html[data-mob] .pitch .gp.picked .gp-name { background: var(--m-lime); color: #0a1a06; }
+html[data-mob] .pitch .slot.off span, html[data-mob] .bf-slot { color: #ffffff4a; font-weight: 900; }
+/* Partida: círculos com o número da camisa (cores do clube); quem marca e quem dá o passe brilham no gol. */
+html[data-mob] .mm-pitch .mm-players .mm-p { font-style: normal; width: 18px; height: 18px; margin: -9px 0 0 -9px; display: grid; place-items: center; font-size: .56rem; font-weight: 900; line-height: 1;
+  font-variant-numeric: tabular-nums; color: var(--home-ink, #fff); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--home) 70%, #fff), var(--home) 60%); border: 1.5px solid #ffffffd0; box-shadow: 0 2px 4px #0009; }
+html[data-mob] .mm-pitch .mm-players .mm-p.away { color: var(--away-ink, #fff); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--away) 70%, #fff), var(--away) 60%); }
+html[data-mob] .mm-pitch .mm-players .mm-p.gk { background: radial-gradient(circle at 35% 30%, #5b616b, #2a2e34 60%); color: #fff; border-color: var(--home); }
+html[data-mob] .mm-pitch .mm-players .mm-p.away.gk { border-color: var(--away); }
+html[data-mob] .mm-pitch .mm-players .mm-p.on { box-shadow: 0 0 0 3px #ffffff90, 0 2px 4px #0009; z-index: 2; }
+html[data-mob] .mm-pitch .mm-players .mm-p.scorer { z-index: 4; box-shadow: 0 0 0 3px var(--m-lime), 0 0 16px 4px #c5fb79cc; animation: mm-star .5s ease-in-out infinite alternate; }
+html[data-mob] .mm-pitch .mm-players .mm-p.assist { z-index: 3; box-shadow: 0 0 0 3px #fff, 0 0 12px 3px #ffffffaa; }
+@keyframes mm-star { from { scale: 1; } to { scale: 1.35; } }
+html[data-mob] .mm-banner .mm-who { display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; font-weight: 850; font-size: .95rem; text-shadow: 0 1px 3px #000; }
+html[data-mob] .mm-banner .mm-who i { font-style: normal; display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: var(--m-lime); color: #0a1a06; font-size: .7rem; font-weight: 900; text-shadow: none; }
+html[data-mob] .mm-banner .mm-who.assist { font-size: .78rem; font-weight: 750; }
+html[data-mob] .mm-banner .mm-who.assist i { background: #fff; min-width: 18px; height: 18px; font-size: .6rem; }
+html[data-mob] .mm-banner .mm-who em { font-style: normal; color: #c5fb79; font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; }
+html[data-mob] .mm-banner { background: radial-gradient(60% 60% at 50% 50%, #000a, transparent 75%); gap: 2px; }
+html[data-mob] .mm-ball { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+
+/* ---------- jogadores fora do campo (banco, disponíveis, reservas do intervalo): cartões ---------- */
+html[data-mob] .drop-list .gp, html[data-mob] .bf-bench .bf-sub { border-radius: 12px; background: linear-gradient(180deg, #ffffff10, #ffffff05); border: 1px solid var(--m-edge); padding: 4px 2px; }
+html[data-mob] .bf-bench .bf-sub.active, html[data-mob] .drop-list .gp.picked { border-color: var(--m-lime); box-shadow: 0 0 0 1px var(--m-lime), 0 0 14px #c5fb7944; }
+html[data-mob] .bench .list-head, html[data-mob] .bench .list-head h3 { background: none; color: var(--m-lime); }
+html[data-mob] .bench { background: linear-gradient(180deg, var(--m-card-2), var(--m-card)); }
+
+/* ---------- partida: placar de TV ---------- */
+html[data-mob] .mm-head { background: linear-gradient(90deg, color-mix(in srgb, var(--home) 30%, #0f2117), #0f2117 40%, #0f2117 60%, color-mix(in srgb, var(--away) 30%, #0f2117)); border-color: var(--m-edge); border-radius: 16px; box-shadow: 0 10px 26px #0008; }
+html[data-mob] .mm-goals { font-size: 2rem; text-shadow: 0 0 18px #c5fb7955; }
+html[data-mob] .mm-stats, html[data-mob] .mm-feed li { border-color: var(--m-edge); }
+html[data-mob] .mm-stats { background: linear-gradient(180deg, var(--m-card-2), var(--m-card)); border-radius: 14px; }
+html[data-mob] .live.bf.mm-mode, html[data-mob] .live.bf.subs-mode { background: radial-gradient(130% 60% at 50% -10%, #1b4a2b 0%, #0a1a10 55%, #050c07 100%); border-color: var(--m-edge); }
+html[data-mob] .live.bf > footer { background: #07120bdd; border-top-color: var(--m-edge); }
+
+/* ---------- intervalo em pé: um time por vez, mesmo campo horizontal ---------- */
+html[data-mob="port"] .bf-subs.mland { height: auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'center' 'head' 'pitch' 'ctrl' 'bench'; gap: 8px; }
+html[data-mob="port"] .bf-subs.mland .bf-side, html[data-mob="port"] .bf-subs.mland .bf-side-body { display: contents; }
+html[data-mob="port"] .bf-subs.mland .bf-side-head { grid-area: head; }
+html[data-mob="port"] .bf-subs.mland .bf-pitch { grid-area: pitch; width: 100%; height: auto; aspect-ratio: 105 / 68 !important; }
+html[data-mob="port"] .bf-subs.mland .bf-controls { grid-area: ctrl; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-mob="port"] .bf-subs.mland .bf-bench { grid-area: bench; order: 0; display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; gap: 4px; }
+html[data-mob="port"] .bf-subs.mland .bf-bench-head { grid-column: 1 / -1; position: static; }
+html[data-mob="port"] .bf-subs.mland .bf-center { grid-area: center; position: sticky; top: -10px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; text-align: left; box-shadow: 0 10px 20px #000a; }
+html[data-mob="port"] .bf-subs.mland .bf-center > * { grid-column: 1 / -1; }
+/* Vagas vazias do campo: só um anel tracejado discreto com a sigla pequena (não poluem o campo). */
+html[data-mob] .pitch .slot.off span, html[data-mob] .bf-slot { font-size: .5rem; color: #ffffff70; }
+html[data-mob] .pitch .slot.off { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed #ffffff40; display: grid; place-items: center; opacity: .55; }
+html[data-mob] .pitch .slot.off.drop-ok, html[data-mob] .pitch .slot.off.drop-hover { opacity: 1; border-color: var(--m-lime); }
+html[data-mob] .bf-slot { border-radius: 50%; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border: 1.5px dashed #ffffff40; opacity: .55; }
+html[data-mob] .bf-slot.can, html[data-mob] .bf-slot.drop-ok, html[data-mob] .bf-slot.drop-hover, html[data-mob] .bf-slot.vacant { opacity: 1; border-color: var(--m-lime); color: #fff; }
+html[data-mob] .bench .list-head { background: none !important; border: 0; }
+/* Elenco: a força vira um selo (ouro, prata, bronze), como nas cartas de jogador. */
+html[data-mob] .squad-table b.ovr { display: inline-grid; place-items: center; min-width: 30px; height: 24px; padding: 0 4px; border-radius: 7px; font-weight: 900; font-size: .9rem; color: #1b1405;
+  background: linear-gradient(160deg, #e9c98a, #b48a46); box-shadow: inset 0 1px 0 #fff8, 0 2px 6px #0007; }
+html[data-mob] .squad-table b.ovr[data-tier="ouro"] { background: linear-gradient(160deg, #fff1a8, #e2b53c 55%, #b9861b); }
+html[data-mob] .squad-table b.ovr[data-tier="prata"] { background: linear-gradient(160deg, #f4f7fa, #b9c3cc 55%, #8994a0); }
+html[data-mob] .squad-table b.ovr[data-tier="bronze"] { background: linear-gradient(160deg, #f0c49a, #c07f4a 55%, #8b5530); }
+html[data-mob] .squad-table tbody tr { border-bottom: 1px solid #ffffff0a; }
+html[data-mob] .squad-table tbody tr.picked { background: #c5fb7914; box-shadow: inset 3px 0 0 var(--m-lime); }
+html[data-mob] .squad-table td.name { font-weight: 700; }

@@ -624,7 +624,7 @@
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' +
       // Celular: o painel do clube vira uma gaveta aberta por este botão.
-      (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' : '') +
+      (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' : '') +
       '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
         '<button type="button" class="tool' + (MAIN_TABS.includes(id) ? '' : ' tool-extra') + '" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span' + (SHORT_TABS[id] ? ' data-short="' + SHORT_TABS[id] + '"' : '') + '>' + title + '</span></button>').join('') +
@@ -743,7 +743,7 @@
         '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num col-side">' + a.side + '</td>' +
-        '<td class="num"><b class="ovr">' + F(player.skill) + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
+        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
         '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
         (options.own ? '<td>' + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(career.clubs[player.loan.from]?.name || '') + '">Emprestado</span> ' : '') +
@@ -946,9 +946,9 @@
     const tip = 'Conhecimento do treinador no ' + a.shape + ': ' + a.know + '% (vai com você) · Entrosamento do elenco: ' + a.sync + '% (fica no clube) · bônus +' + a.points.toFixed(1) + ' nos atributos';
     return '<span class="affinity" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">Afinidade <b>' + a.total + '%</b><i class="aff-bar"><i style="width:' + a.total + '%"></i></i></span>';
   }
-  // Celular deitado: a grade vertical (goleiro embaixo) vira um campo horizontal (goleiro à esquerda, ataque à direita),
-  // que aproveita a largura da tela. `left`/`top` são as coordenadas do campo em pé, em %.
-  const landPitch = () => document.documentElement.dataset.mob === 'land';
+  // Celular (deitado ou em pé): todo campo é o mesmo campo horizontal da partida (goleiro à esquerda, ataque à direita).
+  // A grade vertical da Escalação (goleiro embaixo) é girada. `left`/`top` são as coordenadas do campo em pé, em %.
+  const landPitch = () => Boolean(document.documentElement.dataset.mob);
   const spotStyle = (left, top) => landPitch() ? 'left:' + (5 + (100 - top) * .9).toFixed(1) + '%;top:' + (7 + left * .86).toFixed(1) + '%' : 'left:' + left + '%;top:' + Number(top).toFixed(1) + '%';
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
@@ -1197,13 +1197,13 @@
     const men = slots.map(slot => {
       const player = byId(grid[slot.key]);
       if (!player) return '';
-      return '<span class="bf-man" style="left:' + slot.x + '%;top:' + (4 + (slot.y - 10) * 1.0).toFixed(1) + '%">' + shirt(player.position === 'GOL' ? { color: '#2e3238' } : target) +
+      return '<span class="bf-man" style="' + spotStyle(slot.x, 4 + (slot.y - 10) * 1.0) + '">' + shirt(player.position === 'GOL' ? { color: '#2e3238' } : target) +
         '<b>' + esc(player.shortName || player.name.split(' ').at(-1)) + '</b><small>' + slot.label + ' · F' + F(player.skill) + '</small></span>';
     }).join('');
     const bench = V2.benchList(target).map(byId).filter(Boolean);
     const formation = V2.formationName(Object.keys(grid));
     const mine = target.id === selectedClub()?.id;
-    return '<div class="tv-lineup"><div class="bf-pitch tv-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + men + '</div>' +
+    return '<div class="tv-lineup"><div class="bf-pitch tv-pitch' + (landPitch() ? ' horiz' : '') + '"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + men + '</div>' +
       '<div class="tv-side"><div class="tv-facts"><span><small>Formação</small>' + esc(formation) + '</span><span><small>Mentalidade</small>' + esc(V2.mentalities[target.tactic.mentality] || '—') + '</span>' +
       '<span><small>Estilo</small>' + esc(V2.playStyles[target.tactic.style] || '—') + '</span></div><h3>Banco</h3><div class="tv-bench">' +
       bench.map(player => '<div class="tv-row"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><span>' + esc(player.name) + '</span><b>' + F(player.skill) + '</b></div>').join('') + '</div>' +
@@ -2900,10 +2900,10 @@
         let p = mm.players.get(item.id);
         if (!p) {
           const el = document.createElement('i');
-          el.className = 'mm-p ' + side;
-          el.innerHTML = mine.has(side) ? '<span>' + esc(shortName(item.player.name)) + '</span>' : '';
+          el.className = 'mm-p ' + side + (mine.has(side) ? ' mine' : '');
+          el.textContent = item.player.number || item.slot + 1;
           mm.el.players.append(el);
-          p = { el, x: side === 'home' ? bx : 100 - bx, y: side === 'home' ? by : 100 - by, seed: (V2.hash ? V2.hash(String(item.id)) : item.slot * 37) % 628 / 100 };
+          p = { id: item.id, el, x: side === 'home' ? bx : 100 - bx, y: side === 'home' ? by : 100 - by, seed: (V2.hash ? V2.hash(String(item.id)) : item.slot * 37) % 628 / 100 };
           mm.players.set(item.id, p);
         }
         Object.assign(p, { side, keeper, f, bx: side === 'home' ? bx : 100 - bx, by: side === 'home' ? by : 100 - by });
@@ -2921,15 +2921,23 @@
     mm.bubbleTimer = setTimeout(() => el.classList.remove('show'), 1700 / Math.sqrt(live?.speed || 1));
     if (umx && !reduceMotion()) { try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'snappy', from: { y: -8, scale: .9, opacity: 0 } }); } catch { /* sem animação */ } }
   }
-  function mobileGoal(side) {
+  function mobileGoal(side, scorer, assist) {
     const mm = live?.mm;
     if (!mm) return;
-    const el = mm.el.banner, team = teamOf(live.entries[mm.index].fixture[side]);
-    el.innerHTML = '<b>GOL!</b><small>' + esc(team.name) + '</small>';
+    const match = live.entries[mm.index].match, el = mm.el.banner, team = teamOf(live.entries[mm.index].fixture[side]);
+    const who = id => { const player = id && match.player(id); return player ? '<i>' + (player.number || '') + '</i>' + esc(player.name) : ''; };
+    el.innerHTML = '<b>GOL!</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + '</span>' + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + '</span>' : '') + '<small>' + esc(team.name) + '</small>';
+    // Quem marcou e quem deu o passe brilham no campo.
+    for (const [id, cls] of [[scorer, 'scorer'], [assist, 'assist']]) {
+      const p = id && mm.players.get(id);
+      if (!p) continue;
+      p.el.classList.add(cls);
+      setTimeout(() => p.el.classList.remove(cls), 2600);
+    }
     el.className = 'mm-banner show ' + side;
     mm.root.classList.add('goal-' + side);
     clearTimeout(mm.goalTimer);
-    mm.goalTimer = setTimeout(() => { el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 1900);
+    mm.goalTimer = setTimeout(() => { el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 2600);
     if (umx && !reduceMotion()) {
       try { umx.animate(el, { scale: 1, opacity: 1 }, { spring: 'snappy', from: { scale: .35, opacity: 0 } }); } catch { /* sem animação */ }
       try {
@@ -2971,7 +2979,7 @@
       case 'goal':
         // O gol entra na hora (o placar já mudou): a fila de lances anteriores é descartada.
         mm.queue.length = 0; mm.until = 0;
-        go(goalX(side) + attackX(side) * 1.2, rand(46, 54), 1900, 8, { keep: true, run: () => mobileGoal(side) });
+        go(goalX(side) + attackX(side) * 1.2, rand(46, 54), 2200, 8, { keep: true, run: () => mobileGoal(side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other) });
         go(50, 50, 700, 2.2, { keep: true, side: other });
         say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + ' · ' + team(side));
         break;

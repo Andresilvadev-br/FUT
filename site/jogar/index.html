@@ -2973,6 +2973,260 @@ html[data-mob="port"] .agenda-list { max-height: none; grid-auto-rows: auto; }
 html[data-mob] .bf-top:not(.sp-top) { box-shadow: 0 -16px 0 #11261a; }
 html[data-mob="land"] .bf-row .bf-team { font-size: .78rem; }
 html[data-mob="land"] .bf-score-line .bf-team.big { min-width: 0; overflow: hidden; white-space: normal; line-height: 1.12; }
+
+/* ---------- celular: partida só do meu jogo, com o campo animado ---------- */
+html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - 16px); max-height: none; background: #0c1d13; }
+html[data-mob] .live.bf.mm-mode .live-main { padding: 8px; overflow: hidden; display: block; }
+html[data-mob] .live.bf.mm-mode > footer { padding: 6px 8px; gap: 6px; justify-content: center; flex-wrap: nowrap; }
+html[data-mob] .live.bf.mm-mode > footer .button { min-height: 36px; padding: 0 12px; }
+.mm { height: 100%; display: grid; gap: 8px; min-height: 0; }
+html[data-mob="port"] .mm { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+html[data-mob="land"] .mm { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'field head' 'field info' 'field act'; }
+html[data-mob="land"] .mm-head { grid-area: head; }
+html[data-mob="land"] .mm-field { grid-area: field; }
+html[data-mob="land"] .mm-info { grid-area: info; }
+html[data-mob="land"] .mm-act { grid-area: act; }
+.mm-head { display: grid; gap: 6px; min-width: 0; padding: 8px 10px; border-radius: 12px; background: linear-gradient(180deg, #173723, #10271a); border: 1px solid #2c5a37; }
+.mm-comp { color: #cfe3d3; font-size: .72rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mm-tabs { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.mm-tabs button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; border-radius: 999px; border: 1px solid #2c5a37; background: #0d2016; color: #eef6ee; font: inherit; font-size: .75rem; }
+.mm-tabs button.on { background: #c5fb79; color: #10220f; border-color: #c5fb79; }
+.mm-score { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.mm-team { display: flex; align-items: center; gap: 6px; min-width: 0; cursor: pointer; }
+.mm-team.away { flex-direction: row-reverse; text-align: right; }
+.mm-team b { font-size: .84rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mm-team .crest.large { width: 34px; height: 34px; flex: none; }
+.mm-team.mine b { color: #c5fb79; }
+.mm-mid { display: grid; justify-items: center; gap: 1px; }
+.mm-goals { display: flex; align-items: center; gap: 6px; font-size: 1.7rem; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.mm-goals i { font-style: normal; font-size: 1rem; opacity: .6; }
+.mm-clock { font-size: .72rem; font-weight: 700; color: #c5fb79; white-space: nowrap; }
+.mm-progress { height: 4px; border-radius: 4px; background: #ffffff1c; overflow: hidden; }
+.mm-progress i { display: block; height: 100%; background: #c5fb79; transition: width .3s linear; }
+
+.mm-field { min-height: 0; min-width: 0; display: grid; place-items: center; }
+.mm-pitch { position: relative; width: 100%; aspect-ratio: 105 / 68; border-radius: 10px; overflow: hidden; border: 2px solid #ffffff59;
+  background: repeating-linear-gradient(90deg, #2f8a3d 0 9.09%, #2a7d37 9.09% 18.18%); box-shadow: inset 0 0 40px #00000045, 0 6px 18px #0006; contain: layout paint; }
+.mm-l { position: absolute; border: 2px solid #ffffff70; pointer-events: none; }
+.mm-l.half { left: 50%; top: 0; bottom: 0; width: 0; border-width: 0 0 0 2px; }
+.mm-l.circle { left: 50%; top: 50%; width: 17%; aspect-ratio: 1; border-radius: 50%; transform: translate(-50%, -50%); }
+.mm-l.dot { left: 50%; top: 50%; width: 5px; height: 5px; border: 0; border-radius: 50%; background: #ffffff90; transform: translate(-50%, -50%); }
+.mm-l.box { top: 20%; height: 60%; width: 15.7%; }
+.mm-l.small { top: 36%; height: 28%; width: 5.2%; }
+.mm-l.l { left: -2px; border-left: 0; }
+.mm-l.r { right: -2px; border-right: 0; }
+.mm-net { position: absolute; top: 44%; height: 12%; width: 1.6%; background: repeating-linear-gradient(45deg, #ffffff55 0 2px, transparent 2px 5px); border: 2px solid #fff; pointer-events: none; }
+.mm-net.l { left: -2px; border-left: 0; }
+.mm-net.r { right: -2px; border-right: 0; }
+.mm-players { position: absolute; inset: 0; }
+.mm-p { position: absolute; left: 0; top: 0; width: 15px; height: 15px; margin: -7.5px 0 0 -7.5px; border-radius: 50%; will-change: transform;
+  background: var(--home); border: 2px solid var(--home-ink, #fff); box-shadow: 0 2px 3px #0007; }
+.mm-p.away { background: var(--away); border-color: var(--away-ink, #fff); }
+.mm-p.gk { background: #2e3238; border-color: var(--home); }
+.mm-p.away.gk { border-color: var(--away); }
+.mm-p.on { box-shadow: 0 0 0 3px #ffffffa0, 0 2px 3px #0007; z-index: 2; }
+.mm-p span { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); font-size: 8.5px; font-weight: 700; line-height: 1; color: #fff; white-space: nowrap; text-shadow: 0 1px 2px #000, 0 0 3px #000; pointer-events: none; }
+.mm-ball { position: absolute; left: 0; top: 0; width: 9px; height: 9px; margin: -4.5px 0 0 -4.5px; border-radius: 50%; z-index: 3; will-change: transform;
+  background: radial-gradient(circle at 35% 35%, #fff 0 45%, #d9d9d9 70%, #9a9a9a); box-shadow: 0 2px 4px #000a; }
+.mm-bubble { position: absolute; left: 50%; top: 8px; translate: -50% 0; z-index: 4; padding: 4px 10px; border-radius: 999px; background: #0d1f15e6; color: #fff; font-size: .76rem; font-weight: 700;
+  white-space: nowrap; opacity: 0; transition: opacity .25s; pointer-events: none; }
+.mm-bubble.show { opacity: 1; }
+.mm-banner { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s; }
+.mm-banner.show { opacity: 1; }
+.mm-banner b { font-size: clamp(2rem, 9vmin, 3.4rem); font-weight: 900; color: #c5fb79; letter-spacing: .04em; text-shadow: 0 3px 0 #10220f, 0 0 24px #c5fb7999; }
+.mm-banner small { color: #fff; font-weight: 700; text-shadow: 0 1px 3px #000; }
+.mm.goal-home .mm-pitch, .mm.goal-away .mm-pitch { animation: mm-flash 1s ease-out; }
+@keyframes mm-flash { 0% { filter: brightness(1.5); } 100% { filter: none; } }
+
+.mm-info { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 6px; }
+.mm-stats { display: grid; gap: 4px; padding: 6px 8px; border-radius: 10px; background: #10271a; border: 1px solid #234a2f; font-size: .74rem; }
+.mm-poss { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 6px; }
+.mm-poss span { height: 6px; border-radius: 6px; background: var(--away); overflow: hidden; }
+.mm-poss span i { display: block; height: 100%; background: var(--home); transition: width .4s; }
+.mm-rows { display: grid; grid-template-columns: 1fr auto 1fr; gap: 1px 8px; }
+.mm-rows span { font-weight: 700; font-variant-numeric: tabular-nums; }
+.mm-rows span:nth-child(3n) { text-align: right; }
+.mm-rows small { text-align: center; color: #a9c4ae; font-size: .68rem; text-transform: uppercase; letter-spacing: .04em; }
+.mm-feed { margin: 0; padding: 0; list-style: none; min-height: 0; overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 2px; font-size: .78rem; }
+.mm-feed li { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 6px; padding: 4px 6px; border-radius: 7px; background: #ffffff08; border-left: 3px solid transparent; }
+.mm-feed li.home { border-left-color: var(--home); }
+.mm-feed li.away { border-left-color: var(--away); }
+.mm-feed li em { font-style: normal; color: #a9c4ae; font-variant-numeric: tabular-nums; }
+.mm-feed li span { overflow-wrap: anywhere; }
+.mm-feed li.t-goal { background: #c5fb7926; font-weight: 800; }
+.mm-feed li.t-red { background: #ff4d4d22; }
+.mm-feed li.t-whistle { background: transparent; color: #c5fb79; font-weight: 700; }
+.mm-feed li.t-none { grid-template-columns: 1fr; color: #a9c4ae; }
+.mm-act { display: grid; }
+.mm-act .button { width: 100%; min-height: 40px; justify-content: center; }
+html[data-mob="port"] .mm-info { grid-template-rows: auto minmax(120px, 1fr); }
+html[data-mob="port"] .mm-p span { font-size: 8px; }
+
+/* ---------- celular deitado: campos horizontais (escalação e intervalo) ---------- */
+.pitch.horiz, .bf-pitch.horiz { aspect-ratio: 105 / 68 !important; background-image: repeating-linear-gradient(90deg, #ffffff0a 0 9.09%, transparent 9.09% 18.18%); }
+:is(.pitch, .bf-pitch).horiz .half { left: 50%; right: auto; top: 0; bottom: 0; border-top: 0; border-left: 2px solid #ffffffa0; }
+:is(.pitch, .bf-pitch).horiz .circle { width: 17%; }
+:is(.pitch, .bf-pitch).horiz .box { left: auto; right: auto; top: 22%; bottom: auto; height: 56%; width: 15%; }
+:is(.pitch, .bf-pitch).horiz .box.bottom { left: -2px; bottom: auto; }
+:is(.pitch, .bf-pitch).horiz .box.top { right: -2px; top: 22%; }
+/* Escalação: campo à esquerda (largo), banco e tática à direita. */
+html[data-mob="land"] .lineup-grid.fill.bf-lineup { grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); }
+html[data-mob="land"] .bf-lineup .pitch.horiz { width: 100%; height: auto; max-width: 100%; }
+html[data-mob="land"] .bf-lineup .pitch-wrap { align-self: start; }
+html[data-mob="land"] .pitch.horiz .slot .gp { min-width: 0; width: auto; max-width: 96px; }
+/* Intervalo: um time por vez; o campo ocupa a esquerda inteira e banco, tática e placar ficam à direita. */
+html[data-mob="land"] .bf-subs.mland { height: 100%; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); grid-template-rows: auto auto minmax(0, 1fr) auto;
+  grid-template-areas: 'pitch head' 'pitch center' 'pitch bench' 'ctrl bench'; gap: 6px 8px; }
+html[data-mob="land"] .bf-subs.mland .bf-side, html[data-mob="land"] .bf-subs.mland .bf-side-body { display: contents; }
+html[data-mob="land"] .bf-subs.mland .bf-side-head { grid-area: head; padding: 4px 8px; }
+html[data-mob="land"] .bf-subs.mland .bf-pitch { grid-area: pitch; width: 100%; height: auto; max-height: 100%; align-self: start; justify-self: center; }
+html[data-mob="land"] .bf-subs.mland .bf-bench { grid-area: bench; overflow-y: auto; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; overscroll-behavior: contain; }
+html[data-mob="land"] .bf-subs.mland .bf-controls { grid-area: ctrl; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 2px 6px; font-size: .64rem; }
+html[data-mob="land"] .bf-subs.mland .bf-controls select { min-height: 28px; height: 28px; font-size: .72rem; padding: 0 4px; }
+html[data-mob="land"] .bf-subs.mland .bf-controls label.check { font-size: .66rem; line-height: 1.1; }
+html[data-mob="land"] .bf-subs.mland .bf-center { grid-area: center; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 8px; padding: 6px 8px; text-align: left; }
+html[data-mob="land"] .bf-subs.mland .bf-center > :is(.bf-turn, .bf-turn-switch, .bf-queue, .hint, .bf-mland-btns) { grid-column: 1 / -1; }
+html[data-mob="land"] .bf-subs.mland .bf-turn { padding: 3px 6px; gap: 6px; }
+html[data-mob="land"] .bf-subs.mland .bf-turn .coach-face, html[data-mob="land"] .bf-subs.mland .bf-turn > :first-child { width: 30px; height: 30px; }
+html[data-mob="land"] .bf-subs.mland .bf-turn small { font-size: .62rem; }
+.bf-mini { grid-column: 1 / -1; display: flex; align-items: baseline; justify-content: center; gap: 8px; }
+.bf-mini b { color: #c5fb79; font-size: .9rem; }
+.bf-mini span { font-size: 1.25rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+.bf-mini small { color: #a9c4ae; font-size: .7rem; }
+.bf-mland-btns { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr); gap: 6px; }
+.bf-mland-btns .button { min-height: 34px; white-space: normal; line-height: 1.1; padding: 4px 8px; font-size: .74rem; }
+html[data-mob="land"] .bf-subs.mland .hint { font-size: .68rem; margin: 0; }
+html[data-mob="land"] .bf-subs.mland .bf-pitch .bf-man small { display: block; font-size: .5rem; }
+html[data-mob="land"] .bf-subs.mland .bf-pitch .bf-man b { font-size: .62rem; }
+html[data-mob="land"] .bf-subs.mland .bf-pitch .bf-man .shirt { width: 22px; height: 22px; }
+html[data-mob="land"] .mm-team b { -webkit-line-clamp: 3; font-size: .78rem; }
+
+/* =====================================================================================================
+   VISUAL ESTÁDIO (celular): uma linguagem só em todas as telas.
+   Noite de estádio no fundo, cartões de vidro escuro, verde-limão de destaque, e o MESMO campo
+   (gramado listrado, linhas brancas, redes, luz dos refletores) com a MESMA camisa de jogador na
+   Escalação, no Intervalo, em Times e na Partida.
+   ===================================================================================================== */
+html[data-mob] { --m-lime: #c5fb79; --m-lime-2: #9fe04f; --m-card: #0f2117; --m-card-2: #16301f; --m-edge: #ffffff16; --m-mut: #9db8a4; --m-ink: #eef7ef; }
+html[data-mob] body, html[data-mob] .game { background: radial-gradient(130% 50% at 50% -6%, #1e5030 0%, #0b1d12 50%, #050c07 100%); }
+html[data-mob] .board { background: transparent; }
+
+/* Cabeçalho do clube: cartão com a cor do clube e o botão de jogar aceso. */
+html[data-mob] .toolbar { background: linear-gradient(180deg, #0b1a11f2, #08140ce6); border-bottom: 1px solid var(--m-edge); box-shadow: 0 10px 30px #0008; }
+html[data-mob] .tool-club { border-radius: 14px; border: 1px solid var(--m-edge); background: linear-gradient(100deg, color-mix(in srgb, var(--club, #1c7f6c) 38%, #0f2117) 0%, #0f2117 75%); box-shadow: inset 3px 0 0 var(--club, #1c7f6c); }
+html[data-mob] .tool-club b { font-weight: 850; letter-spacing: -.01em; }
+html[data-mob] .tool-club small { color: var(--m-lime); font-weight: 750; }
+html[data-mob] .button.primary, html[data-mob] button.primary { background: linear-gradient(180deg, #dcff9c 0%, var(--m-lime) 45%, var(--m-lime-2) 100%); color: #0a1a06; border-color: #d9ff9a; box-shadow: 0 6px 18px #c5fb7938, inset 0 1px 0 #ffffffa0; font-weight: 850; }
+html[data-mob] .toolbar .button.play { border-radius: 14px; animation: m-glow 2.6s ease-in-out infinite; }
+@keyframes m-glow { 0%, 100% { box-shadow: 0 6px 18px #c5fb7930, inset 0 1px 0 #ffffffa0; } 50% { box-shadow: 0 6px 28px #c5fb7975, inset 0 1px 0 #ffffffa0; } }
+html[data-calm="1"] .toolbar .button.play { animation: none; }
+html[data-mob] .button:not(.primary) { border-radius: 10px; }
+
+/* Barra de baixo (em pé) e trilho (deitado): vidro escuro, aba ativa em pílula limão. */
+html[data-mob="port"] .tools { background: #07120bdd; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--m-edge); box-shadow: 0 -10px 30px #0009; }
+html[data-mob] .tools .tool[aria-current], html[data-mob] .tools .tool-more[data-on] { color: var(--m-lime); }
+html[data-mob] .tools .tool[aria-current] svg, html[data-mob] .tools .tool-more[data-on] svg { filter: drop-shadow(0 0 6px #c5fb7988); }
+html[data-mob="port"] .tools .tool[aria-current]::before { content: ''; position: absolute; top: 4px; left: 50%; width: 46px; height: 28px; translate: -50% 0; border-radius: 999px; background: #c5fb7922; z-index: -1; }
+html[data-mob="port"] .tools .tool { position: relative; isolation: isolate; }
+
+/* Títulos e chips de resumo. */
+html[data-mob] .board-head h1 { font-size: 1.55rem; font-weight: 900; letter-spacing: -.025em; background: linear-gradient(90deg, #fff 40%, var(--m-lime)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+html[data-mob] .head-facts span, html[data-mob] .head-facts > * { border-radius: 999px; background: #ffffff0b; border: 1px solid var(--m-edge); }
+html[data-mob] .head-facts b { color: var(--m-lime); }
+
+/* Cartões. */
+html[data-mob] :is(.panel, .group, .tile, .bench, .tactic-box, .pitch-wrap, .table-wrap, .opponent, .save-row, .tv-side, .fin-kpi, .fin-hero, .agenda-list > *) {
+  border-radius: 16px; border-color: var(--m-edge); }
+html[data-mob] :is(.panel, .group, .tactic-box, .pitch-wrap, .table-wrap, .tv-side) { background: linear-gradient(180deg, var(--m-card-2), var(--m-card)); box-shadow: 0 8px 24px #0006; }
+html[data-mob] .table-wrap thead th { color: var(--m-lime); font-weight: 800; letter-spacing: .06em; background: #0c1b12; }
+html[data-mob] .table-wrap tbody tr:nth-child(even) { background: #ffffff05; }
+html[data-mob] select, html[data-mob] input[type="text"], html[data-mob] input[type="search"] { border-radius: 10px; background-color: #0a1810; border-color: #ffffff22; }
+
+/* ---------- o campo (igual em todas as telas) ---------- */
+html[data-mob] :is(.pitch, .bf-pitch, .mm-pitch) {
+  border-radius: 14px; border: 2px solid #ffffff66; overflow: hidden;
+  background: radial-gradient(90% 70% at 50% -10%, #ffffff2a 0%, transparent 60%), radial-gradient(120% 120% at 50% 50%, transparent 55%, #00000059 100%),
+    repeating-linear-gradient(90deg, #33933f 0 9.09%, #2b8236 9.09% 18.18%) !important;
+  box-shadow: 0 12px 30px #000a, inset 0 0 0 1px #0004; }
+html[data-mob] :is(.pitch, .bf-pitch) :is(.half, .circle, .box) { border-color: #ffffffb8; }
+html[data-mob] .mm-l { border-color: #ffffffb8; }
+html[data-mob] :is(.pitch, .bf-pitch).horiz::before, html[data-mob] :is(.pitch, .bf-pitch).horiz::after { content: ''; position: absolute; top: 44%; height: 12%; width: 1.8%; pointer-events: none;
+  background: repeating-linear-gradient(45deg, #ffffff66 0 2px, transparent 2px 5px); border: 2px solid #fff; }
+html[data-mob] :is(.pitch, .bf-pitch).horiz::before { left: -2px; border-left: 0; }
+html[data-mob] :is(.pitch, .bf-pitch).horiz::after { right: -2px; border-right: 0; }
+
+/* ---------- o jogador no campo: camisa + nome em pílula + força/energia ---------- */
+html[data-mob] :is(.pitch, .bf-pitch) .shirt, html[data-mob] .mm-p .shirt { filter: drop-shadow(0 3px 3px #0009); }
+html[data-mob] .pitch.horiz .slot .gp { width: 70px; min-width: 0; max-width: 70px; padding: 0; background: none; border: 0; gap: 1px; }
+html[data-mob] .pitch.horiz .slot .gp .shirt { width: 28px; height: 28px; }
+html[data-mob] :is(.pitch .gp-name, .bf-pitch .bf-man b, .mm-p span) { display: inline-block; max-width: 100%; padding: 1px 6px; border-radius: 999px; background: #04100acc; color: #fff;
+  font-size: .64rem; font-weight: 800; line-height: 1.35; text-shadow: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: 0 1px 3px #0008; }
+html[data-mob] .pitch .gp-meta, html[data-mob] .bf-pitch .bf-man small { font-size: .54rem; font-weight: 750; color: #e9f6ea; text-shadow: 0 1px 2px #000, 0 0 2px #000; }
+html[data-mob] .pitch .gp-meta .gp-p { display: none; }
+html[data-mob] .bf-pitch .bf-man { padding: 0; gap: 1px; }
+html[data-mob] .bf-pitch .bf-man .shirt { width: 26px; height: 26px; }
+html[data-mob] .bf-man.active, html[data-mob] .pitch .gp.picked { background: none; border-color: transparent; }
+html[data-mob] .bf-man.active .shirt, html[data-mob] .pitch .gp.picked .shirt { filter: drop-shadow(0 0 6px var(--m-lime)) drop-shadow(0 0 2px var(--m-lime)); }
+html[data-mob] .bf-man.active b, html[data-mob] .pitch .gp.picked .gp-name { background: var(--m-lime); color: #0a1a06; }
+html[data-mob] .pitch .slot.off span, html[data-mob] .bf-slot { color: #ffffff4a; font-weight: 900; }
+/* Partida: círculos com o número da camisa (cores do clube); quem marca e quem dá o passe brilham no gol. */
+html[data-mob] .mm-pitch .mm-players .mm-p { font-style: normal; width: 18px; height: 18px; margin: -9px 0 0 -9px; display: grid; place-items: center; font-size: .56rem; font-weight: 900; line-height: 1;
+  font-variant-numeric: tabular-nums; color: var(--home-ink, #fff); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--home) 70%, #fff), var(--home) 60%); border: 1.5px solid #ffffffd0; box-shadow: 0 2px 4px #0009; }
+html[data-mob] .mm-pitch .mm-players .mm-p.away { color: var(--away-ink, #fff); background: radial-gradient(circle at 35% 30%, color-mix(in srgb, var(--away) 70%, #fff), var(--away) 60%); }
+html[data-mob] .mm-pitch .mm-players .mm-p.gk { background: radial-gradient(circle at 35% 30%, #5b616b, #2a2e34 60%); color: #fff; border-color: var(--home); }
+html[data-mob] .mm-pitch .mm-players .mm-p.away.gk { border-color: var(--away); }
+html[data-mob] .mm-pitch .mm-players .mm-p.on { box-shadow: 0 0 0 3px #ffffff90, 0 2px 4px #0009; z-index: 2; }
+html[data-mob] .mm-pitch .mm-players .mm-p.scorer { z-index: 4; box-shadow: 0 0 0 3px var(--m-lime), 0 0 16px 4px #c5fb79cc; animation: mm-star .5s ease-in-out infinite alternate; }
+html[data-mob] .mm-pitch .mm-players .mm-p.assist { z-index: 3; box-shadow: 0 0 0 3px #fff, 0 0 12px 3px #ffffffaa; }
+@keyframes mm-star { from { scale: 1; } to { scale: 1.35; } }
+html[data-mob] .mm-banner .mm-who { display: flex; align-items: center; justify-content: center; gap: 6px; color: #fff; font-weight: 850; font-size: .95rem; text-shadow: 0 1px 3px #000; }
+html[data-mob] .mm-banner .mm-who i { font-style: normal; display: inline-grid; place-items: center; min-width: 22px; height: 22px; border-radius: 50%; background: var(--m-lime); color: #0a1a06; font-size: .7rem; font-weight: 900; text-shadow: none; }
+html[data-mob] .mm-banner .mm-who.assist { font-size: .78rem; font-weight: 750; }
+html[data-mob] .mm-banner .mm-who.assist i { background: #fff; min-width: 18px; height: 18px; font-size: .6rem; }
+html[data-mob] .mm-banner .mm-who em { font-style: normal; color: #c5fb79; font-size: .66rem; text-transform: uppercase; letter-spacing: .06em; }
+html[data-mob] .mm-banner { background: radial-gradient(60% 60% at 50% 50%, #000a, transparent 75%); gap: 2px; }
+html[data-mob] .mm-ball { width: 8px; height: 8px; margin: -4px 0 0 -4px; }
+
+/* ---------- jogadores fora do campo (banco, disponíveis, reservas do intervalo): cartões ---------- */
+html[data-mob] .drop-list .gp, html[data-mob] .bf-bench .bf-sub { border-radius: 12px; background: linear-gradient(180deg, #ffffff10, #ffffff05); border: 1px solid var(--m-edge); padding: 4px 2px; }
+html[data-mob] .bf-bench .bf-sub.active, html[data-mob] .drop-list .gp.picked { border-color: var(--m-lime); box-shadow: 0 0 0 1px var(--m-lime), 0 0 14px #c5fb7944; }
+html[data-mob] .bench .list-head, html[data-mob] .bench .list-head h3 { background: none; color: var(--m-lime); }
+html[data-mob] .bench { background: linear-gradient(180deg, var(--m-card-2), var(--m-card)); }
+
+/* ---------- partida: placar de TV ---------- */
+html[data-mob] .mm-head { background: linear-gradient(90deg, color-mix(in srgb, var(--home) 30%, #0f2117), #0f2117 40%, #0f2117 60%, color-mix(in srgb, var(--away) 30%, #0f2117)); border-color: var(--m-edge); border-radius: 16px; box-shadow: 0 10px 26px #0008; }
+html[data-mob] .mm-goals { font-size: 2rem; text-shadow: 0 0 18px #c5fb7955; }
+html[data-mob] .mm-stats, html[data-mob] .mm-feed li { border-color: var(--m-edge); }
+html[data-mob] .mm-stats { background: linear-gradient(180deg, var(--m-card-2), var(--m-card)); border-radius: 14px; }
+html[data-mob] .live.bf.mm-mode, html[data-mob] .live.bf.subs-mode { background: radial-gradient(130% 60% at 50% -10%, #1b4a2b 0%, #0a1a10 55%, #050c07 100%); border-color: var(--m-edge); }
+html[data-mob] .live.bf > footer { background: #07120bdd; border-top-color: var(--m-edge); }
+
+/* ---------- intervalo em pé: um time por vez, mesmo campo horizontal ---------- */
+html[data-mob="port"] .bf-subs.mland { height: auto; display: grid; grid-template-columns: minmax(0, 1fr); grid-template-areas: 'center' 'head' 'pitch' 'ctrl' 'bench'; gap: 8px; }
+html[data-mob="port"] .bf-subs.mland .bf-side, html[data-mob="port"] .bf-subs.mland .bf-side-body { display: contents; }
+html[data-mob="port"] .bf-subs.mland .bf-side-head { grid-area: head; }
+html[data-mob="port"] .bf-subs.mland .bf-pitch { grid-area: pitch; width: 100%; height: auto; aspect-ratio: 105 / 68 !important; }
+html[data-mob="port"] .bf-subs.mland .bf-controls { grid-area: ctrl; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+html[data-mob="port"] .bf-subs.mland .bf-bench { grid-area: bench; order: 0; display: grid; grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; gap: 4px; }
+html[data-mob="port"] .bf-subs.mland .bf-bench-head { grid-column: 1 / -1; position: static; }
+html[data-mob="port"] .bf-subs.mland .bf-center { grid-area: center; position: sticky; top: -10px; z-index: 4; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; padding: 8px; text-align: left; box-shadow: 0 10px 20px #000a; }
+html[data-mob="port"] .bf-subs.mland .bf-center > * { grid-column: 1 / -1; }
+/* Vagas vazias do campo: só um anel tracejado discreto com a sigla pequena (não poluem o campo). */
+html[data-mob] .pitch .slot.off span, html[data-mob] .bf-slot { font-size: .5rem; color: #ffffff70; }
+html[data-mob] .pitch .slot.off { width: 22px; height: 22px; border-radius: 50%; border: 1.5px dashed #ffffff40; display: grid; place-items: center; opacity: .55; }
+html[data-mob] .pitch .slot.off.drop-ok, html[data-mob] .pitch .slot.off.drop-hover { opacity: 1; border-color: var(--m-lime); }
+html[data-mob] .bf-slot { border-radius: 50%; width: 22px; height: 22px; padding: 0; display: grid; place-items: center; border: 1.5px dashed #ffffff40; opacity: .55; }
+html[data-mob] .bf-slot.can, html[data-mob] .bf-slot.drop-ok, html[data-mob] .bf-slot.drop-hover, html[data-mob] .bf-slot.vacant { opacity: 1; border-color: var(--m-lime); color: #fff; }
+html[data-mob] .bench .list-head { background: none !important; border: 0; }
+/* Elenco: a força vira um selo (ouro, prata, bronze), como nas cartas de jogador. */
+html[data-mob] .squad-table b.ovr { display: inline-grid; place-items: center; min-width: 30px; height: 24px; padding: 0 4px; border-radius: 7px; font-weight: 900; font-size: .9rem; color: #1b1405;
+  background: linear-gradient(160deg, #e9c98a, #b48a46); box-shadow: inset 0 1px 0 #fff8, 0 2px 6px #0007; }
+html[data-mob] .squad-table b.ovr[data-tier="ouro"] { background: linear-gradient(160deg, #fff1a8, #e2b53c 55%, #b9861b); }
+html[data-mob] .squad-table b.ovr[data-tier="prata"] { background: linear-gradient(160deg, #f4f7fa, #b9c3cc 55%, #8994a0); }
+html[data-mob] .squad-table b.ovr[data-tier="bronze"] { background: linear-gradient(160deg, #f0c49a, #c07f4a 55%, #8b5530); }
+html[data-mob] .squad-table tbody tr { border-bottom: 1px solid #ffffff0a; }
+html[data-mob] .squad-table tbody tr.picked { background: #c5fb7914; box-shadow: inset 3px 0 0 var(--m-lime); }
+html[data-mob] .squad-table td.name { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -9584,6 +9838,29 @@ globalThis.V2 = (() => {
     coach.autoRenew = Boolean(on);
     return coach.autoRenew;
   }
+  function assistantSubsOn(coach) {
+    return (coach == null ? void 0 : coach.assistantSubs) !== false;
+  }
+  function setAssistantSubs(state, coachIndex, on) {
+    const coach = state.coaches[coachIndex];
+    if (!coach) throw Error("Treinador não encontrado.");
+    coach.assistantSubs = Boolean(on);
+    return coach.assistantSubs;
+  }
+  function assistantOff(state, round) {
+    const decisions = [];
+    round.entries.forEach((entry, index) => {
+      if (!entry.match || entry.match.tick !== 0) return;
+      for (const side of ["home", "away"]) {
+        const coach = coachOfTeam(state, entry.fixture[side]);
+        if (!coach || assistantSubsOn(coach) || !entry.match.teams[side].ai) continue;
+        const change = { assistant: false };
+        liveDecide(entry.match, side, change);
+        decisions.push({ entry: index, side, change, tick: 0 });
+      }
+    });
+    return decisions;
+  }
   function expireContracts(state) {
     const humans = new Set(state.coaches.map((coach) => coach.clubId));
     const automatic = new Set(state.coaches.filter(autoRenewOn).map((coach) => coach.clubId));
@@ -13041,6 +13318,9 @@ globalThis.V2 = (() => {
     contractEnd,
     autoRenewOn,
     setAutoRenew,
+    assistantSubsOn,
+    setAssistantSubs,
+    assistantOff,
     lineUp,
     benchOf,
     available,
@@ -15980,6 +16260,22 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.6.0",
+    date: "2026-12-10",
+    title: "Celular redesenhado",
+    summary: "No celular, o BRASFC V2 ganhou um visual só dele, igual em todas as telas: noite de estádio, cartões escuros com verde-limão e o mesmo campo na Escalação, no Intervalo, em Times e na Partida. A rodada ao vivo mostra só o seu jogo, num campo animado.",
+    highlights: [
+      { demo: "steps", title: "Só o seu jogo, ao vivo", text: "No celular, a rodada mostra apenas a partida do treinador: placar de TV, campo animado em que a bola e os dois times se mexem conforme os lances do motor, narração lance a lance e estatísticas. Com vários treinadores, cada jogo fica numa aba." },
+      { demo: "steps", title: "Gol com destaque", text: "No gol, o campo acende, aparece quem marcou e quem deu a assistência (com o número da camisa) e os dois brilham no gramado. Os jogadores são círculos nas cores do clube com o número da camisa." },
+      { demo: "steps", title: "O mesmo campo em todas as telas", text: "Escalação, Intervalo, Times e Partida usam o mesmo campo horizontal (goleiro à esquerda, ataque à direita), com as mesmas camisas e etiquetas, deitado ou em pé." },
+      { demo: "steps", title: "Intervalo de um time por vez", text: "No intervalo, o celular mostra o seu time com o campo grande, o banco e a tática; o adversário fica a um toque, em Ver adversário." }
+    ],
+    novidades: ["Opção nas Opções para desligar de vez o assistente nas trocas: desligado, toda partida começa com as substituições na sua mão (dá para religar no intervalo, só naquele jogo).", "Partida do celular com campo animado pelos lances (finalizações, defesas, escanteios, faltas, gols), narração e estatísticas."],
+    melhorias: ["Visual novo no celular: fundo de estádio, cabeçalho com a cor do clube, botão Jogar rodada aceso, barra de baixo de vidro, títulos e cartões redesenhados.", "No Elenco, a força de cada jogador vira um selo de ouro, prata ou bronze.", "Celular deitado: Escalação e Intervalo com campo horizontal grande, sem nomes encavalados."],
+    otimizacoes: ["O campo animado só mexe em posição (transform), sem redesenhar a tela a cada quadro."],
+    correcoes: []
+  },
+  {
     version: "1.5.0",
     date: "2026-12-10",
     title: "No celular e no navegador",
@@ -18821,7 +19117,7 @@ globalThis.SponsorArt = (() => {
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.5.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.6.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -19197,7 +19493,7 @@ globalThis.SponsorArt = (() => {
     const ready = career.ready.length;
     const label = career.complete ? "Nova temporada" : ready + 1 < career.coaches.length ? "Passar a vez" : club ? "Jogar rodada" : "Simular rodada";
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' + // Celular: o painel do clube vira uma gaveta aberta por este botão.
-    (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + short(club.budget) + "</small></span></button>" : "") + '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span" + (SHORT_TABS[id2] ? ' data-short="' + SHORT_TABS[id2] + '"' : "") + ">" + title + "</span></button>").join("") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon("home", 22) + '<span>Menu principal</span></button><button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + '<span>Mais</span></button></nav><div class="tool-status"><span class="date"><b>' + career.year + "</b> · " + (career.complete ? "Temporada encerrada" : "Semana " + career.week + " de " + career.lastWeek) + '</span><span class="market-chip' + (career.complete ? " closed" : "") + '">' + (career.complete ? "Mercado fechado" : "Mercado aberto") + "</span></div>" + themeToggle() + btn(icon("play", 16) + " " + label, career.complete ? "next-season" : "advance", "", "primary play") + "</header>";
+    (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + short(club.budget) + "</small></span></button>" : "") + '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span" + (SHORT_TABS[id2] ? ' data-short="' + SHORT_TABS[id2] + '"' : "") + ">" + title + "</span></button>").join("") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon("home", 22) + '<span>Menu principal</span></button><button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + '<span>Mais</span></button></nav><div class="tool-status"><span class="date"><b>' + career.year + "</b> · " + (career.complete ? "Temporada encerrada" : "Semana " + career.week + " de " + career.lastWeek) + '</span><span class="market-chip' + (career.complete ? " closed" : "") + '">' + (career.complete ? "Mercado fechado" : "Mercado aberto") + "</span></div>" + themeToggle() + btn(icon("play", 16) + " " + label, career.complete ? "next-season" : "advance", "", "primary play") + "</header>";
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
@@ -19275,7 +19571,7 @@ globalThis.SponsorArt = (() => {
       var _a2;
       const a = attrs(player);
       const pick = (selected == null ? void 0 : selected.club) === club.id && (selected == null ? void 0 : selected.id) === player.id;
-      return '<tr class="pos-' + player.position + (pick ? " picked" : "") + '" data-action="pick" data-value="' + esc(club.id + "|" + player.id) + '" tabindex="0"><td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td><td class="num col-side">' + a.side + '</td><td class="num"><b class="ovr">' + F(player.skill) + '</b></td><td class="num energy">' + bar(player.fitness) + "<small>" + player.fitness + '%</small></td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(" / ")) + '">' + a.traitsShort.map((t) => '<span class="trait">' + esc(t) + "</span>").join("") + '</td><td class="num">' + player.age + '</td><td class="num">' + player.goals + "</td>" + (options.own ? "<td>" + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(((_a2 = career.clubs[player.loan.from]) == null ? void 0 : _a2.name) || "") + '">Emprestado</span> ' : "") + (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : "") + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + "</span>" : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') + (domesticYellows(player) ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + domesticYellows(player) + "</span>" : "") + "</td>" : "") + "</tr>";
+      return '<tr class="pos-' + player.position + (pick ? " picked" : "") + '" data-action="pick" data-value="' + esc(club.id + "|" + player.id) + '" tabindex="0"><td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td><td class="num col-side">' + a.side + '</td><td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? "ouro" : player.skill >= 65 ? "prata" : "bronze") + '">' + F(player.skill) + '</b></td><td class="num energy">' + bar(player.fitness) + "<small>" + player.fitness + '%</small></td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(" / ")) + '">' + a.traitsShort.map((t) => '<span class="trait">' + esc(t) + "</span>").join("") + '</td><td class="num">' + player.age + '</td><td class="num">' + player.goals + "</td>" + (options.own ? "<td>" + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(((_a2 = career.clubs[player.loan.from]) == null ? void 0 : _a2.name) || "") + '">Emprestado</span> ' : "") + (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : "") + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + "</span>" : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') + (domesticYellows(player) ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + domesticYellows(player) + "</span>" : "") + "</td>" : "") + "</tr>";
     }).join("");
     return '<div class="table-wrap squad-wrap" style="--n:' + players.length + '"><table class="squad-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table></div>";
   }
@@ -19462,6 +19758,8 @@ globalThis.SponsorArt = (() => {
     const tip = "Conhecimento do treinador no " + a.shape + ": " + a.know + "% (vai com você) · Entrosamento do elenco: " + a.sync + "% (fica no clube) · bônus +" + a.points.toFixed(1) + " nos atributos";
     return '<span class="affinity" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">Afinidade <b>' + a.total + '%</b><i class="aff-bar"><i style="width:' + a.total + '%"></i></i></span>';
   }
+  const landPitch = () => Boolean(document.documentElement.dataset.mob);
+  const spotStyle = (left, top) => landPitch() ? "left:" + (5 + (100 - top) * 0.9).toFixed(1) + "%;top:" + (7 + left * 0.86).toFixed(1) + "%" : "left:" + left + "%;top:" + Number(top).toFixed(1) + "%";
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: "WC" } : null);
     const grid = V2.gridOf(club, coming);
@@ -19474,7 +19772,7 @@ globalThis.SponsorArt = (() => {
     const slots = V2.GRID.map((base) => {
       const on = base.key in grid, slot = effective[base.key] || base;
       const player = on && grid[base.key] && byId(grid[base.key]);
-      const style = ' style="top:' + (3 + (slot.y - 10) * 1.07).toFixed(1) + "%;left:" + slot.x + '%"';
+      const style = ' style="' + spotStyle(slot.x, 3 + (slot.y - 10) * 1.07) + '"';
       if (player) return '<div class="slot on' + (base.key === "gol" ? " gk" : "") + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ">" + playerChip(club, player, coming, "slot", slot) + "</div>";
       return '<div class="slot ' + (on ? "on empty" : "off") + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: "#f4f4f4" }) : "") + "<span>" + slot.label + "</span></div>";
     }).join("");
@@ -19485,7 +19783,7 @@ globalThis.SponsorArt = (() => {
     const next = coming, rival = next && teamOf(next.home === club.id ? next.away : next.home);
     const presets = club.tactic.presets || [];
     const pick = gridPick && byId(gridPick);
-    return '<div class="board-head"><h1>Escalação</h1><small class="lineup-help">' + (pick ? "Agora clique no destino de <b>" + esc(pick.name) + "</b> (vaga, jogador ou banco). Esc cancela." : "Arraste ou clique no jogador e depois no destino.") + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + "</b></span><span>Força dos titulares <b>" + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + "</b></span>" + affinityChip(club, coming) + '</div></div><div class="lineup-grid fill bf-lineup' + (holes ? " has-holes" : "") + '"><div class="pitch-wrap"><div class="pitch" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div><div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div><div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' + bench.map((player) => playerChip(club, player, coming, "banco")).join("") + Array.from({ length: Math.max(0, 9 - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: "#f4f4f4" }) + "</div>").join("") + '</div><div class="list-head"><h3>Jogadores disponíveis <small>' + rest.length + '</small></h3></div><div class="drop-list rest" data-drop="fora">' + rest.map((player) => playerChip(club, player, coming, "fora")).join("") + '</div></section><section class="tactic-box"><div class="tactic-fields"><label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? "" : '<option value="" selected>Personalizada (' + esc(name) + ")</option>") + shapes.map((value) => option(value, value, name)).join("") + '</select></label><label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join("") + '</select></label><label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.humanStyles).map(([value, label]) => option(value, label, club.tactic.style)).join("") + '</select></label><label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join("") + '</select></label><label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, "Segue o estilo"], [1, "Pelo meio"], [2, "Misto"], [3, "Pelas laterais"]].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join("") + '</select></label><div class="field presets"><span>Escalações salvas</span><div class="preset-row">' + (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), "preset-load", index, "small") + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon("close", 12) + "</button></span>").join("") : '<small class="muted">Nenhuma ainda.</small>') + '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn("Salvar", "preset-save", "", "small", presets.length >= V2.PRESET_LIMIT) + '</div></div></div><div class="opponent">' + (rival ? crest(rival, "") + "<div><small>Adversário · " + (next.home === club.id ? "em casa" : "fora") + " · " + esc(compName(next)) + "</small><b>" + esc(rival.name) + "</b></div>" : '<small class="muted">Sem adversário definido.</small>') + btn("Seleção automática", "auto-lineup", "", "small") + "</div></section></div></div>";
+    return '<div class="board-head"><h1>Escalação</h1><small class="lineup-help">' + (pick ? "Agora clique no destino de <b>" + esc(pick.name) + "</b> (vaga, jogador ou banco). Esc cancela." : "Arraste ou clique no jogador e depois no destino.") + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + "</b></span><span>Força dos titulares <b>" + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + "</b></span>" + affinityChip(club, coming) + '</div></div><div class="lineup-grid fill bf-lineup' + (holes ? " has-holes" : "") + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? " horiz" : "") + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div><div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div><div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' + bench.map((player) => playerChip(club, player, coming, "banco")).join("") + Array.from({ length: Math.max(0, 9 - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: "#f4f4f4" }) + "</div>").join("") + '</div><div class="list-head"><h3>Jogadores disponíveis <small>' + rest.length + '</small></h3></div><div class="drop-list rest" data-drop="fora">' + rest.map((player) => playerChip(club, player, coming, "fora")).join("") + '</div></section><section class="tactic-box"><div class="tactic-fields"><label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? "" : '<option value="" selected>Personalizada (' + esc(name) + ")</option>") + shapes.map((value) => option(value, value, name)).join("") + '</select></label><label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join("") + '</select></label><label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.humanStyles).map(([value, label]) => option(value, label, club.tactic.style)).join("") + '</select></label><label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join("") + '</select></label><label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, "Segue o estilo"], [1, "Pelo meio"], [2, "Misto"], [3, "Pelas laterais"]].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join("") + '</select></label><div class="field presets"><span>Escalações salvas</span><div class="preset-row">' + (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), "preset-load", index, "small") + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon("close", 12) + "</button></span>").join("") : '<small class="muted">Nenhuma ainda.</small>') + '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn("Salvar", "preset-save", "", "small", presets.length >= V2.PRESET_LIMIT) + '</div></div></div><div class="opponent">' + (rival ? crest(rival, "") + "<div><small>Adversário · " + (next.home === club.id ? "em casa" : "fora") + " · " + esc(compName(next)) + "</small><b>" + esc(rival.name) + "</b></div>" : '<small class="muted">Sem adversário definido.</small>') + btn("Seleção automática", "auto-lineup", "", "small") + "</div></section></div></div>";
   }
   let nationTab = "callup";
   function nationView(club) {
@@ -19669,12 +19967,12 @@ globalThis.SponsorArt = (() => {
     const men = slots.map((slot) => {
       const player = byId(grid[slot.key]);
       if (!player) return "";
-      return '<span class="bf-man" style="left:' + slot.x + "%;top:" + (4 + (slot.y - 10) * 1).toFixed(1) + '%">' + shirt(player.position === "GOL" ? { color: "#2e3238" } : target) + "<b>" + esc(player.shortName || player.name.split(" ").at(-1)) + "</b><small>" + slot.label + " · F" + F(player.skill) + "</small></span>";
+      return '<span class="bf-man" style="' + spotStyle(slot.x, 4 + (slot.y - 10) * 1) + '">' + shirt(player.position === "GOL" ? { color: "#2e3238" } : target) + "<b>" + esc(player.shortName || player.name.split(" ").at(-1)) + "</b><small>" + slot.label + " · F" + F(player.skill) + "</small></span>";
     }).join("");
     const bench = V2.benchList(target).map(byId).filter(Boolean);
     const formation = V2.formationName(Object.keys(grid));
     const mine = target.id === ((_a2 = selectedClub()) == null ? void 0 : _a2.id);
-    return '<div class="tv-lineup"><div class="bf-pitch tv-pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + men + '</div><div class="tv-side"><div class="tv-facts"><span><small>Formação</small>' + esc(formation) + "</span><span><small>Mentalidade</small>" + esc(V2.mentalities[target.tactic.mentality] || "—") + "</span><span><small>Estilo</small>" + esc(V2.playStyles[target.tactic.style] || "—") + '</span></div><h3>Banco</h3><div class="tv-bench">' + bench.map((player) => '<div class="tv-row"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><span>" + esc(player.name) + "</span><b>" + F(player.skill) + "</b></div>").join("") + "</div>" + (mine ? btn(icon("lineup", 15) + " Editar escalação", "view", "lineup", "primary") : "") + "</div></div>";
+    return '<div class="tv-lineup"><div class="bf-pitch tv-pitch' + (landPitch() ? " horiz" : "") + '"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + men + '</div><div class="tv-side"><div class="tv-facts"><span><small>Formação</small>' + esc(formation) + "</span><span><small>Mentalidade</small>" + esc(V2.mentalities[target.tactic.mentality] || "—") + "</span><span><small>Estilo</small>" + esc(V2.playStyles[target.tactic.style] || "—") + '</span></div><h3>Banco</h3><div class="tv-bench">' + bench.map((player) => '<div class="tv-row"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><span>" + esc(player.name) + "</span><b>" + F(player.skill) + "</b></div>").join("") + "</div>" + (mine ? btn(icon("lineup", 15) + " Editar escalação", "view", "lineup", "primary") : "") + "</div></div>";
   }
   function coachHistory(history2) {
     if (!(history2 == null ? void 0 : history2.length)) return '<p class="muted">Sem passagens registradas nesta carreira.</p>';
@@ -20424,7 +20722,7 @@ globalThis.SponsorArt = (() => {
   function optionToggles() {
     const coach = career == null ? void 0 : career.coaches[career.activeCoach];
     if (!coach) return "";
-    return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? " checked" : "") + '></label><label class="option-row"><span><b>Rodada com vários treinadores</b><small>Tela dividida: as ligas de todos os treinadores jogam ao mesmo tempo, cada uma no seu painel. Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option("dividida", "Tela dividida", liveLayout()) + option("sequencial", "Uma liga por vez", liveLayout()) + "</select></label></div>";
+    return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? " checked" : "") + '></label><label class="option-row"><span><b>Assistente faz as trocas</b><small>Ligado, o assistente substitui cansados e lesionados quando você não mexe. Desligado, toda partida começa com as trocas na sua mão (dá para religar no intervalo, só naquele jogo).</small></span><input type="checkbox" class="switch" data-input="assistant-subs"' + (V2.assistantSubsOn(coach) ? " checked" : "") + '></label><label class="option-row"><span><b>Rodada com vários treinadores</b><small>Tela dividida: as ligas de todos os treinadores jogam ao mesmo tempo, cada uma no seu painel. Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option("dividida", "Tela dividida", liveLayout()) + option("sequencial", "Uma liga por vez", liveLayout()) + "</select></label></div>";
   }
   function advancedFields(values, freedom, side = "") {
     const motor = V2.motor, sideAttr = side ? ' data-side="' + side + '"' : "";
@@ -20771,12 +21069,12 @@ globalThis.SponsorArt = (() => {
     const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad2.onPitch.map((item) => {
       const open = human && !pendingOut.has(item.id);
-      return '<button type="button" class="bf-man' + (picked(item.id) ? " active" : "") + (pendingOut.has(item.id) ? " leaving" : "") + (item.injured ? " hurt" : "") + (item.condition < 60 ? " tired" : "") + '" style="left:' + item.x + "%;top:" + (6 + item.y * 0.86) + '%"' + (open ? ' data-action="live-pick" data-value="' + esc(side + "|" + item.id + "|pitch") + '" data-ldrag="' + esc(side + "|" + item.id + "|pitch") + '"' : (
+      return '<button type="button" class="bf-man' + (picked(item.id) ? " active" : "") + (pendingOut.has(item.id) ? " leaving" : "") + (item.injured ? " hurt" : "") + (item.condition < 60 ? " tired" : "") + '" style="' + spotStyle(item.x, 6 + item.y * 0.86) + '"' + (open ? ' data-action="live-pick" data-value="' + esc(side + "|" + item.id + "|pitch") + '" data-ldrag="' + esc(side + "|" + item.id + "|pitch") + '"' : (
         // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
         human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + "|" + item.id + "|pitch") + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"'
       )) + ">" + shirt(item.slotPos === "GOL" ? { color: "#2e3238" } : club) + '<i class="bf-nota ' + (item.rating >= 7 ? "hi" : item.rating >= 6 ? "mid" : "lo") + (item.id === best ? " best" : "") + '" title="Nota na partida">' + (item.id === best ? "★ " : "") + item.rating.toFixed(1) + "</i><b>" + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : "") + (item.injured ? ' <i class="hurt-x">✚</i>' : "") + "</b><small>F" + skill(item.id) + ' <span class="' + (item.condition < 60 ? "lo" : item.condition < 80 ? "mid" : "") + '">E' + item.condition + "</span></small></button>";
     }).join("");
-    const slotsFree = human ? squad2.free.map((spot) => '<span class="bf-slot' + (spot.vacant ? " vacant" : "") + (live.pick && live.pickSide === side && live.pickWhere === "pitch" ? " can" : "") + '" style="left:' + spot.x + "%;top:" + (6 + spot.y * 0.86) + '%" data-ldrag="' + esc(side + "|" + spot.key + "|slot") + '" data-action="live-pick" data-value="' + esc(side + "|" + spot.key + "|slot") + '" role="button" tabindex="-1" title="' + (spot.vacant ? "Vaga vazia: leve um titular para " : "Levar um titular para ") + spot.label + '">' + spot.label + "</span>").join("") : "";
+    const slotsFree = human ? squad2.free.map((spot) => '<span class="bf-slot' + (spot.vacant ? " vacant" : "") + (live.pick && live.pickSide === side && live.pickWhere === "pitch" ? " can" : "") + '" style="' + spotStyle(spot.x, 6 + spot.y * 0.86) + '" data-ldrag="' + esc(side + "|" + spot.key + "|slot") + '" data-action="live-pick" data-value="' + esc(side + "|" + spot.key + "|slot") + '" role="button" tabindex="-1" title="' + (spot.vacant ? "Vaga vazia: leve um titular para " : "Levar um titular para ") + spot.label + '">' + spot.label + "</span>").join("") : "";
     const bench = squad2.bench.map((item) => {
       const open = human && !pendingIn.has(item.id) && left > 0;
       return '<button type="button" class="bf-sub' + (pendingIn.has(item.id) ? " coming" : "") + (picked(item.id) ? " active" : "") + (live.pick && live.pickSide === side && live.pickWhere === "pitch" && open ? " can" : "") + '"' + (open ? ' data-action="live-pick" data-value="' + esc(side + "|" + item.id + "|bench") + '" data-ldrag="' + esc(side + "|" + item.id + "|bench") + '"' : ' tabindex="-1"') + ">" + shirt(item.player.position === "GOL" ? { color: "#2e3238" } : club) + "<b>" + esc(shortName(item.player.name)) + "</b><small>" + esc(item.player.position) + " · F" + skill(item.id) + ' <span class="' + (item.condition < 60 ? "lo" : item.condition < 80 ? "mid" : "") + '">E' + item.condition + "</span></small></button>";
@@ -20785,7 +21083,7 @@ globalThis.SponsorArt = (() => {
     const shapes = Object.keys(V2.formations);
     const select = (label, name, options, value) => "<label>" + label + '<select data-input="live-tactic" data-name="' + name + '" data-side="' + side + '">' + options.map(([key2, text]) => option(String(key2), text, String(value))).join("") + "</select></label>";
     const controls = human ? '<div class="bf-controls">' + select("Formação", "formation", [...shapes.includes(current) ? [] : [[current, liveFormationName(current) + " (atual)"]], ...shapes.map((value) => [value, value])], current) + select("Mentalidade", "mentality", Object.entries(V2.mentalities), squad2.mentality) + select("Estilo", "style", Object.entries(V2.humanStyles), squad2.style) + select("Marcação", "intensity", [["Baixa", "Leve"], ["Normal", "Normal"], ["Alta", "Forte"]], squad2.instructions.agressividade >= 4 ? "Alta" : squad2.instructions.agressividade <= 2 ? "Baixa" : "Normal") + select("Ataques", "corridor", [[1, "Pelo meio"], [2, "Misto"], [3, "Pelas laterais"]], squad2.instructions.corredor) + '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad2.ai ? " checked" : "") + "> Assistente faz as trocas</label></div>" : '<div class="bf-controls readonly"><span><small>Treinador</small>' + (waiting ? esc(waiting.name) + " · aguarda a vez" : isHuman(clubId) ? "Humano" : esc(((_b2 = (_a2 = career.clubs[clubId]) == null ? void 0 : _a2.manager) == null ? void 0 : _b2.name) || "CPU")) + "</span><span><small>Mentalidade</small>" + esc(V2.mentalities[squad2.mentality] || "—") + "</span><span><small>Estilo</small>" + esc(V2.playStyles[squad2.style] || "—") + "</span></div>";
-    return '<section class="bf-side ' + side + (human ? " human" : " cpu") + '" style="--club:' + color + ";--club-ink:" + inkFor(color) + '"><header class="bf-side-head">' + crest(club, "large") + "<div><b>" + esc(club.name) + "</b><small>" + esc(liveFormationName(current)) + (human ? "" : waiting ? " · vez de outro treinador" : " · só consulta") + '</small></div><b class="bf-side-score">' + score + '</b></header><div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + " " + (left === 1 ? "troca" : "trocas") + "</b></div>" + (bench || '<p class="muted">Sem reservas.</p>') + '</div><div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + "</div></div>" + controls + "</section>";
+    return '<section class="bf-side ' + side + (human ? " human" : " cpu") + '" style="--club:' + color + ";--club-ink:" + inkFor(color) + '"><header class="bf-side-head">' + crest(club, "large") + "<div><b>" + esc(club.name) + "</b><small>" + esc(liveFormationName(current)) + (human ? "" : waiting ? " · vez de outro treinador" : " · só consulta") + '</small></div><b class="bf-side-score">' + score + '</b></header><div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + " " + (left === 1 ? "troca" : "trocas") + "</b></div>" + (bench || '<p class="muted">Sem reservas.</p>') + '</div><div class="bf-pitch' + (landPitch() ? " horiz" : "") + '" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + "</div></div>" + controls + "</section>";
   }
   function subsMarkup() {
     var _a2;
@@ -20794,6 +21092,11 @@ globalThis.SponsorArt = (() => {
     const humanHere = Boolean(live.actor) && !entry.match.finished;
     const pickName = live.pick ? ((_a2 = entry.match.player(live.pick)) == null ? void 0 : _a2.name) || "" : "";
     const hint = !humanHere || !live.pick ? "" : live.pickWhere === "pitch" ? "Agora clique no reserva que entra no lugar de <b>" + esc(pickName) + "</b>, em outro titular para trocar de posição ou numa vaga livre do campo." : "Agora clique no titular que sai para <b>" + esc(pickName) + "</b> entrar.";
+    if (landPitch()) {
+      const own = live.actor || humanSidesOf(entry)[0] || "home";
+      const shown = live.mobSide || own, rival = shown === "home" ? "away" : "home";
+      return '<div class="bf-subs mland' + (live.actor ? " turn-" + live.actor : "") + '">' + subsSide(entry, shown) + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-mini"><b>' + esc(view2.clock.label) + "</b><span>" + view2.home.goals + " × " + view2.away.goals + "</span><small>" + esc(view2.clock.period) + "</small></div>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + '<div class="bf-mland-btns">' + btn(shown === own ? "Ver " + esc(teamOf(entry.fixture[rival]).name) : "Voltar ao meu time", "live-view-side", shown === own ? rival : own, "small") + btn(backLabel(), "live-back", "", "primary") + "</div></section></div>";
+    }
     return '<div class="bf-subs' + (live.actor ? " turn-" + live.actor : "") + '">' + subsSide(entry, "home") + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-clock"><b>' + view2.clock.label + "</b><small>" + view2.clock.period + '</small></div><div class="bf-scoreboard"><span>' + view2.home.goals + "</span><i>×</i><span>" + view2.away.goals + '</span></div><p class="bf-venue">' + esc(home2.stadium || "Estádio") + "<small>" + entry.crowd.toLocaleString("pt-BR") + " torcedores</small></p>" + statsTable(view2) + '<ul class="bf-events center">' + view2.highlights.slice(-8).map((item) => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + "</li>").join("") + "</ul>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + btn(backLabel(), "live-back", "", "primary") + "</section>" + subsSide(entry, "away") + "</div>";
   }
   function turnMarkup(entry) {
@@ -20869,6 +21172,7 @@ globalThis.SponsorArt = (() => {
   function liveMain() {
     var _a2, _b2;
     if (live.subs !== null) return subsMarkup();
+    if (mobileLive() && mobileFocus() >= 0) return mobileMatchMarkup();
     if (splitView()) return splitMarkup();
     const minute = roundMinute();
     const groups = liveGroups();
@@ -20915,7 +21219,7 @@ globalThis.SponsorArt = (() => {
     live.queue.sort((a, b) => a.coach - b.coach || a.entry - b.entry);
     const next = live.queue.shift();
     if (!next) return false;
-    Object.assign(live, { subs: next.entry, actor: next.side, reason: next.reason, forced: true, resumePaused: false, paused: true, pick: null, pickSide: null, pickWhere: null, advancedSide: null, turnKey: (live.turnKey || 0) + 1 });
+    Object.assign(live, { mobSide: null, subs: next.entry, actor: next.side, reason: next.reason, forced: true, resumePaused: false, paused: true, pick: null, pickSide: null, pickWhere: null, advancedSide: null, turnKey: (live.turnKey || 0) + 1 });
     const entry = live.entries[next.entry], coach = coachOfSide(entry, next.side);
     const message = {
       half: "Intervalo! Faça as substituições e ajustes para o segundo tempo.",
@@ -21030,11 +21334,373 @@ globalThis.SponsorArt = (() => {
       box.scrollTop += place.top - area.top - (area.height - place.height) / 2;
     }
   }
+  const mobileLive = () => Boolean(document.documentElement.dataset.mob);
+  function mobileMatches() {
+    var _a2;
+    const stage = isSequential() ? (_a2 = live.panels[live.stage]) == null ? void 0 : _a2.matches : null;
+    return live.entries.map((entry, index) => index).filter((index) => live.entries[index].match && (!stage || stage.includes(index)));
+  }
+  function mobileFocus() {
+    const list = mobileMatches();
+    return list.includes(live.focus) ? live.focus : list[0] ?? -1;
+  }
+  const clubColor = (club) => /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
+  function mobileMatchMarkup() {
+    const index = mobileFocus(), entry = live.entries[index];
+    const home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
+    const list = mobileMatches(), sides = humanSidesOf(entry);
+    const tabs = list.length > 1 ? '<nav class="mm-tabs" aria-label="Jogos dos treinadores">' + list.map((i) => {
+      const item = live.entries[i];
+      return '<button type="button" class="' + (i === index ? "on" : "") + '" data-action="live-focus" data-value="' + i + '">' + crest(teamOf(item.fixture.home), "tiny") + '<b data-mm-tab="' + i + '">0 × 0</b>' + crest(teamOf(item.fixture.away), "tiny") + "</button>";
+    }).join("") + "</nav>" : "";
+    const team = (club, key2) => '<span class="mm-team ' + key2 + (sides.includes(key2) ? " mine" : "") + '" data-action="live-subs" data-value="' + index + "|" + key2 + '" role="button" tabindex="0" title="' + (sides.includes(key2) ? "Substituições e tática" : "Ver escalação") + '">' + crest(club, "large") + "<b>" + esc(club.name) + "</b></span>";
+    const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-net l"></i><i class="mm-net r"></i>';
+    return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home2) + ";--home-ink:" + inkFor(clubColor(home2)) + ";--away:" + clubColor(away) + ";--away-ink:" + inkFor(clubColor(away)) + '"><header class="mm-head"><small class="mm-comp">Semana ' + live.week + " · " + esc(compTitle(entry.fixture)) + "</small>" + tabs + '<div class="mm-score">' + team(home2, "home") + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, "away") + '</div><div class="mm-progress"><i data-mm="progress"></i></div></header><div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i><div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div><div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div><div class="mm-act">' + btn(icon("swap", 15) + (sides.length && !entry.match.finished ? " Substituições e tática" : " Ver escalações"), "live-subs", index, "primary") + "</div></section>";
+  }
+  function mobileMount() {
+    var _a2;
+    const root = document.querySelector("#live .mm");
+    if (!root) {
+      if (live) live.mm = null;
+      return;
+    }
+    const index = Number(root.dataset.mm), entry = live.entries[index];
+    const prev = ((_a2 = live.mm) == null ? void 0 : _a2.index) === index ? live.mm : null;
+    live.mm = {
+      index,
+      root,
+      el: Object.fromEntries([...root.querySelectorAll("[data-mm]")].map((node) => [node.dataset.mm, node])),
+      players: /* @__PURE__ */ new Map(),
+      key: "",
+      ball: (prev == null ? void 0 : prev.ball) || { x: 50, y: 50, tx: 50, ty: 50, rate: 3 },
+      seen: (prev == null ? void 0 : prev.seen) ?? entry.match.events.length,
+      queue: [],
+      until: 0,
+      side: (prev == null ? void 0 : prev.side) || "home",
+      shooter: "",
+      W: 0,
+      H: 0,
+      feedLen: -1,
+      stats: "",
+      t: 0
+    };
+    live.mmFeed || (live.mmFeed = {});
+    if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
+    mobileMeasure();
+    mobilePaint();
+    mobileFrame(0, true);
+  }
+  function highlightText(item) {
+    if (item.type === "goal") return "GOL! " + item.name + (item.other ? " (" + item.other + ")" : "");
+    if (item.type === "sub") return "Entra " + item.name + ", sai " + item.other;
+    if (item.type === "yellow") return "Amarelo para " + item.name;
+    if (item.type === "red") return "Vermelho para " + item.name;
+    if (item.type === "injury") return item.name + " se machucou";
+    if (item.type === "penalty_miss") return item.name + " perde o pênalti";
+    if (item.type === "goal_disallowed") return "Gol anulado";
+    return item.name;
+  }
+  function mobileMeasure() {
+    const mm = live == null ? void 0 : live.mm;
+    if (!mm) return;
+    const box = mm.el.field, pitch = mm.el.pitch;
+    const width = box.clientWidth, height = mobileLive() && document.documentElement.dataset.mob === "land" ? box.clientHeight : width * 68 / 105;
+    const w = Math.max(120, Math.min(width, height * 105 / 68));
+    pitch.style.width = Math.round(w) + "px";
+    pitch.style.height = Math.round(w * 68 / 105) + "px";
+    mm.W = pitch.clientWidth;
+    mm.H = pitch.clientHeight;
+  }
+  function mobileStats(view2) {
+    const row2 = (label, a, b) => "<span>" + a + "</span><small>" + label + "</small><span>" + b + "</span>";
+    return '<div class="mm-poss"><b>' + view2.home.possession + '%</b><span><i style="width:' + view2.home.possession + '%"></i></span><b>' + view2.away.possession + '%</b></div><div class="mm-rows">' + row2("Finalizações", view2.home.shots, view2.away.shots) + row2("No gol", view2.home.onTarget, view2.away.onTarget) + row2("Escanteios", view2.home.corners ?? 0, view2.away.corners ?? 0) + row2("Faltas", view2.home.fouls ?? 0, view2.away.fouls ?? 0) + row2("Cartões", (view2.home.yellows || 0) + (view2.home.reds ? " · " + view2.home.reds + "V" : ""), (view2.away.yellows || 0) + (view2.away.reds ? " · " + view2.away.reds + "V" : "")) + "</div>";
+  }
+  function mobilePaint() {
+    const mm = live == null ? void 0 : live.mm;
+    if (!mm || !mm.root.isConnected) return;
+    const entry = live.entries[mm.index], match = entry.match, view2 = V2.liveView(match), clock = view2.clock;
+    const score = "<span>" + view2.home.goals + "</span><i>×</i><span>" + view2.away.goals + "</span>";
+    if (mm.el.score.innerHTML !== score) mm.el.score.innerHTML = score;
+    const label = live.done || match.finished ? "Fim de jogo" : match.phase === "half_time" ? "Intervalo" : clock.label + (clock.period ? " · " + clock.period : "");
+    if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
+    mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
+    const stats2 = mobileStats(view2);
+    if (stats2 !== mm.stats) {
+      mm.el.stats.innerHTML = stats2;
+      mm.stats = stats2;
+    }
+    for (const tab of mm.root.querySelectorAll("[data-mm-tab]")) {
+      const other = V2.liveView(live.entries[Number(tab.dataset.mmTab)].match), text = other.home.goals + " × " + other.away.goals;
+      if (tab.textContent !== text) tab.textContent = text;
+    }
+    const feed = live.mmFeed[mm.index];
+    if (feed.length !== mm.feedLen || feed.version !== mm.feedVersion) {
+      mm.feedLen = feed.length;
+      mm.feedVersion = feed.version;
+      mm.el.feed.innerHTML = feed.length ? feed.map((item) => '<li class="t-' + item.type + (item.side ? " " + item.side : "") + '"><em>' + esc(item.min) + "′</em><span>" + (eventIcon[item.type] || mobileIcon[item.type] || "•") + " " + esc(item.text) + "</span></li>").join("") : '<li class="t-none"><span>A bola vai rolar. Os lances aparecem aqui.</span></li>';
+    }
+    mobileRoster();
+  }
+  const mobileIcon = { save: "🧤", shot_off: "↗", shot_blocked: "⛔", corner: "⚑", foul: "✋", offside: "🚩", whistle: "⏱" };
+  function mobileRoster() {
+    const mm = live.mm, match = live.entries[mm.index].match;
+    const key2 = ["home", "away"].map((side) => match.onPitch(side).filter((state) => !state.sentOff).map((state) => state.id + ":" + state.slot).join(",") + match.teams[side].tactic.formation).join("|");
+    if (key2 === mm.key) return;
+    mm.key = key2;
+    const entry = live.entries[mm.index], mine = new Set(humanSidesOf(entry)), seen = /* @__PURE__ */ new Set();
+    for (const side of ["home", "away"]) {
+      for (const item of V2.liveSquad(match, side).onPitch) {
+        seen.add(item.id);
+        const keeper = item.slotPos === "GOL", f = keeper ? 0 : Math.max(0.08, Math.min(1, (100 - item.y) / 90));
+        const bx = keeper ? 4.5 : 8 + f * 38, by = 10 + Math.max(0, Math.min(100, item.x)) * 0.8;
+        let p = mm.players.get(item.id);
+        if (!p) {
+          const el = document.createElement("i");
+          el.className = "mm-p " + side + (mine.has(side) ? " mine" : "");
+          el.textContent = item.player.number || item.slot + 1;
+          mm.el.players.append(el);
+          p = { id: item.id, el, x: side === "home" ? bx : 100 - bx, y: side === "home" ? by : 100 - by, seed: (V2.hash ? V2.hash(String(item.id)) : item.slot * 37) % 628 / 100 };
+          mm.players.set(item.id, p);
+        }
+        Object.assign(p, { side, keeper, f, bx: side === "home" ? bx : 100 - bx, by: side === "home" ? by : 100 - by });
+        p.el.classList.toggle("gk", keeper);
+      }
+    }
+    for (const [id2, p] of mm.players) if (!seen.has(id2)) {
+      p.el.remove();
+      mm.players.delete(id2);
+    }
+  }
+  function mobileBubble(text, kind = "") {
+    const mm = live == null ? void 0 : live.mm;
+    if (!mm) return;
+    const el = mm.el.bubble;
+    el.textContent = text;
+    el.className = "mm-bubble show " + kind;
+    clearTimeout(mm.bubbleTimer);
+    mm.bubbleTimer = setTimeout(() => el.classList.remove("show"), 1700 / Math.sqrt((live == null ? void 0 : live.speed) || 1));
+    if (umx && !reduceMotion()) {
+      try {
+        umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: "snappy", from: { y: -8, scale: 0.9, opacity: 0 } });
+      } catch {
+      }
+    }
+  }
+  function mobileGoal(side, scorer, assist) {
+    var _a2, _b2;
+    const mm = live == null ? void 0 : live.mm;
+    if (!mm) return;
+    const match = live.entries[mm.index].match, el = mm.el.banner, team = teamOf(live.entries[mm.index].fixture[side]);
+    const who = (id2) => {
+      const player = id2 && match.player(id2);
+      return player ? "<i>" + (player.number || "") + "</i>" + esc(player.name) : "";
+    };
+    el.innerHTML = '<b>GOL!</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + "</span>" + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + "</span>" : "") + "<small>" + esc(team.name) + "</small>";
+    for (const [id2, cls] of [[scorer, "scorer"], [assist, "assist"]]) {
+      const p = id2 && mm.players.get(id2);
+      if (!p) continue;
+      p.el.classList.add(cls);
+      setTimeout(() => p.el.classList.remove(cls), 2600);
+    }
+    el.className = "mm-banner show " + side;
+    mm.root.classList.add("goal-" + side);
+    clearTimeout(mm.goalTimer);
+    mm.goalTimer = setTimeout(() => {
+      el.classList.remove("show");
+      mm.root.classList.remove("goal-home", "goal-away");
+    }, 2600);
+    if (umx && !reduceMotion()) {
+      try {
+        umx.animate(el, { scale: 1, opacity: 1 }, { spring: "snappy", from: { scale: 0.35, opacity: 0 } });
+      } catch {
+      }
+      try {
+        const r = el.getBoundingClientRect();
+        (_b2 = (_a2 = umx.effects) == null ? void 0 : _a2.burst) == null ? void 0 : _b2.call(_a2, { x: r.left + r.width / 2, y: r.top + r.height / 2, count: 34, speed: 320, life: 0.9, color: side === "home" ? getComputedStyle(mm.root).getPropertyValue("--home") : getComputedStyle(mm.root).getPropertyValue("--away") });
+      } catch {
+      }
+    }
+  }
+  function mobileEvent(event, entry) {
+    var _a2, _b2;
+    const mm = live.mm, side = event.side, other = side === "home" ? "away" : "home";
+    const name = (id2) => {
+      var _a3;
+      return id2 ? shortName(((_a3 = entry.match.player(id2)) == null ? void 0 : _a3.name) || "") : "";
+    };
+    const team = (key2) => key2 ? teamOf(entry.fixture[key2]).name : "";
+    const feed = live.mmFeed[mm.index];
+    const clock = V2.liveClock(entry.match);
+    const say = (type, text, keySide = side) => {
+      feed.unshift({ min: String(clock.label).replace(/'$/, ""), type, side: keySide, text });
+      if (feed.length > 40) feed.length = 40;
+    };
+    const attackX = (key2) => key2 === "home" ? 1 : -1;
+    const goalX = (key2) => key2 === "home" ? 100 : 0;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const go = (x, y, ms, rate, extra = {}) => mm.queue.push({ x, y, ms, rate, side, ...extra });
+    switch (event.type) {
+      case "shot":
+        mm.shooter = name(event.player);
+        go(goalX(side) - attackX(side) * rand(14, 24), rand(28, 72), 420, 4.5);
+        break;
+      case "shot_saved":
+        go(goalX(side) + attackX(side) * 4, rand(44, 56), 650, 7, { side: other === side ? side : side });
+        say("save", name(event.other) + " finaliza, " + name(event.player) + " defende");
+        mobileBubble("Defesa de " + name(event.player));
+        break;
+      case "shot_off":
+        go(goalX(side) + attackX(side) * 2, Math.random() < 0.5 ? rand(30, 40) : rand(60, 70), 560, 6);
+        say("shot_off", name(event.player) + " chuta para fora");
+        break;
+      case "shot_blocked":
+        go(goalX(side) - attackX(side) * rand(18, 26), rand(30, 70), 520, 5);
+        say("shot_blocked", "Chute de " + name(event.player) + " bloqueado");
+        break;
+      case "goal":
+        mm.queue.length = 0;
+        mm.until = 0;
+        go(goalX(side) + attackX(side) * 1.2, rand(46, 54), 2200, 8, { keep: true, run: () => {
+          var _a3, _b3;
+          return mobileGoal(side, ((_a3 = event.data) == null ? void 0 : _a3.ownGoal) ? null : event.player, ((_b3 = event.data) == null ? void 0 : _b3.assist) || event.other);
+        } });
+        go(50, 50, 700, 2.2, { keep: true, side: other });
+        say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + " · " + team(side));
+        break;
+      case "penalty_miss":
+        go(goalX(side) - attackX(side) * 11, 50, 500, 4);
+        go(goalX(side) + attackX(side) * 2, rand(30, 70), 600, 7);
+        say("penalty_miss", name(event.player) + " perde o pênalti");
+        mobileBubble("Pênalti perdido!");
+        break;
+      case "corner":
+        go(goalX(side) - attackX(side) * 0.5, Math.random() < 0.5 ? 1.5 : 98.5, 800, 4);
+        say("corner", "Escanteio para " + team(side));
+        break;
+      case "foul":
+        go(mm.ball.x, mm.ball.y, 600, 1, { side: other });
+        say("foul", "Falta de " + team(side));
+        mobileBubble("Falta");
+        break;
+      case "offside":
+        go(mm.ball.x, mm.ball.y, 500, 1, { side: other });
+        say("offside", "Impedimento · " + team(side));
+        break;
+      case "goal_disallowed":
+        say("goal_disallowed", "Gol anulado · " + team(side));
+        mobileBubble("Gol anulado");
+        break;
+      case "yellow":
+        say("yellow", "Amarelo para " + name(event.player));
+        mobileBubble("🟨 " + name(event.player), "card");
+        break;
+      case "red":
+        say("red", "Vermelho para " + name(event.player));
+        mobileBubble("🟥 " + name(event.player), "card");
+        break;
+      case "injury":
+        say("injury", name(event.player) + " se machucou");
+        mobileBubble("✚ " + name(event.player));
+        break;
+      case "sub":
+        say("sub", "Entra " + name(event.player) + ", sai " + name(event.other));
+        break;
+      case "half_time":
+        say("whistle", "Fim do primeiro tempo", "");
+        mm.queue.length = 0;
+        go(50, 50, 600, 2);
+        break;
+      case "full_time":
+        say("whistle", "Fim de jogo", "");
+        mm.queue.length = 0;
+        go(50, 50, 600, 2);
+        break;
+      default:
+        return;
+    }
+    feed.version = (feed.version || 0) + 1;
+    while (mm.queue.length > 3) {
+      const drop = mm.queue.findIndex((item) => !item.keep);
+      if (drop < 0) break;
+      mm.queue.splice(drop, 1);
+    }
+  }
+  function mobileFrame(elapsed, snap = false) {
+    var _a2;
+    const mm = live == null ? void 0 : live.mm;
+    if (!mm || !mm.root.isConnected) return;
+    const entry = live.entries[mm.index], match = entry.match;
+    if (match.events.length > mm.seen) {
+      for (const event of match.events.slice(mm.seen)) mobileEvent(event, entry);
+      mm.seen = match.events.length;
+      live.dirty = true;
+    }
+    if (!mm.W) mobileMeasure();
+    const now = performance.now(), dt = Math.min(0.1, elapsed / 1e3), still = reduceMotion();
+    const speed = Math.sqrt(live.speed || 1);
+    const running = !(live.paused || live.waiting || live.done || match.finished || match.phase === "half_time" || live.subs !== null || document.hidden);
+    const ball = mm.ball;
+    if (now >= mm.until) {
+      const step = mm.queue.shift();
+      if (step) {
+        Object.assign(ball, { tx: step.x, ty: step.y, rate: step.rate });
+        mm.side = step.side || mm.side;
+        mm.until = now + step.ms / speed;
+        (_a2 = step.run) == null ? void 0 : _a2.call(step);
+      } else if (!running) {
+        Object.assign(ball, { tx: 50, ty: 50, rate: 1.6 });
+        mm.until = now + 500;
+      } else {
+        const share = V2.liveView(match).home.possession / 100;
+        if (Math.random() < 0.32) mm.side = Math.random() < share ? "home" : "away";
+        const depth = 28 + Math.random() * 48;
+        Object.assign(ball, { tx: mm.side === "home" ? depth : 100 - depth, ty: 10 + Math.random() * 80, rate: 2.2 });
+        mm.until = now + (650 + Math.random() * 900) / speed;
+      }
+    }
+    const k = snap || still ? 1 : 1 - Math.exp(-dt * ball.rate * speed);
+    ball.x += (ball.tx - ball.x) * k;
+    ball.y += (ball.ty - ball.y) * k;
+    mm.t += dt;
+    const { W, H } = mm;
+    mm.el.ball.style.transform = "translate3d(" + (ball.x * W / 100).toFixed(1) + "px," + (ball.y * H / 100).toFixed(1) + "px,0)";
+    let carrier = null, best = Infinity;
+    for (const p of mm.players.values()) {
+      if (p.side !== mm.side || p.keeper) continue;
+      const d = (p.x - ball.x) ** 2 + (p.y - ball.y) ** 2;
+      if (d < best) {
+        best = d;
+        carrier = p;
+      }
+    }
+    const pk = snap || still ? 1 : 1 - Math.exp(-dt * 2.6 * speed);
+    for (const p of mm.players.values()) {
+      let tx, ty;
+      if (p === carrier && running) {
+        tx = ball.x - (p.side === "home" ? 2.2 : -2.2);
+        ty = ball.y + 1.5;
+      } else {
+        const pull = p.keeper ? 0.08 : 0.28 + 0.3 * p.f;
+        tx = p.bx + (ball.x - 50) * pull;
+        ty = p.by + (ball.y - p.by) * (p.keeper ? 0.25 : 0.1 + 0.08 * p.f);
+        if (!still && running) {
+          tx += Math.sin(mm.t * 1.1 + p.seed) * 0.9;
+          ty += Math.cos(mm.t * 0.9 + p.seed * 1.7) * 1.1;
+        }
+      }
+      tx = Math.max(2, Math.min(98, tx));
+      ty = Math.max(3, Math.min(97, ty));
+      p.x += (tx - p.x) * pk;
+      p.y += (ty - p.y) * pk;
+      p.el.style.transform = "translate3d(" + (p.x * W / 100).toFixed(1) + "px," + (p.y * H / 100).toFixed(1) + "px,0)";
+      p.el.classList.toggle("on", p === carrier);
+    }
+  }
   function liveMarkup() {
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
     const controls = live.subs !== null ? "" : live.done ? btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("");
-    const mode = live.subs !== null ? " subs-mode" : splitView() ? " split-mode" : "";
+    const mode = live.subs !== null ? " subs-mode" : mobileLive() && mobileFocus() >= 0 ? " mm-mode" : splitView() ? " split-mode" : "";
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
   }
   const SIM_STEP = 100;
@@ -21068,6 +21734,7 @@ globalThis.SponsorArt = (() => {
       liveStats.paints++;
       liveStats.paintMs += performance.now() - start;
     }
+    if (live === current && current.mm) mobileFrame(elapsed);
   }
   function liveTick(paint = true) {
     var _a2;
@@ -21245,7 +21912,7 @@ globalThis.SponsorArt = (() => {
     if (!live) return;
     const node = document.querySelector("#live");
     if (!node) return;
-    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length].join("|") : "";
+    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, mobileLive() ? "m" + mobileFocus() : ""].join("|") : "";
     const current = node.querySelector(".live");
     if (!current || node.dataset.controls !== controls) {
       if (current && !current.classList.contains("subs-mode")) {
@@ -21258,11 +21925,14 @@ globalThis.SponsorArt = (() => {
         live.parts = null;
         live.mainHtml = null;
       }
+      mobileMount();
       const main = node.querySelector(".live-main");
       if (main && (live == null ? void 0 : live.subs) === null) {
         main.scrollTop = live.listScroll || 0;
         for (const el of main.querySelectorAll(".sp-rows")) if (((_b2 = live.panelScroll) == null ? void 0 : _b2[el.dataset.part]) != null) el.scrollTop = live.panelScroll[el.dataset.part];
       }
+    } else if (live.subs === null && live.mm) {
+      mobilePaint();
     } else if (live.subs === null && splitView()) {
       const parts = splitParts();
       for (const [key2, html] of Object.entries(parts)) {
@@ -22064,7 +22734,7 @@ globalThis.SponsorArt = (() => {
           break;
         }
         if (outcome2 == null ? void 0 : outcome2.round) {
-          career.liveLog = { year: career.year, week: career.week, engine: outcome2.round.engine, tick: 0, decisions: [] };
+          career.liveLog = { year: career.year, week: career.week, engine: outcome2.round.engine, tick: 0, decisions: V2.assistantOff(career, outcome2.round) };
           await remember();
           modal = null;
           startLive(outcome2.round);
@@ -22124,6 +22794,7 @@ globalThis.SponsorArt = (() => {
         if (!(entry == null ? void 0 : entry.match)) return;
         const sides = coachSides(entry);
         const wasOpen = live.subs !== null;
+        live.mobSide = ["home", "away"].includes(wanted) && !sides.includes(wanted) ? wanted : null;
         Object.assign(live, { subs: Number(index), actor: entry.match.finished ? null : sides.includes(wanted) ? wanted : sides[0] ?? null, forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null });
         if (!wasOpen) live.resumePaused = live.paused;
         live.turnKey = (live.turnKey || 0) + 1;
@@ -22175,7 +22846,17 @@ globalThis.SponsorArt = (() => {
         return;
       case "live-back":
         if (live && live.subs !== null) {
+          live.mobSide = null;
           closeSubs();
+          paintLive();
+        }
+        return;
+      case "live-view-side":
+        if (live && live.subs !== null && ["home", "away"].includes(value)) {
+          live.mobSide = value;
+          live.pick = null;
+          live.pickSide = null;
+          live.pickWhere = null;
           paintLive();
         }
         return;
@@ -22939,6 +23620,13 @@ globalThis.SponsorArt = (() => {
           if (field.dataset.input === "mk-league") market.club = "";
           render();
           return;
+        case "assistant-subs": {
+          V2.setAssistantSubs(career, career.activeCoach, field.checked);
+          await remember(true);
+          render();
+          announce(field.checked ? "O assistente volta a fazer as trocas nas partidas." : "Assistente desligado: as trocas ficam com você em todas as partidas.");
+          return;
+        }
         case "auto-renew": {
           V2.setAutoRenew(career, career.activeCoach, field.checked);
           await remember(true);
@@ -23423,6 +24111,19 @@ globalThis.SponsorArt = (() => {
     if (!((_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, "input, textarea"))) event.preventDefault();
   });
   let resizeTimer = 0;
+  window.addEventListener("brasfc-layout", () => {
+    const node = document.querySelector("#live");
+    if (live && node) {
+      node.dataset.controls = "";
+      live.dirty = true;
+    }
+  });
+  window.addEventListener("resize", () => {
+    if (live == null ? void 0 : live.mm) {
+      mobileMeasure();
+      live.dirty = true;
+    }
+  });
   window.addEventListener("resize", () => {
     clearTimeout(resizeTimer);
     resizeTimer = setTimeout(() => {

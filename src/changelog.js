@@ -3,6 +3,22 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.6.0',
+    date: '2026-12-10',
+    title: 'Celular redesenhado',
+    summary: 'No celular, o BRASFC V2 ganhou um visual só dele, igual em todas as telas: noite de estádio, cartões escuros com verde-limão e o mesmo campo na Escalação, no Intervalo, em Times e na Partida. A rodada ao vivo mostra só o seu jogo, num campo animado.',
+    highlights: [
+      { demo: 'steps', title: 'Só o seu jogo, ao vivo', text: 'No celular, a rodada mostra apenas a partida do treinador: placar de TV, campo animado em que a bola e os dois times se mexem conforme os lances do motor, narração lance a lance e estatísticas. Com vários treinadores, cada jogo fica numa aba.' },
+      { demo: 'steps', title: 'Gol com destaque', text: 'No gol, o campo acende, aparece quem marcou e quem deu a assistência (com o número da camisa) e os dois brilham no gramado. Os jogadores são círculos nas cores do clube com o número da camisa.' },
+      { demo: 'steps', title: 'O mesmo campo em todas as telas', text: 'Escalação, Intervalo, Times e Partida usam o mesmo campo horizontal (goleiro à esquerda, ataque à direita), com as mesmas camisas e etiquetas, deitado ou em pé.' },
+      { demo: 'steps', title: 'Intervalo de um time por vez', text: 'No intervalo, o celular mostra o seu time com o campo grande, o banco e a tática; o adversário fica a um toque, em Ver adversário.' }
+    ],
+    novidades: ['Opção nas Opções para desligar de vez o assistente nas trocas: desligado, toda partida começa com as substituições na sua mão (dá para religar no intervalo, só naquele jogo).', 'Partida do celular com campo animado pelos lances (finalizações, defesas, escanteios, faltas, gols), narração e estatísticas.'],
+    melhorias: ['Visual novo no celular: fundo de estádio, cabeçalho com a cor do clube, botão Jogar rodada aceso, barra de baixo de vidro, títulos e cartões redesenhados.', 'No Elenco, a força de cada jogador vira um selo de ouro, prata ou bronze.', 'Celular deitado: Escalação e Intervalo com campo horizontal grande, sem nomes encavalados.'],
+    otimizacoes: ['O campo animado só mexe em posição (transform), sem redesenhar a tela a cada quadro.'],
+    correcoes: []
+  },
+  {
     version: '1.5.0',
     date: '2026-12-10',
     title: 'No celular e no navegador',
