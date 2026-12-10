@@ -111,6 +111,21 @@ globalThis.V2Saves = (() => {
     if (!list(value.fixtures, fixture) || !distinct(value.fixtures.map(match => match.id)) ||
         !list(value.results, match => fixture(match) && integer(match.hg, 0) && integer(match.ag, 0) && Array.isArray(match.events) && (match.playerLines === undefined || playerLines(match.playerLines))) ||
         !distinct(value.results.map(match => match.id)) || !Array.isArray(value.history) || !Array.isArray(value.marketLedger)) invalid('calendário ou resultados');
+    // Campos novos são opcionais para que as propostas e negociações de saves antigos possam ser migradas.
+    if (value.offers !== undefined && (!list(value.offers, offer => object(offer) && typeof offer.id === 'string' &&
+        typeof offer.clubId === 'string' && typeof offer.buyer === 'string' && typeof offer.playerId === 'string' &&
+        integer(offer.price, 1) && [undefined, 'incoming', 'cpu', 'humano'].includes(offer.kind) &&
+        (offer.year === undefined || integer(offer.year, 1)) && (offer.created === undefined || integer(offer.created, 1)) &&
+        (offer.deadline === undefined || integer(offer.deadline, 1)) &&
+        (offer.ceiling === undefined || integer(offer.ceiling, offer.price)) &&
+        (offer.terms == null || (object(offer.terms) && integer(offer.terms.salary, 100) && [1, 2, 3, 4].includes(offer.terms.years) &&
+          integer(offer.terms.bonus ?? 0, 0) && integer(offer.terms.clause ?? 0, 0) &&
+          integer(offer.terms.appearance ?? 0, 0) && [0, 45, 65].includes(offer.terms.minutes ?? 0)))) ||
+        !distinct(value.offers.map(offer => offer.id)))) invalid('propostas de transferência');
+    if (value.transferList !== undefined && !list(value.transferList, entry => object(entry) &&
+        has(clubs, entry.clubId) && typeof entry.playerId === 'string')) invalid('lista de transferências');
+    if (value.marketDeclined !== undefined && (!object(value.marketDeclined) ||
+        !Object.values(value.marketDeclined).every(deadline => integer(deadline, 1)))) invalid('prazo de renegociação');
     for (const season of value.history) {
       if (!season?.archive) continue; // Saves anteriores só têm a lista de campeões.
       if (!object(season) || !integer(season.year, 1) || season.year >= value.year ||
