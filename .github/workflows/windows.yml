@@ -1,8 +1,8 @@
-name: BRASFC V2 para Windows
+name: BRASFC V2 para Windows e Android
 
 on:
   push:
-    branches: [main, 'codex/operation-foundation', 'codex/football-intelligence', 'codex/world-football-universe', 'codex/football-management', 'codex/integrated-core']
+    branches: [main, 'claude/**', 'codex/operation-foundation', 'codex/football-intelligence', 'codex/world-football-universe', 'codex/football-management', 'codex/integrated-core']
     tags: ['v*']
   workflow_dispatch:
     inputs:
@@ -37,6 +37,8 @@ jobs:
         run: |
           npm ci
           npm test
+      - name: Conferir a versão do navegador (site/jogar)
+        run: node tools/build-web.mjs --check
       - name: Compilar e empacotar Windows x64
         env:
           BRASFC_UPDATE_TEST: '1'
@@ -183,6 +185,78 @@ jobs:
           Close
           Write-Host 'Lançador e atualização ok.'
 
+  # APK Android: o mesmo BRASFC-V2.html do pacote Windows dentro de um WebView, montado só com o SDK (sem Gradle).
+  android:
+    needs: windows
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRASFC-V2-Windows-x64
+          path: dist
+      - name: Montar e assinar o APK
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          python3 -c 'import PIL' 2>/dev/null || pip install --quiet pillow
+          if [[ -n "$KEYSTORE_B64" && -n "$ANDROID_KEYSTORE_PASS" ]]; then
+            printf '%s' "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/brasfc.jks"
+            export ANDROID_KEYSTORE="$RUNNER_TEMP/brasfc.jks"
+            echo oficial > dist/android-chave.txt
+          else
+            echo "::warning::Sem os segredos ANDROID_KEYSTORE_B64/ANDROID_KEYSTORE_PASS: o APK sai com chave de teste e não é publicado."
+            echo teste > dist/android-chave.txt
+          fi
+          bash tools/android-build.sh dist/BRASFC-V2.html
+          rm -f "$RUNNER_TEMP/brasfc.jks"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BRASFC-V2-Android
+          path: |
+            dist/BRASFC-V2.apk
+            dist/android.txt
+            dist/android-chave.txt
+
+  # Abre o APK num emulador de verdade: instala, espera o jogo carregar, gira a tela e reabre.
+  teste-android:
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: BRASFC-V2-Android
+          path: dist
+      - name: Liberar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Testar no emulador (Android 11)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          script: bash tools/android-test.sh dist/BRASFC-V2.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: BRASFC-V2-Android-teste
+          path: dist/android-teste
+
   homologacao:
     if: github.ref == 'refs/heads/codex/operation-foundation' || github.ref == 'refs/heads/codex/football-intelligence' || github.ref == 'refs/heads/codex/world-football-universe' || github.ref == 'refs/heads/codex/football-management' || github.ref == 'refs/heads/codex/integrated-core'
     needs: [windows, teste-windows]
@@ -205,8 +279,9 @@ jobs:
           path: dist/BRASFC-V2-Homologacao-*.zip
 
   publicar:
-    needs: [windows, teste-windows]
-    if: (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || inputs.publicar)
+    needs: [windows, teste-windows, android, teste-android]
+    # O Android não segura a release do Windows: se o APK falhar, a versão sai sem ele.
+    if: always() && needs.windows.result == 'success' && needs.teste-windows.result == 'success' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')) && (github.event_name != 'workflow_dispatch' || inputs.publicar)
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -217,6 +292,11 @@ jobs:
         with:
           name: BRASFC-V2-Windows-x64
           path: dist
+      - uses: actions/download-artifact@v4
+        if: needs.android.result == 'success' && needs.teste-android.result == 'success'
+        with:
+          name: BRASFC-V2-Android
+          path: dist-android
       - name: Publicar release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -229,6 +309,14 @@ jobs:
           test "$(jq -r .commit dist/build.json)" = "$GITHUB_SHA"
           (cd dist && sha256sum -c SHA256SUMS.txt)
           files=(dist/BRASFC-V2-Windows-x64.zip dist/BRASFC-V2-Setup.exe dist/BRASFC-V2.exe dist/BRASFC-V2.html dist/versao.txt dist/SHA256SUMS.txt dist/build.json)
+          # APK só com a chave oficial (a mesma de sempre: é o que deixa instalar por cima sem perder as carreiras).
+          if [[ "$(cat dist-android/android-chave.txt 2>/dev/null)" == oficial ]]; then
+            cp dist-android/BRASFC-V2.apk dist-android/android.txt dist/
+            (cd dist && sha256sum BRASFC-V2.apk >> SHA256SUMS.txt)
+            files+=(dist/BRASFC-V2.apk dist/android.txt)
+          else
+            echo "::warning::Release sem APK (Android não testado ou sem a chave oficial)."
+          fi
           if gh release view "$tag" >/dev/null 2>&1; then
             git fetch --no-tags origin "refs/tags/$tag"
             if [[ "$(git rev-parse 'FETCH_HEAD^{commit}')" != "$GITHUB_SHA" ]]; then

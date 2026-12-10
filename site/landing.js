@@ -307,7 +307,7 @@ async function showLatestVersion() {
     const version = release.tag_name.replace(/^v/, '');
     const setup = release.assets?.find(asset => asset.name === 'BRASFC-V2-Setup.exe');
     const megabytes = setup ? new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 }).format(setup.size / 1048576) : null;
-    const metadata = [`Versão ${version}`, 'Windows 10 e 11 · 64 bits'];
+    const metadata = [`Versão ${version}`, 'Windows · Android · Navegador'];
     if (megabytes) metadata.push(`${megabytes} MB`);
     document.querySelectorAll('[data-release]').forEach(element => {
       element.textContent = metadata.join(' · ');
@@ -317,6 +317,22 @@ async function showLatestVersion() {
   }
 }
 
+// No celular o botão principal leva ao que funciona ali: APK no Android, navegador no iPhone.
+function setupPlatform() {
+  const ua = navigator.userAgent;
+  const ios = /iPhone|iPad|iPod/.test(ua) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const android = /Android/i.test(ua);
+  if (!ios && !android) return;
+  document.documentElement.dataset.platform = ios ? 'ios' : 'android';
+  document.querySelectorAll('[data-platform-cta]').forEach(link => {
+    const short = link.hasAttribute('data-short');
+    link.href = ios ? 'jogar/' : 'https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2.apk';
+    link.querySelector('span').textContent = short ? (ios ? 'Jogar grátis' : 'Baixar APK') : (ios ? 'Jogar no iPhone' : 'Baixar para Android');
+    link.querySelector('use')?.setAttribute('href', ios ? '#icon-phone' : '#icon-android');
+  });
+}
+
+setupPlatform();
 const syncVideos = setupVideoPlayback();
 setupFeatureTabs(syncVideos);
 setupEntrance();

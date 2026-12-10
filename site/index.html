@@ -3,8 +3,8 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>BRASFC V2 · Manager de futebol offline para Windows</title>
-  <meta name="description" content="Monte o elenco, defina a tática e comande a rodada ao vivo. BRASFC V2 é um manager de futebol offline e grátis para Windows.">
+  <title>BRASFC V2 · Manager de futebol grátis para Windows, Android e navegador</title>
+  <meta name="description" content="Monte o elenco, defina a tática e comande a rodada ao vivo. BRASFC V2 é um manager de futebol grátis para Windows, Android (APK) e navegador, inclusive no iPhone.">
   <meta name="theme-color" content="#11150e">
   <link rel="canonical" href="https://brasfc.pages.dev/">
   <meta property="og:type" content="website">
@@ -12,7 +12,7 @@
   <meta property="og:locale" content="pt_BR">
   <meta property="og:url" content="https://brasfc.pages.dev/">
   <meta property="og:title" content="BRASFC V2 · O clube é seu. A decisão também.">
-  <meta property="og:description" content="Manager de futebol offline e grátis para Windows. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
+  <meta property="og:description" content="Manager de futebol grátis para Windows, Android e navegador. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
   <meta property="og:image" content="https://brasfc.pages.dev/img/og-banner.png">
   <meta property="og:image:secure_url" content="https://brasfc.pages.dev/img/og-banner.png">
   <meta property="og:image:type" content="image/png">
@@ -21,7 +21,7 @@
   <meta property="og:image:alt" content="BRASFC V2, manager de futebol offline e grátis para Windows">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="BRASFC V2 · O clube é seu. A decisão também.">
-  <meta name="twitter:description" content="Manager de futebol offline e grátis para Windows. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
+  <meta name="twitter:description" content="Manager de futebol grátis para Windows, Android e navegador. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
   <meta name="twitter:image" content="https://brasfc.pages.dev/img/og-banner.png">
   <meta name="twitter:image:alt" content="BRASFC V2, manager de futebol offline e grátis para Windows">
   <link rel="icon" href="favicon.ico">
@@ -40,6 +40,9 @@
     <symbol id="icon-pitch" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h4v6H3m18-6h-4v6h4"/><circle cx="12" cy="12" r="2"/></symbol>
     <symbol id="icon-tactics" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><path d="M10 17c5 0 8-4 8-9m-4 2 4-4 4 4M4 5l4 4m0-4L4 9"/></symbol>
     <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m1 3a4 4 0 0 1 4 4v1"/></symbol>
+    <symbol id="icon-android" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 9h12v8a1 1 0 0 1-1 1h-1v3h-2v-3h-4v3H8v-3H7a1 1 0 0 1-1-1zm-3 0h2v6H3zm16 0h2v6h-2zM7.5 3.6l1-.6 1.2 2A6.4 6.4 0 0 1 12 4.6c.8 0 1.6.1 2.3.4l1.2-2 1 .6-1.1 1.9A5.6 5.6 0 0 1 18 8H6a5.6 5.6 0 0 1 2.6-2.5zM9.5 6.3a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4m5 0a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4"/></symbol>
+    <symbol id="icon-browser" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></symbol>
+    <symbol id="icon-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></symbol>
     <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v15h16M8 14l4-4 3 2 5-6m-4 0h4v4"/></symbol>
   </svg>
   <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
@@ -51,10 +54,10 @@
       </a>
       <div class="nav-links">
         <a href="#recursos">O jogo</a>
-        <a href="#baixar">Como instalar</a>
+        <a href="#baixar">Onde jogar</a>
         <a href="#perguntas">FAQ</a>
       </div>
-      <a class="button button-nav" href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2-Setup.exe">Baixar grátis <svg aria-hidden="true"><use href="#icon-down"/></svg></a>
+      <a class="button button-nav" data-platform-cta data-short href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2-Setup.exe"><span>Baixar grátis</span> <svg aria-hidden="true"><use href="#icon-down"/></svg></a>
     </div>
   </nav>
 
@@ -63,14 +66,15 @@
       <div class="hero-backdrop" aria-hidden="true"><div class="hero-photo"></div></div>
       <div class="wrap hero-inner">
         <div class="hero-copy">
-          <p class="eyebrow hero-entry"><span class="field-dot"></span> Manager de futebol para Windows</p>
+          <p class="eyebrow hero-entry"><span class="field-dot"></span> Manager de futebol · PC, celular e navegador</p>
           <h1><span class="hero-entry">O clube é seu.</span><span class="hero-entry">A decisão <em>também.</em></span></h1>
           <p class="hero-lead hero-entry">Monte o elenco, acerte a tática e comande a rodada ao vivo. Jogue de graça e 100% offline.</p>
           <div class="hero-actions hero-entry">
-            <a class="button button-primary" data-lift href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#icon-windows"/></svg> Baixar para Windows</a>
-            <a class="button button-text" href="#recursos">Conhecer o jogo <svg aria-hidden="true"><use href="#icon-down"/></svg></a>
+            <a class="button button-primary" data-lift data-platform-cta href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#icon-windows"/></svg> <span>Baixar para Windows</span></a>
+            <a class="button button-ghost" data-lift href="jogar/"><svg aria-hidden="true"><use href="#icon-browser"/></svg> Jogar no navegador</a>
+            <a class="button button-text" href="#baixar">Android e iPhone <svg aria-hidden="true"><use href="#icon-down"/></svg></a>
           </div>
-          <p class="release-meta hero-entry" data-release>Windows 10 e 11 · 64 bits</p>
+          <p class="release-meta hero-entry" data-release>Windows 10 e 11 · Android 7+ · Navegador (iPhone e Android)</p>
         </div>
 
         <div class="hero-visual hero-entry">
@@ -157,15 +161,32 @@
         <div class="download-copy" data-reveal>
           <p class="eyebrow"><span class="field-dot"></span> Download grátis</p>
           <h2 id="download-title">Pronto para <em>estrear?</em></h2>
-          <p class="release-meta" data-release>Windows 10 e 11 · 64 bits</p>
+          <p class="release-meta" data-release>Windows 10 e 11 · Android 7+ · Navegador (iPhone e Android)</p>
         </div>
-        <div class="download-actions" data-reveal>
-          <a class="button button-primary" data-lift href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#icon-windows"/></svg> Baixar instalador</a>
-          <a class="button button-text" href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2.exe">Versão portátil (.exe) <svg aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+        <div class="platforms">
+          <article class="platform" id="windows" data-reveal>
+            <h3><svg aria-hidden="true"><use href="#icon-windows"/></svg> Windows</h3>
+            <p>Janela própria, atualização automática e o layout completo para PC.</p>
+            <a class="button button-primary" data-lift href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2-Setup.exe">Baixar instalador</a>
+            <a class="button button-text" href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2.exe">Versão portátil (.exe) <svg aria-hidden="true"><use href="#icon-arrow"/></svg></a>
+            <small>Windows 10 e 11 · 64 bits</small>
+          </article>
+          <article class="platform" id="android" data-reveal>
+            <h3><svg aria-hidden="true"><use href="#icon-android"/></svg> Android (APK)</h3>
+            <p>App em tela cheia, com tela deitada ou em pé. Baixa as atualizações sozinho e avisa quando a nova versão está pronta.</p>
+            <a class="button button-primary" data-lift href="https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2.apk">Baixar APK</a>
+            <small>Android 7 ou mais novo. Na primeira vez, permita “instalar apps desta fonte” quando o celular pedir.</small>
+          </article>
+          <article class="platform" id="navegador" data-reveal>
+            <h3><svg aria-hidden="true"><use href="#icon-browser"/></svg> Navegador · iPhone</h3>
+            <p>Jogue sem instalar nada, no celular ou no PC. A carreira fica salva no próprio navegador.</p>
+            <a class="button button-primary" data-lift href="jogar/">Jogar no navegador</a>
+            <small><strong>iPhone/iPad:</strong> abra no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início” para jogar em tela cheia, como um app.</small>
+          </article>
         </div>
         <ol class="install-steps">
-          <li data-reveal><strong>Baixe o jogo</strong><span>Use o instalador para criar um atalho ou abra a versão portátil diretamente.</span></li>
-          <li data-reveal><strong>Abra no Windows</strong><span>Se o SmartScreen mostrar um aviso, veja a orientação nas perguntas abaixo.</span></li>
+          <li data-reveal><strong>Escolha onde jogar</strong><span>PC, Android ou navegador: o jogo é o mesmo, com layout feito para cada tela.</span></li>
+          <li data-reveal><strong>No celular, deite a tela</strong><span>Deitada é o jeito mais completo. Em pé também dá: o jogo muda para uma coluna com abas embaixo.</span></li>
           <li data-reveal><strong>Comece sua carreira</strong><span>Escolha um clube, defina a escalação e vá para a primeira rodada.</span></li>
         </ol>
       </div>
@@ -179,6 +200,8 @@
           <details><summary>Precisa de internet?</summary><div class="faq-answer"><p>Você pode jogar 100% offline. A internet é usada para consultar e baixar novas versões quando estiver disponível.</p></div></details>
           <details><summary>Por que o Windows mostra um aviso ao instalar?</summary><div class="faq-answer"><p>O instalador ainda não tem assinatura digital. Se baixou pela <a href="https://github.com/Andresilvadev-br/FUT/releases/latest">página oficial da versão</a>, você pode conferir o SHA256 publicado na release e, no SmartScreen, escolher <strong>Mais informações</strong> e <strong>Executar assim mesmo</strong>.</p></div></details>
           <details><summary>Quais versões do Windows são compatíveis?</summary><div class="faq-answer"><p>Windows 10 ou 11 de 64 bits. O jogo funciona a partir de telas de 1024 × 600 e oferece perfis gráficos.</p></div></details>
+          <details><summary>Funciona no celular?</summary><div class="faq-answer"><p>Sim. No Android, instale o APK ou jogue no navegador. No iPhone, jogue pelo Safari e use “Adicionar à Tela de Início” para abrir em tela cheia. O jogo tem layout próprio para tela deitada e para tela em pé; dá para fixar a orientação em <strong>Opções → Tela do celular</strong>.</p></div></details>
+          <details><summary>O APK atualiza sozinho?</summary><div class="faq-answer"><p>Sim. Quando sai uma versão nova, o app baixa o jogo atualizado em segundo plano, confere a assinatura (SHA256) e mostra “Reiniciar agora”. Só em mudanças maiores do próprio app ele pede para baixar o APK de novo. No navegador, a nova versão entra ao reabrir a página.</p></div></details>
           <details><summary>Dá para jogar com amigos?</summary><div class="faq-answer"><p>Sim. Até 10 treinadores podem assumir clubes diferentes na mesma carreira, usando o mesmo computador.</p></div></details>
         </div>
       </div>

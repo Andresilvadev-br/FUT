@@ -1,6 +1,6 @@
 # BRASFC V2
 
-Manager de futebol offline para Windows, com simulação própria e carreiras locais de um a dez treinadores. O jogo abre em uma janela própria, sem abas nem barra de endereço, e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
+Manager de futebol offline para Windows, Android e navegador (inclusive iPhone), com simulação própria e carreiras locais de um a dez treinadores. O jogo abre em uma janela própria, sem abas nem barra de endereço, e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
 
 ## Jogar no Windows
 
@@ -16,6 +16,14 @@ O `BRASFC-V2.exe` abre o jogo numa janela própria, com o ícone e o nome do jog
 Quem jogou a versão 0.1.0 tem os saves no navegador padrão. Para trazer uma carreira para a janela do jogo, abra `BRASFC-V2.html` no navegador antigo, exporte o backup na tela **Carreiras** e importe-o na janela do jogo.
 
 O pacote também contém `BRASFC-V2.html`, que pode ser aberto diretamente em um navegador atualizado. Use sempre o mesmo caminho e perfil para acessar os saves automáticos. Exporte um backup antes de trocar de navegador ou de mover a edição HTML.
+
+## Jogar no celular e no navegador
+
+- **Android (APK):** baixe `BRASFC-V2.apk` da [última versão](https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2.apk) e instale (na primeira vez o Android pede para permitir apps desta fonte). O app abre o mesmo jogo em tela cheia, com tela deitada ou em pé. Ao abrir, confere a versão nova sozinho, baixa o `BRASFC-V2.html` da release, confere o SHA-256 e avisa **Reiniciar agora**; **Verificar atualização** funciona como no Windows. Quando muda o próprio app (casca, `android/shell.txt`), ele oferece baixar o APK novo, que instala por cima sem perder as carreiras. O botão voltar fecha janelas e menus antes de sair, e o backup da carreira é salvo onde você escolher.
+- **Navegador (iPhone, Android e PC):** jogue em <https://brasfc.pages.dev/jogar/>. No iPhone, abra no Safari, toque em Compartilhar e em **Adicionar à Tela de Início** para abrir em tela cheia. Depois do primeiro acesso, abre sem internet (service worker); quando sai versão nova, ela é baixada em segundo plano e aparece **Versão X pronta · Reiniciar agora**. As carreiras ficam no armazenamento do navegador: exporte backups com frequência.
+- **Layout do celular:** com a tela **deitada**, as abas viram uma barra na lateral e o jogo usa a largura toda. **Em pé**, tudo vira uma coluna: Elenco, Escalação, Competições e Mercado ficam na barra de baixo e as outras telas em **Mais**; o clube abre numa gaveta ao tocar no escudo. Tocar num jogador abre a ficha com as ações (Oferta, Observar, Vender, Emprestar). Em **Opções › Tela do celular** dá para girar com o celular, fixar deitada ou fixar em pé, e entrar em tela cheia.
+
+Para desenvolver: `node tools/build-web.mjs` gera `site/jogar/index.html` (o CI confere com `--check`), e `bash tools/android-build.sh` monta `dist/BRASFC-V2.apk` só com as ferramentas do SDK Android (aapt2, javac, d8, apksigner), sem Gradle. A release só publica o APK assinado com a chave oficial (segredos `ANDROID_KEYSTORE_B64` e `ANDROID_KEYSTORE_PASS`) e depois do teste num emulador (`tools/android-test.sh`).
 
 ## Interface
 

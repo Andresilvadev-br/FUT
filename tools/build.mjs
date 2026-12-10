@@ -10,6 +10,9 @@ for (const [placeholder, name] of Object.entries({
   APP_CINEMA_STYLES: 'cinema.css',
   // Fase 06: camada visual premium, carregada por último para valer sobre as duas acima.
   APP_PREMIUM_STYLES: 'premium.css',
+  // Celular (deitado e em pé): carregado depois de tudo para valer sobre o layout do computador.
+  APP_MOBILE_STYLES: 'mobile.css',
+  APP_MOBILE: 'mobile.js',
   APP_MOTOR: 'motor-brasfc.js',
   APP_ENGINE: 'engine.js',
   APP_POSITIONS: 'posicoes-reais.js',

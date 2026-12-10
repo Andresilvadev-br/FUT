@@ -121,6 +121,7 @@
     finances: '<circle cx="12" cy="12" r="8"/><path d="M14.5 9.5c-.5-1-1.5-1.5-2.5-1.5-1.5 0-2.5.8-2.5 2s1 1.7 2.5 2 2.5.8 2.5 2-1 2-2.5 2c-1.1 0-2.1-.5-2.6-1.5M12 6.5v11"/>',
     history: '<path d="M7 4h10v4a5 5 0 01-10 0zM12 13v4M8 20h8M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3"/>',
     options: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
+    more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
@@ -254,6 +255,7 @@
   // Versão e repositório são gravados pelo tools/build.mjs. O BRASFC-V2.exe baixa a versão nova ao abrir;
   // aqui o jogo só confere se há uma versão mais nova e avisa.
   const APP_VERSION = '__BRASFC_VERSION__', UPDATE_REPO = '__BRASFC_REPO__';
+  window.BRASFC_VERSION = APP_VERSION;
   /* ---------- Premium Motion (abertura, novidades, "O início", momentos, salvamento) ---------- */
   const noCinema = { opening: async ({ ready } = {}) => { await ready; }, whatsNew: async () => {}, pendingNews: () => false, beginning: null, moment: async () => {}, saving: promise => promise,
     closeGhost() {}, openSettings: async () => {}, gameActive() {}, sfx() {} };
@@ -278,7 +280,7 @@
       const release = await response.json();
       const latest = String(release.tag_name || '').replace(/^v/, '');
       update = { latest, newer: newerVersion(latest, APP_VERSION) };
-      if (manual && update.newer && window.BrasfcUpdate) {
+      if (manual && update.newer && window.BrasfcUpdate && !window.BRASFC_WEB) {
         // Pop-up cinematográfico: baixa pelo lançador e reinicia; no navegador leva à página de downloads.
         const asset = (release.assets || []).find(item => item.name === 'BRASFC-V2.html');
         window.BrasfcUpdate.open({ current: APP_VERSION, latest, name: release.name || '', body: release.body || '', date: release.published_at,
@@ -294,11 +296,13 @@
     try { return sessionStorage.getItem('brasfc-launcher') === '1'; } catch { return false; }
   }
   function updateText() {
+    // Site e app instalado pelo navegador: a versão nova entra sozinha ao abrir o jogo de novo.
+    if (window.BRASFC_WEB) return 'Versão ' + update.latest + ' disponível. Feche e abra o jogo (ou recarregue a página) para atualizar.';
     return 'Versão ' + update.latest + ' disponível. ' + (fromLauncher() ? 'Feche e abra o jogo para atualizar.' : 'Abra pelo BRASFC-V2.exe para atualizar.');
   }
   function updateBox() {
     const label = update?.checking ? 'Verificando…' : 'Verificar atualização';
-    const notice = update?.newer ? '<p class="update-note">' + esc(updateText()) + (fromLauncher() ? '' : ' <a href="' + releasesPage + '" target="_blank" rel="noopener">Página de downloads</a>') + '</p>' : '';
+    const notice = update?.newer ? '<p class="update-note">' + esc(updateText()) + (fromLauncher() || window.BRASFC_WEB ? '' : ' <a href="' + releasesPage + '" target="_blank" rel="noopener">Página de downloads</a>') + '</p>' : '';
     return '<div class="update-box"><span>Versão ' + APP_VERSION + '</span>' + btn(label, 'check-update', '', 'small', update?.checking) + '</div>' + notice;
   }
   // Menu principal no estilo de jogo de console: lista à esquerda, destaque do item ao lado e o estádio ao fundo.
@@ -609,16 +613,21 @@
     squad: ['Elenco', 'squad'], lineup: ['Escalação', 'lineup'], agenda: ['Agenda', 'agenda'], tables: ['Competições', 'tables'],
     teams: ['Times', 'teams'], market: ['Mercado', 'market'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], ranking: ['Ranking', 'ranking'], history: ['História', 'history']
   };
+  const MAIN_TABS = ['squad', 'lineup', 'tables', 'market', 'jobs'];
   // Treinador sem clube: propostas, tabelas e história.
   const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Competições', 'tables'], ranking: ['Ranking', 'ranking'], history: ['História', 'history'] };
   function toolbar(club) {
     const ready = career.ready.length;
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' +
+      // Celular: o painel do clube vira uma gaveta aberta por este botão.
+      (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' : '') +
       '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
-        '<button type="button" class="tool" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
+        '<button type="button" class="tool' + (MAIN_TABS.includes(id) ? '' : ' tool-extra') + '" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span>' + title + '</span></button>').join('') +
-      '<button type="button" class="tool" data-action="options">' + icon('options', 22) + '<span>Opções</span></button></nav>' +
+      '<button type="button" class="tool tool-extra" data-action="options">' + icon('options', 22) + '<span>Opções</span></button>' +
+      // Celular em pé: as abas menos usadas ficam no "Mais" (src/mobile.js abre a grade com todas).
+      '<button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? '' : ' data-on="1"') + ' aria-label="Mais telas">' + icon('more', 22) + '<span>Mais</span></button></nav>' +
       '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Semana ' + career.week + ' de ' + career.lastWeek) + '</span>' +
       '<span class="market-chip' + (career.complete ? ' closed' : '') + '">' + (career.complete ? 'Mercado fechado' : 'Mercado aberto') + '</span></div>' +
       themeToggle() + btn(icon('play', 16) + ' ' + label, career.complete ? 'next-season' : 'advance', '', 'primary play') + '</header>';
@@ -657,11 +666,17 @@
       '<small>' + esc(V2.detailed[a.pos] || posName[pick.position]) + ' · ' + sideLabel[a.side] + ' · ' + pick.age + ' anos' + (own ? '' : ' · ' + esc(owner.name)) + '</small>' +
       '<div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário</span><b>' + short(pick.salary) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') + '</div>' +
-      '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' +
-      (pick.loan ? '<small class="loan-note">Emprestado ' + (own ? 'pelo ' + esc(career.clubs[pick.loan.from]?.name || '') : 'ao ' + esc(owner.name)) + ' até o fim da temporada</small>' :
-        own ? btn('Vender', 'sell', pick.id, 'small', career.complete) + btn('Emprestar', 'lend-open', pick.id, 'small', career.complete) :
-        btn(human ? 'Propor ao treinador' : 'Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete) + (human ? '' : btn('Pedir emprestado', 'borrow-open', owner.id + '|' + pick.id, 'small', career.complete))) +
+      '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' + playerActions(club, pick, owner) +
       btn('Ficha', 'player-modal', owner.id + '|' + pick.id, 'small') + '</div></div>';
+  }
+  // Vender, emprestar, fazer oferta: na ficha lateral (computador) e na ficha em tela cheia (celular).
+  function playerActions(club, pick, owner) {
+    const own = owner.id === club.id, human = isHuman(owner.id);
+    return (pick.loan ? '<small class="loan-note">Emprestado ' + (own ? 'pelo ' + esc(career.clubs[pick.loan.from]?.name || '') : 'ao ' + esc(owner.name)) + ' até o fim da temporada</small>' :
+        own ? btn('Vender', 'sell', pick.id, 'small', career.complete) + btn('Emprestar', 'lend-open', pick.id, 'small', career.complete) :
+        btn(human ? 'Propor ao treinador' : 'Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete) + (human ? '' : btn('Pedir emprestado', 'borrow-open', owner.id + '|' + pick.id, 'small', career.complete)) +
+        (window.BRASFCMobile?.layout ? btn(club.watch?.includes(pick.id) ? 'Deixar de observar' : 'Observar', 'watch-player', pick.id, 'small') +
+          (pick.contract <= 1 && career.week >= Math.ceil(career.lastWeek / 2) && !career.complete && !pick.precontract && !pick.retiring ? btn('Pré-contrato', 'precontract-open', owner.id + '|' + pick.id, 'small') : '') : ''));
   }
   function infoPanel(club) {
     const results = clubResults(club);
@@ -2056,6 +2071,16 @@
     return '<div class="game">' + toolbar(null) + '<div class="game-body">' + side + '<main class="board">' + main + '</main>' + info + '</div></div>' +
       modalMarkup(null) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }
+  // Celular e tablet: como a tela fica (deitada, em pé ou girando junto) e tela cheia no navegador.
+  function screenOptions() {
+    const mobile = window.BRASFCMobile;
+    if (!mobile || (!mobile.touch && !mobile.layout)) return '';
+    const pref = mobile.pref();
+    return '<div class="option-list"><label class="option-row"><span><b>Tela do celular</b><small>Deitada é o jeito mais completo de jogar; em pé usa o layout de uma coluna com a barra embaixo.' +
+      (mobile.android ? '' : ' No navegador a trava só vale em tela cheia ou com o jogo instalado na tela inicial.') + '</small></span><select data-input="screen-pref">' +
+      option('auto', 'Gira com o celular', pref) + option('deitada', 'Sempre deitada', pref) + option('em-pe', 'Sempre em pé', pref) + '</select></label>' +
+      (mobile.canFullscreen() ? '<div class="option-row"><span><b>Tela cheia</b><small>Esconde a barra do navegador.</small></span>' + btn(document.fullscreenElement ? 'Sair' : 'Ativar', 'fullscreen', '', 'small') + '</div>' : '') + '</div>';
+  }
   function optionToggles() {
     const coach = career?.coaches[career.activeCoach];
     if (!coach) return '';
@@ -2112,7 +2137,7 @@
     } else if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
-        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + screenOptions() + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
     } else if (modal.type === 'fired') {
       const coach = career.coaches[modal.coach];
       const offers = V2.jobsOf(career, modal.coach);
@@ -2235,7 +2260,8 @@
         '%</b></li><li><span>Jogos · nota média</span><b>' + (player.apps || 0) + ' · ' + avgRating(player) + '</b></li><li><span>Gols · assistências</span><b>' + player.goals + ' · ' + (player.assists || 0) +
         '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (domesticYellows(player) ? domesticYellows(player) + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? ' · Multa ' + money(player.releaseClause) : '') +
         (player.record ? ' · Recorde sazonal ' + player.record.bestGoals + ' gols · ' + player.record.goals + ' gols em temporadas arquivadas' : '') +
-        (player.injuryCount ? ' · ' + count(player.injuryCount, 'lesão registrada', 'lesões registradas') : '') + '</p></div>';
+        (player.injuryCount ? ' · ' + count(player.injuryCount, 'lesão registrada', 'lesões registradas') : '') + '</p>' +
+        (window.BRASFCMobile?.layout && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + '</div>' : '') + '</div>';
     } else if (['free', 'precontract', 'renew-talk'].includes(modal.type)) {
       const player = modal.type === 'free' ? career.freeAgents?.find(entry => entry.player.id === modal.id)?.player :
         findPlayer(modal.from || club.id, modal.id);
@@ -3145,10 +3171,12 @@
   async function backup(target) {
     await writeTail;
     const { state: value } = await saveStore.load(target);
+    const name = 'BRASFC-V2-carreira-' + value.year + '-R' + value.week + '.json';
+    if (window.BRASFCMobile?.saveFile(name, JSON.stringify(value))) return;
     const url = URL.createObjectURL(new Blob([JSON.stringify(value)], { type: 'application/json' }));
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'BRASFC-V2-carreira-' + value.year + '-R' + value.week + '.json';
+    link.download = name;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 1500);
   }
@@ -3353,6 +3381,8 @@
       case 'pick': {
         const [club, player] = value.split('|');
         selected = { club, id: player };
+        // Celular: sem painel lateral, o toque no jogador abre a ficha com as ações.
+        if (window.BRASFCMobile?.layout && findPlayer(club, player)) modal = { type: 'player', club, id: player };
         render(); break;
       }
       case 'choose-tv': {
@@ -3406,6 +3436,8 @@
       case 'nation-leave': { const nation = myNation(); V2.leaveNation(career, actingIndex()); view = 'squad'; await remember(true); render(); announce('Você deixou a seleção ' + nation.name + '.'); break; }
       case 'competition-open': currentCompetition = value; view = 'tables'; render(); break;
       case 'options': modal = { type: 'options' }; render(); break;
+      case 'drawer': window.BRASFCMobile?.drawer(); break;
+      case 'fullscreen': await window.BRASFCMobile?.fullscreen(); render(); break;
       case 'news': await cinema.whatsNew({ history: true }); break;
       case 'graphics': await cinema.openSettings(); break;
       case 'check-update': await checkUpdate(true); break;
@@ -3901,7 +3933,7 @@
     }
   }
   const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer'];
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
     if (!target || pending) return;
     const action = target.dataset.action;
@@ -3993,6 +4025,7 @@
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; await remember(true); render(); return;
+        case 'screen-pref': window.BRASFCMobile?.setPref(value); announce(value === 'deitada' ? 'Tela deitada.' : value === 'em-pe' ? 'Tela em pé.' : 'A tela gira com o celular.'); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':

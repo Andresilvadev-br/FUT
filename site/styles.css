@@ -831,3 +831,42 @@ h2 {
     scroll-behavior: smooth;
   }
 }
+
+/* Onde jogar: Windows, Android (APK) e navegador */
+.button-ghost {
+  min-height: 56px;
+  gap: 10px;
+  padding-inline: 20px;
+  color: var(--text);
+  border-color: #c9e88a66;
+  background: #d3fa700d;
+}
+.button-ghost:hover { color: var(--accent); border-color: var(--accent); }
+.download-box { grid-template-columns: minmax(0, 1fr); }
+.platforms {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.platform {
+  display: grid;
+  align-content: start;
+  justify-items: start;
+  gap: 10px;
+  padding: 20px;
+  border: 1px solid #9fba7540;
+  border-radius: 8px;
+  background: #10160ccc;
+}
+.platform h3 { display: flex; align-items: center; gap: 9px; margin: 0; font: 800 1.5rem/1.1 var(--display); text-transform: uppercase; letter-spacing: .01em; }
+.platform h3 svg { width: 24px; height: 24px; color: var(--accent); }
+.platform p { margin: 0; color: var(--muted); font-size: .9rem; }
+.platform .button-primary { min-height: 48px; }
+.platform small { color: var(--muted); font-size: .76rem; line-height: 1.45; }
+.platform small strong { color: var(--text); }
+html[data-platform="android"] #android, html[data-platform="ios"] #navegador { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent), 0 10px 40px #a9f53618; }
+@media (max-width: 900px) {
+  .platforms { grid-template-columns: minmax(0, 1fr); }
+  html[data-platform] #windows { order: 3; }
+}
+html[data-platform="ios"] #navegador { order: -1; }

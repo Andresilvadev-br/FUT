@@ -54,8 +54,13 @@ async function auditSize(browser, W, H, report) {
   const dir = SHOTS ? join(SHOTS, W + 'x' + H) : '';
   if (dir) mkdirSync(dir, { recursive: true });
   const act = (action, value) => '[data-action="' + action + '"]' + (value === undefined ? '' : '[data-value="' + value + '"]');
-  const click = async (selector, timeout = 15000) => { await page.locator(selector).first().click({ timeout }); await page.waitForTimeout(60); };
-  const tryClick = async selector => { const el = page.locator(selector).first(); if (await el.count() && await el.isVisible()) { await el.click().catch(() => {}); await page.waitForTimeout(60); return true; } return false; };
+  // Celular em pé: as abas menos usadas ficam atrás do botão "Mais".
+  const more = async selector => {
+    const el = page.locator(selector).first(), button = page.locator('[data-mobile="more"]');
+    if (await el.count() && !(await el.isVisible()) && await button.count() && await button.isVisible()) { await button.click(); await page.waitForTimeout(80); }
+  };
+  const click = async (selector, timeout = 15000) => { await more(selector); await page.locator(selector).first().click({ timeout }); await page.waitForTimeout(60); };
+  const tryClick = async selector => { await more(selector); const el = page.locator(selector).first(); if (await el.count() && await el.isVisible()) { await el.click().catch(() => {}); await page.waitForTimeout(60); return true; } return false; };
   let n = 0;
   const screen = async name => {
     await page.waitForTimeout(80);
@@ -94,6 +99,7 @@ async function auditSize(browser, W, H, report) {
   await closeModals();
   await click(act('view', 'squad')); await screen('elenco');
   await tryClick('[data-action="pick"]'); await screen('elenco-jogador-marcado');
+  if (await page.locator('.modal-back').count()) await closeModals();
   if (await tryClick(act('player-modal'))) { await screen('ficha-jogador'); await closeModals(); }
   await click(act('view', 'lineup')); await screen('escalacao-campo');
   if (await tryClick(act('advanced-tactics'))) { await screen('tatica-avancada'); await closeModals(); }
@@ -103,6 +109,7 @@ async function auditSize(browser, W, H, report) {
   await click(act('view', 'teams')); await screen('times');
   await click(act('view', 'market')); await screen('mercado');
   await tryClick('.market [data-action="pick"], [data-action="pick"]'); await screen('mercado-jogador');
+  if (await page.locator('.modal-back').count()) await closeModals();
   await click(act('view', 'training')); await screen('treinamento');
   await click(act('view', 'base')); await screen('base-juniores');
   for (const tab of ['peneira', 'emprestimos']) { await tryClick(act('base-tab', tab)); await screen('base-' + tab); }
