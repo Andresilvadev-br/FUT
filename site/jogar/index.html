@@ -960,7 +960,7 @@ button.cup-row:hover span { color: var(--accent); }
 .tv-club .crest.tiny { width: 17px; height: 17px; }
 .tv-club:hover { background: var(--raise); }
 .tv-club.on { background: var(--accent-soft); color: var(--accent); }
-.tv-club.mine span::after { content: ' ●'; color: var(--accent); font-size: .6rem; vertical-align: middle; }
+.tv-club.mine > span:last-child::after { content: ' ●'; color: var(--accent); font-size: .6rem; vertical-align: middle; }
 .tv-main { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
 .tv-main .team-head { padding: 8px 12px; gap: 12px; }
 .tv-main .team-head h1 { font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }
@@ -2753,7 +2753,6 @@ html[data-mob] .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin
 html[data-mob="port"] .menu-pair { grid-template-columns: 1fr; }
 html[data-mob="port"] .option-row { grid-template-columns: 1fr; display: grid; gap: 8px; }
 html[data-mob="port"] .option-row select { width: 100%; }
-html[data-mob="port"] .cine-settings .gs, html[data-mob="port"] .gs { width: calc(100vw - 16px) !important; max-height: calc(var(--vh, 100vh) - 16px); }
 
 /* ---------- tabelas (em pé): só as colunas que importam ---------- */
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(3), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(3),
@@ -3307,6 +3306,97 @@ html[data-mob] .mm-pitch .mm-players .mm-p.card-r::after { background: #e5322d; 
   html[data-mob="land"] .tv-clubs { grid-template-rows: none; max-height: 160px; overflow: auto; }
   html[data-mob="land"] .squad-wrap { overflow-x: auto; }
 }
+
+/* Telas que aparecem por cima da carreira usam a mesma altura útil do navegador. */
+html[data-mob] .cine-full {
+  bottom: auto;
+  height: var(--vh, 100vh);
+  padding: max(8px, var(--safe-top)) max(10px, var(--safe-right)) max(8px, var(--safe-bottom)) max(10px, var(--safe-left));
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-mob] .cine-opening .cine-logo { font-size: clamp(2rem, 9vw, 3.8rem); gap: 12px; }
+html[data-mob] .cine-opening .cine-tag, html[data-mob] .cine-opening .cine-status {
+  padding: 0 14px; letter-spacing: .16em; overflow-wrap: anywhere;
+}
+html[data-mob] .cine-skip { bottom: calc(10px + var(--safe-bottom)); right: max(10px, var(--safe-right)); }
+html[data-mob] .wn, html[data-mob] .gs {
+  width: min(100%, 850px); height: auto; max-height: 100%; min-width: 0; padding: 12px; gap: 10px;
+}
+html[data-mob] .wn, html[data-mob] .cine-news.history .wn {
+  grid-template: auto minmax(65px, 1fr) auto auto / minmax(0, 1fr);
+}
+html[data-mob] .cine-news.history .wn { grid-template-rows: auto minmax(65px, 1fr) auto; }
+html[data-mob] .wn [hidden] { display: none; }
+html[data-mob] .wn-head, html[data-mob] .wn-foot { flex-wrap: wrap; gap: 8px; }
+html[data-mob] .wn-head h1 { font-size: clamp(1.1rem, 4vw, 1.5rem); flex: 1 1 190px; }
+html[data-mob] .wn-version { margin: 0; padding: 4px 9px; max-width: 100%; overflow-wrap: anywhere; }
+html[data-mob] .wn-stage { grid-template-columns: minmax(0, 1fr) minmax(120px, .6fr); gap: 8px; overflow-y: auto; }
+html[data-mob] .wn-feature { grid-template-rows: auto auto; padding: 9px; gap: 8px; align-content: start; }
+html[data-mob] .wn-demo { height: clamp(76px, 21vh, 150px); }
+html[data-mob] .wn-text h2 { font-size: 1.12rem; }
+html[data-mob] .wn-list button { padding: 8px; }
+html[data-mob] .wn-strip { flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+html[data-mob] .wn-strip span { font-size: .65rem; padding: 0 5px; letter-spacing: .04em; }
+html[data-mob] .wn-strip b { font-size: 1rem; }
+html[data-mob] .wn-foot .button { min-width: 0; flex: 1 1 132px; justify-content: center; white-space: normal; }
+html[data-mob] .wn-history summary { flex-wrap: wrap; gap: 4px 8px; }
+html[data-mob] .cine-begin {
+  grid-template: none / minmax(0, 1fr); grid-auto-rows: max-content;
+  align-content: start; gap: 8px; overflow-y: auto; overscroll-behavior: contain;
+}
+html[data-mob] .cine-begin > :not(.cine-canvas):not(.cine-shade) { min-width: 0; max-width: 100%; }
+html[data-mob] .bg-head h1::before, html[data-mob] .bg-head h1::after { display: none; }
+html[data-mob] .bg-head p { overflow-wrap: anywhere; }
+html[data-mob] .bg-cards { grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr) minmax(0, .8fr); gap: 8px; }
+html[data-mob] .bg-cards > div { min-width: 0; min-height: 112px; padding: 8px; }
+html[data-mob] .bg-crest .crest.huge { width: 54px; height: 54px; }
+html[data-mob] .bg-coach .who { gap: 8px; }
+html[data-mob] .bg-coach .who > div { min-width: 0; overflow-wrap: anywhere; }
+html[data-mob] .bg-coach .who b, html[data-mob] .bg-crest b { font-size: .96rem; overflow-wrap: anywhere; }
+html[data-mob] .bg-coach .avatar { width: 42px; height: 48px; }
+html[data-mob] .bg-coach .avatar em { top: 3px; right: 3px; font-size: .56rem; padding-inline: 3px; }
+html[data-mob] .bg-coach li { gap: 4px; flex-wrap: wrap; font-size: .77rem; }
+html[data-mob] .bg-coach li span { width: auto; font-size: .7rem; }
+html[data-mob] .bg-board svg { max-height: 120px; }
+html[data-mob] .bg-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px; gap: 6px; }
+html[data-mob] .bg-steps li { min-width: 0; }
+html[data-mob] .bg-steps li b, html[data-mob] .bg-steps li small { overflow-wrap: anywhere; }
+html[data-mob] .bg-steps li svg, html[data-mob] .bg-steps .st { width: 18px; height: 18px; }
+html[data-mob] .bg-message { min-height: 0; }
+html[data-mob] .bg-message p { font-size: 1rem; }
+html[data-mob] .cine-moment { padding: max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left)); }
+html[data-mob] .cine-moment > * { min-width: 0; max-width: 100%; }
+html[data-mob] .mo-match .vs { gap: 8px; }
+html[data-mob] .mo-match .side { width: auto; flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+
+html[data-mob="port"] .wn-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+html[data-mob="port"] .wn-groups { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="port"] .bg-cards { grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); }
+html[data-mob="port"] .bg-board { grid-column: 1 / -1; }
+html[data-mob="port"] .bg-board svg { max-height: 90px; }
+html[data-mob="port"] .bg-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-mob="port"] .gs-profiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+html[data-mob] .tv-clubs { grid-template-rows: none; grid-auto-rows: minmax(40px, auto); overflow: auto; }
+html[data-mob] .tv-club { padding: 5px 8px; min-width: 0; white-space: normal; line-height: 1.25; }
+html[data-mob] .tv-club span, html[data-mob] .tv-player .tv-name, html[data-mob] .standings td:nth-child(2) {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere;
+}
+html[data-mob] .board .table-wrap { min-width: 0; max-width: 100%; }
+html[data-mob] .grid-table td.name { white-space: normal; overflow-wrap: anywhere; }
+html[data-mob] .squad-table .energy .energy-meter { display: flex; align-items: center; justify-content: center; }
+html[data-mob] .bf-man[data-ldrag], html[data-mob] .bf-sub[data-ldrag] { -webkit-user-drag: none; }
+html[data-mob] .tv-player .tv-name { overflow: visible; text-overflow: clip; }
+@media (max-width: 720px) {
+  html[data-mob="land"] .tv-squad { grid-auto-flow: row; grid-template: none / minmax(0, 1fr); }
+  html[data-mob="land"] .tv-player { min-height: 34px; }
+}
+
+html[data-mob] .upd-root { bottom: auto; height: var(--vh, 100vh); }
+html[data-mob] .upd { padding: max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left)); }
+html[data-mob] .upd-card { width: min(100%, 620px); max-height: 100%; overflow-y: auto; padding: 14px; }
+html[data-mob] .upd-version { font-size: clamp(2.3rem, 10vw, 3.2rem); }
+html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: normal; }
 </style>
 </head>
 <body>
@@ -5742,6 +5832,13 @@ html[data-mob] .mm-pitch .mm-players .mm-p.card-r::after { background: #e5322d; 
       var _a;
       if (this.finished || this.replay) return "Este confronto já terminou ou é uma reprodução.";
       this.applyDecision(side, { type: "swap", first, second }, false, true);
+      return (_a = this.applied.at(-1)) == null ? void 0 : _a.rejected;
+    }
+    /** Reposiciona os jogadores em campo sem avançar o relógio. */
+    placeFormation(side, decision) {
+      var _a;
+      if (this.finished || this.replay) return "Este confronto já terminou ou é uma reprodução.";
+      this.applyDecision(side, decision, false, true);
       return (_a = this.applied.at(-1)) == null ? void 0 : _a.rejected;
     }
     /** Confere e prepara uma mudança no intervalo sem avançar o relógio. */
@@ -11496,7 +11593,7 @@ globalThis.V2 = (() => {
       return;
     }
     if (change.place) {
-      const { id, key } = change.place;
+      const { id, key, immediate } = change.place;
       const keys = formationKeys(team.tactic.formation, !((_a = match.rules.football) == null ? void 0 : _a.positionAware));
       if (!keys || !GRID_KEY[key]) throw Error("Vaga inválida.");
       const byKey = {};
@@ -11509,6 +11606,11 @@ globalThis.V2 = (() => {
       byKey[key] = id;
       const ordered = gridOrder(keys.includes(key) ? keys : keys.map((slot) => slot === from ? key : slot));
       const decision = { type: "formation", value: gridFormation(ordered), lineup: ordered.map((slot) => byKey[slot] || "") };
+      if (immediate) {
+        const problem = match.placeFormation(side, decision);
+        if (problem) throw Error(problem + ".");
+        return;
+      }
       if (match.phase === "half_time") {
         const problem = match.prepareInterval(side, decision);
         if (problem) throw Error(problem + ".");
@@ -16329,6 +16431,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.7.2",
+    date: "2026-12-10",
+    title: "Telas e tática por toque",
+    summary: "Novidades, O início, Times e outras telas se ajustam melhor ao celular. Em Substituições e tática, toque e arraste um titular para outra posição ou para uma vaga livre.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Jogadores de equipes com cores semelhantes ficam distintos no campo 2D."],
+    otimizacoes: [],
+    correcoes: ["Controles visíveis nas telas de abertura e atualização, linhas de clubes com espaço para o nome e ajustes de posição aplicados antes de voltar ao jogo."]
+  },
+  {
     version: "1.7.1",
     date: "2026-12-10",
     title: "Ajustes nas telas do celular",
@@ -18487,10 +18600,11 @@ globalThis.SponsorArt = (() => {
       const entries = history ? changelog : changelog.filter((entry2) => entry2.version === version);
       const entry = entries[0];
       if (!entry) return;
+      const hasHighlights = !history && entry.highlights.length > 0;
       if (!history) markSeen(version);
       const list = (title, items, cls) => (items == null ? void 0 : items.length) ? '<section class="wn-group ' + cls + '"><h3>' + title + " <small>" + items.length + "</small></h3><ul>" + items.map((text) => "<li>" + esc(text) + "</li>").join("") + "</ul></section>" : "";
       const details = (e) => list("Novidades", e.novidades, "g-new") + list("Melhorias", e.melhorias, "g-up") + list("Otimizações", e.otimizacoes, "g-perf") + list("Correções", e.correcoes, "g-fix");
-      const host = node('<div class="cine-full cine-news' + (history ? " history" : "") + '" role="dialog" aria-modal="true" aria-label="Novidades do BRASFC V2"><div class="wn"><header class="wn-head"><span class="logo"><span class="mark" aria-hidden="true">B</span><span>BRASFC <b>V2</b></span></span><h1>' + (history ? "Histórico de atualizações" : "Novidades da atualização") + "</h1>" + (history ? "" : '<span class="wn-version">Versão ' + esc(entry.version) + " · " + esc(entry.title) + "</span>") + "</header>" + (history ? '<div class="wn-history">' + entries.map((e, i) => "<details" + (i === 0 ? " open" : "") + "><summary><b>" + esc(e.version) + "</b> " + esc(e.title) + "<small>" + esc(e.date.split("-").reverse().join("/")) + "</small></summary><p>" + esc(e.summary) + '</p><div class="wn-groups">' + details(e) + "</div></details>").join("") + "</div>" : '<div class="wn-stage"><article class="wn-feature" data-umx-surface></article><nav class="wn-list" aria-label="Destaques">' + entry.highlights.map((item, i) => '<button type="button" data-i="' + i + '"><b>' + esc(item.title) + "</b><i></i></button>").join("") + '</nav></div><div class="wn-details" hidden><p class="wn-summary">' + esc(entry.summary) + '</p><div class="wn-groups">' + details(entry) + '</div></div><div class="wn-strip">' + [["Novidades", entry.novidades], ["Melhorias", entry.melhorias], ["Otimizações", entry.otimizacoes], ["Correções", entry.correcoes]].map(([label, items]) => "<span><b>" + ((items == null ? void 0 : items.length) || 0) + "</b>" + label + "</span>").join("") + "</div>") + '<footer class="wn-foot">' + (history ? "" : '<button type="button" class="button wn-explore">Explorar novidades</button>') + '<button type="button" class="button primary wn-close">' + (history ? "Fechar" : "Continuar para o jogo ›") + "</button></footer></div></div>");
+      const host = node('<div class="cine-full cine-news' + (history ? " history" : "") + '" role="dialog" aria-modal="true" aria-label="Novidades do BRASFC V2"><div class="wn"><header class="wn-head"><span class="logo"><span class="mark" aria-hidden="true">B</span><span>BRASFC <b>V2</b></span></span><h1>' + (history ? "Histórico de atualizações" : "Novidades da atualização") + "</h1>" + (history ? "" : '<span class="wn-version">Versão ' + esc(entry.version) + " · " + esc(entry.title) + "</span>") + "</header>" + (history ? '<div class="wn-history">' + entries.map((e, i) => "<details" + (i === 0 ? " open" : "") + "><summary><b>" + esc(e.version) + "</b> " + esc(e.title) + "<small>" + esc(e.date.split("-").reverse().join("/")) + "</small></summary><p>" + esc(e.summary) + '</p><div class="wn-groups">' + details(e) + "</div></details>").join("") + "</div>" : (hasHighlights ? '<div class="wn-stage"><article class="wn-feature" data-umx-surface></article><nav class="wn-list" aria-label="Destaques">' + entry.highlights.map((item, i) => '<button type="button" data-i="' + i + '"><b>' + esc(item.title) + "</b><i></i></button>").join("") + "</nav></div>" : "") + '<div class="wn-details"' + (hasHighlights ? " hidden" : "") + '><p class="wn-summary">' + esc(entry.summary) + '</p><div class="wn-groups">' + details(entry) + '</div></div><div class="wn-strip">' + [["Novidades", entry.novidades], ["Melhorias", entry.melhorias], ["Otimizações", entry.otimizacoes], ["Correções", entry.correcoes]].filter(([, items]) => items == null ? void 0 : items.length).map(([label, items]) => "<span><b>" + ((items == null ? void 0 : items.length) || 0) + "</b>" + label + "</span>").join("") + "</div>") + '<footer class="wn-foot">' + (hasHighlights ? '<button type="button" class="button wn-explore">Explorar novidades</button>' : "") + '<button type="button" class="button primary wn-close">' + (history ? "Fechar" : "Continuar para o jogo ›") + "</button></footer></div></div>");
       layer.appendChild(host);
       host.classList.add("modal-on");
       const panel = host.querySelector(".wn");
@@ -18501,7 +18615,7 @@ globalThis.SponsorArt = (() => {
       const feature = host.querySelector(".wn-feature"), buttons = [...host.querySelectorAll(".wn-list button")];
       const show = (i) => {
         var _a3;
-        if (!entry.highlights.length || history) return;
+        if (!hasHighlights) return;
         index = (i + entry.highlights.length) % entry.highlights.length;
         const item = entry.highlights[index];
         feature.innerHTML = '<div class="wn-demo">' + (((_a3 = DEMOS[item.demo]) == null ? void 0 : _a3.call(DEMOS)) || "") + '</div><div class="wn-text"><small>Destaque ' + (index + 1) + " de " + entry.highlights.length + "</small><h2>" + esc(item.title) + "</h2><p>" + esc(item.text) + "</p></div>";
@@ -20147,7 +20261,7 @@ globalThis.SponsorArt = (() => {
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.7.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.7.2", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -22107,7 +22221,7 @@ globalThis.SponsorArt = (() => {
     const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad2.onPitch.map((item) => {
       const open = human && !pendingOut.has(item.id);
-      return '<button type="button" class="bf-man' + (picked(item.id) ? " active" : "") + (pendingOut.has(item.id) ? " leaving" : "") + (item.injured ? " hurt" : "") + (item.condition < 60 ? " tired" : "") + '" style="' + spotStyle(item.x, 6 + item.y * 0.86) + '"' + (open ? ' data-action="live-pick" data-value="' + esc(side + "|" + item.id + "|pitch") + '" data-ldrag="' + esc(side + "|" + item.id + "|pitch") + '"' : (
+      return '<button type="button" data-slot="' + esc(item.key) + '" class="bf-man' + (picked(item.id) ? " active" : "") + (pendingOut.has(item.id) ? " leaving" : "") + (item.injured ? " hurt" : "") + (item.condition < 60 ? " tired" : "") + '" style="' + spotStyle(item.x, 6 + item.y * 0.86) + '"' + (open ? ' data-action="live-pick" data-value="' + esc(side + "|" + item.id + "|pitch") + '" data-ldrag="' + esc(side + "|" + item.id + "|pitch") + '"' : (
         // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
         human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + "|" + item.id + "|pitch") + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"'
       )) + ">" + shirt(item.slotPos === "GOL" ? { color: "#2e3238" } : club) + '<i class="bf-nota ' + (item.rating >= 7 ? "hi" : item.rating >= 6 ? "mid" : "lo") + (item.id === best ? " best" : "") + '" title="Nota na partida">' + (item.id === best ? "★ " : "") + item.rating.toFixed(1) + "</i><b>" + esc(shortName(item.player.name)) + (item.yellow ? ' <i class="card-y"></i>' : "") + (item.injured ? ' <i class="hurt-x">✚</i>' : "") + "</b><small>F" + skill(item.id) + ' <span class="' + (item.condition < 60 ? "lo" : item.condition < 80 ? "mid" : "") + '">E' + item.condition + "</span></small></button>";
@@ -22189,7 +22303,7 @@ globalThis.SponsorArt = (() => {
     live.pickSide = null;
     live.pickWhere = null;
     try {
-      await decide(entry, side, { place: { id: id2, key: key2 } });
+      await decide(entry, side, { place: { id: id2, key: key2, immediate: true } });
       paintLive();
       settleLive(before);
     } catch (error) {
@@ -22387,13 +22501,18 @@ globalThis.SponsorArt = (() => {
     const index = mobileFocus(), entry = live.entries[index];
     const home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
     const list = mobileMatches(), sides = humanSidesOf(entry);
+    const homeColor = clubColor(home2), awayColor = clubColor(away);
+    const channels = (color) => color.slice(1).match(/../g).map((pair) => parseInt(pair, 16));
+    const awayRGB = channels(awayColor);
+    const similar = channels(homeColor).every((channel, i) => Math.abs(channel - awayRGB[i]) < 65);
+    const visitor = similar ? inkFor(homeColor) === "#111" ? "#253b78" : "#e2b754" : awayColor;
     const tabs = list.length > 1 ? '<nav class="mm-tabs" aria-label="Jogos dos treinadores">' + list.map((i) => {
       const item = live.entries[i];
       return '<button type="button" class="' + (i === index ? "on" : "") + '" data-action="live-focus" data-value="' + i + '">' + crest(teamOf(item.fixture.home), "tiny") + '<b data-mm-tab="' + i + '">0 × 0</b>' + crest(teamOf(item.fixture.away), "tiny") + "</button>";
     }).join("") + "</nav>" : "";
     const team = (club, key2) => '<span class="mm-team ' + key2 + (sides.includes(key2) ? " mine" : "") + '" data-action="live-subs" data-value="' + index + "|" + key2 + '" role="button" tabindex="0" title="' + (sides.includes(key2) ? "Substituições e tática" : "Ver escalação") + '">' + crest(club, "large") + "<b>" + esc(club.name) + "</b></span>";
     const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-l spot l"></i><i class="mm-l spot r"></i><i class="mm-l arc l"></i><i class="mm-l arc r"></i><i class="mm-flag tl"></i><i class="mm-flag tr"></i><i class="mm-flag bl"></i><i class="mm-flag br"></i><i class="mm-net l" data-mm="netl"></i><i class="mm-net r" data-mm="netr"></i>';
-    return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home2) + ";--home-ink:" + inkFor(clubColor(home2)) + ";--away:" + clubColor(away) + ";--away-ink:" + inkFor(clubColor(away)) + '"><header class="mm-head"><small class="mm-comp">Semana ' + live.week + " · " + esc(compTitle(entry.fixture)) + "</small>" + tabs + '<div class="mm-score">' + team(home2, "home") + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, "away") + '</div><div class="mm-progress"><i data-mm="progress"></i></div></header><div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<i class="mm-shadow" data-mm="shadow"></i><div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i><b class="mm-mark" data-mm="mark"></b><div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div><div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div><div class="mm-act">' + btn(icon("swap", 15) + (sides.length && !entry.match.finished ? " Substituições e tática" : " Ver escalações"), "live-subs", index, "primary") + "</div></section>";
+    return '<section class="mm" data-mm="' + index + '" style="--home:' + homeColor + ";--home-ink:" + inkFor(homeColor) + ";--away:" + visitor + ";--away-ink:" + inkFor(visitor) + '"><header class="mm-head"><small class="mm-comp">Semana ' + live.week + " · " + esc(compTitle(entry.fixture)) + "</small>" + tabs + '<div class="mm-score">' + team(home2, "home") + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, "away") + '</div><div class="mm-progress"><i data-mm="progress"></i></div></header><div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<i class="mm-shadow" data-mm="shadow"></i><div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i><b class="mm-mark" data-mm="mark"></b><div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div><div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div><div class="mm-act">' + btn(icon("swap", 15) + (sides.length && !entry.match.finished ? " Substituições e tática" : " Ver escalações"), "live-subs", index, "primary") + "</div></section>";
   }
   function mobileMount() {
     const root = document.querySelector("#live .mm");
@@ -22942,7 +23061,7 @@ globalThis.SponsorArt = (() => {
   }
   function paintLive() {
     var _a2, _b2, _c2;
-    if (!live) return;
+    if (!live || ldrag) return;
     const node = document.querySelector("#live");
     if (!node) return;
     const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, mobileLive() ? "m" + mobileFocus() : ""].join("|") : "";
@@ -22956,7 +23075,7 @@ globalThis.SponsorArt = (() => {
       node.dataset.controls = controls;
       if (live) {
         live.parts = null;
-        live.mainHtml = null;
+        live.mainHtml = live.subs !== null ? liveMain() : null;
       }
       mobileMount();
       const main = node.querySelector(".live-main");
@@ -22978,7 +23097,13 @@ globalThis.SponsorArt = (() => {
       const main = current.querySelector(".live-main");
       const fresh = liveMain();
       if (live.mainHtml !== fresh) {
+        const top = main.scrollTop;
+        const bench = main.querySelector(".bf-side.human .bf-bench");
+        const benchTop = (bench == null ? void 0 : bench.scrollTop) || 0;
         main.innerHTML = fresh;
+        main.scrollTop = top;
+        const nextBench = main.querySelector(".bf-side.human .bf-bench");
+        if (nextBench) nextBench.scrollTop = benchTop;
         live.mainHtml = fresh;
       }
     }
@@ -25001,7 +25126,7 @@ globalThis.SponsorArt = (() => {
     (_a2 = state.chip || state.el) == null ? void 0 : _a2.classList.remove("drag-armed");
   }
   document.addEventListener("touchmove", (event) => {
-    if ((drag == null ? void 0 : drag.touch) && drag.armed && drag.chip || (ldrag == null ? void 0 : ldrag.touch) && ldrag.armed) event.preventDefault();
+    if ((drag == null ? void 0 : drag.touch) && drag.armed && drag.chip) event.preventDefault();
   }, { passive: false });
   app.addEventListener("pointerdown", (event) => {
     if (pending || view !== "lineup" || route !== "career" || live || modal || event.button !== 0 || !event.target.closest(".bf-lineup")) return;
@@ -25090,11 +25215,12 @@ globalThis.SponsorArt = (() => {
   }, true);
   let ldrag = null, ldragFrame = 0, ldragEvent = null;
   app.addEventListener("pointerdown", (event) => {
-    if (!live || live.subs === null || event.button !== 0) return;
+    var _a2;
+    if (!live || live.subs === null || pending || ldrag || event.button !== 0) return;
     const el = event.target.closest("[data-ldrag]");
     if (!el || el.dataset.ldrag.endsWith("|slot")) return;
-    ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
-    armTouch(ldrag, event);
+    ldrag = { el, key: el.dataset.ldrag, pointer: event.pointerId, x: event.clientX, y: event.clientY, started: false };
+    (_a2 = el.setPointerCapture) == null ? void 0 : _a2.call(el, event.pointerId);
     if (event.pointerType !== "touch") event.preventDefault();
   });
   function ldragStart(event) {
@@ -25120,29 +25246,20 @@ globalThis.SponsorArt = (() => {
     document.body.classList.add("is-dragging");
   }
   function ldragOver(event) {
-    var _a2, _b2;
+    var _a2;
     const z = uiZoom();
     ldrag.ghost.style.transform = "translate(" + (event.clientX - ldrag.offX - ldrag.origin.left) / z + "px," + (event.clientY - ldrag.offY - ldrag.origin.top) / z + "px) scale(1.06)";
-    let hover = ((_a2 = document.elementFromPoint(event.clientX, event.clientY)) == null ? void 0 : _a2.closest("[data-ldrag]")) || null;
-    if (hover && !ldrag.targets.includes(hover)) hover = null;
+    const hover = document.elementsFromPoint(event.clientX, event.clientY).map((el) => el.closest("[data-ldrag]")).find((el) => ldrag.targets.includes(el)) || null;
     if (hover !== ldrag.hover) {
-      (_b2 = ldrag.hover) == null ? void 0 : _b2.classList.remove("drop-hover");
+      (_a2 = ldrag.hover) == null ? void 0 : _a2.classList.remove("drop-hover");
       hover == null ? void 0 : hover.classList.add("drop-hover");
       ldrag.hover = hover;
     }
   }
   window.addEventListener("pointermove", (event) => {
-    if (!ldrag) return;
+    if (!ldrag || ldrag.pointer !== event.pointerId) return;
     if (!ldrag.started) {
-      const far = moved(ldrag, event);
-      if (ldrag.touch && !ldrag.armed) {
-        if (far > TOUCH_SLOP) {
-          disarm(ldrag);
-          ldrag = null;
-        }
-        return;
-      }
-      if (far < (ldrag.touch ? 4 : 6)) return;
+      if (moved(ldrag, event) < 6) return;
       ldragStart(event);
     }
     ldragEvent = event;
@@ -25152,10 +25269,9 @@ globalThis.SponsorArt = (() => {
     });
   }, { passive: true });
   window.addEventListener("pointerup", (event) => {
-    if (!ldrag) return;
+    if (!ldrag || ldrag.pointer !== event.pointerId) return;
     const d = ldrag;
     ldrag = null;
-    disarm(d);
     if (!d.started) return;
     if (ldragFrame) {
       cancelAnimationFrame(ldragFrame);
@@ -25181,8 +25297,12 @@ globalThis.SponsorArt = (() => {
     }
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.3,1.3,.5,1)" }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
   });
-  window.addEventListener("pointercancel", () => {
-    disarm(ldrag);
+  window.addEventListener("pointercancel", (event) => {
+    if (!ldrag || ldrag.pointer !== event.pointerId) return;
+    if (ldragFrame) {
+      cancelAnimationFrame(ldragFrame);
+      ldragFrame = 0;
+    }
     if (ldrag == null ? void 0 : ldrag.started) {
       ldrag.targets.forEach((el) => el.classList.remove("drop-ok", "drop-hover"));
       ldrag.el.classList.remove("drag-src");

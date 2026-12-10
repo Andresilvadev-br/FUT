@@ -3015,7 +3015,7 @@ globalThis.V2 = (() => {
     }
     // Titular levado para uma vaga livre da grade (como na Escalação): a formação vira a da grade nova, sem mexer nos outros.
     if (change.place) {
-      const { id, key } = change.place;
+      const { id, key, immediate } = change.place;
       const keys = formationKeys(team.tactic.formation, !match.rules.football?.positionAware);
       if (!keys || !GRID_KEY[key]) throw Error('Vaga inválida.');
       const byKey = {};
@@ -3029,6 +3029,11 @@ globalThis.V2 = (() => {
       // Vaga vazia do próprio desenho (expulso): só o jogador muda de lugar e a vaga dele fica vazia.
       const ordered = gridOrder(keys.includes(key) ? keys : keys.map(slot => slot === from ? key : slot));
       const decision = { type: 'formation', value: gridFormation(ordered), lineup: ordered.map(slot => byKey[slot] || '') };
+      if (immediate) {
+        const problem = match.placeFormation(side, decision);
+        if (problem) throw Error(problem + '.');
+        return;
+      }
       if (match.phase === 'half_time') {
         const problem = match.prepareInterval(side, decision);
         if (problem) throw Error(problem + '.');

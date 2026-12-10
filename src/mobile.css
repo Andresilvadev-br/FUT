@@ -234,7 +234,6 @@ html[data-mob] .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin
 html[data-mob="port"] .menu-pair { grid-template-columns: 1fr; }
 html[data-mob="port"] .option-row { grid-template-columns: 1fr; display: grid; gap: 8px; }
 html[data-mob="port"] .option-row select { width: 100%; }
-html[data-mob="port"] .cine-settings .gs, html[data-mob="port"] .gs { width: calc(100vw - 16px) !important; max-height: calc(var(--vh, 100vh) - 16px); }
 
 /* ---------- tabelas (em pé): só as colunas que importam ---------- */
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(3), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(3),
@@ -788,3 +787,94 @@ html[data-mob] .mm-pitch .mm-players .mm-p.card-r::after { background: #e5322d; 
   html[data-mob="land"] .tv-clubs { grid-template-rows: none; max-height: 160px; overflow: auto; }
   html[data-mob="land"] .squad-wrap { overflow-x: auto; }
 }
+
+/* Telas que aparecem por cima da carreira usam a mesma altura útil do navegador. */
+html[data-mob] .cine-full {
+  bottom: auto;
+  height: var(--vh, 100vh);
+  padding: max(8px, var(--safe-top)) max(10px, var(--safe-right)) max(8px, var(--safe-bottom)) max(10px, var(--safe-left));
+  grid-template-columns: minmax(0, 1fr);
+}
+html[data-mob] .cine-opening .cine-logo { font-size: clamp(2rem, 9vw, 3.8rem); gap: 12px; }
+html[data-mob] .cine-opening .cine-tag, html[data-mob] .cine-opening .cine-status {
+  padding: 0 14px; letter-spacing: .16em; overflow-wrap: anywhere;
+}
+html[data-mob] .cine-skip { bottom: calc(10px + var(--safe-bottom)); right: max(10px, var(--safe-right)); }
+html[data-mob] .wn, html[data-mob] .gs {
+  width: min(100%, 850px); height: auto; max-height: 100%; min-width: 0; padding: 12px; gap: 10px;
+}
+html[data-mob] .wn, html[data-mob] .cine-news.history .wn {
+  grid-template: auto minmax(65px, 1fr) auto auto / minmax(0, 1fr);
+}
+html[data-mob] .cine-news.history .wn { grid-template-rows: auto minmax(65px, 1fr) auto; }
+html[data-mob] .wn [hidden] { display: none; }
+html[data-mob] .wn-head, html[data-mob] .wn-foot { flex-wrap: wrap; gap: 8px; }
+html[data-mob] .wn-head h1 { font-size: clamp(1.1rem, 4vw, 1.5rem); flex: 1 1 190px; }
+html[data-mob] .wn-version { margin: 0; padding: 4px 9px; max-width: 100%; overflow-wrap: anywhere; }
+html[data-mob] .wn-stage { grid-template-columns: minmax(0, 1fr) minmax(120px, .6fr); gap: 8px; overflow-y: auto; }
+html[data-mob] .wn-feature { grid-template-rows: auto auto; padding: 9px; gap: 8px; align-content: start; }
+html[data-mob] .wn-demo { height: clamp(76px, 21vh, 150px); }
+html[data-mob] .wn-text h2 { font-size: 1.12rem; }
+html[data-mob] .wn-list button { padding: 8px; }
+html[data-mob] .wn-strip { flex-wrap: wrap; gap: 6px; padding-top: 6px; }
+html[data-mob] .wn-strip span { font-size: .65rem; padding: 0 5px; letter-spacing: .04em; }
+html[data-mob] .wn-strip b { font-size: 1rem; }
+html[data-mob] .wn-foot .button { min-width: 0; flex: 1 1 132px; justify-content: center; white-space: normal; }
+html[data-mob] .wn-history summary { flex-wrap: wrap; gap: 4px 8px; }
+html[data-mob] .cine-begin {
+  grid-template: none / minmax(0, 1fr); grid-auto-rows: max-content;
+  align-content: start; gap: 8px; overflow-y: auto; overscroll-behavior: contain;
+}
+html[data-mob] .cine-begin > :not(.cine-canvas):not(.cine-shade) { min-width: 0; max-width: 100%; }
+html[data-mob] .bg-head h1::before, html[data-mob] .bg-head h1::after { display: none; }
+html[data-mob] .bg-head p { overflow-wrap: anywhere; }
+html[data-mob] .bg-cards { grid-template-columns: minmax(0, .75fr) minmax(0, 1.25fr) minmax(0, .8fr); gap: 8px; }
+html[data-mob] .bg-cards > div { min-width: 0; min-height: 112px; padding: 8px; }
+html[data-mob] .bg-crest .crest.huge { width: 54px; height: 54px; }
+html[data-mob] .bg-coach .who { gap: 8px; }
+html[data-mob] .bg-coach .who > div { min-width: 0; overflow-wrap: anywhere; }
+html[data-mob] .bg-coach .who b, html[data-mob] .bg-crest b { font-size: .96rem; overflow-wrap: anywhere; }
+html[data-mob] .bg-coach .avatar { width: 42px; height: 48px; }
+html[data-mob] .bg-coach .avatar em { top: 3px; right: 3px; font-size: .56rem; padding-inline: 3px; }
+html[data-mob] .bg-coach li { gap: 4px; flex-wrap: wrap; font-size: .77rem; }
+html[data-mob] .bg-coach li span { width: auto; font-size: .7rem; }
+html[data-mob] .bg-board svg { max-height: 120px; }
+html[data-mob] .bg-steps { grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 8px; gap: 6px; }
+html[data-mob] .bg-steps li { min-width: 0; }
+html[data-mob] .bg-steps li b, html[data-mob] .bg-steps li small { overflow-wrap: anywhere; }
+html[data-mob] .bg-steps li svg, html[data-mob] .bg-steps .st { width: 18px; height: 18px; }
+html[data-mob] .bg-message { min-height: 0; }
+html[data-mob] .bg-message p { font-size: 1rem; }
+html[data-mob] .cine-moment { padding: max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left)); }
+html[data-mob] .cine-moment > * { min-width: 0; max-width: 100%; }
+html[data-mob] .mo-match .vs { gap: 8px; }
+html[data-mob] .mo-match .side { width: auto; flex: 1 1 0; min-width: 0; overflow-wrap: anywhere; }
+
+html[data-mob="port"] .wn-stage { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto; }
+html[data-mob="port"] .wn-groups { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="port"] .bg-cards { grid-template-columns: minmax(0, .78fr) minmax(0, 1.22fr); }
+html[data-mob="port"] .bg-board { grid-column: 1 / -1; }
+html[data-mob="port"] .bg-board svg { max-height: 90px; }
+html[data-mob="port"] .bg-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html[data-mob="port"] .gs-profiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+html[data-mob] .tv-clubs { grid-template-rows: none; grid-auto-rows: minmax(40px, auto); overflow: auto; }
+html[data-mob] .tv-club { padding: 5px 8px; min-width: 0; white-space: normal; line-height: 1.25; }
+html[data-mob] .tv-club span, html[data-mob] .tv-player .tv-name, html[data-mob] .standings td:nth-child(2) {
+  min-width: 0; white-space: normal; overflow-wrap: anywhere;
+}
+html[data-mob] .board .table-wrap { min-width: 0; max-width: 100%; }
+html[data-mob] .grid-table td.name { white-space: normal; overflow-wrap: anywhere; }
+html[data-mob] .squad-table .energy .energy-meter { display: flex; align-items: center; justify-content: center; }
+html[data-mob] .bf-man[data-ldrag], html[data-mob] .bf-sub[data-ldrag] { -webkit-user-drag: none; }
+html[data-mob] .tv-player .tv-name { overflow: visible; text-overflow: clip; }
+@media (max-width: 720px) {
+  html[data-mob="land"] .tv-squad { grid-auto-flow: row; grid-template: none / minmax(0, 1fr); }
+  html[data-mob="land"] .tv-player { min-height: 34px; }
+}
+
+html[data-mob] .upd-root { bottom: auto; height: var(--vh, 100vh); }
+html[data-mob] .upd { padding: max(10px, var(--safe-top)) max(10px, var(--safe-right)) max(10px, var(--safe-bottom)) max(10px, var(--safe-left)); }
+html[data-mob] .upd-card { width: min(100%, 620px); max-height: 100%; overflow-y: auto; padding: 14px; }
+html[data-mob] .upd-version { font-size: clamp(2.3rem, 10vw, 3.2rem); }
+html[data-mob] .upd-actions > * { min-width: 0; max-width: 100%; white-space: normal; }

@@ -105,7 +105,7 @@ async function main() {
     await cdp('Network.emulateNetworkConditions', { offline: true, latency: 0, downloadThroughput: 0, uploadThroughput: 0 });
     await cdp('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'reduce' }] });
     await cdp('Page.navigate', { url: pathToFileURL(resolve('dist/BRASFC-V2.html')).href });
-    await menu();
+    if (!process.argv.includes('--mobile')) await menu();
 
     if (process.argv.includes('--mobile')) {
       const resize = async (width, height) => {
@@ -114,6 +114,21 @@ async function main() {
         await delay(240);
       };
       await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await resize(320, 568);
+      const fits = async selector => {
+        await until(() => found(selector), selector);
+        const overflow = await evaluate(`(selector => [...document.querySelectorAll(selector)].filter(el => {
+          const rect = el.getBoundingClientRect();
+          return rect.width && (rect.left < -1 || rect.right > innerWidth + 1 || el.scrollWidth > el.clientWidth + 2);
+        }).map(el => el.className))(${JSON.stringify(selector)})`);
+        assert.deepEqual(overflow, [], selector);
+      };
+      await until(() => found('.wn-close'), 'novidades da atualização', 30000);
+      await fits('.wn, .wn-head, .wn-details, .wn-strip, .wn-foot');
+      assert.ok(await evaluate("document.querySelector('.wn-details').getBoundingClientRect().height > 0 && !document.querySelector('.wn-stage')"));
+      await resize(568, 320);
+      await fits('.wn, .wn-head, .wn-details, .wn-strip, .wn-foot');
+      await click('.wn-close');
       await resize(390, 844);
       await click(button('new'));
       await evaluate(`(() => {
@@ -124,6 +139,7 @@ async function main() {
       await click(button('pick-open', 0));
       await click(button('pick-confirm'));
       await click(button('start'));
+      await fits('.bg-head, .bg-cards, .bg-steps, .bg-progress, .bg-count');
       await until(() => found('.squad-wrap'), 'elenco no celular');
       if (await found('.modal-back [data-action="close-modal"]')) await click('.modal-back [data-action="close-modal"]');
 
@@ -175,9 +191,50 @@ async function main() {
       await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 340, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844 });
       await delay(260);
       assert.ok(await evaluate("document.documentElement.dataset.mob === 'port' && document.activeElement.dataset.input === 'mk-q'"));
+      await evaluate('document.activeElement.blur()');
+      await resize(390, 844);
+      await click('[data-mobile="more"]');
+      await click('.mob-more ' + button('view', 'teams'));
+      assert.ok(await evaluate(`[...document.querySelectorAll('.tv-club')].every(el => el.offsetHeight >= 40)`));
+      await click(button('advance'));
+      await until(() => found('.mm-act button'), 'partida no celular');
+      if (await found('.cine-moment.blocking')) await click('.cine-moment.blocking');
+      await click('.mm-act button');
+      await until(() => found('.bf-side.human .bf-man[data-ldrag]'), 'ajustes durante a partida');
+      const dragTargets = async (selector, exclude) => evaluate(`((selector, exclude) => [...document.querySelectorAll(selector)].flatMap(el => {
+        const hit = el.getBoundingClientRect();
+        const x = hit.x + hit.width / 2, y = hit.y + hit.height / 2;
+        return el.dataset.ldrag !== exclude && el.contains(document.elementFromPoint(x, y)) ? [{ x, y, key: el.dataset.ldrag }] : [];
+      }))(${JSON.stringify(selector)}, ${JSON.stringify(exclude)})`);
+      const touchDrag = async (from, to) => {
+        const point = ({ x, y }) => [{ x, y, id: 1 }];
+        await cdp('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: point(from) });
+        for (const part of [.3, .6, 1]) {
+          await cdp('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: point({ x: from.x + (to.x - from.x) * part, y: from.y + (to.y - from.y) * part }) });
+        }
+        await cdp('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+      };
+      const playerSelector = '.bf-side.human .bf-man[data-ldrag]:not([data-leaving]):not([data-slot=gol])';
+      const [player, teammate] = await dragTargets(playerSelector, '');
+      assert.ok(player && teammate, 'titulares visíveis');
+      await touchDrag(player, teammate);
+      await until(async () => (await readSave()).log?.decisions === 1, 'troca de posições gravada sem toque longo');
+      const [moved] = await dragTargets(playerSelector, teammate.key);
+      const [slot] = await dragTargets('.bf-side.human .bf-slot[data-ldrag]', '');
+      assert.ok(moved && slot, 'jogador e vaga do campo visíveis');
+      await touchDrag(moved, slot);
+      await until(async () => (await readSave()).log?.decisions === 2, 'movimento para vaga gravado');
+      const slotName = slot.key.split('|')[1];
+      await until(() => found('[data-ldrag="' + moved.key + '"][data-slot="' + slotName + '"]'), 'jogador na vaga antes de voltar ao jogo');
+      const saved = await readSave();
+      await cdp('Page.reload');
+      await menu();
+      await click(button('load', saved.id));
+      await until(() => found('[data-ldrag="' + moved.key + '"][data-slot="' + slotName + '"]'), 'ajuste restaurado na mesma partida');
+
       assert.deepEqual(exceptions, []);
       assert.deepEqual(remote, []);
-      console.log(JSON.stringify({ mobile: viewportChecks, bottomTabs: 5, lastRow: true, keyboard: true }));
+      console.log(JSON.stringify({ mobile: viewportChecks, bottomTabs: 5, lastRow: true, keyboard: true, news: true, careerIntro: true, liveTouch: ['swap', 'slot'] }));
       return;
     }
 

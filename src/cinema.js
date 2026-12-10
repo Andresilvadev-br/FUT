@@ -540,6 +540,7 @@
       const entries = history ? changelog : changelog.filter(entry => entry.version === version);
       const entry = entries[0];
       if (!entry) return;
+      const hasHighlights = !history && entry.highlights.length > 0;
       if (!history) markSeen(version);
       const list = (title, items, cls) => items?.length ? '<section class="wn-group ' + cls + '"><h3>' + title + ' <small>' + items.length + '</small></h3><ul>' + items.map(text => '<li>' + esc(text) + '</li>').join('') + '</ul></section>' : '';
       const details = e => list('Novidades', e.novidades, 'g-new') + list('Melhorias', e.melhorias, 'g-up') + list('Otimizações', e.otimizacoes, 'g-perf') + list('Correções', e.correcoes, 'g-fix');
@@ -547,10 +548,10 @@
         '<header class="wn-head"><span class="logo"><span class="mark" aria-hidden="true">B</span><span>BRASFC <b>V2</b></span></span>' +
         '<h1>' + (history ? 'Histórico de atualizações' : 'Novidades da atualização') + '</h1>' + (history ? '' : '<span class="wn-version">Versão ' + esc(entry.version) + ' · ' + esc(entry.title) + '</span>') + '</header>' +
         (history ? '<div class="wn-history">' + entries.map((e, i) => '<details' + (i === 0 ? ' open' : '') + '><summary><b>' + esc(e.version) + '</b> ' + esc(e.title) + '<small>' + esc(e.date.split('-').reverse().join('/')) + '</small></summary><p>' + esc(e.summary) + '</p><div class="wn-groups">' + details(e) + '</div></details>').join('') + '</div>' :
-          '<div class="wn-stage"><article class="wn-feature" data-umx-surface></article><nav class="wn-list" aria-label="Destaques">' + entry.highlights.map((item, i) => '<button type="button" data-i="' + i + '"><b>' + esc(item.title) + '</b><i></i></button>').join('') + '</nav></div>' +
-          '<div class="wn-details" hidden><p class="wn-summary">' + esc(entry.summary) + '</p><div class="wn-groups">' + details(entry) + '</div></div>' +
-          '<div class="wn-strip">' + [['Novidades', entry.novidades], ['Melhorias', entry.melhorias], ['Otimizações', entry.otimizacoes], ['Correções', entry.correcoes]].map(([label, items]) => '<span><b>' + (items?.length || 0) + '</b>' + label + '</span>').join('') + '</div>') +
-        '<footer class="wn-foot">' + (history ? '' : '<button type="button" class="button wn-explore">Explorar novidades</button>') + '<button type="button" class="button primary wn-close">' + (history ? 'Fechar' : 'Continuar para o jogo ›') + '</button></footer></div></div>');
+          (hasHighlights ? '<div class="wn-stage"><article class="wn-feature" data-umx-surface></article><nav class="wn-list" aria-label="Destaques">' + entry.highlights.map((item, i) => '<button type="button" data-i="' + i + '"><b>' + esc(item.title) + '</b><i></i></button>').join('') + '</nav></div>' : '') +
+          '<div class="wn-details"' + (hasHighlights ? ' hidden' : '') + '><p class="wn-summary">' + esc(entry.summary) + '</p><div class="wn-groups">' + details(entry) + '</div></div>' +
+          '<div class="wn-strip">' + [['Novidades', entry.novidades], ['Melhorias', entry.melhorias], ['Otimizações', entry.otimizacoes], ['Correções', entry.correcoes]].filter(([, items]) => items?.length).map(([label, items]) => '<span><b>' + (items?.length || 0) + '</b>' + label + '</span>').join('') + '</div>') +
+        '<footer class="wn-foot">' + (hasHighlights ? '<button type="button" class="button wn-explore">Explorar novidades</button>' : '') + '<button type="button" class="button primary wn-close">' + (history ? 'Fechar' : 'Continuar para o jogo ›') + '</button></footer></div></div>');
       layer.appendChild(host);
       host.classList.add('modal-on');
       const panel = host.querySelector('.wn');
@@ -559,7 +560,7 @@
       let index = -1, timer = 0;
       const feature = host.querySelector('.wn-feature'), buttons = [...host.querySelectorAll('.wn-list button')];
       const show = i => {
-        if (!entry.highlights.length || history) return;
+        if (!hasHighlights) return;
         index = (i + entry.highlights.length) % entry.highlights.length;
         const item = entry.highlights[index];
         feature.innerHTML = '<div class="wn-demo">' + (DEMOS[item.demo]?.() || '') + '</div><div class="wn-text"><small>Destaque ' + (index + 1) + ' de ' + entry.highlights.length + '</small><h2>' + esc(item.title) + '</h2><p>' + esc(item.text) + '</p></div>';

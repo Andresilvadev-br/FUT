@@ -2501,7 +2501,7 @@
     const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad.onPitch.map(item => {
       const open = human && !pendingOut.has(item.id);
-      return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="' + spotStyle(item.x, 6 + item.y * .86) + '"' +
+      return '<button type="button" data-slot="' + esc(item.key) + '" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="' + spotStyle(item.x, 6 + item.y * .86) + '"' +
         (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' :
           // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
           human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
@@ -2597,7 +2597,7 @@
     const before = new Map([...document.querySelectorAll('#live .bf-man[data-ldrag]')].map(el => [el.dataset.ldrag, el.getBoundingClientRect()]));
     live.pick = null; live.pickSide = null; live.pickWhere = null;
     try {
-      await decide(entry, side, { place: { id, key } });
+      await decide(entry, side, { place: { id, key, immediate: true } });
       paintLive(); settleLive(before);
     } catch (error) { fail(error); }
     paintLive();
@@ -2814,6 +2814,11 @@
     const index = mobileFocus(), entry = live.entries[index];
     const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
     const list = mobileMatches(), sides = humanSidesOf(entry);
+    const homeColor = clubColor(home), awayColor = clubColor(away);
+    const channels = color => color.slice(1).match(/../g).map(pair => parseInt(pair, 16));
+    const awayRGB = channels(awayColor);
+    const similar = channels(homeColor).every((channel, i) => Math.abs(channel - awayRGB[i]) < 65);
+    const visitor = similar ? (inkFor(homeColor) === '#111' ? '#253b78' : '#e2b754') : awayColor;
     const tabs = list.length > 1 ? '<nav class="mm-tabs" aria-label="Jogos dos treinadores">' + list.map(i => {
       const item = live.entries[i];
       return '<button type="button" class="' + (i === index ? 'on' : '') + '" data-action="live-focus" data-value="' + i + '">' + crest(teamOf(item.fixture.home), 'tiny') +
@@ -2823,7 +2828,7 @@
       (sides.includes(key) ? 'Substituições e tática' : 'Ver escalação') + '">' + crest(club, 'large') + '<b>' + esc(club.name) + '</b></span>';
     const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-l spot l"></i><i class="mm-l spot r"></i><i class="mm-l arc l"></i><i class="mm-l arc r"></i>' +
       '<i class="mm-flag tl"></i><i class="mm-flag tr"></i><i class="mm-flag bl"></i><i class="mm-flag br"></i><i class="mm-net l" data-mm="netl"></i><i class="mm-net r" data-mm="netr"></i>';
-    return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home) + ';--home-ink:' + inkFor(clubColor(home)) + ';--away:' + clubColor(away) + ';--away-ink:' + inkFor(clubColor(away)) + '">' +
+    return '<section class="mm" data-mm="' + index + '" style="--home:' + homeColor + ';--home-ink:' + inkFor(homeColor) + ';--away:' + visitor + ';--away-ink:' + inkFor(visitor) + '">' +
       '<header class="mm-head"><small class="mm-comp">Semana ' + live.week + ' · ' + esc(compTitle(entry.fixture)) + '</small>' + tabs +
         '<div class="mm-score">' + team(home, 'home') + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, 'away') + '</div>' +
         '<div class="mm-progress"><i data-mm="progress"></i></div></header>' +
@@ -3249,7 +3254,7 @@
     }
   }
   function paintLive() {
-    if (!live) return;
+    if (!live || ldrag) return;
     const node = document.querySelector('#live');
     if (!node) return;
     // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
@@ -3263,7 +3268,7 @@
       }
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
-      if (live) { live.parts = null; live.mainHtml = null; }
+      if (live) { live.parts = null; live.mainHtml = live.subs !== null ? liveMain() : null; }
       mobileMount();
       const main = node.querySelector('.live-main');
       if (main && live?.subs === null) {
@@ -3284,7 +3289,16 @@
     } else {
       const main = current.querySelector('.live-main');
       const fresh = liveMain();
-      if (live.mainHtml !== fresh) { main.innerHTML = fresh; live.mainHtml = fresh; }
+      if (live.mainHtml !== fresh) {
+        const top = main.scrollTop;
+        const bench = main.querySelector('.bf-side.human .bf-bench');
+        const benchTop = bench?.scrollTop || 0;
+        main.innerHTML = fresh;
+        main.scrollTop = top;
+        const nextBench = main.querySelector('.bf-side.human .bf-bench');
+        if (nextBench) nextBench.scrollTop = benchTop;
+        live.mainHtml = fresh;
+      }
     }
     centerLive();
     centerPanels();
@@ -4574,7 +4588,7 @@
   const moved = (state, event) => Math.hypot(event.clientX - state.x, event.clientY - state.y);
   function disarm(state) { if (!state) return; clearTimeout(state.timer); (state.chip || state.el)?.classList.remove('drag-armed'); }
   // Com o jogador "levantado", o dedo arrasta o jogador e não a página.
-  document.addEventListener('touchmove', event => { if ((drag?.touch && drag.armed && drag.chip) || (ldrag?.touch && ldrag.armed)) event.preventDefault(); }, { passive: false });
+  document.addEventListener('touchmove', event => { if ((drag?.touch && drag.armed && drag.chip)) event.preventDefault(); }, { passive: false });
   app.addEventListener('pointerdown', event => {
     if (pending || view !== 'lineup' || route !== 'career' || live || modal || event.button !== 0 || !event.target.closest('.bf-lineup')) return;
     const chip = event.target.closest('[data-drag]'), drop = event.target.closest('[data-drop]');
@@ -4627,11 +4641,11 @@
   /* ---------- substituições ao vivo: arrastar e soltar ---------- */
   let ldrag = null, ldragFrame = 0, ldragEvent = null;
   app.addEventListener('pointerdown', event => {
-    if (!live || live.subs === null || event.button !== 0) return;
+    if (!live || live.subs === null || pending || ldrag || event.button !== 0) return;
     const el = event.target.closest('[data-ldrag]');
     if (!el || el.dataset.ldrag.endsWith('|slot')) return;
-    ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
-    armTouch(ldrag, event);
+    ldrag = { el, key: el.dataset.ldrag, pointer: event.pointerId, x: event.clientX, y: event.clientY, started: false };
+    el.setPointerCapture?.(event.pointerId);
     if (event.pointerType !== 'touch') event.preventDefault();
   });
   function ldragStart(event) {
@@ -4658,25 +4672,22 @@
   function ldragOver(event) {
     const z = uiZoom();
     ldrag.ghost.style.transform = 'translate(' + (event.clientX - ldrag.offX - ldrag.origin.left) / z + 'px,' + (event.clientY - ldrag.offY - ldrag.origin.top) / z + 'px) scale(1.06)';
-    let hover = document.elementFromPoint(event.clientX, event.clientY)?.closest('[data-ldrag]') || null;
-    if (hover && !ldrag.targets.includes(hover)) hover = null;
+    const hover = document.elementsFromPoint(event.clientX, event.clientY)
+      .map(el => el.closest('[data-ldrag]')).find(el => ldrag.targets.includes(el)) || null;
     if (hover !== ldrag.hover) { ldrag.hover?.classList.remove('drop-hover'); hover?.classList.add('drop-hover'); ldrag.hover = hover; }
   }
   window.addEventListener('pointermove', event => {
-    if (!ldrag) return;
+    if (!ldrag || ldrag.pointer !== event.pointerId) return;
     if (!ldrag.started) {
-      const far = moved(ldrag, event);
-      if (ldrag.touch && !ldrag.armed) { if (far > TOUCH_SLOP) { disarm(ldrag); ldrag = null; } return; }
-      if (far < (ldrag.touch ? 4 : 6)) return;
+      if (moved(ldrag, event) < 6) return;
       ldragStart(event);
     }
     ldragEvent = event;
     if (!ldragFrame) ldragFrame = requestAnimationFrame(() => { ldragFrame = 0; if (ldrag?.started && ldragEvent) ldragOver(ldragEvent); });
   }, { passive: true });
   window.addEventListener('pointerup', event => {
-    if (!ldrag) return;
+    if (!ldrag || ldrag.pointer !== event.pointerId) return;
     const d = ldrag; ldrag = null;
-    disarm(d);
     if (!d.started) return; // clique simples: segue para o evento de clique
     if (ldragFrame) { cancelAnimationFrame(ldragFrame); ldragFrame = 0; }
     ldrag = d; ldragOver(event); ldrag = null;
@@ -4697,8 +4708,9 @@
     }
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,1.3,.5,1)' }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
   });
-  window.addEventListener('pointercancel', () => {
-    disarm(ldrag);
+  window.addEventListener('pointercancel', event => {
+    if (!ldrag || ldrag.pointer !== event.pointerId) return;
+    if (ldragFrame) { cancelAnimationFrame(ldragFrame); ldragFrame = 0; }
     if (ldrag?.started) { ldrag.targets.forEach(el => el.classList.remove('drop-ok', 'drop-hover')); ldrag.el.classList.remove('drag-src'); document.body.classList.remove('is-dragging'); ldrag.ghost.remove(); }
     ldrag = null;
   });

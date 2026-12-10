@@ -941,7 +941,7 @@ button.cup-row:hover span { color: var(--accent); }
 .tv-club .crest.tiny { width: 17px; height: 17px; }
 .tv-club:hover { background: var(--raise); }
 .tv-club.on { background: var(--accent-soft); color: var(--accent); }
-.tv-club.mine span::after { content: ' ●'; color: var(--accent); font-size: .6rem; vertical-align: middle; }
+.tv-club.mine > span:last-child::after { content: ' ●'; color: var(--accent); font-size: .6rem; vertical-align: middle; }
 .tv-main { min-height: 0; display: grid; grid-template-rows: auto minmax(0, 1fr); gap: 10px; }
 .tv-main .team-head { padding: 8px 12px; gap: 12px; }
 .tv-main .team-head h1 { font-size: 1.15rem; display: flex; align-items: center; gap: 8px; }

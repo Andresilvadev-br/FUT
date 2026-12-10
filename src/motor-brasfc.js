@@ -2016,6 +2016,12 @@ var BRASFC_MOTOR = (() => {
       this.applyDecision(side, { type: "swap", first, second }, false, true);
       return this.applied.at(-1)?.rejected;
     }
+    /** Reposiciona os jogadores em campo sem avançar o relógio. */
+    placeFormation(side, decision) {
+      if (this.finished || this.replay) return "Este confronto já terminou ou é uma reprodução.";
+      this.applyDecision(side, decision, false, true);
+      return this.applied.at(-1)?.rejected;
+    }
     /** Confere e prepara uma mudança no intervalo sem avançar o relógio. */
     prepareInterval(side, decision) {
       if (this.phase !== "half_time" || this.replay) return "O confronto ainda não está no intervalo.";

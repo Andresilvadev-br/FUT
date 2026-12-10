@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.7.2',
+    date: '2026-12-10',
+    title: 'Telas e tática por toque',
+    summary: 'Novidades, O início, Times e outras telas se ajustam melhor ao celular. Em Substituições e tática, toque e arraste um titular para outra posição ou para uma vaga livre.',
+    highlights: [],
+    novidades: [],
+    melhorias: ['Jogadores de equipes com cores semelhantes ficam distintos no campo 2D.'],
+    otimizacoes: [],
+    correcoes: ['Controles visíveis nas telas de abertura e atualização, linhas de clubes com espaço para o nome e ajustes de posição aplicados antes de voltar ao jogo.']
+  },
+  {
     version: '1.7.1',
     date: '2026-12-10',
     title: 'Ajustes nas telas do celular',
