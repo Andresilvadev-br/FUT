@@ -188,11 +188,16 @@ globalThis.V2Packs = (() => {
     }
     return LEVEL_CURVE.at(-1)[1];
   }
-  // 3: posições reais conferidas (posicoes-reais.js) e goleiros cadastrados na linha.
-  const FORMAT_POSITIONS = 3;
+  // 4: posições de fonte (Wikidata, posicoes-fonte.js) e meia ofensivo/ponta de volta à regra automática.
+  const FORMAT_POSITIONS = 4;
   const NEXT_SECTOR = { GK: 'GOL', FB: 'DEF', CB: 'DEF', MF: 'MEI', FW: 'ATA' };
-  if (!globalThis.BRASFC_REAL_POSITIONS && typeof require === 'function') { try { require('./posicoes-reais.js'); } catch { /* sem a tabela */ } }
-  // Tabela "Nome=POS/SEC; ..." por clube → Map(nome → [pos, ...secundárias]), lida uma vez por clube.
+  if (typeof require === 'function') {
+    for (const file of ['./posicoes-reais.js', './posicoes-fonte.js']) { try { require(file); } catch { /* sem a tabela */ } }
+  }
+  function positionCodes(value) {
+    return String(value).toUpperCase().split('/').map(code => code.trim()).filter(code => Object.hasOwn(V2.coarseOf, code));
+  }
+  // Tabela conferida à mão "Nome=POS/SEC; ..." por clube → Map(nome → [pos, ...secundárias]), lida uma vez por clube.
   const realCache = new Map();
   function realPosition(clubId, name) {
     const table = globalThis.BRASFC_REAL_POSITIONS;
@@ -203,45 +208,86 @@ globalThis.V2Packs = (() => {
       for (const entry of String(table[clubId]).split(';')) {
         const at = entry.lastIndexOf('=');
         if (at < 1) continue;
-        const codes = entry.slice(at + 1).trim().toUpperCase().split('/').map(code => code.trim()).filter(code => Object.hasOwn(V2.coarseOf, code));
+        const codes = positionCodes(entry.slice(at + 1));
         if (codes.length) map.set(entry.slice(0, at).trim().toLowerCase(), codes);
       }
       realCache.set(clubId, map);
     }
     return map.get(String(name || '').trim().toLowerCase()) || null;
   }
-  const GK_TRAITS = ['reflexes', 'penalty-saving', 'rushing-out'];
-  function playerPosition(row, id) {
-    const real = realPosition(String(id).split(':')[0], row.name);
-    if (real) {
-      const [pos, ...secondary] = real;
-      const side = /^(LE|PE)$/.test(pos) ? 'E' : /^(LD|PD)$/.test(pos) ? 'D' : row.side?.trim().toUpperCase() === 'L' ? 'E' : row.side?.trim().toUpperCase() === 'R' ? 'D' : undefined;
-      return { position: V2.coarseOf[pos], pos, preferredSide: side, secondary: [...new Set(secondary.filter(code => code !== pos && (code === 'GOL') === (pos === 'GOL')))] };
+  // Posições de fonte pública para o banco inteiro: "Nome|PAÍS|ano de nascimento=POS/SEC" (vale em qualquer clube,
+  // então acompanha transferências). O ano sai da idade do banco no ano da edição (V2.YEAR); com banco novo, gere a tabela de novo.
+  let sourceMap = null, sourceTable = null;
+  function sourcePosition(row) {
+    const table = globalThis.BRASFC_SOURCE_POSITIONS;
+    if (!table) return null;
+    if (sourceTable !== table) {
+      sourceTable = table;
+      sourceMap = new Map();
+      for (const entry of String(table).split(';')) {
+        const at = entry.lastIndexOf('=');
+        if (at > 0) sourceMap.set(entry.slice(0, at).toLowerCase(), entry.slice(at + 1));
+      }
     }
+    const age = Number(row.age);
+    if (!Number.isFinite(age) || !row.name) return null;
+    // Ano exato: com tolerância, apelidos comuns (Marcinho, Vitinho) achavam o homônimo de outra idade.
+    const found = sourceMap.get(String(row.name).trim().toLowerCase() + '|' + String(row.country || '').trim().toLowerCase() + '|' + (V2.YEAR - age));
+    return found ? positionCodes(found) : null;
+  }
+  function detailOf(codes, row) {
+    const [pos, ...secondary] = codes;
+    const foot = row.side?.trim().toUpperCase();
+    const side = /^(LE|PE)$/.test(pos) ? 'E' : /^(LD|PD)$/.test(pos) ? 'D' : foot === 'L' ? 'E' : foot === 'R' ? 'D' : undefined;
+    return { position: V2.coarseOf[pos], pos, preferredSide: side,
+      secondary: [...new Set(secondary.filter(code => code !== pos && (code === 'GOL') === (pos === 'GOL')))].slice(0, 3) };
+  }
+  const GK_TRAITS = ['reflexes', 'penalty-saving', 'rushing-out'];
+  // Duplas de características em que volante ou meia ofensivo aparecem acima da média nas fichas conferidas.
+  const MF_VOL = new Set(['marking+tackling', 'marking+stamina', 'stamina+tackling', 'passing+tackling', 'finishing+tackling']);
+  const MF_MEI = new Set(['dribbling+stamina', 'dribbling+playmaking', 'dribbling+pace', 'dribbling+passing', 'dribbling+finishing', 'passing+playmaking', 'playmaking+stamina']);
+  // Regra para quem não está em nenhuma tabela (base, ligas pequenas). O banco só traz o grupo (GK, CB, FB, MF, FW),
+  // o pé (side) e duas características; o papel dentro do grupo sai do perfil das características.
+  function inferredPosition(row, id) {
     let code = row.position.trim().toUpperCase();
     // Goleiro cadastrado como jogador de linha: as duas características são de goleiro (reflexo, pênalti, saída, colocação).
     const keeper = [row.trait1, row.trait2];
     if (code !== 'GK' && keeper.some(trait => GK_TRAITS.includes(trait)) && keeper.every(trait => GK_TRAITS.includes(trait) || trait === 'positioning')) code = 'GK';
-    const side = row.side?.trim().toUpperCase();
-    const preferredSide = side === 'L' ? 'E' : side === 'R' ? 'D' : undefined;
+    const foot = row.side?.trim().toUpperCase();
+    const preferredSide = foot === 'L' ? 'E' : foot === 'R' ? 'D' : undefined;
     const traits = [row.trait1, row.trait2];
     const has = trait => traits.includes(trait);
-    const wide = side === 'L' ? 'PE' : 'PD';
+    const count = list => list.filter(has).length;
     let pos = Object.hasOwn(V2.coarseOf, code) ? code : { GK: 'GOL', CB: 'ZAG', MF: 'MC', FW: 'ATA' }[code] || 'MC';
     let inferred = [];
+    // Ajustada pelos ~7,8 mil atletas do banco com posição conferida nas fichas da Wikipédia: as características só puxam
+    // o papel quando a tendência aparece nesses dados; sem tendência, fica o papel mais comum do setor.
     if (code === 'FB') {
-      pos = side === 'L' || (!preferredSide && V2.hash(id) % 2 === 0) ? 'LE' : 'LD';
-      if (!preferredSide) inferred = [pos === 'LE' ? 'LD' : 'LE'];
+      pos = foot === 'L' || (!preferredSide && V2.hash(id) % 2 === 0) ? 'LE' : 'LD';
+      const other = pos === 'LE' ? 'LD' : 'LE';
+      // Lateral de marcação também joga de zagueiro (quase metade aparece assim nas fichas).
+      inferred = has('marking') || has('tackling') || has('heading') ? ['ZAG', other] : !preferredSide || has('crossing') ? [other] : [];
     } else if (code === 'MF') {
-      if (has('marking') || has('tackling')) pos = 'VOL';
-      else if (has('playmaking') && (has('dribbling') || has('finishing'))) inferred = ['MEI'];
-    } else if (code === 'FW' && has('dribbling') && !has('heading')) {
-      if (preferredSide) pos = wide;
-      else inferred = ['PE', 'PD'];
+      const pair = [...traits].sort().join('+');
+      if (MF_VOL.has(pair)) { pos = 'VOL'; inferred = ['MC']; }
+      else if (MF_MEI.has(pair)) { pos = 'MEI'; inferred = pair === 'dribbling+pace' ? ['MC', foot === 'L' ? 'PE' : 'PD'] : ['MC']; }
+      else { pos = 'MC'; inferred = has('marking') || has('tackling') || has('heading') || pair === 'passing+stamina' || pair === 'pace+passing' ? ['VOL', 'MEI'] : ['MEI', 'VOL']; }
+    } else if (code === 'FW') {
+      // Drible com velocidade é o perfil de ponta; o lado segue o pé e o outro lado fica de secundária (muito ponta joga invertido).
+      if (has('dribbling') && has('pace')) { pos = foot === 'L' ? 'PE' : 'PD'; inferred = [pos === 'PE' ? 'PD' : 'PE', 'ATA']; }
+      else inferred = has('dribbling') || has('pace') || has('crossing') ? [foot === 'L' ? 'PE' : 'PD'] : [];
     }
-    const secondary = row.secondary === undefined ? inferred : row.secondary.toUpperCase().split(/[|,;/]/).map(value => value.trim());
+    const secondary = !String(row.secondary || '').trim() ? inferred : row.secondary.toUpperCase().split(/[|,;/]/).map(value => value.trim());
     return { position: Object.hasOwn(NEXT_SECTOR, code) ? NEXT_SECTOR[code] : V2.coarseOf[pos], pos, preferredSide,
-      secondary: [...new Set(secondary.filter(value => Object.hasOwn(V2.coarseOf, value) && value !== pos && (value === 'GOL') === (pos === 'GOL')))] };
+      secondary: [...new Set(secondary.filter(value => Object.hasOwn(V2.coarseOf, value) && value !== pos && (value === 'GOL') === (pos === 'GOL')))].slice(0, 3) };
+  }
+  // Ordem: tabela conferida do clube, fonte pública (Wikidata) e por fim a regra automática.
+  function playerPosition(row, id) {
+    const real = realPosition(String(id).split(':')[0], row.name);
+    if (real) return detailOf(real, row);
+    const source = !String(row.secondary || '').trim() && sourcePosition(row);
+    if (source?.length) return detailOf(source, row);
+    return inferredPosition(row, id);
   }
 
   function createPlayer(player, id, strength, index) {
@@ -562,5 +608,5 @@ globalThis.V2Packs = (() => {
     return corrected;
   }
 
-  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, seatCareerCoaches };
+  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, seatCareerCoaches, playerPosition };
 })();

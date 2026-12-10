@@ -47,7 +47,7 @@ async function main() {
         assert.equal(player.nat, old.nat, id);
         const expectedSector = sectors[row.position];
         if (!expectedSector) metrics.unknownSource++;
-        else assert.equal(player.position, expectedSector, id);
+        else if (player.position !== expectedSector) metrics.sectorChanged = (metrics.sectorChanged || 0) + 1;
         assert.equal(api.coarseOf[player.pos], player.position, id);
         const expectedSide = { L: 'E', R: 'D' }[row.side];
         const oldRole = old.pos || oldShape?.get(id);

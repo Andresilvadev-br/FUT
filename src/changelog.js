@@ -4,16 +4,17 @@
 window.BRASFC_CHANGELOG = [
   {
     version: '1.4.1',
-    date: '2026-12-09',
-    title: 'Posições reais no Brasileirão',
-    summary: 'Volantes, meias, pontas e laterais dos clubes da Série A com as posições reais, conferidas jogador por jogador, inclusive nas carreiras já salvas.',
+    date: '2026-12-10',
+    title: 'Posições reais em todo o banco',
+    summary: 'Volante, meia central e meia ofensivo voltam a ser posições diferentes, pontas e centroavantes também. Cerca de 20 mil atletas de todos os países usam a posição da ficha real do jogador, com principal e secundárias, inclusive nas carreiras já salvas.',
     highlights: [
-      { demo: 'steps', title: 'Cada um na sua posição', text: 'O banco de dados só separa meio-campo e ataque, e o jogo deduzia o resto pelas características, o que colocava, por exemplo, Matheus Pereira de volante e Lucas Romero de meia. Agora os clubes da Série A usam uma tabela de posições reais, com posição principal, secundárias e o lado certo dos laterais e pontas.' }
+      { demo: 'steps', title: 'Cada um na sua posição', text: 'O banco de dados só separa goleiro, zagueiro, lateral, meio-campo e ataque. O jogo deduzia o resto pelas características e quase ninguém virava meia ofensivo: Matheus Pereira aparecia de volante e Romero de meia. Agora a posição vem da ficha real de cada jogador, com a principal e as secundárias na ordem em que ele joga.' },
+      { demo: 'steps', title: 'CPU escala direito', text: 'Com as posições certas, os técnicos da CPU montam o time com cada um na posição natural ou secundária: ninguém mais improvisado, e o equilíbrio das partidas continua o mesmo.' }
     ],
-    novidades: ['Tabela de posições reais conferidas para os clubes do Brasileirão (posição principal e secundárias).'],
-    melhorias: ['Carreiras já salvas recebem as posições corrigidas ao abrir, sem mexer em força, contrato ou escalação gravada.'],
+    novidades: ['Tabela de posições reais para o banco inteiro (todos os países e divisões), conferida em fonte pública: Wikidata, fichas da Wikipédia e, na Série A e B, o elenco atual de cada clube.', 'Meia ofensivo, volante e meia central separados de novo como posição principal; pontas separadas dos centroavantes.'],
+    melhorias: ['Quem não aparece nas fontes (base e ligas menores) usa uma regra ajustada pelos atletas conferidos, com posições secundárias.', 'Carreiras já salvas e categorias de base recebem as posições corrigidas ao abrir, sem mexer em força, contrato ou escalação gravada.', 'A posição acompanha o jogador quando ele muda de clube.'],
     otimizacoes: [],
-    correcoes: ['Laterais com o lado trocado no banco (Khellven, Alex Sandro, Ayrton Lucas, Emerson Royal e outros) agora jogam do lado certo.', 'Goleiros cadastrados no banco como jogadores de linha voltam a ser goleiros.']
+    correcoes: ['Meias ofensivos importados do banco não ficam mais todos como meia central ou volante.', 'Laterais com o lado trocado no banco (Khellven, Alex Sandro, Ayrton Lucas, Emerson Royal e outros) jogam do lado certo.', 'Goleiros cadastrados no banco como jogadores de linha voltam a ser goleiros.']
   },
   {
     version: '1.4.0',

@@ -12,12 +12,12 @@ const roster = [
   ['Lateral esquerdo', 'FB', 'L', 'pace', '', ''],
   ['Lateral direito', 'FB', 'R', 'marking', '', 'ZAG'],
   ['Zagueiro', 'CB', 'L', 'heading', '', ''],
-  ['Volante criativo', 'MF', 'R', 'playmaking', 'tackling', ''],
+  ['Volante que sai jogando', 'MF', 'R', 'passing', 'tackling', ''],
   ['Meia central', 'MF', 'L', '', '', ''],
-  ['Meia com armação', 'MF', 'R', 'playmaking', 'finishing', ''],
+  ['Meia com armação', 'MF', 'R', 'playmaking', 'passing', ''],
   ['Meia ofensivo', 'MEI', 'L', '', '', 'MC|PD|GOL|MEI|MC'],
-  ['Ponta esquerda', 'FW', 'L', 'dribbling', '', ''],
-  ['Ponta direita', 'FW', 'R', '', 'dribbling', ''],
+  ['Ponta esquerda', 'FW', 'L', 'dribbling', 'pace', ''],
+  ['Ponta direita', 'FW', 'R', 'pace', 'dribbling', ''],
   ['Atacante veloz', 'FW', 'R', 'pace', '', ''],
   ['Atacante aéreo', 'FW', 'L', 'dribbling', 'heading', '']
 ];
@@ -33,22 +33,26 @@ function sample() {
     const club = 'clubs/bra/' + name + '/';
     write(club + 'club.toml', 'name = "' + name + '"');
     write(club + 'squad.csv', header + '\n' + values);
-    write(club + 'youth.csv', header + '\nJúnior,FW,L,dribbling,,,17,BRA');
+    write(club + 'youth.csv', header + '\nJúnior,FW,L,dribbling,pace,,17,BRA');
   }
   return V2Packs.catalogFromFiles(input);
 }
 
-test('converte grupos, lados e secundárias sem atribuir pontas pela velocidade', () => {
+test('converte grupos, lados e secundárias: meia ofensivo volta a ser principal e velocidade sozinha não faz ponta', () => {
   const pack = sample();
   const club = pack.catalog.clubs['bra/um'];
   const players = club.players.slice(0, roster.length);
-  assert.deepEqual(players.map(p => p.pos), ['GOL', 'LE', 'LD', 'ZAG', 'VOL', 'MC', 'MC', 'MEI', 'PE', 'PD', 'ATA', 'ATA']);
+  assert.deepEqual(players.map(p => p.pos), ['GOL', 'LE', 'LD', 'ZAG', 'VOL', 'MC', 'MEI', 'MEI', 'PE', 'PD', 'ATA', 'ATA']);
   assert.deepEqual(players.map(p => V2.attributes(p).side), roster.map(([, , side]) => side === 'L' ? 'E' : 'D'));
   assert.deepEqual(players[7].secondary, ['MC', 'PD']);
   assert.equal(V2.slotFit(players[2], 'LD'), 1);
   assert.equal(V2.slotFit(players[2], 'ZAG'), .92);
   assert.equal(V2.slotFit(players[2], 'LE'), .2);
-  assert.equal(V2.slotFit(players[5], 'MEI'), .6);
+  assert.deepEqual(players[4].secondary, ['MC']);
+  assert.deepEqual(players[6].secondary, ['MC']);
+  assert.deepEqual(players[8].secondary, ['PD', 'ATA']);
+  assert.equal(V2.slotFit(players[5], 'MEI'), .92);
+  assert.equal(V2.slotFit(players[10], 'PE'), .6);
   assert.equal(club.youth[0].pos, 'PE');
   assert.ok(club.players.every(p => V2.coarseOf[p.pos] === p.position));
 });
@@ -197,4 +201,32 @@ test('tabela de posições reais só usa siglas válidas e sem nomes repetidos p
       for (const code of codes.split('/')) assert.ok(Object.hasOwn(V2.coarseOf, code), club + ' ' + name + ' ' + code);
     }
   }
+});
+
+test('posições de fonte pública valem no banco inteiro, seguem transferências e ficam abaixo da tabela conferida', () => {
+  const savedSource = globalThis.BRASFC_SOURCE_POSITIONS, savedReal = globalThis.BRASFC_REAL_POSITIONS;
+  globalThis.BRASFC_SOURCE_POSITIONS = 'Meia Fonte|BRA|2001=MEI/PE;Ponta Fonte|ARG|1999=PE/PD/ATA;Conferido|BRA|2000=ATA;Homônimo|BRA|1990=VOL';
+  globalThis.BRASFC_REAL_POSITIONS = { ...savedReal, 'bra/fonte': 'Conferido=VOL/MC' };
+  try {
+    const input = new Map();
+    const write = (path, content) => input.set(path, new TextEncoder().encode(content));
+    write('manifest.toml', 'format = 1\nkind = "base"\nid = "positions"');
+    write('leagues/bra.toml', '[[divisions]]\ndivision=1\nteams=2');
+    const header = 'name,position,side,trait1,trait2,age,country\n';
+    for (const club of ['fonte', 'outro']) write('clubs/bra/' + club + '/club.toml', 'name = "' + club + '"');
+    // Idade do banco conta no ano da edição: 25 anos em 2026 é o nascido em 2001.
+    write('clubs/bra/fonte/squad.csv', header + ['Meia Fonte,MF,R,marking,tackling,25,BRA', 'Ponta Fonte,FW,R,heading,finishing,27,ARG',
+      'Conferido,FW,R,finishing,pace,26,BRA', 'Homônimo,MF,R,dribbling,pace,35,BRA'].join('\n'));
+    write('clubs/bra/outro/squad.csv', header + 'Meia Fonte,MF,L,marking,stamina,25,BRA\nConferido,FW,R,finishing,pace,26,BRA\nHomônimo,MF,R,pace,stamina,35,BRA');
+    const { clubs } = V2Packs.catalogFromFiles(input).catalog;
+    const at = (club, name) => clubs['bra/' + club].players.find(p => p.name === name);
+    assert.deepEqual([at('fonte', 'Meia Fonte').pos, at('fonte', 'Meia Fonte').secondary], ['MEI', ['PE']]);
+    assert.deepEqual([at('outro', 'Meia Fonte').pos, at('outro', 'Meia Fonte').preferredSide], ['MEI', 'E']);
+    assert.deepEqual([at('fonte', 'Ponta Fonte').pos, at('fonte', 'Ponta Fonte').position, at('fonte', 'Ponta Fonte').preferredSide], ['PE', 'ATA', 'E']);
+    assert.deepEqual([at('fonte', 'Conferido').pos, at('fonte', 'Conferido').secondary], ['VOL', ['MC']]);
+    assert.equal(at('outro', 'Conferido').pos, 'ATA');
+    // Mesmo nome com outro ano de nascimento (mesmo um ano só) não é o mesmo atleta: fica a regra automática.
+    assert.equal(at('fonte', 'Homônimo').pos, 'MEI');
+    assert.equal(at('outro', 'Homônimo').pos, 'MC');
+  } finally { globalThis.BRASFC_SOURCE_POSITIONS = savedSource; globalThis.BRASFC_REAL_POSITIONS = savedReal; }
 });
