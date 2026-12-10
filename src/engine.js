@@ -554,6 +554,7 @@ globalThis.V2 = (() => {
   function prepareState(state) {
     restoreResultAccess(state);
     migrateOfferDates(state);
+    if (state.offers?.length) refreshMarketOffers(state);
     // Saves antigos: copas nacionais chamadas "Copa · País".
     for (const cup of Object.values(state.cups || {})) {
       if (!cup.phases && !cup.weeks && Number.isInteger(cup.start) && Number.isInteger(cup.interval)) {
@@ -1318,7 +1319,7 @@ globalThis.V2 = (() => {
     return club.works;
   }
   // Manutenção: pelo tamanho do estádio, limitada a 10% da folha do clube (estádio grande de time pequeno não quebra o clube).
-  function maintenanceOf(club) { return Math.round(Math.min(capacityOf(club) * 1.2, Math.max(2000, wagesOf(club) * .1)) / 100) * 100; }
+  function maintenanceOf(club, payroll = wagesOf(club)) { return Math.round(Math.min(capacityOf(club) * 1.2, Math.max(2000, payroll * .1)) / 100) * 100; }
   // Folha do clube: emprestados recebidos entram só com a parte combinada do salário.
   function wagesOf(club) { return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0); }
   function median(values) {
@@ -1703,12 +1704,13 @@ globalThis.V2 = (() => {
     const humans = new Set(state.coaches.map(coach => coach.clubId));
     const automatic = new Set(state.coaches.filter(autoRenewOn).map(coach => coach.clubId));
     for (const club of Object.values(state.clubs)) {
+      const surplus = !club.guest && !humans.has(club.id) ? cpuContractSurplus(state, club) : new Set();
       for (const player of [...club.players]) {
         player.contract = (player.contract || 1) - 1;
         if (player.contract > 0) continue;
         const coverage = club.players.length > 18 && club.players.filter(entry => entry.position === player.position).length > (player.position === 'GOL' ? 2 : 4);
         const affordable = club.budget >= 0 || salaryDemand(player) <= player.salary;
-        if ((!humans.has(club.id) && affordable) || (automatic.has(club.id) && contractMood(player) !== 'Insatisfeito com os minutos') || !coverage) {
+        if ((!humans.has(club.id) && affordable && !surplus.has(player.id)) || (automatic.has(club.id) && contractMood(player) !== 'Insatisfeito com os minutos') || !coverage) {
           player.salary = salaryDemand(player);
           player.contract = 1 + hash(player.id + '|' + state.year) % 3;
           if (automatic.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' renovou automaticamente até ' + (state.year + player.contract) + '.' });
@@ -2866,7 +2868,7 @@ globalThis.V2 = (() => {
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
       }
     }
-    if (state.management && (fastCore(round.engine) || round.engine === POSITIONAL_FOOTBALL || round.engine === TERRITORIAL_WITH_EDGE || round.engine === TERRITORIAL_FAIR)) cpuMarket(state);
+    if (fastCore(round.engine) || state.management && [POSITIONAL_FOOTBALL, TERRITORIAL_WITH_EDGE, TERRITORIAL_FAIR].includes(round.engine)) cpuMarket(state);
     youthGrowth(state);
     if (state.week === retireWeek(state)) announceRetirements(state);
     recordCareerStats(state, results);
@@ -2891,6 +2893,8 @@ globalThis.V2 = (() => {
       startPhases(state);
       if (state.cups.WC && state.week === nationOfferWeek(state)) state.coaches.forEach((coach, index) => offerNations(state, index));
     }
+    if (state.offers?.length) refreshMarketOffers(state);
+    if (state.news.length > 12) state.news.length = 12;
     return state.latest;
   }
   function simulateWeek(state) { return finishRound(state, beginRound(state)); }
@@ -2902,7 +2906,11 @@ globalThis.V2 = (() => {
   // Simula de uma vez as semanas sem jogo humano, até o próximo jogo de algum treinador ou o fim da temporada.
   function skipQuietWeeks(state, limit = 300) {
     const weeks = [];
-    while (!state.complete && weeks.length < limit && !humanPlays(state)) { weeks.push(state.week); simulateWeek(state); }
+    while (!state.complete && weeks.length < limit && !humanPlays(state)) {
+      weeks.push(state.week);
+      simulateWeek(state);
+      if (state.offers?.some(offer => offer.kind === 'incoming' && offer.created === weeks.at(-1))) break;
+    }
     return weeks;
   }
   /* ---------- partida ao vivo (motor completo) ---------- */
@@ -3132,10 +3140,15 @@ globalThis.V2 = (() => {
       club.cashflow = [];
     }
     state.year++;
+    state.marketDeclined = {};
     youthSeason(state);
     refillSquads(state);
     state.latest = null;
-    return arrangeSeason(state);
+    arrangeSeason(state);
+    refreshMarketOffers(state);
+    if (state.transferList?.length) state.transferList = state.transferList.filter(({ clubId, playerId }) =>
+      state.clubs[clubId]?.players.some(player => player.id === playerId && marketEligible(player)));
+    return state;
   }
   function train(state, clubId, focus) {
     const club = state.clubs[clubId];
@@ -3162,26 +3175,13 @@ globalThis.V2 = (() => {
   // Valor de mercado: dobra a cada 4,5 pontos de força (na tela, overall 50 ≈ 1,5 mi, 60 ≈ 7 mi, 70 ≈ 33 mi, 75 ≈ 70 mi).
   function skillValue(skill) { return 1.5e6 * 2 ** ((skill - 62) / 4.5); }
   function ageValue(age) { return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? .7 : .45; }
-  // Preço pedido pelo clube dono: destaque do elenco e contrato longo custam bem acima do valor de mercado.
-  function askingPrice(state, player, ownerId) {
-    const owner = state.clubs[ownerId];
-    let factor = 1;
-    if (owner) {
-      const rank = [...owner.players].sort((a, b) => b.skill - a.skill).findIndex(entry => entry.id === player.id);
-      factor = rank >= 0 && rank < 3 ? 1.6 : rank >= 0 && rank < 11 ? 1.3 : 1.05;
-      if (owner.budget > playerPrice(player) * 3) factor *= 1.1;
-    }
-    const contract = player.contract || 2;
-    factor *= contract >= 3 ? 1.15 : contract <= 1 ? .8 : 1;
-    return Math.min(player.releaseClause || Infinity, Math.round(playerPrice(player) * factor / 10000) * 10000);
-  }
   // Quanto a mais o jogador pede para jogar num time mais fraco (null: não aceita de jeito nenhum).
-  function moveAppeal(state, player, buyerId) {
+  function moveAppeal(state, player, buyerId, peers = state.clubs[buyerId]?.players) {
     const buyer = state.clubs[buyerId];
     if (!buyer) return 1;
     const gap = player.skill - (buyer.strength || 60) - 4 + (buyer.division - 1) * 3;
     if (gap > 18) return null;
-    const above = buyer.players.filter(peer => peer.position === player.position && peer.skill > player.skill).length;
+    const above = player.age <= 23 ? peers.filter(peer => peer.position === player.position && peer.skill > player.skill).length : 0;
     const ambition = player.age <= 23 && above >= 3 ? .12 : 0;
     const prestige = clamp(((buyer.strength || 60) - 60) * .006, -.14, .14);
     return Math.max(.90, 1 + Math.max(0, gap) * .07 + ambition - prestige);
@@ -3242,6 +3242,7 @@ globalThis.V2 = (() => {
   }
   function addFreeAgent(state, club, player) {
     detachPlayer(club, player);
+    clearPlayerMarket(state, club.id, player.id);
     nationCache.delete(state);
     delete player.playingPromise;
     delete player.releaseClause;
@@ -3271,7 +3272,8 @@ globalThis.V2 = (() => {
     state.freeAgents.splice(state.freeAgents.indexOf(record), 1);
     club.players.push(player);
     nationCache.delete(state);
-    state.marketLedger.unshift({ week: state.week, name: player.name, from: record.from, to: clubId, price: 0, free: true });
+    player.marketYear = state.year;
+    state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from: record.from, to: clubId, price: 0, free: true });
     if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     return player;
   }
@@ -3292,6 +3294,7 @@ globalThis.V2 = (() => {
     assertTerms(terms);
     const appeal = moveAppeal(state, player, buyerId);
     if (!appeal || terms.salary < Math.round(salaryDemand(player) * appeal * .95) || buyer.budget < (terms.bonus || 0)) throw Error('O atleta recusou os termos do pré-contrato.');
+    clearPlayerMarket(state, originId, playerId);
     player.precontract = { buyerId, terms: { ...terms }, year: state.year };
     return player;
   }
@@ -3311,48 +3314,391 @@ globalThis.V2 = (() => {
       if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     }
   }
-  function cpuMarket(state) {
+  // A CPU avalia as carências na abertura e em mais dois momentos de cada janela.
+  function marketReview(state, country) {
+    const [first, middle, close] = marketWindows[country] || [.25, .46, .59];
+    const span = Math.max(1, state.lastWeek - 1);
+    const from = marketWindow(state, { country }) === 'intermediária' ? middle : 0;
+    const to = from ? close : first;
+    return [0, .35, .7].some(part => Math.ceil((from + (to - from) * part) * span) === state.week - 1);
+  }
+  const MARKET_OFFER_WEEKS = 4;
+  const MARKET_SHORTLIST = 5;
+  const MARKET_BIDS_PER_PLAYER = 4;
+  const marketActive = (state, club) => club && !club.guest && state.countries.includes(club.country);
+  const marketPrice = amount => Math.max(10000, Math.round(amount / 10000) * 10000);
+  const marketPair = (buyer, player) => buyer + '|' + player;
+  function marketEligible(player) { return !player.loan && !player.precontract && !player.retiring; }
+  function salePrice(club, player, depth, rank, listed, value = playerPrice(player), payroll = wagesOf(club)) {
+    const core = rank < Math.ceil(SQUAD_MIN[player.position] / 2);
+    const cashPressure = clamp(1 - club.budget / Math.max(1, payroll * 16), 0, 1);
+    const age = player.age || 25;
+    const surplus = depth >= SQUAD_MIN[player.position] + 2;
+    const factor = .98 + (core ? .33 : 0) - (surplus && !core ? .15 : 0) - cashPressure * .22 +
+      clamp(((player.contract || 1) - 2) * .09, -.12, .18) + (age <= 23 && player.potential >= 6 ? .1 : age >= 31 ? -.12 : 0);
+    return Math.min(player.releaseClause || Infinity, marketPrice(value * (listed ? Math.min(.91, factor) : factor)));
+  }
+  function askingPrice(state, player, clubId) {
+    const club = state.clubs[clubId];
+    if (!club) return playerPrice(player);
+    const peers = club.players.filter(peer => peer.position === player.position);
+    return salePrice(club, player, peers.length, peers.filter(peer => (peer.skill > player.skill || peer.skill === player.skill && peer.id.localeCompare(player.id) < 0)).length, false);
+  }
+  function marketFunds(state, club, owed) {
+    const domesticPayroll = wagesOf(club);
+    const payroll = domesticPayroll + owed;
+    const installments = (club.loans || []).reduce((sum, loan) => sum + loan.installment, 0);
+    const maintenance = maintenanceOf(club, domesticPayroll);
+    const overhead = installments + maintenance + academyCost(club, club.academy || 1) + staffCost(club);
+    const typical = typicalPayroll(club);
+    const leagueTV = state.leagues[club.country + '-' + club.division]?.tv || 0;
+    const regularTV = Math.max(leagueTV, (club.book?.tv || 0) / state.week);
+    const sponsors = sponsorsOf(state, club).reduce((sum, deal) => sum + deal.perRound, 0);
+    const gates = Math.min((club.book?.bilheteria || 0) / Math.max(4, state.week), capacityOf(club) * ticketPrice(club) * .35);
+    const wageLimit = Math.max(typical * 1.58, (regularTV + sponsors + gates * .7 - overhead) * .85);
+    return { payroll, weeklyCosts: payroll + overhead, reserveWeeks: Math.min(11, state.lastWeek - state.week + 3), typical, wageLimit };
+  }
+  function cpuContractSurplus(state, club) {
+    const count = club.players.length;
+    const payroll = wagesOf(club);
+    const tight = club.budget < payroll * 8 || payroll > typicalPayroll(club) * 1.4;
+    if (count <= (tight ? 22 : 25)) return new Set();
+    const profile = marketProfile(state, club, 0);
+    const candidates = positions.flatMap(position => {
+      const starters = profile.needs[position].starters;
+      const depth = Math.max(SQUAD_MIN[position], starters * 2);
+      return profile.peers[position].slice(depth).filter(player => player.contract <= 1 &&
+        marketEligible(player) && (player.age >= 24 || (player.potential || 5) < 6));
+    });
+    candidates.sort((a, b) => b.salary - a.salary || a.skill - b.skill || a.id.localeCompare(b.id));
+    return new Set(candidates.slice(0, count - (tight ? 22 : 25)).map(player => player.id));
+  }
+  function marketProfile(state, club, owed) {
+    const peers = { GOL: [], DEF: [], MEI: [], ATA: [] };
+    for (const player of club.players) peers[player.position].push(player);
+    for (const group of Object.values(peers)) group.sort((a, b) => b.skill - a.skill || a.id.localeCompare(b.id));
+    const formation = M.FORMATIONS[club.tactic.formation] || M.FORMATIONS['4-4-2'];
+    const roles = new Map();
+    for (const { position } of formation) roles.set(position, (roles.get(position) || 0) + 1);
+    const needs = Object.fromEntries(positions.map(position => [position, { starters: 0, roles: {} }]));
+    for (const [role, needed] of roles) {
+      const sector = coarseOf[role] || role;
+      needs[sector].starters += needed;
+      const depth = peers[sector].filter(player => player.pos === role || player.secondary?.includes(role));
+      const starter = depth[needed - 1], reserve = depth[needed];
+      needs[sector].roles[role] = (starter ? 0 : 3.5) + (reserve ? 0 : 1.3) +
+        (starter?.age >= 32 ? 1.3 : 0);
+    }
+    const counts = Object.fromEntries(positions.map(position => [position, peers[position].length]));
+    const best = positions.flatMap(position => peers[position].slice(0, { GOL: 1, DEF: 4, MEI: 4, ATA: 2 }[position]));
+    const rating = best.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, best.length);
+    const reputation = (club.strength + rating) / 2 - (club.division - 1) * 1.8;
+    return { club, peers, counts, needs, reputation, ...marketFunds(state, club, owed) };
+  }
+  function marketPosition(profile, position) {
+    const { club, peers, counts, needs, payroll, typical, wageLimit, weeklyCosts, reserveWeeks } = profile;
+    const shape = needs[position], group = peers[position], count = counts[position];
+    const depth = Math.max(SQUAD_MIN[position], shape.starters * 2);
+    const rotation = group[Math.min(count, depth) - 1];
+    const firstTeam = group[Math.max(0, shape.starters - 1)];
+    const depthScore = Math.min(Math.max(0, depth - count), 3) * 2.1 - Math.max(0, count - depth) * 1.7;
+    const funds = club.budget - weeklyCosts * reserveWeeks;
+    const feeLimit = Math.max(typical, payroll) * (count < SQUAD_MIN[position] ? 14 : 11);
+    return { group, depth, roles: shape.roles, depthScore,
+      rotationSkill: rotation?.skill ?? club.strength - 5, starterSkill: firstTeam?.skill ?? club.strength,
+      development: rotation?.age >= 29 || firstTeam?.age >= 31 ? 1.3 : 1,
+      salaryLimit: Math.min(Math.max(typical, payroll) * .13, wageLimit - payroll),
+      maxFee: Math.min(funds * .64, feeLimit), feeLimit, funds, reserveWeeks };
+  }
+  function marketFit(profile, entry, target) {
+    const { club, reputation } = profile;
+    const { player, from, prospect, form } = entry;
+    const gain = player.skill - target.rotationSkill;
+    const firstTeamGain = player.skill - target.starterSkill;
+    let roleFit = target.roles[player.pos] ?? -1;
+    for (const role of player.secondary || []) roleFit = Math.max(roleFit, (target.roles[role] ?? -1) - .6);
+    const stepDown = from ? Math.max(0, from.reputation - reputation - 4) : 0;
+    const local = !from || from.club.country === club.country || player.nat === club.country;
+    return clamp(gain, -14, 13) * .65 + clamp(firstTeamGain, -16, 12) * .24 + target.depthScore +
+      roleFit + prospect * target.development + form - Math.max(0, player.age - 30) * .8 - stepDown * .45 - (local ? 0 : 1.4);
+  }
+  function marketQuote(state, profile, entry, minimum, target = marketPosition(profile, entry.player.position)) {
+    const { club, payroll, counts } = profile;
+    const { player, value, ask } = entry;
+    if (ask > target.maxFee || entry.minimumSalary > target.salaryLimit ||
+        (player.position === 'GOL' && counts.GOL >= 3)) return null;
+    const score = marketFit(profile, entry, target);
+    if (score < minimum) return null;
+    // Usa o mesmo interesse do jogador em uma negociação manual, com a profundidade já calculada.
+    const appeal = moveAppeal(state, player, club.id, target.group);
+    if (!appeal) return null;
+    const salary = Math.round(Math.max(entry.demand * appeal, entry.minimumWage) / 100) * 100;
+    const surplus = target.funds - salary * target.reserveWeeks;
+    if (salary > target.salaryLimit || surplus < 0) return null;
+    const costLimit = Math.min(surplus * .64, target.feeLimit);
+    const sportingLimit = value * clamp(.79 + score * .047, .92, 1.68);
+    const ceiling = Math.floor(Math.min(costLimit, sportingLimit) / 10000) * 10000;
+    if (ceiling < ask) return null;
+    const price = ask ? Math.min(ceiling, Math.max(ask, marketPrice(ask + (ceiling - ask) * .24))) : 0;
+    const wageShare = salary / Math.max(1, payroll);
+    return { ...entry, price, ceiling, score: score - wageShare * 21 - (value ? price / value : 0) * 1.7,
+      terms: { salary, years: player.age <= 23 ? 3 : player.age > 31 ? 1 : 2 } };
+  }
+  function marketEntry(from, player, rank, listed = false) {
+    const value = playerPrice(player);
+    const demand = salaryDemand(player);
+    const form = player.apps >= 5 ? clamp((player.ratingSum / player.apps - 6.5) * 2, -3, 3) : 0;
+    const prospect = player.age <= 23 ? (24 - player.age) * .42 + ((player.potential || 5) - 5) * .95 +
+      clamp((player.ceiling || player.skill) - player.skill, 0, 12) * .23 : 0;
+    const ask = from ? salePrice(from.club, player, from.counts[player.position], rank, listed, value, from.payroll) : 0;
+    const minimumWage = (player.salary || 0) * (player.age >= 30 ? .85 : .95);
+    const minimumSalary = Math.round(Math.max(demand * .9, minimumWage) / 100) * 100;
+    return { from, player, value, ask, demand, form, prospect, minimumWage, minimumSalary };
+  }
+  function compareMarketQuotes(a, b) {
+    return b.score - a.score || a.price - b.price || a.player.id.localeCompare(b.player.id);
+  }
+  function marketDeadline(state, buyer) {
+    const window = marketWindow(state, buyer);
+    let deadline = state.week;
+    while (deadline < Math.min(state.lastWeek, state.week + MARKET_OFFER_WEEKS) &&
+        marketWindow(state, buyer, deadline + 1) === window) deadline++;
+    return deadline;
+  }
+  function addMarketOffer(state, profile, quote, kind) {
+    const { club } = profile;
+    const { from, player, price, ceiling, terms } = quote;
+    const offer = { id: [state.year, state.week, from.club.id, club.id, player.id].join('|'), kind,
+      clubId: from.club.id, buyer: club.id, playerId: player.id, price, ceiling, terms,
+      year: state.year, created: state.week, deadline: marketDeadline(state, club) };
+    (state.offers ||= []).push(offer);
+    return offer;
+  }
+  function marketOfferReason(state, offer, humans) {
+    const from = state.clubs[offer.clubId], buyer = state.clubs[offer.buyer];
+    if (!marketActive(state, from) || !marketActive(state, buyer) || from === buyer) return 'Clube indisponível.';
+    if ((offer.kind !== 'humano' && humans.has(buyer.id)) || (offer.kind === 'cpu' && humans.has(from.id)) ||
+        (offer.kind === 'incoming' && !humans.has(from.id))) return 'O comando de um dos clubes mudou.';
+    if (offer.year !== state.year || state.week > offer.deadline || !marketWindow(state, buyer)) return 'O prazo da proposta acabou.';
+    const player = from.players.find(entry => entry.id === offer.playerId);
+    if (!player || !marketEligible(player) || !canRelease(from, player)) return 'O jogador ficou indisponível.';
+    if (buyer.players.length >= 35 || buyer.budget < offer.price + (offer.terms?.bonus || 0)) return 'O comprador ficou sem espaço ou saldo.';
+    return null;
+  }
+  function refreshMarketOffers(state) {
     const humans = new Set(state.coaches.map(coach => coach.clubId));
-    for (const code of state.countries) {
-      const window = marketWindow(state, { country: code });
-      const previous = marketWindow(state, { country: code }, state.week - 1);
-      if (!window || state.week > 1 && previous === window) continue;
-      const clubs = Object.values(state.clubs).filter(club => club.country === code && !club.guest && !humans.has(club.id));
-      for (const club of clubs) {
-        const payroll = wagesOf(club);
-        if (club.players.length >= 30 || club.budget < payroll * 16) continue;
-        const counts = { GOL: 0, DEF: 0, MEI: 0, ATA: 0 };
-        club.players.forEach(player => counts[player.position]++);
-        const target = Object.keys(counts).find(pos => counts[pos] < SQUAD_MIN[pos]);
-        if (!target && hash(club.id + '|' + state.year + '|' + window) % 4) continue;
-        const position = target || ['DEF', 'MEI', 'ATA'][hash(club.id) % 3];
-        const peers = club.players.filter(player => player.position === position).map(player => player.skill).sort((a, b) => a - b);
-        const threshold = target ? (peers[0] ?? club.strength - 6) - 2 : peers[Math.floor(peers.length / 2)] + 2;
-        const affordable = (player, price) => {
-          const appeal = moveAppeal(state, player, club.id);
-          const salary = Math.round(salaryDemand(player) * (appeal || 1) / 100) * 100;
-          return appeal && player.skill >= threshold && club.budget - price >= (payroll + salary) * 14 && salary <= payroll * .18 ? salary : 0;
-        };
-        const free = state.freeAgents?.find(({ player }) => player.position === position && affordable(player, 0));
-        if (free) {
-          hireFreeAgent(state, club.id, free.player.id, { salary: affordable(free.player, 0), years: 2 });
-          continue;
+    state.offers = (state.offers || []).filter(offer => {
+      // Propostas de saves antigos mantêm os termos e ganham um prazo na janela atual.
+      offer.kind ||= 'incoming';
+      offer.year ??= state.year;
+      offer.created ??= state.week;
+      offer.deadline ??= marketDeadline(state, state.clubs[offer.buyer]);
+      const reason = marketOfferReason(state, offer, humans);
+      if (reason && offer.kind === 'incoming' && humans.has(offer.clubId)) {
+        const buyer = state.clubs[offer.buyer], player = state.clubs[offer.clubId]?.players.find(entry => entry.id === offer.playerId);
+        if (buyer && player) state.news.unshift({ week: state.week, text: buyer.name + ' · ' + player.name + '. ' + reason });
+      }
+      return !reason;
+    });
+  }
+  function withdrawMarketOffer(state, offer) {
+    state.offers = state.offers.filter(entry => entry !== offer);
+    (state.marketDeclined ||= {})[marketPair(offer.buyer, offer.playerId)] = state.week + MARKET_OFFER_WEEKS;
+  }
+  function marketOffers(state, clubId, playerId) {
+    return (state.offers || []).filter(offer => offer.kind === 'incoming' && offer.clubId === clubId &&
+      (!playerId || offer.playerId === playerId)).sort((a, b) => b.price - a.price || a.deadline - b.deadline || a.buyer.localeCompare(b.buyer));
+  }
+  function incomingOffer(state, clubId, id) {
+    const offer = marketOffers(state, clubId).find(entry => entry.id === id);
+    if (!offer) throw Error('Esta proposta já foi encerrada.');
+    return offer;
+  }
+  function marketOfferTerms(state, offer, player, price, owed = loanWagesOwed(state)) {
+    const club = state.clubs[offer.buyer];
+    const { weeklyCosts, reserveWeeks } = marketFunds(state, club, owed[club.id] || 0);
+    const appeal = moveAppeal(state, player, club.id);
+    const salary = offer.terms?.salary || Math.round(Math.max(player.salary, salaryDemand(player) * (appeal || 1)) / 100) * 100;
+    if (!appeal || salary < salaryDemand(player) * appeal * .95 ||
+        club.budget - price < (weeklyCosts + salary) * reserveWeeks) return null;
+    return offer.terms || { salary, years: 2 };
+  }
+  function actMarketOffer(state, clubId, id, action, amount) {
+    if (!['accept', 'reject', 'counter'].includes(action)) throw Error('Resposta de transferência inválida.');
+    const offer = incomingOffer(state, clubId, id);
+    if (action === 'reject') { withdrawMarketOffer(state, offer); return null; }
+    if (action === 'counter' && (offer.countered || !Number.isSafeInteger(amount) || amount <= offer.price)) {
+      throw Error('Informe uma contraproposta maior que a oferta atual.');
+    }
+    const reason = marketOfferReason(state, offer, new Set(state.coaches.map(coach => coach.clubId)));
+    const player = state.clubs[clubId].players.find(entry => entry.id === offer.playerId);
+    const price = action === 'counter' ? amount : offer.price;
+    const terms = !reason && marketOfferTerms(state, offer, player, price);
+    if (!terms || action === 'counter' && amount > (offer.ceiling ?? offer.price)) {
+      withdrawMarketOffer(state, offer);
+      return { withdrawn: true, reason };
+    }
+    if (action === 'counter') {
+      Object.assign(offer, { price, countered: true });
+      return { offer };
+    }
+    return transfer(state, clubId, offer.buyer, offer.playerId, true, offer.price, terms);
+  }
+  function listedForMarket(state, clubId, playerId) {
+    return (state.transferList || []).some(entry => entry.clubId === clubId && entry.playerId === playerId);
+  }
+  function unlistMarketPlayer(state, clubId, playerId) {
+    state.transferList = (state.transferList || []).filter(entry => entry.clubId !== clubId || entry.playerId !== playerId);
+  }
+  function listMarketPlayer(state, clubId, playerId) {
+    const club = state.clubs[clubId], player = club?.players.find(entry => entry.id === playerId);
+    if (state.complete || !marketActive(state, club) || !state.coaches.some(coach => coach.clubId === clubId) ||
+        !player || !marketEligible(player) || !canRelease(club, player)) throw Error('O jogador está indisponível ou o elenco precisa manter cobertura.');
+    if (!listedForMarket(state, clubId, playerId)) (state.transferList ||= []).push({ clubId, playerId });
+    const existing = marketOffers(state, clubId, playerId);
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const committed = new Set((state.offers || []).map(offer => offer.buyer));
+    const owed = loanWagesOwed(state);
+    const from = marketProfile(state, club, owed[clubId] || 0);
+    const rank = from.peers[player.position].indexOf(player);
+    const entry = marketEntry(from, player, rank, true);
+    const candidates = [];
+    for (const buyer of Object.values(state.clubs)) {
+      if (!marketActive(state, buyer) || humans.has(buyer.id) || committed.has(buyer.id) || buyer.players.length >= 32 ||
+          !marketWindow(state, buyer) || marketCooling(state, buyer.id, player.id)) continue;
+      const profile = marketProfile(state, buyer, owed[buyer.id] || 0);
+      const quote = marketQuote(state, profile, entry, 5);
+      if (quote) candidates.push({ profile, quote });
+    }
+    candidates.sort((a, b) => b.quote.price - a.quote.price || b.quote.score - a.quote.score || a.profile.club.id.localeCompare(b.profile.club.id));
+    const offers = candidates.slice(0, Math.max(0, 5 - existing.length)).map(({ profile, quote }) => addMarketOffer(state, profile, quote, 'incoming'));
+    return [...existing, ...offers];
+  }
+  function marketCooling(state, buyer, player) {
+    return (state.marketDeclined?.[marketPair(buyer, player)] || 0) >= state.week;
+  }
+  function marketListings(state, clubId) {
+    return (state.transferList || []).filter(entry => entry.clubId === clubId);
+  }
+  function clearPlayerMarket(state, clubId, playerId) {
+    if (state.offers?.length) state.offers = state.offers.filter(entry => entry.clubId !== clubId || entry.playerId !== playerId);
+    if (state.transferList?.length) unlistMarketPlayer(state, clubId, playerId);
+  }
+  function settleCpuOffers(state) {
+    const bids = (state.offers || []).filter(offer => offer.kind === 'cpu' && offer.created < state.week);
+    bids.sort((a, b) => b.price - a.price || a.created - b.created || a.buyer.localeCompare(b.buyer));
+    if (!bids.length) return;
+    const settled = new Set(bids);
+    const owed = loanWagesOwed(state);
+    for (const offer of bids) {
+      const seller = state.clubs[offer.clubId], player = seller.players.find(entry => entry.id === offer.playerId);
+      if (!player || !canRelease(seller, player) || !marketOfferTerms(state, offer, player, offer.price, owed) ||
+          offer.price < askingPrice(state, player, seller.id)) continue;
+      transfer(state, seller.id, offer.buyer, player.id, false, offer.price, offer.terms);
+      // A transferência remove também as demais propostas pelo jogador.
+    }
+    state.offers = state.offers.filter(offer => !settled.has(offer));
+  }
+  function placeCpuBids(state, scouting, humans) {
+    const assigned = new Set();
+    const competition = new Map();
+    for (const offer of state.offers) {
+      competition.set(offer.playerId, (competition.get(offer.playerId) || 0) + 1);
+    }
+    const free = new Set((state.freeAgents || []).map(entry => entry.player.id));
+    // A primeira escolha tem prioridade. Quando um leilão está cheio, o clube passa ao próximo alvo.
+    for (let rank = 0; rank < MARKET_SHORTLIST; rank++) {
+      const bids = scouting.flatMap(({ profile, shortlist }) =>
+        !assigned.has(profile.club.id) && shortlist[rank] ? [{ profile, quote: shortlist[rank] }] : []);
+      bids.sort((a, b) => b.quote.price - a.quote.price || compareMarketQuotes(a.quote, b.quote) ||
+        a.profile.club.id.localeCompare(b.profile.club.id));
+      for (const { profile, quote } of bids) {
+        const { player, from } = quote;
+        if (from) {
+          const waiting = competition.get(player.id) || 0;
+          if (waiting >= MARKET_BIDS_PER_PLAYER) continue;
+          competition.set(player.id, waiting + 1);
+          addMarketOffer(state, profile, quote, humans.has(from.club.id) ? 'incoming' : 'cpu');
+        } else {
+          if (!free.delete(player.id)) continue;
+          hireFreeAgent(state, profile.club.id, player.id, quote.terms);
         }
-        const offset = hash(state.seed + '|' + club.id + '|' + window + '|' + state.year) % clubs.length;
-        for (let i = 0; i < Math.min(8, clubs.length); i++) {
-          const seller = clubs[(i + offset) % clubs.length];
-          if (seller === club) continue;
-          const available = seller.players.filter(player => player.position === position && !player.loan && !player.precontract && !player.retiring)
-            .sort((a, b) => a.skill - b.skill);
-          const player = available.slice(0, Math.max(0, available.length - 2)).find(player => canRelease(seller, player) &&
-            affordable(player, playerPrice(player)));
-          if (!player) continue;
-          const price = playerPrice(player);
-          transfer(state, seller.id, club.id, player.id, false, price, { salary: affordable(player, price), years: 2 });
-          break;
-        }
+        assigned.add(profile.club.id);
       }
     }
+  }
+  function cpuMarket(state) {
+    refreshMarketOffers(state);
+    settleCpuOffers(state);
+    const reviewing = new Set(state.countries.filter(code => marketWindow(state, { country: code }) && marketReview(state, code)));
+    if (!reviewing.size) return;
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const busy = new Set(state.offers.map(offer => offer.buyer));
+    const owed = loanWagesOwed(state);
+    const clubs = Object.values(state.clubs).filter(club => marketActive(state, club));
+    const reviewClubs = clubs.filter(club => reviewing.has(club.country) && !humans.has(club.id) && !busy.has(club.id) &&
+      club.players.length < 32 && club.budget > wagesOf(club) * Math.min(11, state.lastWeek - state.week + 3));
+    if (!reviewClubs.length) return;
+    const profiles = clubs.map(club => marketProfile(state, club, owed[club.id] || 0));
+    const activeBuyers = new Set(reviewClubs.map(club => club.id));
+    const listed = new Set((state.transferList || []).map(entry => entry.playerId));
+    // O índice por setor e força evita comparar cada clube com todos os jogadores do mundo.
+    const pool = Object.fromEntries(positions.map(position => [position, new Map()]));
+    const add = entry => {
+      const group = pool[entry.player.position];
+      const skill = Math.floor(entry.player.skill);
+      if (!group.has(skill)) group.set(skill, []);
+      group.get(skill).push(entry);
+    };
+    for (const profile of profiles) {
+      if (profile.club.players.length <= 16) continue;
+      for (const position of positions) {
+        if (profile.counts[position] <= MARKET_MIN[position]) continue;
+        profile.peers[position].forEach((player, rank) => {
+          if (marketEligible(player) && player.marketYear !== state.year) add(marketEntry(profile, player, rank, listed.has(player.id)));
+        });
+      }
+    }
+    for (const { player } of state.freeAgents || []) {
+      if (marketEligible(player)) add(marketEntry(null, player, 0));
+    }
+    for (const group of Object.values(pool)) {
+      for (const entries of group.values()) entries.sort((a, b) => a.ask - b.ask);
+    }
+    const scouting = [];
+    for (const profile of profiles) {
+      const { club, counts, weeklyCosts, reserveWeeks } = profile;
+      if (!activeBuyers.has(club.id) || club.budget <= weeklyCosts * reserveWeeks) continue;
+      const signings = club.players.filter(player => player.marketYear === state.year);
+      if (signings.length >= 3 && club.players.length >= 22) continue;
+      const canWait = marketDeadline(state, club) > state.week;
+      const minimum = club.players.length >= 27 ? 8 : 6;
+      const shortlist = [];
+      for (const position of positions) {
+        const target = marketPosition(profile, position);
+        if (target.salaryLimit < 900 || counts[position] > target.depth + 2 || (position === 'GOL' && counts.GOL >= 3) ||
+            (counts[position] >= SQUAD_MIN[position] && signings.some(player => player.position === position))) continue;
+        const first = Math.max(0, Math.floor(target.rotationSkill - (counts[position] < target.depth ? 7 : 3)));
+        const last = Math.min(100, Math.floor(club.strength + 22 - (club.division - 1) * 3));
+        for (let skill = first; skill <= last; skill++) {
+          for (const entry of pool[position].get(skill) || []) {
+            if (entry.ask > target.maxFee) break;
+            if (entry.minimumSalary > target.salaryLimit || entry.from === profile ||
+                (state.marketDeclined && marketCooling(state, club.id, entry.player.id))) continue;
+            const incoming = entry.from && humans.has(entry.from.club.id);
+            // O vendedor precisa de uma rodada para comparar as propostas da CPU.
+            if (entry.from && !incoming && !canWait) continue;
+            const quote = marketQuote(state, profile, entry, minimum, target);
+            if (!quote || (shortlist.length === MARKET_SHORTLIST && compareMarketQuotes(quote, shortlist.at(-1)) >= 0)) continue;
+            shortlist.push(quote);
+            shortlist.sort(compareMarketQuotes);
+            if (shortlist.length > MARKET_SHORTLIST) shortlist.pop();
+          }
+        }
+      }
+      if (shortlist.length) scouting.push({ profile, shortlist });
+    }
+    placeCpuBids(state, scouting, humans);
   }
   function toggleWatch(state, clubId, playerId) {
     const club = state.clubs[clubId];
@@ -3368,7 +3714,7 @@ globalThis.V2 = (() => {
   function transfer(state, from, to, playerId, selling = false, agreed = null, terms = null) {
     if (state.complete) throw Error('A janela reabre na próxima temporada.');
     const origin = state.clubs[from], destination = state.clubs[to];
-    if (!origin || !destination || from === to) throw Error('Clubes da transferência inválidos.');
+    if (!marketActive(state, origin) || !marketActive(state, destination) || from === to) throw Error('Clubes da transferência inválidos.');
     requireMarket(state, destination);
     const index = origin.players.findIndex(player => player.id === playerId);
     if (index < 0) throw Error('O jogador já saiu desse clube.');
@@ -3387,12 +3733,14 @@ globalThis.V2 = (() => {
     detachPlayer(origin, player);
     destination.players.push(player);
     nationCache.delete(state);
+    clearPlayerMarket(state, from, playerId);
+    player.marketYear = state.year;
     setPlayerTerms(player, terms || { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
     if (bonus) cash(destination, state.week, 'Luvas · ' + player.name, -bonus, 'salarios');
     cash(origin, state.week, 'Venda · ' + player.name, price, 'vendas');
     cash(destination, state.week, 'Contratação · ' + player.name, -price, 'compras');
-    state.marketLedger.unshift({ week: state.week, name: player.name, from, to, price });
-    state.marketLedger = state.marketLedger.slice(0, 60);
+    state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from, to, price });
+    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     return { player, price, origin, destination };
   }
 
@@ -4005,6 +4353,7 @@ globalThis.V2 = (() => {
     club.tactic.starters = [];
     state.retireTalks = state.retireTalks.filter(talk => talk.clubId !== club.id);
     delete state.peneira[club.id];
+    if (state.transferList?.length) state.transferList = state.transferList.filter(entry => entry.clubId !== club.id);
   }
   // Revisão depois de cada rodada: prazos das propostas, ultimato e demissão, sondagens de outros clubes e, para quem
   // está sem clube, propostas novas de vez em quando. No fim da temporada todos recebem propostas.
@@ -4082,6 +4431,7 @@ globalThis.V2 = (() => {
       return nation;
     }
     switchClub(state, offer.coach, offer.clubId);
+    if (state.offers?.length) refreshMarketOffers(state);
     state.news.unshift({ week: state.week, text: coach.name + (from ? ' deixou o ' + from.name + ' e' : '') + ' assumiu o ' + state.clubs[offer.clubId].name + '.' });
     return state.clubs[offer.clubId];
   }
@@ -4137,8 +4487,8 @@ globalThis.V2 = (() => {
     if (!Number.isSafeInteger(option) || option < 0 || option && option < playerPrice(player)) throw Error('O valor da opção deve atingir o valor de mercado.');
     loanCheck(state, origin, player);
     if (destination.players.length >= 35) throw Error('O clube de destino atingiu o limite do elenco.');
-    origin.players.splice(origin.players.indexOf(player), 1);
-    origin.tactic.starters = origin.tactic.starters.filter(id => id !== player.id);
+    detachPlayer(origin, player);
+    clearPlayerMarket(state, fromId, playerId);
     destination.players.push(player);
     nationCache.delete(state);
     player.loan = { from: fromId, share: Number(share), year: state.year, fee: Number(fee) || 0, ...(option ? { option } : {}) };
@@ -4222,5 +4572,5 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
-    humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();
