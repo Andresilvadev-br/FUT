@@ -619,23 +619,33 @@
   const SHORT_TABS = { tables: 'Tabelas' };
   // Treinador sem clube: propostas, tabelas e história.
   const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Competições', 'tables'], ranking: ['Ranking', 'ranking'], history: ['História', 'history'] };
-  function toolbar(club) {
-    const ready = career.ready.length;
-    const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
-    return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' +
-      // Celular: o painel do clube vira uma gaveta aberta por este botão.
-      (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' : '') +
-      '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
+  function careerTools(club) {
+    return '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
         '<button type="button" class="tool' + (MAIN_TABS.includes(id) ? '' : ' tool-extra') + '" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span' + (SHORT_TABS[id] ? ' data-short="' + SHORT_TABS[id] + '"' : '') + '>' + title + '</span></button>').join('') +
       '<button type="button" class="tool tool-extra" data-action="options">' + icon('options', 22) + '<span>Opções</span></button>' +
       // Celular: o menu principal fica no painel "Mais" (a marca some da barra).
       '<button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon('home', 22) + '<span>Menu principal</span></button>' +
-      // Celular em pé: as abas menos usadas ficam no "Mais" (src/mobile.js abre a grade com todas).
-      '<button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? '' : ' data-on="1"') + ' aria-label="Mais telas">' + icon('more', 22) + '<span>Mais</span></button></nav>' +
+      // No celular, as abas menos usadas ficam no "Mais" (src/mobile.js abre a grade com todas).
+      '<button type="button" class="tool tool-more" data-mobile="more" aria-expanded="false" aria-haspopup="dialog"' + (MAIN_TABS.includes(view) ? '' : ' data-on="1"') + ' aria-label="Mais telas">' + icon('more', 22) + '<span>Mais</span></button></nav>';
+  }
+  function toolbar(club, navigation) {
+    const ready = career.ready.length;
+    const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
+    return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' +
+      // Celular: o painel do clube vira uma gaveta aberta por este botão.
+      (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' :
+        '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do treinador">' + icon('lineup', 24) +
+        '<span><b>' + esc(career.coaches[career.activeCoach].name) + '</b><small>Sem clube</small></span></button>') +
+      navigation +
       '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Semana ' + career.week + ' de ' + career.lastWeek) + '</span>' +
       '<span class="market-chip' + (career.complete ? ' closed' : '') + '">' + (career.complete ? 'Mercado fechado' : 'Mercado aberto') + '</span></div>' +
       themeToggle() + btn(icon('play', 16) + ' ' + label, career.complete ? 'next-season' : 'advance', '', 'primary play') + '</header>';
+  }
+  function careerFrame(club, content) {
+    const navigation = careerTools(club);
+    const portrait = window.BRASFCMobile?.layout === 'port';
+    return '<div class="game">' + toolbar(club, portrait ? '' : navigation) + content + (portrait ? navigation : '') + '</div>';
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
@@ -743,7 +753,9 @@
         '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num col-side">' + a.side + '</td>' +
-        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b></td><td class="num energy">' + bar(player.fitness) + '<small>' + player.fitness + '%</small></td>' +
+        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b></td>' +
+        '<td class="num energy" aria-label="' + player.fitness + '%"><span class="energy-meter">' + bar(player.fitness) +
+        '<small>' + player.fitness + '%</small></span></td>' +
         '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
         '<td class="num">' + player.age + '</td><td class="num">' + player.goals + '</td>' +
         (options.own ? '<td>' + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(career.clubs[player.loan.from]?.name || '') + '">Emprestado</span> ' : '') +
@@ -799,9 +811,7 @@
     if (!box || !board || !wrap) return;
     const head = wrap.querySelector('thead')?.getBoundingClientRect().height || 30;
     const pager = box.querySelector('.pager')?.getBoundingClientRect().height || 40;
-    // No celular em pé a barra de abas fica fixa por cima do fim da tela: a lista termina acima dela.
-    const nav = document.querySelector('.tools'), navTop = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top - 10 : Infinity;
-    const bottom = Math.min(navTop, board.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(board).paddingBottom) || 0));
+    const bottom = board.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(board).paddingBottom) || 0);
     const room = bottom - wrap.getBoundingClientRect().top - head - pager - 14;
     const fit = Math.max(6, Math.floor(room / MARKET_ROW));
     if (fit === marketPer) return;
@@ -2079,7 +2089,7 @@
     const info = '<aside class="info-panel">' + (career.coaches.length > 1 ? '<section><h3>Treinadores</h3><ul class="coach-list">' + career.coaches.map((entry, i) =>
       '<li class="' + (i === index && !career.complete ? 'now' : '') + '"><b>' + esc(entry.name) + '</b><small>' + esc(clubName(entry)) + '</small></li>').join('') + '</ul></section>' : '') +
       (career.news?.length ? '<section><h3>Notícias</h3><ul class="news">' + career.news.slice(0, 6).map(item => '<li><small>R' + item.week + '</small> ' + esc(item.text) + '</li>').join('') + '</ul></section>' : '') + '</aside>';
-    return '<div class="game">' + toolbar(null) + '<div class="game-body">' + side + '<main class="board">' + main + '</main>' + info + '</div></div>' +
+    return careerFrame(null, '<div class="game-body">' + side + '<main class="board">' + main + '</main>' + info + '</div>') +
       modalMarkup(null) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }
   // Celular e tablet: como a tela fica (deitada, em pé ou girando junto) e tela cheia no navegador.
@@ -2854,8 +2864,8 @@
     const mm = live?.mm;
     if (!mm) return;
     const box = mm.el.field, pitch = mm.el.pitch;
-    const width = box.clientWidth, height = mobileLive() && document.documentElement.dataset.mob === 'land' ? box.clientHeight : width * 68 / 105;
-    const w = Math.max(120, Math.min(width, height * 105 / 68));
+    const width = box.clientWidth, height = box.clientHeight;
+    const w = Math.max(0, Math.min(width, height * 105 / 68));
     pitch.style.width = Math.round(w) + 'px'; pitch.style.height = Math.round(w * 68 / 105) + 'px';
     mm.W = pitch.clientWidth; mm.H = pitch.clientHeight;
   }
@@ -3325,7 +3335,8 @@
     if (!club) return freePage();
     const pages = { squad, lineup: lineupView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
     if (view === 'nation' && !myNation()) view = 'squad';
-    return '<div class="game">' + toolbar(club) + '<div class="game-body' + (view === 'squad' ? ' with-info' : '') + '">' + clubPanel(club) + '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div></div>' +
+    return careerFrame(club, '<div class="game-body' + (view === 'squad' ? ' with-info' : '') + '">' + clubPanel(club) +
+      '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div>') +
       modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }
   // Janela própria (WebView2): a barra de título do Windows acompanha o tema do jogo.
@@ -4700,9 +4711,15 @@
   window.addEventListener('brasfc-layout', () => {
     const node = document.querySelector('#live');
     if (live && node) { node.dataset.controls = ''; live.dirty = true; }
+    if (route === 'career' && !live && !drag) render();
   });
   window.addEventListener('resize', () => { if (live?.mm) { mobileMeasure(); live.dirty = true; } });
-  window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (route === 'career' && !live && !drag) render(); }, 160); });
+  window.addEventListener('resize', () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      if (route === 'career' && !live && !drag && !document.activeElement?.matches('input, select, textarea')) render();
+    }, 160);
+  });
   // Abertura cinematográfica em paralelo ao carregamento real: segura no logotipo até o jogo estar pronto.
   let loadingStep = 'Abrindo o armazenamento local';
   async function init() {

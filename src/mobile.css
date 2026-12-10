@@ -1,6 +1,6 @@
 /* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
- *   gaveta e a interface encolhe levemente (--mob-zoom) para a tela do computador caber em ~400 px de altura.
+ *   gaveta e os controles se ajustam à altura da tela.
  * html[data-mob="port"]: em pé. Barra de navegação embaixo (como app), cabeçalho curto em cima, uma coluna só.
  * Decidido por src/mobile.js. Fora do celular nada aqui se aplica. */
 
@@ -11,24 +11,30 @@ html[data-mob] button, html[data-mob] .tool, html[data-mob] [data-action] { touc
 html[data-mob] [data-drag], html[data-mob] [data-ldrag] { touch-action: none; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 html[data-mob] input, html[data-mob] select, html[data-mob] textarea { font-size: max(16px, 1em); }
 
-/* ---------- escala (deitado) ---------- */
-/* A escala vem do meta viewport (src/mobile.js); --ui-zoom fica 1 e só resta nas contas de altura. */
-html[data-mob] { --ui-zoom: 1; }
+/* ---------- tamanho da janela e áreas seguras ---------- */
+html[data-mob] {
+  --ui-zoom: 1;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --mobile-tabs-height: 58px;
+}
 html[data-mob="land"] .menu-screen { min-height: calc(var(--vh, 100vh) / var(--ui-zoom)); }
-html[data-mob] .game { height: calc(var(--vh, 100vh) / var(--ui-zoom, 1)); }
-html[data-mob="land"] .modal, html[data-mob="land"] .live { max-height: calc(var(--vh, 100vh) / var(--ui-zoom) - 12px); }
+html[data-mob] .game { height: var(--vh, 100vh); }
+html[data-mob] .modal, html[data-mob="land"] .live { max-height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); }
 html[data-mob="land"] .live.bf.subs-mode, html[data-mob="land"] .live.bf.split-mode { height: calc(var(--vh, 100vh) / var(--ui-zoom) - 8px); }
 
 /* ---------- carreira: estrutura ---------- */
 html[data-mob] .game-body, html[data-mob] .game-body.with-info { grid-template-columns: minmax(0, 1fr); }
 html[data-mob] .game-body > .info-panel { display: none !important; }
 html[data-mob] .board { padding: 10px 12px; gap: 10px; }
-html[data-mob="land"] .board { padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
+html[data-mob="land"] .board { padding-right: max(12px, var(--safe-right)); padding-bottom: max(10px, var(--safe-bottom)); }
 
 /* Gaveta do clube (os dois modos). */
 html[data-mob] .club-panel {
   position: fixed; z-index: 40; top: 0; bottom: 0; left: 0; width: min(330px, 88vw);
-  padding: calc(12px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom)) calc(12px + env(safe-area-inset-left));
+  padding: calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom)) calc(12px + var(--safe-left));
   transform: translateX(-104%); transition: transform .26s cubic-bezier(.2, .8, .2, 1); box-shadow: 8px 0 40px #0008;
   overscroll-behavior: contain;
 }
@@ -48,47 +54,65 @@ html[data-mob] .toolbar .theme-toggle, html[data-mob] .toolbar [data-action="the
 html[data-mob="land"] .game { grid-template-rows: minmax(0, 1fr); grid-template-columns: auto minmax(0, 1fr); }
 /* Só o essencial: escudo e saldo (abre a gaveta), 4 abas + Mais, e Jogar. */
 html[data-mob="land"] .toolbar {
-  flex-direction: column; align-items: stretch; gap: 6px; width: calc(80px + max(0px, env(safe-area-inset-left) - 5px)); flex: 0 0 auto; box-sizing: border-box; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
+  flex-direction: column; align-items: stretch; gap: 6px; width: calc(80px + max(0px, var(--safe-left) - 5px)); flex: 0 0 auto; box-sizing: border-box; padding: max(6px, var(--safe-top)) 5px max(6px, var(--safe-bottom)) max(5px, var(--safe-left));
   border-bottom: 0; border-right: 1px solid var(--line); overflow: hidden;
 }
 html[data-mob="land"] .tool-brand { display: none; }
 html[data-mob="land"] .tool-club { flex-direction: column; gap: 3px; padding: 6px 2px; text-align: center; justify-content: center; }
 html[data-mob="land"] .tool-club span { justify-items: center; width: 100%; }
 html[data-mob="land"] .tool-club b { display: none; }
-html[data-mob="land"] .tools { flex-direction: column; justify-content: center; flex: 1 1 auto; overflow: hidden; gap: 2px; min-height: 0; }
-html[data-mob="land"] .tool { min-width: 0; width: 100%; justify-items: center; gap: 2px; padding: 6px 2px; font-size: .66rem; }
+html[data-mob="land"] .tools { flex-direction: column; flex: 1 1 auto; overflow-y: auto; gap: 2px; min-height: 0; }
+html[data-mob="land"] .tool { flex: none; min-width: 0; width: 100%; min-height: 40px; justify-items: center; align-content: center; gap: 2px; padding: 4px 2px; font-size: .66rem; }
 html[data-mob="land"] .tool svg { width: 20px; height: 20px; }
 html[data-mob="land"] .tool::after { left: 0; right: auto; top: 22%; bottom: 22%; width: 3px; height: auto; transform: scaleY(0); }
 html[data-mob="land"] .tool[aria-current="page"]::after, html[data-mob="land"] .tool-more[data-on]::after { transform: none; }
 html[data-mob="land"] .tool-status { display: none; }
 html[data-mob="land"] .toolbar .play { width: 100%; justify-content: center; padding: 10px 2px; font-size: .72rem; white-space: normal; line-height: 1.1; text-align: center; }
 
+@media (max-height: 360px) {
+  html[data-mob="land"] .toolbar { gap: 4px; }
+  html[data-mob="land"] .tool-club { flex-direction: row; gap: 3px; padding: 3px 1px; }
+  html[data-mob="land"] .tool-club .crest { width: 24px; height: 24px; }
+  html[data-mob="land"] .tool-club small { font-size: .64rem; }
+  html[data-mob="land"] .tools { gap: 0; }
+  html[data-mob="land"] .tool { min-height: 32px; gap: 1px; padding: 1px 2px; line-height: 1.05; }
+  html[data-mob="land"] .tool svg { width: 18px; height: 18px; }
+  html[data-mob="land"] .toolbar .play { min-height: 36px; padding: 6px 2px; }
+}
+
 /* ---------- em pé: cabeçalho em cima, abas embaixo ---------- */
 html[data-mob="port"] .game { grid-template-rows: auto minmax(0, 1fr) auto; }
 /* Cabeçalho: clube (abre a gaveta) e Jogar; embaixo, data e mercado numa linha só. O menu principal fica no "Mais". */
 html[data-mob="port"] .toolbar {
   display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'club play' 'status status';
-  gap: 4px 8px; padding: calc(6px + env(safe-area-inset-top)) 10px 5px; position: relative;
+  gap: 4px 8px; padding: calc(6px + var(--safe-top)) max(10px, var(--safe-right)) 5px max(10px, var(--safe-left));
 }
 html[data-mob="port"] .tool-brand { display: none; }
 html[data-mob="port"] .tool-club { grid-area: club; justify-self: stretch; max-width: 100%; }
 html[data-mob="port"] .tool-club b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.12; }
-html[data-mob="port"] .toolbar .play { grid-area: play; align-self: center; padding: 10px 14px; }
+html[data-mob="port"] .toolbar .play { grid-area: play; align-self: center; min-height: 44px; max-width: 46vw; padding: 8px 12px; line-height: 1.15; white-space: normal; }
+html[data-mob] .toolbar .play svg { flex: none; }
 html[data-mob="port"] .tool-status { grid-area: status; margin: 0; flex-direction: row !important; align-items: center !important; justify-content: space-between; font-size: .74rem; }
 html[data-mob="port"] .tools {
-  position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; gap: 0; overflow-x: auto; overflow-y: hidden;
-  padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--bg-2); border-top: 1px solid var(--line);
-  box-shadow: 0 -8px 24px #0005; scroll-snap-type: x proximity;
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr);
+  align-items: center; gap: 0; overflow: visible;
+  padding: 4px max(4px, var(--safe-right)) calc(4px + var(--safe-bottom)) max(4px, var(--safe-left));
+  background: var(--bg-2); border-top: 1px solid var(--line);
 }
-html[data-mob="port"] .tool { flex: 0 0 auto; min-width: 68px; padding: 6px 4px 5px; font-size: .66rem; scroll-snap-align: start; }
+html[data-mob="port"] .tool {
+  display: grid; grid-template-rows: 22px auto; align-content: center; justify-items: center;
+  width: 100%; min-width: 0; min-height: calc(var(--mobile-tabs-height) - 9px);
+  gap: 3px; padding: 4px 1px; font-size: .69rem; line-height: 1.1;
+}
+html[data-mob="port"] .tool svg { width: 22px; height: 22px; display: block; }
 html[data-mob="port"] .tool::after { bottom: auto; top: 0; }
-html[data-mob="port"] .board { padding-bottom: 10px; }
+html[data-mob="port"] .board { padding-left: max(10px, var(--safe-left)); padding-right: max(10px, var(--safe-right)); }
 html[data-mob="port"] .game-body { min-height: 0; }
 
 /* ---------- menu principal ---------- */
-html[data-mob] .fc-skip { right: 14px; bottom: calc(14px + env(safe-area-inset-bottom)); }
+html[data-mob] .fc-skip { right: 14px; bottom: calc(14px + var(--safe-bottom)); }
 html[data-mob="land"] .fc-menu { min-height: calc(var(--vh, 100vh) / var(--ui-zoom)); grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); grid-template-rows: auto minmax(0, 1fr);
-  column-gap: 22px; padding: 0 max(18px, env(safe-area-inset-right)) 0 max(18px, env(safe-area-inset-left)); }
+  column-gap: 22px; padding: 0 max(18px, var(--safe-right)) 0 max(18px, var(--safe-left)); }
 html[data-mob="land"] .fc-top { grid-column: 1 / -1; padding: 14px 0 4px; }
 html[data-mob="land"] .fc-brand .logo.big { font-size: 1.5rem; }
 html[data-mob="land"] .fc-body { grid-template-columns: 1fr; padding: 0; align-content: center; }
@@ -98,8 +122,8 @@ html[data-mob="land"] .fc-foot { grid-template-columns: 1fr; align-content: cent
 html[data-mob="land"] .fc-foot .db-box { padding: 12px 14px; }
 html[data-mob="land"] .fc-meta { justify-items: start; text-align: left; gap: 6px; }
 html[data-mob="land"] .fc-meta .menu-stats { justify-content: flex-start; flex-wrap: wrap; }
-html[data-mob="port"] .fc-menu { min-height: var(--vh, 100vh); padding-bottom: env(safe-area-inset-bottom); }
-html[data-mob="port"] .fc-top { padding: calc(18px + env(safe-area-inset-top)) 20px 0; }
+html[data-mob="port"] .fc-menu { min-height: var(--vh, 100vh); padding-bottom: var(--safe-bottom); }
+html[data-mob="port"] .fc-top { padding: calc(18px + var(--safe-top)) 20px 0; }
 html[data-mob="port"] .fc-body { padding: 0 20px; align-content: center; }
 html[data-mob="port"] .fc-item { padding: 12px 0 12px 20px; }
 html[data-mob="port"] .fc-item span { font-size: 1.45rem; }
@@ -107,14 +131,14 @@ html[data-mob="port"] .fc-foot { padding: 0 16px 18px; gap: 12px; }
 html[data-mob="port"] .fc-meta .menu-stats { flex-wrap: wrap; gap: 4px 12px; }
 
 /* ---------- telas de menu (carregar, banco, nova carreira) ---------- */
-html[data-mob] .menu-screen { padding: 10px; padding-top: max(10px, env(safe-area-inset-top)); padding-bottom: max(10px, env(safe-area-inset-bottom)); place-items: start center; }
+html[data-mob] .menu-screen { padding: 10px; padding-top: max(10px, var(--safe-top)); padding-bottom: max(10px, var(--safe-bottom)); place-items: start center; }
 html[data-mob] .dialog-page { width: 100%; }
 html[data-mob="port"] .dialog-head { flex-wrap: wrap; gap: 8px; }
 html[data-mob="port"] .dialog-head h1 { order: 3; flex: 1 0 100%; text-align: left; font-size: 1.25rem; }
 html[data-mob] .dialog-head .theme-toggle { display: none; }
 
 /* ---------- escolha do clube ---------- */
-html[data-mob] .picker-screen { padding: 8px max(10px, env(safe-area-inset-right)) 8px max(10px, env(safe-area-inset-left)); }
+html[data-mob] .picker-screen { padding: 8px max(10px, var(--safe-right)) 8px max(10px, var(--safe-left)); }
 html[data-mob] .picker { gap: 8px; }
 html[data-mob] .picker-head .theme-toggle { display: none; }
 html[data-mob] .picker-foot small { display: none; }
@@ -154,9 +178,7 @@ html[data-mob="port"] .pick-pitch { min-height: 0; }
 html[data-mob] .tool-more { display: grid !important; }
 html[data-mob] .tool-extra { display: none !important; }
 html[data-mob="port"] .tool-more[data-on]::after { transform: none; }
-html[data-mob="port"] .tools { overflow: visible; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
-html[data-mob="port"] .tool { min-width: 0; width: 100%; }
-html[data-mob] .tool span { display: block !important; overflow: visible; text-overflow: clip; white-space: nowrap; letter-spacing: -.01em; }
+html[data-mob] .tool span { display: block !important; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; letter-spacing: -.01em; }
 /* Rótulo curto no lugar do nome comprido ("Competições" vira "Tabelas"). */
 html[data-mob] .tool span[data-short] { font-size: 0; }
 html[data-mob] .tool span[data-short]::before { content: attr(data-short); font-size: .66rem; }
@@ -165,13 +187,14 @@ html[data-mob="port"] .tool-status { display: flex !important; }
 /* Painel "Mais" (src/mobile.js): grade grande com as outras telas, opções e menu principal. */
 .mob-more { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; display: grid; align-items: end; justify-items: center; background: #000a; animation: mob-fade .16s ease-out; }
 .mob-more-panel {
-  width: 100%; max-width: 560px; box-sizing: border-box; padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+  width: 100%; max-width: 560px; max-height: calc(var(--vh, 100vh) - var(--safe-top)); overflow-y: auto; overscroll-behavior: contain;
+  box-sizing: border-box; padding: 12px max(12px, var(--safe-right)) calc(14px + var(--safe-bottom)) max(12px, var(--safe-left));
   border: 1px solid var(--line, #ffffff1f); border-bottom: 0; border-radius: 20px 20px 0 0; background: var(--bg-2, #101820); color: var(--ink, #eef3f7);
   box-shadow: 0 -16px 50px #0009; animation: mob-up .2s cubic-bezier(.2, .8, .2, 1);
 }
 .mob-more-panel header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
 .mob-more-panel header b { font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim, #9aa7b4); }
-.mob-more-x { border: 0; background: var(--panel-2, #ffffff12); color: inherit; width: 34px; height: 34px; border-radius: 50%; font-size: 1rem; }
+.mob-more-x { border: 0; background: var(--panel-2, #ffffff12); color: inherit; width: 44px; height: 44px; border-radius: 50%; font-size: 1rem; }
 .mob-more-panel nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
 .mob-more-item {
   display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 70px; padding: 10px 4px;
@@ -184,7 +207,7 @@ html[data-mob="port"] .tool-status { display: flex !important; }
 .mob-more-panel footer .mob-more-item svg { width: 20px; height: 20px; color: var(--dim, #9aa7b4); }
 .mob-more-item svg { width: 24px; height: 24px; color: var(--accent, #c6f36b); }
 .mob-more-item[aria-current] { border-color: var(--accent, #c6f36b); background: color-mix(in srgb, var(--accent, #c6f36b) 14%, transparent); }
-html[data-mob="land"] .mob-more-panel { max-width: 620px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+html[data-mob="land"] .mob-more-panel { max-width: 620px; padding-bottom: calc(12px + var(--safe-bottom)); }
 html[data-mob="land"] .mob-more-panel nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 html[data-mob="land"] .mob-more-item { min-height: 60px; padding: 8px 4px; }
 @keyframes mob-fade { from { opacity: 0; } }
@@ -193,16 +216,19 @@ html[data-mob="land"] .mob-more-item { min-height: 60px; padding: 8px 4px; }
 html[data-mob="port"] .tool-status .market-chip { padding: 1px 8px; }
 
 /* "Salvo" e avisos acima das barras. */
-html[data-mob="port"] .cine-save { bottom: calc(70px + env(safe-area-inset-bottom)); left: 12px; }
+html[data-mob="port"] .cine-save { bottom: calc(var(--mobile-tabs-height) + 12px + var(--safe-bottom)); left: 12px; }
 html[data-mob="land"] .cine-save { left: auto; right: 12px; bottom: 10px; }
-html[data-mob="port"] .toast { bottom: calc(74px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
+html[data-mob="port"] .toast { bottom: calc(var(--mobile-tabs-height) + 16px + var(--safe-bottom)); max-width: calc(100vw - 24px); }
 html[data-mob="land"] .toast { bottom: 10px; }
 
 
 /* ---------- janelas (modais) ---------- */
-html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
+html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, var(--safe-top)); padding-bottom: max(8px, var(--safe-bottom)); padding-left: max(8px, var(--safe-left)); padding-right: max(8px, var(--safe-right)); }
+html[data-mob="port"] .modal-back, html[data-mob="port"] .live-back, .mob-more { bottom: auto; height: var(--vh, 100vh); }
 html[data-mob="port"] .modal-back { place-items: end center; }
-html[data-mob="port"] .modal, html[data-mob="port"] .modal.wide { width: 100%; max-height: calc(var(--vh, 100vh) - 16px); border-radius: 18px; }
+html[data-mob] .modal > header { min-width: 0; }
+html[data-mob] .modal > header .icon-only { flex: none; min-width: 40px; min-height: 40px; }
+html[data-mob="port"] .modal, html[data-mob="port"] .modal.wide { width: 100%; max-height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); border-radius: 18px; min-width: 0; }
 html[data-mob] .modal .actions .button, html[data-mob] .sheet-actions .button { min-height: 40px; }
 html[data-mob] .sheet-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 html[data-mob="port"] .menu-pair { grid-template-columns: 1fr; }
@@ -218,26 +244,40 @@ html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(9), html[data
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(10), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(10) { display: none; }
 html[data-mob="port"] .market-table th:nth-child(3), html[data-mob="port"] .market-table td:nth-child(3),
 html[data-mob="port"] .market-table th:nth-child(7), html[data-mob="port"] .market-table td:nth-child(7) { display: none; }
-html[data-mob="port"] .market-table td:last-child .button:not(.primary) { display: none; }
 html[data-mob="port"] .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 html[data-mob] .squad-table td, html[data-mob] .squad-table th { padding-top: 0; padding-bottom: 0; }
 html[data-mob] .squad-table tbody tr { height: 34px; }
 html[data-mob="land"] .squad-table tbody tr { height: 30px; }
-html[data-mob] .squad-wrap { --n: 0 !important; }
+html[data-mob] .squad-table:not(.market-table) tbody td { height: 34px; vertical-align: middle; }
+html[data-mob="land"] .squad-table:not(.market-table) tbody td { height: 30px; }
+html[data-mob="port"] .squad-table:not(.market-table) { table-layout: fixed; }
+html[data-mob="port"] .squad-table .col-pos { width: 42px; }
+html[data-mob="port"] .squad-table .col-skill { width: 55px; }
+html[data-mob="port"] .squad-table .col-fitness { width: 53px; }
+html[data-mob="port"] .squad-table .col-value { width: 61px; }
+html[data-mob="port"] .squad-table:not(.market-table) th { padding: 3px; font-size: .65rem; letter-spacing: 0; }
+html[data-mob="port"] .squad-table td.name { min-width: 0; max-width: none; white-space: normal; overflow-wrap: anywhere; line-height: 1.2; padding-block: 4px; }
+html[data-mob="port"] .squad-table .star { width: 14px; }
+html[data-mob="port"] .squad-table td.energy .bar { max-width: 100%; }
 
 /* ---------- telas da carreira (em pé) ---------- */
 html[data-mob="port"] .board-head { gap: 6px 10px; }
 html[data-mob="port"] .board-head h1 { font-size: 1.3rem; }
 html[data-mob="port"] .board-head .tabs { margin-left: 0; flex-wrap: wrap; }
-html[data-mob="port"] .head-facts { flex-wrap: wrap; }
-html[data-mob="port"] .board-head:has(.lineup-help) { flex-wrap: wrap; }
-html[data-mob="port"] .board-head .lineup-help { flex: 1 0 100%; white-space: normal; order: 3; }
+html[data-mob] .board-head { min-width: 0; }
+html[data-mob] .board-head .field { max-width: 100%; }
+html[data-mob] .board-head .field select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+html[data-mob] .head-facts { flex-wrap: wrap; }
+html[data-mob] .board-head:has(.lineup-help) .head-facts { flex-wrap: wrap; flex: 0 1 auto; min-width: 0; }
+html[data-mob] .board-head:has(.lineup-help) { flex-wrap: wrap; }
+html[data-mob] .board-head .lineup-help { flex: 1 0 100%; white-space: normal; order: 3; }
 html[data-mob="port"] .lineup-grid, html[data-mob="port"] .bf-lineup { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .lineup-grid.fill .lineup-side { overflow: visible; }
 html[data-mob="port"] .bf-lineup .pitch-wrap, html[data-mob="port"] .bf-lineup .pitch { width: 100%; max-width: 100%; }
 html[data-mob="port"] .board:has(.bf-lineup) { overflow-y: auto; }
 html[data-mob="port"] .agenda-list { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-html[data-mob="port"] .ag-row { min-height: 38px; }
+html[data-mob] .ag-row { min-width: 0; min-height: 36px; grid-template-columns: 22px 32px 14px minmax(0, 1fr) 43px 20px; gap: 5px; padding: 2px 6px; }
+html[data-mob] .ag-club { min-width: 0; white-space: normal; overflow-wrap: anywhere; line-height: 1.15; }
 html[data-mob="port"] .tv, html[data-mob="port"] .teams-grid { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .tv-clubs { grid-template-rows: none; max-height: 210px; overflow: auto; }
 html[data-mob="port"] .tv-squad { grid-auto-flow: row; grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
@@ -270,7 +310,7 @@ html[data-mob="port"] .bf-feature-events { padding: 6px 0 0; margin: 0; }
 html[data-mob="port"] .live > footer { flex-wrap: wrap; gap: 6px; padding: 8px 10px; justify-content: center; }
 html[data-mob="port"] .live > footer .button { min-height: 38px; }
 /* Substituições: placar em cima, depois o seu time (campo grande), depois o adversário. */
-html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))); }
+html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); }
 html[data-mob="port"] .live.bf.subs-mode .live-main { overflow-y: auto; }
 html[data-mob="port"] .bf-subs { height: auto; grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .bf-center { order: -1; position: sticky; top: -10px; z-index: 4; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; padding: 8px; }
@@ -287,11 +327,9 @@ html[data-mob="port"] .bf-side .bf-bench, html[data-mob="port"] .bf-side.away .b
 html[data-mob="port"] .bf-bench-head { position: sticky; left: 0; grid-row: 1; grid-column: 1 / span 4; }
 html[data-mob="port"] .bf-pitch { width: 100%; height: auto; aspect-ratio: 68 / 80; }
 html[data-mob="port"] .bf-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-html[data-mob="port"] .toolbar { z-index: 31; }
-html[data-mob="port"].drawer-open .toolbar { z-index: 2; }
 
 /* Aviso do app Android: versão nova já baixada. */
-.mob-update { position: fixed; z-index: 70; left: max(8px, env(safe-area-inset-left)); right: max(8px, env(safe-area-inset-right)); top: calc(8px + env(safe-area-inset-top)); margin: 0 auto; max-width: 520px; display: flex; align-items: center; gap: 10px;
+.mob-update { position: fixed; z-index: 70; left: max(8px, var(--safe-left)); right: max(8px, var(--safe-right)); top: calc(8px + var(--safe-top)); margin: 0 auto; max-width: 520px; display: flex; align-items: center; gap: 10px;
   padding: 8px 8px 8px 14px; border: 1px solid #c6f36b88; border-radius: 14px; background: #0d1520f5; color: #eef3f7; font: 600 .9rem/1.25 Inter, system-ui, sans-serif; box-shadow: 0 12px 40px #000a; }
 .mob-update span { flex: 1 1 auto; min-width: 0; }
 .mob-update button { white-space: nowrap; }
@@ -316,10 +354,11 @@ html[data-mob="port"] .bf-row .bf-team { min-width: 0; overflow: hidden; }
 html[data-mob="port"] .bf-row .bf-team > span:not(.crest) { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html[data-mob="port"] .bf-score-line .bf-team.big { min-width: 0; overflow: hidden; }
 html[data-mob="port"] .bf-stats { width: 100%; table-layout: fixed; }
-html[data-mob="port"] .academy .group-head { flex-wrap: wrap; gap: 8px; }
-html[data-mob="port"] .academy .levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
-html[data-mob="port"] .academy .levels .level { min-width: 0; padding: 6px 2px; }
-html[data-mob="port"] .academy .hint { overflow-wrap: anywhere; }
+html[data-mob] .academy .group-head { flex-wrap: wrap; gap: 8px; }
+html[data-mob] .academy .levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
+html[data-mob] .academy .levels .level { min-width: 0; padding: 6px 2px; }
+html[data-mob] .academy .levels .level small { overflow-wrap: anywhere; }
+html[data-mob] .academy .hint { overflow-wrap: anywhere; }
 html[data-mob="port"] .board > *, html[data-mob="port"] .panel { min-width: 0; max-width: 100%; }
 html[data-mob] .board .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; min-width: 0; }
 html[data-mob="port"] .gs-grid { grid-template-columns: minmax(0, 1fr); gap: 4px 0; }
@@ -432,12 +471,10 @@ html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) { -webkit-l
 }
 
 /* ---------- rolagem ---------- */
-/* Quem rola é a área da tela (.board), não a página: o redesenho a cada toque guarda a posição (nada pisca nem
-   volta ao topo) e o fim do conteúdo ganha um espaço do tamanho da barra de baixo, para nada ficar escondido. */
+/* O conteúdo rola dentro da moldura. A barra inferior ocupa a última linha da grade. */
 html[data-mob] .game { overflow: hidden; }
 html[data-mob] .game-body { min-height: 0; overflow: hidden; }
 html[data-mob] .board { overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; min-height: 0; }
-html[data-mob="port"] .board::after { content: ''; flex: none; height: calc(56px + env(safe-area-inset-bottom)); }
 /* Escalação: o campo deixa rolar a tela com o dedo (só os jogadores são arrastáveis). */
 html[data-mob] .bf-lineup .pitch, html[data-mob] .bf-pitch { touch-action: pan-y; }
 html[data-mob="port"] .bf-lineup .pitch { aspect-ratio: 68 / 64; }
@@ -450,7 +487,8 @@ html[data-mob="port"] .bf-center .bf-scoreboard { font-size: 1.3rem; }
 html[data-mob="port"] .bf-center .bf-clock b { font-size: 1.2rem; }
 html[data-mob="port"] .bf-center > .button { min-height: 38px; }
 /* Em pé, estas telas crescem com o conteúdo e rolam junto com a área (em vez de se espremer na altura da tela). */
-html[data-mob="port"] .board > :is(.lineup-grid, .agenda-list, .tv, .teams-grid).fill { flex: none; min-height: 0; height: auto; }
+html[data-mob="port"] .board > :is(.lineup-grid, .agenda-list, .tv, .teams-grid, .market).fill { flex: none; min-height: 0; height: auto; }
+html[data-mob] .market .subtabs { display: flex; flex-wrap: wrap; max-width: 100%; }
 html[data-mob="port"] .agenda-list { max-height: none; grid-auto-rows: auto; }
 /* Cabeçalho fixo da rodada: cobre também a faixa de cima (a lista não aparece por cima dele ao rolar). */
 html[data-mob] .bf-top:not(.sp-top) { box-shadow: 0 -16px 0 #11261a; }
@@ -458,12 +496,14 @@ html[data-mob="land"] .bf-row .bf-team { font-size: .78rem; }
 html[data-mob="land"] .bf-score-line .bf-team.big { min-width: 0; overflow: hidden; white-space: normal; line-height: 1.12; }
 
 /* ---------- celular: partida só do meu jogo, com o campo animado ---------- */
-html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))); max-height: none; background: #0c1d13; }
+html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); max-height: none; background: #0c1d13; }
 html[data-mob] .live.bf.mm-mode .live-main { padding: 8px; overflow: hidden; display: block; }
-html[data-mob] .live.bf.mm-mode > footer { padding: 6px 8px; gap: 6px; justify-content: center; flex-wrap: nowrap; }
-html[data-mob] .live.bf.mm-mode > footer .button { min-height: 36px; padding: 0 12px; }
+html[data-mob] .live.bf.mm-mode > footer { padding: 6px 8px; gap: 6px; justify-content: center; flex-wrap: wrap; }
+html[data-mob] .live.bf.mm-mode > footer .button { min-height: 36px; padding: 0 9px; }
+html[data-mob] .live.bf.mm-mode > footer .button[data-action="live-next"] { min-width: 0; white-space: normal; }
 .mm { height: 100%; display: grid; gap: 8px; min-height: 0; }
-html[data-mob="port"] .mm { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+html[data-mob="port"] .mm { grid-template-rows: auto min(60vw, clamp(108px, calc(var(--vh, 100vh) - 390px), 290px)) minmax(94px, 1fr) auto; }
+html[data-mob="port"] .live.bf.mm-mode .live-main { overflow-y: auto; }
 html[data-mob="land"] .mm { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; grid-template-areas: 'field head' 'field info' 'field act'; }
 html[data-mob="land"] .mm-head { grid-area: head; }
 html[data-mob="land"] .mm-field { grid-area: field; }
@@ -487,7 +527,7 @@ html[data-mob="land"] .mm-act { grid-area: act; }
 .mm-progress { height: 4px; border-radius: 4px; background: #ffffff1c; overflow: hidden; }
 .mm-progress i { display: block; height: 100%; background: #c5fb79; transition: width .3s linear; }
 
-.mm-field { min-height: 0; min-width: 0; display: grid; place-items: center; }
+.mm-field { min-height: 0; min-width: 0; display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; }
 .mm-pitch { position: relative; width: 100%; aspect-ratio: 105 / 68; border-radius: 10px; overflow: hidden; border: 2px solid #ffffff59;
   background: repeating-linear-gradient(90deg, #2f8a3d 0 9.09%, #2a7d37 9.09% 18.18%); box-shadow: inset 0 0 40px #00000045, 0 6px 18px #0006; contain: layout paint; }
 .mm-l { position: absolute; border: 2px solid #ffffff70; pointer-events: none; }
@@ -606,7 +646,7 @@ html[data-calm="1"] .toolbar .button.play { animation: none; }
 html[data-mob] .button:not(.primary) { border-radius: 10px; }
 
 /* Barra de baixo (em pé) e trilho (deitado): vidro escuro, aba ativa em pílula limão. */
-html[data-mob="port"] .tools { background: #07120bdd; -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); border-top: 1px solid var(--m-edge); box-shadow: 0 -10px 30px #0009; }
+html[data-mob="port"] .tools { background: #07120b; border-top: 1px solid var(--m-edge); box-shadow: 0 -10px 30px #0009; }
 html[data-mob] .tools .tool[aria-current], html[data-mob] .tools .tool-more[data-on] { color: var(--m-lime); }
 html[data-mob] .tools .tool[aria-current] svg, html[data-mob] .tools .tool-more[data-on] svg { filter: drop-shadow(0 0 6px #c5fb7988); }
 html[data-mob="port"] .tools .tool[aria-current]::before { content: ''; position: absolute; top: 4px; left: 50%; width: 46px; height: 28px; translate: -50% 0; border-radius: 999px; background: #c5fb7922; z-index: -1; }
@@ -740,3 +780,11 @@ html[data-mob] .mm-pitch .mm-players .mm-p:is(.card-y, .card-r)::after { content
 html[data-mob] .mm-pitch .mm-players .mm-p.card-r::after { background: #e5322d; }
 @media (prefers-reduced-motion: reduce) { .mm-net.ripple, .mm-mark.show { animation: none; opacity: 1; } }
 .mm-mark.txt { font-size: 11px; font-weight: 900; letter-spacing: .03em; text-transform: uppercase; color: #c5fb79; padding: 4px 7px; }
+
+@media (max-width: 720px) {
+  html[data-mob="land"] .board > :is(.agenda-list, .tv).fill { flex: none; }
+  html[data-mob="land"] .agenda-list { grid-auto-flow: row; grid-template: none / minmax(0, 1fr); max-height: none; }
+  html[data-mob="land"] .tv { grid-template-columns: minmax(0, 1fr); }
+  html[data-mob="land"] .tv-clubs { grid-template-rows: none; max-height: 160px; overflow: auto; }
+  html[data-mob="land"] .squad-wrap { overflow-x: auto; }
+}

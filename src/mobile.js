@@ -49,42 +49,30 @@ globalThis.BRASFCMobile = (() => {
   }
   function pref() { try { return ['deitada', 'em-pe'].includes(localStorage.getItem(KEY)) ? localStorage.getItem(KEY) : 'auto'; } catch { return 'auto'; } }
   const touch = () => !!window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+  const visualViewport = window.visualViewport;
+  let current = null;
   function layout() {
     const w = window.innerWidth, h = window.innerHeight;
+    // O teclado pode deixar a área visível mais larga que alta sem o aparelho ter girado.
+    if (current && document.activeElement?.matches('input, textarea, select') &&
+        screen.width !== screen.height && (w > h) !== (screen.width > screen.height)) return current;
     if (w > h) return h <= 540 ? 'land' : '';
     return w <= 900 ? 'port' : '';
   }
-  let current = null;
-  function apply() {
-    const mode = layout();
-    if (mode !== current) {
-      current = mode;
-      if (mode) root.dataset.mob = mode; else delete root.dataset.mob;
-      if (!mode) { root.classList.remove('drawer-open'); more(false); }
-      window.dispatchEvent(new CustomEvent('brasfc-layout', { detail: mode }));
-    }
-    fit(mode);
-    root.style.setProperty('--vh', window.innerHeight + 'px');
+  function syncHeight() {
+    const visible = visualViewport && Math.abs(visualViewport.scale - 1) < .01 ? visualViewport.height : window.innerHeight;
+    const height = Math.floor(Math.min(window.innerHeight, visible)) + 'px';
+    if (root.style.getPropertyValue('--vh') !== height) root.style.setProperty('--vh', height);
   }
-  // Escala da tela no celular: o navegador desenha a página um pouco menor (como um zoom de 86%), então cabe
-  // mais coisa sem ficar ilegível. É a escala do próprio navegador (meta viewport), não o "zoom" do CSS:
-  // toques, arrastar e soltar e posições continuam exatos no Safari e no WebView.
-  const viewport = document.querySelector('meta[name="viewport"]');
-  const BASE_VIEWPORT = viewport?.getAttribute('content') || 'width=device-width, initial-scale=1, viewport-fit=cover';
-  function fit(mode) {
-    if (!viewport) return;
-    let content = BASE_VIEWPORT;
-    if (mode && touch()) {
-      const a = screen.width || window.innerWidth, b = screen.height || window.innerHeight;
-      const short = Math.min(a, b), long = Math.max(a, b);
-      // Em pé: 86% em celular (tablet fica como está). Deitado: pela altura, entre 80% e 100%.
-      const scale = mode === 'port' ? (short >= 600 ? 1 : .86) : Math.max(.8, Math.min(1, short / 440));
-      if (scale < 1) {
-        const s = Math.round(scale * 1000) / 1000;
-        content = 'width=' + Math.round((mode === 'port' ? short : long) / s) + ', initial-scale=' + s + ', minimum-scale=' + s + ', maximum-scale=' + s + ', viewport-fit=cover';
-      }
-    }
-    if (viewport.getAttribute('content') !== content) viewport.setAttribute('content', content);
+  function apply() {
+    syncHeight();
+    const mode = layout();
+    if (mode === current) return;
+    current = mode;
+    if (mode) root.dataset.mob = mode; else delete root.dataset.mob;
+    root.classList.remove('drawer-open');
+    more(false);
+    window.dispatchEvent(new CustomEvent('brasfc-layout', { detail: mode }));
   }
   // Rotação: no app Android a ponte trava; no navegador só funciona em tela cheia ou no app instalado.
   async function lock(value = pref()) {
@@ -146,6 +134,7 @@ globalThis.BRASFCMobile = (() => {
 
   apply();
   window.addEventListener('resize', apply, { passive: true });
+  visualViewport?.addEventListener('resize', syncHeight, { passive: true });
   window.addEventListener('orientationchange', () => setTimeout(apply, 120));
   if (native) {
     root.classList.add('android-app');
@@ -158,13 +147,20 @@ globalThis.BRASFCMobile = (() => {
   function more(open) {
     const sheet = document.querySelector('.mob-more');
     const on = open === undefined ? !sheet : !!open;
-    if (!on) { sheet?.remove(); root.classList.remove('more-open'); return; }
+    const toggle = document.querySelector('[data-mobile="more"]');
+    if (!on) {
+      sheet?.remove();
+      root.classList.remove('more-open');
+      toggle?.setAttribute('aria-expanded', 'false');
+      if (sheet?.contains(document.activeElement) || sheet && document.activeElement === document.body) toggle?.focus();
+      return;
+    }
     if (sheet) return;
     const items = [...document.querySelectorAll('.tools .tool-extra')];
     if (!items.length) return;
     const box = document.createElement('div');
     box.className = 'mob-more';
-    box.innerHTML = '<div class="mob-more-panel" role="dialog" aria-label="Mais telas"><header><b>Mais telas</b><button type="button" class="mob-more-x" aria-label="Fechar">✕</button></header><nav></nav><footer></footer></div>';
+    box.innerHTML = '<div class="mob-more-panel" role="dialog" aria-modal="true" aria-label="Mais telas"><header><b>Mais telas</b><button type="button" class="mob-more-x" aria-label="Fechar">✕</button></header><nav></nav><footer></footer></div>';
     const grid = box.querySelector('nav'), foot = box.querySelector('footer');
     for (const item of items) {
       const copy = item.cloneNode(true);
@@ -177,6 +173,7 @@ globalThis.BRASFCMobile = (() => {
     }
     box.addEventListener('click', event => {
       const pick = event.target.closest('.mob-more-item');
+      if (!pick && event.target !== box && !event.target.closest('.mob-more-x')) return;
       more(false);
       if (!pick) return;
       const { action, value } = pick.dataset;
@@ -185,6 +182,8 @@ globalThis.BRASFCMobile = (() => {
     });
     document.body.append(box);
     root.classList.add('more-open');
+    toggle?.setAttribute('aria-expanded', 'true');
+    box.querySelector('.mob-more-x').focus();
   }
   document.addEventListener('click', event => {
     if (event.target.closest('[data-mobile="more"]')) { event.stopPropagation(); more(); }
@@ -198,13 +197,6 @@ globalThis.BRASFCMobile = (() => {
     if (event.target.closest('[data-action="drawer"]')) return;
     if (!event.target.closest('.club-panel') || event.target.closest('[data-action="view"], [data-action="route"], [data-action="menu"]')) drawer(false);
   }, true);
-  // Tocar duas vezes não dá zoom na página (o jogo já se ajusta à tela).
-  let lastTouch = 0;
-  document.addEventListener('touchend', event => {
-    const now = Date.now();
-    if (now - lastTouch < 320 && !event.target.closest('input, textarea, select')) event.preventDefault();
-    lastTouch = now;
-  }, { passive: false });
   lock();
 
   return {

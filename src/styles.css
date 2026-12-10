@@ -237,7 +237,8 @@ tr.pos-GOL { --pc: var(--gk); } tr.pos-DEF { --pc: var(--df); } tr.pos-MEI { --p
 .attr { color: var(--dim); }
 .attr.hi { color: var(--good); font-weight: 750; }
 .attr.lo { color: var(--faint); }
-.energy { display: flex; align-items: center; gap: 5px; min-width: 86px; }
+.energy { min-width: 86px; }
+.energy-meter { display: flex; align-items: center; justify-content: center; gap: 5px; }
 .energy small { width: 34px; text-align: right; }
 .traits-cell { color: var(--dim); font-size: .78rem; }
 .chip { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .72rem; font-weight: 700; background: var(--raise); color: var(--dim); }

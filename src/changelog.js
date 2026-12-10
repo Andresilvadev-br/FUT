@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.7.1',
+    date: '2026-12-10',
+    title: 'Ajustes nas telas do celular',
+    summary: 'A barra inferior mostra os ícones e os nomes completos das abas. O elenco aproveita a altura da tela e a energia fica alinhada com cada jogador.',
+    highlights: [],
+    novidades: [],
+    melhorias: ['As telas respeitam a área segura do aparelho e se adaptam ao teclado.'],
+    otimizacoes: [],
+    correcoes: ['Painel Mais, opções e partida ao vivo ajustados para telas pequenas em pé e deitadas.']
+  },
+  {
     version: '1.7.0',
     date: '2026-12-10',
     title: 'Partida 2D de verdade',
