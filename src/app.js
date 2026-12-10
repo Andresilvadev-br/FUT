@@ -799,7 +799,9 @@
     if (!box || !board || !wrap) return;
     const head = wrap.querySelector('thead')?.getBoundingClientRect().height || 30;
     const pager = box.querySelector('.pager')?.getBoundingClientRect().height || 40;
-    const bottom = board.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(board).paddingBottom) || 0);
+    // No celular em pé a barra de abas fica fixa por cima do fim da tela: a lista termina acima dela.
+    const nav = document.querySelector('.tools'), navTop = nav && getComputedStyle(nav).position === 'fixed' ? nav.getBoundingClientRect().top - 10 : Infinity;
+    const bottom = Math.min(navTop, board.getBoundingClientRect().bottom - (parseFloat(getComputedStyle(board).paddingBottom) || 0));
     const room = bottom - wrap.getBoundingClientRect().top - head - pager - 14;
     const fit = Math.max(6, Math.floor(room / MARKET_ROW));
     if (fit === marketPer) return;
@@ -3081,7 +3083,23 @@
     const scrollKey = route + '|' + (route === 'career' ? view : '');
     const scrolls = scrollKey === lastScrollKey ? [...app.querySelectorAll(SCROLLERS)].map(node => [scrollId(node), node.scrollTop, node.scrollLeft]).filter(([, top, left]) => top || left) : [];
     lastScrollKey = scrollKey;
+    // Imagens já desenhadas voltam para o mesmo lugar: recriar um <img> (logos em SVG) deixa a imagem em branco
+    // por um instante no Safari e a tela "pisca" a cada toque.
+    const drawn = new Map();
+    for (const img of app.querySelectorAll('img')) {
+      if (!img.complete || !img.naturalWidth) continue;
+      const key = img.getAttribute('src');
+      if (!drawn.has(key)) drawn.set(key, []);
+      drawn.get(key).push(img);
+    }
     app.innerHTML = pages[route]();
+    if (drawn.size) for (const img of app.querySelectorAll('img')) {
+      const old = drawn.get(img.getAttribute('src'))?.shift();
+      if (!old) continue;
+      for (const { name } of [...old.attributes]) if (!img.hasAttribute(name)) old.removeAttribute(name);
+      for (const { name, value } of [...img.attributes]) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
+      img.replaceWith(old);
+    }
     if (scrolls.length) {
       const fresh = new Map([...app.querySelectorAll(SCROLLERS)].map(node => [scrollId(node), node]));
       for (const [key, top, left] of scrolls) { const node = fresh.get(key); if (node) { node.scrollTop = top; node.scrollLeft = left; } }

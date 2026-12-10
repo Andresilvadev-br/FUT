@@ -15,7 +15,7 @@ window.BRASFC_CHANGELOG = [
     ],
     novidades: ['APK para Android 7 ou mais novo, com atualização automática do jogo e aviso quando sair um app novo.', 'Versão para navegador (celular e PC) com modo offline e aviso de versão nova.', 'Layout para celular: tela deitada (barra lateral) e tela em pé (uma coluna com abas embaixo).', 'Opções → Tela do celular: girar com o celular, sempre deitada ou sempre em pé, e botão de tela cheia.', 'Botão voltar do Android fecha janelas e menus antes de sair.'],
     melhorias: ['Partida ao vivo, substituições, finanças, patrocínio, base, times e configurações gráficas reorganizados para telas pequenas, sem nomes cortados.', 'Toque no jogador abre a ficha com as ações no celular; backup da carreira salva onde você escolher.', 'Site com botões para Windows, Android e navegador.'],
-    otimizacoes: ['No celular, sem zoom por toque duplo e com textos mínimos legíveis.'],
+    otimizacoes: ['No celular, a tela é desenhada em escala menor (86%) para caber mais coisa sem ficar ilegível, sem zoom por toque duplo.', 'Toda tela rola até o fim, sem nada escondido atrás da barra de baixo; na escalação e nas substituições dá para rolar arrastando pelo campo.', 'Tocar em patrocinadores e outras opções não faz mais a tela piscar.'],
     correcoes: []
   },
   {

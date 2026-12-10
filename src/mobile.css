@@ -12,8 +12,8 @@ html[data-mob] [data-drag], html[data-mob] [data-ldrag] { touch-action: none; -w
 html[data-mob] input, html[data-mob] select, html[data-mob] textarea { font-size: max(16px, 1em); }
 
 /* ---------- escala (deitado) ---------- */
-html[data-mob="land"] { --ui-zoom: var(--mob-zoom, .9); }
-html[data-mob="land"] #app, html[data-mob="land"] #toast { zoom: var(--ui-zoom); }
+/* A escala vem do meta viewport (src/mobile.js); --ui-zoom fica 1 e só resta nas contas de altura. */
+html[data-mob] { --ui-zoom: 1; }
 html[data-mob="land"] .menu-screen { min-height: calc(var(--vh, 100vh) / var(--ui-zoom)); }
 html[data-mob] .game { height: calc(var(--vh, 100vh) / var(--ui-zoom, 1)); }
 html[data-mob="land"] .modal, html[data-mob="land"] .live { max-height: calc(var(--vh, 100vh) / var(--ui-zoom) - 12px); }
@@ -81,7 +81,7 @@ html[data-mob="port"] .tools {
 }
 html[data-mob="port"] .tool { flex: 0 0 auto; min-width: 68px; padding: 6px 4px 5px; font-size: .66rem; scroll-snap-align: start; }
 html[data-mob="port"] .tool::after { bottom: auto; top: 0; }
-html[data-mob="port"] .board { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+html[data-mob="port"] .board { padding-bottom: 10px; }
 html[data-mob="port"] .game-body { min-height: 0; }
 
 /* ---------- menu principal ---------- */
@@ -373,7 +373,7 @@ html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
 /* ---------- nada recortado ---------- */
 /* Partida ao vivo em pé: nomes dos times em até duas linhas em vez de reticências. */
 html[data-mob="port"] .bf-top { top: -10px; }
-html[data-mob="port"] .bf-row .bf-team > span:not(.crest), html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) {
+html[data-mob] .bf-row .bf-team > span:not(.crest), html[data-mob] .bf-score-line .bf-team.big > span:not(.crest) {
   white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.12; overflow-wrap: anywhere;
 }
 html[data-mob="port"] .bf-row .bf-team { font-size: .76rem; align-items: center; min-height: 34px; height: auto; }
@@ -429,3 +429,29 @@ html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) { -webkit-l
   html[data-mob="port"] .bf-row .bf-team > span:not(.crest) { -webkit-line-clamp: 3; line-clamp: 3; }
   html[data-mob="port"] .bf-score-line .bf-team.big { font-size: .76rem; }
 }
+
+/* ---------- rolagem ---------- */
+/* Quem rola é a área da tela (.board), não a página: o redesenho a cada toque guarda a posição (nada pisca nem
+   volta ao topo) e o fim do conteúdo ganha um espaço do tamanho da barra de baixo, para nada ficar escondido. */
+html[data-mob] .game { overflow: hidden; }
+html[data-mob] .game-body { min-height: 0; overflow: hidden; }
+html[data-mob] .board { overflow-x: hidden; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; min-height: 0; }
+html[data-mob="port"] .board::after { content: ''; flex: none; height: calc(56px + env(safe-area-inset-bottom)); }
+/* Escalação: o campo deixa rolar a tela com o dedo (só os jogadores são arrastáveis). */
+html[data-mob] .bf-lineup .pitch, html[data-mob] .bf-pitch { touch-action: pan-y; }
+html[data-mob="port"] .bf-lineup .pitch { aspect-ratio: 68 / 64; }
+html[data-mob="port"] .bf-pitch { aspect-ratio: 68 / 64; }
+/* Intervalo e substituições em pé: o topo fixo (treinador, placar e botão) fica mais baixo. */
+html[data-mob="port"] .bf-center { padding: 6px 8px; gap: 4px 10px; }
+html[data-mob="port"] .bf-center .bf-turn { padding: 5px 8px; gap: 8px; }
+html[data-mob="port"] .bf-center .bf-turn .coach-face, html[data-mob="port"] .bf-center .bf-turn > :first-child { width: 40px; height: 40px; }
+html[data-mob="port"] .bf-center .bf-scoreboard { font-size: 1.3rem; }
+html[data-mob="port"] .bf-center .bf-clock b { font-size: 1.2rem; }
+html[data-mob="port"] .bf-center > .button { min-height: 38px; }
+/* Em pé, estas telas crescem com o conteúdo e rolam junto com a área (em vez de se espremer na altura da tela). */
+html[data-mob="port"] .board > :is(.lineup-grid, .agenda-list, .tv, .teams-grid).fill { flex: none; min-height: 0; height: auto; }
+html[data-mob="port"] .agenda-list { max-height: none; grid-auto-rows: auto; }
+/* Cabeçalho fixo da rodada: cobre também a faixa de cima (a lista não aparece por cima dele ao rolar). */
+html[data-mob] .bf-top:not(.sp-top) { box-shadow: 0 -16px 0 #11261a; }
+html[data-mob="land"] .bf-row .bf-team { font-size: .78rem; }
+html[data-mob="land"] .bf-score-line .bf-team.big { min-width: 0; overflow: hidden; white-space: normal; line-height: 1.12; }

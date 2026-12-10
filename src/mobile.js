@@ -63,10 +63,28 @@ globalThis.BRASFCMobile = (() => {
       if (!mode) { root.classList.remove('drawer-open'); more(false); }
       window.dispatchEvent(new CustomEvent('brasfc-layout', { detail: mode }));
     }
-    // Deitado: a interface encolhe um pouco para caber a mesma tela do computador sem perder a leitura.
-    const zoom = mode === 'land' ? Math.max(.8, Math.min(1, window.innerHeight / 440)) : 1;
-    root.style.setProperty('--mob-zoom', String(Math.round(zoom * 1000) / 1000));
+    fit(mode);
     root.style.setProperty('--vh', window.innerHeight + 'px');
+  }
+  // Escala da tela no celular: o navegador desenha a página um pouco menor (como um zoom de 86%), então cabe
+  // mais coisa sem ficar ilegível. É a escala do próprio navegador (meta viewport), não o "zoom" do CSS:
+  // toques, arrastar e soltar e posições continuam exatos no Safari e no WebView.
+  const viewport = document.querySelector('meta[name="viewport"]');
+  const BASE_VIEWPORT = viewport?.getAttribute('content') || 'width=device-width, initial-scale=1, viewport-fit=cover';
+  function fit(mode) {
+    if (!viewport) return;
+    let content = BASE_VIEWPORT;
+    if (mode && touch()) {
+      const a = screen.width || window.innerWidth, b = screen.height || window.innerHeight;
+      const short = Math.min(a, b), long = Math.max(a, b);
+      // Em pé: 86% em celular (tablet fica como está). Deitado: pela altura, entre 80% e 100%.
+      const scale = mode === 'port' ? (short >= 600 ? 1 : .86) : Math.max(.8, Math.min(1, short / 440));
+      if (scale < 1) {
+        const s = Math.round(scale * 1000) / 1000;
+        content = 'width=' + Math.round((mode === 'port' ? short : long) / s) + ', initial-scale=' + s + ', minimum-scale=' + s + ', maximum-scale=' + s + ', viewport-fit=cover';
+      }
+    }
+    if (viewport.getAttribute('content') !== content) viewport.setAttribute('content', content);
   }
   // Rotação: no app Android a ponte trava; no navegador só funciona em tela cheia ou no app instalado.
   async function lock(value = pref()) {

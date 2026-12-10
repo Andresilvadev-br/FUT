@@ -96,6 +96,9 @@ public class MainActivity extends Activity {
         settings.setMediaPlaybackRequiresUserGesture(false);
         settings.setTextZoom(100); // a fonte do sistema não estica o layout do jogo
         settings.setSupportZoom(false);
+        // Respeita o meta viewport do jogo (ele reduz a escala no celular para caber mais na tela).
+        settings.setUseWideViewPort(true);
+        settings.setLoadWithOverviewMode(true);
         settings.setBuiltInZoomControls(false);
         settings.setUserAgentString(settings.getUserAgentString() + " BRASFC-Android/" + BuildInfo.GAME_VERSION);
         web.addJavascriptInterface(new Bridge(), "BRASFCAndroid");
