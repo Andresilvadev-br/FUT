@@ -107,6 +107,80 @@ async function main() {
     await cdp('Page.navigate', { url: pathToFileURL(resolve('dist/BRASFC-V2.html')).href });
     await menu();
 
+    if (process.argv.includes('--mobile')) {
+      const resize = async (width, height) => {
+        await cdp('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor: 1, mobile: true, screenWidth: width, screenHeight: height,
+          screenOrientation: { type: width > height ? 'landscapePrimary' : 'portraitPrimary', angle: width > height ? 90 : 0 } });
+        await delay(240);
+      };
+      await cdp('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+      await resize(390, 844);
+      await click(button('new'));
+      await evaluate(`(() => {
+        const name = document.querySelector('[data-input="coach-name"]');
+        name.value = 'Mobile';
+        name.dispatchEvent(new Event('input', { bubbles: true }));
+      })()`);
+      await click(button('pick-open', 0));
+      await click(button('pick-confirm'));
+      await click(button('start'));
+      await until(() => found('.squad-wrap'), 'elenco no celular');
+      if (await found('.modal-back [data-action="close-modal"]')) await click('.modal-back [data-action="close-modal"]');
+
+      const viewportChecks = [[320, 568], [390, 844], [430, 932], [568, 320], [844, 390]];
+      for (const [width, height] of viewportChecks) {
+        const portrait = width < height;
+        await resize(width, height);
+        const geometry = await evaluate(`(${function (portrait) {
+          const root = document.documentElement;
+          const insets = portrait ? [32, 0, 24, 0] : [0, 31, 14, 31];
+          ['top', 'right', 'bottom', 'left'].forEach((edge, index) => root.style.setProperty('--safe-' + edge, insets[index] + 'px'));
+          const nav = document.querySelector('.tools');
+          const rail = nav.getBoundingClientRect();
+          const board = document.querySelector('.board').getBoundingClientRect();
+          const wrap = document.querySelector('.squad-wrap');
+          const row = wrap.querySelector('tbody tr');
+          const cell = row.querySelector('td.energy');
+          const energy = cell.querySelector('.bar').getBoundingClientRect();
+          const rowRect = row.getBoundingClientRect();
+          const tabs = [...nav.querySelectorAll('.tool')].filter(el => el.getBoundingClientRect().height);
+          const missingIcons = tabs.flatMap(el => {
+            const button = el.getBoundingClientRect();
+            const icon = el.querySelector('svg').getBoundingClientRect();
+            const label = el.querySelector('span').getBoundingClientRect();
+            const hit = document.elementFromPoint(icon.x + icon.width / 2, icon.y + icon.height / 2);
+            return icon.height >= 18 && icon.top >= button.top && label.bottom <= button.bottom &&
+              button.bottom <= rail.bottom + 1 && el.contains(hit) ? [] : [{ tab: el.textContent, hit: hit?.tagName, bottom: button.bottom, limit: rail.bottom }];
+          });
+          wrap.scrollTop = wrap.scrollHeight;
+          const last = wrap.querySelector('tbody tr:last-child').getBoundingClientRect();
+          return { mode: root.dataset.mob, count: tabs.length, missingIcons, pageFits: root.scrollWidth === innerWidth,
+            boardClear: portrait ? board.bottom <= rail.top + 1 : board.left >= rail.right,
+            navFits: rail.bottom <= visualViewport.height + 1,
+            energyAligned: getComputedStyle(cell).display === 'table-cell' && energy.top >= rowRect.top && energy.bottom <= rowRect.bottom,
+            lastRowVisible: last.bottom <= wrap.getBoundingClientRect().bottom + 1 };
+        }})(${portrait})`);
+        assert.deepEqual(geometry, { mode: portrait ? 'port' : 'land', count: 5, missingIcons: [], pageFits: true,
+          boardClear: true, navFits: true, energyAligned: true, lastRowVisible: true }, width + 'x' + height);
+        await click('[data-mobile="more"]');
+        assert.ok(await found('[data-mobile="more"][aria-expanded="true"]'));
+        await click('.mob-more ' + button('view', 'agenda'));
+        await until(() => found('.agenda-list'), 'agenda pelo painel Mais');
+        assert.ok(await found('[data-mobile="more"][aria-expanded="false"]'));
+        await click(button('view', 'squad'));
+      }
+      await resize(390, 844);
+      await click(button('view', 'market'));
+      await evaluate("document.querySelector('[data-input=mk-q]').focus()");
+      await cdp('Emulation.setDeviceMetricsOverride', { width: 390, height: 340, deviceScaleFactor: 1, mobile: true, screenWidth: 390, screenHeight: 844 });
+      await delay(260);
+      assert.ok(await evaluate("document.documentElement.dataset.mob === 'port' && document.activeElement.dataset.input === 'mk-q'"));
+      assert.deepEqual(exceptions, []);
+      assert.deepEqual(remote, []);
+      console.log(JSON.stringify({ mobile: viewportChecks, bottomTabs: 5, lastRow: true, keyboard: true }));
+      return;
+    }
+
     if (process.argv.includes('--storage')) {
       const result = await evaluate('(' + (async () => {
         const open = () => new Promise((done, fail) => {
