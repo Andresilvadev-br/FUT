@@ -8,13 +8,13 @@ window.BRASFC_CHANGELOG = [
     title: 'No celular e no navegador',
     summary: 'BRASFC V2 agora roda no Android (APK), no iPhone e em qualquer navegador, com um layout próprio para o celular: tela deitada com menu na lateral e tela em pé com uma coluna e abas embaixo. O APK se atualiza sozinho, como no Windows.',
     highlights: [
-      { demo: 'steps', title: 'Tela deitada', text: 'Com o celular deitado, as abas viram uma barra na lateral e o jogo usa a largura toda: elenco, escalação com arrastar e soltar, partida ao vivo e substituições cabem na tela, no toque.' },
-      { demo: 'steps', title: 'Tela em pé', text: 'Em pé, o jogo muda para uma coluna: Elenco, Escalação, Competições e Mercado ficam na barra de baixo e o resto em Mais. Tocar num jogador abre a ficha com Oferta, Observar, Vender e Emprestar.' },
+      { demo: 'steps', title: 'Tela deitada', text: 'Com o celular deitado, uma barra estreita na lateral mostra só o essencial (Elenco, Escalação, Tabelas, Mercado e Mais) e o jogo usa a largura toda: elenco, escalação com arrastar e soltar, partida ao vivo e substituições cabem na tela, no toque.' },
+      { demo: 'steps', title: 'Tela em pé', text: 'Em pé, o jogo muda para uma coluna: Elenco, Escalação, Tabelas e Mercado ficam na barra de baixo e o resto num painel Mais com botões grandes. Tocar num jogador abre a ficha com Oferta, Observar, Vender e Emprestar.' },
       { demo: 'steps', title: 'APK que se atualiza', text: 'O app Android confere a versão nova sozinho, baixa o jogo, confere o SHA-256 e avisa com Reiniciar agora. As carreiras ficam salvas no aparelho.' },
       { demo: 'steps', title: 'Jogar no navegador', text: 'Em brasfc.pages.dev/jogar dá para jogar sem instalar nada. No iPhone, use Adicionar à Tela de Início para abrir em tela cheia; depois da primeira vez, abre até sem internet.' }
     ],
     novidades: ['APK para Android 7 ou mais novo, com atualização automática do jogo e aviso quando sair um app novo.', 'Versão para navegador (celular e PC) com modo offline e aviso de versão nova.', 'Layout para celular: tela deitada (barra lateral) e tela em pé (uma coluna com abas embaixo).', 'Opções → Tela do celular: girar com o celular, sempre deitada ou sempre em pé, e botão de tela cheia.', 'Botão voltar do Android fecha janelas e menus antes de sair.'],
-    melhorias: ['Partida ao vivo, substituições, finanças, patrocínio, base, times e configurações gráficas reorganizados para telas pequenas.', 'Toque no jogador abre a ficha com as ações no celular; backup da carreira salva onde você escolher.', 'Site com botões para Windows, Android e navegador.'],
+    melhorias: ['Partida ao vivo, substituições, finanças, patrocínio, base, times e configurações gráficas reorganizados para telas pequenas, sem nomes cortados.', 'Toque no jogador abre a ficha com as ações no celular; backup da carreira salva onde você escolher.', 'Site com botões para Windows, Android e navegador.'],
     otimizacoes: ['No celular, sem zoom por toque duplo e com textos mínimos legíveis.'],
     correcoes: []
   },

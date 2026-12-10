@@ -60,7 +60,7 @@ globalThis.BRASFCMobile = (() => {
     if (mode !== current) {
       current = mode;
       if (mode) root.dataset.mob = mode; else delete root.dataset.mob;
-      if (!mode) root.classList.remove('drawer-open');
+      if (!mode) { root.classList.remove('drawer-open'); more(false); }
       window.dispatchEvent(new CustomEvent('brasfc-layout', { detail: mode }));
     }
     // Deitado: a interface encolhe um pouco para caber a mesma tela do computador sem perder a leitura.
@@ -104,7 +104,7 @@ globalThis.BRASFCMobile = (() => {
 
   // Botão Voltar do Android: fecha o que estiver aberto (grade, gaveta, janela). Devolve false se não havia nada.
   function back() {
-    if (root.classList.contains('more-open')) { root.classList.remove('more-open'); return true; }
+    if (document.querySelector('.mob-more')) { more(false); return true; }
     if (root.classList.contains('drawer-open')) { drawer(false); return true; }
     const open = document.querySelector('.upd-root, .cine-settings, .modal-back, .gs-back, .bf-subs');
     if (!open) return false;
@@ -135,10 +135,44 @@ globalThis.BRASFCMobile = (() => {
     window.addEventListener('load', () => setTimeout(() => console.info('BRASFC pronto · tela ' + (root.dataset.mob || 'pc') + ' · ' + (document.querySelector('[data-action="new"]') ? 'menu' : 'sem menu') + ' · ' + (typeof native.version === 'function' ? native.version() : '')), 1500));
   }
   if (touch()) root.classList.add('touch');
-  // Grade "Mais" (em pé): abre e fecha; qualquer escolha fecha.
+  // Painel "Mais": as telas menos usadas, em grade grande. Fica fora do #app (que é redesenhado a cada ação)
+  // e repassa o toque para o botão original da barra.
+  function more(open) {
+    const sheet = document.querySelector('.mob-more');
+    const on = open === undefined ? !sheet : !!open;
+    if (!on) { sheet?.remove(); root.classList.remove('more-open'); return; }
+    if (sheet) return;
+    const items = [...document.querySelectorAll('.tools .tool-extra')];
+    if (!items.length) return;
+    const box = document.createElement('div');
+    box.className = 'mob-more';
+    box.innerHTML = '<div class="mob-more-panel" role="dialog" aria-label="Mais telas"><header><b>Mais telas</b><button type="button" class="mob-more-x" aria-label="Fechar">✕</button></header><nav></nav><footer></footer></div>';
+    const grid = box.querySelector('nav'), foot = box.querySelector('footer');
+    for (const item of items) {
+      const copy = item.cloneNode(true);
+      copy.className = 'mob-more-item';
+      copy.removeAttribute('data-umx-press');
+      const label = copy.querySelector('span[data-short]');
+      if (label) label.removeAttribute('data-short');
+      // Telas na grade; Opções e Menu principal numa linha à parte, embaixo.
+      (copy.dataset.action === 'view' ? grid : foot).append(copy);
+    }
+    box.addEventListener('click', event => {
+      const pick = event.target.closest('.mob-more-item');
+      more(false);
+      if (!pick) return;
+      const { action, value } = pick.dataset;
+      const original = document.querySelector('.tools [data-action="' + action + '"]' + (value ? '[data-value="' + value + '"]' : ''));
+      original?.click();
+    });
+    document.body.append(box);
+    root.classList.add('more-open');
+  }
   document.addEventListener('click', event => {
-    if (event.target.closest('[data-mobile="more"]')) { root.classList.toggle('more-open'); return; }
-    if (root.classList.contains('more-open') && (event.target.closest('.tools [data-action]') || !event.target.closest('.tools'))) root.classList.remove('more-open');
+    if (event.target.closest('[data-mobile="more"]')) { event.stopPropagation(); more(); }
+  }, true);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && document.querySelector('.mob-more')) { event.stopPropagation(); more(false); }
   }, true);
   // Fechar a gaveta do clube ao escolher outra tela ou tocar fora dela.
   document.addEventListener('click', event => {
@@ -156,7 +190,7 @@ globalThis.BRASFCMobile = (() => {
   lock();
 
   return {
-    receive, back, pref, setPref, lock, drawer, saveFile, fullscreen, canFullscreen, standalone,
+    receive, back, pref, setPref, lock, drawer, more, saveFile, fullscreen, canFullscreen, standalone,
     get layout() { return current || ''; },
     get android() { return !!native; },
     get web() { return !!window.BRASFC_WEB; },

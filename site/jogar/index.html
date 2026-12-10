@@ -2550,7 +2550,7 @@ html[data-mob] .club-panel {
   overscroll-behavior: contain;
 }
 html[data-mob].drawer-open .club-panel { transform: none; }
-html[data-mob] .game-body::after { content: ''; position: fixed; inset: 0; z-index: 39; background: #000a; opacity: 0; pointer-events: none; transition: opacity .2s; }
+html[data-mob] .game-body::after { content: ''; position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 39; background: #000a; opacity: 0; pointer-events: none; transition: opacity .2s; }
 html[data-mob].drawer-open .game-body::after { opacity: 1; pointer-events: auto; }
 html[data-mob] .tool-club {
   display: flex; align-items: center; gap: 8px; min-width: 0; border: 1px solid var(--line); border-radius: 12px;
@@ -2563,32 +2563,35 @@ html[data-mob] .toolbar .theme-toggle, html[data-mob] .toolbar [data-action="the
 
 /* ---------- deitado: trilho à esquerda ---------- */
 html[data-mob="land"] .game { grid-template-rows: minmax(0, 1fr); grid-template-columns: auto minmax(0, 1fr); }
+/* Só o essencial: escudo e saldo (abre a gaveta), 4 abas + Mais, e Jogar. */
 html[data-mob="land"] .toolbar {
-  flex-direction: column; align-items: stretch; gap: 4px; width: 92px; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
+  flex-direction: column; align-items: stretch; gap: 6px; width: 80px; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
   border-bottom: 0; border-right: 1px solid var(--line); overflow: hidden;
 }
 html[data-mob="land"] .tool-brand { display: none; }
-html[data-mob="land"] .tool-club { flex-direction: column; gap: 2px; padding: 5px 4px; text-align: center; justify-content: center; }
+html[data-mob="land"] .tool-club { flex-direction: column; gap: 3px; padding: 6px 2px; text-align: center; justify-content: center; }
 html[data-mob="land"] .tool-club span { justify-items: center; width: 100%; }
-html[data-mob="land"] .tool-club b { max-width: 100%; font-size: .7rem; }
-html[data-mob="land"] .tools { flex-direction: column; flex: 1 1 auto; overflow-y: auto; overflow-x: hidden; gap: 1px; min-height: 0; }
-html[data-mob="land"] .tool { min-width: 0; width: 100%; grid-template-columns: 22px minmax(0, 1fr); justify-items: start; align-items: center; gap: 6px; padding: 7px 6px; font-size: .7rem; }
-html[data-mob="land"] .tool svg { width: 18px; height: 18px; }
+html[data-mob="land"] .tool-club b { display: none; }
+html[data-mob="land"] .tools { flex-direction: column; justify-content: center; flex: 1 1 auto; overflow: hidden; gap: 2px; min-height: 0; }
+html[data-mob="land"] .tool { min-width: 0; width: 100%; justify-items: center; gap: 2px; padding: 6px 2px; font-size: .66rem; }
+html[data-mob="land"] .tool svg { width: 20px; height: 20px; }
 html[data-mob="land"] .tool::after { left: 0; right: auto; top: 22%; bottom: 22%; width: 3px; height: auto; transform: scaleY(0); }
-html[data-mob="land"] .tool[aria-current="page"]::after { transform: none; }
+html[data-mob="land"] .tool[aria-current="page"]::after, html[data-mob="land"] .tool-more[data-on]::after { transform: none; }
 html[data-mob="land"] .tool-status { display: none; }
-html[data-mob="land"] .toolbar .play { width: 100%; justify-content: center; padding: 10px 4px; font-size: .74rem; white-space: normal; line-height: 1.1; text-align: center; }
+html[data-mob="land"] .toolbar .play { width: 100%; justify-content: center; padding: 10px 2px; font-size: .72rem; white-space: normal; line-height: 1.1; text-align: center; }
 
 /* ---------- em pé: cabeçalho em cima, abas embaixo ---------- */
 html[data-mob="port"] .game { grid-template-rows: auto minmax(0, 1fr) auto; }
+/* Cabeçalho: clube (abre a gaveta) e Jogar; embaixo, data e mercado numa linha só. O menu principal fica no "Mais". */
 html[data-mob="port"] .toolbar {
-  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'brand club play' 'status status status';
-  gap: 6px 8px; padding: calc(6px + env(safe-area-inset-top)) 10px 6px; position: relative;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: 'club play' 'status status';
+  gap: 4px 8px; padding: calc(6px + env(safe-area-inset-top)) 10px 5px; position: relative;
 }
-html[data-mob="port"] .tool-brand { grid-area: brand; }
-html[data-mob="port"] .tool-club { grid-area: club; justify-self: start; max-width: 100%; }
-html[data-mob="port"] .toolbar .play { grid-area: play; padding: 9px 14px; }
-html[data-mob="port"] .tool-status { grid-area: status; margin: 0; justify-content: space-between; font-size: .74rem; }
+html[data-mob="port"] .tool-brand { display: none; }
+html[data-mob="port"] .tool-club { grid-area: club; justify-self: stretch; max-width: 100%; }
+html[data-mob="port"] .tool-club b { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.12; }
+html[data-mob="port"] .toolbar .play { grid-area: play; align-self: center; padding: 10px 14px; }
+html[data-mob="port"] .tool-status { grid-area: status; margin: 0; flex-direction: row !important; align-items: center !important; justify-content: space-between; font-size: .74rem; }
 html[data-mob="port"] .tools {
   position: fixed; z-index: 30; left: 0; right: 0; bottom: 0; display: flex; gap: 0; overflow-x: auto; overflow-y: hidden;
   padding: 4px 4px calc(4px + env(safe-area-inset-bottom)); background: var(--bg-2); border-top: 1px solid var(--line);
@@ -2663,19 +2666,47 @@ html[data-mob="port"] .pick-ratings { grid-area: ratings; }
 html[data-mob="port"] .pick-count { grid-area: count; }
 html[data-mob="port"] .pick-pitch { min-height: 0; }
 
-/* ---------- barra de abas (em pé): 4 principais + Mais ---------- */
-.tool-more { display: none !important; }
-html[data-mob="port"] .tool-more { display: grid !important; }
+/* ---------- barra (os dois modos): 4 abas principais + Mais ---------- */
+.tool-more, .tool-mob { display: none !important; }
+html[data-mob] .tool-more { display: grid !important; }
+html[data-mob] .tool-extra { display: none !important; }
 html[data-mob="port"] .tool-more[data-on]::after { transform: none; }
 html[data-mob="port"] .tools { overflow: visible; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); }
 html[data-mob="port"] .tool { min-width: 0; width: 100%; }
-html[data-mob="port"] .tool span, html[data-mob="land"] .tool span { display: block !important; }
-html[data-mob="port"] .tool-extra { display: none; }
-html[data-mob="port"].more-open .tools { grid-template-columns: repeat(4, minmax(0, 1fr)); row-gap: 4px; padding-top: 10px; border-radius: 18px 18px 0 0; }
-html[data-mob="port"].more-open .tool-extra { display: grid; order: -1; }
-html[data-mob="port"].more-open .tools::before { content: 'Mais telas'; order: -2; grid-column: 1 / -1; font-size: .7rem; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; color: var(--dim); padding: 0 8px 4px; }
-html[data-mob="port"].more-open .game-body::after { opacity: 1; pointer-events: auto; z-index: 29; }
+html[data-mob] .tool span { display: block !important; overflow: visible; text-overflow: clip; white-space: nowrap; letter-spacing: -.01em; }
+/* Rótulo curto no lugar do nome comprido ("Competições" vira "Tabelas"). */
+html[data-mob] .tool span[data-short] { font-size: 0; }
+html[data-mob] .tool span[data-short]::before { content: attr(data-short); font-size: .66rem; }
 html[data-mob="port"] .tool-status { display: flex !important; }
+
+/* Painel "Mais" (src/mobile.js): grade grande com as outras telas, opções e menu principal. */
+.mob-more { position: fixed; top: 0; right: 0; bottom: 0; left: 0; z-index: 45; display: grid; align-items: end; justify-items: center; background: #000a; animation: mob-fade .16s ease-out; }
+.mob-more-panel {
+  width: 100%; max-width: 560px; box-sizing: border-box; padding: 12px 12px calc(14px + env(safe-area-inset-bottom));
+  border: 1px solid var(--line, #ffffff1f); border-bottom: 0; border-radius: 20px 20px 0 0; background: var(--bg-2, #101820); color: var(--ink, #eef3f7);
+  box-shadow: 0 -16px 50px #0009; animation: mob-up .2s cubic-bezier(.2, .8, .2, 1);
+}
+.mob-more-panel header { display: flex; align-items: center; justify-content: space-between; padding: 0 4px 10px; }
+.mob-more-panel header b { font-size: .74rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: var(--dim, #9aa7b4); }
+.mob-more-x { border: 0; background: var(--panel-2, #ffffff12); color: inherit; width: 34px; height: 34px; border-radius: 50%; font-size: 1rem; }
+.mob-more-panel nav { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.mob-more-item {
+  display: grid; justify-items: center; align-content: center; gap: 6px; min-width: 0; min-height: 70px; padding: 10px 4px;
+  border: 1px solid var(--line, #ffffff1f); border-radius: 14px; background: var(--panel, #ffffff0a); color: var(--ink, #eef3f7);
+  font-family: inherit; font-size: .76rem; font-weight: 650; line-height: 1.15; text-align: center;
+}
+.mob-more-item span { max-width: 100%; overflow-wrap: anywhere; }
+.mob-more-panel footer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--line, #ffffff1f); }
+.mob-more-panel footer .mob-more-item { display: flex; justify-content: center; align-items: center; min-height: 44px; padding: 8px 10px; gap: 8px; background: none; }
+.mob-more-panel footer .mob-more-item svg { width: 20px; height: 20px; color: var(--dim, #9aa7b4); }
+.mob-more-item svg { width: 24px; height: 24px; color: var(--accent, #c6f36b); }
+.mob-more-item[aria-current] { border-color: var(--accent, #c6f36b); background: color-mix(in srgb, var(--accent, #c6f36b) 14%, transparent); }
+html[data-mob="land"] .mob-more-panel { max-width: 620px; padding-bottom: calc(12px + env(safe-area-inset-bottom)); }
+html[data-mob="land"] .mob-more-panel nav { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+html[data-mob="land"] .mob-more-item { min-height: 60px; padding: 8px 4px; }
+@keyframes mob-fade { from { opacity: 0; } }
+@keyframes mob-up { from { transform: translateY(40px); opacity: .4; } }
+@media (prefers-reduced-motion: reduce) { .mob-more, .mob-more-panel { animation: none; } }
 html[data-mob="port"] .tool-status .market-chip { padding: 1px 8px; }
 
 /* "Salvo" e avisos acima das barras. */
@@ -2684,10 +2715,6 @@ html[data-mob="land"] .cine-save { left: auto; right: 12px; bottom: 10px; }
 html[data-mob="port"] .toast { bottom: calc(74px + env(safe-area-inset-bottom)); max-width: calc(100vw - 24px); }
 html[data-mob="land"] .toast { bottom: 10px; }
 
-/* ---------- trilho (deitado): rótulos inteiros ---------- */
-html[data-mob="land"] .toolbar { width: 104px; }
-html[data-mob="land"] .tool { font-size: .68rem; padding: 6px 5px; }
-html[data-mob="land"] .tool span { overflow: visible; text-overflow: clip; letter-spacing: -.01em; }
 
 /* ---------- janelas (modais) ---------- */
 html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
@@ -2860,6 +2887,66 @@ html[data-mob="port"] .market-table :is(th, td) { padding-left: 4px; padding-rig
 html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 html[data-mob] .sheet-actions { position: sticky; bottom: -1px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px -4px 0; padding: 10px 4px; background: linear-gradient(180deg, #0000, var(--panel, #111a24) 30%); }
 html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
+
+/* ---------- nada recortado ---------- */
+/* Partida ao vivo em pé: nomes dos times em até duas linhas em vez de reticências. */
+html[data-mob="port"] .bf-top { top: -10px; }
+html[data-mob="port"] .bf-row .bf-team > span:not(.crest), html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) {
+  white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; line-height: 1.12; overflow-wrap: anywhere;
+}
+html[data-mob="port"] .bf-row .bf-team { font-size: .76rem; align-items: center; min-height: 34px; height: auto; }
+html[data-mob="port"] .bf-score-line .bf-team.big { white-space: normal; line-height: 1.12; display: flex; align-items: center; justify-content: center; text-align: center; min-height: 44px; }
+html[data-mob="port"] .bf-row { align-items: center; }
+/* Substituições em pé: reservas em grade que quebra linha (nada escondido à direita). */
+html[data-mob="port"] .bf-side .bf-bench, html[data-mob="port"] .bf-side.away .bf-bench {
+  grid-auto-flow: row; grid-auto-columns: auto; grid-template-columns: repeat(auto-fill, minmax(70px, 1fr)); overflow: visible;
+}
+html[data-mob="port"] .bf-bench-head { position: static; grid-row: auto; grid-column: 1 / -1; }
+html[data-mob="port"] .bf-bench :is(small, span) { overflow-wrap: anywhere; white-space: normal; }
+/* Classificação em pé: #, clube, Pts, J, V e SG. */
+html[data-mob="port"] .standings :is(th, td):is(:nth-child(6), :nth-child(7), :nth-child(8), :nth-child(9), :nth-child(11)) { display: none; }
+html[data-mob="port"] .standings { width: 100%; }
+html[data-mob="port"] .standings td:nth-child(2) { white-space: normal; }
+/* Times: abas quebram linha; Finanças: legendas inteiras. */
+html[data-mob] .tv-main .team-head .tabs { flex-wrap: wrap; overflow: visible; }
+html[data-mob] :is(.fin-page, .fin) :is(small, em) { white-space: normal; text-overflow: clip; overflow: visible; }
+html[data-mob="port"] .board .grid-table:not(.standings) :is(th, td) { white-space: normal; }
+html[data-mob="port"] .board .table-wrap { max-width: 100%; overflow-x: auto; }
+html[data-mob] .lineup-help { white-space: normal; }
+html[data-mob="port"] .bf-side-head div b { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.12; font-size: .98rem; }
+/* Gaveta do clube: sempre uma coluna (no deitado herdava as duas colunas das telas baixas do PC). */
+html[data-mob] .club-panel { grid-template-columns: minmax(0, 1fr) !important; grid-template-rows: none; grid-auto-rows: max-content; overflow-x: hidden; overflow-y: auto; }
+html[data-mob] .club-panel > * { min-width: 0; grid-column: 1 !important; }
+/* Substituições: nomes de time e treinador em até duas linhas. */
+html[data-mob] .bf-side-head div b, html[data-mob] .bf-turn b { white-space: normal; text-overflow: clip; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; line-height: 1.12; }
+html[data-mob] .bf-turn small { white-space: normal; text-overflow: clip; }
+html[data-mob="land"] .bf-side-head div b { font-size: .92rem; }
+html[data-mob="land"] .bf-turn b { font-size: .95rem; }
+/* Rodada ao vivo deitado: título, "Ver" e relógio numa linha só (sobra altura para os jogos). */
+html[data-mob="land"] .bf-top { flex-wrap: nowrap; gap: 10px; padding-top: 8px; padding-bottom: 6px; }
+html[data-mob="land"] .bf-top > div:first-child { flex: 1 1 auto; min-width: 0; }
+html[data-mob="land"] .bf-top h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+html[data-mob="land"] .bf-filter { flex: 0 1 220px; min-width: 0; }
+html[data-mob="land"] .bf-filter select { width: 100%; }
+html[data-mob="land"] .bf-clockbar { flex: none; }
+html[data-mob="land"] .bf-clockbar .bar { width: 90px; }
+/* Mercado em pé: tabela do tamanho da tela; o nome fica com o espaço que sobra. */
+html[data-mob="port"] .market-table { width: 100%; table-layout: fixed; }
+html[data-mob="port"] .market-table th:nth-child(1) { width: 42px; }
+html[data-mob="port"] .market-table th:nth-child(4) { width: 64px; }
+html[data-mob="port"] .market-table th:nth-child(5) { width: 48px; }
+html[data-mob="port"] .market-table th:nth-child(6) { width: 62px; }
+html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: none; }
+html[data-mob="port"] .market-table :is(th, td) { font-size: .8rem; }
+html[data-mob="port"] .market-table th { white-space: nowrap; overflow: hidden; font-size: .64rem; letter-spacing: 0; }
+html[data-mob="port"] .market-filters select { font-size: 16px; padding-left: 8px; padding-right: 22px; text-overflow: ellipsis; }
+/* Telas estreitas (360 px): nomes longos no placar do destaque em até três linhas e lista um pouco menor. */
+html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) { -webkit-line-clamp: 3; line-clamp: 3; }
+@media (max-width: 380px) {
+  html[data-mob="port"] .bf-row .bf-team { font-size: .72rem; }
+  html[data-mob="port"] .bf-row .bf-team > span:not(.crest) { -webkit-line-clamp: 3; line-clamp: 3; }
+  html[data-mob="port"] .bf-score-line .bf-team.big { font-size: .76rem; }
+}
 </style>
 </head>
 <body>
@@ -3091,7 +3178,10 @@ html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
       current = mode;
       if (mode) root.dataset.mob = mode;
       else delete root.dataset.mob;
-      if (!mode) root.classList.remove("drawer-open");
+      if (!mode) {
+        root.classList.remove("drawer-open");
+        more(false);
+      }
       window.dispatchEvent(new CustomEvent("brasfc-layout", { detail: mode }));
     }
     const zoom = mode === "land" ? Math.max(0.8, Math.min(1, window.innerHeight / 440)) : 1;
@@ -3153,8 +3243,8 @@ html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
     }
   }
   function back() {
-    if (root.classList.contains("more-open")) {
-      root.classList.remove("more-open");
+    if (document.querySelector(".mob-more")) {
+      more(false);
       return true;
     }
     if (root.classList.contains("drawer-open")) {
@@ -3200,12 +3290,51 @@ html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
     window.addEventListener("load", () => setTimeout(() => console.info("BRASFC pronto · tela " + (root.dataset.mob || "pc") + " · " + (document.querySelector('[data-action="new"]') ? "menu" : "sem menu") + " · " + (typeof native.version === "function" ? native.version() : "")), 1500));
   }
   if (touch()) root.classList.add("touch");
-  document.addEventListener("click", (event) => {
-    if (event.target.closest('[data-mobile="more"]')) {
-      root.classList.toggle("more-open");
+  function more(open) {
+    const sheet = document.querySelector(".mob-more");
+    const on = open === void 0 ? !sheet : !!open;
+    if (!on) {
+      sheet == null ? void 0 : sheet.remove();
+      root.classList.remove("more-open");
       return;
     }
-    if (root.classList.contains("more-open") && (event.target.closest(".tools [data-action]") || !event.target.closest(".tools"))) root.classList.remove("more-open");
+    if (sheet) return;
+    const items = [...document.querySelectorAll(".tools .tool-extra")];
+    if (!items.length) return;
+    const box = document.createElement("div");
+    box.className = "mob-more";
+    box.innerHTML = '<div class="mob-more-panel" role="dialog" aria-label="Mais telas"><header><b>Mais telas</b><button type="button" class="mob-more-x" aria-label="Fechar">✕</button></header><nav></nav><footer></footer></div>';
+    const grid = box.querySelector("nav"), foot = box.querySelector("footer");
+    for (const item of items) {
+      const copy = item.cloneNode(true);
+      copy.className = "mob-more-item";
+      copy.removeAttribute("data-umx-press");
+      const label = copy.querySelector("span[data-short]");
+      if (label) label.removeAttribute("data-short");
+      (copy.dataset.action === "view" ? grid : foot).append(copy);
+    }
+    box.addEventListener("click", (event) => {
+      const pick = event.target.closest(".mob-more-item");
+      more(false);
+      if (!pick) return;
+      const { action, value } = pick.dataset;
+      const original = document.querySelector('.tools [data-action="' + action + '"]' + (value ? '[data-value="' + value + '"]' : ""));
+      original == null ? void 0 : original.click();
+    });
+    document.body.append(box);
+    root.classList.add("more-open");
+  }
+  document.addEventListener("click", (event) => {
+    if (event.target.closest('[data-mobile="more"]')) {
+      event.stopPropagation();
+      more();
+    }
+  }, true);
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && document.querySelector(".mob-more")) {
+      event.stopPropagation();
+      more(false);
+    }
   }, true);
   document.addEventListener("click", (event) => {
     if (!root.classList.contains("drawer-open")) return;
@@ -3226,6 +3355,7 @@ html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
     setPref,
     lock,
     drawer,
+    more,
     saveFile,
     fullscreen,
     canFullscreen,
@@ -15814,13 +15944,13 @@ var UltraMotionX = (() => {
     title: "No celular e no navegador",
     summary: "BRASFC V2 agora roda no Android (APK), no iPhone e em qualquer navegador, com um layout próprio para o celular: tela deitada com menu na lateral e tela em pé com uma coluna e abas embaixo. O APK se atualiza sozinho, como no Windows.",
     highlights: [
-      { demo: "steps", title: "Tela deitada", text: "Com o celular deitado, as abas viram uma barra na lateral e o jogo usa a largura toda: elenco, escalação com arrastar e soltar, partida ao vivo e substituições cabem na tela, no toque." },
-      { demo: "steps", title: "Tela em pé", text: "Em pé, o jogo muda para uma coluna: Elenco, Escalação, Competições e Mercado ficam na barra de baixo e o resto em Mais. Tocar num jogador abre a ficha com Oferta, Observar, Vender e Emprestar." },
+      { demo: "steps", title: "Tela deitada", text: "Com o celular deitado, uma barra estreita na lateral mostra só o essencial (Elenco, Escalação, Tabelas, Mercado e Mais) e o jogo usa a largura toda: elenco, escalação com arrastar e soltar, partida ao vivo e substituições cabem na tela, no toque." },
+      { demo: "steps", title: "Tela em pé", text: "Em pé, o jogo muda para uma coluna: Elenco, Escalação, Tabelas e Mercado ficam na barra de baixo e o resto num painel Mais com botões grandes. Tocar num jogador abre a ficha com Oferta, Observar, Vender e Emprestar." },
       { demo: "steps", title: "APK que se atualiza", text: "O app Android confere a versão nova sozinho, baixa o jogo, confere o SHA-256 e avisa com Reiniciar agora. As carreiras ficam salvas no aparelho." },
       { demo: "steps", title: "Jogar no navegador", text: "Em brasfc.pages.dev/jogar dá para jogar sem instalar nada. No iPhone, use Adicionar à Tela de Início para abrir em tela cheia; depois da primeira vez, abre até sem internet." }
     ],
     novidades: ["APK para Android 7 ou mais novo, com atualização automática do jogo e aviso quando sair um app novo.", "Versão para navegador (celular e PC) com modo offline e aviso de versão nova.", "Layout para celular: tela deitada (barra lateral) e tela em pé (uma coluna com abas embaixo).", "Opções → Tela do celular: girar com o celular, sempre deitada ou sempre em pé, e botão de tela cheia.", "Botão voltar do Android fecha janelas e menus antes de sair."],
-    melhorias: ["Partida ao vivo, substituições, finanças, patrocínio, base, times e configurações gráficas reorganizados para telas pequenas.", "Toque no jogador abre a ficha com as ações no celular; backup da carreira salva onde você escolher.", "Site com botões para Windows, Android e navegador."],
+    melhorias: ["Partida ao vivo, substituições, finanças, patrocínio, base, times e configurações gráficas reorganizados para telas pequenas, sem nomes cortados.", "Toque no jogador abre a ficha com as ações no celular; backup da carreira salva onde você escolher.", "Site com botões para Windows, Android e navegador."],
     otimizacoes: ["No celular, sem zoom por toque duplo e com textos mínimos legíveis."],
     correcoes: []
   },
@@ -18538,6 +18668,7 @@ globalThis.SponsorArt = (() => {
     history: '<path d="M7 4h10v4a5 5 0 01-10 0zM12 13v4M8 20h8M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3"/>',
     options: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
@@ -19019,12 +19150,13 @@ globalThis.SponsorArt = (() => {
     history: ["História", "history"]
   };
   const MAIN_TABS = ["squad", "lineup", "tables", "market", "jobs"];
+  const SHORT_TABS = { tables: "Tabelas" };
   const freeViews = { jobs: ["Propostas", "mail"], tables: ["Competições", "tables"], ranking: ["Ranking", "ranking"], history: ["História", "history"] };
   function toolbar(club) {
     const ready = career.ready.length;
     const label = career.complete ? "Nova temporada" : ready + 1 < career.coaches.length ? "Passar a vez" : club ? "Jogar rodada" : "Simular rodada";
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' + // Celular: o painel do clube vira uma gaveta aberta por este botão.
-    (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + short(club.budget) + "</small></span></button>" : "") + '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span>" + title + "</span></button>").join("") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + '<span>Mais</span></button></nav><div class="tool-status"><span class="date"><b>' + career.year + "</b> · " + (career.complete ? "Temporada encerrada" : "Semana " + career.week + " de " + career.lastWeek) + '</span><span class="market-chip' + (career.complete ? " closed" : "") + '">' + (career.complete ? "Mercado fechado" : "Mercado aberto") + "</span></div>" + themeToggle() + btn(icon("play", 16) + " " + label, career.complete ? "next-season" : "advance", "", "primary play") + "</header>";
+    (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + short(club.budget) + "</small></span></button>" : "") + '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span" + (SHORT_TABS[id2] ? ' data-short="' + SHORT_TABS[id2] + '"' : "") + ">" + title + "</span></button>").join("") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon("home", 22) + '<span>Menu principal</span></button><button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + '<span>Mais</span></button></nav><div class="tool-status"><span class="date"><b>' + career.year + "</b> · " + (career.complete ? "Temporada encerrada" : "Semana " + career.week + " de " + career.lastWeek) + '</span><span class="market-chip' + (career.complete ? " closed" : "") + '">' + (career.complete ? "Mercado fechado" : "Mercado aberto") + "</span></div>" + themeToggle() + btn(icon("play", 16) + " " + label, career.complete ? "next-season" : "advance", "", "primary play") + "</header>";
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
@@ -21109,7 +21241,12 @@ globalThis.SponsorArt = (() => {
     centerPanels();
   }
   function centerLive() {
+    var _a2;
     if (!live || live.subs !== null || live.centered === live.focus) return;
+    if (((_a2 = window.BRASFCMobile) == null ? void 0 : _a2.layout) === "port") {
+      live.centered = live.focus;
+      return;
+    }
     const main = document.querySelector("#live .live-main"), row2 = main == null ? void 0 : main.querySelector(".bf-row.focus");
     if (!row2) return;
     live.centered = live.focus;

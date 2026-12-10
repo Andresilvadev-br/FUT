@@ -54,13 +54,15 @@ async function auditSize(browser, W, H, report) {
   const dir = SHOTS ? join(SHOTS, W + 'x' + H) : '';
   if (dir) mkdirSync(dir, { recursive: true });
   const act = (action, value) => '[data-action="' + action + '"]' + (value === undefined ? '' : '[data-value="' + value + '"]');
-  // Celular em pé: as abas menos usadas ficam atrás do botão "Mais".
+  // Celular: as abas menos usadas ficam no painel "Mais" (cópias dos botões da barra, dentro de .mob-more).
   const more = async selector => {
     const el = page.locator(selector).first(), button = page.locator('[data-mobile="more"]');
-    if (await el.count() && !(await el.isVisible()) && await button.count() && await button.isVisible()) { await button.click(); await page.waitForTimeout(80); }
+    if (!(await el.count()) || await el.isVisible() || !(await button.count()) || !(await button.isVisible())) return selector;
+    await button.click(); await page.waitForTimeout(80);
+    return await page.locator('.mob-more ' + selector).count() ? '.mob-more ' + selector : selector;
   };
-  const click = async (selector, timeout = 15000) => { await more(selector); await page.locator(selector).first().click({ timeout }); await page.waitForTimeout(60); };
-  const tryClick = async selector => { await more(selector); const el = page.locator(selector).first(); if (await el.count() && await el.isVisible()) { await el.click().catch(() => {}); await page.waitForTimeout(60); return true; } return false; };
+  const click = async (selector, timeout = 15000) => { await page.locator(await more(selector)).first().click({ timeout }); await page.waitForTimeout(60); };
+  const tryClick = async selector => { const el = page.locator(await more(selector)).first(); if (await el.count() && await el.isVisible()) { await el.click().catch(() => {}); await page.waitForTimeout(60); return true; } await page.locator('.mob-more-x').click().catch(() => {}); return false; };
   let n = 0;
   const screen = async name => {
     await page.waitForTimeout(80);

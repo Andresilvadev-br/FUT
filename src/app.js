@@ -122,6 +122,7 @@
     history: '<path d="M7 4h10v4a5 5 0 01-10 0zM12 13v4M8 20h8M7 6H4v1a3 3 0 003 3M17 6h3v1a3 3 0 01-3 3"/>',
     options: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+    home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
@@ -614,6 +615,8 @@
     teams: ['Times', 'teams'], market: ['Mercado', 'market'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], ranking: ['Ranking', 'ranking'], history: ['História', 'history']
   };
   const MAIN_TABS = ['squad', 'lineup', 'tables', 'market', 'jobs'];
+  // Rótulo curto na barra do celular (o nome inteiro não cabe embaixo do ícone).
+  const SHORT_TABS = { tables: 'Tabelas' };
   // Treinador sem clube: propostas, tabelas e história.
   const freeViews = { jobs: ['Propostas', 'mail'], tables: ['Competições', 'tables'], ranking: ['Ranking', 'ranking'], history: ['História', 'history'] };
   function toolbar(club) {
@@ -624,8 +627,10 @@
       (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' : '') +
       '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}) } : freeViews).map(([id, [title, ico]]) =>
         '<button type="button" class="tool' + (MAIN_TABS.includes(id) ? '' : ' tool-extra') + '" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
-        icon(ico, 22) + '<span>' + title + '</span></button>').join('') +
+        icon(ico, 22) + '<span' + (SHORT_TABS[id] ? ' data-short="' + SHORT_TABS[id] + '"' : '') + '>' + title + '</span></button>').join('') +
       '<button type="button" class="tool tool-extra" data-action="options">' + icon('options', 22) + '<span>Opções</span></button>' +
+      // Celular: o menu principal fica no painel "Mais" (a marca some da barra).
+      '<button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon('home', 22) + '<span>Menu principal</span></button>' +
       // Celular em pé: as abas menos usadas ficam no "Mais" (src/mobile.js abre a grade com todas).
       '<button type="button" class="tool tool-more" data-mobile="more"' + (MAIN_TABS.includes(view) ? '' : ' data-on="1"') + ' aria-label="Mais telas">' + icon('more', 22) + '<span>Mais</span></button></nav>' +
       '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Semana ' + career.week + ' de ' + career.lastWeek) + '</span>' +
@@ -3001,6 +3006,8 @@
   // Ao abrir a rodada (e ao trocar o jogo em destaque), rola até o jogo do treinador, no meio da tela.
   function centerLive() {
     if (!live || live.subs !== null || live.centered === live.focus) return;
+    // Celular em pé: o jogo do treinador já está no destaque do topo; rolar a lista o esconderia sob o relógio.
+    if (window.BRASFCMobile?.layout === 'port') { live.centered = live.focus; return; }
     const main = document.querySelector('#live .live-main'), row = main?.querySelector('.bf-row.focus');
     if (!row) return;
     live.centered = live.focus;
