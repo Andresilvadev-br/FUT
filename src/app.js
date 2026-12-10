@@ -946,6 +946,10 @@
     const tip = 'Conhecimento do treinador no ' + a.shape + ': ' + a.know + '% (vai com você) · Entrosamento do elenco: ' + a.sync + '% (fica no clube) · bônus +' + a.points.toFixed(1) + ' nos atributos';
     return '<span class="affinity" data-tip="' + esc(tip) + '" aria-label="' + esc(tip) + '">Afinidade <b>' + a.total + '%</b><i class="aff-bar"><i style="width:' + a.total + '%"></i></i></span>';
   }
+  // Celular deitado: a grade vertical (goleiro embaixo) vira um campo horizontal (goleiro à esquerda, ataque à direita),
+  // que aproveita a largura da tela. `left`/`top` são as coordenadas do campo em pé, em %.
+  const landPitch = () => document.documentElement.dataset.mob === 'land';
+  const spotStyle = (left, top) => landPitch() ? 'left:' + (5 + (100 - top) * .9).toFixed(1) + '%;top:' + (7 + left * .86).toFixed(1) + '%' : 'left:' + left + '%;top:' + Number(top).toFixed(1) + '%';
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
     const grid = V2.gridOf(club, coming);
@@ -958,7 +962,7 @@
     const slots = V2.GRID.map(base => {
       const on = base.key in grid, slot = effective[base.key] || base;
       const player = on && grid[base.key] && byId(grid[base.key]);
-      const style = ' style="top:' + (3 + (slot.y - 10) * 1.07).toFixed(1) + '%;left:' + slot.x + '%"';
+      const style = ' style="' + spotStyle(slot.x, 3 + (slot.y - 10) * 1.07) + '"';
       if (player) return '<div class="slot on' + (base.key === 'gol' ? ' gk' : '') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + '>' + playerChip(club, player, coming, 'slot', slot) + '</div>';
       return '<div class="slot ' + (on ? 'on empty' : 'off') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: '#f4f4f4' }) : '') + '<span>' + slot.label + '</span></div>';
     }).join('');
@@ -973,7 +977,7 @@
         'Arraste ou clique no jogador e depois no destino.') + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
       '<span>Força dos titulares <b>' + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span>' + affinityChip(club, coming) + '</div></div>' +
       
-      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + '"><div class="pitch-wrap"><div class="pitch" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
+      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? ' horiz' : '') + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
       '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
       '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' +
       bench.map(player => playerChip(club, player, coming, 'banco')).join('') + Array.from({ length: Math.max(0, 9 - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: '#f4f4f4' }) + '</div>').join('') + '</div>' +
@@ -2487,7 +2491,7 @@
     const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad.onPitch.map(item => {
       const open = human && !pendingOut.has(item.id);
-      return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="left:' + item.x + '%;top:' + (6 + item.y * .86) + '%"' +
+      return '<button type="button" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="' + spotStyle(item.x, 6 + item.y * .86) + '"' +
         (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' :
           // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
           human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
@@ -2496,7 +2500,7 @@
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
     // Vagas livres da grade (as mesmas da Escalação), com o nome apagado na grama: soltar um titular nelas muda a posição dele.
-    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (spot.vacant ? ' vacant' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="left:' + spot.x + '%;top:' + (6 + spot.y * .86) + '%"' +
+    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (spot.vacant ? ' vacant' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="' + spotStyle(spot.x, 6 + spot.y * .86) + '"' +
       ' data-ldrag="' + esc(side + '|' + spot.key + '|slot') + '" data-action="live-pick" data-value="' + esc(side + '|' + spot.key + '|slot') + '" role="button" tabindex="-1" title="' + (spot.vacant ? 'Vaga vazia: leve um titular para ' : 'Levar um titular para ') + spot.label + '">' + spot.label + '</span>').join('') : '';
     const bench = squad.bench.map(item => {
       const open = human && !pendingIn.has(item.id) && left > 0;
@@ -2519,7 +2523,7 @@
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : waiting ? ' · vez de outro treinador' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
       '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
-      '<div class="bf-pitch" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + '</section>';
+      '<div class="bf-pitch' + (landPitch() ? ' horiz' : '') + '" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + '</section>';
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -2527,6 +2531,15 @@
     const humanHere = Boolean(live.actor) && !entry.match.finished;
     const pickName = live.pick ? entry.match.player(live.pick)?.name || '' : '';
     const hint = !humanHere || !live.pick ? '' : (live.pickWhere === 'pitch' ? 'Agora clique no reserva que entra no lugar de <b>' + esc(pickName) + '</b>, em outro titular para trocar de posição ou numa vaga livre do campo.' : 'Agora clique no titular que sai para <b>' + esc(pickName) + '</b> entrar.');
+    if (landPitch()) {
+      // Celular deitado: um time por vez (o seu primeiro), campo horizontal grande; o adversário fica a um toque.
+      const own = live.actor || humanSidesOf(entry)[0] || 'home';
+      const shown = live.mobSide || own, rival = shown === 'home' ? 'away' : 'home';
+      return '<div class="bf-subs mland' + (live.actor ? ' turn-' + live.actor : '') + '">' + subsSide(entry, shown) + '<section class="bf-center">' + turnMarkup(entry) +
+        '<div class="bf-mini"><b>' + esc(view.clock.label) + '</b><span>' + view.home.goals + ' × ' + view.away.goals + '</span><small>' + esc(view.clock.period) + '</small></div>' +
+        (hint ? '<p class="hint">' + hint + '</p>' : '') +
+        '<div class="bf-mland-btns">' + btn(shown === own ? 'Ver ' + esc(teamOf(entry.fixture[rival]).name) : 'Voltar ao meu time', 'live-view-side', shown === own ? rival : own, 'small') + btn(backLabel(), 'live-back', '', 'primary') + '</div></section></div>';
+    }
     return '<div class="bf-subs' + (live.actor ? ' turn-' + live.actor : '') + '">' + subsSide(entry, 'home') + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
       '<div class="bf-scoreboard"><span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span></div>' +
       '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' + statsTable(view) +
@@ -2592,6 +2605,7 @@
   }
   function liveMain() {
     if (live.subs !== null) return subsMarkup();
+    if (mobileLive() && mobileFocus() >= 0) return mobileMatchMarkup();
     if (splitView()) return splitMarkup();
     const minute = roundMinute();
     const groups = liveGroups();
@@ -2646,7 +2660,7 @@
     live.queue.sort((a, b) => a.coach - b.coach || a.entry - b.entry);
     const next = live.queue.shift();
     if (!next) return false;
-    Object.assign(live, { subs: next.entry, actor: next.side, reason: next.reason, forced: true, resumePaused: false, paused: true, pick: null, pickSide: null, pickWhere: null, advancedSide: null, turnKey: (live.turnKey || 0) + 1 });
+    Object.assign(live, { mobSide: null, subs: next.entry, actor: next.side, reason: next.reason, forced: true, resumePaused: false, paused: true, pick: null, pickSide: null, pickWhere: null, advancedSide: null, turnKey: (live.turnKey || 0) + 1 });
     const entry = live.entries[next.entry], coach = coachOfSide(entry, next.side);
     const message = { half: 'Intervalo! Faça as substituições e ajustes para o segundo tempo.', extra: 'Empate no confronto. Prepare o time para a prorrogação.', 'extra-half': 'Intervalo da prorrogação. Confira o time.',
       red: 'Cartão vermelho. Confira a escalação.', injury: 'Jogador lesionado. Confira as substituições.' }[next.reason];
@@ -2772,13 +2786,290 @@
       box.scrollTop += place.top - area.top - (area.height - place.height) / 2;
     }
   }
+  /* ---------- celular: só a partida do treinador, com o campo animado ----------
+     No celular a rodada mostra apenas o jogo de quem joga (abas quando há mais de um treinador). O campo é desenhado
+     a partir dos lances do motor: a bola corre para onde a jogada vai (finalização, escanteio, defesa, gol) e os dois
+     times acompanham a bola em bloco. Gol, cartões e avisos usam as molas e partículas do Ultra Motion X. */
+  const mobileLive = () => Boolean(document.documentElement.dataset.mob);
+  function mobileMatches() {
+    const stage = isSequential() ? live.panels[live.stage]?.matches : null;
+    return live.entries.map((entry, index) => index).filter(index => live.entries[index].match && (!stage || stage.includes(index)));
+  }
+  function mobileFocus() {
+    const list = mobileMatches();
+    return list.includes(live.focus) ? live.focus : list[0] ?? -1;
+  }
+  const clubColor = club => /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+  function mobileMatchMarkup() {
+    const index = mobileFocus(), entry = live.entries[index];
+    const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
+    const list = mobileMatches(), sides = humanSidesOf(entry);
+    const tabs = list.length > 1 ? '<nav class="mm-tabs" aria-label="Jogos dos treinadores">' + list.map(i => {
+      const item = live.entries[i];
+      return '<button type="button" class="' + (i === index ? 'on' : '') + '" data-action="live-focus" data-value="' + i + '">' + crest(teamOf(item.fixture.home), 'tiny') +
+        '<b data-mm-tab="' + i + '">0 × 0</b>' + crest(teamOf(item.fixture.away), 'tiny') + '</button>';
+    }).join('') + '</nav>' : '';
+    const team = (club, key) => '<span class="mm-team ' + key + (sides.includes(key) ? ' mine' : '') + '" data-action="live-subs" data-value="' + index + '|' + key + '" role="button" tabindex="0" title="' +
+      (sides.includes(key) ? 'Substituições e tática' : 'Ver escalação') + '">' + crest(club, 'large') + '<b>' + esc(club.name) + '</b></span>';
+    const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-net l"></i><i class="mm-net r"></i>';
+    return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home) + ';--home-ink:' + inkFor(clubColor(home)) + ';--away:' + clubColor(away) + ';--away-ink:' + inkFor(clubColor(away)) + '">' +
+      '<header class="mm-head"><small class="mm-comp">Semana ' + live.week + ' · ' + esc(compTitle(entry.fixture)) + '</small>' + tabs +
+        '<div class="mm-score">' + team(home, 'home') + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, 'away') + '</div>' +
+        '<div class="mm-progress"><i data-mm="progress"></i></div></header>' +
+      '<div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i>' +
+        '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div>' +
+      '<div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div>' +
+      '<div class="mm-act">' + btn(icon('swap', 15) + (sides.length && !entry.match.finished ? ' Substituições e tática' : ' Ver escalações'), 'live-subs', index, 'primary') + '</div></section>';
+  }
+  function mobileMount() {
+    const root = document.querySelector('#live .mm');
+    if (!root) { if (live) live.mm = null; return; }
+    const index = Number(root.dataset.mm), entry = live.entries[index];
+    const prev = live.mm?.index === index ? live.mm : null;
+    live.mm = { index, root, el: Object.fromEntries([...root.querySelectorAll('[data-mm]')].map(node => [node.dataset.mm, node])), players: new Map(), key: '',
+      ball: prev?.ball || { x: 50, y: 50, tx: 50, ty: 50, rate: 3 }, seen: prev?.seen ?? entry.match.events.length, queue: [], until: 0, side: prev?.side || 'home',
+      shooter: '', W: 0, H: 0, feedLen: -1, stats: '', t: 0 };
+    live.mmFeed ||= {};
+    if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
+    mobileMeasure();
+    mobilePaint();
+    mobileFrame(0, true);
+  }
+  function highlightText(item) {
+    if (item.type === 'goal') return 'GOL! ' + item.name + (item.other ? ' (' + item.other + ')' : '');
+    if (item.type === 'sub') return 'Entra ' + item.name + ', sai ' + item.other;
+    if (item.type === 'yellow') return 'Amarelo para ' + item.name;
+    if (item.type === 'red') return 'Vermelho para ' + item.name;
+    if (item.type === 'injury') return item.name + ' se machucou';
+    if (item.type === 'penalty_miss') return item.name + ' perde o pênalti';
+    if (item.type === 'goal_disallowed') return 'Gol anulado';
+    return item.name;
+  }
+  // O campo ocupa o maior retângulo 105×68 que cabe na área (deitado: a coluna da esquerda; em pé: a largura toda).
+  function mobileMeasure() {
+    const mm = live?.mm;
+    if (!mm) return;
+    const box = mm.el.field, pitch = mm.el.pitch;
+    const width = box.clientWidth, height = mobileLive() && document.documentElement.dataset.mob === 'land' ? box.clientHeight : width * 68 / 105;
+    const w = Math.max(120, Math.min(width, height * 105 / 68));
+    pitch.style.width = Math.round(w) + 'px'; pitch.style.height = Math.round(w * 68 / 105) + 'px';
+    mm.W = pitch.clientWidth; mm.H = pitch.clientHeight;
+  }
+  function mobileStats(view) {
+    const row = (label, a, b) => '<span>' + a + '</span><small>' + label + '</small><span>' + b + '</span>';
+    return '<div class="mm-poss"><b>' + view.home.possession + '%</b><span><i style="width:' + view.home.possession + '%"></i></span><b>' + view.away.possession + '%</b></div>' +
+      '<div class="mm-rows">' + row('Finalizações', view.home.shots, view.away.shots) + row('No gol', view.home.onTarget, view.away.onTarget) + row('Escanteios', view.home.corners ?? 0, view.away.corners ?? 0) +
+      row('Faltas', view.home.fouls ?? 0, view.away.fouls ?? 0) + row('Cartões', (view.home.yellows || 0) + (view.home.reds ? ' · ' + view.home.reds + 'V' : ''), (view.away.yellows || 0) + (view.away.reds ? ' · ' + view.away.reds + 'V' : '')) + '</div>';
+  }
+  function mobilePaint() {
+    const mm = live?.mm;
+    if (!mm || !mm.root.isConnected) return;
+    const entry = live.entries[mm.index], match = entry.match, view = V2.liveView(match), clock = view.clock;
+    const score = '<span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span>';
+    if (mm.el.score.innerHTML !== score) mm.el.score.innerHTML = score;
+    const label = live.done || match.finished ? 'Fim de jogo' : match.phase === 'half_time' ? 'Intervalo' : clock.label + (clock.period ? ' · ' + clock.period : '');
+    if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
+    mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + '%';
+    const stats = mobileStats(view);
+    if (stats !== mm.stats) { mm.el.stats.innerHTML = stats; mm.stats = stats; }
+    for (const tab of mm.root.querySelectorAll('[data-mm-tab]')) {
+      const other = V2.liveView(live.entries[Number(tab.dataset.mmTab)].match), text = other.home.goals + ' × ' + other.away.goals;
+      if (tab.textContent !== text) tab.textContent = text;
+    }
+    const feed = live.mmFeed[mm.index];
+    if (feed.length !== mm.feedLen || feed.version !== mm.feedVersion) {
+      mm.feedLen = feed.length; mm.feedVersion = feed.version;
+      mm.el.feed.innerHTML = feed.length ? feed.map(item => '<li class="t-' + item.type + (item.side ? ' ' + item.side : '') + '"><em>' + esc(item.min) + '′</em><span>' + (eventIcon[item.type] || mobileIcon[item.type] || '•') + ' ' + esc(item.text) + '</span></li>').join('') :
+        '<li class="t-none"><span>A bola vai rolar. Os lances aparecem aqui.</span></li>';
+    }
+    mobileRoster();
+  }
+  const mobileIcon = { save: '🧤', shot_off: '↗', shot_blocked: '⛔', corner: '⚑', foul: '✋', offside: '🚩', whistle: '⏱' };
+  // Jogadores em campo: a posição da grade de cada um vira a "casa" dele no campo deitado (mandante ataca para a direita).
+  function mobileRoster() {
+    const mm = live.mm, match = live.entries[mm.index].match;
+    const key = ['home', 'away'].map(side => match.onPitch(side).filter(state => !state.sentOff).map(state => state.id + ':' + state.slot).join(',') + match.teams[side].tactic.formation).join('|');
+    if (key === mm.key) return;
+    mm.key = key;
+    const entry = live.entries[mm.index], mine = new Set(humanSidesOf(entry)), seen = new Set();
+    for (const side of ['home', 'away']) {
+      for (const item of V2.liveSquad(match, side).onPitch) {
+        seen.add(item.id);
+        const keeper = item.slotPos === 'GOL', f = keeper ? 0 : Math.max(.08, Math.min(1, (100 - item.y) / 90));
+        const bx = keeper ? 4.5 : 8 + f * 38, by = 10 + Math.max(0, Math.min(100, item.x)) * .8;
+        let p = mm.players.get(item.id);
+        if (!p) {
+          const el = document.createElement('i');
+          el.className = 'mm-p ' + side;
+          el.innerHTML = mine.has(side) ? '<span>' + esc(shortName(item.player.name)) + '</span>' : '';
+          mm.el.players.append(el);
+          p = { el, x: side === 'home' ? bx : 100 - bx, y: side === 'home' ? by : 100 - by, seed: (V2.hash ? V2.hash(String(item.id)) : item.slot * 37) % 628 / 100 };
+          mm.players.set(item.id, p);
+        }
+        Object.assign(p, { side, keeper, f, bx: side === 'home' ? bx : 100 - bx, by: side === 'home' ? by : 100 - by });
+        p.el.classList.toggle('gk', keeper);
+      }
+    }
+    for (const [id, p] of mm.players) if (!seen.has(id)) { p.el.remove(); mm.players.delete(id); }
+  }
+  function mobileBubble(text, kind = '') {
+    const mm = live?.mm;
+    if (!mm) return;
+    const el = mm.el.bubble;
+    el.textContent = text; el.className = 'mm-bubble show ' + kind;
+    clearTimeout(mm.bubbleTimer);
+    mm.bubbleTimer = setTimeout(() => el.classList.remove('show'), 1700 / Math.sqrt(live?.speed || 1));
+    if (umx && !reduceMotion()) { try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'snappy', from: { y: -8, scale: .9, opacity: 0 } }); } catch { /* sem animação */ } }
+  }
+  function mobileGoal(side) {
+    const mm = live?.mm;
+    if (!mm) return;
+    const el = mm.el.banner, team = teamOf(live.entries[mm.index].fixture[side]);
+    el.innerHTML = '<b>GOL!</b><small>' + esc(team.name) + '</small>';
+    el.className = 'mm-banner show ' + side;
+    mm.root.classList.add('goal-' + side);
+    clearTimeout(mm.goalTimer);
+    mm.goalTimer = setTimeout(() => { el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 1900);
+    if (umx && !reduceMotion()) {
+      try { umx.animate(el, { scale: 1, opacity: 1 }, { spring: 'snappy', from: { scale: .35, opacity: 0 } }); } catch { /* sem animação */ }
+      try {
+        const r = el.getBoundingClientRect();
+        umx.effects?.burst?.({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 34, speed: 320, life: .9, color: side === 'home' ? getComputedStyle(mm.root).getPropertyValue('--home') : getComputedStyle(mm.root).getPropertyValue('--away') });
+      } catch { /* sem partículas */ }
+    }
+  }
+  // Cada lance novo do motor vira um trecho da animação (para onde a bola vai e por quanto tempo) e uma linha na narração.
+  function mobileEvent(event, entry) {
+    const mm = live.mm, side = event.side, other = side === 'home' ? 'away' : 'home';
+    const name = id => id ? shortName(entry.match.player(id)?.name || '') : '';
+    const team = key => key ? teamOf(entry.fixture[key]).name : '';
+    const feed = live.mmFeed[mm.index];
+    const clock = V2.liveClock(entry.match);
+    const say = (type, text, keySide = side) => { feed.unshift({ min: String(clock.label).replace(/'$/, ''), type, side: keySide, text }); if (feed.length > 40) feed.length = 40; };
+    const attackX = key => key === 'home' ? 1 : -1;
+    const goalX = key => key === 'home' ? 100 : 0;
+    const rand = (a, b) => a + Math.random() * (b - a);
+    const go = (x, y, ms, rate, extra = {}) => mm.queue.push({ x, y, ms, rate, side, ...extra });
+    switch (event.type) {
+      case 'shot':
+        mm.shooter = name(event.player);
+        go(goalX(side) - attackX(side) * rand(14, 24), rand(28, 72), 420, 4.5);
+        break;
+      case 'shot_saved':
+        go(goalX(side) + attackX(side) * 4, rand(44, 56), 650, 7, { side: other === side ? side : side });
+        say('save', name(event.other) + ' finaliza, ' + name(event.player) + ' defende');
+        mobileBubble('Defesa de ' + name(event.player));
+        break;
+      case 'shot_off':
+        go(goalX(side) + attackX(side) * 2, Math.random() < .5 ? rand(30, 40) : rand(60, 70), 560, 6);
+        say('shot_off', name(event.player) + ' chuta para fora');
+        break;
+      case 'shot_blocked':
+        go(goalX(side) - attackX(side) * rand(18, 26), rand(30, 70), 520, 5);
+        say('shot_blocked', 'Chute de ' + name(event.player) + ' bloqueado');
+        break;
+      case 'goal':
+        // O gol entra na hora (o placar já mudou): a fila de lances anteriores é descartada.
+        mm.queue.length = 0; mm.until = 0;
+        go(goalX(side) + attackX(side) * 1.2, rand(46, 54), 1900, 8, { keep: true, run: () => mobileGoal(side) });
+        go(50, 50, 700, 2.2, { keep: true, side: other });
+        say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + ' · ' + team(side));
+        break;
+      case 'penalty_miss':
+        go(goalX(side) - attackX(side) * 11, 50, 500, 4); go(goalX(side) + attackX(side) * 2, rand(30, 70), 600, 7);
+        say('penalty_miss', name(event.player) + ' perde o pênalti'); mobileBubble('Pênalti perdido!');
+        break;
+      case 'corner':
+        go(goalX(side) - attackX(side) * .5, Math.random() < .5 ? 1.5 : 98.5, 800, 4);
+        say('corner', 'Escanteio para ' + team(side));
+        break;
+      case 'foul':
+        go(mm.ball.x, mm.ball.y, 600, 1, { side: other });
+        say('foul', 'Falta de ' + team(side)); mobileBubble('Falta');
+        break;
+      case 'offside':
+        go(mm.ball.x, mm.ball.y, 500, 1, { side: other });
+        say('offside', 'Impedimento · ' + team(side));
+        break;
+      case 'goal_disallowed': say('goal_disallowed', 'Gol anulado · ' + team(side)); mobileBubble('Gol anulado'); break;
+      case 'yellow': say('yellow', 'Amarelo para ' + name(event.player)); mobileBubble('🟨 ' + name(event.player), 'card'); break;
+      case 'red': say('red', 'Vermelho para ' + name(event.player)); mobileBubble('🟥 ' + name(event.player), 'card'); break;
+      case 'injury': say('injury', name(event.player) + ' se machucou'); mobileBubble('✚ ' + name(event.player)); break;
+      case 'sub': say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); break;
+      case 'half_time': say('whistle', 'Fim do primeiro tempo', ''); mm.queue.length = 0; go(50, 50, 600, 2); break;
+      case 'full_time': say('whistle', 'Fim de jogo', ''); mm.queue.length = 0; go(50, 50, 600, 2); break;
+      default: return;
+    }
+    feed.version = (feed.version || 0) + 1;
+    // Em velocidade alta os lances chegam juntos: fica só o fim da fila (gols e escanteios nunca são pulados).
+    while (mm.queue.length > 3) { const drop = mm.queue.findIndex(item => !item.keep); if (drop < 0) break; mm.queue.splice(drop, 1); }
+  }
+  function mobileFrame(elapsed, snap = false) {
+    const mm = live?.mm;
+    if (!mm || !mm.root.isConnected) return;
+    const entry = live.entries[mm.index], match = entry.match;
+    if (match.events.length > mm.seen) {
+      for (const event of match.events.slice(mm.seen)) mobileEvent(event, entry);
+      mm.seen = match.events.length;
+      live.dirty = true;
+    }
+    if (!mm.W) mobileMeasure();
+    const now = performance.now(), dt = Math.min(.1, elapsed / 1000), still = reduceMotion();
+    const speed = Math.sqrt(live.speed || 1);
+    const running = !(live.paused || live.waiting || live.done || match.finished || match.phase === 'half_time' || live.subs !== null || document.hidden);
+    const ball = mm.ball;
+    if (now >= mm.until) {
+      const step = mm.queue.shift();
+      if (step) {
+        Object.assign(ball, { tx: step.x, ty: step.y, rate: step.rate });
+        mm.side = step.side || mm.side; mm.until = now + step.ms / speed;
+        step.run?.();
+      } else if (!running) {
+        Object.assign(ball, { tx: 50, ty: 50, rate: 1.6 }); mm.until = now + 500;
+      } else {
+        // Jogada corrida: quem tem mais posse fica mais com a bola; ela anda pelo campo de ataque de quem a tem.
+        const share = V2.liveView(match).home.possession / 100;
+        if (Math.random() < .32) mm.side = Math.random() < share ? 'home' : 'away';
+        const depth = 28 + Math.random() * 48;
+        Object.assign(ball, { tx: mm.side === 'home' ? depth : 100 - depth, ty: 10 + Math.random() * 80, rate: 2.2 });
+        mm.until = now + (650 + Math.random() * 900) / speed;
+      }
+    }
+    const k = snap || still ? 1 : 1 - Math.exp(-dt * ball.rate * speed);
+    ball.x += (ball.tx - ball.x) * k; ball.y += (ball.ty - ball.y) * k;
+    mm.t += dt;
+    const { W, H } = mm;
+    mm.el.ball.style.transform = 'translate3d(' + (ball.x * W / 100).toFixed(1) + 'px,' + (ball.y * H / 100).toFixed(1) + 'px,0)';
+    // Quem está mais perto da bola, no time que a tem, vai nela; o resto acompanha em bloco.
+    let carrier = null, best = Infinity;
+    for (const p of mm.players.values()) {
+      if (p.side !== mm.side || p.keeper) continue;
+      const d = (p.x - ball.x) ** 2 + (p.y - ball.y) ** 2;
+      if (d < best) { best = d; carrier = p; }
+    }
+    const pk = snap || still ? 1 : 1 - Math.exp(-dt * 2.6 * speed);
+    for (const p of mm.players.values()) {
+      let tx, ty;
+      if (p === carrier && running) { tx = ball.x - (p.side === 'home' ? 2.2 : -2.2); ty = ball.y + 1.5; }
+      else {
+        const pull = p.keeper ? .08 : .28 + .3 * p.f;
+        tx = p.bx + (ball.x - 50) * pull;
+        ty = p.by + (ball.y - p.by) * (p.keeper ? .25 : .1 + .08 * p.f);
+        if (!still && running) { tx += Math.sin(mm.t * 1.1 + p.seed) * .9; ty += Math.cos(mm.t * .9 + p.seed * 1.7) * 1.1; }
+      }
+      tx = Math.max(2, Math.min(98, tx)); ty = Math.max(3, Math.min(97, ty));
+      p.x += (tx - p.x) * pk; p.y += (ty - p.y) * pk;
+      p.el.style.transform = 'translate3d(' + (p.x * W / 100).toFixed(1) + 'px,' + (p.y * H / 100).toFixed(1) + 'px,0)';
+      p.el.classList.toggle('on', p === carrier);
+    }
+  }
   function liveMarkup() {
     if (!live) return '';
     const upcoming = live.waiting ? live.panels[nextStage()] : null;
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
       btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('');
-    const mode = live.subs !== null ? ' subs-mode' : splitView() ? ' split-mode' : '';
+    const mode = live.subs !== null ? ' subs-mode' : mobileLive() && mobileFocus() >= 0 ? ' mm-mode' : splitView() ? ' split-mode' : '';
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
   /* Simulação e desenho separados: o relógio do jogo avança em passos fixos de 100 ms (o mesmo ritmo em qualquer monitor)
@@ -2810,6 +3101,7 @@
       paintLive();
       liveStats.paints++; liveStats.paintMs += performance.now() - start;
     }
+    if (live === current && current.mm) mobileFrame(elapsed);
   }
   function liveTick(paint = true) {
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
@@ -2974,7 +3266,7 @@
     const node = document.querySelector('#live');
     if (!node) return;
     // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
-    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length].join('|') : '';
+    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, mobileLive() ? 'm' + mobileFocus() : ''].join('|') : '';
     const current = node.querySelector('.live');
     if (!current || node.dataset.controls !== controls) {
       // Redesenho completo (pausa, velocidade, substituições): mantém a rolagem da lista de jogos e de cada painel.
@@ -2985,11 +3277,14 @@
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
       if (live) { live.parts = null; live.mainHtml = null; }
+      mobileMount();
       const main = node.querySelector('.live-main');
       if (main && live?.subs === null) {
         main.scrollTop = live.listScroll || 0;
         for (const el of main.querySelectorAll('.sp-rows')) if (live.panelScroll?.[el.dataset.part] != null) el.scrollTop = live.panelScroll[el.dataset.part];
       }
+    } else if (live.subs === null && live.mm) {
+      mobilePaint();
     } else if (live.subs === null && splitView()) {
       // Tela dividida: só as partes que mudaram são trocadas (a rolagem de cada painel fica onde está).
       const parts = splitParts();
@@ -3583,6 +3878,7 @@
         if (!entry?.match) return;
         const sides = coachSides(entry);
         const wasOpen = live.subs !== null;
+        live.mobSide = ['home', 'away'].includes(wanted) && !sides.includes(wanted) ? wanted : null;
         Object.assign(live, { subs: Number(index), actor: entry.match.finished ? null : sides.includes(wanted) ? wanted : sides[0] ?? null, forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null });
         if (!wasOpen) live.resumePaused = live.paused;
         live.turnKey = (live.turnKey || 0) + 1;
@@ -3615,7 +3911,8 @@
         return;
       }
       case 'live-expand': if (live) { live.expanded = value === '' ? null : Number(value); paintLive(); } return;
-      case 'live-back': if (live && live.subs !== null) { closeSubs(); paintLive(); } return;
+      case 'live-back': if (live && live.subs !== null) { live.mobSide = null; closeSubs(); paintLive(); } return;
+      case 'live-view-side': if (live && live.subs !== null && ['home', 'away'].includes(value)) { live.mobSide = value; live.pick = null; live.pickSide = null; live.pickWhere = null; paintLive(); } return;
       case 'live-pick': {
         const [side, id, where] = value.split('|');
         if (!live) return;
@@ -4389,6 +4686,12 @@
   document.addEventListener('contextmenu', event => { if (!event.target.closest?.('input, textarea')) event.preventDefault(); });
   // As telas calculam quantas linhas cabem na janela: ao redimensionar, desenha de novo.
   let resizeTimer = 0;
+  // Celular girou (ou saiu do modo celular): a rodada ao vivo troca de desenho (só o meu jogo ↔ lista completa).
+  window.addEventListener('brasfc-layout', () => {
+    const node = document.querySelector('#live');
+    if (live && node) { node.dataset.controls = ''; live.dirty = true; }
+  });
+  window.addEventListener('resize', () => { if (live?.mm) { mobileMeasure(); live.dirty = true; } });
   window.addEventListener('resize', () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => { if (route === 'career' && !live && !drag) render(); }, 160); });
   // Abertura cinematográfica em paralelo ao carregamento real: segura no logotipo até o jogo estar pronto.
   let loadingStep = 'Abrindo o armazenamento local';
