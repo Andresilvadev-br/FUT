@@ -1,6 +1,6 @@
 # BRASFC V2
 
-[![Total de downloads do BRASFC V2](https://brasfc.pages.dev/api/downloads.svg)](https://github.com/Andresilvadev-br/FUT/releases)
+[![Downloads das versões oficiais do BRASFC V2](.github/assets/downloads.svg)](https://github.com/Andresilvadev-br/FUT/releases)
 
 Manager de futebol offline para Windows, Android e navegador (inclusive iPhone), com simulação própria e carreiras locais de um a dez treinadores. O jogo abre em uma janela própria, sem abas nem barra de endereço, e pode ser usado sem servidor, cadastro ou download de dados no primeiro acesso.
 

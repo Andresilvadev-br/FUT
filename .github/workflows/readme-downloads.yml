@@ -1,0 +1,53 @@
+name: Contador de downloads do README
+
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+  release:
+    types: [published]
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/readme-downloads.yml'
+      - 'tools/update-readme-downloads.mjs'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: readme-download-counter
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Consultar releases e gerar o SVG
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh api --paginate -H 'X-GitHub-Api-Version: 2022-11-28' \
+            "repos/$GITHUB_REPOSITORY/releases?per_page=100" | jq -s . > "$RUNNER_TEMP/brasfc-release-pages.json"
+          node tools/update-readme-downloads.mjs < "$RUNNER_TEMP/brasfc-release-pages.json"
+      - name: Publicar o contador quando o total mudar
+        shell: bash
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git add -- .github/assets/downloads.svg
+          if git diff --cached --quiet; then
+            exit 0
+          fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Atualiza contador de downloads do README'
+          git push origin "HEAD:refs/heads/$DEFAULT_BRANCH"
