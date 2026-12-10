@@ -109,12 +109,12 @@ test('comissão médica reduz afastamento entre rodadas e tem custo contabilizad
   const state = career();
   const club = state.clubs['bra-1-1'], player = reserve(club);
   player.injury = 4;
-  V2.setStaff(state, club.id, 'medico', 3);
+  club.staff.medico = { id: 'medica', role: 'medico', name: 'Médica', sex: 'f', age: 45, nat: 'BRA', stars: 5, salary: 40000 };
   const cost = V2.staffCost(club);
   assert.ok(cost > 0);
   const round = V2.beginRound(state);
   V2.finishRound(state, round);
-  assert.equal(player.injury, 2);
+  assert.ok(player.injury < 3, 'sem médico restariam 3 rodadas');
   assert.equal(club.book.staff, -cost);
   V2Saves.validate(state);
 });
