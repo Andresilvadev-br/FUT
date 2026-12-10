@@ -3323,6 +3323,8 @@ globalThis.V2 = (() => {
     return [0, .35, .7].some(part => Math.ceil((from + (to - from) * part) * span) === state.week - 1);
   }
   const MARKET_OFFER_WEEKS = 4;
+  const MARKET_SHORTLIST = 5;
+  const MARKET_BIDS_PER_PLAYER = 4;
   const marketActive = (state, club) => club && !club.guest && state.countries.includes(club.country);
   const marketPrice = amount => Math.max(10000, Math.round(amount / 10000) * 10000);
   const marketPair = (buyer, player) => buyer + '|' + player;
@@ -3597,6 +3599,34 @@ globalThis.V2 = (() => {
     }
     state.offers = state.offers.filter(offer => !settled.has(offer));
   }
+  function placeCpuBids(state, scouting, humans) {
+    const assigned = new Set();
+    const competition = new Map();
+    for (const offer of state.offers) {
+      competition.set(offer.playerId, (competition.get(offer.playerId) || 0) + 1);
+    }
+    const free = new Set((state.freeAgents || []).map(entry => entry.player.id));
+    // A primeira escolha tem prioridade. Quando um leilão está cheio, o clube passa ao próximo alvo.
+    for (let rank = 0; rank < MARKET_SHORTLIST; rank++) {
+      const bids = scouting.flatMap(({ profile, shortlist }) =>
+        !assigned.has(profile.club.id) && shortlist[rank] ? [{ profile, quote: shortlist[rank] }] : []);
+      bids.sort((a, b) => b.quote.price - a.quote.price || compareMarketQuotes(a.quote, b.quote) ||
+        a.profile.club.id.localeCompare(b.profile.club.id));
+      for (const { profile, quote } of bids) {
+        const { player, from } = quote;
+        if (from) {
+          const waiting = competition.get(player.id) || 0;
+          if (waiting >= MARKET_BIDS_PER_PLAYER) continue;
+          competition.set(player.id, waiting + 1);
+          addMarketOffer(state, profile, quote, humans.has(from.club.id) ? 'incoming' : 'cpu');
+        } else {
+          if (!free.delete(player.id)) continue;
+          hireFreeAgent(state, profile.club.id, player.id, quote.terms);
+        }
+        assigned.add(profile.club.id);
+      }
+    }
+  }
   function cpuMarket(state) {
     refreshMarketOffers(state);
     settleCpuOffers(state);
@@ -3635,7 +3665,7 @@ globalThis.V2 = (() => {
     for (const group of Object.values(pool)) {
       for (const entries of group.values()) entries.sort((a, b) => a.ask - b.ask);
     }
-    const freeBids = [];
+    const scouting = [];
     for (const profile of profiles) {
       const { club, counts, weeklyCosts, reserveWeeks } = profile;
       if (!activeBuyers.has(club.id) || club.budget <= weeklyCosts * reserveWeeks) continue;
@@ -3643,7 +3673,7 @@ globalThis.V2 = (() => {
       if (signings.length >= 3 && club.players.length >= 22) continue;
       const canWait = marketDeadline(state, club) > state.week;
       const minimum = club.players.length >= 27 ? 8 : 6;
-      let best = null;
+      const shortlist = [];
       for (const position of positions) {
         const target = marketPosition(profile, position);
         if (target.salaryLimit < 900 || counts[position] > target.depth + 2 || (position === 'GOL' && counts.GOL >= 3) ||
@@ -3659,19 +3689,16 @@ globalThis.V2 = (() => {
             // O vendedor precisa de uma rodada para comparar as propostas da CPU.
             if (entry.from && !incoming && !canWait) continue;
             const quote = marketQuote(state, profile, entry, minimum, target);
-            if (quote && (!best || compareMarketQuotes(quote, best) < 0)) best = quote;
+            if (!quote || (shortlist.length === MARKET_SHORTLIST && compareMarketQuotes(quote, shortlist.at(-1)) >= 0)) continue;
+            shortlist.push(quote);
+            shortlist.sort(compareMarketQuotes);
+            if (shortlist.length > MARKET_SHORTLIST) shortlist.pop();
           }
         }
       }
-      if (!best) continue;
-      if (!best.from) { freeBids.push({ profile, quote: best }); continue; }
-      addMarketOffer(state, profile, best, humans.has(best.from.club.id) ? 'incoming' : 'cpu');
+      if (shortlist.length) scouting.push({ profile, shortlist });
     }
-    freeBids.sort((a, b) => compareMarketQuotes(a.quote, b.quote) || a.profile.club.id.localeCompare(b.profile.club.id));
-    const freeIds = new Set((state.freeAgents || []).map(({ player }) => player.id));
-    for (const { profile, quote } of freeBids) {
-      if (freeIds.delete(quote.player.id)) hireFreeAgent(state, profile.club.id, quote.player.id, quote.terms);
-    }
+    placeCpuBids(state, scouting, humans);
   }
   function toggleWatch(state, clubId, playerId) {
     const club = state.clubs[clubId];

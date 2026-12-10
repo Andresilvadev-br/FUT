@@ -141,3 +141,19 @@ test('a CPU compara as ofertas, compra de outro país e transfere o valor uma ú
   assert.equal(resumed.clubs[best.buyer].book.compras, -best.price);
   assert.equal(observe(resumed).length, 0);
 });
+
+test('clubes com uma alternativa viável seguem negociando quando o alvo principal já tem quatro propostas', () => {
+  const { state, player } = scenario();
+  Object.assign(player, { apps: 10, ratingSum: 84, releaseClause: 2000000 });
+  const alternative = state.clubs[ownerId].players.find(entry => entry.position === player.position && entry !== player);
+  Object.assign(alternative, { skill: 63, age: 20, potential: 8, ceiling: 83, contract: 1, salary: 8000, retiring: false });
+  for (const id of ['bra-1-2', 'bra-1-3', 'bra-1-4', 'bra-1-5', 'arg-2-2', 'arg-2-3']) {
+    Object.assign(state.clubs[id], { strength: 72, budget: 13000000 });
+  }
+  advance(state);
+  const primary = V2.marketOffers(state, ownerId, player.id);
+  const secondary = V2.marketOffers(state, ownerId, alternative.id);
+  assert.equal(primary.length, 4);
+  assert.ok(secondary.length >= 1);
+  assert.ok(secondary.every(offer => !primary.some(entry => entry.buyer === offer.buyer)));
+});
