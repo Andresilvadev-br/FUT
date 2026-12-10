@@ -313,7 +313,7 @@ async function showLatestVersion() {
       element.textContent = metadata.join(' · ');
     });
   } catch {
-    // Download links already point to the latest release, including if GitHub's API is unavailable.
+    // Download links are handled by the site's download endpoint.
   }
 }
 
@@ -380,7 +380,7 @@ function setupPlatform() {
   document.documentElement.dataset.platform = ios ? 'ios' : 'android';
   document.querySelectorAll('[data-platform-cta]').forEach(link => {
     const short = link.hasAttribute('data-short');
-    link.href = ios ? 'jogar/' : 'https://github.com/Andresilvadev-br/FUT/releases/latest/download/BRASFC-V2.apk';
+    link.href = ios ? 'jogar/' : '/download/BRASFC-V2.apk';
     link.querySelector('span').textContent = short ? (ios ? 'Jogar grátis' : 'Baixar APK') : (ios ? 'Jogar no iPhone' : 'Baixar para Android');
     link.querySelector('use')?.setAttribute('href', ios ? '#icon-phone' : '#icon-android');
   });
