@@ -27,6 +27,7 @@ async function main() {
   await context.setOffline(true);
   await context.addInitScript(version => {
     localStorage.setItem('brasfc-v2:novidades-vistas', version);
+    localStorage.setItem('brasfc-v2:ct-animacao', 'off');
     localStorage.setItem('brasfc-v2:graficos', JSON.stringify({ profile: 'economico', particles: 0, effects: 0, intensity: .6, sound: false, opening: false, fps: 60, volume: 0 }));
   }, VERSION);
   let page = await context.newPage();

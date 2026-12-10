@@ -1500,18 +1500,6 @@ globalThis.V2 = (() => {
     if (deal === 'longo') return Math.round(tv * 1.1 / 1000) * 1000;
     return tv;
   }
-  const staffAreas = { medico: 'Departamento médico', fisico: 'Preparação física' };
-  function staffCost(club) {
-    const units = Object.keys(staffAreas).reduce((sum, area) => sum + ((club.staff?.[area] || 1) - 1), 0);
-    return units * Math.max(1000, Math.round(typicalPayroll(club) * .025 / 100) * 100);
-  }
-  function setStaff(state, clubId, area, level) {
-    const club = state.clubs[clubId];
-    if (!club || club.guest || state.complete || !Object.hasOwn(staffAreas, area) || ![1, 2, 3].includes(level)) throw Error('Nível de comissão técnica inválido.');
-    if (level > (club.staff?.[area] || 1) && club.budget < Math.max(10000, wagesOf(club) * 4)) throw Error('Reserve quatro rodadas de folha antes de ampliar a comissão.');
-    (club.staff ||= {})[area] = level;
-    return staffCost(club);
-  }
   function financeProjection(state, club) {
     const rounds = state.complete ? 0 : state.lastWeek - state.week + 1;
     const income = tvIncome(state, club) + sponsorsOf(state, club).reduce((sum, deal) => sum + deal.perRound, 0);
@@ -1837,6 +1825,7 @@ globalThis.V2 = (() => {
         if (scorer) scorer.goals++;
       }
       const rng = random(played.seed + '|departamento-medico|' + club.id);
+      const benefits = staffBenefits(club);
       if (!full && !played.players) {
         for (const player of lineup) { player.fitness = Math.max(48, player.fitness - (club.tactic.intensity === 'Alta' ? 24 : club.tactic.intensity === 'Baixa' ? 14 : 19)); player.apps++; }
       } else for (const player of club.players) {
@@ -1849,7 +1838,7 @@ globalThis.V2 = (() => {
         player.assists += line.a;
         player.ratingSum += line.rating;
         const conditionAtKickoff = conditions?.get(player.id) ?? player.fitness;
-        player.fitness = clamp(player.fitness - Math.max(0, conditionAtKickoff - line.cond), 30, 100);
+        player.fitness = clamp(player.fitness - Math.round(Math.max(0, conditionAtKickoff - line.cond) * benefits.wear), 30, 100);
         if (entry.tactical) {
           player.careerApps = (player.careerApps || 0) + 1;
           player.matchLoad = Math.min(100, (player.matchLoad || 0) + Math.round(line.min * .34));
@@ -1874,9 +1863,10 @@ globalThis.V2 = (() => {
         const player = byId.get(id);
         if (current) {
           // A pancada encerra a participação no jogo. Só casos mais graves viram desfalque.
-          if (rng() >= .4) continue;
+          // Calibrado para uma comissão mediana repetir os desfalques de antes do CT: sem comissão há mais, com uma ótima há menos.
+          if (rng() >= .52 * benefits.risk) continue;
           const roll = rng();
-          player.injury = Math.max(player.injury, player.fitness < 60 && roll < .25 ? 3 : roll < .7 ? 1 : 2);
+          registerInjury(club, player, player.fitness < 60 && roll < .25 || roll > .93 ? 3 : roll < .6 ? 1 : 2, played.seed);
           continue;
         }
         // Mesma faixa do BRASFC (7–18 dias, até 30 se esgotado), em rodadas semanais.
@@ -2870,22 +2860,24 @@ globalThis.V2 = (() => {
     }
     roundEconomy(state, results);
     aiEconomy(state);
+    reviewStaff(state);
     const playedThisWeek = new Set(results.filter(result => !result.forfeit).flatMap(result => [result.home, result.away]));
     const selectedPlayers = new Set([...playedThisWeek].filter(id => id.startsWith('sel:')).flatMap(id => teamOf(state, id)?.callup || []));
     const advanced = territorial(round.engine) || round.engine === MEASURED_EQUILIBRIUM || round.engine === EARLY_EQUILIBRIUM || round.engine === PREVIOUS_FOOTBALL;
     for (const club of Object.values(state.clubs)) {
+      const benefits = staffBenefits(club);
       for (const player of club.players) {
         if (advanced && player.rehab > 0) player.rehab--;
         if (healing.has(player.id) && player.injury > 0) {
-          player.injury = Math.max(0, player.injury - (player.injury >= 3 && club.staff?.medico === 3 ? 2 : 1));
-          if (advanced && !player.injury) player.rehab = club.staff?.medico >= 2 ? 1 : 2;
+          healInjury(club, player);
+          if (advanced && !player.injury) player.rehab = benefits.rehab;
         }
         const played = playedThisWeek.has(club.id) || selectedPlayers.has(player.id);
         if (advanced && player.matchLoad) player.matchLoad = Math.max(0, player.matchLoad - (played ? 27 : 48));
         // O ganho mínimo arredondado é 8, mesmo em reabilitação. Acima desse patamar
         // a recuperação satura sem gerar o perfil completo dos jogadores que não entraram.
         if (player.fitness >= 92) { player.fitness = 100; continue; }
-        const baseRecovery = (played ? 12 : 30) + ((club.staff?.fisico || 1) - 1) * 2;
+        const baseRecovery = (played ? 12 : 30) + benefits.energy;
         const recovery = baseRecovery * (0.85 + engineProfile(player).attributes.resistencia / 330) *
           (advanced && player.rehab ? .83 : 1);
         player.fitness = clamp(Math.round(player.fitness + recovery), 30, 100);
@@ -2920,7 +2912,11 @@ globalThis.V2 = (() => {
     if (state.news.length > 12) state.news.length = 12;
     return state.latest;
   }
-  function simulateWeek(state) { return finishRound(state, beginRound(state)); }
+  function simulateWeek(state) {
+    prepareState(state);
+    trainClubs(state);
+    return finishRound(state, beginRound(state));
+  }
   // A semana atual tem jogo de algum treinador humano (clube ou seleção)?
   function humanPlays(state) {
     const humans = humanTeams(state);
@@ -3105,7 +3101,11 @@ globalThis.V2 = (() => {
     const coach = state.coaches[state.activeCoach];
     if (!coach || turnDone(state, state.activeCoach)) throw Error('Este treinador já apresentou o time.');
     const key = turnKey(state, state.activeCoach);
+    ensureCareerFields(state);
+    // Os dias até a partida passam quando o treinador entrega o time; os clubes da CPU treinam com o último.
+    if (coach.clubId) trainClub(state, state.clubs[coach.clubId], true);
     if (state.ready.length + 1 === state.coaches.length) {
+      trainClubs(state);
       const round = beginRound(state);
       if (options.live) return { round };
       return finishRound(state, round);
@@ -3162,6 +3162,7 @@ globalThis.V2 = (() => {
           player.age >= 34 ? -2 : player.age > 32 ? -1 : 0;
         player.skill = clamp(Math.min(player.skill + growth, growth > 0 && player.ceiling ? Math.max(player.skill, player.ceiling) : 96), 32, 96);
         player.fitness = 100;
+        delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
       }
       club.book = {};
@@ -3171,6 +3172,7 @@ globalThis.V2 = (() => {
     state.marketDeclined = {};
     youthSeason(state);
     refillSquads(state);
+    staffSeason(state);
     state.latest = null;
     arrangeSeason(state);
     refreshMarketOffers(state);
@@ -3178,27 +3180,369 @@ globalThis.V2 = (() => {
       state.clubs[clubId]?.players.some(player => player.id === playerId && marketEligible(player)));
     return state;
   }
-  function train(state, clubId, focus) {
-    const club = state.clubs[clubId];
-    if (state.complete || club.lastTrainingWeek === state.week) throw Error('O treino desta rodada já foi usado ou a temporada terminou.');
-    if (!['Recuperação', 'Finalização', 'Organização'].includes(focus)) throw Error('Treino inválido.');
-    club.lastTrainingWeek = state.week;
-    if (focus === 'Recuperação') club.players.forEach(player => {
-      player.fitness = Math.min(100, player.fitness + 11);
-      if (player.matchLoad) player.matchLoad = Math.max(0, player.matchLoad - 14);
-    });
-    else {
-      if (focus === 'Organização') club.cohesion = clamp((club.cohesion || 0) + 2.5, 0, 48);
-      const eligible = club.players.filter(player => !player.injury && player.position === (focus === 'Finalização' ? 'ATA' : 'DEF'));
-      const rng = random(state.seed + '|' + state.year + '|' + state.week + '|' + clubId);
-      const selected = eligible[Math.floor(rng() * eligible.length)];
-      if (selected) selected.skill = Math.min(96, selected.skill + 1);
-      eligible.filter(player => !player.injury).forEach(player => {
-        player.fitness = Math.max(48, player.fitness - (player.rehab ? 2 : 4));
-        player.matchLoad = Math.min(100, (player.matchLoad || 0) + 6);
-      });
+  /* ---------- Centro de Treinamento (CT) ----------
+     Três profissionais por clube (club.staff), um plano de treinos por dia entre as partidas (club.ct.plan) e a
+     recuperação das lesões em dias. Cada clube treina uma única vez por rodada: club.lastTrainingWeek é a trava. */
+  const staffRoles = { medico: 'Médico', fisico: 'Preparador físico', auxiliar: 'Auxiliar técnico' };
+  const STAFF_PAY = [0, 2000, 5000, 12000, 30000, 70000];
+  const MONTH_ROUNDS = 4, STAFF_POOL = 8, STAFF_POOL_MAX = 14;
+  const STAFF_NAMES = {
+    BRA: [['André', 'Marcelo', 'Rogério', 'Fábio', 'Cláudio', 'Renato', 'Paulo', 'Leandro'], ['Camila', 'Patrícia', 'Renata', 'Juliana', 'Luciana', 'Beatriz'], ['Nogueira', 'Teixeira', 'Barros', 'Figueiredo', 'Cardoso', 'Moreira', 'Peixoto', 'Siqueira']],
+    ARG: [['Gustavo', 'Hernán', 'Pablo', 'Marcelo', 'Sergio'], ['Lucía', 'Valeria', 'Carolina', 'Florencia'], ['Benítez', 'Quiroga', 'Luna', 'Ferreyra', 'Godoy', 'Ledesma']],
+    URU: [['Álvaro', 'Martín', 'Fernando', 'Óscar'], ['Natalia', 'Cecilia', 'Verónica'], ['Olivera', 'Pereyra', 'Silveira', 'Techera', 'Cabrera']],
+    POR: [['Nuno', 'Vítor', 'Tiago', 'Henrique'], ['Inês', 'Marta', 'Catarina'], ['Carvalho', 'Pinheiro', 'Antunes', 'Lourenço', 'Vieira']],
+    ESP: [['Javier', 'Álvaro', 'Raúl', 'Ignacio'], ['Marta', 'Elena', 'Nuria'], ['Navarro', 'Iglesias', 'Molina', 'Serrano', 'Pascual']],
+    ITA: [['Paolo', 'Stefano', 'Marco', 'Roberto'], ['Chiara', 'Elena', 'Francesca'], ['Moretti', 'Galli', 'Ferrari', 'Marchetti', 'Bianchi']],
+    ENG: [['James', 'Andrew', 'Peter', 'Simon'], ['Emma', 'Sarah', 'Rachel'], ['Turner', 'Hughes', 'Bennett', 'Parker', 'Whitmore']],
+    FRA: [['Laurent', 'Julien', 'Mathieu', 'Olivier'], ['Claire', 'Sophie', 'Hélène'], ['Lefèvre', 'Girard', 'Roussel', 'Fontaine', 'Mercier']],
+    GER: [['Stefan', 'Markus', 'Jürgen', 'Tobias'], ['Katrin', 'Anna', 'Julia'], ['Hoffmann', 'Richter', 'Vogel', 'Lehmann', 'Krüger']],
+    NED: [['Jeroen', 'Pieter', 'Wouter', 'Ruud'], ['Sanne', 'Femke', 'Marieke'], ['Visser', 'Smit', 'Dekker', 'van Dijk', 'Mulder']]
+  };
+  const staffStars = (club, role) => club?.staff?.[role]?.stars || 0;
+  // Tudo o que a comissão muda no jogo sai daqui: a simulação e as telas leem os mesmos números.
+  function staffBenefits(club) {
+    const doctor = staffStars(club, 'medico'), fitness = staffStars(club, 'fisico'), assistant = staffStars(club, 'auxiliar');
+    const conditioning = clamp(club?.ct?.cond || 0, 0, 100);
+    return {
+      healing: 1 + doctor * .1, rehab: doctor >= 3 ? 1 : 2,
+      energy: fitness * .9, recovery: 1 + fitness * .08,
+      wear: (1 - fitness * .02) * (1 - conditioning * .0012), risk: (1 - fitness * .07) * (1 - conditioning * .0015),
+      training: 1 + assistant * .12, chemistry: 1 + assistant * .08
+    };
+  }
+  function staffPerRound(member) { return member ? Math.round(member.salary / MONTH_ROUNDS) : 0; }
+  function staffCost(club) { return Object.keys(staffRoles).reduce((sum, role) => sum + staffPerRound(club.staff?.[role]), 0); }
+  // Nome que ninguém mais usa na carreira (clubes e mercado). Esgotadas as combinações do país, entra um segundo sobrenome.
+  function staffName(state, names, families, first, last) {
+    const used = new Set(state.staffMarket.list.map(member => member.name));
+    for (const club of Object.values(state.clubs)) for (const member of Object.values(club.staff || {})) if (member?.name) used.add(member.name);
+    const size = families.length, total = names.length * size, start = first * size + last;
+    for (let extra = 0; extra < size; extra++) for (let i = 0; i < total; i++) {
+      const at = (start + i) % total, family = at % size;
+      const name = names[Math.floor(at / size)] + ' ' + families[family] + (extra ? ' ' + families[(family + extra) % size] : '');
+      if (!used.has(name)) return name;
     }
-    return focus + ' concluído.';
+    return names[first] + ' ' + families[last];
+  }
+  function staffMember(state, role, stars, home) {
+    const serial = state.staffMarket.next++, id = 'ct-' + serial;
+    const rng = random(state.seed + '|comissao|' + id);
+    const codes = Object.keys(STAFF_NAMES);
+    const nat = STAFF_NAMES[home] && rng() < .6 ? home : codes[Math.floor(rng() * codes.length)];
+    const [men, women, families] = STAFF_NAMES[nat];
+    const sex = rng() < .35 ? 'f' : 'm', names = sex === 'f' ? women : men;
+    const first = Math.floor(rng() * names.length), last = Math.floor(rng() * families.length);
+    const member = { id, role, name: staffName(state, names, families, first, last), sex,
+      age: 29 + stars * 2 + Math.floor(rng() * 24), nat, stars, salary: Math.round(STAFF_PAY[stars] * (.85 + rng() * .3) / 100) * 100 };
+    // Retrato de 1 a 6 (ímpares: mais jovens; pares: mais velhos). Fica com a pessoa, mesmo quando ela envelhece.
+    member.look = serial % 3 * 2 + (member.age < 46 ? 1 : 2);
+    return member;
+  }
+  // Nível que cabe na folha do clube: a comissão inteira fica perto de 4,5% da folha típica.
+  function staffLevel(club) {
+    const limit = typicalPayroll(club) * .045;
+    let stars = 1;
+    while (stars < 5 && STAFF_PAY[stars + 1] / MONTH_ROUNDS * 3 <= limit) stars++;
+    return stars;
+  }
+  function fillStaffMarket(state) {
+    const list = state.staffMarket.list;
+    for (const role of Object.keys(staffRoles)) {
+      const group = list.filter(member => member.role === role);
+      while (group.length > STAFF_POOL_MAX) list.splice(list.indexOf(group.shift()), 1);
+      while (group.length < STAFF_POOL) {
+        const roll = random(state.seed + '|mercado-ct|' + state.staffMarket.next)();
+        const cheap = group.some(member => member.stars <= 2);
+        const member = staffMember(state, role, !cheap || roll < .16 ? 1 : roll < .42 ? 2 : roll < .7 ? 3 : roll < .89 ? 4 : 5);
+        group.push(member);
+        list.push(member);
+      }
+    }
+  }
+  // Saves anteriores: os níveis 1 a 3 do médico e do preparador viram vaga aberta, 3 ou 4 estrelas.
+  function ensureTrainingCentre(state) {
+    const started = Boolean(state.fixtures);
+    state.staffMarket ||= { next: 1, list: [] };
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) {
+      if (club.guest) continue;
+      if (club.ct) continue;
+      const old = club.staff || {};
+      club.ct = { plan: {}, cond: 40 };
+      club.staff = { medico: null, fisico: null, auxiliar: null };
+      const level = staffLevel(club);
+      for (const role of Object.keys(staffRoles)) {
+        let stars;
+        if (started && humans.has(club.id)) stars = { 2: 3, 3: 4 }[old[role]] || 0;
+        else {
+          const roll = random(state.seed + '|equipe|' + club.id + '|' + role)();
+          stars = clamp(level + (roll < .3 ? -1 : roll > .92 ? 1 : 0), 1, 5);
+        }
+        if (stars) club.staff[role] = staffMember(state, role, stars, club.country);
+      }
+    }
+    if (!state.staffMarket.list.length) fillStaffMarket(state);
+  }
+  function staffClub(state, clubId, role) {
+    const club = state.clubs[clubId];
+    if (!club || club.guest) throw Error('Clube inválido.');
+    if (state.complete) throw Error('A temporada terminou. Mude o CT depois da virada.');
+    if (role !== undefined && !Object.hasOwn(staffRoles, role)) throw Error('Função inválida.');
+    return club;
+  }
+  function refreshInjuries(club) {
+    const { healing } = staffBenefits(club);
+    for (const player of club.players) if (player.injury > 0) player.injury = injuryRounds(player.inj = injuryOf(player), healing);
+  }
+  function dismissStaff(state, club, role) {
+    const member = club.staff[role];
+    cash(club, state.week, 'Rescisão · ' + member.name, -member.salary, 'staff');
+    club.staff[role] = null;
+    state.staffMarket.list.push(member);
+    return member;
+  }
+  // Contratar já substitui o ocupante do cargo, que recebe um mês de rescisão e volta ao mercado.
+  function hireStaff(state, clubId, staffId) {
+    const club = staffClub(state, clubId);
+    const member = state.staffMarket.list.find(entry => entry.id === staffId);
+    if (!member) throw Error('Esse profissional não está mais disponível.');
+    const current = club.staff[member.role];
+    if (club.budget < (current?.salary || 0) + member.salary * 2) throw Error('É preciso ter em caixa a rescisão atual e dois meses do novo salário.');
+    if (current) dismissStaff(state, club, member.role);
+    state.staffMarket.list.splice(state.staffMarket.list.indexOf(member), 1);
+    club.staff[member.role] = member;
+    if (member.role === 'medico') refreshInjuries(club);
+    return { member, replaced: current || null };
+  }
+  function fireStaff(state, clubId, role) {
+    const club = staffClub(state, clubId, role);
+    if (!club.staff[role]) throw Error('O cargo já está vago.');
+    const member = dismissStaff(state, club, role);
+    if (role === 'medico') refreshInjuries(club);
+    return member;
+  }
+  // Diretoria da CPU: corta o que não cabe no caixa, preenche vagas e, às vezes, melhora um cargo.
+  function cpuStaff(state, club) {
+    const list = state.staffMarket.list, level = staffLevel(club);
+    const rng = random(state.seed + '|gestao-ct|' + state.year + '|' + state.week + '|' + club.id);
+    for (const role of Object.keys(staffRoles)) {
+      const current = club.staff[role];
+      if (current && club.budget < 0 && current.stars > 1 && rng() < .5) dismissStaff(state, club, role);
+      const ceiling = club.budget < 0 ? 1 : level;
+      const held = club.staff[role];
+      if (held && !(held.stars < ceiling && club.budget > held.salary + STAFF_PAY[ceiling] * 6 && rng() < .2)) continue;
+      const pick = list.filter(entry => entry.role === role && entry.stars <= ceiling && entry.stars > (held?.stars || 0))
+        .sort((a, b) => b.stars - a.stars || a.salary - b.salary)[0];
+      if (pick && club.budget >= (held?.salary || 0) + pick.salary * 2) hireStaff(state, club.id, pick.id);
+      else if (!held) club.staff[role] = staffMember(state, role, 1, club.country);
+    }
+  }
+  // Uma vez por mês (4 rodadas) parte dos livres sai do mercado e chegam outros.
+  function reviewStaff(state) {
+    if (state.week % MONTH_ROUNDS) return;
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) if (club.ct && !club.guest && !humans.has(club.id)) cpuStaff(state, club);
+    state.staffMarket.list = state.staffMarket.list.filter(member => random(state.seed + '|saida-ct|' + state.year + '|' + state.week + '|' + member.id)() > .3);
+    fillStaffMarket(state);
+  }
+  function staffSeason(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const leaves = member => member.age >= 70 || (member.age >= 64 && random(state.seed + '|aposentadoria-ct|' + state.year + '|' + member.id)() < .3);
+    state.staffMarket.list = state.staffMarket.list.filter(member => { member.age++; return !leaves(member); });
+    for (const club of Object.values(state.clubs)) {
+      if (club.guest || !club.ct) continue;
+      club.ct.plan = {};
+      delete club.ct.last;
+      for (const role of Object.keys(staffRoles)) {
+        const member = club.staff[role];
+        if (!member) continue;
+        member.age++;
+        if (!leaves(member)) continue;
+        club.staff[role] = null;
+        if (humans.has(club.id)) state.news.unshift({ week: 1, text: member.name + ' (' + staffRoles[role].toLowerCase() + ') se aposentou. O cargo no ' + club.name + ' está vago.' });
+        else club.staff[role] = staffMember(state, role, Math.max(1, Math.min(member.stars, staffLevel(club))), club.country);
+      }
+    }
+    fillStaffMarket(state);
+  }
+
+  /* Lesões: o diagnóstico guarda os dias de tratamento; player.injury continua em rodadas, que é o que o resto do jogo usa. */
+  const INJURY_KINDS = [
+    ['Pancada no tornozelo', 'Contratura na coxa', 'Entorse leve no tornozelo', 'Contusão no joelho', 'Dor lombar'],
+    ['Distensão na coxa', 'Entorse no tornozelo', 'Estiramento na panturrilha', 'Lesão na virilha'],
+    ['Lesão muscular na coxa', 'Entorse no joelho', 'Lesão no ligamento do tornozelo', 'Fissura no pé']
+  ];
+  const HEAL_DAYS = 7;
+  function injuryRounds(inj, healing = 1) { return inj.left > 0 ? Math.max(1, Math.ceil(inj.left / (HEAL_DAYS * healing) - 1e-9)) : 0; }
+  // Lesão de save antigo (só rodadas): o diagnóstico é deduzido e passa a valer quando o tratamento avança.
+  function injuryOf(player) {
+    if (player.inj?.left > 0) return player.inj;
+    const days = Math.max(1, player.injury) * HEAL_DAYS, kinds = INJURY_KINDS[clamp(player.injury, 1, 3) - 1];
+    return { kind: kinds[hash(player.id + '|lesao') % kinds.length], days, left: days };
+  }
+  function registerInjury(club, player, rounds, seed) {
+    const rng = random(seed + '|diagnostico|' + player.id);
+    const days = (rounds - 1) * HEAL_DAYS + 1 + Math.floor(rng() * HEAL_DAYS);
+    if (player.injury > 0 && injuryOf(player).left >= days) return;
+    const kinds = INJURY_KINDS[clamp(rounds, 1, 3) - 1];
+    player.inj = { kind: kinds[Math.floor(rng() * kinds.length)], days, left: days };
+    player.injury = injuryRounds(player.inj, staffBenefits(club).healing);
+  }
+  function healInjury(club, player) {
+    const inj = player.inj = injuryOf(player), { healing } = staffBenefits(club);
+    inj.left = Math.max(0, Math.round((inj.left - HEAL_DAYS * healing) * 10) / 10);
+    player.injury = injuryRounds(inj, healing);
+    if (!player.injury) delete player.inj;
+  }
+  // O que a tela do departamento médico mostra de cada lesionado.
+  function medicalReport(state, club) {
+    const { healing } = staffBenefits(club);
+    return club.players.filter(player => player.injury > 0).map(player => {
+      const inj = injuryOf(player);
+      const rounds = injuryRounds(inj, healing), days = Math.ceil(inj.left / healing);
+      return { player, kind: inj.kind, days, rounds, week: state.week + rounds, progress: clamp(Math.round((1 - inj.left / inj.days) * 100), 0, 100),
+        saved: Math.ceil(inj.left) - days, savedRounds: injuryRounds(inj) - rounds };
+    }).sort((a, b) => a.rounds - b.rounds || b.progress - a.progress);
+  }
+
+  /* Treinos: energia e carga por dia, evolução por posição, entrosamento e condicionamento. */
+  const trainings = {
+    recuperacao: { name: 'Recuperação', short: 'Recuperação', energy: 3, load: -3, text: 'Devolve energia e alivia a carga dos jogos. Rende mais com um bom preparador físico.' },
+    finalizacao: { name: 'Finalização', short: 'Finalização', energy: -1, load: 1, skill: { ATA: 1, PD: .8, PE: .8, MEI: .5, MC: .2 }, text: 'Evolui atacantes e pontas; meias ofensivos ganham menos.' },
+    defesa: { name: 'Organização defensiva', short: 'Defesa', energy: -1, load: 1, cohesion: .2, skill: { ZAG: 1, LD: .8, LE: .8, VOL: .8, MC: .2 }, text: 'Evolui zagueiros, laterais e volantes, com um pouco de entrosamento.' },
+    criacao: { name: 'Criação de jogadas', short: 'Criação', energy: -1, load: 1, cohesion: .2, skill: { MEI: 1, MC: 1, PD: .5, PE: .5, VOL: .4, LD: .3, LE: .3 }, text: 'Evolui meio-campistas, com ganho menor para pontas, laterais e volantes.' },
+    goleiros: { name: 'Preparação de goleiros', short: 'Goleiros', energy: -.2, load: 0, keeper: -1, skill: { GOL: 1.5 }, text: 'Evolui os goleiros. O resto do elenco quase não se desgasta.' },
+    fisico: { name: 'Condicionamento físico', short: 'Físico', energy: -1.8, load: 2, conditioning: 5, text: 'Cansa hoje, mas aumenta o condicionamento: menos desgaste e menos lesões nos jogos.' },
+    entrosamento: { name: 'Entrosamento', short: 'Entrosamento', energy: -.6, load: .5, cohesion: .9, text: 'Aumenta o entrosamento do elenco, que melhora a execução coletiva e a afinidade tática.' },
+    descanso: { name: 'Descanso', short: 'Descanso', energy: 2, load: -4, text: 'Folga: recupera energia e é o que mais alivia a carga, sem depender da comissão.' }
+  };
+  const TRAINING_STEP = .35;
+  const trainingCap = age => age <= 21 ? 3 : age <= 25 ? 2 : 1;
+  const trainingAge = age => age <= 21 ? 1.5 : age <= 25 ? 1 : age <= 29 ? .5 : age <= 32 ? .25 : .1;
+  // Dias entre partidas: a temporada inteira cabe num ano, com 3 a 7 dias por rodada; o último é o dia do jogo.
+  function roundDays(state) { return clamp(Math.floor(334 / Math.max(1, state.lastWeek || 1)), 3, 7); }
+  function dayDate(state, week, day) { return new Date(Date.UTC(state.year, 0, 12 + (week - 1) * roundDays(state) + day)).toISOString().slice(0, 10); }
+  function autoWeek(state, club, week) {
+    const size = roundDays(state) - 1, fit = club.players.filter(player => !player.injury);
+    const energy = week === state.week && fit.length ? fit.reduce((sum, player) => sum + player.fitness, 0) / fit.length : 88;
+    const sector = position => {
+      const group = club.players.filter(player => player.position === position);
+      return group.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, group.length);
+    };
+    const weakest = [['defesa', sector('DEF')], ['criacao', sector('MEI')], ['finalizacao', sector('ATA')]].sort((a, b) => a[1] - b[1])[0][0];
+    // Primeiro o que o elenco pede (energia, condicionamento, entrosamento); o resto da semana reveza os setores.
+    const days = [];
+    if (energy < 95) days.push('recuperacao');
+    if (energy < 75) days.push('recuperacao');
+    if (size >= 4 && energy >= 80 && (club.ct?.cond || 0) < 65) days.push('fisico');
+    if (size >= 4 && (club.cohesion || 0) < 40 && week % 2) days.push('entrosamento');
+    const cycle = ['defesa', 'criacao', 'finalizacao', 'defesa', 'criacao', weakest, 'goleiros'];
+    const start = week * 3 + hash(club.id) % cycle.length, rest = size >= 4 ? 1 : 0;
+    for (let i = 0; days.length < size - rest; i++) days.push(cycle[(start + i) % cycle.length]);
+    if (rest) days.push('descanso');
+    return days.slice(0, size);
+  }
+  function weekPlan(state, club, week = state.week, manual = true) {
+    const own = manual ? club.ct?.plan?.[week] : null;
+    return autoWeek(state, club, week).map((focus, day) => {
+      const chosen = Object.hasOwn(trainings, own?.[day] || '') ? own[day] : null;
+      return { day, focus: chosen || focus, manual: Boolean(chosen) };
+    });
+  }
+  const weekTrained = (state, club, week = state.week) => week < state.week || (week === state.week && club.lastTrainingWeek === state.week);
+  function planClub(state, clubId, week) {
+    const club = staffClub(state, clubId);
+    if (!Number.isInteger(week) || week > state.lastWeek || weekTrained(state, club, week)) throw Error('Só dá para mudar os dias que ainda não passaram.');
+    return club;
+  }
+  function setTraining(state, clubId, week, day, focus) {
+    const club = planClub(state, clubId, week), size = roundDays(state) - 1;
+    if (!Number.isInteger(day) || day < 0 || day >= size) throw Error('Esse dia não recebe treino.');
+    if (focus !== null && !Object.hasOwn(trainings, focus)) throw Error('Treino inválido.');
+    const days = Array.from({ length: size }, (_, i) => club.ct.plan[week]?.[i] || null);
+    days[day] = focus;
+    if (days.some(Boolean)) club.ct.plan[week] = days;
+    else delete club.ct.plan[week];
+    return weekPlan(state, club, week);
+  }
+  function autoTraining(state, clubId, week = null) {
+    if (week === null) staffClub(state, clubId).ct.plan = {};
+    else delete planClub(state, clubId, week).ct.plan[week];
+  }
+  function copyTraining(state, clubId, week, count = 4) {
+    const club = planClub(state, clubId, week), days = weekPlan(state, club, week).map(entry => entry.focus);
+    const last = Math.min(state.lastWeek, week + count);
+    for (let next = week; next <= last; next++) club.ct.plan[next] = [...days];
+    return last - week;
+  }
+  function trainClub(state, club, human = false) {
+    if (!club?.ct || club.guest || state.complete || club.lastTrainingWeek === state.week) return null;
+    const ct = club.ct, benefits = staffBenefits(club), plan = weekPlan(state, club, state.week, human);
+    club.lastTrainingWeek = state.week;
+    const tenth = value => Math.round(value * 10) / 10;
+    // Temporadas com menos dias entre jogos têm treinos proporcionalmente mais fortes: a soma da semana é a mesma.
+    // O mesmo vale para a evolução em temporadas com poucas rodadas.
+    const unit = 5 / plan.length, pace = TRAINING_STEP * clamp(44 / Math.max(1, state.lastWeek), .8, 2.2), fit = new Map(club.players.map(player => [player, player.fitness]));
+    const mean = () => tenth([...fit.values()].reduce((sum, value) => sum + value, 0) / Math.max(1, fit.size));
+    const report = human ? { year: state.year, week: state.week, energy: [mean()], cohesion: [tenth(club.cohesion || 0)], cond: [Math.round(ct.cond)], days: [] } : null;
+    ct.cond *= .92;
+    for (const { focus } of plan) {
+      const info = trainings[focus], before = human ? mean() : 0, up = [];
+      let trained = 0, gained = 0;
+      for (const player of club.players) {
+        const energy = fit.get(player);
+        if (player.injury > 0) { fit.set(player, Math.min(100, energy + 1.5 * unit)); continue; }
+        // Quem volta de lesão faz metade da carga; quem está esgotado aproveita menos o treino.
+        const careful = player.rehab > 0 ? .5 : 1;
+        const change = info.keeper && player.position === 'GOL' ? info.keeper : info.energy;
+        fit.set(player, clamp(energy + unit * (change > 0 ? change * (focus === 'recuperacao' ? benefits.recovery : 1) : change * careful * benefits.wear), 30, 100));
+        player.matchLoad = clamp((player.matchLoad || 0) + (info.load > 0 ? info.load * careful : info.load) * unit, 0, 100);
+        const weight = info.skill?.[engineProfile(player).pos] || 0;
+        if (!weight) continue;
+        const gain = pace * weight * unit * benefits.training * trainingAge(player.age) * clamp((100 - player.skill) / 25, .3, 1.2) * careful * (energy < 60 ? .5 : 1);
+        trained++;
+        gained += gain;
+        // Quem nunca treinou no CT já chega com parte do caminho andado (varia por atleta).
+        player.tp = (player.tp ?? hash(player.id + '|treino') % 80) + gain;
+        if (player.tp < 100) continue;
+        const ceiling = Math.min(96, player.ceiling ? Math.max(player.skill, player.ceiling) : 96);
+        if ((player.tg || 0) >= trainingCap(player.age) || player.skill >= ceiling) { player.tp = 100; continue; }
+        player.tp -= 100;
+        player.tg = (player.tg || 0) + 1;
+        player.skill++;
+        up.push([player.id, player.name, player.skill]);
+      }
+      const bond = (info.cohesion || 0) * unit * benefits.chemistry, shape = (info.conditioning || 0) * unit * benefits.recovery;
+      if (bond) club.cohesion = clamp((club.cohesion || 0) + bond, 0, 48);
+      if (shape) ct.cond = Math.min(100, ct.cond + shape);
+      if (report) report.days.push({ focus, energy: tenth(mean() - before), trained, gain: trained ? tenth(gained / trained) : 0, cohesion: tenth(bond), cond: Math.round(shape), up });
+    }
+    ct.cond = tenth(ct.cond);
+    if (club.cohesion) club.cohesion = Math.round(club.cohesion * 100) / 100;
+    for (const [player, value] of fit) {
+      player.fitness = Math.round(value);
+      if (player.matchLoad) player.matchLoad = tenth(player.matchLoad);
+      if (player.tp) player.tp = Math.round(player.tp * 100) / 100;
+    }
+    delete ct.plan[state.week];
+    if (!report) return null;
+    report.energy.push(mean());
+    report.cohesion.push(tenth(club.cohesion || 0));
+    report.cond.push(Math.round(ct.cond));
+    report.injured = club.players.filter(player => player.injury > 0).length;
+    ct.last = report;
+    return report;
+  }
+  // Todos os clubes que ainda não treinaram nesta rodada (a CPU segue sempre o plano automático).
+  function trainClubs(state) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    for (const club of Object.values(state.clubs)) trainClub(state, club, humans.has(club.id));
+  }
+  // Treinar antes de jogar: adianta os dias do clube para o treinador rever a escalação. A rodada não treina de novo.
+  function train(state, clubId) {
+    const club = staffClub(state, clubId);
+    if (club.lastTrainingWeek === state.week) throw Error('Os treinos até a próxima partida já foram feitos.');
+    return trainClub(state, club, true);
   }
   // Valor de mercado: dobra a cada 4,5 pontos de força (na tela, overall 50 ≈ 1,5 mi, 60 ≈ 7 mi, 70 ≈ 33 mi, 75 ≈ 70 mi).
   function skillValue(skill) { return 1.5e6 * 2 ** ((skill - 62) / 4.5); }
@@ -3790,6 +4134,7 @@ globalThis.V2 = (() => {
       club.youth ||= [];
       if (!(club.academy >= 1)) club.academy = club.division === 1 ? 2 : 1;
     }
+    ensureTrainingCentre(state);
     state.coaches.forEach((coach, index) => {
       coach.history ||= coach.clubId ? [{ clubId: coach.clubId, from: state.year }] : [];
       coach.lowStreak ||= 0;
@@ -4433,6 +4778,8 @@ globalThis.V2 = (() => {
     coach.clubId = clubId;
     state.ready = state.ready.map(id => id === previousTurn ? clubId : id);
     Object.assign(coach, { fired: null, warned: null, lowStreak: 0 });
+    // O planejamento era do treinador: no clube novo e no antigo volta o plano automático.
+    for (const club of [target, old]) if (club?.ct) { club.ct.plan = {}; delete club.ct.last; }
     delete target.tactic.coach;
     target.tactic.starters = [];
     if (target.manager) {
@@ -4594,7 +4941,7 @@ globalThis.V2 = (() => {
     return Object.values(state.clubs).flatMap(club => club.players.filter(player => player.loan?.from === clubId).map(player => ({ player, club })));
   }
 
-  return { resultPlayers, staffAreas, staffCost, setStaff, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
+  return { resultPlayers, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,

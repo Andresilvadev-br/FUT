@@ -72,6 +72,7 @@ async function main() {
       await until(() => found(button('new')), 'menu');
       await delay(150);
       if (await found('.wn-close')) await click('.wn-close');
+      await evaluate("localStorage.setItem('brasfc-v2:ct-animacao', 'off')"); // a semana do CT não atrasa as esperas
     };
     const worldArg = process.argv.indexOf('--world');
     const importWorld = async () => {
@@ -403,8 +404,12 @@ async function main() {
       await click(button('market-tab', 'livres'));
       assert.ok(await evaluate("document.querySelector('#market-results').textContent.includes('Nenhum jogador livre')"));
       await click(button('view', 'training'));
-      await click(button('set-staff', 'medico|2'));
-      await until(async () => (await readSave()).management[0].staff.medico === 2, 'comissão persistida');
+      await click(button('ct-tab', 'mercado'));
+      const doctor = await evaluate(`document.querySelector('[data-action=ct-hire]:not([disabled])')?.dataset.value`);
+      assert.ok(doctor);
+      await click(button('ct-hire', doctor));
+      await click(button('ct-hire', doctor));
+      await until(async () => (await readSave()).management[0].staff.medico?.id === doctor, 'comissão persistida');
       await click(button('view', 'finances'));
       assert.ok(await evaluate("document.querySelector('.board').textContent.includes('Saldo projetado')"));
       await click(button('finance-tab', 'contratos'));

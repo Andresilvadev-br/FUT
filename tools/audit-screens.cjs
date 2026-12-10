@@ -45,6 +45,7 @@ async function auditSize(browser, W, H, report) {
   await context.setOffline(true);
   await context.addInitScript(([version, theme]) => {
     localStorage.setItem('brasfc-v2:novidades-vistas', version);
+    localStorage.setItem('brasfc-v2:ct-animacao', 'off');
     localStorage.setItem('brasfc-v2:graficos', JSON.stringify({ profile: 'economico', particles: 0, effects: 0, intensity: .6, sound: false, opening: false, fps: 60, volume: 0 }));
     if (theme) localStorage.setItem('brasfc-v2:tema', theme);
   }, [VERSION, THEME]);
@@ -113,6 +114,7 @@ async function auditSize(browser, W, H, report) {
   await tryClick('.market [data-action="pick"], [data-action="pick"]'); await screen('mercado-jogador');
   if (await page.locator('.modal-back').count()) await closeModals();
   await click(act('view', 'training')); await screen('treinamento');
+  for (const tab of ['calendario', 'comissao', 'mercado', 'medico']) { await click(act('ct-tab', tab)); await screen('ct-' + tab); }
   await click(act('view', 'base')); await screen('base-juniores');
   for (const tab of ['peneira', 'emprestimos']) { await tryClick(act('base-tab', tab)); await screen('base-' + tab); }
   await click(act('view', 'finances')); await screen('financas-resumo');

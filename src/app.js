@@ -21,12 +21,6 @@
   const posName = { GOL: 'Goleiro', DEF: 'Defensor', MEI: 'Meio-campo', ATA: 'Atacante' };
   const intensityLabel = { Baixa: 'Leve', Normal: 'Normal', Alta: 'Forte' };
   const sideLabel = { D: 'Direito', E: 'Esquerdo', A: 'Ambos' };
-  const trainingInfo = {
-    'Recuperação': 'Todo o elenco recupera 11% de energia.',
-    'Finalização': 'Atacantes treinam chute. Um deles ganha +1 de força; os atacantes perdem um pouco de energia.',
-    'Organização': 'Defensores treinam posicionamento. Um deles ganha +1 de força; os defensores perdem um pouco de energia.'
-  };
-
   let route = 'home', view = 'squad', draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
   let market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' };
@@ -262,6 +256,8 @@
     closeGhost() {}, openSettings: async () => {}, gameActive() {}, sfx() {} };
   let cinema = noCinema;
   try { if (window.BrasfcCinema) cinema = window.BrasfcCinema.create({ umx, version: APP_VERSION, changelog: window.BRASFC_CHANGELOG || [], crest, shirt }); } catch { cinema = noCinema; }
+  // Centro de Treinamento: telas e animação da semana (src/ct.js); as regras estão no engine.js.
+  const centre = window.BrasfcCT.create({ V2, esc, btn, money, short, count, F: value => F(value), icon, crest, compName: match => compName(match), umx });
   const releasesPage = 'https://github.com/' + UPDATE_REPO + '/releases/latest';
   let update = null;
   const versionParts = text => String(text || '').replace(/^v/, '').split('.').map(part => parseInt(part, 10) || 0);
@@ -667,7 +663,7 @@
   /* ---------- carreira: moldura ---------- */
   const views = {
     squad: ['Elenco', 'squad'], lineup: ['Escalação', 'lineup'], agenda: ['Agenda', 'agenda'], tables: ['Competições', 'tables'],
-    teams: ['Times', 'teams'], market: ['Mercado', 'market'], training: ['Treino', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], ranking: ['Ranking', 'ranking'], history: ['História', 'history']
+    teams: ['Times', 'teams'], market: ['Mercado', 'market'], training: ['CT', 'training'], base: ['Base', 'base'], finances: ['Finanças', 'finances'], ranking: ['Ranking', 'ranking'], history: ['História', 'history']
   };
   const MAIN_TABS = ['squad', 'lineup', 'tables', 'market', 'jobs'];
   // Rótulo curto na barra do celular (o nome inteiro não cabe embaixo do ícone).
@@ -1340,19 +1336,7 @@
       ' · Elenco ' + short(squadValue(target)) + ' · Saldo ' + short(target.budget) + '</small></div><div class="tabs">' + tab('squad', 'Elenco') + tab('lineup', 'Escalação') + tab('coach', 'Treinador') + tab('market', 'Mercado de treinadores') + '</div></header>' +
       (teamsTab === 'lineup' ? teamsLineup(target) : teamsTab === 'coach' ? teamsCoach(target, coach) : teamsTab === 'market' ? coachMarket(target) : teamsSquad(target)) + '</section></div>';
   }
-  function training(club) {
-    const used = club.lastTrainingWeek === career.week;
-    const avg = Math.round(club.players.reduce((sum, player) => sum + player.fitness, 0) / club.players.length);
-    const tired = club.players.filter(player => player.fitness < 75).length;
-    return '<div class="board-head"><h1>Treino</h1><p class="muted">Um treino por rodada. ' + (used ? 'O treino desta rodada já foi feito.' : 'Escolha o foco desta semana.') + '</p></div>' +
-      '<div class="head-facts"><span>Energia média <b>' + avg + '%</b></span><span>Jogadores cansados <b>' + tired + '</b></span></div>' +
-      '<div class="train-grid">' + Object.entries(trainingInfo).map(([focus, text]) => '<section class="panel train-card"><h3>' + focus + '</h3><p class="muted">' + text + '</p>' +
-        btn('Treinar ' + focus.toLowerCase(), 'train', focus, 'primary', used || career.complete) + '</section>').join('') + '</div>' +
-      '<section class="panel"><h3>Comissão técnica</h3><div class="option-checks">' +
-      Object.entries(V2.staffAreas).map(([area, name]) => '<div><b>' + esc(name) + '</b><div class="quick">' + [1, 2, 3].map(level =>
-        btn(String(level), 'set-staff', area + '|' + level, 'small' + ((club.staff?.[area] || 1) === level ? ' on' : ''), career.complete)).join('') +
-        '</div></div>').join('') + '</div><small>Custo atual ' + money(V2.staffCost(club)) + ' por rodada</small></section>';
-  }
+  function training(club) { return centre.view(career, club); }
   const bookKinds = {
     bilheteria: 'Bilheteria', tv: 'Cota de TV', patrocinio: 'Patrocínio', cotas: 'Cotas da temporada', premios: 'Prêmios', vendas: 'Venda de jogadores',
     emprestimos: 'Empréstimos', salarios: 'Folha salarial', estadio: 'Estádio', compras: 'Compra de jogadores', base: 'Categorias de base', staff: 'Comissão técnica', outros: 'Outros'
@@ -3416,7 +3400,7 @@
     captionSent = want;
     try { window.chrome.webview.postMessage(want); } catch { /* fora da janela própria */ }
   }
-  const SCROLLERS = '.board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal';
+  const SCROLLERS = '.ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal';
   let lastScrollKey = '';
   // Identidade de uma área rolável: a classe e a posição entre as iguais (sobrevive ao redesenho da mesma tela).
   function scrollId(node) {
@@ -3487,6 +3471,7 @@
     });
   }
   function setCareer(target, state, record) {
+    if (target !== saveId) centre.reset();
     saveId = target;
     career = state;
     savedState = record.state;
@@ -3895,7 +3880,11 @@
       }
       case 'advance': {
         swapPick = '';
+        // O treino da semana é aplicado e salvo junto com a vez; a animação só mostra o relatório pronto.
+        const trainee = selectedClub(), seenReport = trainee?.ct?.last;
         const outcome = V2.submitTurn(career, { live: true });
+        const report = trainee?.ct?.last !== seenReport ? trainee.ct.last : null;
+        const showWeek = label => centre.play(career, trainee, report, label);
         if (outcome?.round && !outcome.round.entries.some(entry => entry.match)) {
           // Nenhum treinador joga: simula direto esta e as próximas semanas sem jogo humano e mostra o resumo.
           const first = outcome.round.week;
@@ -3904,6 +3893,7 @@
           // Treinador sem clube segue rodada a rodada (esperando propostas de emprego).
           const weeks = [first, ...(career.coaches.every(coach => coach.clubId || coach.nation) ? V2.skipQuietWeeks(career) : [])];
           await remember();
+          await showWeek('Continuar');
           view = 'squad'; selected = null;
           modal = { type: 'skipped', weeks };
           render(); moments(before); break;
@@ -3911,12 +3901,14 @@
         if (outcome?.round) {
           career.liveLog = { year: career.year, week: career.week, engine: outcome.round.engine, tick: 0, decisions: V2.assistantOff(career, outcome.round) };
           await remember();
+          await showWeek('Ir para o jogo');
           modal = null;
           startLive(outcome.round);
           render();
           break;
         }
         await remember();
+        await showWeek('Passar a vez');
         view = 'squad';
         selected = null;
         modal = { type: 'turn' };
@@ -4015,14 +4007,32 @@
         moments(before);
         break;
       }
-      case 'set-staff': {
-        const [area, level] = value.split('|');
-        V2.setStaff(career, selectedClub().id, area, Number(level));
-        await remember(true); render(); announce('Comissão técnica atualizada.'); break;
+      case 'ct-tab': case 'ct-role': case 'ct-page': case 'ct-day': centre.local(action, value); render(); return;
+      case 'ct-hire': {
+        if (!centre.confirm('hire', value)) { render(); return; }
+        const { member, replaced } = V2.hireStaff(career, selectedClub().id, value);
+        await remember(true); render(); announce(member.name + ' é ' + (member.sex === 'f' ? 'a nova contratada' : 'o novo contratado') + ' do CT' + (replaced ? ' no lugar de ' + replaced.name : '') + '.'); break;
+      }
+      case 'ct-fire': {
+        if (!centre.confirm('fire', value)) { render(); return; }
+        const member = V2.fireStaff(career, selectedClub().id, value);
+        await remember(true); render(); announce(member.name + ' deixou o clube. Rescisão de ' + money(member.salary) + '.'); break;
+      }
+      case 'ct-train': {
+        const [week, day, focus] = value.split('|');
+        V2.setTraining(career, selectedClub().id, Number(week), Number(day), focus || null);
+        await remember(true); render(); break;
+      }
+      case 'ct-auto': V2.autoTraining(career, selectedClub().id); await remember(true); render(); announce('O planejamento voltou ao automático.'); break;
+      case 'ct-copy': {
+        const weeks = V2.copyTraining(career, selectedClub().id, Number(value));
+        await remember(true); render(); announce('Semana repetida em mais ' + count(weeks, 'semana', 'semanas') + '.'); break;
       }
       case 'train': {
-        const message = V2.train(career, selectedClub().id, value);
-        await remember(true); render(); announce(message);
+        const club = selectedClub(), week = V2.train(career, club.id);
+        await remember(true);
+        await centre.play(career, club, week, 'Concluir');
+        render(); announce('Treinos feitos. Confira a escalação antes de jogar.');
         break;
       }
       case 'free-open': modal = { type: 'free', id: value }; render(); break;
@@ -4325,7 +4335,7 @@
       }
     }
   }
-  const instant = ['base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
@@ -4444,6 +4454,7 @@
       switch (field.dataset.input) {
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; await remember(true); render(); return;
+        case 'ct-animation': centre.setAnimated(field.checked); return;
         case 'screen-pref': window.BRASFCMobile?.setPref(value); announce(value === 'deitada' ? 'Tela deitada.' : value === 'em-pe' ? 'Tela em pé.' : 'A tela gira com o celular.'); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;

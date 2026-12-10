@@ -62,7 +62,7 @@ O BRASFC V2 não copia código, arte nem dados do Brasfoot. O banco que acompanh
 | Categorias de base e juniores | Tem | Peneira no início da temporada (2 escolhas), 5 níveis de investimento, evolução semanal e promoção ao profissional. |
 | Envelhecimento e evolução | Tem | Por temporada, conforme idade e teto de cada jogador; os juniores evoluem toda rodada. |
 | Aposentadoria e renovação de elencos | Tem | Veteranos anunciam a aposentadoria no meio da temporada; dá para tentar convencê-los com aumento. A IA repõe o elenco com jogadores novos. |
-| Treino | Parcial | Um foco por rodada: recuperação, finalização ou organização. |
+| Treino | Tem | Centro de Treinamento: oito modalidades dia a dia entre as partidas, plano automático ou manual, comissão técnica contratável e departamento médico. |
 
 ## Finanças
 

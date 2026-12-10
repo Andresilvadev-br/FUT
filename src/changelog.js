@@ -3,6 +3,25 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.8.0',
+    date: '2026-12-10',
+    title: 'Centro de Treinamento',
+    summary: 'A aba Treino virou o CT: comissão técnica de verdade, calendário de treinos dia a dia e departamento médico, tudo com efeito nos jogos.',
+    highlights: [],
+    novidades: [
+      'Médico, preparador físico e auxiliar técnico são profissionais com nome, idade, país, salário e qualidade de 1 a 5 estrelas. Contrate, troque ou demita no mercado.',
+      'Calendário de treinos entre as partidas, com oito modalidades. O plano automático cuida de tudo, e você muda os dias que quiser.',
+      'Ao jogar a rodada, a semana de treinos passa dia a dia com os resultados. Dá para pular ou desligar a animação sem perder nenhum efeito.',
+      'Departamento médico com diagnóstico, previsão de retorno e o quanto o médico adianta cada recuperação.'
+    ],
+    melhorias: [
+      'Os clubes da CPU também contratam, treinam e cuidam dos salários da comissão.',
+      'Carreiras antigas continuam: os níveis 2 e 3 da comissão viram profissionais equivalentes, e o nível 1 vira cargo vago.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '1.7.4',
     date: '2026-12-10',
     title: 'Seletor de clubes clássico',

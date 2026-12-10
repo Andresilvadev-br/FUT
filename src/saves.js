@@ -14,6 +14,17 @@ globalThis.V2Saves = (() => {
   const legalPositions = player => (player.preferredSide === undefined || ['E', 'D', 'A'].includes(player.preferredSide)) &&
     (player.secondary === undefined || (detailed.has(player.pos) && list(player.secondary, position =>
       detailed.has(position) && position !== player.pos && (position === 'GOL') === (player.pos === 'GOL')) && distinct(player.secondary)));
+  // Centro de Treinamento: até a 1.7.4 a comissão era um nível de 1 a 3; agora é um profissional ou vaga aberta.
+  const staffMember = member => object(member) && typeof member.id === 'string' && typeof member.name === 'string' &&
+    ['medico', 'fisico', 'auxiliar'].includes(member.role) && integer(member.age, 18) && [1, 2, 3, 4, 5].includes(member.stars) && integer(member.salary, 0) &&
+    (member.look === undefined || [1, 2, 3, 4, 5, 6].includes(member.look));
+  const staffOk = staff => staff === undefined || (object(staff) && Object.entries(staff).every(([role, member]) =>
+    member === null || [1, 2, 3].includes(member) || (staffMember(member) && member.role === role)));
+  const trainings = ['recuperacao', 'finalizacao', 'defesa', 'criacao', 'goleiros', 'fisico', 'entrosamento', 'descanso'];
+  const centreOk = ct => ct === undefined || (object(ct) && Number.isFinite(ct.cond) && object(ct.plan) &&
+    Object.values(ct.plan).every(days => list(days, focus => focus === null || trainings.includes(focus)) && days.length <= 6) &&
+    (ct.last === undefined || (object(ct.last) && list(ct.last.days, day => object(day) && trainings.includes(day.focus) && Array.isArray(day.up)) &&
+      ['energy', 'cohesion', 'cond'].every(key => list(ct.last[key], Number.isFinite) && ct.last[key].length === 2))));
   const badKeys = new Set(['__proto__', 'constructor', 'prototype']);
   const indexKey = 'saves';
   const keyFor = id => 'save:' + id;
@@ -44,7 +55,9 @@ globalThis.V2Saves = (() => {
     const player = entry => {
       if (!object(entry) || typeof entry.id !== 'string' || !entry.id || players.has(entry.id) ||
           typeof entry.name !== 'string' || !positions.has(entry.position) || !legalPositions(entry) || !integer(entry.age, 1) ||
-          !Number.isFinite(entry.skill) || !Number.isFinite(entry.fitness) || !Number.isFinite(entry.salary)) return false;
+          !Number.isFinite(entry.skill) || !Number.isFinite(entry.fitness) || !Number.isFinite(entry.salary) ||
+          !['tp', 'tg'].every(key => entry[key] === undefined || (Number.isFinite(entry[key]) && entry[key] >= 0)) ||
+          (entry.inj !== undefined && (!object(entry.inj) || typeof entry.inj.kind !== 'string' || !(entry.inj.days > 0) || !(entry.inj.left >= 0)))) return false;
       players.add(entry.id);
       return (!entry.loan || (has(clubs, entry.loan.from) &&
         (entry.loan.option === undefined || integer(entry.loan.option, 1)))) &&
@@ -57,7 +70,7 @@ globalThis.V2Saves = (() => {
     for (const [id, club] of Object.entries(clubs)) {
       if (!object(club) || club.id !== id || !has(definitions, club.country) || !integer(club.division, 1) ||
           typeof club.name !== 'string' || !Number.isFinite(club.budget) || !list(club.players, player) ||
-          (club.staff !== undefined && (!object(club.staff) || Object.values(club.staff).some(level => ![1, 2, 3].includes(level)))) ||
+          !staffOk(club.staff) || !centreOk(club.ct) ||
           !Array.isArray(club.finances) || !object(club.tactic) || !list(club.tactic.starters, id => typeof id === 'string') ||
           (club.youth !== undefined && !list(club.youth, entry => {
             if (!object(entry) || typeof entry.id !== 'string' || players.has(entry.id) || !positions.has(entry.position) || !legalPositions(entry)) return false;
@@ -66,6 +79,8 @@ globalThis.V2Saves = (() => {
           }))) invalid('clubes ou jogadores');
     }
 
+    if (value.staffMarket !== undefined && (!object(value.staffMarket) || !integer(value.staffMarket.next, 1) ||
+        !list(value.staffMarket.list, staffMember) || !distinct(value.staffMarket.list.map(member => member.id)))) invalid('mercado de profissionais');
     if (value.freeAgents !== undefined && !list(value.freeAgents, entry =>
       object(entry) && has(clubs, entry.from) && integer(entry.year, 1) && entry.year <= value.year &&
       player(entry.player) && !entry.player.loan && !entry.player.precontract && entry.player.contract === 0)) invalid('jogadores livres');

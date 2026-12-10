@@ -30,7 +30,7 @@ Para desenvolver: `node tools/build-web.mjs` gera `site/jogar/index.html` (o CI 
 
 ## Interface
 
-- Barra de ferramentas com Elenco, Escalação, Agenda, Tabelas, Times, Treino, Finanças, História e Opções.
+- Barra de ferramentas com Elenco, Escalação, Agenda, Tabelas, Times, CT, Finanças, História e Opções.
 - Painel do clube com saldo, confiança da diretoria e da torcida, objetivos, próximo jogo e ficha do jogador selecionado.
 - **Força na escala do Brasfoot:** força e atributos aparecem 12 pontos abaixo da escala interna do motor. Os preços, os salários e as partidas seguem a escala interna, então a mudança é só no que aparece na tela e vale também para saves antigos.
 - Tabela de elenco com atributos (Gol, Des, Arm, Fin, Vel, Tec, Pas), energia, salário, valor e características, com ordenação por coluna.
@@ -66,7 +66,7 @@ Animações feitas com o Ultra Motion X (incluído no jogo, funciona offline), c
 ## Carreiras
 
 - Países ativos compartilhados pelos treinadores. Cada país selecionado ativa suas divisões, com escolha de clubes também nas inferiores.
-- Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, treino semanal, compras, vendas, finanças, calendário e classificação.
+- Tática (formação, mentalidade, estilo e marcação), escalação, lesões, suspensões, Centro de Treinamento, compras, vendas, finanças, calendário e classificação.
 - **Competições** (tela **Competições**, com tabelas de grupos e chaves de mata-mata):
   - ligas em turno ou turno e returno ou no regulamento do patch (grupos, mata-mata do título, playoffs de acesso e rebaixamento);
   - copas nacionais; estaduais antes da temporada e regionais opcionais (com patch);
@@ -82,6 +82,13 @@ Animações feitas com o Ultra Motion X (incluído no jogo, funciona offline), c
   - **Confiança:** ingresso acima da referência baixa a confiança da torcida; dívida bancária alta baixa a da diretoria.
   - **Calibragem:** em três temporadas simuladas, a 1ª divisão fechou com saldo positivo de 6% a 44% da folha (mediana) e a 2ª perto do zero a zero, com alguns clubes no vermelho. Um teste de 30 temporadas confere saldos, elencos e contratos válidos.
 - **Base:** peneira no começo de cada temporada com garotos de 15 a 17 anos (o olheiro estima o potencial), investimento em 5 níveis, evolução a cada rodada e promoção ao profissional.
+- **Centro de Treinamento (CT):**
+  - **Comissão técnica.** Médico (recuperação de lesões), preparador físico (energia, desgaste e risco de lesão) e auxiliar técnico (evolução e entrosamento), de 1 a 5 estrelas. O mercado é comum a todos os clubes e muda a cada 4 rodadas. O salário mensal é cobrado em quatro parcelas, uma por rodada, e demitir custa um mês.
+  - **Calendário.** Cada rodada tem de 3 a 7 dias, e o último é o da partida. Os outros recebem uma de oito modalidades, pelo plano automático ou por escolha do treinador.
+  - **Uma vez por rodada.** A semana é treinada quando o treinador joga a rodada ou passa a vez. **Treinar agora** antecipa os treinos para rever a escalação, sem repetir o efeito depois. A animação da semana só mostra o que já foi aplicado e salvo.
+  - **Limites.** Por temporada, o treino dá no máximo 3 pontos de força até os 21 anos, 2 até os 25 e 1 depois disso.
+  - **CPU.** Os clubes da IA contratam conforme a folha e usam o plano automático.
+  - As fotos do CT foram geradas por IA, ficam em `src/ct-art/` e são embutidas no jogo, que segue funcionando sem internet.
 - **Aposentadoria:** veteranos anunciam que vão parar; o treinador pode tentar convencê-los com +15% ou +30% de salário. Os clubes da IA repõem o elenco com jogadores livres.
 - **Diretoria e mercado de treinadores:** confiança baixa por várias rodadas gera ultimato e depois demissão. Demitido, o treinador fica **sem clube**: a tela **Propostas** mostra cada clube interessado com elenco, força do time, saldo para gastar, folha e estádio, e o prazo para responder (3 rodadas). Dá para recusar tudo e seguir simulando: os outros treinadores jogam normalmente e novas propostas aparecem de tempos em tempos. Quem está empregado recebe sondagens raras durante a temporada e, no fim dela, 2 ou 3 propostas de clubes maiores, do mesmo nível ou menores, inclusive de clubes que subiram ou foram rebaixados. Só entram clubes dos países ativos. A tela História mostra a carreira de cada treinador.
 - **Empréstimos:** emprestar jogadores do elenco ou pedir jogadores de outros clubes até o fim da temporada, com divisão do salário e taxa.

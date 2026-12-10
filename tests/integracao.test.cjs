@@ -116,8 +116,10 @@ test('temporada completa com quatro treinadores e virada de ano', () => {
 test('rodada ao vivo: montar não altera a carreira; decisões do treinador valem no resultado', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }, { name: 'B', clubId: 'bra-1-2' }], 'aovivo');
   assert.equal(V2.submitTurn(state, { live: true }), null);
-  const before = JSON.stringify(state);
+  // Ao entregar a última vez os treinos da semana são aplicados; montar a rodada depois disso não muda nada.
   const { round } = V2.submitTurn(state, { live: true });
+  const before = JSON.stringify(state);
+  V2.beginRound(state);
   assert.equal(JSON.stringify(state), before, 'beginRound não muda o save (fechar o jogo no meio da rodada é seguro)');
   const entry = round.entries.find((e) => e.match && (e.fixture.home === 'bra-1-1' || e.fixture.away === 'bra-1-1'));
   const side = entry.fixture.home === 'bra-1-1' ? 'home' : 'away';

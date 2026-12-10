@@ -98,9 +98,10 @@ test('treino só pode ocorrer uma vez por clube e rodada', () => {
   const state = newSave();
   const club = state.clubs[coaches[0].clubId];
   club.players[0].fitness = 70;
-  V2.train(state, club.id, 'Recuperação');
-  assert.equal(club.players[0].fitness, 81);
-  assert.throws(() => V2.train(state, club.id, 'Organização'), /já foi usado/);
+  for (let day = 0; day < V2.roundDays(state) - 1; day++) V2.setTraining(state, club.id, state.week, day, 'recuperacao');
+  V2.train(state, club.id);
+  assert.ok(club.players[0].fitness > 70);
+  assert.throws(() => V2.train(state, club.id), /já/);
 });
 
 test('importar ZIP de base e aplicar patch preserva id, csv e divisões', async () => {
