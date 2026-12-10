@@ -23,6 +23,7 @@ html[data-mob="land"] .live.bf.subs-mode, html[data-mob="land"] .live.bf.split-m
 html[data-mob] .game-body, html[data-mob] .game-body.with-info { grid-template-columns: minmax(0, 1fr); }
 html[data-mob] .game-body > .info-panel { display: none !important; }
 html[data-mob] .board { padding: 10px 12px; gap: 10px; }
+html[data-mob="land"] .board { padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 
 /* Gaveta do clube (os dois modos). */
 html[data-mob] .club-panel {
@@ -47,7 +48,7 @@ html[data-mob] .toolbar .theme-toggle, html[data-mob] .toolbar [data-action="the
 html[data-mob="land"] .game { grid-template-rows: minmax(0, 1fr); grid-template-columns: auto minmax(0, 1fr); }
 /* Só o essencial: escudo e saldo (abre a gaveta), 4 abas + Mais, e Jogar. */
 html[data-mob="land"] .toolbar {
-  flex-direction: column; align-items: stretch; gap: 6px; width: 80px; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
+  flex-direction: column; align-items: stretch; gap: 6px; width: calc(80px + max(0px, env(safe-area-inset-left) - 5px)); flex: 0 0 auto; box-sizing: border-box; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
   border-bottom: 0; border-right: 1px solid var(--line); overflow: hidden;
 }
 html[data-mob="land"] .tool-brand { display: none; }
@@ -199,7 +200,7 @@ html[data-mob="land"] .toast { bottom: 10px; }
 
 
 /* ---------- janelas (modais) ---------- */
-html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
 html[data-mob="port"] .modal-back { place-items: end center; }
 html[data-mob="port"] .modal, html[data-mob="port"] .modal.wide { width: 100%; max-height: calc(var(--vh, 100vh) - 16px); border-radius: 18px; }
 html[data-mob] .modal .actions .button, html[data-mob] .sheet-actions .button { min-height: 40px; }
@@ -269,7 +270,7 @@ html[data-mob="port"] .bf-feature-events { padding: 6px 0 0; margin: 0; }
 html[data-mob="port"] .live > footer { flex-wrap: wrap; gap: 6px; padding: 8px 10px; justify-content: center; }
 html[data-mob="port"] .live > footer .button { min-height: 38px; }
 /* Substituições: placar em cima, depois o seu time (campo grande), depois o adversário. */
-html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - 16px); }
+html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))); }
 html[data-mob="port"] .live.bf.subs-mode .live-main { overflow-y: auto; }
 html[data-mob="port"] .bf-subs { height: auto; grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .bf-center { order: -1; position: sticky; top: -10px; z-index: 4; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; padding: 8px; }
@@ -457,7 +458,7 @@ html[data-mob="land"] .bf-row .bf-team { font-size: .78rem; }
 html[data-mob="land"] .bf-score-line .bf-team.big { min-width: 0; overflow: hidden; white-space: normal; line-height: 1.12; }
 
 /* ---------- celular: partida só do meu jogo, com o campo animado ---------- */
-html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - 16px); max-height: none; background: #0c1d13; }
+html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))); max-height: none; background: #0c1d13; }
 html[data-mob] .live.bf.mm-mode .live-main { padding: 8px; overflow: hidden; display: block; }
 html[data-mob] .live.bf.mm-mode > footer { padding: 6px 8px; gap: 6px; justify-content: center; flex-wrap: nowrap; }
 html[data-mob] .live.bf.mm-mode > footer .button { min-height: 36px; padding: 0 12px; }
@@ -541,7 +542,7 @@ html[data-mob="land"] .mm-act { grid-area: act; }
 .mm-feed li.t-none { grid-template-columns: 1fr; color: #a9c4ae; }
 .mm-act { display: grid; }
 .mm-act .button { width: 100%; min-height: 40px; justify-content: center; }
-html[data-mob="port"] .mm-info { grid-template-rows: auto minmax(120px, 1fr); }
+html[data-mob="port"] .mm-info { grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 html[data-mob="port"] .mm-p span { font-size: 8px; }
 
 /* ---------- celular deitado: campos horizontais (escalação e intervalo) ---------- */
@@ -709,3 +710,33 @@ html[data-mob] .squad-table b.ovr[data-tier="bronze"] { background: linear-gradi
 html[data-mob] .squad-table tbody tr { border-bottom: 1px solid #ffffff0a; }
 html[data-mob] .squad-table tbody tr.picked { background: #c5fb7914; box-shadow: inset 3px 0 0 var(--m-lime); }
 html[data-mob] .squad-table td.name { font-weight: 700; }
+
+/* ===== Toque na escalação/substituições: segurar levanta o jogador ===== */
+html[data-mob] [data-drag], html[data-mob] [data-ldrag] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html[data-mob] .drag-armed { transform: scale(1.08); filter: drop-shadow(0 6px 12px rgba(0,0,0,.55)) brightness(1.12); transition: transform .12s ease, filter .12s ease; z-index: 5; }
+
+/* ===== Partida 2D: coreografia (pitch2d.js) ===== */
+.mm-l.spot { top: 50%; width: 4px; height: 4px; border: 0; border-radius: 50%; background: #ffffffb0; translate: -50% -50%; }
+.mm-l.spot.l { left: 10.5%; }
+.mm-l.spot.r { left: 89.5%; right: auto; }
+.mm-l.arc { top: 36.5%; height: 27%; width: 17.4%; border-radius: 50%; }
+.mm-l.arc.l { left: 1.8%; border-left: 2px solid; clip-path: inset(0 0 0 80%); }
+.mm-l.arc.r { right: 1.8%; left: auto; border-right: 2px solid; clip-path: inset(0 80% 0 0); }
+.mm-flag { position: absolute; width: 0; height: 0; pointer-events: none; border-left: 6px solid #f2c14e; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.mm-flag.tl { left: 1px; top: 1px; } .mm-flag.tr { right: 4px; top: 1px; } .mm-flag.bl { left: 1px; bottom: 1px; } .mm-flag.br { right: 4px; bottom: 1px; }
+.mm-net.ripple { animation: mm-net .5s ease-out 2; background-color: #ffffff40; }
+@keyframes mm-net { 0% { transform: scaleX(1); } 40% { transform: scaleX(2.2); } 100% { transform: scaleX(1); } }
+.mm-net.l { transform-origin: left center; } .mm-net.r { transform-origin: right center; }
+.mm-shadow { position: absolute; left: 0; top: 0; width: 9px; height: 5px; margin: -1px 0 0 -4.5px; border-radius: 50%; background: #000; filter: blur(1px); pointer-events: none; z-index: 1; will-change: transform; }
+html[data-mob] .mm-ball { box-shadow: none; z-index: 6; }
+.mm-mark { position: absolute; z-index: 5; translate: -50% -130%; font-size: 15px; line-height: 1; padding: 3px 5px; border-radius: 8px; background: #071209d9; box-shadow: 0 2px 6px #000a; pointer-events: none; opacity: 0; }
+.mm-mark.show { animation: mm-mark 1.3s ease-out forwards; }
+@keyframes mm-mark { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.15); } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+html[data-mob] .mm-pitch .mm-players .mm-p { transition: box-shadow .15s, filter .15s; }
+html[data-mob] .mm-pitch .mm-players .mm-p.down { filter: grayscale(.6) brightness(.8); }
+html[data-mob] .mm-pitch .mm-players .mm-p.celebrate { z-index: 4; box-shadow: 0 0 0 2px #fff, 0 0 12px 2px #c5fb79aa; }
+html[data-mob] .mm-pitch .mm-players .mm-p.dive { z-index: 3; }
+html[data-mob] .mm-pitch .mm-players .mm-p:is(.card-y, .card-r)::after { content: ''; position: absolute; top: -11px; left: 50%; width: 7px; height: 10px; margin-left: -3.5px; border-radius: 1.5px; background: #ffd400; box-shadow: 0 1px 3px #000a; }
+html[data-mob] .mm-pitch .mm-players .mm-p.card-r::after { background: #e5322d; }
+@media (prefers-reduced-motion: reduce) { .mm-net.ripple, .mm-mark.show { animation: none; opacity: 1; } }
+.mm-mark.txt { font-size: 11px; font-weight: 900; letter-spacing: .03em; text-transform: uppercase; color: #c5fb79; padding: 4px 7px; }

@@ -30,6 +30,7 @@ for (const [placeholder, name] of Object.entries({
   APP_STADIUM: 'menu-stadium.js',
   APP_UPDATE: 'update-cine.js',
   APP_CINEMA: 'cinema.js',
+  APP_PITCH: 'pitch2d.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');

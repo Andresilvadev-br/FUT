@@ -2811,12 +2811,13 @@
     }).join('') + '</nav>' : '';
     const team = (club, key) => '<span class="mm-team ' + key + (sides.includes(key) ? ' mine' : '') + '" data-action="live-subs" data-value="' + index + '|' + key + '" role="button" tabindex="0" title="' +
       (sides.includes(key) ? 'Substituições e tática' : 'Ver escalação') + '">' + crest(club, 'large') + '<b>' + esc(club.name) + '</b></span>';
-    const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-net l"></i><i class="mm-net r"></i>';
+    const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-l spot l"></i><i class="mm-l spot r"></i><i class="mm-l arc l"></i><i class="mm-l arc r"></i>' +
+      '<i class="mm-flag tl"></i><i class="mm-flag tr"></i><i class="mm-flag bl"></i><i class="mm-flag br"></i><i class="mm-net l" data-mm="netl"></i><i class="mm-net r" data-mm="netr"></i>';
     return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home) + ';--home-ink:' + inkFor(clubColor(home)) + ';--away:' + clubColor(away) + ';--away-ink:' + inkFor(clubColor(away)) + '">' +
       '<header class="mm-head"><small class="mm-comp">Semana ' + live.week + ' · ' + esc(compTitle(entry.fixture)) + '</small>' + tabs +
         '<div class="mm-score">' + team(home, 'home') + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, 'away') + '</div>' +
         '<div class="mm-progress"><i data-mm="progress"></i></div></header>' +
-      '<div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i>' +
+      '<div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<i class="mm-shadow" data-mm="shadow"></i><div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i><b class="mm-mark" data-mm="mark"></b>' +
         '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div>' +
       '<div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div>' +
       '<div class="mm-act">' + btn(icon('swap', 15) + (sides.length && !entry.match.finished ? ' Substituições e tática' : ' Ver escalações'), 'live-subs', index, 'primary') + '</div></section>';
@@ -2825,14 +2826,17 @@
     const root = document.querySelector('#live .mm');
     if (!root) { if (live) live.mm = null; return; }
     const index = Number(root.dataset.mm), entry = live.entries[index];
-    const prev = live.mm?.index === index ? live.mm : null;
-    live.mm = { index, root, el: Object.fromEntries([...root.querySelectorAll('[data-mm]')].map(node => [node.dataset.mm, node])), players: new Map(), key: '',
-      ball: prev?.ball || { x: 50, y: 50, tx: 50, ty: 50, rate: 3 }, seen: prev?.seen ?? entry.match.events.length, queue: [], until: 0, side: prev?.side || 'home',
-      shooter: '', W: 0, H: 0, feedLen: -1, stats: '', t: 0 };
+    live.mmDir ||= {};
+    let dir = live.mmDir[index], fresh = false;
+    if (!dir) { dir = live.mmDir[index] = window.BrasfcPitch.create(); dir.seen = entry.match.events.length; fresh = true; }
+    live.mm = { index, root, dir, el: Object.fromEntries([...root.querySelectorAll('[data-mm]')].map(node => [node.dataset.mm, node])), els: new Map(), key: '',
+      W: 0, H: 0, feedLen: -1, stats: '', share: .5, flash: null, markId: 0, t: 0 };
     live.mmFeed ||= {};
     if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
     mobileMeasure();
     mobilePaint();
+    if (fresh && entry.match.tick < 60) dir.start('home');
+    dir.snap();
     mobileFrame(0, true);
   }
   function highlightText(item) {
@@ -2865,7 +2869,10 @@
     const mm = live?.mm;
     if (!mm || !mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, view = V2.liveView(match), clock = view.clock;
-    const score = '<span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span>';
+    // O placar só muda quando a bola entra no campinho (o motor costuma estar um lance à frente da animação).
+    const shown = key => Math.max(0, view[key].goals - (mm.dir.hidden[key] || 0));
+    const score = '<span>' + shown('home') + '</span><i>×</i><span>' + shown('away') + '</span>';
+    mm.share = (view.home.possession || 50) / 100;
     if (mm.el.score.innerHTML !== score) mm.el.score.innerHTML = score;
     const label = live.done || match.finished ? 'Fim de jogo' : match.phase === 'half_time' ? 'Intervalo' : clock.label + (clock.period ? ' · ' + clock.period : '');
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
@@ -2879,7 +2886,7 @@
     const feed = live.mmFeed[mm.index];
     if (feed.length !== mm.feedLen || feed.version !== mm.feedVersion) {
       mm.feedLen = feed.length; mm.feedVersion = feed.version;
-      mm.el.feed.innerHTML = feed.length ? feed.map(item => '<li class="t-' + item.type + (item.side ? ' ' + item.side : '') + '"><em>' + esc(item.min) + '′</em><span>' + (eventIcon[item.type] || mobileIcon[item.type] || '•') + ' ' + esc(item.text) + '</span></li>').join('') :
+      mm.el.feed.innerHTML = feed.length ? feed.map(item => '<li class="t-' + item.type + (item.side ? ' ' + item.side : '') + '"><em>' + esc(item.min) + (/^\d/.test(item.min) ? '′' : '') + '</em><span>' + (eventIcon[item.type] || mobileIcon[item.type] || '•') + ' ' + esc(item.text) + '</span></li>').join('') :
         '<li class="t-none"><span>A bola vai rolar. Os lances aparecem aqui.</span></li>';
     }
     mobileRoster();
@@ -2889,28 +2896,27 @@
   function mobileRoster() {
     const mm = live.mm, match = live.entries[mm.index].match;
     const key = ['home', 'away'].map(side => match.onPitch(side).filter(state => !state.sentOff).map(state => state.id + ':' + state.slot).join(',') + match.teams[side].tactic.formation).join('|');
-    if (key === mm.key) return;
+    if (key === mm.key && mm.els.size) return;
     mm.key = key;
-    const entry = live.entries[mm.index], mine = new Set(humanSidesOf(entry)), seen = new Set();
+    const entry = live.entries[mm.index], mine = new Set(humanSidesOf(entry)), list = [];
     for (const side of ['home', 'away']) {
       for (const item of V2.liveSquad(match, side).onPitch) {
-        seen.add(item.id);
         const keeper = item.slotPos === 'GOL', f = keeper ? 0 : Math.max(.08, Math.min(1, (100 - item.y) / 90));
-        const bx = keeper ? 4.5 : 8 + f * 38, by = 10 + Math.max(0, Math.min(100, item.x)) * .8;
-        let p = mm.players.get(item.id);
-        if (!p) {
-          const el = document.createElement('i');
-          el.className = 'mm-p ' + side + (mine.has(side) ? ' mine' : '');
+        list.push({ id: item.id, side, keeper, f, bu: keeper ? 3 : 8 + f * 38, bv: 10 + Math.max(0, Math.min(100, item.x)) * .8, seed: (String(item.id).split('').reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 628 / 100 });
+        let el = mm.els.get(item.id);
+        if (!el) {
+          el = document.createElement('i');
           el.textContent = item.player.number || item.slot + 1;
           mm.el.players.append(el);
-          p = { id: item.id, el, x: side === 'home' ? bx : 100 - bx, y: side === 'home' ? by : 100 - by, seed: (V2.hash ? V2.hash(String(item.id)) : item.slot * 37) % 628 / 100 };
-          mm.players.set(item.id, p);
+          mm.els.set(item.id, el);
         }
-        Object.assign(p, { side, keeper, f, bx: side === 'home' ? bx : 100 - bx, by: side === 'home' ? by : 100 - by });
-        p.el.classList.toggle('gk', keeper);
+        el.dataset.base = 'mm-p ' + side + (mine.has(side) ? ' mine' : '') + (keeper ? ' gk' : '');
+        el.dataset.cls = '';
       }
     }
-    for (const [id, p] of mm.players) if (!seen.has(id)) { p.el.remove(); mm.players.delete(id); }
+    const ids = new Set(list.map(item => item.id));
+    for (const [id, el] of mm.els) if (!ids.has(id)) { el.remove(); mm.els.delete(id); }
+    mm.dir.sync(list);
   }
   function mobileBubble(text, kind = '') {
     const mm = live?.mm;
@@ -2928,12 +2934,7 @@
     const who = id => { const player = id && match.player(id); return player ? '<i>' + (player.number || '') + '</i>' + esc(player.name) : ''; };
     el.innerHTML = '<b>GOL!</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + '</span>' + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + '</span>' : '') + '<small>' + esc(team.name) + '</small>';
     // Quem marcou e quem deu o passe brilham no campo.
-    for (const [id, cls] of [[scorer, 'scorer'], [assist, 'assist']]) {
-      const p = id && mm.players.get(id);
-      if (!p) continue;
-      p.el.classList.add(cls);
-      setTimeout(() => p.el.classList.remove(cls), 2600);
-    }
+    mm.flash = { until: performance.now() + 2800, ids: new Map([[scorer, 'scorer'], [assist, 'assist']].filter(([id]) => id)) };
     el.className = 'mm-banner show ' + side;
     mm.root.classList.add('goal-' + side);
     clearTimeout(mm.goalTimer);
@@ -2946,130 +2947,93 @@
       } catch { /* sem partículas */ }
     }
   }
-  // Cada lance novo do motor vira um trecho da animação (para onde a bola vai e por quanto tempo) e uma linha na narração.
+  // Cada lance novo do motor vai para o diretor do campinho (src/pitch2d.js), que monta a jogada; o texto, o placar e os
+  // destaques só aparecem quando a animação chega no lance (reveal).
   function mobileEvent(event, entry) {
-    const mm = live.mm, side = event.side, other = side === 'home' ? 'away' : 'home';
+    const mm = live.mm, dir = mm.dir, side = event.side;
     const name = id => id ? shortName(entry.match.player(id)?.name || '') : '';
     const team = key => key ? teamOf(entry.fixture[key]).name : '';
     const feed = live.mmFeed[mm.index];
     const clock = V2.liveClock(entry.match);
-    const say = (type, text, keySide = side) => { feed.unshift({ min: String(clock.label).replace(/'$/, ''), type, side: keySide, text }); if (feed.length > 40) feed.length = 40; };
-    const attackX = key => key === 'home' ? 1 : -1;
-    const goalX = key => key === 'home' ? 100 : 0;
-    const rand = (a, b) => a + Math.random() * (b - a);
-    const go = (x, y, ms, rate, extra = {}) => mm.queue.push({ x, y, ms, rate, side, ...extra });
+    const min = String(clock.label).replace(/'$/, '');
+    const say = (type, text, keySide = side) => { feed.unshift({ min, type, side: keySide, text }); if (feed.length > 40) feed.length = 40; };
+    const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: event.data, tick: entry.match.tick, reveal: () => {
+      show?.(); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
+    } });
     switch (event.type) {
-      case 'shot':
-        mm.shooter = name(event.player);
-        go(goalX(side) - attackX(side) * rand(14, 24), rand(28, 72), 420, 4.5);
-        break;
-      case 'shot_saved':
-        go(goalX(side) + attackX(side) * 4, rand(44, 56), 650, 7, { side: other === side ? side : side });
-        say('save', name(event.other) + ' finaliza, ' + name(event.player) + ' defende');
-        mobileBubble('Defesa de ' + name(event.player));
-        break;
-      case 'shot_off':
-        go(goalX(side) + attackX(side) * 2, Math.random() < .5 ? rand(30, 40) : rand(60, 70), 560, 6);
-        say('shot_off', name(event.player) + ' chuta para fora');
-        break;
-      case 'shot_blocked':
-        go(goalX(side) - attackX(side) * rand(18, 26), rand(30, 70), 520, 5);
-        say('shot_blocked', 'Chute de ' + name(event.player) + ' bloqueado');
-        break;
+      case 'shot': push(null); break;
+      case 'shot_saved': push(() => { say('save', name(event.other) + ' finaliza, ' + name(event.player) + ' defende'); mobileBubble('Defesa de ' + name(event.player)); }); break;
+      case 'shot_off': push(() => say('shot_off', name(event.player) + ' chuta para fora')); break;
+      case 'shot_blocked': push(() => say('shot_blocked', 'Chute de ' + name(event.player) + ' bloqueado')); break;
       case 'goal':
-        // O gol entra na hora (o placar já mudou): a fila de lances anteriores é descartada.
-        mm.queue.length = 0; mm.until = 0;
-        go(goalX(side) + attackX(side) * 1.2, rand(46, 54), 2200, 8, { keep: true, run: () => mobileGoal(side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other) });
-        go(50, 50, 700, 2.2, { keep: true, side: other });
-        say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + ' · ' + team(side));
+        dir.hidden[side] = (dir.hidden[side] || 0) + 1;
+        push(() => {
+          dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
+          say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + (event.data?.penalty ? ' (pênalti)' : '') + ' · ' + team(side));
+          mobileGoal(side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other);
+        });
         break;
-      case 'penalty_miss':
-        go(goalX(side) - attackX(side) * 11, 50, 500, 4); go(goalX(side) + attackX(side) * 2, rand(30, 70), 600, 7);
-        say('penalty_miss', name(event.player) + ' perde o pênalti'); mobileBubble('Pênalti perdido!');
-        break;
-      case 'corner':
-        go(goalX(side) - attackX(side) * .5, Math.random() < .5 ? 1.5 : 98.5, 800, 4);
-        say('corner', 'Escanteio para ' + team(side));
-        break;
-      case 'foul':
-        go(mm.ball.x, mm.ball.y, 600, 1, { side: other });
-        say('foul', 'Falta de ' + team(side)); mobileBubble('Falta');
-        break;
-      case 'offside':
-        go(mm.ball.x, mm.ball.y, 500, 1, { side: other });
-        say('offside', 'Impedimento · ' + team(side));
-        break;
-      case 'goal_disallowed': say('goal_disallowed', 'Gol anulado · ' + team(side)); mobileBubble('Gol anulado'); break;
-      case 'yellow': say('yellow', 'Amarelo para ' + name(event.player)); mobileBubble('🟨 ' + name(event.player), 'card'); break;
-      case 'red': say('red', 'Vermelho para ' + name(event.player)); mobileBubble('🟥 ' + name(event.player), 'card'); break;
-      case 'injury': say('injury', name(event.player) + ' se machucou'); mobileBubble('✚ ' + name(event.player)); break;
-      case 'sub': say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); break;
-      case 'half_time': say('whistle', 'Fim do primeiro tempo', ''); mm.queue.length = 0; go(50, 50, 600, 2); break;
-      case 'full_time': say('whistle', 'Fim de jogo', ''); mm.queue.length = 0; go(50, 50, 600, 2); break;
-      default: return;
+      case 'penalty_miss': push(() => { say('penalty_miss', name(event.player) + ' perde o pênalti'); mobileBubble('Pênalti perdido!'); }); break;
+      case 'corner': push(() => say('corner', 'Escanteio para ' + team(side))); break;
+      case 'foul': push(() => { say('foul', 'Falta de ' + team(side)); mobileBubble('Falta'); }); break;
+      case 'offside': push(() => { say('offside', 'Impedimento · ' + team(side)); mobileBubble('Impedimento'); }); break;
+      case 'goal_disallowed': push(() => { say('goal_disallowed', 'Gol anulado · ' + team(side)); mobileBubble('Gol anulado'); }); break;
+      case 'yellow': push(() => { say('yellow', 'Amarelo para ' + name(event.player)); mobileBubble('🟨 ' + name(event.player), 'card'); }); break;
+      case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); mobileBubble('🟥 ' + name(event.player), 'card'); }); break;
+      case 'injury': push(() => { say('injury', name(event.player) + ' se machucou'); mobileBubble('✚ ' + name(event.player)); }); break;
+      case 'sub': push(() => say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other))); break;
+      case 'kickoff': case 'second_half': push(null); break;
+      case 'half_time': push(() => say('whistle', 'Fim do primeiro tempo', '')); break;
+      case 'full_time': push(() => say('whistle', 'Fim de jogo', '')); break;
+      default: break;
     }
-    feed.version = (feed.version || 0) + 1;
-    // Em velocidade alta os lances chegam juntos: fica só o fim da fila (gols e escanteios nunca são pulados).
-    while (mm.queue.length > 3) { const drop = mm.queue.findIndex(item => !item.keep); if (drop < 0) break; mm.queue.splice(drop, 1); }
   }
   function mobileFrame(elapsed, snap = false) {
     const mm = live?.mm;
     if (!mm || !mm.root.isConnected) return;
-    const entry = live.entries[mm.index], match = entry.match;
-    if (match.events.length > mm.seen) {
-      for (const event of match.events.slice(mm.seen)) mobileEvent(event, entry);
-      mm.seen = match.events.length;
-      live.dirty = true;
+    const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
+    if (match.events.length > dir.seen) {
+      for (const event of match.events.slice(Math.max(0, dir.seen))) mobileEvent(event, entry);
+      dir.seen = match.events.length;
     }
     if (!mm.W) mobileMeasure();
-    const now = performance.now(), dt = Math.min(.1, elapsed / 1000), still = reduceMotion();
-    const speed = Math.sqrt(live.speed || 1);
-    const running = !(live.paused || live.waiting || live.done || match.finished || match.phase === 'half_time' || live.subs !== null || document.hidden);
-    const ball = mm.ball;
-    if (now >= mm.until) {
-      const step = mm.queue.shift();
-      if (step) {
-        Object.assign(ball, { tx: step.x, ty: step.y, rate: step.rate });
-        mm.side = step.side || mm.side; mm.until = now + step.ms / speed;
-        step.run?.();
-      } else if (!running) {
-        Object.assign(ball, { tx: 50, ty: 50, rate: 1.6 }); mm.until = now + 500;
-      } else {
-        // Jogada corrida: quem tem mais posse fica mais com a bola; ela anda pelo campo de ataque de quem a tem.
-        const share = V2.liveView(match).home.possession / 100;
-        if (Math.random() < .32) mm.side = Math.random() < share ? 'home' : 'away';
-        const depth = 28 + Math.random() * 48;
-        Object.assign(ball, { tx: mm.side === 'home' ? depth : 100 - depth, ty: 10 + Math.random() * 80, rate: 2.2 });
-        mm.until = now + (650 + Math.random() * 900) / speed;
-      }
-    }
-    const k = snap || still ? 1 : 1 - Math.exp(-dt * ball.rate * speed);
-    ball.x += (ball.tx - ball.x) * k; ball.y += (ball.ty - ball.y) * k;
+    const frozen = pending || live.paused || live.subs !== null || document.hidden;
+    const running = !(live.waiting || live.done || match.finished || match.phase === 'half_time');
+    // Ritmo: acompanha a velocidade escolhida e acelera um pouco quando os lances se acumulam.
+    // Se o campinho ficar mais de ~1 minuto de jogo atrás do motor, acelera até alcançar.
+    const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
+    let scale = Math.pow(live.speed || 1, .9) * Math.min(4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
+    if (match.finished || live.done) scale *= 2.5;
+    const dt = frozen || snap ? 0 : Math.min(.1, elapsed / 1000) * scale;
+    dir.update(dt, { running, share: mm.share });
     mm.t += dt;
-    const { W, H } = mm;
-    mm.el.ball.style.transform = 'translate3d(' + (ball.x * W / 100).toFixed(1) + 'px,' + (ball.y * H / 100).toFixed(1) + 'px,0)';
-    // Quem está mais perto da bola, no time que a tem, vai nela; o resto acompanha em bloco.
-    let carrier = null, best = Infinity;
-    for (const p of mm.players.values()) {
-      if (p.side !== mm.side || p.keeper) continue;
-      const d = (p.x - ball.x) ** 2 + (p.y - ball.y) ** 2;
-      if (d < best) { best = d; carrier = p; }
+    const { W, H } = mm, ball = dir.ball, now = performance.now();
+    const lift = ball.z * H / 100 * .8;
+    mm.el.ball.style.transform = 'translate3d(' + (ball.x * W / 100).toFixed(1) + 'px,' + (ball.y * H / 100 - lift).toFixed(1) + 'px,0) scale(' + (1 + ball.z * .05).toFixed(2) + ')';
+    mm.el.shadow.style.transform = 'translate3d(' + (ball.x * W / 100).toFixed(1) + 'px,' + (ball.y * H / 100).toFixed(1) + 'px,0) scale(' + Math.max(.5, 1 - ball.z * .04).toFixed(2) + ')';
+    mm.el.shadow.style.opacity = Math.max(.15, .55 - ball.z * .04).toFixed(2);
+    const flash = mm.flash && mm.flash.until > now ? mm.flash.ids : null;
+    for (const p of dir.players.values()) {
+      const el = mm.els.get(p.id);
+      if (!el) continue;
+      let px = p.x * W / 100, py = p.y * H / 100, extra = '';
+      if (p.pose === 'down') extra = ' scale(1.2,.6)';
+      else if (p.pose === 'dive') extra = ' scale(1.35,.72) rotate(' + (p.vy > 0 ? 25 : -25) + 'deg)';
+      else if (p.pose === 'kick') extra = ' scale(1.2)';
+      else if (p.pose === 'celebrate') py -= Math.abs(Math.sin(mm.t * 11 + p.seed)) * 5;
+      el.style.transform = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0)' + extra;
+      const cls = el.dataset.base + (p.id === dir.owner ? ' on' : '') + (p.pose ? ' ' + p.pose : '') + (p.card ? ' card-' + p.card : '') + (flash?.has(p.id) ? ' ' + flash.get(p.id) : '');
+      if (el.dataset.cls !== cls) { el.dataset.cls = cls; el.className = cls; }
     }
-    const pk = snap || still ? 1 : 1 - Math.exp(-dt * 2.6 * speed);
-    for (const p of mm.players.values()) {
-      let tx, ty;
-      if (p === carrier && running) { tx = ball.x - (p.side === 'home' ? 2.2 : -2.2); ty = ball.y + 1.5; }
-      else {
-        const pull = p.keeper ? .08 : .28 + .3 * p.f;
-        tx = p.bx + (ball.x - 50) * pull;
-        ty = p.by + (ball.y - p.by) * (p.keeper ? .25 : .1 + .08 * p.f);
-        if (!still && running) { tx += Math.sin(mm.t * 1.1 + p.seed) * .9; ty += Math.cos(mm.t * .9 + p.seed * 1.7) * 1.1; }
-      }
-      tx = Math.max(2, Math.min(98, tx)); ty = Math.max(3, Math.min(97, ty));
-      p.x += (tx - p.x) * pk; p.y += (ty - p.y) * pk;
-      p.el.style.transform = 'translate3d(' + (p.x * W / 100).toFixed(1) + 'px,' + (p.y * H / 100).toFixed(1) + 'px,0)';
-      p.el.classList.toggle('on', p === carrier);
-    }
+    const markData = dir.mark, markEl = mm.el.mark;
+    if (markData && markData.id !== mm.markId) {
+      mm.markId = markData.id;
+      markEl.textContent = markData.icon; markEl.classList.toggle('txt', markData.icon.length > 2);
+      markEl.style.left = markData.x + '%'; markEl.style.top = markData.y + '%';
+      markEl.classList.remove('show'); void markEl.offsetWidth; markEl.classList.add('show');
+    } else if (!markData && markEl.classList.contains('show')) markEl.classList.remove('show');
+    const net = dir.net?.side || '';
+    if (mm.net !== net) { mm.net = net; mm.el.netl.classList.toggle('ripple', net === 'l'); mm.el.netr.classList.toggle('ripple', net === 'r'); }
   }
   function liveMarkup() {
     if (!live) return '';
@@ -3083,7 +3047,11 @@
   /* Simulação e desenho separados: o relógio do jogo avança em passos fixos de 100 ms (o mesmo ritmo em qualquer monitor)
      e a tela só é redesenhada no quadro do monitor (60 a 500 Hz) em que algo mudou. */
   const SIM_STEP = 100;
+  // No celular a partida é assistida no campinho animado: 1x fica bem mais calmo (≈ 2,5 min por jogo) para dar
+  // tempo de ver as jogadas; 2x/4x/8x aceleram a partir daí.
+  const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
+  window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;
@@ -3095,8 +3063,9 @@
     const running = !(pending || document.hidden || current.paused || current.waiting || current.done || current.subs !== null);
     current.acc = running ? current.acc + elapsed : 0;
     let steps = 0;
-    while (live === current && current.acc >= SIM_STEP && steps < 8) {
-      current.acc -= SIM_STEP; steps++;
+    const stepMs = current.mm ? MOBILE_STEP : SIM_STEP;
+    while (live === current && current.acc >= stepMs && steps < 8) {
+      current.acc -= stepMs; steps++;
       const start = performance.now();
       liveTick(false);
       const spent = performance.now() - start;
@@ -4578,18 +4547,42 @@
     d.chip?.classList.remove('drag-src');
     document.body.classList.remove('is-dragging');
   }
+  /* Toque (celular): um toque escolhe o jogador e outro toque o coloca. Para arrastar, segura-se o dedo no jogador por
+     um instante (ele "levanta"); deslizar sem segurar continua rolando a tela. Com o mouse, arrasta direto. */
+  const TOUCH_SLOP = 12, HOLD_MS = 260;
+  function armTouch(state, event) {
+    if (event.pointerType !== 'touch') { state.armed = true; return; }
+    state.touch = true;
+    state.timer = setTimeout(() => {
+      state.armed = true;
+      const el = state.chip || state.el;
+      el?.classList.add('drag-armed');
+      try { navigator.vibrate?.(12); } catch { /* sem vibração */ }
+    }, HOLD_MS);
+  }
+  const moved = (state, event) => Math.hypot(event.clientX - state.x, event.clientY - state.y);
+  function disarm(state) { if (!state) return; clearTimeout(state.timer); (state.chip || state.el)?.classList.remove('drag-armed'); }
+  // Com o jogador "levantado", o dedo arrasta o jogador e não a página.
+  document.addEventListener('touchmove', event => { if ((drag?.touch && drag.armed && drag.chip) || (ldrag?.touch && ldrag.armed)) event.preventDefault(); }, { passive: false });
   app.addEventListener('pointerdown', event => {
     if (pending || view !== 'lineup' || route !== 'career' || live || modal || event.button !== 0 || !event.target.closest('.bf-lineup')) return;
     const chip = event.target.closest('[data-drag]'), drop = event.target.closest('[data-drop]');
     if (!chip && !drop) return;
     drag = { id: chip?.dataset.drag || '', chip, drop, x: event.clientX, y: event.clientY, started: false };
-    if (chip) event.preventDefault();
+    if (chip) { armTouch(drag, event); if (event.pointerType !== 'touch') event.preventDefault(); }
+    else if (event.pointerType === 'touch') drag.touch = true;
   });
   // Movimento do arrasto processado no máximo uma vez por quadro (elementFromPoint força cálculo de layout).
   let dragFrame = 0, dragEvent = null;
   window.addEventListener('pointermove', event => {
-    if (!drag?.chip) return;
-    if (!drag.started) { if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return; startDrag(event); }
+    if (!drag) return;
+    if (!drag.started) {
+      const far = moved(drag, event);
+      // Dedo deslizou antes de segurar: é rolagem, não toque nem arrasto.
+      if (drag.touch && !drag.armed) { if (far > TOUCH_SLOP) { disarm(drag); drag = null; } return; }
+      if (!drag.chip || far < (drag.touch ? 4 : 6)) return;
+      startDrag(event);
+    }
     dragEvent = event;
     if (!dragFrame) dragFrame = requestAnimationFrame(() => { dragFrame = 0; if (drag?.started && dragEvent) dragOver(dragEvent); });
   }, { passive: true });
@@ -4597,7 +4590,8 @@
     if (!drag) return;
     if (drag.started && dragFrame) { cancelAnimationFrame(dragFrame); dragFrame = 0; dragOver(event); }
     const d = drag; drag = null;
-    if (!d.started) { await gridClick(d.id, d.chip, d.drop); return; }
+    disarm(d);
+    if (!d.started) { if (moved(d, event) <= TOUCH_SLOP) await gridClick(d.id, d.chip, d.drop); return; }
     cleanDrag(d);
     const target = d.hover?.dataset.drop;
     const from = d.ghost.getBoundingClientRect();
@@ -4606,7 +4600,7 @@
     if (reduceMotion()) { d.ghost.remove(); return; }
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: 'none' }], { duration: 220, easing: 'cubic-bezier(.3,1.3,.5,1)' }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
   });
-  window.addEventListener('pointercancel', () => { if (drag?.started) { cleanDrag(drag); drag.ghost.remove(); } drag = null; });
+  window.addEventListener('pointercancel', () => { disarm(drag); if (drag?.started) { cleanDrag(drag); drag.ghost.remove(); } drag = null; });
   app.addEventListener('keydown', async event => {
     if (pending || view !== 'lineup' || !event.target.closest?.('.bf-lineup')) return;
     if (event.key === 'Escape' && gridPick) { event.stopPropagation(); gridPick = ''; render(); return; }
@@ -4626,7 +4620,8 @@
     const el = event.target.closest('[data-ldrag]');
     if (!el || el.dataset.ldrag.endsWith('|slot')) return;
     ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
-    event.preventDefault();
+    armTouch(ldrag, event);
+    if (event.pointerType !== 'touch') event.preventDefault();
   });
   function ldragStart(event) {
     const [side, , where] = ldrag.key.split('|');
@@ -4658,13 +4653,19 @@
   }
   window.addEventListener('pointermove', event => {
     if (!ldrag) return;
-    if (!ldrag.started) { if (Math.hypot(event.clientX - ldrag.x, event.clientY - ldrag.y) < 6) return; ldragStart(event); }
+    if (!ldrag.started) {
+      const far = moved(ldrag, event);
+      if (ldrag.touch && !ldrag.armed) { if (far > TOUCH_SLOP) { disarm(ldrag); ldrag = null; } return; }
+      if (far < (ldrag.touch ? 4 : 6)) return;
+      ldragStart(event);
+    }
     ldragEvent = event;
     if (!ldragFrame) ldragFrame = requestAnimationFrame(() => { ldragFrame = 0; if (ldrag?.started && ldragEvent) ldragOver(ldragEvent); });
   }, { passive: true });
   window.addEventListener('pointerup', event => {
     if (!ldrag) return;
     const d = ldrag; ldrag = null;
+    disarm(d);
     if (!d.started) return; // clique simples: segue para o evento de clique
     if (ldragFrame) { cancelAnimationFrame(ldragFrame); ldragFrame = 0; }
     ldrag = d; ldragOver(event); ldrag = null;
@@ -4686,6 +4687,7 @@
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: 'none' }], { duration: 200, easing: 'cubic-bezier(.3,1.3,.5,1)' }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
   });
   window.addEventListener('pointercancel', () => {
+    disarm(ldrag);
     if (ldrag?.started) { ldrag.targets.forEach(el => el.classList.remove('drop-ok', 'drop-hover')); ldrag.el.classList.remove('drag-src'); document.body.classList.remove('is-dragging'); ldrag.ghost.remove(); }
     ldrag = null;
   });

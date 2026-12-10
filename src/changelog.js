@@ -3,6 +3,22 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.7.0',
+    date: '2026-12-10',
+    title: 'Partida 2D de verdade',
+    summary: 'A partida do celular virou um jogo de verdade no campinho: troca de passes, escanteio com área cheia e cabeçada, falta com barreira, pênalti, cartões, impedimento, tiro de meta e comemoração do gol na bandeirinha. Além disso, o 1x ficou mais calmo e a Escalação funciona no toque do iPhone.',
+    highlights: [
+      { demo: 'steps', title: 'Jogadas coreografadas', text: 'Cada lance do motor vira uma jogada: o time troca passes até o último terço, o garçom dá o último passe e o artilheiro finaliza; o goleiro voa na defesa, o chute para fora vira tiro de meta e o bloqueio sobra na área.' },
+      { demo: 'steps', title: 'Bola parada', text: 'Escanteio com o cobrador na bandeirinha, atacantes e zagueiros na área e cruzamento pelo alto; falta perto da área com barreira a 9,15 m; pênalti com todo mundo fora da área e o batedor na marca.' },
+      { demo: 'steps', title: 'Gol com festa', text: 'O placar e a narração só mudam quando a bola entra no campinho. Quem marcou corre para a bandeirinha, os companheiros vão atrás e o jogo recomeça do meio-campo.' },
+      { demo: 'steps', title: 'Escalação no toque', text: 'Toque escolhe o jogador e outro toque o coloca (banco, disponíveis ou campo). Para arrastar, segure o dedo um instante no jogador; deslizar continua rolando a tela.' }
+    ],
+    novidades: ['Partida 2D do celular com passes, escanteios, faltas com barreira, pênaltis, cartões mostrados no jogador, impedimento com bandeira, tiro de meta, saída de bola e comemoração.', 'Marca do pênalti, meia-lua e bandeirinhas de escanteio no campinho; a rede balança no gol.'],
+    melhorias: ['No celular, a velocidade 1x ficou bem mais calma (cerca de 2,5 minutos por jogo); 2x, 4x e 8x aceleram a partir daí.', 'O campinho acelera sozinho quando fica para trás do jogo, e lances pequenos viram só narração nas velocidades altas.'],
+    otimizacoes: ['A coreografia fica num módulo separado e só mexe em posição (transform) a cada quadro.'],
+    correcoes: ['iPhone: na Escalação dava para mexer só nos titulares; agora banco, disponíveis e trocas de posição funcionam no toque (um dedo que treme um pouco não vira mais arrasto).', 'Celular em pé: os botões de velocidade da partida sumiam embaixo da barra do iPhone.', 'Celular deitado: o menu da esquerda ficava espremido pelo recorte da câmera; agora abre inteiro, e o conteúdo da direita respeita o recorte.']
+  },
+  {
     version: '1.6.0',
     date: '2026-12-10',
     title: 'Celular redesenhado',

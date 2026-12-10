@@ -2541,6 +2541,7 @@ html[data-mob="land"] .live.bf.subs-mode, html[data-mob="land"] .live.bf.split-m
 html[data-mob] .game-body, html[data-mob] .game-body.with-info { grid-template-columns: minmax(0, 1fr); }
 html[data-mob] .game-body > .info-panel { display: none !important; }
 html[data-mob] .board { padding: 10px 12px; gap: 10px; }
+html[data-mob="land"] .board { padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: max(10px, env(safe-area-inset-bottom)); }
 
 /* Gaveta do clube (os dois modos). */
 html[data-mob] .club-panel {
@@ -2565,7 +2566,7 @@ html[data-mob] .toolbar .theme-toggle, html[data-mob] .toolbar [data-action="the
 html[data-mob="land"] .game { grid-template-rows: minmax(0, 1fr); grid-template-columns: auto minmax(0, 1fr); }
 /* Só o essencial: escudo e saldo (abre a gaveta), 4 abas + Mais, e Jogar. */
 html[data-mob="land"] .toolbar {
-  flex-direction: column; align-items: stretch; gap: 6px; width: 80px; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
+  flex-direction: column; align-items: stretch; gap: 6px; width: calc(80px + max(0px, env(safe-area-inset-left) - 5px)); flex: 0 0 auto; box-sizing: border-box; padding: 6px 5px; padding-left: max(5px, env(safe-area-inset-left));
   border-bottom: 0; border-right: 1px solid var(--line); overflow: hidden;
 }
 html[data-mob="land"] .tool-brand { display: none; }
@@ -2717,7 +2718,7 @@ html[data-mob="land"] .toast { bottom: 10px; }
 
 
 /* ---------- janelas (modais) ---------- */
-html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+html[data-mob] .modal-back, html[data-mob] .live-back { padding: 8px; padding-top: max(8px, env(safe-area-inset-top)); padding-bottom: max(8px, env(safe-area-inset-bottom)); padding-left: max(8px, env(safe-area-inset-left)); padding-right: max(8px, env(safe-area-inset-right)); }
 html[data-mob="port"] .modal-back { place-items: end center; }
 html[data-mob="port"] .modal, html[data-mob="port"] .modal.wide { width: 100%; max-height: calc(var(--vh, 100vh) - 16px); border-radius: 18px; }
 html[data-mob] .modal .actions .button, html[data-mob] .sheet-actions .button { min-height: 40px; }
@@ -2787,7 +2788,7 @@ html[data-mob="port"] .bf-feature-events { padding: 6px 0 0; margin: 0; }
 html[data-mob="port"] .live > footer { flex-wrap: wrap; gap: 6px; padding: 8px 10px; justify-content: center; }
 html[data-mob="port"] .live > footer .button { min-height: 38px; }
 /* Substituições: placar em cima, depois o seu time (campo grande), depois o adversário. */
-html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - 16px); }
+html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))); }
 html[data-mob="port"] .live.bf.subs-mode .live-main { overflow-y: auto; }
 html[data-mob="port"] .bf-subs { height: auto; grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .bf-center { order: -1; position: sticky; top: -10px; z-index: 4; display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 10px; padding: 8px; }
@@ -2975,7 +2976,7 @@ html[data-mob="land"] .bf-row .bf-team { font-size: .78rem; }
 html[data-mob="land"] .bf-score-line .bf-team.big { min-width: 0; overflow: hidden; white-space: normal; line-height: 1.12; }
 
 /* ---------- celular: partida só do meu jogo, com o campo animado ---------- */
-html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - 16px); max-height: none; background: #0c1d13; }
+html[data-mob] .live.bf.mm-mode { width: 100%; height: calc(var(--vh, 100vh) - max(8px, env(safe-area-inset-top)) - max(8px, env(safe-area-inset-bottom))); max-height: none; background: #0c1d13; }
 html[data-mob] .live.bf.mm-mode .live-main { padding: 8px; overflow: hidden; display: block; }
 html[data-mob] .live.bf.mm-mode > footer { padding: 6px 8px; gap: 6px; justify-content: center; flex-wrap: nowrap; }
 html[data-mob] .live.bf.mm-mode > footer .button { min-height: 36px; padding: 0 12px; }
@@ -3059,7 +3060,7 @@ html[data-mob="land"] .mm-act { grid-area: act; }
 .mm-feed li.t-none { grid-template-columns: 1fr; color: #a9c4ae; }
 .mm-act { display: grid; }
 .mm-act .button { width: 100%; min-height: 40px; justify-content: center; }
-html[data-mob="port"] .mm-info { grid-template-rows: auto minmax(120px, 1fr); }
+html[data-mob="port"] .mm-info { grid-template-rows: auto minmax(0, 1fr); overflow: hidden; }
 html[data-mob="port"] .mm-p span { font-size: 8px; }
 
 /* ---------- celular deitado: campos horizontais (escalação e intervalo) ---------- */
@@ -3227,6 +3228,36 @@ html[data-mob] .squad-table b.ovr[data-tier="bronze"] { background: linear-gradi
 html[data-mob] .squad-table tbody tr { border-bottom: 1px solid #ffffff0a; }
 html[data-mob] .squad-table tbody tr.picked { background: #c5fb7914; box-shadow: inset 3px 0 0 var(--m-lime); }
 html[data-mob] .squad-table td.name { font-weight: 700; }
+
+/* ===== Toque na escalação/substituições: segurar levanta o jogador ===== */
+html[data-mob] [data-drag], html[data-mob] [data-ldrag] { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+html[data-mob] .drag-armed { transform: scale(1.08); filter: drop-shadow(0 6px 12px rgba(0,0,0,.55)) brightness(1.12); transition: transform .12s ease, filter .12s ease; z-index: 5; }
+
+/* ===== Partida 2D: coreografia (pitch2d.js) ===== */
+.mm-l.spot { top: 50%; width: 4px; height: 4px; border: 0; border-radius: 50%; background: #ffffffb0; translate: -50% -50%; }
+.mm-l.spot.l { left: 10.5%; }
+.mm-l.spot.r { left: 89.5%; right: auto; }
+.mm-l.arc { top: 36.5%; height: 27%; width: 17.4%; border-radius: 50%; }
+.mm-l.arc.l { left: 1.8%; border-left: 2px solid; clip-path: inset(0 0 0 80%); }
+.mm-l.arc.r { right: 1.8%; left: auto; border-right: 2px solid; clip-path: inset(0 80% 0 0); }
+.mm-flag { position: absolute; width: 0; height: 0; pointer-events: none; border-left: 6px solid #f2c14e; border-top: 4px solid transparent; border-bottom: 4px solid transparent; }
+.mm-flag.tl { left: 1px; top: 1px; } .mm-flag.tr { right: 4px; top: 1px; } .mm-flag.bl { left: 1px; bottom: 1px; } .mm-flag.br { right: 4px; bottom: 1px; }
+.mm-net.ripple { animation: mm-net .5s ease-out 2; background-color: #ffffff40; }
+@keyframes mm-net { 0% { transform: scaleX(1); } 40% { transform: scaleX(2.2); } 100% { transform: scaleX(1); } }
+.mm-net.l { transform-origin: left center; } .mm-net.r { transform-origin: right center; }
+.mm-shadow { position: absolute; left: 0; top: 0; width: 9px; height: 5px; margin: -1px 0 0 -4.5px; border-radius: 50%; background: #000; filter: blur(1px); pointer-events: none; z-index: 1; will-change: transform; }
+html[data-mob] .mm-ball { box-shadow: none; z-index: 6; }
+.mm-mark { position: absolute; z-index: 5; translate: -50% -130%; font-size: 15px; line-height: 1; padding: 3px 5px; border-radius: 8px; background: #071209d9; box-shadow: 0 2px 6px #000a; pointer-events: none; opacity: 0; }
+.mm-mark.show { animation: mm-mark 1.3s ease-out forwards; }
+@keyframes mm-mark { 0% { opacity: 0; transform: scale(.4); } 15% { opacity: 1; transform: scale(1.15); } 25% { transform: scale(1); } 80% { opacity: 1; } 100% { opacity: 0; } }
+html[data-mob] .mm-pitch .mm-players .mm-p { transition: box-shadow .15s, filter .15s; }
+html[data-mob] .mm-pitch .mm-players .mm-p.down { filter: grayscale(.6) brightness(.8); }
+html[data-mob] .mm-pitch .mm-players .mm-p.celebrate { z-index: 4; box-shadow: 0 0 0 2px #fff, 0 0 12px 2px #c5fb79aa; }
+html[data-mob] .mm-pitch .mm-players .mm-p.dive { z-index: 3; }
+html[data-mob] .mm-pitch .mm-players .mm-p:is(.card-y, .card-r)::after { content: ''; position: absolute; top: -11px; left: 50%; width: 7px; height: 10px; margin-left: -3.5px; border-radius: 1.5px; background: #ffd400; box-shadow: 0 1px 3px #000a; }
+html[data-mob] .mm-pitch .mm-players .mm-p.card-r::after { background: #e5322d; }
+@media (prefers-reduced-motion: reduce) { .mm-net.ripple, .mm-mark.show { animation: none; opacity: 1; } }
+.mm-mark.txt { font-size: 11px; font-weight: 900; letter-spacing: .03em; text-transform: uppercase; color: #c5fb79; padding: 4px 7px; }
 </style>
 </head>
 <body>
@@ -16260,6 +16291,22 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.7.0",
+    date: "2026-12-10",
+    title: "Partida 2D de verdade",
+    summary: "A partida do celular virou um jogo de verdade no campinho: troca de passes, escanteio com área cheia e cabeçada, falta com barreira, pênalti, cartões, impedimento, tiro de meta e comemoração do gol na bandeirinha. Além disso, o 1x ficou mais calmo e a Escalação funciona no toque do iPhone.",
+    highlights: [
+      { demo: "steps", title: "Jogadas coreografadas", text: "Cada lance do motor vira uma jogada: o time troca passes até o último terço, o garçom dá o último passe e o artilheiro finaliza; o goleiro voa na defesa, o chute para fora vira tiro de meta e o bloqueio sobra na área." },
+      { demo: "steps", title: "Bola parada", text: "Escanteio com o cobrador na bandeirinha, atacantes e zagueiros na área e cruzamento pelo alto; falta perto da área com barreira a 9,15 m; pênalti com todo mundo fora da área e o batedor na marca." },
+      { demo: "steps", title: "Gol com festa", text: "O placar e a narração só mudam quando a bola entra no campinho. Quem marcou corre para a bandeirinha, os companheiros vão atrás e o jogo recomeça do meio-campo." },
+      { demo: "steps", title: "Escalação no toque", text: "Toque escolhe o jogador e outro toque o coloca (banco, disponíveis ou campo). Para arrastar, segure o dedo um instante no jogador; deslizar continua rolando a tela." }
+    ],
+    novidades: ["Partida 2D do celular com passes, escanteios, faltas com barreira, pênaltis, cartões mostrados no jogador, impedimento com bandeira, tiro de meta, saída de bola e comemoração.", "Marca do pênalti, meia-lua e bandeirinhas de escanteio no campinho; a rede balança no gol."],
+    melhorias: ["No celular, a velocidade 1x ficou bem mais calma (cerca de 2,5 minutos por jogo); 2x, 4x e 8x aceleram a partir daí.", "O campinho acelera sozinho quando fica para trás do jogo, e lances pequenos viram só narração nas velocidades altas."],
+    otimizacoes: ["A coreografia fica num módulo separado e só mexe em posição (transform) a cada quadro."],
+    correcoes: ["iPhone: na Escalação dava para mexer só nos titulares; agora banco, disponíveis e trocas de posição funcionam no toque (um dedo que treme um pouco não vira mais arrasto).", "Celular em pé: os botões de velocidade da partida sumiam embaixo da barra do iPhone.", "Celular deitado: o menu da esquerda ficava espremido pelo recorte da câmera; agora abre inteiro, e o conteúdo da direita respeita o recorte."]
+  },
+  {
     version: "1.6.0",
     date: "2026-12-10",
     title: "Celular redesenhado",
@@ -18875,6 +18922,940 @@ globalThis.SponsorArt = (() => {
   window.BrasfcCinema = { create, PROFILES };
 })();
 </script>
+  <script>(function() {
+  "use strict";
+  const MX = 1.05, MY = 0.68;
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const rand = (a, b) => a + Math.random() * (b - a);
+  const other = (side) => side === "home" ? "away" : "home";
+  const meters = (ax, ay, bx, by) => Math.hypot((bx - ax) * MX, (by - ay) * MY);
+  const X = (side, u) => side === "home" ? u : 100 - u;
+  const Y = (side, v) => side === "home" ? v : 100 - v;
+  const U = X, V = Y;
+  const CARDS = /* @__PURE__ */ new Set(["yellow", "red"]);
+  const SHOT_OUTCOMES = /* @__PURE__ */ new Set(["goal", "shot_saved", "shot_off", "shot_blocked", "penalty_miss", "goal_disallowed"]);
+  const RUN = 11, JOG = 6.5, PASS = 30, LOFT = 23, SHOT = 44;
+  function weighted(list, weight) {
+    let total = 0;
+    const w = list.map((item) => {
+      const value = Math.max(0, weight(item));
+      total += value;
+      return value;
+    });
+    if (total <= 0) return list[Math.floor(Math.random() * list.length)];
+    let roll = Math.random() * total;
+    for (let i = 0; i < list.length; i++) if ((roll -= w[i]) < 0) return list[i];
+    return list[list.length - 1];
+  }
+  function create() {
+    const d = {
+      players: /* @__PURE__ */ new Map(),
+      ball: { x: 50, y: 50, z: 0 },
+      owner: null,
+      poss: "home",
+      flight: null,
+      queue: [],
+      steps: [],
+      step: null,
+      stepT: 0,
+      over: null,
+      pace: 1,
+      drib: null,
+      press: true,
+      mark: null,
+      net: null,
+      t: 0,
+      share: 0.5,
+      running: true,
+      hidden: { home: 0, away: 0 },
+      seen: -1,
+      started: false,
+      kickSide: "home",
+      pendingShot: null
+    };
+    const P = (id) => id != null ? d.players.get(id) : void 0;
+    const team = (side) => [...d.players.values()].filter((p) => p.side === side);
+    const field = (side) => team(side).filter((p) => !p.keeper);
+    const keeper = (side) => team(side).find((p) => p.keeper);
+    const ownerP = () => P(d.owner);
+    const ballU = (side) => U(side, d.ball.x);
+    const nearest = (list, x, y, skip) => {
+      let best = null, dist = Infinity;
+      for (const p of list) {
+        if (p === skip) continue;
+        const m = meters(p.x, p.y, x, y);
+        if (m < dist) {
+          dist = m;
+          best = p;
+        }
+      }
+      return best;
+    };
+    const forwardMost = (side) => field(side).sort((a, b) => b.f - a.f)[0];
+    const fire = (ev) => {
+      var _a;
+      if (ev && !ev.fired) {
+        ev.fired = true;
+        try {
+          (_a = ev.reveal) == null ? void 0 : _a.call(ev);
+        } catch (error) {
+          console.error(error);
+        }
+      }
+    };
+    const mark = (x, y, icon, dur = 1.4) => {
+      var _a;
+      d.mark = { x, y, icon, until: d.t + dur, id: (((_a = d.mark) == null ? void 0 : _a.id) || 0) + 1 };
+    };
+    const pose = (p, name, dur) => {
+      if (p) {
+        p.pose = name;
+        p.poseUntil = d.t + dur;
+      }
+    };
+    function shape(p) {
+      const side = p.side, attacking = d.poss === side, bu = ballU(side), bv = V(side, d.ball.y);
+      let u, v;
+      if (p.keeper) {
+        u = clamp(2.5 + Math.max(0, bu) * 0.085, 2.5, 12);
+        v = 50 + (bv - 50) * 0.22;
+      } else if (attacking) {
+        u = p.bu + clamp(bu - 32, -10, 52) * (0.42 + 0.42 * p.f) + 3;
+        v = 50 + (p.bv - 50) * 1.18 + (bv - 50) * 0.14;
+      } else {
+        u = p.bu * 0.92 + clamp(bu - 28, -12, 50) * (0.3 + 0.26 * p.f);
+        v = 50 + (p.bv - 50) * 0.78 + (bv - 50) * 0.3;
+      }
+      u += Math.sin(d.t * 0.9 + p.seed) * 1.1;
+      v += Math.cos(d.t * 0.7 + p.seed * 1.7) * 1.4;
+      return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
+    }
+    function kickoffSpot(p, side) {
+      if (p.keeper) return [X(p.side, 3), 50];
+      let u = Math.min(46, p.bu * 0.62 + 4), v = p.bv;
+      if (p.side === side && p === forwardMost(side)) {
+        u = 49.4;
+        v = 50;
+      }
+      return [X(p.side, u), Y(p.side, v)];
+    }
+    function target(p) {
+      var _a, _b;
+      const forced = (_a = d.over) == null ? void 0 : _a.call(d, p);
+      if (forced) return forced;
+      if (p.id === d.owner) {
+        if (d.drib) return [d.drib.x, d.drib.y];
+        return [p.x, p.y];
+      }
+      if (((_b = d.flight) == null ? void 0 : _b.to) === p.id) return [d.flight.tx, d.flight.ty];
+      return shape(p);
+    }
+    function kick(tx, ty, opts = {}) {
+      const dist = meters(d.ball.x, d.ball.y, tx, ty), loft = opts.loft || 0;
+      const speed = opts.speed || (loft ? LOFT : PASS);
+      d.flight = { fx: d.ball.x, fy: d.ball.y, tx, ty, t: 0, dur: Math.max(0.18, dist / speed), loft, to: opts.to ?? null, side: opts.side || d.poss };
+      d.owner = null;
+      d.drib = null;
+      return d.flight.dur;
+    }
+    function place(x, y) {
+      d.ball.x = x;
+      d.ball.y = y;
+      d.ball.z = 0;
+      d.flight = null;
+    }
+    function giveTo(p) {
+      if (!p) return;
+      d.owner = p.id;
+      d.poss = p.side;
+      d.drib = null;
+      d.flight = null;
+    }
+    const S = (dur, begin, extra = {}) => ({ dur, begin, ...extra });
+    const lazy = (make) => ({ expand: make });
+    const wait = (dur, over, pace = 0.35) => S(dur, null, { over, pace });
+    const arrived = (over) => {
+      for (const p of d.players.values()) {
+        const t = over(p);
+        if (t && meters(p.x, p.y, t[0], t[1]) > 2.2) return false;
+      }
+      return true;
+    };
+    const setPiece = (max, begin, over, min = 0.7) => S(max, begin, { pace: 2.3, over, done: () => d.stepT > min && arrived(over) });
+    function collect(side) {
+      return S(1.1, () => {
+        d.owner = null;
+        d.poss = side;
+      }, {
+        over: (p) => p === nearest(field(side), d.ball.x, d.ball.y) ? [d.ball.x, d.ball.y] : null,
+        done: () => {
+          const p = nearest(field(side), d.ball.x, d.ball.y);
+          if (p && meters(p.x, p.y, d.ball.x, d.ball.y) < 1.6) {
+            giveTo(p);
+            return true;
+          }
+          return false;
+        },
+        end: () => {
+          if (!d.owner) giveTo(nearest(field(side), d.ball.x, d.ball.y));
+        }
+      });
+    }
+    function winBall(side) {
+      return lazy(() => {
+        const own = ownerP();
+        if (own && own.side === side) return [];
+        const thief = nearest(field(side), d.ball.x, d.ball.y);
+        if (!thief) return [];
+        return [S(0.5, () => {
+          d.press = true;
+        }, { over: (p) => p === thief ? [d.ball.x, d.ball.y] : null, done: () => meters(thief.x, thief.y, d.ball.x, d.ball.y) < 1.4, end: () => giveTo(thief) })];
+      });
+    }
+    function dribble(p, du = rand(5, 11), dv = rand(-9, 9), dur = rand(0.7, 1.2)) {
+      return S(dur, () => {
+        if (d.owner !== p.id) giveTo(p);
+        d.drib = { x: X(p.side, clamp(U(p.side, p.x) + du, 3, 88)), y: Y(p.side, clamp(V(p.side, p.y) + dv, 5, 95)) };
+      }, { pace: 0.8, end: () => {
+        d.drib = null;
+      } });
+    }
+    function passTo(to, point, opts = {}) {
+      return lazy(() => {
+        const from = ownerP();
+        if (!to || !d.players.has(to.id)) return [];
+        const [tx, ty] = point ? point() : [to.x + (to.vx || 0) * 0.35, to.y + (to.vy || 0) * 0.35];
+        const dist = meters(d.ball.x, d.ball.y, tx, ty);
+        const loft = opts.loft ?? (dist > 32 ? 5 + dist / 10 : 0);
+        return [S(0, () => {
+          kick(clamp(tx, 1, 99), clamp(ty, 2, 98), { loft, to: to.id, side: to.side, speed: opts.speed });
+          if (from) pose(from, "kick", 0.25);
+        }, { flight: true, over: opts.over })];
+      });
+    }
+    function choosePass(own, back) {
+      const ou = U(own.side, own.x);
+      const mates = field(own.side).filter((p) => p !== own);
+      if (!mates.length) return null;
+      return weighted(mates, (p) => {
+        const gain = U(p.side, p.x) - ou, m = meters(own.x, own.y, p.x, p.y);
+        let w = back ? gain < 0 ? 1.4 : 0.25 : Math.exp(clamp(gain, -25, 30) / 16);
+        if (m < 7) w *= 0.15;
+        else if (m > 42) w *= 0.15;
+        else if (m > 30) w *= 0.55;
+        return w;
+      });
+    }
+    function openPlay() {
+      const own = ownerP();
+      if (!own || own.side !== d.poss) return [collect(d.poss)];
+      const u = U(own.side, own.x);
+      const theirShare = d.poss === "home" ? 1 - d.share : d.share;
+      if (Math.random() < 0.17 * theirShare / 0.5) return [winBall(other(d.poss))];
+      if (Math.random() < 0.34 && u < 78) return [dribble(own)];
+      const mate = choosePass(own, u > 74);
+      return mate ? [passTo(mate)] : [dribble(own)];
+    }
+    function progress(side, until, left) {
+      return lazy(() => {
+        const own = ownerP();
+        if (!own || own.side !== side) return [winBall(side), progress(side, until, left)];
+        if (ballU(side) >= until || left <= 0) return [];
+        const ou = U(side, own.x);
+        const ahead = field(side).filter((p) => p !== own && U(side, p.x) > ou + 6);
+        if (!ahead.length || Math.random() < 0.25) return [dribble(own, rand(8, 14), rand(-6, 6), rand(0.6, 0.9)), progress(side, until, left - 1)];
+        const mate = weighted(ahead, (p) => {
+          const m = meters(own.x, own.y, p.x, p.y);
+          return m > 45 ? 0.2 : 1 + p.f;
+        });
+        return [passTo(mate), progress(side, until, left - 1)];
+      });
+    }
+    function goalMouth(side) {
+      return X(side, 100);
+    }
+    function strike(side, shooter, outcome, opts = {}) {
+      const def = other(side), gk = keeper(def);
+      return lazy(() => {
+        const ev = outcome;
+        const type = (ev == null ? void 0 : ev.type) || "shot_off";
+        const steps = [];
+        let tx, ty, loft = 0, speed = SHOT, end = null, gkSpot = null;
+        if (type === "goal" || type === "goal_disallowed") {
+          tx = X(side, 99.5);
+          ty = 50 + rand(1, 4.8) * (Math.random() < 0.5 ? 1 : -1);
+          gkSpot = [X(side, 98), 50 + (ty - 50) * 0.4 + (Math.random() < 0.5 ? 3.5 : -3.5)];
+          if (Math.random() < 0.3) loft = 2.5;
+        } else if (type === "shot_saved") {
+          ty = 50 + rand(1.5, 4.5) * (Math.random() < 0.5 ? 1 : -1);
+          tx = X(side, 97.3);
+          gkSpot = [tx, ty];
+        } else if (type === "shot_blocked") {
+          const blocker = nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
+          tx = blocker ? blocker.x : d.ball.x + (side === "home" ? 4 : -4);
+          ty = blocker ? blocker.y : d.ball.y;
+          end = blocker;
+        } else {
+          tx = X(side, 103);
+          ty = 50 + rand(7, 13) * (Math.random() < 0.5 ? 1 : -1);
+          if (Math.random() < 0.35) {
+            ty = 50 + rand(-4, 4);
+            loft = 7;
+          }
+        }
+        steps.push(S(0.28, () => {
+          const own = ownerP();
+          if (own !== shooter) giveTo(shooter);
+          d.drib = null;
+        }, { pace: 0.5, over: opts.over }));
+        steps.push(S(0, () => {
+          kick(tx, ty, { loft, speed, side });
+          pose(shooter, "kick", 0.3);
+          if (gkSpot && gk) pose(gk, "dive", 0.9);
+        }, { flight: true, pace: 1.4, over: (p) => {
+          var _a;
+          return p === gk && gkSpot ? gkSpot : (_a = opts.over) == null ? void 0 : _a.call(opts, p);
+        } }));
+        if (type === "goal") steps.push(...goalPlay(side, ev));
+        else if (type === "goal_disallowed") steps.push(...disallowed(side, ev));
+        else if (type === "shot_saved") steps.push(...saved(def, ev));
+        else if (type === "shot_blocked") steps.push(...blocked(def, end, ev));
+        else steps.push(...wide(def, ev));
+        return steps;
+      });
+    }
+    function goalPlay(side, ev) {
+      var _a;
+      const scorer = P(((_a = ev.data) == null ? void 0 : _a.ownGoal) ? null : ev.player) || ownerP();
+      const def = other(side);
+      let flag = null;
+      return [
+        S(0.35, () => {
+          d.net = { side: X(side, 100) > 50 ? "r" : "l", until: d.t + 1.4 };
+          fire(ev);
+        }, { pace: 0.5 }),
+        S(2.3, () => {
+          var _a2;
+          flag = [X(side, 97), scorer && scorer.y < 50 ? 6 : 94];
+          if (scorer) pose(scorer, "celebrate", 2.3);
+          const assist = P(((_a2 = ev.data) == null ? void 0 : _a2.assist) || ev.other);
+          if (assist) pose(assist, "celebrate", 2.3);
+        }, {
+          pace: 1.9,
+          over: (p) => {
+            if (p.side === def) return p.keeper ? [X(def, 2), 50] : null;
+            if (p === scorer) return flag;
+            if (p.keeper || !scorer) return null;
+            const a = p.seed * 3;
+            return [scorer.x + Math.cos(a) * 3.2, scorer.y + Math.sin(a) * 4.5];
+          }
+        }),
+        ...kickoff(def, 1.3)
+      ];
+    }
+    function disallowed(side, ev) {
+      const def = other(side);
+      return [
+        S(0.5, () => {
+          d.net = { side: X(side, 100) > 50 ? "r" : "l", until: d.t + 1 };
+        }, { pace: 0.5 }),
+        S(1.1, () => {
+          mark(d.ball.x, d.ball.y < 50 ? 4 : 96, "🚩");
+          fire(ev);
+        }, { pace: 0.3 }),
+        S(0.6, () => {
+          place(X(def, 6), 50);
+          giveTo(keeper(def));
+        }, { pace: 0.8 }),
+        lazy(() => {
+          const mate = choosePass(ownerP() || keeper(def), false);
+          return mate ? [passTo(mate)] : [];
+        })
+      ];
+    }
+    function saved(def, ev) {
+      const gk = keeper(def);
+      return [
+        S(0.7, () => {
+          if (gk) giveTo(gk);
+          fire(ev);
+        }, { pace: 0.4 }),
+        lazy(() => {
+          const holder = ownerP() || gk;
+          if (!holder) return [];
+          const mates = field(def).filter((p) => U(def, p.x) > 14);
+          const mate = mates.length ? weighted(mates, (p) => 1 / (1 + Math.abs(U(def, p.x) - 30))) : null;
+          return mate ? [passTo(mate, null, { loft: Math.random() < 0.5 ? 0 : 9 })] : [];
+        })
+      ];
+    }
+    function blocked(def, blocker, ev) {
+      return [
+        S(0.1, () => {
+          fire(ev);
+        }),
+        S(0, () => {
+          kick(clamp(d.ball.x + rand(-12, 12), 3, 97), clamp(d.ball.y + rand(-14, 14), 4, 96), { speed: 18, side: def });
+        }, { flight: true }),
+        Math.random() < 0.55 ? collect(def) : collect(other(def))
+      ];
+    }
+    function wide(def, ev) {
+      return [
+        S(0.5, () => {
+          fire(ev);
+        }, { pace: 0.35 }),
+        ...goalKick(def)
+      ];
+    }
+    function goalKick(def) {
+      const gk = keeper(def);
+      return [
+        S(1, () => {
+          place(X(def, 5.5), Math.random() < 0.5 ? 40 : 60);
+          d.poss = def;
+          d.owner = null;
+        }, { pace: 1.2, over: (p) => p === gk ? [d.ball.x - (def === "home" ? 1 : -1), d.ball.y] : null, done: () => d.stepT > 0.5 && gk && meters(gk.x, gk.y, d.ball.x, d.ball.y) < 2.5 }),
+        lazy(() => {
+          if (gk) giveTo(gk);
+          else d.poss = def;
+          const mates = field(def).filter((p) => U(def, p.x) > 35);
+          const mate = mates.length ? weighted(mates, (p) => p.f + 0.2) : null;
+          return mate ? [passTo(mate, null, { loft: 12 })] : [];
+        })
+      ];
+    }
+    function kickoff(side, dur = 1) {
+      return [
+        setPiece(dur + 1.6, () => {
+          place(50, 50);
+          d.poss = side;
+          d.owner = null;
+          d.drib = null;
+        }, (p) => kickoffSpot(p, side), dur),
+        lazy(() => {
+          const taker = forwardMost(side);
+          if (taker) giveTo(taker);
+          const mates = field(side).filter((p) => p !== taker && U(side, p.x) < 46);
+          const mate = mates.length ? weighted(mates, (p) => 1 / (1 + meters(p.x, p.y, 50, 50))) : null;
+          return mate ? [S(0.25, null, { over: (p) => kickoffSpot(p, side) }), passTo(mate)] : [];
+        })
+      ];
+    }
+    function shotPlay(shot, outcome) {
+      var _a, _b, _c;
+      const side = (shot == null ? void 0 : shot.side) || outcome.side && (outcome.type === "shot_saved" ? other(outcome.side) : outcome.side);
+      const penalty = Boolean(((_a = shot == null ? void 0 : shot.data) == null ? void 0 : _a.penalty) || ((_b = outcome == null ? void 0 : outcome.data) == null ? void 0 : _b.penalty));
+      const shooter = P(shot == null ? void 0 : shot.player) || P(outcome.type === "shot_saved" ? outcome.other : outcome.player) || forwardMost(side);
+      if (!shooter) return [S(0.2, () => {
+        fire(shot);
+        fire(outcome);
+      })];
+      if (penalty) return [S(0, () => fire(shot)), ...penaltyPlay(side, shooter, outcome)];
+      const assist = outcome.type === "goal" ? P(((_c = outcome.data) == null ? void 0 : _c.assist) || outcome.other) : null;
+      const spot = () => [X(side, rand(80, 88)), Y(side, rand(34, 66))];
+      let shootFrom = null;
+      const steps = [];
+      const ready = () => {
+        var _a2;
+        return d.poss === side && ballU(side) >= 62 && ((_a2 = ownerP()) == null ? void 0 : _a2.side) === side;
+      };
+      steps.push(S(0, () => fire(shot)));
+      steps.push(lazy(() => {
+        if (ready()) {
+          const own = ownerP();
+          if (own === shooter) return [];
+          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34 })];
+        }
+        const out = [winBall(side), progress(side, 62, 3)];
+        out.push(lazy(() => {
+          const own = ownerP();
+          const giver = assist && assist !== shooter ? assist : null;
+          const first = giver && own !== giver ? [passTo(giver)] : [];
+          shootFrom = spot();
+          const runIn = (p) => p === shooter && shootFrom ? shootFrom : null;
+          return [...first, lazy(() => {
+            const now = ownerP();
+            if (now === shooter) return [dribble(shooter, 6, 0, 0.5)];
+            return [passTo(shooter, () => shootFrom, { over: runIn, loft: Math.random() < 0.3 ? 4 : 0 })];
+          })];
+        }));
+        return out;
+      }));
+      steps.push(strike(side, shooter, outcome));
+      return steps;
+    }
+    function penaltyPlay(side, shooter, outcome) {
+      const def = other(side), gk = keeper(def), spotX = X(side, 89.5);
+      let order = null;
+      const outside = (p) => {
+        if (p === shooter) return [X(side, 86.5), 50];
+        if (p === gk) return [X(side, 99.6), 50];
+        if (p.keeper) return null;
+        if (!order) order = [...d.players.values()].filter((q) => !q.keeper && q !== shooter).sort((a, b) => a.y - b.y);
+        const i = order.indexOf(p), n = Math.max(1, order.length - 1);
+        return [X(side, 73 + i % 3 * 3.2 + p.seed % 1 * 1.5), 16 + i / n * 68];
+      };
+      return [
+        setPiece(3.2, () => {
+          place(spotX, 50);
+          d.poss = side;
+          d.owner = null;
+          mark(spotX, 50, "Pênalti", 1.2);
+        }, outside, 1.1),
+        S(0.5, null, { pace: 0.4, over: outside }),
+        S(0.55, null, { pace: 0.9, over: (p) => p === shooter ? [spotX - (side === "home" ? 1 : -1), 50] : outside(p) }),
+        strike(side, shooter, outcome, { over: (p) => p === shooter ? null : outside(p) })
+      ];
+    }
+    function cornerPlay(ev, next) {
+      var _a;
+      const side = ev.side, def = other(side);
+      const header = next && next.type === "shot" && next.side === side && !((_a = next.data) == null ? void 0 : _a.penalty) ? P(next.player) : null;
+      const taker = P(ev.player) && P(ev.player) !== header ? P(ev.player) : field(side).sort((a, b) => a.f - b.f)[Math.floor(field(side).length / 2)];
+      const top = d.ball.y < 50;
+      const fx = X(side, 99.2), fy = top ? 1.6 : 98.4;
+      let spots = null;
+      const setup = (p) => {
+        if (!spots) {
+          spots = /* @__PURE__ */ new Map();
+          const att = field(side).filter((q) => q !== taker).sort((a, b) => b.f - a.f);
+          if (header && !att.slice(0, 5).includes(header)) {
+            att.splice(att.indexOf(header), 1);
+            att.unshift(header);
+          }
+          att.forEach((q, i) => {
+            if (i < 5) spots.set(q.id, [X(side, rand(87, 95)), Y(side, 38 + i * 6 + rand(-2, 2))]);
+            else if (i < 7) spots.set(q.id, [X(side, 76), Y(side, i === 5 ? 34 : 66)]);
+            else spots.set(q.id, [X(side, 50 + i * 1.5), Y(side, 30 + i % 3 * 20)]);
+          });
+          const mark5 = att.slice(0, 5);
+          field(def).sort((a, b) => a.f - b.f).forEach((q, i) => {
+            if (i < mark5.length) {
+              const s = spots.get(mark5[i].id);
+              spots.set(q.id, [s[0] + (side === "home" ? 1.6 : -1.6), s[1] + rand(-1.5, 1.5)]);
+            } else if (i < 8) spots.set(q.id, [X(side, i === 5 ? 98 : i === 6 ? 92 : 84), Y(side, i === 5 ? top ? 44 : 56 : 50 + (i - 6) * 10)]);
+            else spots.set(q.id, [X(side, 70), Y(side, 50)]);
+          });
+        }
+        if (p === taker) return [fx + (side === "home" ? 0.8 : -0.8), top ? fy - 0.2 : fy + 0.2];
+        if (p.keeper) return p.side === def ? [X(side, 99.2), 50] : null;
+        return spots.get(p.id) || null;
+      };
+      const steps = [
+        setPiece(3.2, () => {
+          place(fx, fy);
+          d.poss = side;
+          d.owner = null;
+          fire(ev);
+          mark(fx, top ? 4 : 96, "⚑", 1.4);
+        }, setup, 1),
+        S(0.35, () => {
+          if (taker) giveTo(taker);
+        }, { over: setup, pace: 0.6 })
+      ];
+      const aimX = X(side, rand(89, 94)), aimY = Y(side, rand(42, 58));
+      if (header) {
+        steps.push(lazy(() => [passTo(header, () => [aimX, aimY], { loft: 9, speed: 24, over: (p) => p === header ? [aimX, aimY] : setup(p) })]));
+      } else {
+        const clearer = () => nearest(field(def), aimX, aimY);
+        steps.push(lazy(() => {
+          const c = clearer();
+          return c ? [passTo(c, () => [aimX, aimY], { loft: 9, speed: 24, over: (p) => p === c ? [aimX, aimY] : setup(p) })] : [];
+        }));
+        steps.push(lazy(() => {
+          const c = ownerP();
+          if (!c) return [collect(def)];
+          return [S(0, () => {
+            kick(X(def, rand(40, 58)), rand(15, 85), { loft: 10, side: def });
+            pose(c, "kick", 0.3);
+          }, { flight: true }), collect(Math.random() < d.share ? "home" : "away")];
+        }));
+      }
+      return steps;
+    }
+    function freeKickWall(attSide, kicker) {
+      const def = other(attSide), gx = X(attSide, 100), gy = 50;
+      const bx = d.ball.x, by = d.ball.y;
+      const dist = meters(bx, by, gx, gy) || 1, ux = (gx - bx) * MX / dist, uy = (gy - by) * MY / dist;
+      const wx = bx + ux * 9.15 / MX, wy = by + uy * 9.15 / MY;
+      const wall = field(def).sort((a, b) => meters(a.x, a.y, wx, wy) - meters(b.x, b.y, wx, wy)).slice(0, 4);
+      const box = field(attSide).filter((p) => p !== kicker).sort((a, b) => b.f - a.f).slice(0, 4);
+      return (p) => {
+        const w = wall.indexOf(p);
+        if (w >= 0) return [wx - uy * (w - 1.5) * 0.9 / MX, wy + ux * (w - 1.5) * 0.9 / MY];
+        if (p === kicker) return [bx - ux * 2.2 / MX, by - uy * 2.2 / MY];
+        const b = box.indexOf(p);
+        if (b >= 0) return [X(attSide, 87 + b % 2 * 3), Y(attSide, 38 + b * 8)];
+        if (p.keeper && p.side === def) return [X(attSide, 99.3), 50 + (by - 50) * 0.12];
+        return null;
+      };
+    }
+    function foulPlay(ev, next) {
+      var _a;
+      const side = ev.side, victimSide = other(side);
+      const cards = [];
+      while (d.queue.length && CARDS.has(d.queue[0].type)) cards.push(d.queue.shift());
+      const penalty = next && next.type === "shot" && next.side === victimSide && ((_a = next.data) == null ? void 0 : _a.penalty);
+      const freeShot = next && next.type === "shot" && next.side === victimSide && !penalty ? P(next.player) : null;
+      let victim = null, fouler = null, setup = null;
+      const steps = [winBall(victimSide)];
+      if (penalty || freeShot) steps.push(progress(victimSide, penalty ? 70 : 64, 4));
+      if (penalty || freeShot) steps.push(lazy(() => {
+        const own = ownerP();
+        if (!own) return [];
+        const spot = penalty ? { x: X(victimSide, rand(87, 91)), y: Y(victimSide, rand(38, 62)) } : { x: X(victimSide, rand(70, 76)), y: Y(victimSide, rand(30, 70)) };
+        return [S(2.6, () => {
+          d.drib = spot;
+        }, { pace: 1.35, done: () => meters(own.x, own.y, spot.x, spot.y) < 2, end: () => {
+          d.drib = null;
+        } })];
+      }));
+      steps.push(lazy(() => {
+        victim = ownerP() || nearest(field(victimSide), d.ball.x, d.ball.y);
+        fouler = nearest(field(side), d.ball.x, d.ball.y);
+        return [S(0.6, () => {
+          if (victim) d.drib = { x: X(victimSide, clamp(U(victimSide, victim.x) + 3, 3, 95)), y: victim.y };
+        }, {
+          pace: 0.6,
+          over: (p) => p === fouler && victim ? [victim.x, victim.y] : null,
+          done: () => fouler && victim && meters(fouler.x, fouler.y, victim.x, victim.y) < 1.5
+        })];
+      }));
+      steps.push(S(1.05, () => {
+        d.drib = null;
+        d.owner = null;
+        pose(victim, "down", 1.4 + cards.length * 0.9);
+        mark(d.ball.x, d.ball.y, penalty ? "Pênalti!" : "✋", 1.2);
+        fire(ev);
+      }, { pace: 0.3 }));
+      for (const card of cards) steps.push(...cardPlay(card));
+      if (penalty) return steps;
+      steps.push(lazy(() => {
+        const bu = ballU(victimSide);
+        const kicker = freeShot || victim || nearest(field(victimSide), d.ball.x, d.ball.y);
+        if (bu >= 64 && kicker) {
+          setup = freeKickWall(victimSide, kicker);
+          return [
+            setPiece(3, () => {
+              d.poss = victimSide;
+              pose(victim, "", 0);
+            }, (p) => setup(p), 0.9),
+            S(0.45, () => giveTo(kicker), { pace: 0.5, over: (p) => p === kicker ? null : setup(p) }),
+            ...freeShot ? [] : [lazy(() => {
+              const mates = field(victimSide).filter((p) => p !== kicker && U(victimSide, p.x) > 80);
+              const mate = mates.length ? mates[Math.floor(Math.random() * mates.length)] : null;
+              const clear = nearest(field(side), X(victimSide, 92), 50);
+              if (!mate || !clear) return [];
+              return [passTo(clear, () => [X(victimSide, 91), Y(victimSide, rand(42, 58))], { loft: 8 }), lazy(() => [S(0, () => {
+                kick(X(side, rand(40, 55)), rand(20, 80), { loft: 9, side });
+              }, { flight: true }), collect(Math.random() < 0.5 ? side : victimSide)])];
+            })]
+          ];
+        }
+        return [S(0.45, () => {
+          if (kicker) giveTo(kicker);
+        }, { pace: 0.8 })];
+      }));
+      return steps;
+    }
+    function offsidePlay(ev) {
+      const side = ev.side, def = other(side);
+      let runner = null;
+      return [
+        winBall(side),
+        lazy(() => {
+          const own = ownerP();
+          runner = field(side).filter((p) => p !== own).sort((a, b) => U(side, b.x) - U(side, a.x))[0];
+          if (!runner || !own) return [];
+          const line = Math.max(...field(def).map((p) => U(side, p.x)), 70);
+          const spotU = clamp(line + 3, 72, 94), spotV = clamp(V(side, runner.y), 20, 80);
+          return [passTo(runner, () => [X(side, spotU), Y(side, spotV)], { over: (p) => p === runner ? [X(side, spotU), Y(side, spotV)] : null })];
+        }),
+        S(0.95, () => {
+          d.owner = null;
+          mark(d.ball.x, d.ball.y < 50 ? 3 : 97, "🚩", 1.2);
+          fire(ev);
+        }, { pace: 0.3 }),
+        lazy(() => {
+          const taker = nearest(field(def), d.ball.x, d.ball.y);
+          return taker ? [S(0.6, () => {
+            d.poss = def;
+          }, { over: (p) => p === taker ? [d.ball.x, d.ball.y] : null, end: () => giveTo(taker) })] : [];
+        })
+      ];
+    }
+    function cardPlay(ev) {
+      const p = P(ev.player);
+      return [S(0.95, () => {
+        d.owner = null;
+        d.drib = null;
+        if (p) {
+          p.card = ev.type === "red" ? "r" : "y";
+          p.cardUntil = d.t + 1.8;
+        }
+        if (p) mark(p.x, p.y, ev.type === "red" ? "🟥" : "🟨", 1.3);
+        fire(ev);
+      }, { pace: 0.3 })];
+    }
+    function injuryPlay(ev) {
+      const p = P(ev.player);
+      return [S(1.2, () => {
+        d.owner = null;
+        d.drib = null;
+        pose(p, "down", 1.4);
+        if (p) mark(p.x, p.y, "✚", 1.2);
+        fire(ev);
+      }, { pace: 0.25 })];
+    }
+    function whistle(ev, pace = 0.25) {
+      return [S(1, () => {
+        d.owner = null;
+        d.drib = null;
+        mark(50, 50, "⏱", 1.2);
+        fire(ev);
+      }, { pace, over: (p) => p.keeper ? null : [p.x, p.y] })];
+    }
+    function playFor(ev, next) {
+      switch (ev.type) {
+        case "shot": {
+          if (next && SHOT_OUTCOMES.has(next.type)) {
+            d.queue.splice(d.queue.indexOf(next), 1);
+            return shotPlay(ev, next);
+          }
+          return [S(0.05, () => fire(ev))];
+        }
+        case "goal":
+        case "shot_saved":
+        case "shot_off":
+        case "shot_blocked":
+        case "penalty_miss":
+        case "goal_disallowed":
+          return shotPlay(null, ev);
+        case "corner":
+          return cornerPlay(ev, next);
+        case "foul":
+          return foulPlay(ev, next);
+        case "offside":
+          return offsidePlay(ev);
+        case "yellow":
+        case "red":
+          return cardPlay(ev);
+        case "injury":
+          return injuryPlay(ev);
+        case "kickoff":
+          return [S(0.05, () => fire(ev)), ...kickoff(ev.side || "home", 0.8)];
+        case "second_half":
+          return [S(0.05, () => fire(ev)), ...kickoff(ev.side || other(d.kickSide), 1)];
+        case "half_time":
+        case "full_time":
+        case "extra_half":
+          return whistle(ev);
+        default:
+          return [S(0.05, () => fire(ev))];
+      }
+    }
+    function nextStep() {
+      var _a;
+      for (let guard = 0; guard < 40; guard++) {
+        if (!d.steps.length) {
+          if (d.queue.length) {
+            const ev = d.queue.shift();
+            d.playTick = ev.tick;
+            d.steps = playFor(ev, d.queue.find((item) => !CARDS.has(item.type)));
+          } else if (d.running) d.steps = openPlay();
+          else d.steps = [S(0.4, null, { pace: 0.35 })];
+        }
+        const step = d.steps.shift();
+        if (!step) continue;
+        if (step.expand) {
+          d.steps.unshift(...step.expand());
+          continue;
+        }
+        d.step = step;
+        d.stepT = 0;
+        d.over = step.over || null;
+        d.pace = step.pace ?? 1;
+        (_a = step.begin) == null ? void 0 : _a.call(step);
+        return;
+      }
+      d.step = S(0.3, null);
+    }
+    function finishStep() {
+      var _a;
+      const step = d.step;
+      d.step = null;
+      d.over = null;
+      (_a = step == null ? void 0 : step.end) == null ? void 0 : _a.call(step);
+    }
+    function update(dt, ctx = {}) {
+      var _a, _b, _c;
+      d.running = ctx.running !== false;
+      if (ctx.share != null) d.share = ctx.share;
+      if (dt <= 0) return;
+      d.t += dt;
+      if (!d.step) nextStep();
+      const step = d.step;
+      if (step) {
+        d.stepT += dt;
+        const flying = step.flight && d.flight;
+        if (!flying && (d.stepT >= step.dur || ((_a = step.done) == null ? void 0 : _a.call(step)))) {
+          finishStep();
+          nextStep();
+        }
+      }
+      const ball = d.ball;
+      if (d.flight) {
+        const f = d.flight;
+        f.t = Math.min(f.dur, f.t + dt);
+        const k = f.t / f.dur, e = f.loft ? k : 1 - (1 - k) * (1 - k) * 0.55 - (1 - k) * 0.45 * (1 - k);
+        ball.x = f.fx + (f.tx - f.fx) * e;
+        ball.y = f.fy + (f.ty - f.fy) * e;
+        ball.z = f.loft * 4 * k * (1 - k);
+        if (f.t >= f.dur) {
+          d.flight = null;
+          ball.z = 0;
+          const to = P(f.to);
+          if (to) giveTo(to);
+          if ((_b = d.step) == null ? void 0 : _b.flight) {
+            finishStep();
+            nextStep();
+          }
+        }
+      }
+      const owner = ownerP();
+      let presser = null;
+      if (d.press && owner && !d.over) presser = nearest(field(other(owner.side)), ball.x, ball.y);
+      for (const p of d.players.values()) {
+        let [tx, ty] = p === presser ? [ball.x + (owner.side === "home" ? 2.4 : -2.4), ball.y] : target(p);
+        if (p.pose === "down" && p.poseUntil > d.t) {
+          tx = p.x;
+          ty = p.y;
+        }
+        const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
+        const top = (p.id === d.owner ? RUN * 0.82 : ((_c = d.flight) == null ? void 0 : _c.to) === p.id || p === presser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
+        const want = Math.min(top, dist * 2.6);
+        const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
+        const a = Math.min(1, dt * 7);
+        p.vx += (wx - p.vx) * a;
+        p.vy += (wy - p.vy) * a;
+        p.x = clamp(p.x + p.vx * dt / MX, -2, 102);
+        p.y = clamp(p.y + p.vy * dt / MY, -2, 102);
+        if (p.pose && p.poseUntil <= d.t) p.pose = "";
+        if (p.card && p.cardUntil <= d.t) p.card = "";
+      }
+      if (owner && !d.flight) {
+        const dir = owner.side === "home" ? 1 : -1;
+        const lead = Math.hypot(owner.vx, owner.vy) > 0.5 ? 1.2 : 0.9;
+        const vx = owner.vx / MX, vy = owner.vy / MY, sp = Math.hypot(vx, vy) || 1;
+        const hx = Math.hypot(owner.vx, owner.vy) > 0.5 ? vx / sp : dir, hy = Math.hypot(owner.vx, owner.vy) > 0.5 ? vy / sp : 0;
+        const k = Math.min(1, dt * 14);
+        ball.x += (owner.x + hx * lead - ball.x) * k;
+        ball.y += (owner.y + hy * lead * 1.4 - ball.y) * k;
+        ball.z = 0;
+      }
+      if (d.mark && d.mark.until <= d.t) d.mark = null;
+      if (d.net && d.net.until <= d.t) d.net = null;
+    }
+    const api = {
+      get ball() {
+        return d.ball;
+      },
+      get players() {
+        return d.players;
+      },
+      get owner() {
+        return d.owner;
+      },
+      get mark() {
+        return d.mark;
+      },
+      // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
+      get lagTick() {
+        var _a;
+        return ((_a = d.queue[0]) == null ? void 0 : _a.tick) ?? (d.steps.length || d.step ? d.playTick : null);
+      },
+      get net() {
+        return d.net;
+      },
+      get backlog() {
+        return d.queue.length;
+      },
+      hidden: d.hidden,
+      get seen() {
+        return d.seen;
+      },
+      set seen(value) {
+        d.seen = value;
+      },
+      // Elenco em campo. list: [{ id, side, keeper, f, bu, bv, seed }] (bu/bv vistos pelo próprio time).
+      sync(list) {
+        const ids = /* @__PURE__ */ new Set();
+        for (const item of list) {
+          ids.add(item.id);
+          let p = d.players.get(item.id);
+          if (!p) {
+            p = { id: item.id, x: 0, y: 0, vx: 0, vy: 0, pose: "", poseUntil: 0, card: "", cardUntil: 0, seed: item.seed ?? Math.random() * 6.28 };
+            d.players.set(item.id, p);
+            Object.assign(p, item);
+            if (d.started) {
+              p.x = 50;
+              p.y = item.side === "home" ? 101 : -1;
+            } else {
+              const [x, y] = shape(p);
+              p.x = x;
+              p.y = y;
+            }
+          }
+          Object.assign(p, { side: item.side, keeper: item.keeper, f: item.f, bu: item.bu, bv: item.bv });
+        }
+        for (const id of [...d.players.keys()]) if (!ids.has(id)) {
+          d.players.delete(id);
+          if (d.owner === id) d.owner = null;
+        }
+        d.started = true;
+      },
+      // Lance novo do motor (com reveal(): o que mostrar quando a animação chegar nele).
+      push(ev) {
+        d.queue.push(ev);
+        while (d.queue.length > 7) {
+          const i = d.queue.findIndex((item) => !["goal", "shot", "penalty_miss", "half_time", "full_time"].includes(item.type));
+          if (i < 0) break;
+          fire(d.queue[i]);
+          d.queue.splice(i, 1);
+        }
+      },
+      update,
+      // Mostra tudo o que ainda está na fila (fim do jogo, troca de tela).
+      flush() {
+        for (const ev of d.queue) fire(ev);
+        d.queue.length = 0;
+      },
+      // Coloca todos direto nas posições (ao abrir a tela).
+      snap() {
+        for (const p of d.players.values()) {
+          const [x, y] = target(p);
+          p.x = x;
+          p.y = y;
+          p.vx = p.vy = 0;
+        }
+        const own = ownerP();
+        if (own) {
+          d.ball.x = own.x + (own.side === "home" ? 1 : -1);
+          d.ball.y = own.y;
+        }
+      },
+      start(side = "home") {
+        d.kickSide = side;
+        d.steps = kickoff(side, 0.01);
+        d.step = null;
+      }
+    };
+    return api;
+  }
+  window.BrasfcPitch = { create };
+})();
+</script>
   <script>"use strict";
 (() => {
   var _a, _b, _c, _d;
@@ -19117,7 +20098,7 @@ globalThis.SponsorArt = (() => {
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.6.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.7.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -21354,40 +22335,45 @@ globalThis.SponsorArt = (() => {
       return '<button type="button" class="' + (i === index ? "on" : "") + '" data-action="live-focus" data-value="' + i + '">' + crest(teamOf(item.fixture.home), "tiny") + '<b data-mm-tab="' + i + '">0 × 0</b>' + crest(teamOf(item.fixture.away), "tiny") + "</button>";
     }).join("") + "</nav>" : "";
     const team = (club, key2) => '<span class="mm-team ' + key2 + (sides.includes(key2) ? " mine" : "") + '" data-action="live-subs" data-value="' + index + "|" + key2 + '" role="button" tabindex="0" title="' + (sides.includes(key2) ? "Substituições e tática" : "Ver escalação") + '">' + crest(club, "large") + "<b>" + esc(club.name) + "</b></span>";
-    const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-net l"></i><i class="mm-net r"></i>';
-    return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home2) + ";--home-ink:" + inkFor(clubColor(home2)) + ";--away:" + clubColor(away) + ";--away-ink:" + inkFor(clubColor(away)) + '"><header class="mm-head"><small class="mm-comp">Semana ' + live.week + " · " + esc(compTitle(entry.fixture)) + "</small>" + tabs + '<div class="mm-score">' + team(home2, "home") + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, "away") + '</div><div class="mm-progress"><i data-mm="progress"></i></div></header><div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i><div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div><div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div><div class="mm-act">' + btn(icon("swap", 15) + (sides.length && !entry.match.finished ? " Substituições e tática" : " Ver escalações"), "live-subs", index, "primary") + "</div></section>";
+    const lines = '<i class="mm-l half"></i><i class="mm-l circle"></i><i class="mm-l dot"></i><i class="mm-l box l"></i><i class="mm-l box r"></i><i class="mm-l small l"></i><i class="mm-l small r"></i><i class="mm-l spot l"></i><i class="mm-l spot r"></i><i class="mm-l arc l"></i><i class="mm-l arc r"></i><i class="mm-flag tl"></i><i class="mm-flag tr"></i><i class="mm-flag bl"></i><i class="mm-flag br"></i><i class="mm-net l" data-mm="netl"></i><i class="mm-net r" data-mm="netr"></i>';
+    return '<section class="mm" data-mm="' + index + '" style="--home:' + clubColor(home2) + ";--home-ink:" + inkFor(clubColor(home2)) + ";--away:" + clubColor(away) + ";--away-ink:" + inkFor(clubColor(away)) + '"><header class="mm-head"><small class="mm-comp">Semana ' + live.week + " · " + esc(compTitle(entry.fixture)) + "</small>" + tabs + '<div class="mm-score">' + team(home2, "home") + '<div class="mm-mid"><b class="mm-goals" data-mm="score"></b><span class="mm-clock" data-mm="clock"></span></div>' + team(away, "away") + '</div><div class="mm-progress"><i data-mm="progress"></i></div></header><div class="mm-field" data-mm="field"><div class="mm-pitch" data-mm="pitch">' + lines + '<i class="mm-shadow" data-mm="shadow"></i><div class="mm-players" data-mm="players"></div><i class="mm-ball" data-mm="ball"></i><b class="mm-mark" data-mm="mark"></b><div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div></div></div><div class="mm-info"><div class="mm-stats" data-mm="stats"></div><ol class="mm-feed" data-mm="feed" aria-label="Lances"></ol></div><div class="mm-act">' + btn(icon("swap", 15) + (sides.length && !entry.match.finished ? " Substituições e tática" : " Ver escalações"), "live-subs", index, "primary") + "</div></section>";
   }
   function mobileMount() {
-    var _a2;
     const root = document.querySelector("#live .mm");
     if (!root) {
       if (live) live.mm = null;
       return;
     }
     const index = Number(root.dataset.mm), entry = live.entries[index];
-    const prev = ((_a2 = live.mm) == null ? void 0 : _a2.index) === index ? live.mm : null;
+    live.mmDir || (live.mmDir = {});
+    let dir = live.mmDir[index], fresh = false;
+    if (!dir) {
+      dir = live.mmDir[index] = window.BrasfcPitch.create();
+      dir.seen = entry.match.events.length;
+      fresh = true;
+    }
     live.mm = {
       index,
       root,
+      dir,
       el: Object.fromEntries([...root.querySelectorAll("[data-mm]")].map((node) => [node.dataset.mm, node])),
-      players: /* @__PURE__ */ new Map(),
+      els: /* @__PURE__ */ new Map(),
       key: "",
-      ball: (prev == null ? void 0 : prev.ball) || { x: 50, y: 50, tx: 50, ty: 50, rate: 3 },
-      seen: (prev == null ? void 0 : prev.seen) ?? entry.match.events.length,
-      queue: [],
-      until: 0,
-      side: (prev == null ? void 0 : prev.side) || "home",
-      shooter: "",
       W: 0,
       H: 0,
       feedLen: -1,
       stats: "",
+      share: 0.5,
+      flash: null,
+      markId: 0,
       t: 0
     };
     live.mmFeed || (live.mmFeed = {});
     if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
     mobileMeasure();
     mobilePaint();
+    if (fresh && entry.match.tick < 60) dir.start("home");
+    dir.snap();
     mobileFrame(0, true);
   }
   function highlightText(item) {
@@ -21419,7 +22405,9 @@ globalThis.SponsorArt = (() => {
     const mm = live == null ? void 0 : live.mm;
     if (!mm || !mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, view2 = V2.liveView(match), clock = view2.clock;
-    const score = "<span>" + view2.home.goals + "</span><i>×</i><span>" + view2.away.goals + "</span>";
+    const shown = (key2) => Math.max(0, view2[key2].goals - (mm.dir.hidden[key2] || 0));
+    const score = "<span>" + shown("home") + "</span><i>×</i><span>" + shown("away") + "</span>";
+    mm.share = (view2.home.possession || 50) / 100;
     if (mm.el.score.innerHTML !== score) mm.el.score.innerHTML = score;
     const label = live.done || match.finished ? "Fim de jogo" : match.phase === "half_time" ? "Intervalo" : clock.label + (clock.period ? " · " + clock.period : "");
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
@@ -21437,7 +22425,7 @@ globalThis.SponsorArt = (() => {
     if (feed.length !== mm.feedLen || feed.version !== mm.feedVersion) {
       mm.feedLen = feed.length;
       mm.feedVersion = feed.version;
-      mm.el.feed.innerHTML = feed.length ? feed.map((item) => '<li class="t-' + item.type + (item.side ? " " + item.side : "") + '"><em>' + esc(item.min) + "′</em><span>" + (eventIcon[item.type] || mobileIcon[item.type] || "•") + " " + esc(item.text) + "</span></li>").join("") : '<li class="t-none"><span>A bola vai rolar. Os lances aparecem aqui.</span></li>';
+      mm.el.feed.innerHTML = feed.length ? feed.map((item) => '<li class="t-' + item.type + (item.side ? " " + item.side : "") + '"><em>' + esc(item.min) + (/^\d/.test(item.min) ? "′" : "") + "</em><span>" + (eventIcon[item.type] || mobileIcon[item.type] || "•") + " " + esc(item.text) + "</span></li>").join("") : '<li class="t-none"><span>A bola vai rolar. Os lances aparecem aqui.</span></li>';
     }
     mobileRoster();
   }
@@ -21445,31 +22433,30 @@ globalThis.SponsorArt = (() => {
   function mobileRoster() {
     const mm = live.mm, match = live.entries[mm.index].match;
     const key2 = ["home", "away"].map((side) => match.onPitch(side).filter((state) => !state.sentOff).map((state) => state.id + ":" + state.slot).join(",") + match.teams[side].tactic.formation).join("|");
-    if (key2 === mm.key) return;
+    if (key2 === mm.key && mm.els.size) return;
     mm.key = key2;
-    const entry = live.entries[mm.index], mine = new Set(humanSidesOf(entry)), seen = /* @__PURE__ */ new Set();
+    const entry = live.entries[mm.index], mine = new Set(humanSidesOf(entry)), list = [];
     for (const side of ["home", "away"]) {
       for (const item of V2.liveSquad(match, side).onPitch) {
-        seen.add(item.id);
         const keeper = item.slotPos === "GOL", f = keeper ? 0 : Math.max(0.08, Math.min(1, (100 - item.y) / 90));
-        const bx = keeper ? 4.5 : 8 + f * 38, by = 10 + Math.max(0, Math.min(100, item.x)) * 0.8;
-        let p = mm.players.get(item.id);
-        if (!p) {
-          const el = document.createElement("i");
-          el.className = "mm-p " + side + (mine.has(side) ? " mine" : "");
+        list.push({ id: item.id, side, keeper, f, bu: keeper ? 3 : 8 + f * 38, bv: 10 + Math.max(0, Math.min(100, item.x)) * 0.8, seed: (String(item.id).split("").reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 628 / 100 });
+        let el = mm.els.get(item.id);
+        if (!el) {
+          el = document.createElement("i");
           el.textContent = item.player.number || item.slot + 1;
           mm.el.players.append(el);
-          p = { id: item.id, el, x: side === "home" ? bx : 100 - bx, y: side === "home" ? by : 100 - by, seed: (V2.hash ? V2.hash(String(item.id)) : item.slot * 37) % 628 / 100 };
-          mm.players.set(item.id, p);
+          mm.els.set(item.id, el);
         }
-        Object.assign(p, { side, keeper, f, bx: side === "home" ? bx : 100 - bx, by: side === "home" ? by : 100 - by });
-        p.el.classList.toggle("gk", keeper);
+        el.dataset.base = "mm-p " + side + (mine.has(side) ? " mine" : "") + (keeper ? " gk" : "");
+        el.dataset.cls = "";
       }
     }
-    for (const [id2, p] of mm.players) if (!seen.has(id2)) {
-      p.el.remove();
-      mm.players.delete(id2);
+    const ids = new Set(list.map((item) => item.id));
+    for (const [id2, el] of mm.els) if (!ids.has(id2)) {
+      el.remove();
+      mm.els.delete(id2);
     }
+    mm.dir.sync(list);
   }
   function mobileBubble(text, kind = "") {
     const mm = live == null ? void 0 : live.mm;
@@ -21496,12 +22483,7 @@ globalThis.SponsorArt = (() => {
       return player ? "<i>" + (player.number || "") + "</i>" + esc(player.name) : "";
     };
     el.innerHTML = '<b>GOL!</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + "</span>" + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + "</span>" : "") + "<small>" + esc(team.name) + "</small>";
-    for (const [id2, cls] of [[scorer, "scorer"], [assist, "assist"]]) {
-      const p = id2 && mm.players.get(id2);
-      if (!p) continue;
-      p.el.classList.add(cls);
-      setTimeout(() => p.el.classList.remove(cls), 2600);
-    }
+    mm.flash = { until: performance.now() + 2800, ids: new Map([[scorer, "scorer"], [assist, "assist"]].filter(([id2]) => id2)) };
     el.className = "mm-banner show " + side;
     mm.root.classList.add("goal-" + side);
     clearTimeout(mm.goalTimer);
@@ -21522,178 +22504,166 @@ globalThis.SponsorArt = (() => {
     }
   }
   function mobileEvent(event, entry) {
-    var _a2, _b2;
-    const mm = live.mm, side = event.side, other = side === "home" ? "away" : "home";
+    const mm = live.mm, dir = mm.dir, side = event.side;
     const name = (id2) => {
-      var _a3;
-      return id2 ? shortName(((_a3 = entry.match.player(id2)) == null ? void 0 : _a3.name) || "") : "";
+      var _a2;
+      return id2 ? shortName(((_a2 = entry.match.player(id2)) == null ? void 0 : _a2.name) || "") : "";
     };
     const team = (key2) => key2 ? teamOf(entry.fixture[key2]).name : "";
     const feed = live.mmFeed[mm.index];
     const clock = V2.liveClock(entry.match);
+    const min = String(clock.label).replace(/'$/, "");
     const say = (type, text, keySide = side) => {
-      feed.unshift({ min: String(clock.label).replace(/'$/, ""), type, side: keySide, text });
+      feed.unshift({ min, type, side: keySide, text });
       if (feed.length > 40) feed.length = 40;
     };
-    const attackX = (key2) => key2 === "home" ? 1 : -1;
-    const goalX = (key2) => key2 === "home" ? 100 : 0;
-    const rand = (a, b) => a + Math.random() * (b - a);
-    const go = (x, y, ms, rate, extra = {}) => mm.queue.push({ x, y, ms, rate, side, ...extra });
+    const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: event.data, tick: entry.match.tick, reveal: () => {
+      show == null ? void 0 : show();
+      feed.version = (feed.version || 0) + 1;
+      if (live) live.dirty = true;
+    } });
     switch (event.type) {
       case "shot":
-        mm.shooter = name(event.player);
-        go(goalX(side) - attackX(side) * rand(14, 24), rand(28, 72), 420, 4.5);
+        push(null);
         break;
       case "shot_saved":
-        go(goalX(side) + attackX(side) * 4, rand(44, 56), 650, 7, { side: other === side ? side : side });
-        say("save", name(event.other) + " finaliza, " + name(event.player) + " defende");
-        mobileBubble("Defesa de " + name(event.player));
+        push(() => {
+          say("save", name(event.other) + " finaliza, " + name(event.player) + " defende");
+          mobileBubble("Defesa de " + name(event.player));
+        });
         break;
       case "shot_off":
-        go(goalX(side) + attackX(side) * 2, Math.random() < 0.5 ? rand(30, 40) : rand(60, 70), 560, 6);
-        say("shot_off", name(event.player) + " chuta para fora");
+        push(() => say("shot_off", name(event.player) + " chuta para fora"));
         break;
       case "shot_blocked":
-        go(goalX(side) - attackX(side) * rand(18, 26), rand(30, 70), 520, 5);
-        say("shot_blocked", "Chute de " + name(event.player) + " bloqueado");
+        push(() => say("shot_blocked", "Chute de " + name(event.player) + " bloqueado"));
         break;
       case "goal":
-        mm.queue.length = 0;
-        mm.until = 0;
-        go(goalX(side) + attackX(side) * 1.2, rand(46, 54), 2200, 8, { keep: true, run: () => {
-          var _a3, _b3;
-          return mobileGoal(side, ((_a3 = event.data) == null ? void 0 : _a3.ownGoal) ? null : event.player, ((_b3 = event.data) == null ? void 0 : _b3.assist) || event.other);
-        } });
-        go(50, 50, 700, 2.2, { keep: true, side: other });
-        say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + " · " + team(side));
+        dir.hidden[side] = (dir.hidden[side] || 0) + 1;
+        push(() => {
+          var _a2, _b2, _c2, _d2, _e;
+          dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
+          say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + (((_c2 = event.data) == null ? void 0 : _c2.penalty) ? " (pênalti)" : "") + " · " + team(side));
+          mobileGoal(side, ((_d2 = event.data) == null ? void 0 : _d2.ownGoal) ? null : event.player, ((_e = event.data) == null ? void 0 : _e.assist) || event.other);
+        });
         break;
       case "penalty_miss":
-        go(goalX(side) - attackX(side) * 11, 50, 500, 4);
-        go(goalX(side) + attackX(side) * 2, rand(30, 70), 600, 7);
-        say("penalty_miss", name(event.player) + " perde o pênalti");
-        mobileBubble("Pênalti perdido!");
+        push(() => {
+          say("penalty_miss", name(event.player) + " perde o pênalti");
+          mobileBubble("Pênalti perdido!");
+        });
         break;
       case "corner":
-        go(goalX(side) - attackX(side) * 0.5, Math.random() < 0.5 ? 1.5 : 98.5, 800, 4);
-        say("corner", "Escanteio para " + team(side));
+        push(() => say("corner", "Escanteio para " + team(side)));
         break;
       case "foul":
-        go(mm.ball.x, mm.ball.y, 600, 1, { side: other });
-        say("foul", "Falta de " + team(side));
-        mobileBubble("Falta");
+        push(() => {
+          say("foul", "Falta de " + team(side));
+          mobileBubble("Falta");
+        });
         break;
       case "offside":
-        go(mm.ball.x, mm.ball.y, 500, 1, { side: other });
-        say("offside", "Impedimento · " + team(side));
+        push(() => {
+          say("offside", "Impedimento · " + team(side));
+          mobileBubble("Impedimento");
+        });
         break;
       case "goal_disallowed":
-        say("goal_disallowed", "Gol anulado · " + team(side));
-        mobileBubble("Gol anulado");
+        push(() => {
+          say("goal_disallowed", "Gol anulado · " + team(side));
+          mobileBubble("Gol anulado");
+        });
         break;
       case "yellow":
-        say("yellow", "Amarelo para " + name(event.player));
-        mobileBubble("🟨 " + name(event.player), "card");
+        push(() => {
+          say("yellow", "Amarelo para " + name(event.player));
+          mobileBubble("🟨 " + name(event.player), "card");
+        });
         break;
       case "red":
-        say("red", "Vermelho para " + name(event.player));
-        mobileBubble("🟥 " + name(event.player), "card");
+        push(() => {
+          say("red", "Vermelho para " + name(event.player));
+          mobileBubble("🟥 " + name(event.player), "card");
+        });
         break;
       case "injury":
-        say("injury", name(event.player) + " se machucou");
-        mobileBubble("✚ " + name(event.player));
+        push(() => {
+          say("injury", name(event.player) + " se machucou");
+          mobileBubble("✚ " + name(event.player));
+        });
         break;
       case "sub":
-        say("sub", "Entra " + name(event.player) + ", sai " + name(event.other));
+        push(() => say("sub", "Entra " + name(event.player) + ", sai " + name(event.other)));
+        break;
+      case "kickoff":
+      case "second_half":
+        push(null);
         break;
       case "half_time":
-        say("whistle", "Fim do primeiro tempo", "");
-        mm.queue.length = 0;
-        go(50, 50, 600, 2);
+        push(() => say("whistle", "Fim do primeiro tempo", ""));
         break;
       case "full_time":
-        say("whistle", "Fim de jogo", "");
-        mm.queue.length = 0;
-        go(50, 50, 600, 2);
+        push(() => say("whistle", "Fim de jogo", ""));
         break;
       default:
-        return;
-    }
-    feed.version = (feed.version || 0) + 1;
-    while (mm.queue.length > 3) {
-      const drop = mm.queue.findIndex((item) => !item.keep);
-      if (drop < 0) break;
-      mm.queue.splice(drop, 1);
+        break;
     }
   }
   function mobileFrame(elapsed, snap = false) {
     var _a2;
     const mm = live == null ? void 0 : live.mm;
     if (!mm || !mm.root.isConnected) return;
-    const entry = live.entries[mm.index], match = entry.match;
-    if (match.events.length > mm.seen) {
-      for (const event of match.events.slice(mm.seen)) mobileEvent(event, entry);
-      mm.seen = match.events.length;
-      live.dirty = true;
+    const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
+    if (match.events.length > dir.seen) {
+      for (const event of match.events.slice(Math.max(0, dir.seen))) mobileEvent(event, entry);
+      dir.seen = match.events.length;
     }
     if (!mm.W) mobileMeasure();
-    const now = performance.now(), dt = Math.min(0.1, elapsed / 1e3), still = reduceMotion();
-    const speed = Math.sqrt(live.speed || 1);
-    const running = !(live.paused || live.waiting || live.done || match.finished || match.phase === "half_time" || live.subs !== null || document.hidden);
-    const ball = mm.ball;
-    if (now >= mm.until) {
-      const step = mm.queue.shift();
-      if (step) {
-        Object.assign(ball, { tx: step.x, ty: step.y, rate: step.rate });
-        mm.side = step.side || mm.side;
-        mm.until = now + step.ms / speed;
-        (_a2 = step.run) == null ? void 0 : _a2.call(step);
-      } else if (!running) {
-        Object.assign(ball, { tx: 50, ty: 50, rate: 1.6 });
-        mm.until = now + 500;
-      } else {
-        const share = V2.liveView(match).home.possession / 100;
-        if (Math.random() < 0.32) mm.side = Math.random() < share ? "home" : "away";
-        const depth = 28 + Math.random() * 48;
-        Object.assign(ball, { tx: mm.side === "home" ? depth : 100 - depth, ty: 10 + Math.random() * 80, rate: 2.2 });
-        mm.until = now + (650 + Math.random() * 900) / speed;
-      }
-    }
-    const k = snap || still ? 1 : 1 - Math.exp(-dt * ball.rate * speed);
-    ball.x += (ball.tx - ball.x) * k;
-    ball.y += (ball.ty - ball.y) * k;
+    const frozen = pending || live.paused || live.subs !== null || document.hidden;
+    const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
+    const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
+    let scale = Math.pow(live.speed || 1, 0.9) * Math.min(4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
+    if (match.finished || live.done) scale *= 2.5;
+    const dt = frozen || snap ? 0 : Math.min(0.1, elapsed / 1e3) * scale;
+    dir.update(dt, { running, share: mm.share });
     mm.t += dt;
-    const { W, H } = mm;
-    mm.el.ball.style.transform = "translate3d(" + (ball.x * W / 100).toFixed(1) + "px," + (ball.y * H / 100).toFixed(1) + "px,0)";
-    let carrier = null, best = Infinity;
-    for (const p of mm.players.values()) {
-      if (p.side !== mm.side || p.keeper) continue;
-      const d = (p.x - ball.x) ** 2 + (p.y - ball.y) ** 2;
-      if (d < best) {
-        best = d;
-        carrier = p;
+    const { W, H } = mm, ball = dir.ball, now = performance.now();
+    const lift = ball.z * H / 100 * 0.8;
+    mm.el.ball.style.transform = "translate3d(" + (ball.x * W / 100).toFixed(1) + "px," + (ball.y * H / 100 - lift).toFixed(1) + "px,0) scale(" + (1 + ball.z * 0.05).toFixed(2) + ")";
+    mm.el.shadow.style.transform = "translate3d(" + (ball.x * W / 100).toFixed(1) + "px," + (ball.y * H / 100).toFixed(1) + "px,0) scale(" + Math.max(0.5, 1 - ball.z * 0.04).toFixed(2) + ")";
+    mm.el.shadow.style.opacity = Math.max(0.15, 0.55 - ball.z * 0.04).toFixed(2);
+    const flash = mm.flash && mm.flash.until > now ? mm.flash.ids : null;
+    for (const p of dir.players.values()) {
+      const el = mm.els.get(p.id);
+      if (!el) continue;
+      let px = p.x * W / 100, py = p.y * H / 100, extra = "";
+      if (p.pose === "down") extra = " scale(1.2,.6)";
+      else if (p.pose === "dive") extra = " scale(1.35,.72) rotate(" + (p.vy > 0 ? 25 : -25) + "deg)";
+      else if (p.pose === "kick") extra = " scale(1.2)";
+      else if (p.pose === "celebrate") py -= Math.abs(Math.sin(mm.t * 11 + p.seed)) * 5;
+      el.style.transform = "translate3d(" + px.toFixed(1) + "px," + py.toFixed(1) + "px,0)" + extra;
+      const cls = el.dataset.base + (p.id === dir.owner ? " on" : "") + (p.pose ? " " + p.pose : "") + (p.card ? " card-" + p.card : "") + ((flash == null ? void 0 : flash.has(p.id)) ? " " + flash.get(p.id) : "");
+      if (el.dataset.cls !== cls) {
+        el.dataset.cls = cls;
+        el.className = cls;
       }
     }
-    const pk = snap || still ? 1 : 1 - Math.exp(-dt * 2.6 * speed);
-    for (const p of mm.players.values()) {
-      let tx, ty;
-      if (p === carrier && running) {
-        tx = ball.x - (p.side === "home" ? 2.2 : -2.2);
-        ty = ball.y + 1.5;
-      } else {
-        const pull = p.keeper ? 0.08 : 0.28 + 0.3 * p.f;
-        tx = p.bx + (ball.x - 50) * pull;
-        ty = p.by + (ball.y - p.by) * (p.keeper ? 0.25 : 0.1 + 0.08 * p.f);
-        if (!still && running) {
-          tx += Math.sin(mm.t * 1.1 + p.seed) * 0.9;
-          ty += Math.cos(mm.t * 0.9 + p.seed * 1.7) * 1.1;
-        }
-      }
-      tx = Math.max(2, Math.min(98, tx));
-      ty = Math.max(3, Math.min(97, ty));
-      p.x += (tx - p.x) * pk;
-      p.y += (ty - p.y) * pk;
-      p.el.style.transform = "translate3d(" + (p.x * W / 100).toFixed(1) + "px," + (p.y * H / 100).toFixed(1) + "px,0)";
-      p.el.classList.toggle("on", p === carrier);
+    const markData = dir.mark, markEl = mm.el.mark;
+    if (markData && markData.id !== mm.markId) {
+      mm.markId = markData.id;
+      markEl.textContent = markData.icon;
+      markEl.classList.toggle("txt", markData.icon.length > 2);
+      markEl.style.left = markData.x + "%";
+      markEl.style.top = markData.y + "%";
+      markEl.classList.remove("show");
+      void markEl.offsetWidth;
+      markEl.classList.add("show");
+    } else if (!markData && markEl.classList.contains("show")) markEl.classList.remove("show");
+    const net = ((_a2 = dir.net) == null ? void 0 : _a2.side) || "";
+    if (mm.net !== net) {
+      mm.net = net;
+      mm.el.netl.classList.toggle("ripple", net === "l");
+      mm.el.netr.classList.toggle("ripple", net === "r");
     }
   }
   function liveMarkup() {
@@ -21704,7 +22674,12 @@ globalThis.SponsorArt = (() => {
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
   }
   const SIM_STEP = 100;
+  const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
+  window.__brasfcPitch = () => {
+    var _a2;
+    return ((_a2 = live == null ? void 0 : live.mm) == null ? void 0 : _a2.dir) || null;
+  };
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
     if (!live) return;
@@ -21716,8 +22691,9 @@ globalThis.SponsorArt = (() => {
     const running = !(pending || document.hidden || current.paused || current.waiting || current.done || current.subs !== null);
     current.acc = running ? current.acc + elapsed : 0;
     let steps = 0;
-    while (live === current && current.acc >= SIM_STEP && steps < 8) {
-      current.acc -= SIM_STEP;
+    const stepMs = current.mm ? MOBILE_STEP : SIM_STEP;
+    while (live === current && current.acc >= stepMs && steps < 8) {
+      current.acc -= stepMs;
       steps++;
       const start = performance.now();
       liveTick(false);
@@ -23838,24 +24814,24 @@ globalThis.SponsorArt = (() => {
   function chipRects() {
     return new Map([...document.querySelectorAll("#app [data-drag]")].map((el) => [el.dataset.drag, el.getBoundingClientRect()]));
   }
-  function settle(before, moved, from) {
+  function settle(before, moved2, from) {
     if (reduceMotion()) return;
     for (const el of document.querySelectorAll("#app [data-drag]")) {
-      const id2 = el.dataset.drag, old = id2 === moved && from ? from : before.get(id2);
+      const id2 = el.dataset.drag, old = id2 === moved2 && from ? from : before.get(id2);
       if (!old) continue;
       const now = el.getBoundingClientRect();
       const dx = old.left + old.width / 2 - (now.left + now.width / 2), dy = old.top + old.height / 2 - (now.top + now.height / 2);
       if (Math.abs(dx) < 1 && Math.abs(dy) < 1) continue;
       if (umx) {
         try {
-          umx.flip(el, old, { spring: id2 === moved ? "snappy" : "gentle" });
+          umx.flip(el, old, { spring: id2 === moved2 ? "snappy" : "gentle" });
           continue;
         } catch {
         }
       }
       el.animate(
-        [{ transform: "translate(" + dx + "px," + dy + "px)" + (id2 === moved ? " scale(1.08)" : "") }, { transform: "none" }],
-        { duration: id2 === moved ? 260 : 320, easing: "cubic-bezier(.2,1.25,.4,1)" }
+        [{ transform: "translate(" + dx + "px," + dy + "px)" + (id2 === moved2 ? " scale(1.08)" : "") }, { transform: "none" }],
+        { duration: id2 === moved2 ? 260 : 320, easing: "cubic-bezier(.2,1.25,.4,1)" }
       );
     }
   }
@@ -23942,18 +24918,57 @@ globalThis.SponsorArt = (() => {
     (_b2 = d.chip) == null ? void 0 : _b2.classList.remove("drag-src");
     document.body.classList.remove("is-dragging");
   }
+  const TOUCH_SLOP = 12, HOLD_MS = 260;
+  function armTouch(state, event) {
+    if (event.pointerType !== "touch") {
+      state.armed = true;
+      return;
+    }
+    state.touch = true;
+    state.timer = setTimeout(() => {
+      var _a2;
+      state.armed = true;
+      const el = state.chip || state.el;
+      el == null ? void 0 : el.classList.add("drag-armed");
+      try {
+        (_a2 = navigator.vibrate) == null ? void 0 : _a2.call(navigator, 12);
+      } catch {
+      }
+    }, HOLD_MS);
+  }
+  const moved = (state, event) => Math.hypot(event.clientX - state.x, event.clientY - state.y);
+  function disarm(state) {
+    var _a2;
+    if (!state) return;
+    clearTimeout(state.timer);
+    (_a2 = state.chip || state.el) == null ? void 0 : _a2.classList.remove("drag-armed");
+  }
+  document.addEventListener("touchmove", (event) => {
+    if ((drag == null ? void 0 : drag.touch) && drag.armed && drag.chip || (ldrag == null ? void 0 : ldrag.touch) && ldrag.armed) event.preventDefault();
+  }, { passive: false });
   app.addEventListener("pointerdown", (event) => {
     if (pending || view !== "lineup" || route !== "career" || live || modal || event.button !== 0 || !event.target.closest(".bf-lineup")) return;
     const chip = event.target.closest("[data-drag]"), drop = event.target.closest("[data-drop]");
     if (!chip && !drop) return;
     drag = { id: (chip == null ? void 0 : chip.dataset.drag) || "", chip, drop, x: event.clientX, y: event.clientY, started: false };
-    if (chip) event.preventDefault();
+    if (chip) {
+      armTouch(drag, event);
+      if (event.pointerType !== "touch") event.preventDefault();
+    } else if (event.pointerType === "touch") drag.touch = true;
   });
   let dragFrame = 0, dragEvent = null;
   window.addEventListener("pointermove", (event) => {
-    if (!(drag == null ? void 0 : drag.chip)) return;
+    if (!drag) return;
     if (!drag.started) {
-      if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+      const far = moved(drag, event);
+      if (drag.touch && !drag.armed) {
+        if (far > TOUCH_SLOP) {
+          disarm(drag);
+          drag = null;
+        }
+        return;
+      }
+      if (!drag.chip || far < (drag.touch ? 4 : 6)) return;
       startDrag(event);
     }
     dragEvent = event;
@@ -23972,8 +24987,9 @@ globalThis.SponsorArt = (() => {
     }
     const d = drag;
     drag = null;
+    disarm(d);
     if (!d.started) {
-      await gridClick(d.id, d.chip, d.drop);
+      if (moved(d, event) <= TOUCH_SLOP) await gridClick(d.id, d.chip, d.drop);
       return;
     }
     cleanDrag(d);
@@ -23991,6 +25007,7 @@ globalThis.SponsorArt = (() => {
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: "none" }], { duration: 220, easing: "cubic-bezier(.3,1.3,.5,1)" }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
   });
   window.addEventListener("pointercancel", () => {
+    disarm(drag);
     if (drag == null ? void 0 : drag.started) {
       cleanDrag(drag);
       drag.ghost.remove();
@@ -24020,7 +25037,8 @@ globalThis.SponsorArt = (() => {
     const el = event.target.closest("[data-ldrag]");
     if (!el || el.dataset.ldrag.endsWith("|slot")) return;
     ldrag = { el, key: el.dataset.ldrag, x: event.clientX, y: event.clientY, started: false };
-    event.preventDefault();
+    armTouch(ldrag, event);
+    if (event.pointerType !== "touch") event.preventDefault();
   });
   function ldragStart(event) {
     const [side, , where] = ldrag.key.split("|");
@@ -24059,7 +25077,15 @@ globalThis.SponsorArt = (() => {
   window.addEventListener("pointermove", (event) => {
     if (!ldrag) return;
     if (!ldrag.started) {
-      if (Math.hypot(event.clientX - ldrag.x, event.clientY - ldrag.y) < 6) return;
+      const far = moved(ldrag, event);
+      if (ldrag.touch && !ldrag.armed) {
+        if (far > TOUCH_SLOP) {
+          disarm(ldrag);
+          ldrag = null;
+        }
+        return;
+      }
+      if (far < (ldrag.touch ? 4 : 6)) return;
       ldragStart(event);
     }
     ldragEvent = event;
@@ -24072,6 +25098,7 @@ globalThis.SponsorArt = (() => {
     if (!ldrag) return;
     const d = ldrag;
     ldrag = null;
+    disarm(d);
     if (!d.started) return;
     if (ldragFrame) {
       cancelAnimationFrame(ldragFrame);
@@ -24098,6 +25125,7 @@ globalThis.SponsorArt = (() => {
     d.ghost.animate([{ transform: d.ghost.style.transform }, { transform: "none" }], { duration: 200, easing: "cubic-bezier(.3,1.3,.5,1)" }).finished.then(() => d.ghost.remove(), () => d.ghost.remove());
   });
   window.addEventListener("pointercancel", () => {
+    disarm(ldrag);
     if (ldrag == null ? void 0 : ldrag.started) {
       ldrag.targets.forEach((el) => el.classList.remove("drop-ok", "drop-hover"));
       ldrag.el.classList.remove("drag-src");
