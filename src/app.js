@@ -2093,6 +2093,8 @@
     if (!coach) return '';
     return '<div class="option-list"><label class="option-row"><span><b>Renovação automática de contratos</b><small>Na virada da temporada, quem está em fim de contrato renova sozinho pelo salário que pede. ' +
       'Desligada, sai do clube quem você não renovar em Finanças.</small></span><input type="checkbox" class="switch" data-input="auto-renew"' + (V2.autoRenewOn(coach) ? ' checked' : '') + '></label>' +
+      '<label class="option-row"><span><b>Assistente faz as trocas</b><small>Ligado, o assistente substitui cansados e lesionados quando você não mexe. ' +
+      'Desligado, toda partida começa com as trocas na sua mão (dá para religar no intervalo, só naquele jogo).</small></span><input type="checkbox" class="switch" data-input="assistant-subs"' + (V2.assistantSubsOn(coach) ? ' checked' : '') + '></label>' +
       '<label class="option-row"><span><b>Rodada com vários treinadores</b><small>Tela dividida: as ligas de todos os treinadores jogam ao mesmo tempo, cada uma no seu painel. ' +
       'Uma liga por vez: como no Brasfoot, uma liga termina e a próxima começa.</small></span><select data-input="live-layout">' + option('dividida', 'Tela dividida', liveLayout()) + option('sequencial', 'Uma liga por vez', liveLayout()) + '</select></label></div>';
   }
@@ -3543,7 +3545,7 @@
           render(); moments(before); break;
         }
         if (outcome?.round) {
-          career.liveLog = { year: career.year, week: career.week, engine: outcome.round.engine, tick: 0, decisions: [] };
+          career.liveLog = { year: career.year, week: career.week, engine: outcome.round.engine, tick: 0, decisions: V2.assistantOff(career, outcome.round) };
           await remember();
           modal = null;
           startLive(outcome.round);
@@ -4057,6 +4059,11 @@
           market[field.dataset.input.slice(3)] = value; marketPage = 0;
           if (field.dataset.input === 'mk-league') market.club = '';
           render(); return;
+        case 'assistant-subs': {
+          V2.setAssistantSubs(career, career.activeCoach, field.checked);
+          await remember(true); render();
+          announce(field.checked ? 'O assistente volta a fazer as trocas nas partidas.' : 'Assistente desligado: as trocas ficam com você em todas as partidas.'); return;
+        }
         case 'auto-renew': {
           V2.setAutoRenew(career, career.activeCoach, field.checked);
           await remember(true); render();

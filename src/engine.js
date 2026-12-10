@@ -1698,6 +1698,29 @@ globalThis.V2 = (() => {
     coach.autoRenew = Boolean(on);
     return coach.autoRenew;
   }
+  // Assistente nas substituições: ligado por padrão, desligável de vez nas Opções. Desligado, cada partida
+  // ao vivo do treinador começa com as trocas na mão dele (decisão no tick 0, registrada para a retomada).
+  function assistantSubsOn(coach) { return coach?.assistantSubs !== false; }
+  function setAssistantSubs(state, coachIndex, on) {
+    const coach = state.coaches[coachIndex];
+    if (!coach) throw Error('Treinador não encontrado.');
+    coach.assistantSubs = Boolean(on);
+    return coach.assistantSubs;
+  }
+  function assistantOff(state, round) {
+    const decisions = [];
+    round.entries.forEach((entry, index) => {
+      if (!entry.match || entry.match.tick !== 0) return;
+      for (const side of ['home', 'away']) {
+        const coach = coachOfTeam(state, entry.fixture[side]);
+        if (!coach || assistantSubsOn(coach) || !entry.match.teams[side].ai) continue;
+        const change = { assistant: false };
+        liveDecide(entry.match, side, change);
+        decisions.push({ entry: index, side, change, tick: 0 });
+      }
+    });
+    return decisions;
+  }
   // Fim de contrato na virada da temporada: a IA renova; o clube de treinador renova sozinho com a renovação
   // automática ligada e, com ela desligada, perde quem não renovou.
   function expireContracts(state) {
@@ -4572,5 +4595,5 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
-    humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
+    humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();
