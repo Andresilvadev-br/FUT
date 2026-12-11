@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.8.1',
+    date: '2026-12-11',
+    title: 'Distribuição Android',
+    summary: 'Preparação da distribuição oficial do APK Android e do download direto pelo site.',
+    highlights: [],
+    novidades: [],
+    melhorias: ['O APK oficial usa uma chave de assinatura persistente para permitir atualizações sem reinstalação.'],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '1.8.0',
     date: '2026-12-10',
     title: 'Centro de Treinamento',

@@ -17113,6 +17113,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.8.1",
+    date: "2026-12-11",
+    title: "Distribuição Android",
+    summary: "Preparação da distribuição oficial do APK Android e do download direto pelo site.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["O APK oficial usa uma chave de assinatura persistente para permitir atualizações sem reinstalação."],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: "1.8.0",
     date: "2026-12-10",
     title: "Centro de Treinamento",
@@ -21256,7 +21267,7 @@ globalThis.SponsorArt = (() => {
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.8.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.8.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
