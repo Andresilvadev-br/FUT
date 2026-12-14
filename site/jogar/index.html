@@ -2674,6 +2674,21 @@ html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-ca
 .money-in { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .money-say { display: block; min-height: 0; margin-top: 4px; font-size: .86em; font-weight: 700; color: var(--accent, #b8f04a); text-transform: none; letter-spacing: 0; }
 .money-say:empty { display: none; }
+
+/* Entrevista coletiva e reunião com a diretoria */
+.office-event .press-q { font-size: 1.05rem; font-weight: 700; line-height: 1.4; }
+.office-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 10px 0; }
+.office-opt { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff1f; background: #ffffff0a; color: inherit; cursor: pointer; transition: background .2s, border-color .2s, transform .15s; }
+.office-opt:hover, .office-opt:focus-visible { background: #ffffff16; border-color: var(--accent, #c5fb79); transform: translateY(-1px); }
+.office-opt b { font-size: .95rem; }
+.office-opt small { opacity: .8; line-height: 1.35; }
+.office-fx { display: flex; flex-wrap: wrap; gap: 4px; }
+.office-fx i { font-style: normal; font-size: .68rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; }
+.office-fx i.up { background: #6ad08a26; color: #8fe3a8; } .office-fx i.down { background: #e8665f26; color: #f19a94; }
+.office-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin-top: 6px; font-size: .8rem; }
+.office-meters div { display: grid; grid-template-columns: 70px 1fr 28px; align-items: center; gap: 6px; }
+.om-bar { height: 6px; border-radius: 6px; background: #ffffff14; overflow: hidden; } .om-bar i { display: block; height: 100%; border-radius: 6px; }
+html[data-mob] .office-opts { grid-template-columns: 1fr; }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -4270,6 +4285,30 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { font-size: .82em;
 html[data-mob="port"] .upx-grid.n1 .upx-stats:not([style]) ~ .upx-feed:not([style]),
 html[data-mob="port"] .upx-grid.n1 .upx-feed:not([style]) { top: auto; bottom: 50px; max-height: calc(100% - min(60%, 86vw) - 160px); }
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
+
+/* Gol pela perspectiva do treinador: festa no gol do meu time, anúncio contido no gol sofrido. */
+.mm-banner .mm-crest { display: grid; place-items: center; margin-bottom: 4px; }
+.mm-banner .mm-crest .crest { width: clamp(44px, 11vmin, 76px); height: clamp(44px, 11vmin, 76px); font-size: 1.1em; box-shadow: 0 0 0 3px #fff3, 0 8px 26px #000a; }
+.mm-banner.ours b, .mm-banner.duel b { font-size: clamp(2.4rem, 11vmin, 4.2rem); }
+.mm-banner.home.ours, .mm-banner.home.duel { background: radial-gradient(60% 60% at 50% 50%, color-mix(in srgb, var(--home) 45%, #000a), transparent 78%); }
+.mm-banner.away.ours, .mm-banner.away.duel { background: radial-gradient(60% 60% at 50% 50%, color-mix(in srgb, var(--away) 45%, #000a), transparent 78%); }
+.mm-banner.against { background: radial-gradient(55% 50% at 50% 50%, #000b, transparent 75%); }
+.mm-banner.against b { font-size: clamp(1.4rem, 6vmin, 2.2rem); color: #ff8a80; text-shadow: 0 2px 0 #2a0d0d, 0 0 16px #ff8a8055; }
+.mm-banner.against .mm-crest .crest { width: clamp(34px, 8vmin, 52px); height: clamp(34px, 8vmin, 52px); filter: saturate(.7); }
+/* Placar: o lado que marcou acende. */
+.upx-team.scored { animation: upx-scored 3.2s ease-out; }
+@keyframes upx-scored { 0%, 60% { background: color-mix(in srgb, var(--up-accent, #c5fb79) 35%, transparent); } 100% { background: transparent; } }
+.upx-team.home.scored { --up-accent: var(--home); } .upx-team.away.scored { --up-accent: var(--away); }
+html[data-mob] .upx-team .crest.tiny { display: inline-grid; width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .upx-team.scored { animation: none; background: color-mix(in srgb, var(--up-accent, #c5fb79) 25%, transparent); } }
+
+/* Câmera lenta inteligente: vinheta e selo "1x · motivo" enquanto o lance de perigo passa devagar. */
+.slowmo .upx-stage, .slowmo .mm-pitch { box-shadow: inset 0 0 70px #000c; transition: box-shadow .4s; }
+.slowmo .upx-stage[data-slow]::after { content: attr(data-slow); position: absolute; left: 50%; translate: -50% 0; bottom: 12px; z-index: 6; padding: 3px 9px; border-radius: 999px; background: #000b;
+  color: var(--up-accent, #c5fb79); font: 800 .72rem/1.4 system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; animation: slowmo-in .35s ease-out; }
+@keyframes slowmo-in { from { opacity: 0; } }
+[data-action="live-slowmo"].on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 22%, transparent); }
+html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
 </style>
 </head>
 <body>
@@ -5624,7 +5663,7 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
       pressure = fieldPressure(press, coverage, transition && !step);
       const near = PITCH.length - x;
       const danger = baseXg(x, y);
-      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure };
+      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure, wide, transition, passes: step };
       const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
       const support = cap((own.support - 3.5) * 0.036 + (wide ? (own.outlets - 1.5) * 0.037 : 0), -0.1, 0.12);
       const control = (own.control - 1) * 0.5 + (a.construcao === 1 ? 0.026 : 0);
@@ -5643,7 +5682,7 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
         break;
       }
       if (observe && contested && ahead > 75 && rng.next() < 0.04 + (d.linha - 1) * 0.013) {
-        if (ahead > 84) return { x: ahead, y, pressure, offside: true };
+        if (ahead > 84) return { x: ahead, y, pressure, offside: true, wide, transition, passes: step };
         observe("offside");
         break;
       }
@@ -5818,7 +5857,7 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
     const [aggH, aggA] = context.aggregate || [0, 0];
     let possession = 0, periods = 0;
     const block = (start, minutes = 15, condition, redDifference) => {
-      var _a, _b, _c;
+      var _a, _b, _c, _d;
       const fraction = minutes / 15;
       const numerical = (redDifference ?? stats.away.reds - stats.home.reds) * 0.15;
       const tired = unified ? 0 : (teams.home.condition - teams.away.condition) * 3e-3;
@@ -5875,7 +5914,12 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
             );
             if (attack2) {
               const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((((_b = setups[side].familiarity) == null ? void 0 : _b.setPieces) ?? 60) - 60) * 8e-3 : 1;
-              chances.push({ xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false), offside: attack2.offside });
+              chances.push({
+                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false),
+                offside: attack2.offside,
+                // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
+                look: { x: attack2.x, y: attack2.y, wide: attack2.wide, counter: attack2.transition, passes: attack2.passes, pressure: attack2.pressure }
+              });
             }
           }
         }
@@ -5899,7 +5943,7 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
           }
           s.shots++;
           s.xg += xg;
-          if (record) emit({ type: "shot", minute, side, xg, ...kick ? { penalty: true } : {} });
+          if (record) emit({ type: "shot", minute, side, xg, ...kick ? { penalty: true } : {}, ...!kick && ((_d = chances[i]) == null ? void 0 : _d.look) ? { look: chances[i].look } : {} });
           const blockedShot = !!blocked && rng.next() < blocked;
           if (!blockedShot && rng.next() < hit) {
             s.onTarget++;
@@ -8409,6 +8453,7 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
         const slots = FORMATIONS[this.teams[side].tactic.formation];
         this.shooter = this.pick(side, (player, state) => (event.penalty ? 1 : scoringRole[slots[state.slot].position]) * (player.attributes.finalizacao + player.attributes.compostura)) ?? this.onPitch(side)[0];
         this.emit(type, { side, player: (_a = this.shooter) == null ? void 0 : _a.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
+        if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
       } else if (type === "goal") {
         this.score[side]++;
         const assist = event.penalty || event.ownGoal ? void 0 : (_c = this.pick(side, (player) => player.position === "GOL" ? 0 : player.attributes.passe, (_b = this.shooter) == null ? void 0 : _b.id)) == null ? void 0 : _c.id;
@@ -10422,10 +10467,10 @@ globalThis.V2 = (() => {
     return { hg: r.homeGoals, ag: r.awayGoals, events, booked, sentOff, injured, engine: "rapido", seed };
   }
   function attendance(state, fixture, home, away) {
-    var _a;
-    const capacity = Math.round(capacityOf(home) * (home.works ? 0.9 : 1));
+    var _a, _b;
+    const capacity = Math.round(capacityOf(home) * (home.works ? 0.9 : 1) * (((_a = home.sanction) == null ? void 0 : _a.games) > 0 ? 1 - home.sanction.sector : 1));
     const rng = random(matchSeed(state, fixture) + "|publico");
-    const row = (_a = state.leagues[home.country + "-" + home.division]) == null ? void 0 : _a.table[home.id];
+    const row = (_b = state.leagues[home.country + "-" + home.division]) == null ? void 0 : _b.table[home.id];
     const form = row && row.games ? (row.points / (row.games * 3) - 0.45) * 0.5 : 0;
     const interest = (0.42 + form + (away.strength - 55) / 160 + (fixture.cup ? 0.12 : 0) + rng() * 0.28) * arenaPull(home);
     const occupancy = clamp(clamp(interest, 0.18, 1.15) * priceEffect(home, ticketPrice(home)), 0.05, 1);
@@ -12475,6 +12520,10 @@ globalThis.V2 = (() => {
     if (state.complete || round.week !== state.week || round.year !== state.year) throw Error("Esta rodada já foi encerrada.");
     const healing = new Set(Object.values(state.clubs).flatMap((club) => club.players.filter((player) => player.injury > 0).map((player) => player.id)));
     const results = round.entries.map((entry) => settleFixture(state, entry));
+    for (const result of results) if (!result.cup && !result.forfeit) {
+      const invasion = pitchInvasion(state, result, result.hg, result.ag);
+      if (invasion) result.invasion = invasion;
+    }
     for (const result of results) if (!result.cup) updateTable(state, result);
     applyCupResults(state, results);
     for (const cup of Object.values(state.cups)) {
@@ -12498,9 +12547,11 @@ globalThis.V2 = (() => {
       if (!club || club.guest || result.forfeit) continue;
       cash(club, state.week, "Bilheteria · " + result.crowd.toLocaleString("pt-BR") + " torcedores", Math.round(result.crowd * ticketPrice(club)), "bilheteria");
       club.occupancy = [...club.occupancy || [], result.crowd / capacityOf(club)].slice(-5);
+      if (club.sanction && --club.sanction.games <= 0) delete club.sanction;
       const screens = arenaGain(club, "screen");
       if (screens > 0) cash(club, state.week, "Telão e placas de LED", Math.round(result.crowd * 0.9 * screens), "bilheteria");
     }
+    for (const result of results) if (result.invasion) applyInvasion(state, result);
     roundEconomy(state, results);
     aiEconomy(state);
     reviewStaff(state);
@@ -12534,6 +12585,8 @@ globalThis.V2 = (() => {
     if (state.week === retireWeek(state)) announceRetirements(state);
     recordCareerStats(state, results);
     awardTitles(state);
+    reviewOffices(state, results);
+    if (state.week === state.lastWeek) closeOffices(state);
     reviewCoaches(state, state.week === state.lastWeek);
     reviewManagers(state, state.week === state.lastWeek);
     state.results.push(...results);
@@ -12970,6 +13023,7 @@ globalThis.V2 = (() => {
     state.latest = null;
     arrangeSeason(state);
     refreshMarketOffers(state);
+    seasonOffices(state);
     if ((_b = state.transferList) == null ? void 0 : _b.length) state.transferList = state.transferList.filter(({ clubId, playerId }) => {
       var _a2;
       return (_a2 = state.clubs[clubId]) == null ? void 0 : _a2.players.some((player) => player.id === playerId && marketEligible(player));
@@ -14136,22 +14190,22 @@ globalThis.V2 = (() => {
     const value = pick.reduce((sum, id) => sum + worth(id), 0);
     return { ids: pick, names: pick.map((id) => buyer.players.find((player) => player.id === id).name), money: Math.max(0, asking - value) };
   }
-  function swapOffer(state, sellerId, buyerId, targetId, money, ids, terms = null) {
+  function swapOffer(state, sellerId, buyerId, targetId, money2, ids, terms = null) {
     const seller = state.clubs[sellerId], buyer = state.clubs[buyerId];
     if (!seller || !buyer || state.coaches.some((coach) => coach.clubId === sellerId)) throw Error("Troca disponível só com clubes da IA.");
     const target = seller.players.find((player) => player.id === targetId);
     if (!target) throw Error("O jogador já saiu desse clube.");
-    if (!Number.isSafeInteger(money) || money < 0) throw Error("Valor inválido.");
+    if (!Number.isSafeInteger(money2) || money2 < 0) throw Error("Valor inválido.");
     const players = swapCheck(state, sellerId, buyerId, ids);
     const values = players.map((player) => swapValue(state, sellerId, player, buyerId));
-    const asking = askingPrice(state, target, sellerId), total = money + values.reduce((sum, value) => sum + value, 0);
+    const asking = askingPrice(state, target, sellerId), total = money2 + values.reduce((sum, value) => sum + value, 0);
     const refused = players.map((player) => ({ id: player.id, name: player.name, why: swapRefusal(state, sellerId, player) })).filter((entry) => entry.why);
     if (refused.length || total < asking) {
       const counter = swapCounter(state, sellerId, buyerId, asking);
-      const same = counter && counter.ids.length === ids.length && counter.ids.every((id) => ids.includes(id)) && money >= counter.money;
+      const same = counter && counter.ids.length === ids.length && counter.ids.every((id) => ids.includes(id)) && money2 >= counter.money;
       return { accepted: false, total, asking, values, refused, counter: same ? null : counter };
     }
-    const deal = transfer(state, sellerId, buyerId, targetId, false, money, terms);
+    const deal = transfer(state, sellerId, buyerId, targetId, false, money2, terms);
     for (const player of players) {
       detachPlayer(buyer, player);
       clearPlayerMarket(state, buyerId, player.id);
@@ -14475,6 +14529,431 @@ globalThis.V2 = (() => {
     const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
     return Math.round(clamp(82 + (standing.expected - standing.rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0), 5, 100));
   }
+  const OFFICE_BASE = { board: 70, fans: 62, press: 55, squad: 62 };
+  function patienceOf(club) {
+    const size = clamp((club.strength - 55) / 30, 0, 1);
+    return Math.round((1.25 - size * 0.4 + (random(club.id + "|paciencia")() - 0.5) * 0.2) * 100) / 100;
+  }
+  function clubGoal(state, club, previous) {
+    const standing = standingOf(state, club);
+    if (!standing) return previous || null;
+    const { league, size, expected } = standing;
+    const ids = Object.keys(league.table);
+    const wealth = ids.map((id) => state.clubs[id]).sort((a, b) => b.budget - a.budget).findIndex((entry) => entry.id === club.id) + 1;
+    const prestige = (club.titles || []).filter((title) => title.year >= state.year - 6).length;
+    const raw = clamp(Math.round(expected * 0.8 + wealth * 0.2 - Math.min(2, prestige * 0.5)), 1, size);
+    const rank = (previous == null ? void 0 : previous.rank) ? clamp(raw, previous.rank - 1, previous.rank + 1) : raw;
+    const drop = league.relegated || 0, up = club.division > 1 ? Math.max(1, league.promoted || 2) : 0;
+    const kind = up && rank <= up + 1 ? "acesso" : rank === 1 ? "titulo" : drop && rank >= size - drop - 1 ? "permanencia" : rank <= Math.ceil(size * 0.3) ? "topo" : "meio";
+    const text = kind === "acesso" ? "Conquistar o acesso" : kind === "titulo" ? "Ser campeão da " + league.name : kind === "permanencia" ? "Evitar o rebaixamento" : "Terminar entre os " + rank + " primeiros";
+    return { rank: kind === "acesso" ? Math.min(rank, up) : kind === "permanencia" ? size - drop : rank, kind, text, week: state.week, year: state.year };
+  }
+  function ensureOffice(state, index) {
+    var _a;
+    const coach = state.coaches[index], club = (coach == null ? void 0 : coach.clubId) && state.clubs[coach.clubId];
+    if (!club) return null;
+    if (((_a = coach.office) == null ? void 0 : _a.clubId) === club.id) return coach.office;
+    coach.office = {
+      clubId: club.id,
+      year: state.year,
+      ...OFFICE_BASE,
+      board: clamp(boardConfidence(state, club.id), 45, 80),
+      goal: clubGoal(state, club, null),
+      promises: [],
+      log: [],
+      pending: null,
+      pressWeek: -9,
+      boardWeek: -9,
+      claim: null,
+      seq: 0
+    };
+    coach.office.pending = boardMeeting(state, index, "inicio");
+    return coach.office;
+  }
+  const officeOf = (state, index) => ensureOffice(state, index);
+  function officeLog(office, state, text, delta) {
+    office.log.unshift({ year: state.year, week: state.week, text, ...delta ? { delta } : {} });
+    office.log = office.log.slice(0, 14);
+  }
+  function nudge(office, delta) {
+    for (const key of Object.keys(OFFICE_BASE)) if (delta[key]) office[key] = Math.round(clamp(office[key] + delta[key], 0, 100) * 10) / 10;
+  }
+  function expectedPoints(state, result, side) {
+    const own = teamOf(state, side === "home" ? result.home : result.away), rival = teamOf(state, side === "home" ? result.away : result.home);
+    return clamp(1.35 + (((own == null ? void 0 : own.strength) || 60) - ((rival == null ? void 0 : rival.strength) || 60)) * 0.07 + (side === "home" ? 0.22 : -0.22), 0.3, 2.6);
+  }
+  const derbyOf = (a, b) => a && b && a.country === b.country && (a.city && a.city === b.city || a.state && a.state === b.state && a.division === 1 && b.division === 1);
+  const STANCES = {
+    diplomatico: { label: "Diplomático", fx: { board: 2, press: 3, squad: 1 }, morale: 0 },
+    confiante: { label: "Confiante", fx: { fans: 3, board: 1, press: 1, squad: 2 }, morale: 1.5 },
+    humilde: { label: "Humilde", fx: { fans: 1, board: 1, press: 2 }, morale: 0.5 },
+    defensivo: { label: "Defensivo", fx: { fans: -1, board: -1, press: -4, squad: 3 }, morale: 0.5 },
+    critico: { label: "Crítico com o elenco", fx: { fans: 2, board: 1, press: 2, squad: -6 }, morale: -1.5 },
+    provocador: { label: "Provocador", fx: { fans: 5, board: -3, press: -3, squad: 1 }, morale: 1 }
+  };
+  const PRESS_LINES = {
+    derrota: { q: "Derrota para o {r}. O que faltou para o time hoje?", a: { diplomatico: "O adversário mereceu; vamos analisar com calma.", confiante: "Foi um tropeço. Esse grupo vai dar a resposta já no próximo jogo.", humilde: "Erramos e a responsabilidade é minha.", defensivo: "Não vou ficar discutindo cada lance com vocês.", critico: "Alguns jogadores não entregaram o que pedi.", provocador: "Eles comemoram hoje; a tabela é longa." } },
+    goleada: { q: "Vitória larga sobre o {r}. O time chegou ao seu melhor momento?", a: { diplomatico: "Foi um bom jogo, mas ainda há muito a melhorar.", confiante: "Esse é o nosso nível. Quem quiser nos parar vai ter trabalho.", humilde: "Tudo mérito dos jogadores.", defensivo: "Na semana passada vocês nos criticavam; hoje elogiam.", critico: "Mesmo vencendo, cobrei atenção em vários lances.", provocador: "Que o {r} aprenda: aqui é outro patamar." } },
+    sequencia_ruim: { q: "São {n} jogos sem vencer. Seu cargo está ameaçado?", a: { diplomatico: "Tenho uma relação franca com a diretoria e sigo trabalhando.", confiante: "Essa fase vai passar. Confio totalmente no grupo.", humilde: "Entendo a cobrança; ela é justa.", defensivo: "Essa pergunta não ajuda em nada.", critico: "Tem jogador que precisa acordar.", provocador: "Quem quer a minha cadeira que venha treinar." } },
+    sequencia_boa: { q: "São {n} jogos sem perder. Dá para sonhar mais alto?", a: { diplomatico: "Um jogo de cada vez.", confiante: "Dá, sim. Esse time pode ir muito longe.", humilde: "Os méritos são dos jogadores; eu só organizo.", defensivo: "Não vou alimentar expectativa de vocês.", critico: "Ainda há vícios que preciso corrigir.", provocador: "Os rivais já estão olhando para nós com medo." } },
+    classico: { q: "Vem aí o clássico contra o {r}. Qual o recado para a torcida?", a: { diplomatico: "Respeito o rival; vamos jogar com equilíbrio.", confiante: "A torcida pode confiar: estamos prontos.", humilde: "Clássico não tem favorito.", defensivo: "Não vou falar sobre o rival.", critico: "Quem não estiver pronto para o clássico não joga.", provocador: "O {r} já sabe como termina essa história." } },
+    pressao: { q: "A diretoria anda insatisfeita. Como você vê a cobrança?", a: { diplomatico: "A cobrança faz parte; conversamos sempre.", confiante: "Vou entregar a meta, podem anotar.", humilde: "Precisamos melhorar, e eu primeiro.", defensivo: "Cobrança vem de todo lado; foco no campo.", critico: "O elenco também precisa assumir a sua parte.", provocador: "Se quiserem trocar, que troquem." } }
+  };
+  function pressTopic(state, index, office, result, side) {
+    var _a, _b, _c, _d;
+    const club = state.clubs[office.clubId];
+    const form = office.form || [];
+    const winless = form.findIndex((points) => points === 3);
+    const unbeaten = form.findIndex((points) => points === 0);
+    const next = (_b = (_a = state.fixtures) == null ? void 0 : _a.find) == null ? void 0 : _b.call(_a, (f) => f.week > state.week && (f.home === club.id || f.away === club.id));
+    const rivalNext = next && derbyOf(club, state.clubs[next.home === club.id ? next.away : next.home]) ? state.clubs[next.home === club.id ? next.away : next.home] : null;
+    if (rivalNext) return { topic: "classico", rival: rivalNext.name, p: 0.8 };
+    if (result) {
+      const gd = side === "home" ? result.hg - result.ag : result.ag - result.hg;
+      const rival = ((_c = teamOf(state, side === "home" ? result.away : result.home)) == null ? void 0 : _c.name) || "";
+      if (gd <= -2) return { topic: "derrota", rival, p: 0.7 };
+      if (gd >= 3) return { topic: "goleada", rival, p: 0.65 };
+      if (gd < 0 && derbyOf(club, teamOf(state, side === "home" ? result.away : result.home))) return { topic: "derrota", rival, p: 0.8 };
+    }
+    if ((winless === -1 ? form.length : winless) >= 4) return { topic: "sequencia_ruim", n: winless === -1 ? form.length : winless, p: 0.6 };
+    if ((unbeaten === -1 ? form.length : unbeaten) >= 5) return { topic: "sequencia_boa", n: unbeaten === -1 ? form.length : unbeaten, p: 0.45 };
+    if (office.board < 45) return { topic: "pressao", p: 0.4 };
+    if (result && result.hg !== result.ag) return { topic: side === "home" === result.hg > result.ag ? "goleada" : "derrota", rival: ((_d = teamOf(state, side === "home" ? result.away : result.home)) == null ? void 0 : _d.name) || "", p: 0.3, soft: true };
+    return null;
+  }
+  function pressConference(state, index, topic) {
+    const lines = PRESS_LINES[topic.topic], fill = (text) => text.replace(/\{r\}/g, topic.rival || "adversário").replace(/\{n\}/g, String(topic.n || ""));
+    const office = state.coaches[index].office;
+    return {
+      type: "press",
+      id: "p" + ++office.seq,
+      week: state.week,
+      year: state.year,
+      topic: topic.topic,
+      rival: topic.rival || "",
+      question: fill(topic.soft ? topic.topic === "goleada" ? "Boa vitória sobre o {r}. O que mais gostou?" : "Resultado ruim contra o {r}. Como corrigir?" : lines.q),
+      options: Object.keys(STANCES).map((id) => ({ id, label: STANCES[id].label, text: fill(lines.a[id]) }))
+    };
+  }
+  function stanceEffect(topic, stance) {
+    const base = { ...STANCES[stance].fx };
+    const add = (key, value) => {
+      base[key] = (base[key] || 0) + value;
+    };
+    if (topic === "derrota" || topic === "sequencia_ruim" || topic === "pressao") {
+      if (stance === "humilde") {
+        add("fans", 2);
+        add("board", 2);
+      }
+      if (stance === "confiante") add("press", -2);
+      if (stance === "provocador") {
+        add("board", -3);
+        add("press", -2);
+      }
+    }
+    if (topic === "goleada" || topic === "sequencia_boa") {
+      if (stance === "confiante") add("fans", 2);
+      if (stance === "critico") add("squad", 2);
+    }
+    if (topic === "classico" && stance === "provocador") {
+      add("fans", 4);
+      add("press", -2);
+    }
+    return base;
+  }
+  function answerPress(state, index, stance) {
+    var _a;
+    const office = officeOf(state, index);
+    const pending = office == null ? void 0 : office.pending;
+    if (!pending || pending.type !== "press" || !STANCES[stance]) throw Error("Não há entrevista para responder.");
+    const fx = stanceEffect(pending.topic, stance), club = state.clubs[office.clubId];
+    nudge(office, fx);
+    const morale = STANCES[stance].morale;
+    if (morale) for (const player of club.players) player.confidence = clamp((player.confidence || 0) + morale, -12, 12);
+    const coach = state.coaches[index];
+    if (stance === "provocador" || stance === "confiante") office.claim = { stance, week: state.week };
+    if (stance === "provocador") coach.reputation = Math.round(clamp((coach.reputation ?? 55) + (office.fans > 60 ? 1 : -1), 10, 95));
+    const said = ((_a = pending.options.find((option) => option.id === stance)) == null ? void 0 : _a.text) || "";
+    officeLog(office, state, "Entrevista (" + STANCES[stance].label.toLowerCase() + "): “" + said + "”", fx);
+    state.news.unshift({ week: state.week, text: coach.name + " na coletiva: “" + said + "”" });
+    office.pending = null;
+    office.pressWeek = state.week;
+    return { effect: fx, morale };
+  }
+  function boardMeeting(state, index, kind) {
+    const office = state.coaches[index].office, club = state.clubs[office.clubId], goal = office.goal;
+    const id = "b" + ++office.seq, base = { type: "board", id, kind, week: state.week, year: state.year };
+    if (kind === "inicio") return {
+      ...base,
+      title: "Reunião de início de trabalho",
+      text: "A diretoria do " + club.name + " apresenta a meta: " + (goal ? goal.text.toLowerCase() : "fazer uma campanha digna") + ".",
+      options: [
+        { id: "aceitar", label: "Aceitar a meta", text: "Meta aceita. A diretoria gosta da postura." },
+        { id: "ambicao", label: "Prometer mais", text: "Você promete " + (goal ? goal.rank > 1 ? "terminar entre os " + Math.max(1, goal.rank - 1) + " primeiros" : "o título" : "uma boa campanha") + ". A promessa fica registrada." },
+        { id: "cautela", label: "Pedir uma meta menor", text: "A diretoria aceita, mas não esconde a decepção." }
+      ]
+    };
+    if (kind === "crise") return {
+      ...base,
+      title: "Reunião de emergência",
+      text: "A diretoria convocou uma reunião: a campanha preocupa.",
+      options: [
+        { id: "pontos", label: "Prometer 7 pontos em 4 jogos", text: "Promessa registrada. A diretoria vai cobrar." },
+        { id: "paciencia", label: "Pedir paciência", text: "Você pede tempo para o trabalho amadurecer." },
+        { id: "assumir", label: "Assumir a responsabilidade", text: "Você assume a culpa e promete mais trabalho." }
+      ]
+    };
+    if (kind === "elogio") return {
+      ...base,
+      title: "A diretoria está satisfeita",
+      text: "A campanha supera a meta. A diretoria quer saber os próximos passos.",
+      options: [
+        { id: "investimento", label: "Pedir investimento", text: "A diretoria libera reforço de caixa em troca de uma meta mais alta." },
+        { id: "pesnochao", label: "Manter os pés no chão", text: "Você agradece e pede calma: a temporada é longa." }
+      ]
+    };
+    return {
+      ...base,
+      title: "Revisão da meta",
+      text: "Com o elenco e o momento atuais, a diretoria revisou a meta para: " + ((goal == null ? void 0 : goal.text) || "").toLowerCase() + ".",
+      options: [{ id: "aceitar", label: "Concordar", text: "Meta revisada aceita." }, { id: "contestar", label: "Contestar", text: "Você contesta; a meta anterior volta a valer, mas a diretoria não gostou." }]
+    };
+  }
+  function answerBoard(state, index, option) {
+    var _a, _b, _c;
+    const office = officeOf(state, index), pending = office == null ? void 0 : office.pending;
+    if (!pending || pending.type !== "board") throw Error("Não há reunião para responder.");
+    const club = state.clubs[office.clubId], played = clubPoints(state, club.id);
+    let fx = {};
+    const promise = (data) => office.promises.push({ id: "pr" + ++office.seq, made: state.week, year: state.year, ...data });
+    if (pending.kind === "inicio") {
+      if (option === "aceitar") fx = { board: 3 };
+      else if (option === "ambicao" && office.goal) {
+        office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? "Ser campeão" : "Terminar entre os " + (office.goal.rank - 1) + " primeiros", promised: true };
+        fx = { board: 6, fans: 2 };
+        promise({ kind: "posicao", rank: office.goal.rank, text: office.goal.text });
+      } else if (option === "cautela" && office.goal) {
+        office.goal = { ...office.goal, rank: Math.min(((_a = standingOf(state, club)) == null ? void 0 : _a.size) || 20, office.goal.rank + 2), text: "Terminar entre os " + Math.min(((_b = standingOf(state, club)) == null ? void 0 : _b.size) || 20, office.goal.rank + 2) + " primeiros" };
+        fx = { board: -6, fans: -2 };
+      }
+    } else if (pending.kind === "crise") {
+      if (option === "pontos") {
+        fx = { board: 8 };
+        promise({ kind: "pontos", need: 7, games: 4, base: played.games, points: played.points, text: "7 pontos em 4 jogos" });
+      } else if (option === "paciencia") fx = { board: patienceOf(club) >= 1 ? 4 : -3 };
+      else fx = { board: 2, press: 3, fans: 2 };
+    } else if (pending.kind === "elogio") {
+      if (option === "investimento") {
+        const bonus = Math.round(Math.max(2e5, club.budget * 0.06) / 1e3) * 1e3;
+        cash(club, state.week, "Aporte da diretoria", bonus, "outros");
+        if (office.goal) {
+          office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? "Ser campeão" : "Terminar entre os " + (office.goal.rank - 1) + " primeiros", promised: true };
+          promise({ kind: "posicao", rank: office.goal.rank, text: office.goal.text });
+        }
+        fx = { board: 2 };
+      } else fx = { board: 3, press: 2 };
+    } else {
+      if (option === "contestar" && pending.previous) {
+        office.goal = pending.previous;
+        fx = { board: -3 };
+      } else fx = { board: 1 };
+    }
+    nudge(office, fx);
+    officeLog(office, state, pending.title + ": " + (((_c = pending.options.find((entry) => entry.id === option)) == null ? void 0 : _c.label) || option), fx);
+    office.pending = null;
+    office.boardWeek = state.week;
+    return { effect: fx };
+  }
+  function clubPoints(state, clubId) {
+    const club = state.clubs[clubId], league = club && state.leagues[club.country + "-" + club.division];
+    const row = league == null ? void 0 : league.table[clubId];
+    return { points: (row == null ? void 0 : row.points) || 0, games: (row == null ? void 0 : row.games) || 0 };
+  }
+  function reviewOffices(state, results) {
+    state.coaches.forEach((coach, index) => {
+      var _a, _b, _c;
+      if (!coach.clubId || !state.clubs[coach.clubId]) return;
+      const office = ensureOffice(state, index), club = state.clubs[coach.clubId];
+      if (office.pending && office.pending.week < state.week) {
+        if (office.pending.type === "press") {
+          nudge(office, { press: -2 });
+          officeLog(office, state, "Sem comentários na coletiva.", { press: -2 });
+        } else officeLog(office, state, office.pending.title + ": sem resposta");
+        office.pending = null;
+      }
+      const result = results.find((entry) => entry.home === club.id || entry.away === club.id);
+      const side = result ? result.home === club.id ? "home" : "away" : null;
+      const patience = patienceOf(club);
+      if (result && !result.forfeit) {
+        const gd = side === "home" ? result.hg - result.ag : result.ag - result.hg;
+        const points = gd > 0 ? 3 : gd === 0 ? 1 : 0, surprise = points - expectedPoints(state, result, side);
+        const derby = derbyOf(club, teamOf(state, side === "home" ? result.away : result.home));
+        office.form = [points, ...office.form || []].slice(0, 8);
+        nudge(office, { fans: surprise * (derby ? 5 : 3), press: surprise * 2, squad: surprise * 1.2 });
+        if (office.claim && office.claim.week < state.week) {
+          if (points === 0) nudge(office, { fans: office.claim.stance === "provocador" ? -6 : -3, press: -3 });
+          office.claim = null;
+        }
+      }
+      for (const key of Object.keys(OFFICE_BASE)) if (key !== "board") office[key] = Math.round((office[key] + (OFFICE_BASE[key] - office[key]) * 0.05) * 10) / 10;
+      const now = clubPoints(state, club.id);
+      for (const promise of office.promises) {
+        if (promise.done != null) continue;
+        if (promise.kind === "pontos" && now.games - promise.base >= promise.games) {
+          promise.done = now.points - promise.points >= promise.need;
+          nudge(office, promise.done ? { board: 10, fans: 3 } : { board: -14, press: -5 });
+          officeLog(office, state, "Promessa " + (promise.done ? "cumprida" : "quebrada") + ": " + promise.text, promise.done ? { board: 10 } : { board: -14 });
+        }
+      }
+      const standing = standingOf(state, club);
+      if (standing) {
+        const weight = Math.min(1, standing.games / Math.max(4, standing.size - 1));
+        const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
+        const goalRank = ((_a = office.goal) == null ? void 0 : _a.rank) || standing.expected;
+        const broken = office.promises.filter((promise) => promise.done === false && promise.year === state.year).length;
+        const target = clamp(80 + (goalRank - standing.rank) * 8 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0) + (office.fans - 60) * 0.15 + (office.press - 55) * 0.08 - broken * 6, 3, 100);
+        office.board = Math.round((office.board + (target - office.board) * clamp(0.18 + (1.3 - patience) * 0.3, 0.15, 0.4)) * 10) / 10;
+        const quarter = Math.max(4, Math.round(state.lastWeek / 4));
+        if (state.week % quarter === 0 && state.week < state.lastWeek - 2 && !((_b = office.goal) == null ? void 0 : _b.promised)) {
+          const previous = office.goal, next = clubGoal(state, club, previous);
+          if (next && previous && next.rank !== previous.rank && !office.pending) {
+            office.goal = next;
+            office.pending = { ...boardMeeting(state, index, "revisao"), previous };
+          }
+        }
+      }
+      if (office.pending) return;
+      const rng = random(state.seed + "|escritorio|" + index + "|" + state.year + "|" + state.week);
+      const settled = state.week >= 4;
+      if (settled && office.board < 45 && state.week - office.boardWeek >= 6 && state.week < state.lastWeek - 4 && !office.promises.some((p) => p.done == null && p.kind === "pontos")) office.pending = boardMeeting(state, index, "crise");
+      else if (settled && office.board >= 88 && state.week - office.boardWeek >= 10 && state.week < state.lastWeek - 6 && rng() < 0.5) office.pending = boardMeeting(state, index, "elogio");
+      else if (state.week - office.pressWeek >= 2 && state.week < state.lastWeek) {
+        const topic = pressTopic(state, index, office, result, side);
+        if (topic && rng() < topic.p) office.pending = pressConference(state, index, topic);
+      }
+      if (((_c = office.pending) == null ? void 0 : _c.type) === "board") office.boardWeek = state.week;
+    });
+  }
+  function closeOffices(state) {
+    state.coaches.forEach((coach, index) => {
+      var _a;
+      const office = coach.office, club = office && state.clubs[office.clubId];
+      if (!club || coach.clubId !== club.id) return;
+      const rank = (_a = standingOf(state, club)) == null ? void 0 : _a.rank;
+      for (const promise of office.promises) if (promise.done == null && promise.kind === "posicao" && promise.year === state.year) {
+        promise.done = rank != null && rank <= promise.rank;
+        nudge(office, promise.done ? { board: 12, fans: 4 } : { board: -10, press: -4 });
+        officeLog(office, state, "Promessa " + (promise.done ? "cumprida" : "quebrada") + ": " + promise.text);
+      }
+      const now = clubPoints(state, club.id);
+      for (const promise of office.promises) if (promise.done == null && promise.kind === "pontos") {
+        const games = now.games - promise.base;
+        promise.done = games > 0 && now.points - promise.points >= promise.need * games / promise.games;
+        nudge(office, promise.done ? { board: 6 } : { board: -8, press: -3 });
+        officeLog(office, state, "Promessa " + (promise.done ? "cumprida" : "quebrada") + ": " + promise.text);
+      }
+    });
+  }
+  function money(value) {
+    const abs = Math.abs(value);
+    if (abs >= 1e6) {
+      const m = Math.round(abs / 1e5) / 10;
+      return "R$ " + String(m).replace(".", ",") + (m >= 2 ? " milhões" : " milhão");
+    }
+    return abs >= 1e3 ? "R$ " + Math.round(abs / 1e3) + " mil" : "R$ " + abs;
+  }
+  const leftCache = /* @__PURE__ */ new WeakMap();
+  function leagueLeft(state, league, clubId, fixture) {
+    let cache = leftCache.get(state);
+    if (!cache || cache.week !== state.week || cache.year !== state.year || cache.fixtures !== state.fixtures) {
+      cache = { week: state.week, year: state.year, fixtures: state.fixtures, counts: /* @__PURE__ */ new Map() };
+      for (const item of state.fixtures || []) if (item.week >= state.week && state.leagues[item.comp]) {
+        for (const id of [item.home, item.away]) cache.counts.set(item.comp + "|" + id, (cache.counts.get(item.comp + "|" + id) || 0) + 1);
+      }
+      leftCache.set(state, cache);
+    }
+    const left = cache.counts.get(league.id + "|" + clubId) || 0;
+    return fixture && fixture.week >= state.week && (fixture.home === clubId || fixture.away === clubId) ? left - 1 : left;
+  }
+  function clinchOf(state, league, clubId, fixture, gained) {
+    var _a;
+    const rows = Object.values(league.table), me = league.table[clubId];
+    if (!me) return null;
+    const mine = me.points + gained, size = rows.length, drop = league.relegated || 0;
+    const up = ((_a = state.clubs[clubId]) == null ? void 0 : _a.division) > 1 ? Math.max(1, league.promoted || 2) : 0;
+    let threats = 0, below = 0;
+    for (const row of rows) {
+      if (row.id === clubId) continue;
+      const extra = row.id === fixture.home || row.id === fixture.away ? gained === 3 ? 0 : gained === 1 ? 1 : 3 : 0;
+      const max = row.points + extra + 3 * leagueLeft(state, league, row.id, fixture);
+      if (max >= mine) threats++;
+      else below++;
+    }
+    const rank = 1 + rows.filter((row) => row.points > me.points).length;
+    return { title: threats === 0, up: up > 0 && threats < up, safe: drop > 0 && below >= drop && size > drop && rank >= size - drop - 1 };
+  }
+  function pitchInvasion(state, fixture, hg, ag) {
+    var _a, _b;
+    if (!fixture || fixture.cup || !((_a = state.leagues) == null ? void 0 : _a[fixture.comp]) || hg == null) return null;
+    const league = state.leagues[fixture.comp], home = state.clubs[fixture.home], away = state.clubs[fixture.away];
+    if (!home || !away || home.guest) return null;
+    const rng = random(hash(state.seed + "|" + state.year + "|" + fixture.id) + "|invasao");
+    const roll = rng();
+    if (hg >= ag && leagueLeft(state, league, home.id, fixture) <= Math.ceil(Object.keys(league.table).length / 2)) {
+      const after = clinchOf(state, league, home.id, fixture, hg > ag ? 3 : 1), before = clinchOf(state, league, home.id, fixture, 0);
+      const reason = (after == null ? void 0 : after.title) && !(before == null ? void 0 : before.title) && home.division === 1 ? "titulo" : (after == null ? void 0 : after.up) && !(before == null ? void 0 : before.up) ? "acesso" : (after == null ? void 0 : after.safe) && !(before == null ? void 0 : before.safe) ? "permanencia" : null;
+      if (reason && roll < (reason === "titulo" ? 0.6 : 0.45)) return { kind: "festa", reason, club: home.id };
+    }
+    if (ag > hg) {
+      const index = state.coaches.findIndex((coach) => coach.clubId === home.id);
+      const mood = index >= 0 && ((_b = state.coaches[index].office) == null ? void 0 : _b.clubId) === home.id ? state.coaches[index].office.fans : boardConfidence(state, home.id);
+      const derby = derbyOf(home, away);
+      if (ag - hg >= 3 && mood < 34 && roll < 0.3 || derby && ag - hg >= 2 && mood < 40 && roll < 0.25) return { kind: "protesto", reason: derby ? "classico" : "goleada", club: home.id };
+    }
+    return null;
+  }
+  const INVASION_TEXT = { titulo: "comemorar o título", acesso: "comemorar o acesso", permanencia: "comemorar a permanência", goleada: "protestar contra a goleada", classico: "protestar contra a derrota no clássico" };
+  function applyInvasion(state, result) {
+    const invasion = result.invasion, club = invasion && state.clubs[invasion.club];
+    if (!club) return;
+    const capacity = capacityOf(club), fine = Math.round(capacity * (invasion.kind === "festa" ? 1.5 : 4) / 1e3) * 1e3 || 1e3;
+    cash(club, state.week, "Multa · invasão de campo", -fine, "outros");
+    if (invasion.kind === "protesto") club.sanction = { sector: 0.5, games: 1, reason: "invasão de campo" };
+    state.news.unshift({ week: state.week, text: "Torcedores do " + club.name + " invadiram o gramado para " + INVASION_TEXT[invasion.reason] + ". Multa de " + money(fine) + (invasion.kind === "protesto" ? " e metade do estádio interditada no próximo jogo em casa." : ".") });
+    const index = state.coaches.findIndex((coach) => coach.clubId === club.id), office = index >= 0 && state.coaches[index].office;
+    if (office && office.clubId === club.id) {
+      const delta = invasion.kind === "festa" ? { fans: 5, board: -1 } : { board: -4, press: -4, squad: -2 };
+      nudge(office, delta);
+      officeLog(office, state, invasion.kind === "festa" ? "Invasão festiva no gramado (multa " + money(fine) + ")" : "Protesto da torcida no gramado (multa " + money(fine) + ")", delta);
+    }
+  }
+  function seasonOffices(state) {
+    state.coaches.forEach((coach, index) => {
+      const office = coach.office;
+      if (!office || office.clubId !== coach.clubId) return;
+      office.promises = office.promises.filter((promise) => promise.year >= state.year - 1).slice(-8);
+      office.goal = clubGoal(state, state.clubs[office.clubId], null);
+      office.year = state.year;
+      office.pending = boardMeeting(state, index, "inicio");
+      office.boardWeek = state.week;
+    });
+  }
+  function officeView(state, index) {
+    const office = ensureOffice(state, index);
+    if (!office) return null;
+    const club = state.clubs[office.clubId];
+    return {
+      board: Math.round(office.board),
+      fans: Math.round(office.fans),
+      press: Math.round(office.press),
+      squad: Math.round(office.squad),
+      goal: office.goal,
+      patience: patienceOf(club),
+      promises: office.promises.filter((p) => p.year === state.year),
+      log: office.log,
+      pending: office.pending
+    };
+  }
   const stamp = (year, week) => year * 1e3 + week;
   function migrateOfferDates(state) {
     if (state.dateScale === 1e3) return;
@@ -14616,8 +15095,9 @@ globalThis.V2 = (() => {
     return Math.max(0, offer.deadline - now + 1);
   }
   function fireCoach(state, index, reason) {
+    var _a;
     const coach = state.coaches[index], club = state.clubs[coach.clubId];
-    const board = boardConfidence(state, club.id);
+    const board = ((_a = coach.office) == null ? void 0 : _a.clubId) === club.id ? coach.office.board : boardConfidence(state, club.id);
     coach.reputation = Math.round(clamp((coach.reputation ?? 55) * 0.6 + board * 0.4, 10, 95));
     coach.fired = { year: state.year, week: state.week, clubId: club.id, reason };
     const last = coach.history[coach.history.length - 1];
@@ -14914,11 +15394,12 @@ globalThis.V2 = (() => {
         return;
       }
       const club = state.clubs[coach.clubId];
-      const board = boardConfidence(state, club.id);
+      const office = ensureOffice(state, index), board = office ? office.board : boardConfidence(state, club.id);
+      const shift = (1 - patienceOf(club)) * 15;
       const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * 0.3));
       if (seasonEnd) {
         coach.reputation = Math.round(clamp((coach.reputation ?? 55) * 0.5 + board * 0.5, 10, 95));
-        if (board < 35) {
+        if (board < 35 + shift) {
           fireCoach(state, index, "A diretoria não renovou a confiança depois da temporada.");
           offerJobs(state, index, 3 + (rng() < 0.5 ? 1 : 0), "fim");
           return;
@@ -14926,8 +15407,8 @@ globalThis.V2 = (() => {
         offerJobs(state, index, 2 + (rng() < 0.5 ? 1 : 0), "fim");
         return;
       }
-      coach.lowStreak = board < 30 && settled ? coach.lowStreak + 1 : 0;
-      if (board >= 45) coach.warned = null;
+      coach.lowStreak = board < 30 + shift && settled ? coach.lowStreak + 1 : 0;
+      if (board >= 45 + shift) coach.warned = null;
       if (coach.lowStreak >= 3 && !coach.warned) {
         coach.warned = { year: state.year, week: state.week };
         state.alerts.push({ coach: index, type: "ultimato", text: "A diretoria do " + club.name + " está insatisfeita. Sem reação nas próximas rodadas, você será demitido." });
@@ -15179,6 +15660,13 @@ globalThis.V2 = (() => {
     convinceToStay,
     acceptRetirement,
     boardConfidence,
+    officeView,
+    answerPress,
+    answerBoard,
+    patienceOf,
+    stanceEffect,
+    pitchInvasion,
+    applyInvasion,
     acceptJob,
     declineJob,
     pendingJob,
@@ -18277,6 +18765,30 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.1.0",
+    date: "2026-12-14",
+    title: "Imersão no futebol",
+    summary: "A partida 2D mostra a jogada que o motor gerou, o gol aparece do seu ponto de vista e os lances de perigo voltam para 1x. Na carreira, diretoria, torcida, imprensa e elenco reagem ao seu trabalho, com coletivas, reuniões, promessas e metas que mudam.",
+    highlights: [
+      { demo: "steps", title: "Jogadas do motor", text: "Contra-ataque, cruzamento, troca de passes, enfiada ou jogada individual: cada finalização mostra a jogada que o motor gerou, saindo do ponto de chute que ele calculou." },
+      { demo: "steps", title: "Lance em 1x", text: "Pênalti, cara a cara, contra-ataque e lance decisivo voltam sozinhos para 1x até o desfecho e depois retomam a sua velocidade. Desliga no botão 🎬." },
+      { demo: "steps", title: "Pressão de verdade", text: "Diretoria, torcida, imprensa e elenco. Entrevistas coletivas com seis posturas, reuniões com promessas cobradas depois e meta da temporada que muda com o seu trabalho. Cada clube tem a sua paciência." },
+      { demo: "steps", title: "Arquibancada viva", text: "A torcida fica mais animada ou mais quieta conforme a relação com você. Invasões raras: festa no título, acesso ou permanência; protesto em goleada ou clássico perdido, com multa e setor interditado." }
+    ],
+    novidades: [
+      'Gol pelo ponto de vista do treinador: o seu gol é festa, o gol sofrido é "Gol do adversário"; no confronto direto aparece o nome de quem marcou.',
+      "Entrevistas coletivas e reuniões com a diretoria, com promessas de posição ou de pontos.",
+      "Invasões de campo raras, decididas pelo motor, com consequência na carreira."
+    ],
+    melhorias: [
+      "A bola de gol entra sempre na rede, mesmo em ângulo fechado.",
+      "Depois de defesa difícil ou chute para fora, o atacante lamenta.",
+      "A demissão usa a confiança acumulada da diretoria, nunca um jogo isolado."
+    ],
+    otimizacoes: [],
+    correcoes: ["Animações da torcida que não tocavam em alguns gols."]
+  },
+  {
     version: "2.0.1",
     date: "2026-12-14",
     title: "Tática em campo",
@@ -21319,7 +21831,19 @@ globalThis.SponsorArt = (() => {
       return [X(p.side, u), Y(p.side, v)];
     }
     function exitSpot(p) {
-      const wait2 = 0.8 + p.seed % 1 * 1.2;
+      const inv = d.invasion;
+      if ((inv == null ? void 0 : inv.kind) === "festa" && p.side === "home" && d.t - inv.t < 7.2) {
+        if (p.pose !== "celebrate" || p.poseUntil < d.t + 0.2) {
+          p.pose = "celebrate";
+          p.poseUntil = d.t + 1;
+        }
+        return [50 + Math.sin(p.seed * 5) * 14, 50 + Math.cos(p.seed * 3) * 12];
+      }
+      if ((inv == null ? void 0 : inv.kind) === "festa" && p.side === "away" && !p.pose) {
+        p.pose = "sad";
+        p.poseUntil = d.t + 6;
+      }
+      const wait2 = (inv == null ? void 0 : inv.kind) === "protesto" ? 0.1 + p.seed % 1 * 0.3 : 0.8 + p.seed % 1 * 1.2;
       if (d.t - d.ended < wait2) return [p.x, p.y];
       return [50 + (p.side === "home" ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
     }
@@ -21413,9 +21937,19 @@ globalThis.SponsorArt = (() => {
         if (own && own.side === side) return [];
         const thief = nearest(field(side), d.ball.x, d.ball.y);
         if (!thief) return [];
+        const victim = own && own.side !== side ? own : null, press = T(side).pressao || 3;
+        const roll = Math.abs(Math.sin(d.t * 91.7 + thief.seed * 13.1) * 43758.5453) % 1, roll2 = roll * 7.31 % 1;
+        const slideP = (0.35 + press * 0.08) / 3.2, tackleP = 1 / 3.2;
+        const style = !victim ? "loose" : roll < slideP ? "slide" : roll < slideP + tackleP ? "tackle" : "press";
         return [S(0.5, () => {
           d.press = true;
-        }, { over: (p) => p === thief ? [d.ball.x, d.ball.y] : null, done: () => meters(thief.x, thief.y, d.ball.x, d.ball.y) < 1.4, end: () => giveTo(thief) })];
+        }, { over: (p) => p === thief ? [d.ball.x, d.ball.y] : null, done: () => meters(thief.x, thief.y, d.ball.x, d.ball.y) < 1.4, end: () => {
+          giveTo(thief);
+          if (style === "slide") {
+            pose(thief, "slide", 0.55);
+            if (roll2 < 0.45) pose(victim, "down", 0.7);
+          } else if (style === "tackle") pose(thief, "block", 0.35);
+        } })];
       });
     }
     function dribble(p, du = rand(5, 11), dv = rand(-9, 9), dur = rand(0.7, 1.2)) {
@@ -21561,7 +22095,13 @@ globalThis.SponsorArt = (() => {
           const sideOf = () => Math.random() < 0.5 ? 1 : -1;
           if (type === "goal" || type === "goal_disallowed") {
             const dir = Math.abs(gkv - 50) > 1 ? -Math.sign(gkv - 50) : sideOf();
-            const v1 = 50 + dir * rand(1.8, POST - 0.7), u1 = rand(101, 101.7);
+            const vl = 50 + dir * rand(1.8, POST - 0.7);
+            let u1 = rand(101, 101.7), v1 = v0 + (vl - v0) * (u1 - u0) / Math.max(0.5, 100 - u0);
+            if (Math.abs(v1 - 50) > POST - 0.3) {
+              const lim = 50 + Math.sign(v1 - 50) * (POST - 0.3);
+              u1 = 100 + (u1 - 100) * (lim - vl) / (v1 - vl);
+              v1 = lim;
+            }
             const style = header ? "header" : penalty ? Math.random() < 0.3 ? "high" : "low" : weighted(["low", "high", "mid", "chip"], (s) => ({ low: 3, high: 2, mid: 3, chip: u0 < 82 && gku < 96 ? 0.8 : 0 })[s]);
             const z1 = style === "high" ? rand(1.7, 2.2) : style === "mid" ? rand(0.6, 1.3) : 0;
             let loft = style === "chip" ? 3.2 : style === "header" ? 0.4 : 0;
@@ -21602,6 +22142,8 @@ globalThis.SponsorArt = (() => {
               plan = { u1, v1, z0, z1: 0, loft: Math.random() < 0.3 ? 1.2 : 0, speed: SHOT };
             }
           }
+          plan.shooter = shooter;
+          plan.xg = Number(data.xg) || 0;
           d.shotPlan = plan;
           const gkTo = plan.gk ? [X(side, plan.gk[0]), Y(side, plan.gk[1])] : null;
           const gkRun = gk && gkTo ? meters(gk.x, gk.y, gkTo[0], gkTo[1]) / (RUN * 1.5) + 0.08 : 0;
@@ -21700,6 +22242,7 @@ globalThis.SponsorArt = (() => {
       const gk = keeper(def), plan = d.shotPlan || {};
       const save = plan.save || ((_a = ev.data) == null ? void 0 : _a.save) || "hold";
       const out = [];
+      if (plan.xg >= 0.2) out.push(S(0, () => pose(plan.shooter, "sad", 1.3)));
       if (save === "corner") {
         out.push(S(0, () => {
           fire(ev);
@@ -21770,6 +22313,7 @@ globalThis.SponsorArt = (() => {
       }
       out.push(S(0.5, () => {
         fire(ev);
+        pose(plan.shooter, "sad", plan.xg >= 0.25 || plan.post ? 1.6 : 0.9);
       }, { pace: 0.35 }));
       out.push(...goalKick(def));
       return out;
@@ -21840,7 +22384,7 @@ globalThis.SponsorArt = (() => {
       ];
     }
     function shotPlay(shot, outcome) {
-      var _a, _b, _c;
+      var _a, _b, _c, _d, _e, _f, _g;
       const side = (shot == null ? void 0 : shot.side) || outcome.side && (outcome.type === "shot_saved" ? other(outcome.side) : outcome.side);
       const penalty = Boolean(((_a = shot == null ? void 0 : shot.data) == null ? void 0 : _a.penalty) || ((_b = outcome == null ? void 0 : outcome.data) == null ? void 0 : _b.penalty));
       const shooter = P(shot == null ? void 0 : shot.player) || P(outcome.type === "shot_saved" ? outcome.other : outcome.player) || forwardMost(side);
@@ -21854,8 +22398,8 @@ globalThis.SponsorArt = (() => {
         return [S(0, () => fire(shot)), ...penaltyPlay(side, shooter, outcome)];
       }
       const assist = outcome.type === "goal" ? P(((_c = outcome.data) == null ? void 0 : _c.assist) || outcome.other) : null;
-      const spot = () => [X(side, rand(80, 88)), Y(side, rand(34, 66))];
-      let shootFrom = null;
+      const header = Boolean(((_d = shot == null ? void 0 : shot.data) == null ? void 0 : _d.header) || ((_e = outcome == null ? void 0 : outcome.data) == null ? void 0 : _e.header));
+      const build = ((_f = shot == null ? void 0 : shot.data) == null ? void 0 : _f.buildup) || ((_g = outcome == null ? void 0 : outcome.data) == null ? void 0 : _g.buildup) || null;
       const steps = [];
       const ready = () => {
         var _a2;
@@ -21866,27 +22410,99 @@ globalThis.SponsorArt = (() => {
         if (ready()) {
           const own = ownerP();
           if (own === shooter) return [];
-          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34 })];
+          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
         }
-        const t = T(side);
-        const out = [winBall(side), progress(side, 62, 3 + (t.abordagem === 1 ? 2 : 0) - (t.abordagem === 3 ? 1 : 0))];
-        out.push(lazy(() => {
-          const own = ownerP();
-          const wing = !assist && t.corredor === 3 && Math.random() < 0.65 ? weighted(field(side).filter((p) => p !== shooter && wideMan(p) && p.f > 0.35), (p) => p.f + 0.3) : null;
-          const giver = assist && assist !== shooter ? assist : wing;
-          const first = giver && own !== giver ? [passTo(giver)] : [];
-          shootFrom = spot();
-          const runIn = (p) => p === shooter && shootFrom ? shootFrom : null;
-          return [...first, lazy(() => {
-            const now = ownerP();
-            if (now === shooter) return [dribble(shooter, 6, 0, 0.5)];
-            return [passTo(shooter, () => shootFrom, { over: runIn, loft: wing && now === wing ? 6 : Math.random() < 0.3 ? 4 : 0 })];
-          })];
-        }));
-        return out;
+        return buildPlay(side, shooter, assist, header, build);
       }));
       steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
+    }
+    function shotSpot(side, header, far = false, at = null) {
+      if (at) {
+        const u = clamp(U(side, at[0]), header ? 86 : 70, 95), v = clamp(V(side, at[1]), header ? 38 : 18, header ? 62 : 82);
+        return [X(side, u), Y(side, v)];
+      }
+      return header ? [X(side, rand(87, 93)), Y(side, rand(40, 60))] : far ? [X(side, rand(73, 79)), Y(side, rand(36, 64))] : [X(side, rand(80, 89)), Y(side, rand(33, 67))];
+    }
+    function buildPlay(side, shooter, assist, header, build) {
+      const t = T(side), kind = (build == null ? void 0 : build.kind) || pickKind(side, shooter, assist, header), at = (build == null ? void 0 : build.at) || null;
+      const chain = ((build == null ? void 0 : build.passes) || []).map(P).filter((p) => p && p.side === side).slice(-4);
+      const crosser = P(build == null ? void 0 : build.crosser) || (kind === "cross" ? assist && wideMan(assist) ? assist : weighted(field(side).filter((p) => p !== shooter && wideMan(p)), (p) => p.f + 0.3) : null);
+      const giver = assist && assist !== shooter ? assist : null;
+      const out = [winBall(side)];
+      const relay = (list, opts = {}) => list.map((p) => lazy(() => ownerP() === p ? [] : [passTo(p, null, opts)]));
+      if (kind === "counter") {
+        const runners = chain.length ? chain : [forwardMost(side)].filter(Boolean);
+        out.push(...relay(runners.filter((p) => p !== shooter).slice(-2), { through: true, speed: 36 }));
+        const spot2 = shotSpot(side, false, false, at);
+        out.push(lazy(() => ownerP() === shooter ? [dribble(shooter, rand(8, 14), rand(-5, 5), 0.6)] : [passTo(shooter, () => spot2, { through: true, speed: 36, over: (p) => p === shooter ? spot2 : null })]));
+        return [S(0.01, () => mark(d.ball.x, d.ball.y, "⚡", 0.9)), ...out];
+      }
+      out.push(progress(side, kind === "tiki" ? 70 : 60, kind === "tiki" ? 7 : 3 + (t.abordagem === 1 ? 2 : 0) - (t.abordagem === 3 ? 1 : 0)));
+      if (chain.length) out.push(...relay(chain.filter((p) => p !== shooter && p !== crosser && p !== giver).slice(-2)));
+      if (kind === "cross" && crosser) {
+        const flank = V(side, crosser.y) < 50 ? rand(5, 12) : rand(88, 95);
+        const spot2 = shotSpot(side, header, false, at);
+        const runIn2 = (p) => p === shooter ? spot2 : null;
+        out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(70, 78)), Y(side, flank)], { through: Math.random() < 0.5 })]));
+        out.push(lazy(() => [dribble(crosser, rand(8, 14), 0, 0.7)]));
+        out.push(lazy(() => [passTo(shooter, () => spot2, { loft: header ? rand(5.5, 8) : (build == null ? void 0 : build.low) === false ? 4 : rand(0, 1), speed: header ? LOFT : 33, over: runIn2 })]));
+        return out;
+      }
+      if (kind === "solo") {
+        const foe = P(build == null ? void 0 : build.dribbled) || null;
+        out.push(lazy(() => ownerP() === shooter ? [] : [passTo(shooter)]));
+        out.push(lazy(() => {
+          const marker = foe || nearest(field(other(side)), shooter.x, shooter.y);
+          const cut = V(side, shooter.y) < 50 ? rand(4, 9) : -rand(4, 9);
+          return [
+            dribble(shooter, rand(4, 7), 0, 0.45),
+            S(0.35, () => {
+              if (marker) pose(marker, Math.random() < 0.5 ? "slide" : "block", 0.6);
+            }, { pace: 1, over: (p) => p === marker ? [shooter.x + (side === "home" ? 1.5 : -1.5), shooter.y] : null }),
+            dribble(shooter, rand(5, 8), cut, 0.55),
+            S(0.01, () => {
+              if (marker) pose(marker, "down", 0.8);
+            })
+          ];
+        }));
+        return out;
+      }
+      if (kind === "onetwo" && giver) {
+        const spot2 = shotSpot(side, false, false, at);
+        out.push(lazy(() => ownerP() === shooter ? [] : [passTo(shooter)]));
+        out.push(lazy(() => [passTo(giver, null, { speed: 32 })]));
+        out.push(lazy(() => [passTo(shooter, () => spot2, { first: true, speed: 34, over: (p) => p === shooter ? spot2 : null })]));
+        return out;
+      }
+      if (kind === "through") {
+        const spot2 = at ? shotSpot(side, false, false, at) : [X(side, rand(84, 90)), Y(side, rand(38, 62))];
+        out.push(lazy(() => [passTo(shooter, () => spot2, { through: true, loft: Math.random() < 0.35 ? 4 : 0, speed: 31, over: (p) => p === shooter ? spot2 : null })]));
+        return out;
+      }
+      const far = at ? U(side, at[0]) < 80 : !giver && !header && Math.random() < 0.25;
+      const spot = shotSpot(side, header, far, at);
+      const runIn = (p) => p === shooter ? spot : null;
+      if (giver) out.push(lazy(() => ownerP() === giver ? [] : [passTo(giver)]));
+      out.push(lazy(() => {
+        const now = ownerP();
+        if (now === shooter) return [dribble(shooter, far ? 4 : 6, 0, 0.5)];
+        return [passTo(shooter, () => spot, { over: runIn, loft: header ? 6 : Math.random() < 0.2 ? 3 : 0 })];
+      }));
+      return out;
+    }
+    function pickKind(side, shooter, assist, header) {
+      const t = T(side);
+      if (header) return "cross";
+      return weighted(["build", "cross", "solo", "onetwo", "through", "tiki", "counter"], (k) => ({
+        build: 3,
+        cross: t.corredor === 3 ? 2.6 : 1,
+        solo: 0.9 + (t.passe === 3 ? 0.3 : 0),
+        onetwo: assist ? 1.2 : 0,
+        through: 0.6 + (t.profundidade - 3) * 0.4,
+        tiki: t.passe === 1 || t.abordagem === 1 ? 1.6 : 0.2,
+        counter: t.aoRecuperar === "contra-ataque" || t.abordagem === 3 ? 1 : 0.25
+      })[k]);
     }
     function penaltyPlay(side, shooter, outcome) {
       const def = other(side), gk = keeper(def), spotX = X(side, 89.5);
@@ -22201,7 +22817,7 @@ globalThis.SponsorArt = (() => {
       (_a = step == null ? void 0 : step.end) == null ? void 0 : _a.call(step);
     }
     function update(dt, ctx = {}) {
-      var _a, _b, _c, _d;
+      var _a, _b, _c, _d, _e;
       d.running = ctx.running !== false;
       if (ctx.share != null) d.share = ctx.share;
       if (dt <= 0) return;
@@ -22268,7 +22884,8 @@ globalThis.SponsorArt = (() => {
         }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
         const top = (p.id === d.owner ? RUN * 0.82 : ((_d = d.flight) == null ? void 0 : _d.to) === p.id || pressers.has(p) || p === chaser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
-        const want = Math.min(top, dist * 2.6);
+        const hurry = ((_e = d.invasion) == null ? void 0 : _e.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
+        const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
         p.vx += (wx - p.vx) * a;
@@ -22405,6 +23022,11 @@ globalThis.SponsorArt = (() => {
       },
       get flight() {
         return d.flight;
+      },
+      // Invasão de campo decidida pelo motor da carreira ('festa' | 'protesto'): muda a saída dos jogadores.
+      invasion(kind) {
+        d.invasion = { kind, t: d.t };
+        if (d.ended == null) d.ended = d.t;
       },
       get intro() {
         return !!d.intro;
@@ -22985,11 +23607,11 @@ globalThis.SponsorArt = (() => {
       if (!enabled || !ensure()) return;
       if (playPack(kind === "chance" ? "crowd" : kind, (kind === "goal" ? get().audio.celebration : get().audio.crowd) * 0.9)) return;
       const a = get().audio, now = ac.currentTime;
-      const peak = kind === "goal" ? 0.9 * a.celebration : kind === "boo" ? 0.35 : kind === "chance" ? 0.5 : 0.3;
+      const peak = kind === "goal" ? 0.9 * a.celebration : kind === "boo" ? 0.35 : kind === "groan" ? 0.42 : kind === "chance" ? 0.5 : 0.3;
       const g = ac.createGain(), f = ac.createBiquadFilter(), src = ac.createBufferSource();
       src.buffer = noise.buffer;
-      f.type = kind === "boo" ? "lowpass" : "bandpass";
-      f.frequency.value = kind === "boo" ? 380 : kind === "goal" ? 1200 : 900;
+      f.type = kind === "boo" || kind === "groan" ? "lowpass" : "bandpass";
+      f.frequency.value = kind === "boo" ? 380 : kind === "groan" ? 520 : kind === "goal" ? 1200 : 900;
       f.Q.value = 0.7;
       const dur = kind === "goal" ? 4.5 : kind === "chance" ? 1.6 : 2;
       g.gain.setValueAtTime(0, now);
@@ -23912,6 +24534,7 @@ globalThis.SponsorArt = (() => {
       };
       switch (type) {
         case "goal":
+        case "goal-mine":
           bump(fan, 1.4);
           v.mood[fan] = 1;
           v.mood[rival] = -0.6;
@@ -23919,7 +24542,10 @@ globalThis.SponsorArt = (() => {
           if (v.cfg.flares && v.q.particles) flares(fan, 1);
           if ((m.lights ?? 0) >= 3 && fan === "home" && !reduced()) v.show = 3.2;
           confetti(fan);
-          Audio.burst("goal");
+          if (fan === "away" && type !== "goal-mine") {
+            Audio.burst("groan");
+            Audio.burst("chance");
+          } else Audio.burst("goal");
           break;
         case "chance":
           bump(fan, 0.85);
@@ -23966,6 +24592,171 @@ globalThis.SponsorArt = (() => {
           break;
       }
     }
+    function invade(kind) {
+      const m = v.model;
+      if (!m) return;
+      const r = rng(m.seed ^ 2654435769), festa = kind === "festa";
+      const n = Math.round((festa ? 28 : 16) * clamp(0.5 + m.occupancy * 0.6, 0.5, 1.1) * clamp(v.q.crowd, 0.55, 1.2) * (v.lowDetail ? 0.6 : 1));
+      const skins = ["#f1c9a5", "#d9a77f", "#b07d56", "#8a5a3c", "#5e3b27"];
+      const fans = [];
+      for (let i = 0; i < n; i++) {
+        const near = r() < 0.62, sx = 6 + r() * 88, sy = near ? 104 : -4;
+        fans.push({
+          sx,
+          sy,
+          tx: 50 + (r() - 0.5) * (festa ? 46 : 24),
+          ty: 50 + (r() - 0.5) * (festa ? 40 : 22),
+          delay: r() * 1.6,
+          speed: 0.8 + r() * 0.5,
+          seed: r() * 6.28,
+          shirt: r() < 0.75 ? m.home.primary : m.home.secondary,
+          skin: skins[Math.floor(r() * skins.length)],
+          flag: r() < (festa ? 0.3 : 0.12),
+          shirtless: festa && r() < 0.15
+        });
+      }
+      const stewards = festa ? [] : Array.from({ length: 7 }, (_, i) => ({ sx: 8 + i * 14, sy: i % 2 ? 104 : -4, seed: i }));
+      v.invasion = { kind, t0: v.t, fans, stewards };
+      if (festa) {
+        v.excite.home = 1.4;
+        v.mood.home = 1;
+        confetti("home");
+        Audio.burst("goal");
+      } else {
+        v.mood.home = -1;
+        Audio.burst("boo");
+      }
+    }
+    function drawPerson(c, x, y, r, o) {
+      const arm = o.arms || 0;
+      c.lineCap = "round";
+      c.lineWidth = Math.max(1.2, r * 0.32);
+      c.strokeStyle = o.skin;
+      if (arm === 1) {
+        const w = Math.sin(o.wave) * r * 0.35;
+        c.beginPath();
+        c.moveTo(x - r * 0.55, y - r * 0.9);
+        c.lineTo(x - r * 1.05 + w, y - r * 2.1);
+        c.moveTo(x + r * 0.55, y - r * 0.9);
+        c.lineTo(x + r * 1.05 - w, y - r * 2.1);
+        c.stroke();
+      } else if (arm === 2) {
+        c.beginPath();
+        c.moveTo(x + r * 0.55, y - r * 0.9);
+        c.lineTo(x + r * 0.8, y - r * 2.2);
+        c.stroke();
+        c.fillStyle = o.skin;
+        c.beginPath();
+        c.arc(x + r * 0.8, y - r * 2.3, r * 0.28, 0, 7);
+        c.fill();
+      }
+      c.strokeStyle = o.legs || "#22262e";
+      c.lineWidth = Math.max(1.2, r * 0.34);
+      const step = Math.sin(o.wave * 1.7) * r * 0.3;
+      c.beginPath();
+      c.moveTo(x - r * 0.25, y - r * 0.1);
+      c.lineTo(x - r * 0.3 + step, y + r * 0.75);
+      c.moveTo(x + r * 0.25, y - r * 0.1);
+      c.lineTo(x + r * 0.3 - step, y + r * 0.75);
+      c.stroke();
+      c.fillStyle = o.body;
+      c.beginPath();
+      roundRect(c, x - r * 0.62, y - r * 1.15, r * 1.24, r * 1.2, r * 0.35);
+      c.fill();
+      c.strokeStyle = "rgba(0,0,0,.5)";
+      c.lineWidth = 1;
+      c.stroke();
+      if (o.vest) {
+        c.fillStyle = "#e8eef5";
+        c.fillRect(x - r * 0.62, y - r * 0.62, r * 1.24, r * 0.2);
+      }
+      c.fillStyle = o.skin;
+      c.beginPath();
+      c.arc(x, y - r * 1.55, r * 0.45, 0, 7);
+      c.fill();
+      c.stroke();
+      if (o.cap) {
+        c.fillStyle = "#1b1f27";
+        c.beginPath();
+        c.arc(x, y - r * 1.65, r * 0.45, Math.PI, 0);
+        c.fill();
+      }
+      if (o.flag) {
+        c.strokeStyle = "#ddd";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(x - r * 1, y - r * 2);
+        c.lineTo(x - r * 1, y - r * 4.2);
+        c.stroke();
+        const fw = Math.sin(o.wave * 2) * r * 0.3;
+        c.fillStyle = o.flagA;
+        c.beginPath();
+        c.moveTo(x - r, y - r * 4.2);
+        c.lineTo(x + r * 1.4 + fw, y - r * 4 + fw * 0.3);
+        c.lineTo(x + r * 1.3 + fw, y - r * 3.1);
+        c.lineTo(x - r, y - r * 3.2);
+        c.closePath();
+        c.fill();
+        c.fillStyle = o.flagB;
+        c.fillRect(x - r, y - r * 3.85, r * 2.2, r * 0.28);
+      }
+    }
+    function drawInvasion(c, base, calm) {
+      const inv = v.invasion, t = v.t - inv.t0, cam = v.cam, festa = inv.kind === "festa", END = festa ? 11 : 10, m = v.model;
+      if (t > END) {
+        v.invasion = null;
+        return;
+      }
+      const ease = (x) => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+      const leave = festa ? 7.5 : 6.2;
+      const people = [];
+      for (const f of inv.fans) {
+        const go = ease((t - f.delay) / (2.6 / f.speed)), back = ease((t - leave - f.delay * 0.5) / (2.8 / f.speed));
+        const x = f.sx + (f.tx - f.sx) * go - (f.tx - f.sx) * back, y = f.sy + (f.ty - f.sy) * go - (f.ty - f.sy) * back;
+        const hop = calm ? 0 : festa ? Math.abs(Math.sin(v.t * 9 + f.seed)) * 0.7 * go * (1 - back) : Math.abs(Math.sin(v.t * 5 + f.seed)) * 0.2;
+        people.push({ x, y, hop, o: { body: f.shirtless ? f.skin : f.shirt, skin: f.skin, arms: festa ? go > 0.9 && back < 0.1 ? 1 : 0 : 2, wave: v.t * 6 + f.seed, flag: f.flag, flagA: m.home.primary, flagB: m.home.secondary } });
+      }
+      inv.stewards.forEach((st, i) => {
+        const go = ease((t - 2.4 - i * 0.15) / 2.2), back = ease((t - leave - 0.3) / 2.8), fan = inv.fans[i % inv.fans.length];
+        if (!fan) return;
+        const tx = fan.tx + 2, ty = fan.ty + 1.5;
+        people.push({
+          x: st.sx + (tx - st.sx) * go - (tx - fan.sx) * back * go,
+          y: st.sy + (ty - st.sy) * go - (ty - fan.sy) * back * go,
+          hop: 0,
+          o: { body: "#ff7a1a", skin: "#d9a77f", vest: true, cap: true, legs: "#101318", wave: v.t * 7 + i }
+        });
+      });
+      people.sort((a, b) => a.y - b.y);
+      for (const p of people) {
+        const [px, py, s] = cam.p(p.x, Math.min(p.y, 106)), r = base * s * 1.05;
+        const fade = p.y > 100 ? clamp(1 - (p.y - 100) / 5, 0, 1) : p.y < 0 ? clamp(1 + p.y / 5, 0, 1) : 1;
+        if (fade <= 0) continue;
+        c.globalAlpha = fade * 0.3;
+        c.fillStyle = "#000";
+        c.beginPath();
+        c.ellipse(px, py + r * 0.8, r * 0.8, r * 0.28, 0, 0, 7);
+        c.fill();
+        c.globalAlpha = fade;
+        drawPerson(c, px, py - p.hop * r, r, p.o);
+      }
+      c.globalAlpha = 1;
+      if (t < END - 1) {
+        const text = festa ? "🎉 INVASÃO DE CAMPO · FESTA DA TORCIDA" : "📣 PROTESTO DA TORCIDA · INVASÃO DE CAMPO";
+        const size = clamp(v.W / 42, 11, 22), a = Math.min(1, t * 2, (END - 1 - t) * 2);
+        c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        const tw = c.measureText(text).width + size * 1.6, y = v.H * 0.8;
+        c.globalAlpha = a;
+        c.fillStyle = festa ? "rgba(20,90,40,.88)" : "rgba(150,24,24,.9)";
+        roundRect(c, v.W / 2 - tw / 2, y - size, tw, size * 2, size);
+        c.fill();
+        c.fillStyle = "#fff";
+        c.fillText(text, v.W / 2, y + 1);
+        c.globalAlpha = 1;
+      }
+    }
     function flares(side, power) {
       const secs = v.sectors.filter((s) => side === "away" ? s.away : !s.away && s.kind !== "near");
       const r = Math.random, n = Math.round(3 * power * v.q.particles * v.cfg.particles * (v.lowDetail ? 0.5 : 1));
@@ -24002,9 +24793,11 @@ globalThis.SponsorArt = (() => {
       const calm = reduced() || !v.q.anim;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.drawImage(v.layers.back, 0, 0, W, H);
+      const fans = m.fans == null ? 0 : clamp((m.fans - 60) / 40, -1, 1);
       for (const s of ["home", "away"]) {
-        v.excite[s] = mix(v.excite[s], 0.22 + ((state == null ? void 0 : state.running) ? 0.06 : 0), Math.min(1, dt * 0.35));
-        v.mood[s] = mix(v.mood[s], 0, Math.min(1, dt * 0.25));
+        const rest = s === "home" ? fans : 0;
+        v.excite[s] = mix(v.excite[s], 0.22 + rest * 0.07 + ((state == null ? void 0 : state.running) ? 0.06 : 0), Math.min(1, dt * 0.35));
+        v.mood[s] = mix(v.mood[s], rest * 0.35, Math.min(1, dt * 0.25));
       }
       Audio.crowd(Math.max(v.excite.home, v.excite.away));
       drawCrowd(c, dt, calm);
@@ -24414,6 +25207,7 @@ globalThis.SponsorArt = (() => {
         c.globalAlpha = 1;
       }
       if (!ballDrawn) drawBall(c, ball, bx, by, bs, base);
+      if (v.invasion) drawInvasion(c, base, calm);
       for (const goal of v.goals) {
         const inside = Math.abs(ball.y - 50) < 7 && (goal.x0 ? ball.x > 99.2 : ball.x < 0.8);
         const shake = dir.woodwork && dir.woodwork.until > dir.t && Math.abs(ball.x - goal.x0) < 4 ? Math.sin(v.t * 70) * 1.2 : 0;
@@ -24501,6 +25295,10 @@ globalThis.SponsorArt = (() => {
       },
       draw,
       react,
+      invade,
+      get invading() {
+        return Boolean(v.invasion);
+      },
       setMine(list) {
         v.mine = new Set(list || []);
       },
@@ -25613,7 +26411,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const el = document.querySelector(".std-jobs");
     if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === "1") return;
     try {
-      umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: "bouncy", from: { y: -12, scale: 0.96, opacity: 0 } });
+      umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: "wobble", from: { y: -12, scale: 0.96, opacity: 0 } });
       const r = el.getBoundingClientRect();
       (_b2 = (_a2 = umx.effects) == null ? void 0 : _a2.burst) == null ? void 0 : _b2.call(_a2, { x: r.left + r.width / 2, y: r.top + r.height / 2, count: 30, speed: 260, life: 0.8, color: "#c5fb79" });
     } catch {
@@ -25759,7 +26557,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.0.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.1.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -26128,7 +26926,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const expected = Object.keys(league.table).map((id2) => career.clubs[id2]).sort((a, b) => b.strength - a.strength).findIndex((entry) => entry.id === club.id) + 1;
     return { league, rows, rank, expected, size: rows.length };
   }
+  const OFFICE_LABEL = { board: "Diretoria", fans: "Torcida", press: "Imprensa", squad: "Elenco" };
+  function officeMeters(office) {
+    const bar2 = (value) => '<i class="om-bar"><i style="width:' + Math.max(2, Math.min(100, value)) + "%;background:" + (value >= 60 ? "var(--ok, #6ad08a)" : value >= 40 ? "#e6c35a" : "#e8665f") + '"></i></i>';
+    return '<div class="office-meters">' + ["board", "fans", "press", "squad"].map((key2) => "<div><span>" + OFFICE_LABEL[key2] + "</span>" + bar2(office[key2]) + "<b>" + office[key2] + "</b></div>").join("") + "</div>";
+  }
   function confidence(club) {
+    const index = career.coaches.findIndex((coach) => coach.clubId === club.id), office = index >= 0 && V2.officeView(career, index);
+    if (office) return { board: office.board, fans: office.fans, office };
     const { rank, expected, size } = standing(club);
     const games = leagueOf(club).table[club.id].games;
     const form = clubResults(club).slice(-5).map((result) => outcome(result, club.id));
@@ -26141,13 +26946,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return { board, fans };
   }
   function objectives(club) {
+    var _a2;
     const { expected, size, rank, league } = standing(club);
     const target = Math.min(size, Math.max(1, expected + 1));
     const list = [];
-    if (club.division > 1) list.push({ text: "Brigar pelo acesso", done: rank <= 2 });
+    const index = career.coaches.findIndex((coach) => coach.clubId === club.id), office = index >= 0 && V2.officeView(career, index);
+    if (office == null ? void 0 : office.goal) list.push({ text: office.goal.text + (office.goal.promised ? " (prometido)" : ""), done: rank <= office.goal.rank });
+    else if (club.division > 1) list.push({ text: "Brigar pelo acesso", done: rank <= 2 });
     else if (expected <= 2) list.push({ text: "Ser campeão da " + league.name, done: rank === 1 });
     else list.push({ text: "Terminar entre os " + target + " primeiros", done: rank <= target });
-    if (league.relegated) list.push({ text: "Evitar o rebaixamento", done: rank <= size - league.relegated });
+    for (const promise of (office == null ? void 0 : office.promises) || []) if (promise.kind === "pontos") list.push({ text: "Promessa: " + promise.text + (promise.done == null ? "" : promise.done ? " ✓" : " ✗"), done: promise.done === true });
+    if (league.relegated && ((_a2 = office == null ? void 0 : office.goal) == null ? void 0 : _a2.kind) !== "permanencia") list.push({ text: "Evitar o rebaixamento", done: rank <= size - league.relegated });
     const cup = career.cups[club.country];
     if (cup == null ? void 0 : cup.phases) list.push({ text: "Avançar na " + cup.name.split(" · ")[0], done: cupPhaseOf(cup, club.id) >= 1 || cup.champion === club.id });
     else if (cup) list.push({ text: "Avançar na " + cup.name.split(" · ")[0], done: cup.teams.includes(club.id) && cup.stage > 0 });
@@ -26231,7 +27040,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
-    const { board, fans } = confidence(club);
+    const { board, fans, office } = confidence(club);
     const { rank, league } = standing(club);
     const next = upcoming(club, 1)[0];
     const goals = objectives(club);
@@ -26241,7 +27050,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const home2 = next.home === club.id, rival = career.clubs[home2 ? next.away : next.home];
       nextCard = '<div class="next-match"><div class="next-head">Próximo jogo · ' + (home2 ? "Casa" : "Fora") + '</div><div class="next-body">' + crest(rival, "large") + "<div><b>" + esc(rival.name) + "</b><small>" + esc(compName(next)) + (fixtureRound(next) ? " · " + esc(fixtureRound(next)) : "") + "</small></div></div></div>";
     }
-    const body = '<div class="club-money"><span><i class="cm-full">' + money(club.budget) + '</i><i class="cm-short">R$ ' + short(club.budget) + '</i></span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon("mail", 18) + "<b>" + offers + '</b></button></div><div class="club-league"><span class="cl-name">' + esc(league.name) + '<i class="cl-country"> · ' + esc(career.definitions[club.country].name) + '</i></span><i class="cl-dot"> · </i><b>' + rank + "º</b></div>" + (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : "") + (V2.jobsOf(career, career.activeCoach).length ? btn(icon("mail", 16) + " Propostas de emprego <b>" + V2.jobsOf(career, career.activeCoach).length + "</b>", "jobs-open", career.activeCoach, "job-cta") : "") + '<div class="meters"><div><span><i class="mt-word">Confiança </i>diretoria</span>' + bar(board) + "<b>" + board + '%</b></div><div><span><i class="mt-word">Confiança </i>torcida</span>' + bar(fans) + "<b>" + fans + '%</b></div></div><details class="goals"><summary><span>Objetivos<i class="gl-word"> da temporada</i></span> <b>' + goals.length + "</b></summary><ul>" + goals.map((goal) => '<li class="' + (goal.done ? "ok" : "") + '">' + esc(goal.text) + "</li>").join("") + "</ul></details>" + nextCard + btn(icon("lineup", 18) + " Escalar time", "view", "lineup", "lineup-cta");
+    const body = '<div class="club-money"><span><i class="cm-full">' + money(club.budget) + '</i><i class="cm-short">R$ ' + short(club.budget) + '</i></span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon("mail", 18) + "<b>" + offers + '</b></button></div><div class="club-league"><span class="cl-name">' + esc(league.name) + '<i class="cl-country"> · ' + esc(career.definitions[club.country].name) + '</i></span><i class="cl-dot"> · </i><b>' + rank + "º</b></div>" + (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : "") + (V2.jobsOf(career, career.activeCoach).length ? btn(icon("mail", 16) + " Propostas de emprego <b>" + V2.jobsOf(career, career.activeCoach).length + "</b>", "jobs-open", career.activeCoach, "job-cta") : "") + '<div class="meters"><div><span><i class="mt-word">Confiança </i>diretoria</span>' + bar(board) + "<b>" + board + '%</b></div><div><span><i class="mt-word">Confiança </i>torcida</span>' + bar(fans) + "<b>" + fans + "%</b></div>" + (office ? "<div><span>Imprensa</span>" + bar(office.press) + "<b>" + office.press + "%</b></div><div><span>Elenco</span>" + bar(office.squad) + "<b>" + office.squad + "%</b></div>" : "") + "</div>" + ((office == null ? void 0 : office.pending) ? btn((office.pending.type === "press" ? "🎙️ Entrevista coletiva" : "🏛️ " + esc(office.pending.title)) + " <b>1</b>", "office-open", "", "job-cta") : "") + '<details class="goals"><summary><span>Objetivos<i class="gl-word"> da temporada</i></span> <b>' + goals.length + "</b></summary><ul>" + goals.map((goal) => '<li class="' + (goal.done ? "ok" : "") + '">' + esc(goal.text) + "</li>").join("") + "</ul></details>" + nextCard + btn(icon("lineup", 18) + " Escalar time", "view", "lineup", "lineup-cta");
     return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="club-id">' + crest(club, "xl") + "<div><h2>" + esc(club.name) + "</h2><small>" + esc(coach.name) + "</small></div></div>" + body + playerCard(club) + "</aside>";
   }
   function playerCard(club) {
@@ -27604,6 +28413,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       return;
     }
     if (!coach.clubId) return;
+    const office = V2.officeView(career, index);
+    if ((office == null ? void 0 : office.pending) && !office.pending.seen && !career.complete) {
+      office.pending.seen = true;
+      modal = { type: "office", coach: index, id: office.pending.id };
+      return;
+    }
     const talk = (career.retireTalks || []).find((entry) => entry.clubId === coach.clubId && !entry.done);
     if (talk) {
       modal = { type: "retire", id: talk.id };
@@ -27755,6 +28570,16 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       title = "Aposentadoria anunciada";
       body = '<div class="career-event"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + player.age + " anos · Força " + F(player.skill) + " · " + player.goals + " gols na temporada</small></div><p>" + esc(player.name) + ' avisou que vai pendurar as chuteiras no fim da temporada. Você pode tentar convencê-lo a jogar mais um ano com um aumento.</p><ul class="facts"><li><span>Salário atual (mês)</span><b>' + money(monthly(player.salary)) + "</b></li><li><span>Com +15%</span><b>" + money(monthly(Math.round(player.salary * 1.15 / 100) * 100)) + "</b></li><li><span>Com +30%</span><b>" + money(monthly(Math.round(player.salary * 1.3 / 100) * 100)) + '</b></li></ul><p class="muted">Só dá para tentar uma vez.</p><div class="actions spaced">' + btn("Convencer com +15%", "retire-convince", "0.15") + btn("Convencer com +30%", "retire-convince", "0.3", "primary") + btn("Aceitar a aposentadoria", "retire-accept") + "</div></div>";
+    } else if (modal.type === "office") {
+      const office = V2.officeView(career, modal.coach), pend = office == null ? void 0 : office.pending;
+      if (!pend || pend.id !== modal.id) {
+        modal = null;
+        return "";
+      }
+      const press = pend.type === "press";
+      const arrow = (fx) => Object.entries(fx || {}).filter(([, v]) => Math.abs(v) >= 1).map(([key2, v]) => '<i class="' + (v > 0 ? "up" : "down") + '">' + OFFICE_LABEL[key2] + (v > 0 ? " ▲" : " ▼") + "</i>").join("");
+      title = press ? "Entrevista coletiva" : pend.title;
+      body = '<div class="career-event office-event">' + (press ? '<p class="press-q"><span aria-hidden="true">🎙️</span> ' + esc(pend.question) + "</p>" : "<p>" + esc(pend.text) + "</p>") + '<div class="office-opts">' + pend.options.map((option2) => '<button type="button" class="office-opt" data-action="office-answer" data-value="' + option2.id + '"><b>' + esc(option2.label) + "</b><small>" + esc(option2.text) + "</small>" + (press ? '<span class="office-fx">' + arrow(V2.stanceEffect(pend.topic, option2.id)) + "</span>" : "") + "</button>").join("") + "</div>" + officeMeters(office) + '<div class="actions spaced">' + btn(press ? "Não falar agora" : "Decidir depois", "close-modal") + "</div></div>";
     } else if (modal.type === "alert") {
       title = modal.title;
       body = '<div class="career-event"><p>' + esc(modal.text) + '</p><div class="actions spaced">' + (modal.go ? btn("Ver agora", "alert-ok", modal.go, "primary") + btn("Depois", "alert-ok") : btn("Entendi", "alert-ok", "", "primary")) + "</div></div>";
@@ -28316,6 +29141,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const clubColor = (club) => /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
   const teamAbbr = (club) => (club.short || club.abbr || UltraPitch.shortName(club.name)).slice(0, 3).toUpperCase();
   function upModel(index) {
+    var _a2;
     live.upModels || (live.upModels = {});
     if (live.upModels[index]) return live.upModels[index];
     const entry = live.entries[index], home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away);
@@ -28324,6 +29150,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const capacity = home2.capacity || (V2.capacityOf ? V2.capacityOf(home2) : 2e4);
     const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : { ...V2.arenaOf(home2), custom: Boolean(home2.arena) }, stadiumName: home2.stadium });
     model.label = final ? "Final" : derby ? "Clássico" : "";
+    const office = (_a2 = career.coaches.find((coach) => coach.clubId === home2.id)) == null ? void 0 : _a2.office;
+    model.fans = (office == null ? void 0 : office.clubId) === home2.id ? office.fans : null;
     return live.upModels[index] = model;
   }
   function upFloats(index) {
@@ -28497,6 +29325,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.mmFeed || (live.mmFeed = {});
     live.upViews || (live.upViews = {});
     live.mms = roots.map((root) => {
+      var _a2;
       const index = Number(root.dataset.mm), entry = live.entries[index];
       let dir = live.mmDir[index], fresh = false;
       if (!dir) {
@@ -28509,6 +29338,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       view2.setup(upModel(index));
       live.upViews[index] = view2;
       const mm = { index, root, dir, view: view2, el, key: "", labels: /* @__PURE__ */ new Map(), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
+      if (live.slow && performance.now() < live.slow.until) {
+        root.classList.add("slowmo");
+        (_a2 = root.querySelector(".upx-stage")) == null ? void 0 : _a2.setAttribute("data-slow", "1x · " + live.slow.label);
+      }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
       if (fresh && entry.match.tick < 60) dir.start("home", { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
@@ -28642,7 +29475,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       mm.el.score.innerHTML = score;
       if (changed && umx && !reduceMotion()) {
         try {
-          umx.animate(mm.el.score, { scale: 1 }, { spring: "bouncy", from: { scale: 1.45 } });
+          umx.animate(mm.el.score, { scale: 1 }, { spring: "wobble", from: { scale: 1.45 } });
         } catch {
         }
       }
@@ -28666,7 +29499,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     mobileRoster(mm);
   }
-  const mobileIcon = { save: "🧤", shot_off: "↗", shot_blocked: "⛔", corner: "⚑", foul: "✋", offside: "🚩", whistle: "⏱" };
+  const mobileIcon = { save: "🧤", shot_off: "↗", shot_blocked: "⛔", corner: "⚑", foul: "✋", offside: "🚩", whistle: "⏱", invasion: "🏃" };
   function mobileRoster(mm) {
     var _a2, _b2;
     const match = live.entries[mm.index].match;
@@ -28716,16 +29549,27 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
   }
   function mobileGoal(mm, side, scorer, assist) {
-    var _a2, _b2;
-    if (!(mm == null ? void 0 : mm.root.isConnected)) return;
-    const match = live.entries[mm.index].match, el = mm.el.banner, team = teamOf(live.entries[mm.index].fixture[side]);
+    var _a2, _b2, _c2;
+    if (!(mm == null ? void 0 : mm.root.isConnected)) return false;
+    const entry = live.entries[mm.index], match = entry.match, el = mm.el.banner, team = teamOf(entry.fixture[side]);
     const who = (id2) => {
       const player = id2 && match.player(id2);
       return player ? "<i>" + (player.number || "") + "</i>" + esc(player.name) : "";
     };
-    el.innerHTML = '<b>GOL!</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + "</span>" + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + "</span>" : "") + "<small>" + esc(team.name) + "</small>";
+    const rival = side === "home" ? "away" : "home", humans = humanSidesOf(entry);
+    const view2 = humans.includes(side) ? humans.includes(rival) ? "duel" : "ours" : humans.includes(rival) ? "against" : "neutral";
+    const coachName = view2 === "duel" ? (_a2 = coachOfSide(entry, side)) == null ? void 0 : _a2.name : "";
+    const head = view2 === "against" ? "Gol do " + esc(teamAbbr(team)) : "GOL!";
+    el.innerHTML = '<span class="mm-crest">' + crest(team) + "</span><b>" + head + '</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + "</span>" + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + "</span>" : "") + "<small>" + (coachName ? esc(coachName) + " · " : "") + esc(team.name) + "</small>";
     mm.flash = { until: performance.now() + 2800, ids: new Map([[scorer, "scorer"], [assist, "assist"]].filter(([id2]) => id2)) };
-    el.className = "mm-banner show " + side;
+    el.className = "mm-banner show " + side + " " + view2;
+    const cell = mm.root.querySelector(".upx-team." + side);
+    if (cell) {
+      cell.classList.remove("scored");
+      void cell.offsetWidth;
+      cell.classList.add("scored");
+      setTimeout(() => cell.classList.remove("scored"), 3200);
+    }
     mm.root.classList.add("goal-" + side);
     clearTimeout(mm.goalTimer);
     mm.goalTimer = setTimeout(() => {
@@ -28738,22 +29582,129 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         umx.animate(el, { scale: 1, opacity: 1 }, { spring: "snappy", from: { scale: 0.35, opacity: 0 } });
       } catch {
       }
-      try {
+      const badge = el.querySelector(".mm-crest");
+      if (badge) try {
+        umx.animate(badge, { scale: 1, rotate: 0 }, { spring: view2 === "against" ? "gentle" : "wobble", from: { scale: view2 === "against" ? 0.7 : 0.2, rotate: view2 === "against" ? 0 : -200 } });
+      } catch {
+      }
+      if (cell == null ? void 0 : cell.querySelector(".crest")) try {
+        umx.animate(cell.querySelector(".crest"), { scale: 1 }, { spring: "wobble", from: { scale: 1.9 } });
+      } catch {
+      }
+      if (view2 !== "against") try {
         const r = el.getBoundingClientRect();
-        (_b2 = (_a2 = umx.effects) == null ? void 0 : _a2.burst) == null ? void 0 : _b2.call(_a2, { x: r.left + r.width / 2, y: r.top + r.height / 2, count: mm.view.lowDetail ? 16 : 34, speed: 320, life: 0.9, color: side === "home" ? getComputedStyle(mm.root).getPropertyValue("--home") : getComputedStyle(mm.root).getPropertyValue("--away") });
+        (_c2 = (_b2 = umx.effects) == null ? void 0 : _b2.burst) == null ? void 0 : _c2.call(_b2, { x: r.left + r.width / 2, y: r.top + r.height / 2, count: mm.view.lowDetail ? 16 : 34, speed: 320, life: 0.9, color: side === "home" ? getComputedStyle(mm.root).getPropertyValue("--home") : getComputedStyle(mm.root).getPropertyValue("--away") });
       } catch {
       }
     }
+    return view2 === "ours" || view2 === "duel";
   }
+  const RESTARTS = /* @__PURE__ */ new Set(["kickoff", "goal_kick", "free_kick", "throw_in", "corner", "goal", "half_time", "second_half", "foul", "offside"]);
+  function buildupOf(match, shot) {
+    var _a2, _b2, _c2, _d2, _e2;
+    const list = match.events, at = list.lastIndexOf(shot);
+    if (at < 0) return null;
+    const side = shot.side, passes = [], dribbles = [];
+    const look = (_a2 = shot.visual) == null ? void 0 : _a2.look;
+    if (look) {
+      const ids = [];
+      for (let i = at - 1; i >= 0 && list[i].tick === shot.tick && ids.length < 4; i--) if (list[i].type === "pass" && list[i].side === side && list[i].player) ids.unshift(list[i].player);
+      const u = look.x / 105 * 100, v = look.y / 68 * 100;
+      const kind2 = look.counter ? "counter" : look.wide && Math.abs(look.y - 34) > 7 ? "cross" : look.passes >= 3 ? "tiki" : (((_b2 = shot.data) == null ? void 0 : _b2.xg) || 0) >= 0.25 ? "through" : look.pressure >= 0.178 ? "solo" : "build";
+      return { kind: kind2, passes: ids, low: true, at: side === "home" ? [u, v] : [100 - u, 100 - v], span: 0 };
+    }
+    let cross = null, won = null, aerial = false, start = shot.tick;
+    for (let i = at - 1; i >= 0 && shot.tick - list[i].tick <= 30; i--) {
+      const e = list[i];
+      if (e.side && e.side !== side && ["pass", "interception", "tackle", "clearance", "aerial", "dribble"].includes(e.type)) break;
+      if (RESTARTS.has(e.type)) {
+        if ((e.type === "corner" || e.type === "free_kick") && e.side === side) return { kind: "setpiece" };
+        break;
+      }
+      start = e.tick;
+      if (e.type === "pass" && e.side === side) passes.unshift(e.player, e.other);
+      else if (e.type === "cross" && e.side === side && !cross) cross = e;
+      else if (e.type === "dribble" && e.side === side) dribbles.unshift({ player: e.player, other: e.other });
+      else if (e.type === "aerial" && e.side === side && e.player === shot.player) aerial = true;
+      else if ((e.type === "interception" || e.type === "tackle") && e.side === side) {
+        won = e;
+        break;
+      }
+    }
+    const chain = passes.filter((id2, i) => id2 && id2 !== passes[i - 1]);
+    const count2 = passes.length / 2;
+    const own = won && won.x != null ? side === "home" ? won.x < 52.5 : won.x > 52.5 : false;
+    const solo = dribbles.find((item) => item.player === shot.player);
+    const n = chain.length;
+    const onetwo = n >= 3 && chain[n - 1] === shot.player && chain[n - 3] === shot.player;
+    const gx = shot.x == null ? null : side === "home" ? 105 - shot.x : shot.x, gy = shot.y == null ? 0 : shot.y - 34;
+    const near = gx != null && Math.hypot(gx, gy) <= 14;
+    const through = n >= 2 && chain[n - 1] === shot.player && ((_c2 = shot.data) == null ? void 0 : _c2.keyPassFrom) && near && !((_d2 = shot.data) == null ? void 0 : _d2.header);
+    const kind = won && own && shot.tick - won.tick <= 14 ? "counter" : cross ? "cross" : solo ? "solo" : onetwo ? "onetwo" : count2 >= 6 ? "tiki" : through ? "through" : "build";
+    return {
+      kind,
+      passes: chain,
+      crosser: cross == null ? void 0 : cross.player,
+      low: cross ? !(aerial || ((_e2 = shot.data) == null ? void 0 : _e2.header)) : void 0,
+      dribbled: solo == null ? void 0 : solo.other,
+      span: shot.tick - start,
+      at: shot.x == null ? null : [shot.x / 105 * 100, shot.y / 68 * 100]
+    };
+  }
+  const SLOWMO_KEY = "brasfc-v2:camera-lenta";
+  const slowmoOn = () => {
+    try {
+      return localStorage.getItem(SLOWMO_KEY) !== "0";
+    } catch {
+      return true;
+    }
+  };
+  function dangerOf(info, entry, side) {
+    var _a2, _b2, _c2;
+    if (info.penalty) return "Pênalti";
+    const xg = Number(info.xg) || 0, kind = (_a2 = info.buildup) == null ? void 0 : _a2.kind, match = entry.match;
+    const minute = match.tick / 60, diff = Math.abs((((_b2 = match.score) == null ? void 0 : _b2.home) || 0) - (((_c2 = match.score) == null ? void 0 : _c2.away) || 0));
+    if (xg >= 0.3) return kind === "through" || kind === "counter" ? "Cara a cara" : "Chance clara";
+    if (kind === "counter" && xg >= 0.14) return "Contra-ataque";
+    if (xg >= 0.22) return "Finalização perigosa";
+    if (minute >= 80 && diff <= 1 && xg >= 0.1) return "Lance decisivo";
+    return null;
+  }
+  function slowmoStart(label) {
+    var _a2, _b2, _c2;
+    if (!live || !slowmoOn() || (live.speed || 1) <= 1) return;
+    live.slow = { label, until: performance.now() + 9e3, open: true };
+    for (const mm of live.mms || []) {
+      (_a2 = mm.root) == null ? void 0 : _a2.classList.add("slowmo");
+      (_c2 = (_b2 = mm.root) == null ? void 0 : _b2.querySelector(".upx-stage")) == null ? void 0 : _c2.setAttribute("data-slow", "1x · " + label);
+    }
+    live.dirty = true;
+  }
+  function slowmoEnd(extra = 1400) {
+    var _a2;
+    if (!((_a2 = live == null ? void 0 : live.slow) == null ? void 0 : _a2.open)) return;
+    live.slow.open = false;
+    live.slow.until = Math.min(live.slow.until, performance.now() + extra);
+  }
+  const slowActive = () => {
+    var _a2;
+    if (!(live == null ? void 0 : live.slow)) return false;
+    if (performance.now() < live.slow.until) return true;
+    live.slow = null;
+    for (const mm of live.mms || []) (_a2 = mm.root) == null ? void 0 : _a2.classList.remove("slowmo");
+    return false;
+  };
+  const liveSpeed = () => slowActive() ? 1 : live.speed || 1;
   function mobileEvent(event, entry, mm) {
+    var _a2;
     const dir = mm.dir, side = event.side, rival = side === "home" ? "away" : "home";
     const view2 = { react: (...args) => {
-      var _a2;
-      return (((_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2.find((item) => item.index === mm.index)) || mm).view.react(...args);
+      var _a3;
+      return (((_a3 = live == null ? void 0 : live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm).view.react(...args);
     } };
     const name = (id2) => {
-      var _a2;
-      return id2 ? shortName(((_a2 = entry.match.player(id2)) == null ? void 0 : _a2.name) || "") : "";
+      var _a3;
+      return id2 ? shortName(((_a3 = entry.match.player(id2)) == null ? void 0 : _a3.name) || "") : "";
     };
     const team = (key2) => key2 ? teamOf(entry.fixture[key2]).name : "";
     const feed = live.mmFeed[mm.index];
@@ -28765,22 +29716,38 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       if (feed.length > 40) feed.length = 40;
     };
     const info = { ...event.data || {}, ...event.visual || {} };
+    if (event.type === "shot_saved" && !info.save) {
+      const list = entry.match.events, i = list.lastIndexOf(event), shot = i > 0 && list[i - 1].type === "shot" ? list[i - 1] : null;
+      const xg = Number((_a2 = shot == null ? void 0 : shot.data) == null ? void 0 : _a2.xg) || 0, roll = Math.abs(Math.sin(event.tick * 12.9898 + i * 78.233)) * 43758.5453 % 1;
+      info.save = xg >= 0.15 && roll < 0.45 ? "rebound" : "hold";
+    }
+    if (event.type === "shot" && !info.penalty) {
+      try {
+        info.buildup = buildupOf(entry.match, event);
+      } catch {
+      }
+    }
+    const OUTCOME = ["goal", "shot_saved", "shot_off", "shot_blocked", "goal_disallowed", "penalty_miss"].includes(event.type);
     const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
       show == null ? void 0 : show(this);
+      if (OUTCOME) slowmoEnd(event.type === "goal" ? 2600 : 1400);
       feed.version = (feed.version || 0) + 1;
       if (live) live.dirty = true;
     } });
     const bubble = (text, kind) => {
-      var _a2;
-      return mobileBubble(((_a2 = live.mms) == null ? void 0 : _a2.find((item) => item.index === mm.index)) || mm, text, kind);
+      var _a3;
+      return mobileBubble(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm, text, kind);
     };
     switch (event.type) {
-      case "shot":
+      case "shot": {
+        const danger = dangerOf(info, entry, side);
         push(() => {
-          var _a2;
-          return view2.react(((_a2 = event.data) == null ? void 0 : _a2.penalty) ? "penalty" : "chance", side);
+          var _a3;
+          view2.react(((_a3 = event.data) == null ? void 0 : _a3.penalty) ? "penalty" : "chance", side);
+          if (danger) slowmoStart(danger);
         });
         break;
+      }
       case "shot_saved":
         push(() => {
           const how = info.save === "corner" ? " espalma para escanteio" : info.save === "rebound" ? " espalma, rebote na área" : " defende";
@@ -28806,12 +29773,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       case "goal":
         dir.hidden[side] = (dir.hidden[side] || 0) + 1;
         push(() => {
-          var _a2, _b2, _c2, _d2, _e2;
+          var _a3, _b2, _c2, _d2, _e2;
           dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
-          say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + (info.penalty ? " (pênalti)" : info.header ? " (de cabeça)" : "") + " · " + team(side));
+          say("goal", "GOL! " + name(event.player) + (((_a3 = event.data) == null ? void 0 : _a3.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + (info.penalty ? " (pênalti)" : info.header ? " (de cabeça)" : "") + " · " + team(side));
           const current = ((_c2 = live.mms) == null ? void 0 : _c2.find((item) => item.index === mm.index)) || mm;
-          mobileGoal(current, side, ((_d2 = event.data) == null ? void 0 : _d2.ownGoal) ? null : event.player, ((_e2 = event.data) == null ? void 0 : _e2.assist) || event.other);
-          current.view.react("goal", side);
+          const mine = mobileGoal(current, side, ((_d2 = event.data) == null ? void 0 : _d2.ownGoal) ? null : event.player, ((_e2 = event.data) == null ? void 0 : _e2.assist) || event.other);
+          current.view.react(mine ? "goal-mine" : "goal", side);
         });
         break;
       case "penalty_miss":
@@ -28843,8 +29810,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       case "goal_disallowed":
         push(() => {
-          var _a2, _b2;
-          const why = { impedimento: "impedimento", falta: "falta no ataque", mao: "toque de mão" }[(_a2 = event.data) == null ? void 0 : _a2.reason] || ((_b2 = event.data) == null ? void 0 : _b2.reason) || "impedimento";
+          var _a3, _b2;
+          const why = { impedimento: "impedimento", falta: "falta no ataque", mao: "toque de mão" }[(_a3 = event.data) == null ? void 0 : _a3.reason] || ((_b2 = event.data) == null ? void 0 : _b2.reason) || "impedimento";
           say("goal_disallowed", "Gol anulado (" + why + ") · " + team(side));
           bubble("Gol anulado: " + why);
           view2.react("boo", side);
@@ -28885,9 +29852,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       case "full_time":
         push(() => {
+          var _a3;
           say("whistle", "Fim de jogo", "");
           const v = V2.liveView(entry.match);
           view2.react("end", v.home.goals > v.away.goals ? "home" : v.away.goals > v.home.goals ? "away" : null);
+          if (v.away.goals > v.home.goals) setTimeout(() => view2.react("boo", "home"), 900);
+          const invasion = (_a3 = V2.pitchInvasion) == null ? void 0 : _a3.call(V2, career, entry.fixture, v.home.goals, v.away.goals);
+          if (invasion) setTimeout(() => {
+            var _a4, _b2, _c2;
+            const current = (_a4 = live == null ? void 0 : live.mms) == null ? void 0 : _a4.find((item) => item.index === mm.index);
+            if (!current) return;
+            current.view.invade(invasion.kind);
+            (_c2 = (_b2 = current.dir).invasion) == null ? void 0 : _c2.call(_b2, invasion.kind);
+            say("invasion", invasion.kind === "festa" ? "A torcida invade o gramado para comemorar!" : "Protesto: torcedores invadem o gramado", "home");
+          }, 1600);
         });
         break;
       default:
@@ -28909,7 +29887,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
     const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
-    let scale = Math.pow(live.speed || 1, 0.9) * Math.min(4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
+    const slow = slowActive();
+    let scale = Math.pow(slow ? 1 : live.speed || 1, 0.9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) scale *= 2.5;
     else if (dir.ended) scale = Math.min(scale, 1.6);
     const dt = frozen || snap ? 0 : Math.min(0.1, elapsed / 1e3) * scale;
@@ -28921,7 +29900,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function liveMarkup() {
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
-    const controls = live.subs !== null ? "" : live.done ? btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + btn("Tela de jogo", "screen-ui", "", "small");
+    const controls = live.subs !== null ? "" : live.done ? btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Câmera lenta nos lances de perigo (volta sozinha à velocidade escolhida)">🎬<span class="sl-txt"> Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
     const mode = live.subs !== null ? " subs-mode" : upLive() && mobileFocus() >= 0 ? " mm-mode up-mode" : splitView() ? " split-mode" : "";
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
   }
@@ -28935,7 +29914,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   window.__brasfcTest = { live: () => {
     var _a2, _b2;
     return live && { tick: live.tick, introWait: live.introWait, intro: (_a2 = live.mms) == null ? void 0 : _a2.map((mm) => mm.dir.intro), paused: live.paused, mms: (_b2 = live.mms) == null ? void 0 : _b2.length };
-  }, draft: () => draft, catalog: () => activeCatalog(), results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || [] };
+  }, draft: () => draft, invade: (kind) => {
+    var _a2, _b2, _c2, _d2;
+    (_b2 = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0]) == null ? void 0 : _b2.view.invade(kind);
+    (_d2 = (_c2 = live == null ? void 0 : live.mms) == null ? void 0 : _c2[0]) == null ? void 0 : _d2.dir.invasion(kind);
+  }, catalog: () => activeCatalog(), results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || [] };
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
     if (!live) return;
@@ -28972,7 +29955,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     var _a2, _b2;
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
     if (live.introWait || ((_a2 = live.mms) == null ? void 0 : _a2.some((mm) => mm.root.isConnected && mm.dir.intro))) return;
-    const step = TICKS_PER_FRAME * live.speed, sequential = isSequential();
+    const step = TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => {
       if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step;
@@ -29552,7 +30535,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A;
     switch (action) {
       case "route":
         modal = null;
@@ -30057,6 +31040,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           paintLive();
         }
         return;
+      case "live-slowmo": {
+        const on = !slowmoOn();
+        try {
+          localStorage.setItem(SLOWMO_KEY, on ? "1" : "0");
+        } catch {
+        }
+        if (!on && (live == null ? void 0 : live.slow)) live.slow.until = 0;
+        announce(on ? "Câmera lenta ligada: lances de perigo passam em 1x." : "Câmera lenta desligada.");
+        if (live) {
+          live.dirty = true;
+          paintLive();
+        }
+        return;
+      }
       case "live-pause":
         if (live) {
           live.paused = !live.paused;
@@ -30618,6 +31615,30 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         announce(answer.stays ? player.name + " aceitou jogar mais uma temporada!" : player.name + " agradeceu, mas manteve a decisão de se aposentar.", !answer.stays);
         break;
       }
+      case "office-answer": {
+        const index = (modal == null ? void 0 : modal.coach) ?? career.activeCoach, office = V2.officeView(career, index), pend = office == null ? void 0 : office.pending;
+        if (!pend) {
+          modal = null;
+          render();
+          break;
+        }
+        const label = ((_w = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _w.label) || "";
+        const answer = pend.type === "press" ? V2.answerPress(career, index, value) : V2.answerBoard(career, index, value);
+        modal = null;
+        await remember(true);
+        render();
+        const moved2 = Object.entries(answer.effect || {}).filter(([, v]) => Math.abs(v) >= 1).map(([key2, v]) => OFFICE_LABEL[key2] + " " + (v > 0 ? "+" : "") + Math.round(v)).join(" · ");
+        announce(label + (moved2 ? " — " + moved2 : ""));
+        break;
+      }
+      case "office-open": {
+        const office = V2.officeView(career, career.activeCoach);
+        if (office == null ? void 0 : office.pending) {
+          modal = { type: "office", coach: career.activeCoach, id: office.pending.id };
+          render();
+        }
+        break;
+      }
       case "alert-ok":
         modal = null;
         if (value) view = value;
@@ -30715,7 +31736,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "stadium-rename": {
-        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_w = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _w.value);
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_x = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _x.value);
         await remember(true);
         render();
         announce("Estádio renomeado: " + name + ".");
@@ -30723,7 +31744,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_x = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _x.value);
+        const price = V2.setTicket(career, club.id, (_y = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _y.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -30770,7 +31791,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_y = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _y.value), Number((_z = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _z.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_z = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _z.value), Number((_A = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _A.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
@@ -30971,6 +31992,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     "screen-ui",
     "arena-preview",
     "live-speed",
+    "live-slowmo",
+    "office-open",
     "menu",
     "all-countries",
     "setup-panel",

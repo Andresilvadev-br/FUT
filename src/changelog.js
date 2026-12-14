@@ -3,6 +3,30 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.1.0',
+    date: '2026-12-14',
+    title: 'Imersão no futebol',
+    summary: 'A partida 2D mostra a jogada que o motor gerou, o gol aparece do seu ponto de vista e os lances de perigo voltam para 1x. Na carreira, diretoria, torcida, imprensa e elenco reagem ao seu trabalho, com coletivas, reuniões, promessas e metas que mudam.',
+    highlights: [
+      { demo: 'steps', title: 'Jogadas do motor', text: 'Contra-ataque, cruzamento, troca de passes, enfiada ou jogada individual: cada finalização mostra a jogada que o motor gerou, saindo do ponto de chute que ele calculou.' },
+      { demo: 'steps', title: 'Lance em 1x', text: 'Pênalti, cara a cara, contra-ataque e lance decisivo voltam sozinhos para 1x até o desfecho e depois retomam a sua velocidade. Desliga no botão 🎬.' },
+      { demo: 'steps', title: 'Pressão de verdade', text: 'Diretoria, torcida, imprensa e elenco. Entrevistas coletivas com seis posturas, reuniões com promessas cobradas depois e meta da temporada que muda com o seu trabalho. Cada clube tem a sua paciência.' },
+      { demo: 'steps', title: 'Arquibancada viva', text: 'A torcida fica mais animada ou mais quieta conforme a relação com você. Invasões raras: festa no título, acesso ou permanência; protesto em goleada ou clássico perdido, com multa e setor interditado.' }
+    ],
+    novidades: [
+      'Gol pelo ponto de vista do treinador: o seu gol é festa, o gol sofrido é "Gol do adversário"; no confronto direto aparece o nome de quem marcou.',
+      'Entrevistas coletivas e reuniões com a diretoria, com promessas de posição ou de pontos.',
+      'Invasões de campo raras, decididas pelo motor, com consequência na carreira.'
+    ],
+    melhorias: [
+      'A bola de gol entra sempre na rede, mesmo em ângulo fechado.',
+      'Depois de defesa difícil ou chute para fora, o atacante lamenta.',
+      'A demissão usa a confiança acumulada da diretoria, nunca um jogo isolado.'
+    ],
+    otimizacoes: [],
+    correcoes: ['Animações da torcida que não tocavam em alguns gols.']
+  },
+  {
     version: '2.0.1',
     date: '2026-12-14',
     title: 'Tática em campo',
