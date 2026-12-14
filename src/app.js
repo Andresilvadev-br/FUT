@@ -542,7 +542,7 @@
       '<footer class="dialog-foot">' + btn('« Voltar ao início', 'route', 'home') + btn('Iniciar jogo »', 'start', '', 'primary') + '</footer></section></main>';
   }
   function saveList() {
-    return frame('Carregar jogo', '<div class="group"><div class="group-head"><h2>Jogos salvos neste computador</h2><div class="actions">' +
+    return frame('Carregar jogo', '<div class="group"><div class="group-head"><h2>Jogos salvos neste aparelho</h2><div class="actions">' +
       btn('Importar backup', 'choose-backup', '', 'small') + btn('Novo jogo', 'new', '', 'small primary') + '</div></div>' +
       '<input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' +
       (saves.length ? '<div class="save-list">' + saves.map(save =>
@@ -1955,7 +1955,7 @@
     const mineIds = new Set(career.coaches.map(coach => coach.clubId).filter(Boolean));
     let table;
     if (rankTab === 'coaches') {
-      table = '<div class="table-wrap rk-table"><table class="grid-table"><thead><tr><th class="num">#</th><th>Treinador</th><th>Clube</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th></tr></thead><tbody>' +
+      table = '<div class="table-wrap rk-table rk-coaches"><table class="grid-table"><thead><tr><th class="num">#</th><th>Treinador</th><th>Clube</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th></tr></thead><tbody>' +
         shown.map((row, i) => {
           const at = career.clubs[row.clubId];
           return '<tr style="--i:' + i + '" class="rk-row' + (row.key === rankCoach ? ' on' : '') + (row.human ? ' human' : '') + '" data-action="rank-coach" data-value="' + esc(row.key) + '" tabindex="0"><td class="num rk-pos">' + (i + 1) + '</td><td><span class="rk-name">' + coachFace(row.name, at, 'tiny') +
@@ -1967,7 +1967,7 @@
       if (focus && !rankCoach) rankCoach = focus.key;
       table = '<div class="rk-split"><div class="rk-list">' + table + more(rows) + '</div>' + coachDetail(focus) + '</div>';
     } else {
-      table = '<div class="table-wrap rk-table"><table class="grid-table"><thead><tr><th class="num">#</th><th>Clube</th><th>Liga</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th><th class="num">Técnicos</th></tr></thead><tbody>' +
+      table = '<div class="table-wrap rk-table rk-clubs"><table class="grid-table"><thead><tr><th class="num">#</th><th>Clube</th><th>Liga</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th><th class="num">Técnicos</th></tr></thead><tbody>' +
         shown.map((row, i) => {
           const at = career.clubs[row.id];
           const where = at.guest ? V2.countryName(at.country) + ' (convidado)' : (career.definitions[at.country]?.name || '') + ' · ' + (leagueOf(at)?.name || '');
@@ -2151,7 +2151,7 @@
         btn('Promover', 'promote-youth', player.id, 'small primary', player.age < 16) + btn('Dispensar', 'release-youth', player.id, 'small') + '</td></tr>').join('');
       body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div>' +
         '<p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section>' +
-        '<section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + ' de ' + V2.YOUTH_LIMIT + '</h3></div>' + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th>' +
+        '<section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + ' de ' + V2.YOUTH_LIMIT + '</h3></div>' + (rows ? '<div class="table-wrap"><table class="grid-table compact youth-table"><thead><tr><th>Pos</th><th>Nome</th>' +
         '<th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
         '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + '</section>';
     } else if (tab === 'peneira') {

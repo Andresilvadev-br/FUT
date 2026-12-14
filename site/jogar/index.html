@@ -1981,12 +1981,15 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 .st-confetti i { position: absolute; top: -20px; left: var(--x); width: 8px; height: 14px; border-radius: 2px; background: color-mix(in srgb, var(--club) calc(30% + var(--i) * 2%), #fff);
   animation: stFall calc(3.5s + var(--i) * .12s) linear calc(var(--i) * -.37s) infinite; opacity: .8; }
 .st-confetti i:nth-child(3n) { background: #f2c14e; } .st-confetti i:nth-child(4n) { width: 6px; height: 6px; border-radius: 50%; }
-.st-top { position: absolute; top: 0; left: 0; right: 0; z-index: 2; display: flex; justify-content: space-between; align-items: center; padding: 14px 22px; }
+/* A barra de status do celular (entalhe, relógio) cobre o topo: cabeçalho e X descem pela área segura e ficam por cima de tudo. */
+.st-top { position: absolute; top: 0; left: 0; right: 0; z-index: 5; display: flex; justify-content: space-between; align-items: center; gap: 10px;
+  padding: calc(14px + env(safe-area-inset-top, 0px)) calc(22px + env(safe-area-inset-right, 0px)) 14px calc(22px + env(safe-area-inset-left, 0px));
+  background: linear-gradient(180deg, #000a, #0000); }
 .st-tag { font-size: .72rem; text-transform: uppercase; letter-spacing: .18em; font-weight: 700; opacity: .8; }
 .st-top .actions { display: flex; gap: 8px; align-items: center; }
-.st-close { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; border: 1px solid #ffffff40; background: #0006; color: #fff; cursor: pointer; transition: transform .2s, background .2s; }
+.st-close { flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid #ffffff40; background: #0006; color: #fff; cursor: pointer; transition: transform .2s, background .2s; }
 .st-close:hover { transform: rotate(90deg); background: #fff2; }
-.st-scroll { position: relative; z-index: 1; height: 100%; overflow: auto; padding: 60px max(24px, calc(50vw - 560px)) 60px; display: grid; gap: 28px; align-content: start; scrollbar-width: thin; }
+.st-scroll { position: relative; z-index: 1; height: 100%; overflow: auto; padding: calc(70px + env(safe-area-inset-top, 0px)) max(24px, calc(50vw - 560px)) calc(60px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 28px; align-content: start; scrollbar-width: thin; }
 .st-hero { display: grid; justify-items: center; text-align: center; gap: 8px; padding-top: 3vh; position: relative; }
 .st-hero .crest.xl { width: 132px; height: 132px; font-size: 2.4rem; border-radius: 24px 24px 44px 44px; box-shadow: 0 24px 60px #000a, 0 0 0 6px #ffffff10; animation: stCrest 1.1s cubic-bezier(.2, 1.4, .3, 1) both; }
 .st-coach { grid-template-columns: auto auto; grid-template-areas: 'face gauge' 'name name' 'text text'; justify-content: center; column-gap: clamp(18px, 4vw, 48px); align-items: center; }
@@ -3581,6 +3584,51 @@ html[data-mob="land"] .ms-coach, html[data-mob="land"] .ms-options { grid-templa
 html[data-mob="land"] .ms-options .db-box, html[data-mob="land"] .ms-options .group { padding: 6px; gap: 5px; }
 html[data-mob="land"] .ms-coach .ms-page { grid-row: 2; }
 html[data-mob="land"] .ms-coach-actions { grid-row: 2; justify-content: flex-end; }
+
+/* ---------- 1.9.1: telas que quebravam no celular em pé ---------- */
+html[data-mob] .st-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mob] .story .st-scroll { padding-left: 16px; padding-right: 16px; }
+/* Ranking: pódio com números empilhados e tabela com o clube só pelo escudo, para o nome caber. */
+html[data-mob="port"] .rk-podium { gap: 8px; }
+html[data-mob="port"] .rk-step { padding: 30px 6px 0; }
+html[data-mob="port"] .rk-step.p1 { padding-top: 36px; }
+html[data-mob="port"] .rk-step b { font-size: .9rem; }
+html[data-mob="port"] .rk-step .crest.xl { width: 52px; height: 52px; }
+html[data-mob="port"] .rk-step-stats { flex-direction: column; gap: 2px; font-size: .72rem; text-align: center; }
+html[data-mob="port"] .rk-step-stats em { font-size: 1rem; }
+html[data-mob="port"] .rk-step-stats > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+html[data-mob="port"] .rk-coaches .rk-club > span:not(.muted) { display: none; }
+html[data-mob="port"] .rk-clubs :is(th, td):nth-child(3) { display: none; }
+html[data-mob="port"] .rk-clubs .rk-club b { max-width: 46vw; }
+html[data-mob="port"] .rk-table td, html[data-mob="port"] .rk-table th { padding-left: 6px; padding-right: 6px; }
+html[data-mob="port"] .rk-name b { max-width: 42vw; }
+/* Carregar jogo: título, botões e cada save em linhas que cabem na tela. */
+html[data-mob="port"] .save-row { flex-direction: column; align-items: stretch; }
+html[data-mob="port"] .save-row .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html[data-mob="port"] .save-row .actions .button { justify-content: center; }
+html[data-mob="port"] .dialog-page .group-head { flex-wrap: wrap; }
+html[data-mob="port"] .dialog-page .group-head .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Base: os painéis crescem com o conteúdo (o último garoto da peneira saía para fora). */
+html[data-mob="port"] .board > .panel.fill { flex: none; min-height: 0; height: auto; overflow: visible; }
+html[data-mob="port"] .prospect { min-width: 0; }
+html[data-mob="port"] .prospect > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mob="port"] .prospect-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+/* Juniores em cartões: nada de nome quebrando letra por letra. */
+html[data-mob="port"] .youth-table thead { display: none; }
+html[data-mob="port"] .youth-table, html[data-mob="port"] .youth-table tbody { display: block; width: 100%; }
+html[data-mob="port"] .youth-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'pos name skill' 'pos meta stars' 'act act act'; gap: 4px 10px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--line); }
+html[data-mob="port"] .youth-table tr:first-child { border-top: 0; }
+html[data-mob="port"] .youth-table td { display: block; padding: 0; border: 0; background: none; }
+html[data-mob="port"] .youth-table td:nth-child(1) { grid-area: pos; }
+html[data-mob="port"] .youth-table td.name { grid-area: name; min-width: 0; font-weight: 700; white-space: normal; overflow-wrap: normal; word-break: normal; }
+html[data-mob="port"] .youth-table td.name .chip { display: inline-block; margin-left: 4px; white-space: nowrap; font-size: .68rem; }
+html[data-mob="port"] .youth-table td:nth-child(3) { grid-area: meta; color: var(--dim); font-size: .8rem; text-align: left; }
+html[data-mob="port"] .youth-table td:nth-child(3)::after { content: ' anos'; }
+html[data-mob="port"] .youth-table td:nth-child(4) { grid-area: skill; font-size: 1.15rem; text-align: right; }
+html[data-mob="port"] .youth-table td.evo { display: none; }
+html[data-mob="port"] .youth-table td:nth-child(6) { grid-area: stars; justify-self: end; }
+html[data-mob="port"] .youth-table td.row-actions { grid-area: act; display: flex; gap: 6px; }
+html[data-mob="port"] .youth-table td.row-actions .button { flex: 1; justify-content: center; }
 </style>
   <style>/* BRASFC V2 · Centro de Treinamento. Retratos e cenários são SVG desenhados por ct-arte.js. */
 .ct-page, .ct-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -22268,7 +22316,7 @@ globalThis.SponsorArt = (() => {
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + "<h1>Configurações iniciais</h1>" + themeToggle() + '</header><div class="setup-grid"><div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div><footer class="dialog-foot">' + btn("« Voltar ao início", "route", "home") + btn("Iniciar jogo »", "start", "", "primary") + "</footer></section></main>";
   }
   function saveList() {
-    return frame("Carregar jogo", '<div class="group"><div class="group-head"><h2>Jogos salvos neste computador</h2><div class="actions">' + btn("Importar backup", "choose-backup", "", "small") + btn("Novo jogo", "new", "", "small primary") + '</div></div><input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' + (saves.length ? '<div class="save-list">' + saves.map((save) => '<div class="save-row"><div><b>' + esc(save.label) + "</b><small>Temporada " + save.year + " · Semana " + save.week + " · " + count(save.coaches, "treinador", "treinadores") + " · " + esc(new Date(save.updated).toLocaleString("pt-BR")) + '</small></div><div class="actions">' + btn("Jogar", "load", save.id, "primary small") + btn("Exportar", "backup", save.id, "small") + btn("Excluir", "delete", save.id, "small danger") + "</div></div>").join("") + "</div>" : '<p class="empty">Nenhuma carreira salva neste computador.</p>') + "</div>");
+    return frame("Carregar jogo", '<div class="group"><div class="group-head"><h2>Jogos salvos neste aparelho</h2><div class="actions">' + btn("Importar backup", "choose-backup", "", "small") + btn("Novo jogo", "new", "", "small primary") + '</div></div><input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' + (saves.length ? '<div class="save-list">' + saves.map((save) => '<div class="save-row"><div><b>' + esc(save.label) + "</b><small>Temporada " + save.year + " · Semana " + save.week + " · " + count(save.coaches, "treinador", "treinadores") + " · " + esc(new Date(save.updated).toLocaleString("pt-BR")) + '</small></div><div class="actions">' + btn("Jogar", "load", save.id, "primary small") + btn("Exportar", "backup", save.id, "small") + btn("Excluir", "delete", save.id, "small danger") + "</div></div>").join("") + "</div>" : '<p class="empty">Nenhuma carreira salva neste computador.</p>') + "</div>");
   }
   function patches() {
     var _a2, _b2;
@@ -23443,7 +23491,7 @@ globalThis.SponsorArt = (() => {
     const mineIds = new Set(career.coaches.map((coach) => coach.clubId).filter(Boolean));
     let table;
     if (rankTab === "coaches") {
-      table = '<div class="table-wrap rk-table"><table class="grid-table"><thead><tr><th class="num">#</th><th>Treinador</th><th>Clube</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + "</th></tr></thead><tbody>" + shown.map((row2, i) => {
+      table = '<div class="table-wrap rk-table rk-coaches"><table class="grid-table"><thead><tr><th class="num">#</th><th>Treinador</th><th>Clube</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + "</th></tr></thead><tbody>" + shown.map((row2, i) => {
         const at = career.clubs[row2.clubId];
         return '<tr style="--i:' + i + '" class="rk-row' + (row2.key === rankCoach ? " on" : "") + (row2.human ? " human" : "") + '" data-action="rank-coach" data-value="' + esc(row2.key) + '" tabindex="0"><td class="num rk-pos">' + (i + 1) + '</td><td><span class="rk-name">' + coachFace(row2.name, at, "tiny") + "<span><b>" + esc(row2.name) + "</b><small>" + (row2.human ? "Humano" : esc(row2.nat || "—")) + '</small></span></span></td><td><span class="rk-club">' + (at ? crest(at, "tiny") + "<span>" + esc(at.name) + "</span>" : '<span class="muted">' + (row2.human && row2.nation ? "Seleção" : "Sem clube") + "</span>") + '</span></td><td class="num">' + row2.stats.g + '</td><td class="num w">' + row2.stats.w + '</td><td class="num">' + row2.stats.d + '</td><td class="num l">' + row2.stats.l + '</td><td class="num">' + row2.stats.gf + ":" + row2.stats.ga + '</td><td><span class="rk-pct">' + bar(row2.pct) + "<b>" + pctText(row2.pct) + '</b></span></td><td class="num rk-cups">' + (row2.titles.length || "") + "</td></tr>";
       }).join("") + "</tbody></table></div>";
@@ -23451,7 +23499,7 @@ globalThis.SponsorArt = (() => {
       if (focus && !rankCoach) rankCoach = focus.key;
       table = '<div class="rk-split"><div class="rk-list">' + table + more(rows) + "</div>" + coachDetail(focus) + "</div>";
     } else {
-      table = '<div class="table-wrap rk-table"><table class="grid-table"><thead><tr><th class="num">#</th><th>Clube</th><th>Liga</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th><th class="num">Técnicos</th></tr></thead><tbody>' + shown.map((row2, i) => {
+      table = '<div class="table-wrap rk-table rk-clubs"><table class="grid-table"><thead><tr><th class="num">#</th><th>Clube</th><th>Liga</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">Gols</th><th>Aproveitamento</th><th class="num">' + trophyIcon(15) + '</th><th class="num">Técnicos</th></tr></thead><tbody>' + shown.map((row2, i) => {
         var _a2, _b2;
         const at = career.clubs[row2.id];
         const where = at.guest ? V2.countryName(at.country) + " (convidado)" : (((_a2 = career.definitions[at.country]) == null ? void 0 : _a2.name) || "") + " · " + (((_b2 = leagueOf(at)) == null ? void 0 : _b2.name) || "");
@@ -23603,7 +23651,7 @@ globalThis.SponsorArt = (() => {
     if (tab === "juniores") {
       const levels = Object.keys(V2.ACADEMY_COST).map((level) => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? " on" : "") + '" data-action="set-academy" data-value="' + level + '"><b>' + "●".repeat(Number(level)) + "<i>" + "●".repeat(5 - Number(level)) + "</i></b><small>" + short(cost) + "/rodada</small></button>").join("");
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map((player) => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) + (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : "") + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td class="num evo">' + (player.skill > (player.start ?? player.skill) ? "+" + (player.skill - player.start) : "—") + "</td><td>" + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' + btn("Promover", "promote-youth", player.id, "small primary", player.age < 16) + btn("Dispensar", "release-youth", player.id, "small") + "</td></tr>").join("");
-      body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div><p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section><section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + " de " + V2.YOUTH_LIMIT + "</h3></div>" + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th><th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + "</section>";
+      body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div><p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section><section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + " de " + V2.YOUTH_LIMIT + "</h3></div>" + (rows ? '<div class="table-wrap"><table class="grid-table compact youth-table"><thead><tr><th>Pos</th><th>Nome</th><th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + "</section>";
     } else if (tab === "peneira") {
       const cards = ((peneira == null ? void 0 : peneira.prospects) || []).map((player) => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + "</div><b>" + esc(player.name) + "</b><small>" + posName[player.position] + " · " + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + "</b></span><span><small>Potencial</small>" + starRow(V2.potentialStars(player.scouted)) + "</span></div>" + btn("Contratar · " + short(1e4 * club.academy), "sign-prospect", player.id, "small primary", left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + "</article>").join("");
       body = '<section class="panel fill"><div class="group-head"><h3>Peneira ' + career.year + '</h3><span class="chip' + (left ? " on" : "") + '">' + left + " de " + V2.PENEIRA_PICKS + " escolhas restantes</span></div>" + (cards ? '<p class="hint">O olheiro estima o potencial de cada garoto. A estimativa melhora com o investimento na base.</p><div class="prospects">' + cards + "</div>" : '<p class="empty">Nenhum garoto disponível. A próxima peneira abre na nova temporada.</p>') + "</section>";

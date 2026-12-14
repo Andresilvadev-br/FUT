@@ -979,3 +979,48 @@ html[data-mob="land"] .ms-coach, html[data-mob="land"] .ms-options { grid-templa
 html[data-mob="land"] .ms-options .db-box, html[data-mob="land"] .ms-options .group { padding: 6px; gap: 5px; }
 html[data-mob="land"] .ms-coach .ms-page { grid-row: 2; }
 html[data-mob="land"] .ms-coach-actions { grid-row: 2; justify-content: flex-end; }
+
+/* ---------- 1.9.1: telas que quebravam no celular em pé ---------- */
+html[data-mob] .st-tag { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mob] .story .st-scroll { padding-left: 16px; padding-right: 16px; }
+/* Ranking: pódio com números empilhados e tabela com o clube só pelo escudo, para o nome caber. */
+html[data-mob="port"] .rk-podium { gap: 8px; }
+html[data-mob="port"] .rk-step { padding: 30px 6px 0; }
+html[data-mob="port"] .rk-step.p1 { padding-top: 36px; }
+html[data-mob="port"] .rk-step b { font-size: .9rem; }
+html[data-mob="port"] .rk-step .crest.xl { width: 52px; height: 52px; }
+html[data-mob="port"] .rk-step-stats { flex-direction: column; gap: 2px; font-size: .72rem; text-align: center; }
+html[data-mob="port"] .rk-step-stats em { font-size: 1rem; }
+html[data-mob="port"] .rk-step-stats > span { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+html[data-mob="port"] .rk-coaches .rk-club > span:not(.muted) { display: none; }
+html[data-mob="port"] .rk-clubs :is(th, td):nth-child(3) { display: none; }
+html[data-mob="port"] .rk-clubs .rk-club b { max-width: 46vw; }
+html[data-mob="port"] .rk-table td, html[data-mob="port"] .rk-table th { padding-left: 6px; padding-right: 6px; }
+html[data-mob="port"] .rk-name b { max-width: 42vw; }
+/* Carregar jogo: título, botões e cada save em linhas que cabem na tela. */
+html[data-mob="port"] .save-row { flex-direction: column; align-items: stretch; }
+html[data-mob="port"] .save-row .actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+html[data-mob="port"] .save-row .actions .button { justify-content: center; }
+html[data-mob="port"] .dialog-page .group-head { flex-wrap: wrap; }
+html[data-mob="port"] .dialog-page .group-head .actions { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Base: os painéis crescem com o conteúdo (o último garoto da peneira saía para fora). */
+html[data-mob="port"] .board > .panel.fill { flex: none; min-height: 0; height: auto; overflow: visible; }
+html[data-mob="port"] .prospect { min-width: 0; }
+html[data-mob="port"] .prospect > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mob="port"] .prospect-stats { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+/* Juniores em cartões: nada de nome quebrando letra por letra. */
+html[data-mob="port"] .youth-table thead { display: none; }
+html[data-mob="port"] .youth-table, html[data-mob="port"] .youth-table tbody { display: block; width: 100%; }
+html[data-mob="port"] .youth-table tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; grid-template-areas: 'pos name skill' 'pos meta stars' 'act act act'; gap: 4px 10px; align-items: center; padding: 10px 4px; border-top: 1px solid var(--line); }
+html[data-mob="port"] .youth-table tr:first-child { border-top: 0; }
+html[data-mob="port"] .youth-table td { display: block; padding: 0; border: 0; background: none; }
+html[data-mob="port"] .youth-table td:nth-child(1) { grid-area: pos; }
+html[data-mob="port"] .youth-table td.name { grid-area: name; min-width: 0; font-weight: 700; white-space: normal; overflow-wrap: normal; word-break: normal; }
+html[data-mob="port"] .youth-table td.name .chip { display: inline-block; margin-left: 4px; white-space: nowrap; font-size: .68rem; }
+html[data-mob="port"] .youth-table td:nth-child(3) { grid-area: meta; color: var(--dim); font-size: .8rem; text-align: left; }
+html[data-mob="port"] .youth-table td:nth-child(3)::after { content: ' anos'; }
+html[data-mob="port"] .youth-table td:nth-child(4) { grid-area: skill; font-size: 1.15rem; text-align: right; }
+html[data-mob="port"] .youth-table td.evo { display: none; }
+html[data-mob="port"] .youth-table td:nth-child(6) { grid-area: stars; justify-self: end; }
+html[data-mob="port"] .youth-table td.row-actions { grid-area: act; display: flex; gap: 6px; }
+html[data-mob="port"] .youth-table td.row-actions .button { flex: 1; justify-content: center; }
