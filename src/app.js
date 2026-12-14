@@ -1845,14 +1845,21 @@
     return '<ul class="rk-titles">' + titleGroups(titles).map(([name, list]) => '<li>' + trophyIcon(20) + '<span><b>' + (list.length > 1 ? list.length + '× ' : '') + esc(name) + '</b><small>' +
       list.map(title => title.year + (withClub && title.club ? ' · ' + esc(title.club) : '')).join(', ') + '</small></span></li>').join('') + '</ul>';
   }
+  // Filtro do ranking: país inteiro ("BRA"), uma liga ("BRA-1" = Série A) ou os convidados das copas.
+  function rankInScope(club) {
+    if (!club) return false;
+    if (rankScope === 'guest') return Boolean(club.guest);
+    if (club.guest) return false;
+    return rankScope.includes('-') ? club.country + '-' + club.division === rankScope : club.country === rankScope;
+  }
   function coachRows() {
     const rows = V2.coachRanking(career);
     return rankScope === 'all' ? rows : rankScope === 'human' ? rows.filter(row => row.human) : rankScope === 'free' ? rows.filter(row => !row.human && !row.clubId)
-      : rows.filter(row => row.clubId && career.clubs[row.clubId]?.country === rankScope && !career.clubs[row.clubId].guest);
+      : rows.filter(row => row.clubId && rankInScope(career.clubs[row.clubId]));
   }
   function clubRows() {
     const rows = V2.clubRanking(career).map(row => ({ ...row, name: career.clubs[row.id].name }));
-    return rankScope === 'all' || rankScope === 'human' || rankScope === 'free' ? rows : rows.filter(row => career.clubs[row.id].country === rankScope && !career.clubs[row.id].guest);
+    return rankScope === 'all' || rankScope === 'human' || rankScope === 'free' ? rows : rows.filter(row => rankInScope(career.clubs[row.id]));
   }
   function podium(rows, kind) {
     if (!rows.length) return '';
@@ -1890,10 +1897,14 @@
   function rankFilters(rows) {
     const countries = [...new Set(Object.values(career.clubs).filter(entry => !entry.guest).map(entry => entry.country))].map(code => [code, career.definitions[code]?.name || V2.countryName(code)])
       .sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
+    // Cada país com as ligas dele logo abaixo (rankings separados por divisão).
+    const scopes = countries.flatMap(([code, name]) => [[code, name + ' · todas as ligas'], ...Object.values(career.leagues).filter(league => league.country === code)
+      .sort((a, b) => a.division - b.division).map(league => [code + '-' + league.division, '\u2003' + name + ' · ' + league.name])]);
+    if (Object.values(career.clubs).some(entry => entry.guest && entry.record?.g)) scopes.push(['guest', 'Convidados das copas']);
     const floor = rankFloor(rows);
     return '<div class="rk-filters"><label class="field">Ordenar por<select data-input="rank-sort">' + Object.entries(RANK_SORTS).map(([key, label]) => option(key, label, rankSort)).join('') + '</select></label>' +
       '<label class="field">Mostrar<select data-input="rank-scope">' + option('all', 'Todos', rankScope) + (rankTab === 'coaches' ? option('human', 'Treinadores humanos', rankScope) + option('free', 'Sem clube', rankScope) : '') +
-      countries.map(([code, name]) => option(code, name, rankScope)).join('') + '</select></label>' +
+      scopes.map(([code, name]) => option(code, name, rankScope)).join('') + '</select></label>' +
       (rankSort === 'pct' ? '<label class="field">Jogos mínimos<select data-input="rank-min">' + option('auto', 'Automático (' + floor + ')', rankMin) + [1, 5, 10, 20, 38, 76].map(n => option(String(n), n + '+', rankMin)).join('') + '</select></label>' : '') + '</div>';
   }
   function rankingView(club) {
@@ -1943,7 +1954,49 @@
   // História do clube: abertura com o escudo, números que sobem, prateleira de troféus e a linha dos treinadores.
   // A abertura muda de clube para clube (4 cenários sorteados pelo nome) e respeita o modo de animação reduzida.
   const STORY_SCENES = ['refletores', 'faixas', 'aneis', 'confete'];
+  // História do treinador: mesma abertura da do clube, com o aproveitamento e os números subindo do zero,
+  // a sala de troféus e a linha das passagens por clube.
+  function coachStoryMarkup(key) {
+    const rows = V2.coachRanking(career), row = rows.find(entry => entry.key === key);
+    if (!row) return '';
+    const club = career.clubs[row.clubId];
+    const record = row.stats, titles = row.titles || [];
+    const stints = V2.coachStints(career, key);
+    const profile = row.profile && V2.coachProfile(row.profile);
+    const scene = STORY_SCENES[V2.hash(key + '|cena') % STORY_SCENES.length];
+    const color = /^#[0-9a-f]{6}$/i.test(club?.color || '') ? club.color : '#1c7f6c';
+    const played = storyPlayed === story;
+    const pct = Math.round(Number(row.pct) || 0);
+    const ranked = rows.filter(entry => entry.stats.g >= Math.min(10, Math.ceil(Math.max(0, ...rows.map(r => r.stats.g)) * .3)) || entry.key === key)
+      .sort((a, b) => b.pct - a.pct || b.titles.length - a.titles.length || b.stats.g - a.stats.g);
+    const rank = ranked.findIndex(entry => entry.key === key) + 1;
+    const where = club ? club.name + (club.guest ? '' : ' · ' + (career.definitions[club.country]?.name || '') + ' · ' + (leagueOf(club)?.name || '')) :
+      row.human && row.nation ? 'Seleção ' + V2.countryName(row.nation) : row.last ? 'Sem clube · último: ' + row.last : 'Sem clube';
+    const num = (value, label, cls = '', suffix = '') => '<span class="st-num ' + cls + '"><b data-count="' + value + '" data-suffix="' + suffix + '">' + (played ? value + suffix : '0' + suffix) + '</b><small>' + label + '</small></span>';
+    const particles = scene === 'confete' ? '<span class="st-confetti">' + Array.from({ length: 28 }, (_, i) => '<i style="--i:' + i + ';--x:' + (V2.hash(key + i) % 100) + '%"></i>').join('') + '</span>' : '';
+    const r = 54, c = 2 * Math.PI * r;
+    const gauge = '<span class="st-gauge" style="--pct:' + pct + '"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="' + r + '" class="track"/><circle cx="64" cy="64" r="' + r + '" class="fill" stroke-dasharray="' +
+      (played ? (c * pct / 100).toFixed(1) : '0') + ' ' + c.toFixed(1) + '" data-arc="' + (c * pct / 100).toFixed(1) + '" transform="rotate(-90 64 64)"/></svg><b data-count="' + pct + '" data-suffix="%">' + (played ? pct + '%' : '0%') + '</b><small>aproveitamento</small></span>';
+    return '<div class="story coach-story scene-' + scene + (played ? ' played' : '') + '" role="dialog" aria-modal="true" aria-label="Carreira de ' + esc(row.name) + '" style="--club:' + color + '">' +
+      '<div class="st-bg"><span class="st-light a"></span><span class="st-light b"></span><span class="st-stripes"></span><span class="st-rings"><i></i><i></i><i></i></span>' + particles + '</div>' +
+      '<header class="st-top"><span class="st-tag">Carreira do treinador</span><div class="actions">' + (played ? '' : btn('Pular', 'story-skip', '', 'small')) + '<button type="button" class="st-close" data-action="story-close" aria-label="Fechar">' + icon('close', 22) + '</button></div></header>' +
+      '<div class="st-scroll"><section class="st-hero st-coach">' + coachFace(row.name, club, 'big st-crest') + gauge + '<h1>' + esc(row.name) + '</h1><p>' +
+      esc((row.human ? 'Treinador humano' : row.nat ? V2.countryName(row.nat) : 'Treinador') + (profile ? ' · ' + profile.label : '') + ' · ' + where) + (rank ? ' · ' + rank + 'º no ranking de treinadores' : '') + '</p></section>' +
+      '<section class="st-stats">' + num(record.g, 'Jogos') + num(record.w, 'Vitórias', 'w') + num(record.d, 'Empates', 'd') + num(record.l, 'Derrotas', 'l') + num(record.gf, 'Gols marcados') + num(record.ga, 'Gols sofridos') +
+      num(stints.length, stints.length === 1 ? 'Clube' : 'Clubes') + num(titles.length, titles.length === 1 ? 'Título' : 'Títulos', 't') + '</section>' +
+      (record.g ? '<section class="st-block st-wdl"><h2>Vitórias, empates e derrotas</h2>' + wdl(record) + '</section>' : '') +
+      '<section class="st-block"><h2>' + trophyIcon(22) + ' Sala de troféus</h2>' + (titles.length ? '<div class="st-shelf">' + [...titles].reverse().map((title, i) =>
+        '<div class="st-cup" style="--d:' + i + '">' + trophyIcon(40) + '<b>' + esc(title.name) + '</b><small>' + title.year + (title.club ? ' · ' + esc(title.club) : '') + '</small></div>').join('') + '</div>' :
+        '<p class="st-none">Nenhum título nesta carreira ainda.</p>') + '</section>' +
+      '<section class="st-block"><h2>' + icon('lineup', 20) + ' Passagens</h2>' + (stints.length ? '<ol class="st-line">' + stints.map((stint, i) => {
+        const at = career.clubs[stint.clubId];
+        return '<li style="--d:' + i + '">' + crest(at, 'big') + '<div><b>' + esc(at.name) + '</b><small>' + stint.from + (stint.until ? (stint.until === stint.from ? '' : '–' + stint.until) : ' – atual') + '</small>' +
+          '<span class="st-row"><em>' + stint.g + ' jogos</em><em class="w">' + stint.w + 'V</em><em class="d">' + stint.d + 'E</em><em class="l">' + stint.l + 'D</em><em>' + stint.gf + ':' + stint.ga + '</em></span>' +
+          (stint.g ? wdl(stint) : '') + '</div><strong>' + pctText(stint.pct) + (stint.titles ? '<span>' + trophyIcon(14) + ' ' + stint.titles + '</span>' : '') + '</strong></li>';
+      }).join('') + '</ol>' : '<p class="st-none">Ainda sem jogos registrados nesta carreira.</p>') + '</section></div></div>';
+  }
   function storyMarkup() {
+    if (typeof story === 'string' && story.startsWith('coach:')) return coachStoryMarkup(story.slice(6));
     if (!story || !career?.clubs[story]) return '';
     const club = career.clubs[story];
     const record = club.record || { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
@@ -1977,13 +2030,19 @@
     const node = document.querySelector('.story');
     if (!node || node.classList.contains('played')) return;
     const done = () => { storyPlayed = story; node.classList.add('played'); node.querySelector('[data-action="story-skip"]')?.remove(); };
-    if (reduceMotion()) { node.querySelectorAll('[data-count]').forEach(el => { el.textContent = el.dataset.count + el.dataset.suffix; }); done(); return; }
+    if (reduceMotion()) {
+      node.querySelectorAll('[data-count]').forEach(el => { el.textContent = el.dataset.count + el.dataset.suffix; });
+      node.querySelectorAll('[data-arc]').forEach(el => el.setAttribute('stroke-dasharray', el.dataset.arc + ' 999'));
+      done(); return;
+    }
     const start = performance.now() + 900, span = 1400;
     const counters = [...node.querySelectorAll('[data-count]')];
+    const arcs = [...node.querySelectorAll('[data-arc]')];
     const tick = now => {
       if (!node.isConnected) return;
       const t = Math.max(0, Math.min(1, (now - start) / span)), e = 1 - Math.pow(1 - t, 3);
       for (const el of counters) el.textContent = Math.round(Number(el.dataset.count) * e) + el.dataset.suffix;
+      for (const el of arcs) el.setAttribute('stroke-dasharray', (Number(el.dataset.arc) * e).toFixed(1) + ' 999');
       if (t < 1) requestAnimationFrame(tick); else done();
     };
     requestAnimationFrame(tick);
@@ -2011,7 +2070,7 @@
         '<p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section>' +
         '<section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + ' de ' + V2.YOUTH_LIMIT + '</h3></div>' + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th>' +
         '<th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + '</tbody></table></div>' :
-        '<p class="empty">Nenhum junior. O banco não traz a base deste clube: contrate garotos na peneira.</p>') + '</section>';
+        '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + '</section>';
     } else if (tab === 'peneira') {
       const cards = (peneira?.prospects || []).map(player => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + '</div><b>' + esc(player.name) + '</b><small>' +
         posName[player.position] + ' · ' + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + '</b></span><span><small>Potencial</small>' +
@@ -3818,7 +3877,7 @@
       }
       case 'menu-skip': MenuStadium?.skip(); document.querySelector('.fc-skip')?.remove(); break;
       case 'rank-tab': rankFresh = true; rankTab = value === 'clubs' ? 'clubs' : 'coaches'; rankLimit = 50; if (rankTab === 'clubs' && ['human', 'free'].includes(rankScope)) rankScope = 'all'; render(); break;
-      case 'rank-coach': rankCoach = value; render(); break;
+      case 'rank-coach': rankCoach = value; story = 'coach:' + value; render(); break;
       case 'rank-more': rankLimit += 50; render(); break;
       case 'club-story': if (!career.clubs[value]) break; story = value; render(); break;
       case 'story-skip': storyPlayed = story; render(); break;
