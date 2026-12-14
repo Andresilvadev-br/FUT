@@ -3387,24 +3387,41 @@ var BRASFC_MOTOR = (() => {
       if (this.rng.next() < blockChance) {
         const blocker = [...opps].sort((p, q) => dist(p.x, p.y, shooter.x, shooter.y) - dist(q.x, q.y, shooter.x, shooter.y))[0];
         this.emit("shot_blocked", { side: OTHER2[side], player: blocker?.id, other: shooter.id });
-        if (this.rng.next() < 0.35) return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+        const blockedEv = this.lastEvent("shot_blocked");
+        if (this.rng.next() < 0.35) {
+          annotate(blockedEv, { header, rebound: "corner" });
+          return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+        }
+        annotate(blockedEv, { header, rebound: "loose" });
         return this.looseBall(shooter.x, shooter.y, 10);
       }
       if (this.rng.next() >= onTarget) {
         this.emit("shot_off", { side, player: shooter.id });
+        annotate(this.lastEvent("shot_off"), { header, xg: data.xg, penalty });
         if (penalty) this.emit("penalty_miss", { side, player: shooter.id });
         return this.outOfPlay("goal_kick", OTHER2[side], ...toAbs(side, PITCH.length, PITCH.width / 2));
       }
-      if (this.rng.next() < pGoalGivenTarget) return this.goal(shooter, assist);
+      if (this.rng.next() < pGoalGivenTarget) {
+        this.goal(shooter, assist);
+        annotate(this.lastEvent("goal"), { header, penalty });
+        return;
+      }
       if (gkState) this.emit("shot_saved", { side: OTHER2[side], player: gkState.id, other: shooter.id, data: { xg: data.xg } });
+      const savedEv = gkState ? this.lastEvent("shot_saved") : null;
+      annotate(savedEv, { header, penalty });
       if (penalty) this.emit("penalty_miss", { side, player: shooter.id });
       const hold = gk ? clamp4(0.42 + gk.defesa / 280, 0.3, 0.8) : 0.3;
       if (gkState && this.rng.next() < hold) {
+        annotate(savedEv, { save: "hold" });
         this.ball.x = gkState.x;
         this.ball.y = gkState.y;
         return this.giveBall(gkState.id, 4);
       }
-      if (this.rng.next() < 0.45) return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+      if (this.rng.next() < 0.45) {
+        annotate(savedEv, { save: "corner" });
+        return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+      }
+      annotate(savedEv, { save: "rebound" });
       return this.looseBall(...toAbs(side, PITCH.length - 8, PITCH.width / 2), 10);
     }
     defendersInLane(shooter) {
@@ -3587,12 +3604,22 @@ var BRASFC_MOTOR = (() => {
       this.aerialDuel(taker, true);
     }
     // ──────────────────────────────────────────────── registro
+    /** O evento recém-emitido deste tipo neste tick (para anotar detalhes visuais). */
+    lastEvent(type) {
+      const e = this.events.at(-1);
+      return e && e.type === type && e.tick === this.tick ? e : null;
+    }
     emit(type, e) {
       if (this.phase === "finished" && type !== "full_time") return;
       this.events.push({ tick: this.tick, type, ...e });
     }
   };
   var HALF_LENGTH_TICKS = 45 * 60;
+  function annotate(e, info) {
+    if (!e) return;
+    const current = e.visual || {};
+    Object.defineProperty(e, "visual", { value: { ...current, ...info }, enumerable: false, configurable: true, writable: true });
+  }
   function withFormation(p, f) {
     const backs = FORMATIONS[f].filter((s) => s.position === "ZAG").length;
     if (backs === 3) p.boxDefense *= 1.18;

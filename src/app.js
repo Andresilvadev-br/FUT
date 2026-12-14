@@ -3580,20 +3580,31 @@
     // "Fim de jogo"/"Intervalo" não cabem na coluna do minuto.
     const min = /^\d/.test(raw) ? raw : event.type === 'full_time' || entry.match.finished ? 'Fim' : /interv/i.test(raw) ? 'Int' : raw.slice(0, 4);
     const say = (type, text, keySide = side) => { feed.unshift({ min, type, side: keySide, text }); if (feed.length > 40) feed.length = 40; };
-    const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: event.data, tick: entry.match.tick, reveal: () => {
-      show?.(); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
+    // O diretor chama reveal() no próprio lance: `this` traz o que a animação mostrou (trave, tipo de defesa...).
+    // `visual`: detalhes que o motor anota só para a animação (cabeceio, tipo de defesa, rebote); não fazem parte do evento.
+    const info = { ...(event.data || {}), ...(event.visual || {}) };
+    const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
+      show?.(this); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
     } });
     const bubble = (text, kind) => mobileBubble(live.mms?.find(item => item.index === mm.index) || mm, text, kind);
     switch (event.type) {
       case 'shot': push(() => view.react(event.data?.penalty ? 'penalty' : 'chance', side)); break;
-      case 'shot_saved': push(() => { say('save', name(event.other) + ' finaliza, ' + name(event.player) + ' defende'); bubble('Defesa de ' + name(event.player)); view.react('save', rival); }); break;
-      case 'shot_off': push(() => { say('shot_off', name(event.player) + ' chuta para fora'); view.react('miss', side); }); break;
+      case 'shot_saved': push(() => {
+        const how = info.save === 'corner' ? ' espalma para escanteio' : info.save === 'rebound' ? ' espalma, rebote na área' : ' defende';
+        say('save', name(event.other) + (info.header ? ' cabeceia, ' : ' finaliza, ') + name(event.player) + how);
+        bubble((info.save === 'corner' || info.save === 'rebound' ? 'Espalmou! ' : 'Defesa de ') + name(event.player)); view.react('save', rival);
+      }); break;
+      case 'shot_off': push(ev => {
+        const post = ev?.post;
+        say('shot_off', name(event.player) + (post ? ' acerta a trave!' : info.header ? ' cabeceia para fora' : ' chuta para fora'));
+        if (post) bubble('Na trave!'); view.react('miss', side);
+      }); break;
       case 'shot_blocked': push(() => { say('shot_blocked', 'Chute de ' + name(event.player) + ' bloqueado'); view.react('miss', side); }); break;
       case 'goal':
         dir.hidden[side] = (dir.hidden[side] || 0) + 1;
         push(() => {
           dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
-          say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + (event.data?.penalty ? ' (pênalti)' : '') + ' · ' + team(side));
+          say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + (info.penalty ? ' (pênalti)' : info.header ? ' (de cabeça)' : '') + ' · ' + team(side));
           const current = live.mms?.find(item => item.index === mm.index) || mm;
           mobileGoal(current, side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other);
           current.view.react('goal', side);
@@ -3603,7 +3614,10 @@
       case 'corner': push(() => { say('corner', 'Escanteio para ' + team(side)); view.react('chance', side); }); break;
       case 'foul': push(() => { say('foul', 'Falta de ' + team(side)); bubble('Falta'); view.react('foul', side); }); break;
       case 'offside': push(() => { say('offside', 'Impedimento · ' + team(side)); bubble('Impedimento'); view.react('offside', side); }); break;
-      case 'goal_disallowed': push(() => { say('goal_disallowed', 'Gol anulado · ' + team(side)); bubble('Gol anulado'); view.react('boo', side); }); break;
+      case 'goal_disallowed': push(() => {
+        const why = { impedimento: 'impedimento', falta: 'falta no ataque', mao: 'toque de mão' }[event.data?.reason] || event.data?.reason || 'impedimento';
+        say('goal_disallowed', 'Gol anulado (' + why + ') · ' + team(side)); bubble('Gol anulado: ' + why); view.react('boo', side);
+      }); break;
       case 'yellow': push(() => { say('yellow', 'Amarelo para ' + name(event.player)); bubble('🟨 ' + name(event.player), 'card'); view.react('card', side); }); break;
       case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); bubble('🟥 ' + name(event.player), 'card'); view.react('card', side); }); break;
       case 'injury': push(() => { say('injury', name(event.player) + ' se machucou'); bubble('✚ ' + name(event.player)); }); break;

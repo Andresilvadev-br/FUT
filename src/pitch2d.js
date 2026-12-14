@@ -116,7 +116,8 @@
     function kick(tx, ty, opts = {}) {
       const dist = meters(d.ball.x, d.ball.y, tx, ty), loft = opts.loft || 0;
       const speed = opts.speed || (loft ? LOFT : PASS);
-      d.flight = { fx: d.ball.x, fy: d.ball.y, tx, ty, t: 0, dur: Math.max(.18, dist / speed, opts.minDur || 0), loft, to: opts.to ?? null, side: opts.side || d.poss };
+      d.flight = { fx: d.ball.x, fy: d.ball.y, tx, ty, t: 0, dur: Math.max(.18, dist / speed, opts.minDur || 0), loft, to: opts.to ?? null, side: opts.side || d.poss,
+        z0: opts.z0 ?? d.ball.z ?? 0, z1: opts.z1 || 0, shot: Boolean(opts.shot) };
       d.owner = null; d.drib = null;
       return d.flight.dur;
     }
@@ -124,7 +125,7 @@
     function giveTo(p) {
       if (!p) return;
       if (d.poss !== p.side) { d.lost = { side: d.poss, t: d.t }; d.won = { side: p.side, t: d.t }; }
-      d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null;
+      d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null; d.ball.z = 0;
     }
     // Quem tem a bola precisa estar com ela no pé antes de tocar: senão corre até ela primeiro.
     const atBall = p => p && meters(p.x, p.y, d.ball.x, d.ball.y) < 2.2;
@@ -271,56 +272,105 @@
 
     // ---------- finalizações ----------
     function goalMouth(side) { return X(side, 100); }
+    // Gol: traves em v = 44,6 e 55,4 (7,32 m), travessão a 2,44 m (2,7 na escala de altura da bola), rede 2 de fundo.
+    const POST = 5.4, BAR = 2.7;
+    // Altura da bola quando ela cruza a linha do gol numa trajetória de u0 até u1.
+    const heightAtLine = (u0, u1, z0, z1, loft) => { const k = clamp((100 - u0) / Math.max(.1, u1 - u0), 0, 1); return z0 * (1 - k) + z1 * k + loft * 4 * k * (1 - k); };
+    // Onde a bola cruza a linha (v) numa trajetória reta de (u0, v0) até (u1, v1).
+    const crossAt = (u0, v0, u1, v1) => v0 + (v1 - v0) * clamp((100 - u0) / Math.max(.1, u1 - u0), 0, 1);
+    // A animação segue o que o motor decidiu: gol entra inteiro na rede; defesa termina na mão do goleiro;
+    // para fora passa por fora da trave ou por cima do travessão; trave bate no poste e sai.
     function strike(side, shooter, outcome, opts = {}) {
       const def = other(side), gk = keeper(def);
       return lazy(() => {
-        const ev = outcome;
+        const ev = outcome, data = { ...(opts.shot?.data || {}), ...(ev?.data || {}) };
         const type = ev?.type || 'shot_off';
+        const header = Boolean(data.header), penalty = Boolean(opts.penalty || data.penalty);
         const steps = [];
-        let tx, ty, loft = 0, speed = SHOT, end = null, gkSpot = null;
-        if (type === 'goal' || type === 'goal_disallowed') {
-          tx = X(side, 99.5); ty = 50 + rand(1, 4.8) * (Math.random() < .5 ? 1 : -1);
-          gkSpot = [X(side, 98), 50 + (ty - 50) * .4 + (Math.random() < .5 ? 3.5 : -3.5)];
-          if (Math.random() < .3) loft = 2.5;
-        } else if (type === 'shot_saved') {
-          ty = 50 + rand(1.5, 4.5) * (Math.random() < .5 ? 1 : -1); tx = X(side, 97.3);
-          gkSpot = [tx, ty];
-        } else if (type === 'shot_blocked') {
-          const blocker = nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
-          tx = blocker ? blocker.x : d.ball.x + (side === 'home' ? 4 : -4); ty = blocker ? blocker.y : d.ball.y;
-          end = blocker;
-        } else { // fora / pênalti perdido
-          tx = X(side, 103); ty = 50 + rand(7, 13) * (Math.random() < .5 ? 1 : -1);
-          if (Math.random() < .35) { ty = 50 + rand(-4, 4); loft = 7; }
-        }
-        // O finalizador chega na bola antes de chutar (nada de bola indo sozinha até ele).
+        let plan = null;
+        // O finalizador chega na bola antes de chutar (nada de bola indo sozinha até ele). Cabeceio: a bola vem do alto.
         steps.push(S(1.4, () => { d.drib = null; }, { pace: .9, over: p => p === shooter ? [d.ball.x, d.ball.y] : opts.over?.(p), done: () => d.stepT > .2 && atBall(shooter), end: () => giveTo(shooter) }));
         steps.push(S(0, () => {
-          kick(tx, ty, { loft, speed, side });
-          pose(shooter, 'kick', .3);
-          if (gkSpot && gk) pose(gk, 'dive', .9);
-        }, { flight: true, pace: 1.4, over: p => p === gk && gkSpot ? gkSpot : opts.over?.(p) }));
-        if (type === 'goal') steps.push(...goalPlay(side, ev));
-        else if (type === 'goal_disallowed') steps.push(...disallowed(side, ev));
-        else if (type === 'shot_saved') steps.push(...saved(def, ev));
-        else if (type === 'shot_blocked') steps.push(...blocked(def, end, ev));
-        else steps.push(...wide(def, ev));
+          const u0 = U(side, d.ball.x), v0 = V(side, d.ball.y), z0 = header ? rand(1.6, 2.2) : 0;
+          const gkv = gk ? V(side, gk.y) : 50, gku = gk ? U(side, gk.x) : 99;
+          const sideOf = () => Math.random() < .5 ? 1 : -1;
+          if (type === 'goal' || type === 'goal_disallowed') {
+            // Canto longe do goleiro; às vezes no alto (ângulo), às vezes rasteiro, às vezes por cobertura.
+            const dir = Math.abs(gkv - 50) > 1 ? -Math.sign(gkv - 50) : sideOf();
+            const v1 = 50 + dir * rand(1.8, POST - .7), u1 = rand(101, 101.7);
+            const style = header ? 'header' : penalty ? (Math.random() < .3 ? 'high' : 'low') : weighted(['low', 'high', 'mid', 'chip'], s => ({ low: 3, high: 2, mid: 3, chip: u0 < 82 && gku < 96 ? .8 : 0 })[s]);
+            const z1 = style === 'high' ? rand(1.7, 2.2) : style === 'mid' ? rand(.6, 1.3) : 0;
+            let loft = style === 'chip' ? 3.2 : style === 'header' ? .4 : 0;
+            if (heightAtLine(u0, u1, z0, z1, loft) > BAR - .4) loft = 0;
+            plan = { u1, v1, z0, z1: Math.min(z1, BAR - .5), loft, speed: style === 'chip' ? 26 : SHOT,
+              gk: [gku > 97 ? gku : 98.6, clamp(50 + (v1 - 50) * .3 - dir * rand(1.5, 3.5), 47, 53)], dive: Math.random() < .75 };
+          } else if (type === 'shot_saved') {
+            // Defesa: a bola termina onde o goleiro alcança (ele chega lá antes dela).
+            const v1 = clamp(gkv + rand(-2.6, 2.6), 50 - POST + .8, 50 + POST - .8), u1 = clamp(Math.max(gku, 98.4), 98.4, 99.4);
+            const z1 = header ? rand(.6, 2) : Math.random() < .35 ? rand(.8, 1.9) : 0;
+            plan = { u1, v1, z0, z1, loft: 0, speed: SHOT * .9, gk: [u1, v1], dive: Math.abs(v1 - gkv) > 1.2 || Math.random() < .3, save: data.save || 'hold' };
+          } else if (type === 'shot_blocked') {
+            const blocker = P(ev.player) || nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
+            plan = { u1: blocker ? U(side, blocker.x) : u0 + 4, v1: blocker ? V(side, blocker.y) : v0, z0, z1: .4, loft: 0, speed: SHOT * .8, blocker, rebound: data.rebound };
+          } else {
+            // Para fora: por cima (bola alta) ou rente à trave (por fora), às vezes no poste.
+            const post = !penalty && !header && Math.random() < (Number(data.xg) > .15 ? .16 : .07);
+            const high = !post && (header ? Math.random() < .55 : Math.random() < .4);
+            const u1 = rand(103.5, 106);
+            if (post) {
+              const side1 = sideOf();
+              plan = { u1: 100, v1: 50 + side1 * (POST + .15), z0, z1: rand(.3, 2), loft: 0, speed: SHOT, post: side1 };
+            } else if (high) {
+              const v1 = 50 + rand(-POST + .5, POST - .5);
+              let loft = 2.5;
+              // Garante que a bola passe acima do travessão.
+              for (let i = 0; i < 12 && heightAtLine(u0, u1, z0, 0, loft) < BAR + .9; i++) loft += .8;
+              plan = { u1, v1, z0, z1: 0, loft, speed: SHOT * .9 };
+            } else {
+              const dir = sideOf();
+              // Escolhe o alvo para a bola cruzar a linha fora da trave (com folga).
+              let v1 = 50 + dir * rand(POST + 1.6, POST + 7);
+              for (let i = 0; i < 8 && Math.abs(crossAt(u0, v0, u1, v1) - 50) < POST + 1.2; i++) v1 += dir * 1.5;
+              plan = { u1, v1, z0, z1: 0, loft: Math.random() < .3 ? 1.2 : 0, speed: SHOT };
+            }
+          }
+          d.shotPlan = plan;
+          // O goleiro precisa chegar no ponto da defesa antes da bola.
+          const gkTo = plan.gk ? [X(side, plan.gk[0]), Y(side, plan.gk[1])] : null;
+          const gkRun = gk && gkTo ? meters(gk.x, gk.y, gkTo[0], gkTo[1]) / (RUN * 1.5) + .08 : 0;
+          kick(X(side, plan.u1), Y(side, plan.v1), { loft: plan.loft, speed: plan.speed, side, shot: true, z0: plan.z0, z1: plan.z1, minDur: type === 'shot_saved' ? gkRun : 0 });
+          pose(shooter, header ? 'header' : 'kick', .35);
+          if (gk && gkTo) { gk.dash = gkTo; if (plan.dive) pose(gk, 'dive', .9); }
+          else if (gk && type !== 'shot_blocked') pose(gk, 'dive', .7);
+        }, { flight: true, pace: 1.4, over: p => p === gk && gk.dash ? gk.dash : opts.over?.(p), end: () => { if (gk) gk.dash = null; } }));
+        // Depois do chute (o plano da trajetória já existe): gol, anulado, defesa, bloqueio ou fora.
+        steps.push(lazy(() => type === 'goal' ? goalPlay(side, ev) : type === 'goal_disallowed' ? disallowed(side, ev) :
+          type === 'shot_saved' ? saved(def, ev, side) : type === 'shot_blocked' ? blocked(def, ev, side) : wide(def, ev, side)));
         return steps;
       });
+    }
+    // Bola entra na rede, perde força e cai no fundo do gol.
+    function inNet(side) {
+      return S(0, () => { const z = d.ball.z; kick(X(side, 101.9), clamp(d.ball.y + rand(-.6, .6), 45, 55), { speed: 6, z0: z, z1: 0, side, shot: true }); d.net = { side: X(side, 100) > 50 ? 'r' : 'l', until: d.t + 1.6 }; }, { flight: true });
     }
     function goalPlay(side, ev) {
       const scorer = P(ev.data?.ownGoal ? null : ev.player) || ownerP();
       const def = other(side);
       let flag = null;
-      // Comemoração: o autor corre para a bandeirinha e desliza de joelhos; os companheiros chegam cada um no seu
-      // tempo e fazem o montinho; o goleiro vibra na área; quem levou o gol fica parado, cabisbaixo.
+      // Comemoração: o autor corre para a bandeirinha e desliza de joelhos (ou vai para a torcida, ou abre os braços);
+      // os companheiros chegam cada um no seu tempo e fazem o montinho; quem levou o gol fica cabisbaixo.
+      const style = weighted(['slide', 'crowd', 'arms', 'bench'], s => ({ slide: 3, crowd: 2, arms: 2, bench: 1 })[s]);
       return [
-        S(.35, () => { d.net = { side: X(side, 100) > 50 ? 'r' : 'l', until: d.t + 1.4 }; fire(ev); }, { pace: .5 }),
+        inNet(side),
+        S(.35, () => { fire(ev); }, { pace: .5 }),
         S(2.6, () => {
-          flag = [X(side, 97), scorer && scorer.y < 50 ? 6 : 94];
+          const corner = scorer && scorer.y < 50 ? 6 : 94;
+          flag = style === 'crowd' ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === 'bench' ? [50 + (side === 'home' ? -8 : 8), 99] :
+            style === 'arms' ? [X(side, 86), 50 + rand(-12, 12)] : [X(side, 97), corner];
           if (scorer) pose(scorer, 'celebrate', 1.5);
           const assist = P(ev.data?.assist || ev.other); if (assist) pose(assist, 'celebrate', 2.6);
           const gk = keeper(side); if (gk) pose(gk, 'celebrate', 2.6);
+          const beaten = keeper(def); if (beaten) pose(beaten, 'down', 1.2);
           for (const p of field(def)) pose(p, 'sad', 3.4);
           d.party = { side, until: d.t + 2.6 };
         }, {
@@ -328,7 +378,8 @@
           over: p => {
             if (p.side === def) return p.keeper ? [X(def, 2), 50] : [p.x, p.y];
             if (p === scorer) {
-              if (d.stepT > 1.5 && p.pose !== 'slide') pose(p, 'slide', 1.1);
+              if (style === 'slide' && d.stepT > 1.5 && p.pose !== 'slide') pose(p, 'slide', 1.1);
+              if (style === 'arms' && d.stepT > 1) pose(p, 'wave', 1);
               return flag;
             }
             if (p.keeper) return [X(side, 14), 50];
@@ -341,40 +392,76 @@
         ...kickoff(def, 1.3),
       ];
     }
+    // Gol anulado: a bola entra, o bandeirinha levanta a bandeira e o motivo aparece em cima do lance.
     function disallowed(side, ev) {
       const def = other(side);
+      const reason = String(ev.data?.reason || 'impedimento');
+      const label = { impedimento: 'Impedimento', falta: 'Falta no ataque', mao: 'Toque de mão' }[reason] || reason;
       return [
-        S(.5, () => { d.net = { side: X(side, 100) > 50 ? 'r' : 'l', until: d.t + 1 }; }, { pace: .5 }),
-        S(1.1, () => { mark(d.ball.x, d.ball.y < 50 ? 4 : 96, '🚩'); fire(ev); }, { pace: .3 }),
+        inNet(side),
+        S(.4, null, { pace: .5 }),
+        S(1.5, () => { mark(d.ball.x, d.ball.y < 50 ? 4 : 96, '🚩 ' + label, 1.6); fire(ev); }, { pace: .3 }),
         S(.6, () => { place(X(def, 6), 50); giveTo(keeper(def)); }, { pace: .8 }),
         lazy(() => { const mate = choosePass(ownerP() || keeper(def), false); return mate ? [passTo(mate)] : []; }),
       ];
     }
-    function saved(def, ev) {
-      const gk = keeper(def);
-      return [
-        S(.7, () => { if (gk) giveTo(gk); fire(ev); }, { pace: .4 }),
-        lazy(() => {
-          const holder = ownerP() || gk;
-          if (!holder) return [];
-          const mates = field(def).filter(p => U(def, p.x) > 14);
-          const mate = mates.length ? weighted(mates, p => 1 / (1 + Math.abs(U(def, p.x) - 30))) : null;
-          return mate ? [passTo(mate, null, { loft: Math.random() < .5 ? 0 : 9 })] : [];
-        }),
-      ];
+    function saved(def, ev, side) {
+      const gk = keeper(def), plan = d.shotPlan || {};
+      const save = plan.save || ev.data?.save || 'hold';
+      const out = [];
+      if (save === 'corner') {
+        // Espalma por cima ou pela linha de fundo: a bola sai e o escanteio (próximo lance) começa dali.
+        out.push(S(0, () => {
+          fire(ev); mark(d.ball.x, d.ball.y, '🧤', 1);
+          // Espalma por cima do travessão (a bola sobe antes da linha e cai atrás do gol, perto da bandeira).
+          const u0 = U(side, d.ball.x), u1 = rand(103.5, 106), dir = V(side, d.ball.y) < 50 ? -1 : 1;
+          let loft = 2;
+          for (let i = 0; i < 20 && heightAtLine(u0, u1, d.ball.z, 0, loft) < BAR + .7; i++) loft += .6;
+          kick(X(side, u1), Y(side, 50 + dir * rand(POST + 2, POST + 10)), { speed: 16, loft, side, shot: true });
+          if (gk) pose(gk, 'dive', .8);
+        }, { flight: true }));
+        out.push(S(.4, null, { pace: .4 }));
+        return out;
+      }
+      if (save === 'rebound') {
+        // Espalma para a frente: rebote na área, quem chegar primeiro fica com ela.
+        out.push(S(0, () => { fire(ev); mark(d.ball.x, d.ball.y, '🧤', 1); kick(X(side, rand(86, 92)), Y(side, rand(30, 70)), { speed: 18, side, shot: true }); if (gk) pose(gk, 'down', 1.2); }, { flight: true }));
+        out.push(Math.random() < .55 ? collect(side) : collect(def));
+        return out;
+      }
+      out.push(S(.7, () => { if (gk) { giveTo(gk); pose(gk, 'catch', .7); } fire(ev); }, { pace: .4 }));
+      out.push(lazy(() => {
+        const holder = ownerP() || gk;
+        if (!holder) return [];
+        const mates = field(def).filter(p => U(def, p.x) > 14);
+        const mate = mates.length ? weighted(mates, p => 1 / (1 + Math.abs(U(def, p.x) - 30))) : null;
+        // Reposição: com a mão para perto ou chutão para o meio.
+        return mate ? [passTo(mate, null, { loft: Math.random() < .5 ? 0 : 9 })] : [];
+      }));
+      return out;
     }
-    function blocked(def, blocker, ev) {
+    function blocked(def, ev, side) {
+      const plan = d.shotPlan || {};
+      if (plan.blocker) pose(plan.blocker, 'block', .6);
+      const corner = (plan.rebound || ev.data?.rebound) === 'corner';
       return [
         S(.1, () => { fire(ev); }),
-        S(0, () => { kick(clamp(d.ball.x + rand(-12, 12), 3, 97), clamp(d.ball.y + rand(-14, 14), 4, 96), { speed: 18, side: def }); }, { flight: true }),
-        Math.random() < .55 ? collect(def) : collect(other(def)),
+        corner ? S(0, () => { const dir = d.ball.y < 50 ? -1 : 1; kick(X(side, 103), Y(side, 50 + dir * rand(8, 20)), { speed: 18, loft: 2, side }); }, { flight: true }) :
+          S(0, () => { kick(clamp(d.ball.x + rand(-12, 12), 3, 97), clamp(d.ball.y + rand(-14, 14), 4, 96), { speed: 18, side: def }); }, { flight: true }),
+        ...(corner ? [S(.3, null)] : [Math.random() < .55 ? collect(def) : collect(other(def))]),
       ];
     }
-    function wide(def, ev) {
-      return [
-        S(.5, () => { fire(ev); }, { pace: .35 }),
-        ...goalKick(def),
-      ];
+    function wide(def, ev, side) {
+      const plan = d.shotPlan || {};
+      const out = [];
+      if (plan.post) {
+        // Na trave: barulho no poste e a bola espirra para fora.
+        out.push(S(0, () => { mark(d.ball.x, d.ball.y, '💥 Trave', 1.2); d.woodwork = { until: d.t + .5 }; kick(X(side, rand(102, 105)), Y(side, 50 + plan.post * rand(POST + 3, POST + 10)), { speed: 20, loft: 1, side, shot: true }); }, { flight: true }));
+        if (ev) ev.post = true;
+      }
+      out.push(S(.5, () => { fire(ev); }, { pace: .35 }));
+      out.push(...goalKick(def));
+      return out;
     }
     function goalKick(def) {
       const gk = keeper(def);
@@ -424,7 +511,8 @@
       const penalty = Boolean(shot?.data?.penalty || outcome?.data?.penalty);
       const shooter = P(shot?.player) || P(outcome.type === 'shot_saved' ? outcome.other : outcome.player) || forwardMost(side);
       if (!shooter) return [S(.2, () => { fire(shot); fire(outcome); })];
-      if (penalty) return [S(0, () => fire(shot)), ...penaltyPlay(side, shooter, outcome)];
+      d.shotTick = outcome.tick;
+      if (penalty) { d.penaltyShot = shot; return [S(0, () => fire(shot)), ...penaltyPlay(side, shooter, outcome)]; }
       const assist = outcome.type === 'goal' ? P(outcome.data?.assist || outcome.other) : null;
       const spot = () => [X(side, rand(80, 88)), Y(side, rand(34, 66))];
       let shootFrom = null;
@@ -456,7 +544,7 @@
         }));
         return out;
       }));
-      steps.push(strike(side, shooter, outcome));
+      steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
     }
     function penaltyPlay(side, shooter, outcome) {
@@ -474,7 +562,7 @@
         setPiece(3.2, () => { place(spotX, 50); d.poss = side; d.owner = null; mark(spotX, 50, 'Pênalti', 1.2); }, outside, 1.1),
         S(.5, null, { pace: .4, over: outside }),
         S(.55, null, { pace: .9, over: p => p === shooter ? [spotX - (side === 'home' ? 1 : -1), 50] : outside(p) }),
-        strike(side, shooter, outcome, { over: p => p === shooter ? null : outside(p) }),
+        strike(side, shooter, outcome, { penalty: true, shot: d.penaltyShot, over: p => p === shooter ? null : outside(p) }),
       ];
     }
 
@@ -637,7 +725,11 @@
           if (next && SHOT_OUTCOMES.has(next.type)) { d.queue.splice(d.queue.indexOf(next), 1); return shotPlay(ev, next); }
           return [S(.05, () => fire(ev))];
         }
-        case 'goal': case 'shot_saved': case 'shot_off': case 'shot_blocked': case 'penalty_miss': case 'goal_disallowed':
+        case 'penalty_miss':
+          // O motor manda "pênalti perdido" junto com a defesa/chute para fora do mesmo lance: não é outro chute.
+          if (ev.tick === d.shotTick) return [S(.05, () => fire(ev))];
+          return shotPlay(null, ev);
+        case 'goal': case 'shot_saved': case 'shot_off': case 'shot_blocked': case 'goal_disallowed':
           return shotPlay(null, ev);
         case 'corner': return cornerPlay(ev, next);
         case 'foul': return foulPlay(ev, next);
@@ -687,10 +779,11 @@
       if (d.flight) {
         const f = d.flight;
         f.t = Math.min(f.dur, f.t + dt);
-        const k = f.t / f.dur, e = f.loft ? k : 1 - (1 - k) * (1 - k) * .55 - (1 - k) * .45 * (1 - k);
-        ball.x = f.fx + (f.tx - f.fx) * e; ball.y = f.fy + (f.ty - f.fy) * e; ball.z = f.loft * 4 * k * (1 - k);
+        // Chute: velocidade quase constante (a bola não "freia" antes da linha). Passe rasteiro: perde força no fim.
+        const k = f.t / f.dur, e = f.loft || f.shot ? k : 1 - (1 - k) * (1 - k) * .55 - (1 - k) * .45 * (1 - k);
+        ball.x = f.fx + (f.tx - f.fx) * e; ball.y = f.fy + (f.ty - f.fy) * e; ball.z = f.z0 * (1 - k) + f.z1 * k + f.loft * 4 * k * (1 - k);
         if (f.t >= f.dur) {
-          d.flight = null; ball.z = 0;
+          d.flight = null; ball.z = f.z1;
           const to = P(f.to);
           // Só domina quem chegou na bola; senão ela fica solta e o mais perto vai buscar.
           if (to && meters(to.x, to.y, ball.x, ball.y) < 2.6) { giveTo(to); d.ctrl = d.t + rand(.22, .42) + (3 - T(to.side).ritmo) * .08; }
@@ -749,7 +842,7 @@
     // ---------- interface ----------
     const api = {
       get ball() { return d.ball; }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; }, get ended() { return d.ended != null; },
+      get mark() { return d.mark; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.queue[0]?.tick ?? (d.steps.length || d.step ? d.playTick : null); }, get net() { return d.net; }, get backlog() { return d.queue.length; },
       hidden: d.hidden,

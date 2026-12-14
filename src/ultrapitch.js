@@ -1228,6 +1228,7 @@ globalThis.UltraPitch = (() => {
         let y = y0 - r * 1.05;
         if (p.pose === 'celebrate' && !calm) y -= Math.abs(Math.sin(v.t * 11 + p.seed)) * r * .9;
         else if (p.pose === 'wave' && !calm) y -= Math.abs(Math.sin(v.t * 5 + p.seed)) * r * .3;
+        else if (p.pose === 'header' && !calm) y -= r * .85;
         if (p.pose === 'slide' && !calm && Math.hypot(p.vx, p.vy) > .5) {
           c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = r * .5; c.lineCap = 'round'; c.beginPath();
           c.moveTo(x, y0); c.lineTo(x - p.vx * r * .9, y0 - p.vy * r * .3); c.stroke();
@@ -1239,6 +1240,9 @@ globalThis.UltraPitch = (() => {
         if (p.pose === 'dive') { c.rotate((p.vy > 0 ? 1 : -1) * .9); c.scale(1.35, .75); }
         else if (p.pose === 'down') c.scale(1.3, .55);
         else if (p.pose === 'kick') c.scale(1.12, 1.12);
+        else if (p.pose === 'header') c.scale(.95, 1.1);
+        else if (p.pose === 'catch') c.scale(1.05, 1.18);
+        else if (p.pose === 'block') c.scale(1.28, .95);
         else if (p.pose === 'slide') { c.rotate((p.vx >= 0 ? 1 : -1) * .45); c.scale(1.3, .78); }
         else if (p.pose === 'sad') { c.scale(.9, .9); c.globalAlpha = fade * .82; }
         // aro de quem está com a bola / meu time
@@ -1273,6 +1277,12 @@ globalThis.UltraPitch = (() => {
         c.globalAlpha = 1;
       }
       if (!ballDrawn) drawBall(c, ball, bx, by, bs, base);
+      // Bola dentro do gol (ou batendo nele): traves e travessão por cima dela, para ela ficar atrás da linha.
+      for (const goal of v.goals) {
+        const inside = Math.abs(ball.y - 50) < 7 && (goal.x0 ? ball.x > 99.2 : ball.x < .8);
+        const shake = dir.woodwork && dir.woodwork.until > dir.t && Math.abs(ball.x - goal.x0) < 4 ? Math.sin(v.t * 70) * 1.2 : 0;
+        if (inside || shake) drawFrame(c, goal, shake);
+      }
       // marca do lance (⚑, 🧤, etc.)
       const mk = dir.mark;
       if (mk && mk.icon) {
@@ -1295,6 +1305,12 @@ globalThis.UltraPitch = (() => {
       g.addColorStop(0, '#ffffff'); g.addColorStop(1, '#c9ced6');
       c.fillStyle = g; c.beginPath(); c.arc(bx, by - lift, r, 0, 7); c.fill();
       c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = .8; c.stroke();
+    }
+    function drawFrame(c, goal, shake = 0) {
+      const { pts, h } = goal, cam = v.cam;
+      const top = pts.map(([x, y]) => [x + shake, y - h * cam.wn / 105 * cam.s(50)]);
+      c.strokeStyle = '#fff'; c.lineWidth = Math.max(1.2, cam.wn / 300); c.beginPath();
+      c.moveTo(pts[0][0] + shake, pts[0][1]); c.lineTo(top[0][0], top[0][1]); c.lineTo(top[1][0], top[1][1]); c.lineTo(pts[1][0] + shake, pts[1][1]); c.stroke();
     }
     function drawGoal(c, goal, ripple) {
       const { pts, back, h } = goal, cam = v.cam;

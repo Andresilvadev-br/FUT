@@ -8112,24 +8112,41 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
       if (this.rng.next() < blockChance) {
         const blocker = [...opps].sort((p, q) => dist(p.x, p.y, shooter.x, shooter.y) - dist(q.x, q.y, shooter.x, shooter.y))[0];
         this.emit("shot_blocked", { side: OTHER2[side], player: blocker == null ? void 0 : blocker.id, other: shooter.id });
-        if (this.rng.next() < 0.35) return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+        const blockedEv = this.lastEvent("shot_blocked");
+        if (this.rng.next() < 0.35) {
+          annotate(blockedEv, { header, rebound: "corner" });
+          return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+        }
+        annotate(blockedEv, { header, rebound: "loose" });
         return this.looseBall(shooter.x, shooter.y, 10);
       }
       if (this.rng.next() >= onTarget) {
         this.emit("shot_off", { side, player: shooter.id });
+        annotate(this.lastEvent("shot_off"), { header, xg: data.xg, penalty });
         if (penalty) this.emit("penalty_miss", { side, player: shooter.id });
         return this.outOfPlay("goal_kick", OTHER2[side], ...toAbs(side, PITCH.length, PITCH.width / 2));
       }
-      if (this.rng.next() < pGoalGivenTarget) return this.goal(shooter, assist);
+      if (this.rng.next() < pGoalGivenTarget) {
+        this.goal(shooter, assist);
+        annotate(this.lastEvent("goal"), { header, penalty });
+        return;
+      }
       if (gkState) this.emit("shot_saved", { side: OTHER2[side], player: gkState.id, other: shooter.id, data: { xg: data.xg } });
+      const savedEv = gkState ? this.lastEvent("shot_saved") : null;
+      annotate(savedEv, { header, penalty });
       if (penalty) this.emit("penalty_miss", { side, player: shooter.id });
       const hold = gk ? clamp4(0.42 + gk.defesa / 280, 0.3, 0.8) : 0.3;
       if (gkState && this.rng.next() < hold) {
+        annotate(savedEv, { save: "hold" });
         this.ball.x = gkState.x;
         this.ball.y = gkState.y;
         return this.giveBall(gkState.id, 4);
       }
-      if (this.rng.next() < 0.45) return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+      if (this.rng.next() < 0.45) {
+        annotate(savedEv, { save: "corner" });
+        return this.outOfPlay("corner", side, ...this.cornerSpot(side, shooter.y));
+      }
+      annotate(savedEv, { save: "rebound" });
       return this.looseBall(...toAbs(side, PITCH.length - 8, PITCH.width / 2), 10);
     }
     defendersInLane(shooter) {
@@ -8312,12 +8329,22 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padd
       this.aerialDuel(taker, true);
     }
     // ──────────────────────────────────────────────── registro
+    /** O evento recém-emitido deste tipo neste tick (para anotar detalhes visuais). */
+    lastEvent(type) {
+      const e = this.events.at(-1);
+      return e && e.type === type && e.tick === this.tick ? e : null;
+    }
     emit(type, e) {
       if (this.phase === "finished" && type !== "full_time") return;
       this.events.push({ tick: this.tick, type, ...e });
     }
   };
   var HALF_LENGTH_TICKS = 45 * 60;
+  function annotate(e, info) {
+    if (!e) return;
+    const current = e.visual || {};
+    Object.defineProperty(e, "visual", { value: { ...current, ...info }, enumerable: false, configurable: true, writable: true });
+  }
   function withFormation(p, f) {
     const backs = FORMATIONS[f].filter((s) => s.position === "ZAG").length;
     if (backs === 3) p.boxDefense *= 1.18;
@@ -21312,7 +21339,20 @@ globalThis.SponsorArt = (() => {
     function kick(tx, ty, opts = {}) {
       const dist = meters(d.ball.x, d.ball.y, tx, ty), loft = opts.loft || 0;
       const speed = opts.speed || (loft ? LOFT : PASS);
-      d.flight = { fx: d.ball.x, fy: d.ball.y, tx, ty, t: 0, dur: Math.max(0.18, dist / speed, opts.minDur || 0), loft, to: opts.to ?? null, side: opts.side || d.poss };
+      d.flight = {
+        fx: d.ball.x,
+        fy: d.ball.y,
+        tx,
+        ty,
+        t: 0,
+        dur: Math.max(0.18, dist / speed, opts.minDur || 0),
+        loft,
+        to: opts.to ?? null,
+        side: opts.side || d.poss,
+        z0: opts.z0 ?? d.ball.z ?? 0,
+        z1: opts.z1 || 0,
+        shot: Boolean(opts.shot)
+      };
       d.owner = null;
       d.drib = null;
       return d.flight.dur;
@@ -21333,6 +21373,7 @@ globalThis.SponsorArt = (() => {
       d.poss = p.side;
       d.drib = null;
       d.flight = null;
+      d.ball.z = 0;
     }
     const atBall = (p) => p && meters(p.x, p.y, d.ball.x, d.ball.y) < 2.2;
     const reach = (p, max = 1.6) => S(max, null, { pace: 1, over: (q) => q === p ? [d.ball.x, d.ball.y] : null, done: () => atBall(p) });
@@ -21493,75 +21534,122 @@ globalThis.SponsorArt = (() => {
     function goalMouth(side) {
       return X(side, 100);
     }
+    const POST = 5.4, BAR = 2.7;
+    const heightAtLine = (u0, u1, z0, z1, loft) => {
+      const k = clamp((100 - u0) / Math.max(0.1, u1 - u0), 0, 1);
+      return z0 * (1 - k) + z1 * k + loft * 4 * k * (1 - k);
+    };
+    const crossAt = (u0, v0, u1, v1) => v0 + (v1 - v0) * clamp((100 - u0) / Math.max(0.1, u1 - u0), 0, 1);
     function strike(side, shooter, outcome, opts = {}) {
       const def = other(side), gk = keeper(def);
       return lazy(() => {
-        const ev = outcome;
+        var _a;
+        const ev = outcome, data = { ...((_a = opts.shot) == null ? void 0 : _a.data) || {}, ...(ev == null ? void 0 : ev.data) || {} };
         const type = (ev == null ? void 0 : ev.type) || "shot_off";
+        const header = Boolean(data.header), penalty = Boolean(opts.penalty || data.penalty);
         const steps = [];
-        let tx, ty, loft = 0, speed = SHOT, end = null, gkSpot = null;
-        if (type === "goal" || type === "goal_disallowed") {
-          tx = X(side, 99.5);
-          ty = 50 + rand(1, 4.8) * (Math.random() < 0.5 ? 1 : -1);
-          gkSpot = [X(side, 98), 50 + (ty - 50) * 0.4 + (Math.random() < 0.5 ? 3.5 : -3.5)];
-          if (Math.random() < 0.3) loft = 2.5;
-        } else if (type === "shot_saved") {
-          ty = 50 + rand(1.5, 4.5) * (Math.random() < 0.5 ? 1 : -1);
-          tx = X(side, 97.3);
-          gkSpot = [tx, ty];
-        } else if (type === "shot_blocked") {
-          const blocker = nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
-          tx = blocker ? blocker.x : d.ball.x + (side === "home" ? 4 : -4);
-          ty = blocker ? blocker.y : d.ball.y;
-          end = blocker;
-        } else {
-          tx = X(side, 103);
-          ty = 50 + rand(7, 13) * (Math.random() < 0.5 ? 1 : -1);
-          if (Math.random() < 0.35) {
-            ty = 50 + rand(-4, 4);
-            loft = 7;
-          }
-        }
+        let plan = null;
         steps.push(S(1.4, () => {
           d.drib = null;
         }, { pace: 0.9, over: (p) => {
-          var _a;
-          return p === shooter ? [d.ball.x, d.ball.y] : (_a = opts.over) == null ? void 0 : _a.call(opts, p);
+          var _a2;
+          return p === shooter ? [d.ball.x, d.ball.y] : (_a2 = opts.over) == null ? void 0 : _a2.call(opts, p);
         }, done: () => d.stepT > 0.2 && atBall(shooter), end: () => giveTo(shooter) }));
         steps.push(S(0, () => {
-          kick(tx, ty, { loft, speed, side });
-          pose(shooter, "kick", 0.3);
-          if (gkSpot && gk) pose(gk, "dive", 0.9);
+          const u0 = U(side, d.ball.x), v0 = V(side, d.ball.y), z0 = header ? rand(1.6, 2.2) : 0;
+          const gkv = gk ? V(side, gk.y) : 50, gku = gk ? U(side, gk.x) : 99;
+          const sideOf = () => Math.random() < 0.5 ? 1 : -1;
+          if (type === "goal" || type === "goal_disallowed") {
+            const dir = Math.abs(gkv - 50) > 1 ? -Math.sign(gkv - 50) : sideOf();
+            const v1 = 50 + dir * rand(1.8, POST - 0.7), u1 = rand(101, 101.7);
+            const style = header ? "header" : penalty ? Math.random() < 0.3 ? "high" : "low" : weighted(["low", "high", "mid", "chip"], (s) => ({ low: 3, high: 2, mid: 3, chip: u0 < 82 && gku < 96 ? 0.8 : 0 })[s]);
+            const z1 = style === "high" ? rand(1.7, 2.2) : style === "mid" ? rand(0.6, 1.3) : 0;
+            let loft = style === "chip" ? 3.2 : style === "header" ? 0.4 : 0;
+            if (heightAtLine(u0, u1, z0, z1, loft) > BAR - 0.4) loft = 0;
+            plan = {
+              u1,
+              v1,
+              z0,
+              z1: Math.min(z1, BAR - 0.5),
+              loft,
+              speed: style === "chip" ? 26 : SHOT,
+              gk: [gku > 97 ? gku : 98.6, clamp(50 + (v1 - 50) * 0.3 - dir * rand(1.5, 3.5), 47, 53)],
+              dive: Math.random() < 0.75
+            };
+          } else if (type === "shot_saved") {
+            const v1 = clamp(gkv + rand(-2.6, 2.6), 50 - POST + 0.8, 50 + POST - 0.8), u1 = clamp(Math.max(gku, 98.4), 98.4, 99.4);
+            const z1 = header ? rand(0.6, 2) : Math.random() < 0.35 ? rand(0.8, 1.9) : 0;
+            plan = { u1, v1, z0, z1, loft: 0, speed: SHOT * 0.9, gk: [u1, v1], dive: Math.abs(v1 - gkv) > 1.2 || Math.random() < 0.3, save: data.save || "hold" };
+          } else if (type === "shot_blocked") {
+            const blocker = P(ev.player) || nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
+            plan = { u1: blocker ? U(side, blocker.x) : u0 + 4, v1: blocker ? V(side, blocker.y) : v0, z0, z1: 0.4, loft: 0, speed: SHOT * 0.8, blocker, rebound: data.rebound };
+          } else {
+            const post = !penalty && !header && Math.random() < (Number(data.xg) > 0.15 ? 0.16 : 0.07);
+            const high = !post && (header ? Math.random() < 0.55 : Math.random() < 0.4);
+            const u1 = rand(103.5, 106);
+            if (post) {
+              const side1 = sideOf();
+              plan = { u1: 100, v1: 50 + side1 * (POST + 0.15), z0, z1: rand(0.3, 2), loft: 0, speed: SHOT, post: side1 };
+            } else if (high) {
+              const v1 = 50 + rand(-POST + 0.5, POST - 0.5);
+              let loft = 2.5;
+              for (let i = 0; i < 12 && heightAtLine(u0, u1, z0, 0, loft) < BAR + 0.9; i++) loft += 0.8;
+              plan = { u1, v1, z0, z1: 0, loft, speed: SHOT * 0.9 };
+            } else {
+              const dir = sideOf();
+              let v1 = 50 + dir * rand(POST + 1.6, POST + 7);
+              for (let i = 0; i < 8 && Math.abs(crossAt(u0, v0, u1, v1) - 50) < POST + 1.2; i++) v1 += dir * 1.5;
+              plan = { u1, v1, z0, z1: 0, loft: Math.random() < 0.3 ? 1.2 : 0, speed: SHOT };
+            }
+          }
+          d.shotPlan = plan;
+          const gkTo = plan.gk ? [X(side, plan.gk[0]), Y(side, plan.gk[1])] : null;
+          const gkRun = gk && gkTo ? meters(gk.x, gk.y, gkTo[0], gkTo[1]) / (RUN * 1.5) + 0.08 : 0;
+          kick(X(side, plan.u1), Y(side, plan.v1), { loft: plan.loft, speed: plan.speed, side, shot: true, z0: plan.z0, z1: plan.z1, minDur: type === "shot_saved" ? gkRun : 0 });
+          pose(shooter, header ? "header" : "kick", 0.35);
+          if (gk && gkTo) {
+            gk.dash = gkTo;
+            if (plan.dive) pose(gk, "dive", 0.9);
+          } else if (gk && type !== "shot_blocked") pose(gk, "dive", 0.7);
         }, { flight: true, pace: 1.4, over: (p) => {
-          var _a;
-          return p === gk && gkSpot ? gkSpot : (_a = opts.over) == null ? void 0 : _a.call(opts, p);
+          var _a2;
+          return p === gk && gk.dash ? gk.dash : (_a2 = opts.over) == null ? void 0 : _a2.call(opts, p);
+        }, end: () => {
+          if (gk) gk.dash = null;
         } }));
-        if (type === "goal") steps.push(...goalPlay(side, ev));
-        else if (type === "goal_disallowed") steps.push(...disallowed(side, ev));
-        else if (type === "shot_saved") steps.push(...saved(def, ev));
-        else if (type === "shot_blocked") steps.push(...blocked(def, end, ev));
-        else steps.push(...wide(def, ev));
+        steps.push(lazy(() => type === "goal" ? goalPlay(side, ev) : type === "goal_disallowed" ? disallowed(side, ev) : type === "shot_saved" ? saved(def, ev, side) : type === "shot_blocked" ? blocked(def, ev, side) : wide(def, ev, side)));
         return steps;
       });
+    }
+    function inNet(side) {
+      return S(0, () => {
+        const z = d.ball.z;
+        kick(X(side, 101.9), clamp(d.ball.y + rand(-0.6, 0.6), 45, 55), { speed: 6, z0: z, z1: 0, side, shot: true });
+        d.net = { side: X(side, 100) > 50 ? "r" : "l", until: d.t + 1.6 };
+      }, { flight: true });
     }
     function goalPlay(side, ev) {
       var _a;
       const scorer = P(((_a = ev.data) == null ? void 0 : _a.ownGoal) ? null : ev.player) || ownerP();
       const def = other(side);
       let flag = null;
+      const style = weighted(["slide", "crowd", "arms", "bench"], (s) => ({ slide: 3, crowd: 2, arms: 2, bench: 1 })[s]);
       return [
+        inNet(side),
         S(0.35, () => {
-          d.net = { side: X(side, 100) > 50 ? "r" : "l", until: d.t + 1.4 };
           fire(ev);
         }, { pace: 0.5 }),
         S(2.6, () => {
           var _a2;
-          flag = [X(side, 97), scorer && scorer.y < 50 ? 6 : 94];
+          const corner = scorer && scorer.y < 50 ? 6 : 94;
+          flag = style === "crowd" ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === "bench" ? [50 + (side === "home" ? -8 : 8), 99] : style === "arms" ? [X(side, 86), 50 + rand(-12, 12)] : [X(side, 97), corner];
           if (scorer) pose(scorer, "celebrate", 1.5);
           const assist = P(((_a2 = ev.data) == null ? void 0 : _a2.assist) || ev.other);
           if (assist) pose(assist, "celebrate", 2.6);
           const gk = keeper(side);
           if (gk) pose(gk, "celebrate", 2.6);
+          const beaten = keeper(def);
+          if (beaten) pose(beaten, "down", 1.2);
           for (const p of field(def)) pose(p, "sad", 3.4);
           d.party = { side, until: d.t + 2.6 };
         }, {
@@ -21569,7 +21657,8 @@ globalThis.SponsorArt = (() => {
           over: (p) => {
             if (p.side === def) return p.keeper ? [X(def, 2), 50] : [p.x, p.y];
             if (p === scorer) {
-              if (d.stepT > 1.5 && p.pose !== "slide") pose(p, "slide", 1.1);
+              if (style === "slide" && d.stepT > 1.5 && p.pose !== "slide") pose(p, "slide", 1.1);
+              if (style === "arms" && d.stepT > 1) pose(p, "wave", 1);
               return flag;
             }
             if (p.keeper) return [X(side, 14), 50];
@@ -21585,13 +21674,15 @@ globalThis.SponsorArt = (() => {
       ];
     }
     function disallowed(side, ev) {
+      var _a;
       const def = other(side);
+      const reason = String(((_a = ev.data) == null ? void 0 : _a.reason) || "impedimento");
+      const label = { impedimento: "Impedimento", falta: "Falta no ataque", mao: "Toque de mão" }[reason] || reason;
       return [
-        S(0.5, () => {
-          d.net = { side: X(side, 100) > 50 ? "r" : "l", until: d.t + 1 };
-        }, { pace: 0.5 }),
-        S(1.1, () => {
-          mark(d.ball.x, d.ball.y < 50 ? 4 : 96, "🚩");
+        inNet(side),
+        S(0.4, null, { pace: 0.5 }),
+        S(1.5, () => {
+          mark(d.ball.x, d.ball.y < 50 ? 4 : 96, "🚩 " + label, 1.6);
           fire(ev);
         }, { pace: 0.3 }),
         S(0.6, () => {
@@ -21604,40 +21695,84 @@ globalThis.SponsorArt = (() => {
         })
       ];
     }
-    function saved(def, ev) {
-      const gk = keeper(def);
-      return [
-        S(0.7, () => {
-          if (gk) giveTo(gk);
+    function saved(def, ev, side) {
+      var _a;
+      const gk = keeper(def), plan = d.shotPlan || {};
+      const save = plan.save || ((_a = ev.data) == null ? void 0 : _a.save) || "hold";
+      const out = [];
+      if (save === "corner") {
+        out.push(S(0, () => {
           fire(ev);
-        }, { pace: 0.4 }),
-        lazy(() => {
-          const holder = ownerP() || gk;
-          if (!holder) return [];
-          const mates = field(def).filter((p) => U(def, p.x) > 14);
-          const mate = mates.length ? weighted(mates, (p) => 1 / (1 + Math.abs(U(def, p.x) - 30))) : null;
-          return mate ? [passTo(mate, null, { loft: Math.random() < 0.5 ? 0 : 9 })] : [];
-        })
-      ];
+          mark(d.ball.x, d.ball.y, "🧤", 1);
+          const u0 = U(side, d.ball.x), u1 = rand(103.5, 106), dir = V(side, d.ball.y) < 50 ? -1 : 1;
+          let loft = 2;
+          for (let i = 0; i < 20 && heightAtLine(u0, u1, d.ball.z, 0, loft) < BAR + 0.7; i++) loft += 0.6;
+          kick(X(side, u1), Y(side, 50 + dir * rand(POST + 2, POST + 10)), { speed: 16, loft, side, shot: true });
+          if (gk) pose(gk, "dive", 0.8);
+        }, { flight: true }));
+        out.push(S(0.4, null, { pace: 0.4 }));
+        return out;
+      }
+      if (save === "rebound") {
+        out.push(S(0, () => {
+          fire(ev);
+          mark(d.ball.x, d.ball.y, "🧤", 1);
+          kick(X(side, rand(86, 92)), Y(side, rand(30, 70)), { speed: 18, side, shot: true });
+          if (gk) pose(gk, "down", 1.2);
+        }, { flight: true }));
+        out.push(Math.random() < 0.55 ? collect(side) : collect(def));
+        return out;
+      }
+      out.push(S(0.7, () => {
+        if (gk) {
+          giveTo(gk);
+          pose(gk, "catch", 0.7);
+        }
+        fire(ev);
+      }, { pace: 0.4 }));
+      out.push(lazy(() => {
+        const holder = ownerP() || gk;
+        if (!holder) return [];
+        const mates = field(def).filter((p) => U(def, p.x) > 14);
+        const mate = mates.length ? weighted(mates, (p) => 1 / (1 + Math.abs(U(def, p.x) - 30))) : null;
+        return mate ? [passTo(mate, null, { loft: Math.random() < 0.5 ? 0 : 9 })] : [];
+      }));
+      return out;
     }
-    function blocked(def, blocker, ev) {
+    function blocked(def, ev, side) {
+      var _a;
+      const plan = d.shotPlan || {};
+      if (plan.blocker) pose(plan.blocker, "block", 0.6);
+      const corner = (plan.rebound || ((_a = ev.data) == null ? void 0 : _a.rebound)) === "corner";
       return [
         S(0.1, () => {
           fire(ev);
         }),
-        S(0, () => {
+        corner ? S(0, () => {
+          const dir = d.ball.y < 50 ? -1 : 1;
+          kick(X(side, 103), Y(side, 50 + dir * rand(8, 20)), { speed: 18, loft: 2, side });
+        }, { flight: true }) : S(0, () => {
           kick(clamp(d.ball.x + rand(-12, 12), 3, 97), clamp(d.ball.y + rand(-14, 14), 4, 96), { speed: 18, side: def });
         }, { flight: true }),
-        Math.random() < 0.55 ? collect(def) : collect(other(def))
+        ...corner ? [S(0.3, null)] : [Math.random() < 0.55 ? collect(def) : collect(other(def))]
       ];
     }
-    function wide(def, ev) {
-      return [
-        S(0.5, () => {
-          fire(ev);
-        }, { pace: 0.35 }),
-        ...goalKick(def)
-      ];
+    function wide(def, ev, side) {
+      const plan = d.shotPlan || {};
+      const out = [];
+      if (plan.post) {
+        out.push(S(0, () => {
+          mark(d.ball.x, d.ball.y, "💥 Trave", 1.2);
+          d.woodwork = { until: d.t + 0.5 };
+          kick(X(side, rand(102, 105)), Y(side, 50 + plan.post * rand(POST + 3, POST + 10)), { speed: 20, loft: 1, side, shot: true });
+        }, { flight: true }));
+        if (ev) ev.post = true;
+      }
+      out.push(S(0.5, () => {
+        fire(ev);
+      }, { pace: 0.35 }));
+      out.push(...goalKick(def));
+      return out;
     }
     function goalKick(def) {
       const gk = keeper(def);
@@ -21713,7 +21848,11 @@ globalThis.SponsorArt = (() => {
         fire(shot);
         fire(outcome);
       })];
-      if (penalty) return [S(0, () => fire(shot)), ...penaltyPlay(side, shooter, outcome)];
+      d.shotTick = outcome.tick;
+      if (penalty) {
+        d.penaltyShot = shot;
+        return [S(0, () => fire(shot)), ...penaltyPlay(side, shooter, outcome)];
+      }
       const assist = outcome.type === "goal" ? P(((_c = outcome.data) == null ? void 0 : _c.assist) || outcome.other) : null;
       const spot = () => [X(side, rand(80, 88)), Y(side, rand(34, 66))];
       let shootFrom = null;
@@ -21746,7 +21885,7 @@ globalThis.SponsorArt = (() => {
         }));
         return out;
       }));
-      steps.push(strike(side, shooter, outcome));
+      steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
     }
     function penaltyPlay(side, shooter, outcome) {
@@ -21769,7 +21908,7 @@ globalThis.SponsorArt = (() => {
         }, outside, 1.1),
         S(0.5, null, { pace: 0.4, over: outside }),
         S(0.55, null, { pace: 0.9, over: (p) => p === shooter ? [spotX - (side === "home" ? 1 : -1), 50] : outside(p) }),
-        strike(side, shooter, outcome, { over: (p) => p === shooter ? null : outside(p) })
+        strike(side, shooter, outcome, { penalty: true, shot: d.penaltyShot, over: (p) => p === shooter ? null : outside(p) })
       ];
     }
     function cornerPlay(ev, next) {
@@ -21989,11 +22128,13 @@ globalThis.SponsorArt = (() => {
           }
           return [S(0.05, () => fire(ev))];
         }
+        case "penalty_miss":
+          if (ev.tick === d.shotTick) return [S(0.05, () => fire(ev))];
+          return shotPlay(null, ev);
         case "goal":
         case "shot_saved":
         case "shot_off":
         case "shot_blocked":
-        case "penalty_miss":
         case "goal_disallowed":
           return shotPlay(null, ev);
         case "corner":
@@ -22079,13 +22220,13 @@ globalThis.SponsorArt = (() => {
       if (d.flight) {
         const f = d.flight;
         f.t = Math.min(f.dur, f.t + dt);
-        const k2 = f.t / f.dur, e = f.loft ? k2 : 1 - (1 - k2) * (1 - k2) * 0.55 - (1 - k2) * 0.45 * (1 - k2);
+        const k2 = f.t / f.dur, e = f.loft || f.shot ? k2 : 1 - (1 - k2) * (1 - k2) * 0.55 - (1 - k2) * 0.45 * (1 - k2);
         ball.x = f.fx + (f.tx - f.fx) * e;
         ball.y = f.fy + (f.ty - f.fy) * e;
-        ball.z = f.loft * 4 * k2 * (1 - k2);
+        ball.z = f.z0 * (1 - k2) + f.z1 * k2 + f.loft * 4 * k2 * (1 - k2);
         if (f.t >= f.dur) {
           d.flight = null;
-          ball.z = 0;
+          ball.z = f.z1;
           const to = P(f.to);
           if (to && meters(to.x, to.y, ball.x, ball.y) < 2.6) {
             giveTo(to);
@@ -22167,6 +22308,12 @@ globalThis.SponsorArt = (() => {
       },
       get ended() {
         return d.ended != null;
+      },
+      get woodwork() {
+        return d.woodwork;
+      },
+      get t() {
+        return d.t;
       },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() {
@@ -24164,6 +24311,7 @@ globalThis.SponsorArt = (() => {
         let y = y0 - r * 1.05;
         if (p.pose === "celebrate" && !calm) y -= Math.abs(Math.sin(v.t * 11 + p.seed)) * r * 0.9;
         else if (p.pose === "wave" && !calm) y -= Math.abs(Math.sin(v.t * 5 + p.seed)) * r * 0.3;
+        else if (p.pose === "header" && !calm) y -= r * 0.85;
         if (p.pose === "slide" && !calm && Math.hypot(p.vx, p.vy) > 0.5) {
           c.strokeStyle = "rgba(255,255,255,.35)";
           c.lineWidth = r * 0.5;
@@ -24183,6 +24331,9 @@ globalThis.SponsorArt = (() => {
           c.scale(1.35, 0.75);
         } else if (p.pose === "down") c.scale(1.3, 0.55);
         else if (p.pose === "kick") c.scale(1.12, 1.12);
+        else if (p.pose === "header") c.scale(0.95, 1.1);
+        else if (p.pose === "catch") c.scale(1.05, 1.18);
+        else if (p.pose === "block") c.scale(1.28, 0.95);
         else if (p.pose === "slide") {
           c.rotate((p.vx >= 0 ? 1 : -1) * 0.45);
           c.scale(1.3, 0.78);
@@ -24263,6 +24414,11 @@ globalThis.SponsorArt = (() => {
         c.globalAlpha = 1;
       }
       if (!ballDrawn) drawBall(c, ball, bx, by, bs, base);
+      for (const goal of v.goals) {
+        const inside = Math.abs(ball.y - 50) < 7 && (goal.x0 ? ball.x > 99.2 : ball.x < 0.8);
+        const shake = dir.woodwork && dir.woodwork.until > dir.t && Math.abs(ball.x - goal.x0) < 4 ? Math.sin(v.t * 70) * 1.2 : 0;
+        if (inside || shake) drawFrame(c, goal, shake);
+      }
       const mk = dir.mark;
       if (mk && mk.icon) {
         const [mx, my, ms] = cam.p(mk.x, mk.y);
@@ -24296,6 +24452,18 @@ globalThis.SponsorArt = (() => {
       c.fill();
       c.strokeStyle = "rgba(0,0,0,.45)";
       c.lineWidth = 0.8;
+      c.stroke();
+    }
+    function drawFrame(c, goal, shake = 0) {
+      const { pts, h } = goal, cam = v.cam;
+      const top = pts.map(([x, y]) => [x + shake, y - h * cam.wn / 105 * cam.s(50)]);
+      c.strokeStyle = "#fff";
+      c.lineWidth = Math.max(1.2, cam.wn / 300);
+      c.beginPath();
+      c.moveTo(pts[0][0] + shake, pts[0][1]);
+      c.lineTo(top[0][0], top[0][1]);
+      c.lineTo(top[1][0], top[1][1]);
+      c.lineTo(pts[1][0] + shake, pts[1][1]);
       c.stroke();
     }
     function drawGoal(c, goal, ripple) {
@@ -28596,8 +28764,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       feed.unshift({ min, type, side: keySide, text });
       if (feed.length > 40) feed.length = 40;
     };
-    const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: event.data, tick: entry.match.tick, reveal: () => {
-      show == null ? void 0 : show();
+    const info = { ...event.data || {}, ...event.visual || {} };
+    const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
+      show == null ? void 0 : show(this);
       feed.version = (feed.version || 0) + 1;
       if (live) live.dirty = true;
     } });
@@ -28614,14 +28783,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       case "shot_saved":
         push(() => {
-          say("save", name(event.other) + " finaliza, " + name(event.player) + " defende");
-          bubble("Defesa de " + name(event.player));
+          const how = info.save === "corner" ? " espalma para escanteio" : info.save === "rebound" ? " espalma, rebote na área" : " defende";
+          say("save", name(event.other) + (info.header ? " cabeceia, " : " finaliza, ") + name(event.player) + how);
+          bubble((info.save === "corner" || info.save === "rebound" ? "Espalmou! " : "Defesa de ") + name(event.player));
           view2.react("save", rival);
         });
         break;
       case "shot_off":
-        push(() => {
-          say("shot_off", name(event.player) + " chuta para fora");
+        push((ev) => {
+          const post = ev == null ? void 0 : ev.post;
+          say("shot_off", name(event.player) + (post ? " acerta a trave!" : info.header ? " cabeceia para fora" : " chuta para fora"));
+          if (post) bubble("Na trave!");
           view2.react("miss", side);
         });
         break;
@@ -28634,11 +28806,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       case "goal":
         dir.hidden[side] = (dir.hidden[side] || 0) + 1;
         push(() => {
-          var _a2, _b2, _c2, _d2, _e2, _f;
+          var _a2, _b2, _c2, _d2, _e2;
           dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
-          say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + (((_c2 = event.data) == null ? void 0 : _c2.penalty) ? " (pênalti)" : "") + " · " + team(side));
-          const current = ((_d2 = live.mms) == null ? void 0 : _d2.find((item) => item.index === mm.index)) || mm;
-          mobileGoal(current, side, ((_e2 = event.data) == null ? void 0 : _e2.ownGoal) ? null : event.player, ((_f = event.data) == null ? void 0 : _f.assist) || event.other);
+          say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + (info.penalty ? " (pênalti)" : info.header ? " (de cabeça)" : "") + " · " + team(side));
+          const current = ((_c2 = live.mms) == null ? void 0 : _c2.find((item) => item.index === mm.index)) || mm;
+          mobileGoal(current, side, ((_d2 = event.data) == null ? void 0 : _d2.ownGoal) ? null : event.player, ((_e2 = event.data) == null ? void 0 : _e2.assist) || event.other);
           current.view.react("goal", side);
         });
         break;
@@ -28671,8 +28843,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       case "goal_disallowed":
         push(() => {
-          say("goal_disallowed", "Gol anulado · " + team(side));
-          bubble("Gol anulado");
+          var _a2, _b2;
+          const why = { impedimento: "impedimento", falta: "falta no ataque", mao: "toque de mão" }[(_a2 = event.data) == null ? void 0 : _a2.reason] || ((_b2 = event.data) == null ? void 0 : _b2.reason) || "impedimento";
+          say("goal_disallowed", "Gol anulado (" + why + ") · " + team(side));
+          bubble("Gol anulado: " + why);
           view2.react("boo", side);
         });
         break;
