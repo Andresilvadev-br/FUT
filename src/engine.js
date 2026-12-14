@@ -1287,7 +1287,7 @@ globalThis.V2 = (() => {
   }
   // Público e renda: ocupação do estádio pela força e pela fase do mandante (determinística).
   function attendance(state, fixture, home, away) {
-    const capacity = Math.round(capacityOf(home) * (home.works ? .9 : 1)); // obra grande fecha um setor
+    const capacity = Math.round(capacityOf(home) * (home.works ? .9 : 1) * (home.sanction?.games > 0 ? 1 - home.sanction.sector : 1)); // obra grande ou punição fecha um setor
     const rng = random(matchSeed(state, fixture) + '|publico');
     const row = state.leagues[home.country + '-' + home.division]?.table[home.id];
     const form = row && row.games ? (row.points / (row.games * 3) - .45) * .5 : 0;
@@ -2994,6 +2994,7 @@ globalThis.V2 = (() => {
     if (state.complete || round.week !== state.week || round.year !== state.year) throw Error('Esta rodada já foi encerrada.');
     const healing = new Set(Object.values(state.clubs).flatMap(club => club.players.filter(player => player.injury > 0).map(player => player.id)));
     const results = round.entries.map(entry => settleFixture(state, entry));
+    for (const result of results) if (!result.cup && !result.forfeit) { const invasion = pitchInvasion(state, result, result.hg, result.ag); if (invasion) result.invasion = invasion; }
     for (const result of results) if (!result.cup) updateTable(state, result);
     applyCupResults(state, results);
     for (const cup of Object.values(state.cups)) {
@@ -3017,9 +3018,11 @@ globalThis.V2 = (() => {
       if (!club || club.guest || result.forfeit) continue;
       cash(club, state.week, 'Bilheteria · ' + result.crowd.toLocaleString('pt-BR') + ' torcedores', Math.round(result.crowd * ticketPrice(club)), 'bilheteria');
       club.occupancy = [...(club.occupancy || []), result.crowd / capacityOf(club)].slice(-5);
+      if (club.sanction && --club.sanction.games <= 0) delete club.sanction;
       const screens = arenaGain(club, 'screen');
       if (screens > 0) cash(club, state.week, 'Telão e placas de LED', Math.round(result.crowd * .9 * screens), 'bilheteria');
     }
+    for (const result of results) if (result.invasion) applyInvasion(state, result);
     roundEconomy(state, results);
     aiEconomy(state);
     reviewStaff(state);
@@ -5116,6 +5119,79 @@ globalThis.V2 = (() => {
       }
     });
   }
+  /* ---------- Invasão de campo (rara, decidida aqui, mostrada pelo campo 2D) ----------
+     Festa: o mandante garante título, acesso ou permanência com esse resultado, em casa. Protesto: goleada sofrida
+     ou clássico perdido em casa com a torcida em pé de guerra. Determinística pela semente da partida, calculada com a
+     tabela de antes da rodada (a mesma que a tela ao vivo enxerga). Consequência: multa e, no protesto, setor interditado. */
+  function money(value) {
+    const abs = Math.abs(value);
+    if (abs >= 1e6) { const m = Math.round(abs / 1e5) / 10; return 'R$ ' + String(m).replace('.', ',') + (m >= 2 ? ' milhões' : ' milhão'); }
+    return abs >= 1000 ? 'R$ ' + Math.round(abs / 1000) + ' mil' : 'R$ ' + abs;
+  }
+  // Jogos de liga que faltam a cada clube a partir desta semana (contados uma vez por rodada).
+  const leftCache = new WeakMap();
+  function leagueLeft(state, league, clubId, fixture) {
+    let cache = leftCache.get(state);
+    if (!cache || cache.week !== state.week || cache.year !== state.year || cache.fixtures !== state.fixtures) {
+      cache = { week: state.week, year: state.year, fixtures: state.fixtures, counts: new Map() };
+      for (const item of state.fixtures || []) if (item.week >= state.week && state.leagues[item.comp]) {
+        for (const id of [item.home, item.away]) cache.counts.set(item.comp + '|' + id, (cache.counts.get(item.comp + '|' + id) || 0) + 1);
+      }
+      leftCache.set(state, cache);
+    }
+    const left = cache.counts.get(league.id + '|' + clubId) || 0;
+    return fixture && fixture.week >= state.week && (fixture.home === clubId || fixture.away === clubId) ? left - 1 : left;
+  }
+  function clinchOf(state, league, clubId, fixture, gained) {
+    const rows = Object.values(league.table), me = league.table[clubId];
+    if (!me) return null;
+    const mine = me.points + gained, size = rows.length, drop = league.relegated || 0;
+    const up = state.clubs[clubId]?.division > 1 ? Math.max(1, league.promoted || 2) : 0;
+    let threats = 0, below = 0;
+    for (const row of rows) {
+      if (row.id === clubId) continue;
+      const extra = row.id === fixture.home || row.id === fixture.away ? (gained === 3 ? 0 : gained === 1 ? 1 : 3) : 0;
+      const max = row.points + extra + 3 * leagueLeft(state, league, row.id, fixture);
+      if (max >= mine) threats++; else below++;
+    }
+    const rank = 1 + rows.filter(row => row.points > me.points).length; // posição antes da rodada: só comemora quem estava ameaçado
+    return { title: threats === 0, up: up > 0 && threats < up, safe: drop > 0 && below >= drop && size > drop && rank >= size - drop - 1 };
+  }
+  function pitchInvasion(state, fixture, hg, ag) {
+    if (!fixture || fixture.cup || !state.leagues?.[fixture.comp] || hg == null) return null;
+    const league = state.leagues[fixture.comp], home = state.clubs[fixture.home], away = state.clubs[fixture.away];
+    if (!home || !away || home.guest) return null;
+    const rng = random(hash(state.seed + '|' + state.year + '|' + fixture.id) + '|invasao');
+    const roll = rng();
+    if (hg >= ag && leagueLeft(state, league, home.id, fixture) <= Math.ceil(Object.keys(league.table).length / 2)) {
+      const after = clinchOf(state, league, home.id, fixture, hg > ag ? 3 : 1), before = clinchOf(state, league, home.id, fixture, 0);
+      const reason = after?.title && !before?.title && home.division === 1 ? 'titulo' : after?.up && !before?.up ? 'acesso' : after?.safe && !before?.safe ? 'permanencia' : null;
+      if (reason && roll < (reason === 'titulo' ? .6 : .45)) return { kind: 'festa', reason, club: home.id };
+    }
+    if (ag > hg) {
+      const index = state.coaches.findIndex(coach => coach.clubId === home.id);
+      const mood = index >= 0 && state.coaches[index].office?.clubId === home.id ? state.coaches[index].office.fans : boardConfidence(state, home.id);
+      const derby = derbyOf(home, away);
+      if ((ag - hg >= 3 && mood < 34 && roll < .3) || (derby && ag - hg >= 2 && mood < 40 && roll < .25)) return { kind: 'protesto', reason: derby ? 'classico' : 'goleada', club: home.id };
+    }
+    return null;
+  }
+  const INVASION_TEXT = { titulo: 'comemorar o título', acesso: 'comemorar o acesso', permanencia: 'comemorar a permanência', goleada: 'protestar contra a goleada', classico: 'protestar contra a derrota no clássico' };
+  function applyInvasion(state, result) {
+    const invasion = result.invasion, club = invasion && state.clubs[invasion.club];
+    if (!club) return;
+    const capacity = capacityOf(club), fine = Math.round(capacity * (invasion.kind === 'festa' ? 1.5 : 4) / 1000) * 1000 || 1000;
+    cash(club, state.week, 'Multa · invasão de campo', -fine, 'outros');
+    if (invasion.kind === 'protesto') club.sanction = { sector: .5, games: 1, reason: 'invasão de campo' };
+    state.news.unshift({ week: state.week, text: 'Torcedores do ' + club.name + ' invadiram o gramado para ' + INVASION_TEXT[invasion.reason] + '. Multa de ' + money(fine) +
+      (invasion.kind === 'protesto' ? ' e metade do estádio interditada no próximo jogo em casa.' : '.') });
+    const index = state.coaches.findIndex(coach => coach.clubId === club.id), office = index >= 0 && state.coaches[index].office;
+    if (office && office.clubId === club.id) {
+      const delta = invasion.kind === 'festa' ? { fans: 5, board: -1 } : { board: -4, press: -4, squad: -2 };
+      nudge(office, delta);
+      officeLog(office, state, invasion.kind === 'festa' ? 'Invasão festiva no gramado (multa ' + money(fine) + ')' : 'Protesto da torcida no gramado (multa ' + money(fine) + ')', delta);
+    }
+  }
   function seasonOffices(state) {
     state.coaches.forEach((coach, index) => {
       const office = coach.office;
@@ -5714,7 +5790,7 @@ globalThis.V2 = (() => {
   return { resultPlayers, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
