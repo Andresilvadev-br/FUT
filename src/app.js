@@ -3186,7 +3186,8 @@
     const crowded = upMatches().length > 2 || Boolean(document.documentElement.dataset.mob), cfg = UltraPitch.get();
     const saved = live.upFloat[index] || {};
     const one = (name, on) => ({ on: saved[name]?.on ?? on, forced: saved[name]?.on === true, x: saved[name]?.x ?? null, y: saved[name]?.y ?? null });
-    return { xi: one('xi', !crowded), stats: one('stats', cfg.showStats), feed: one('feed', cfg.showFeed) };
+    const duel = humanSidesOf(live.entries[index]).length > 1;
+    return { xi: one('xi', !crowded || duel), ...(duel ? { xiB: one('xiB', true) } : {}), stats: one('stats', cfg.showStats), feed: one('feed', cfg.showFeed) };
   }
   function upXiSide(index) {
     const chosen = live.upXi?.[index];
@@ -3237,13 +3238,19 @@
   }
   // Titulares ao vivo: posição, número, nome, energia e nota (a mesma conta da nota final do motor).
   function upXiPaint(mm) {
-    const list = mm.el.xi, node = list?.closest('.upx-float');
+    if (mm.el.xiB) { upXiList(mm, 'xi', 'home'); upXiList(mm, 'xiB', 'away'); }
+    else upXiList(mm, 'xi', upXiSide(mm.index));
+  }
+  function upXiList(mm, name, side) {
+    const list = mm.el[name], node = list?.closest('.upx-float');
     if (!list || !node || node.hidden) return;
-    const match = live.entries[mm.index].match, side = upXiSide(mm.index);
-    const key = side + '|' + match.tick + '|' + match.events.length;
-    const now = performance.now();
-    if (key === mm.xiKey || (mm.xiAt && now - mm.xiAt < 900 && mm.xiKey?.startsWith(side + '|'))) return;
-    mm.xiKey = key; mm.xiAt = now;
+    const match = live.entries[mm.index].match;
+    const key = side + '|' + match.tick + '|' + match.events.length, now = performance.now();
+    mm.xiKeys ||= {}; mm.xiAts ||= {};
+    if (mm.xiKey === '') { mm.xiKeys = {}; mm.xiKey = null; }
+    const last = mm.xiKeys[name] || '';
+    if (key === last || (mm.xiAts[name] && now - mm.xiAts[name] < 900 && last.startsWith(side + '|'))) return;
+    mm.xiKeys[name] = key; mm.xiAts[name] = now;
     const squad = V2.liveSquad(match, side);
     const rows = squad.onPitch.slice().sort((a, b) => a.slot - b.slot);
     const tone = value => value >= 7.5 ? 'top' : value >= 6.8 ? 'good' : value >= 6 ? 'mid' : 'low';
@@ -3268,7 +3275,7 @@
     const box = (name, title, head, body) => { const f = floats[name]; return '<div class="upx-float upx-' + name + '" data-float="' + name + '"' + (f.on ? '' : ' hidden') + (f.forced ? ' data-on="1"' : '') +
       (f.x != null ? ' style="left:' + f.x + '%;top:' + f.y + '%;right:auto;bottom:auto"' : '') + '><header class="upx-fhead" data-float-drag="' + name + '" title="Arraste para mover"><b><i aria-hidden="true">⠿</i> ' + title + '</b>' + head +
       '<button type="button" class="upx-fx" data-action="up-float" data-value="' + index + '|' + name + '|0" aria-label="Fechar ' + title + '">✕</button></header>' + body + '</div>'; };
-    const xiSide = upXiSide(index), xiMode = live.upXiMode || 'both';
+    const xiSide = upXiSide(index);
     const xiHead = '<span class="upx-ftabs">' + ['home', 'away'].map(key => '<button type="button" class="' + (xiSide === key ? 'on' : '') + '" data-action="up-xi" data-value="' + index + '|side|' + key + '">' + esc(teamAbbr(key === 'home' ? home : away)) + '</button>').join('') + '</span>';
     const venue = esc(home.stadium || 'Estádio') + ' · ' + Number(entry.crowd || 0).toLocaleString('pt-BR') + ' torcedores';
     const style = '--home:' + homeColor + ';--home-ink:' + inkFor(homeColor) + ';--away:' + visitor + ';--away-ink:' + inkFor(visitor) + ';--up-accent:' + cfg.accent + ';--up-panel:' + cfg.panelOpacity + ';--up-font:' + cfg.fontScale +
@@ -3277,7 +3284,11 @@
       '<div class="upx-stage" data-mm="field"><canvas class="upx-canvas" data-mm="canvas" aria-label="Partida ' + esc(home.name) + ' x ' + esc(away.name) + '" role="img"></canvas>' +
         '<div class="upx-score" draggable="true" data-up-drag="' + index + '" title="Arraste para reorganizar"><span class="upx-clock" data-mm="clock"></span>' + team(home, 'home') + '<b class="upx-goals" data-mm="score"></b>' + team(away, 'away') +
           '<i class="upx-prog"><i data-mm="progress"></i></i></div>' +
-        box('xi', 'Titulares ao vivo', xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>') +
+        (sides.length > 1
+          // Confronto direto: um painel para cada treinador, preso ao próprio time (mandante à esquerda, visitante à direita).
+          ? ['home', 'away'].map(key => box(key === 'home' ? 'xi' : 'xiB', esc(coach(key)?.name || (key === 'home' ? 'Mandante' : 'Visitante')) + ' · ' + esc(teamAbbr(key === 'home' ? home : away)),
+              '<i class="upx-chip" style="background:' + (key === 'home' ? homeColor : visitor) + '"></i>', '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="' + (key === 'home' ? 'xi' : 'xiB') + '"></ol>')).join('')
+          : box('xi', 'Titulares ao vivo', xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) +
         box('stats', 'Estatísticas', '', '<div class="upx-stats-body" data-mm="stats"></div>') +
         box('feed', 'Lances', '', '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') +
         '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div>' +
@@ -3579,6 +3590,7 @@
   const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
+  window.__brasfcTest = { draft: () => draft, catalog: () => activeCatalog() }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;
@@ -4423,9 +4435,12 @@
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       // MultiView: destaca um jogo (maior) sem esconder os outros; clicar de novo volta à grade igual.
       case 'up-float': if (live) {
-        const [index, name, state] = value.split('|'), i = Number(index), now = upFloats(i)[name];
+        const [index, name, state] = value.split('|'), i = Number(index), floats = upFloats(i), now = floats[name];
         const on = state === '0' ? false : !now.on;
-        upFloatSet(i, name, { on }); upFloatApply(i);
+        upFloatSet(i, name, { on });
+        // No confronto direto o botão de titulares abre/fecha os dois painéis (o ✕ de cada um fecha só o dele).
+        if (name === 'xi' && floats.xiB && state !== '0') upFloatSet(i, 'xiB', { on });
+        upFloatApply(i);
       } return;
       case 'up-xi': if (live) {
         const [index, , side] = value.split('|');

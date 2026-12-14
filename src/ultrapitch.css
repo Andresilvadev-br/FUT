@@ -253,3 +253,17 @@ html[data-mob] .upx-xi { left: 6px; top: 50px; width: min(260px, 82%); max-heigh
 html[data-mob] .upx-tools .upx-icon { width: 34px; height: 34px; }
 html[data-mob="port"] .upx-grid.n1 .upx-xi { top: calc(min(60%, 86vw) + 8px); bottom: 50px; max-height: none; width: auto; right: 6px; z-index: 5; }
 [data-up-theme="claro"] .upx-xi { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
+/* confronto direto: titulares dos dois lados e estatísticas no centro, embaixo */
+.upx.duel .upx-xiB { position: absolute; right: 10px; left: auto; top: 58px; }
+.upx-xiB { position: absolute; width: min(268px, 38%); max-height: calc(100% - 120px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 7px 8px; border-radius: 8px;
+  background: rgba(8, 12, 18, var(--up-panel, .85)); color: #e6edf3; font-size: .8em; box-shadow: 0 8px 24px #0007; }
+.upx.duel .upx-xi .upx-fhead, .upx.duel .upx-xiB .upx-fhead { border-bottom-width: 2px; }
+.upx.duel .upx-xi .upx-fhead { border-bottom-color: var(--home); }
+.upx.duel .upx-xiB .upx-fhead { border-bottom-color: var(--away); }
+.upx-fhead .upx-chip { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.upx.duel .upx-stats:not([style]) { right: auto; left: 50%; top: auto; bottom: 50px; transform: translateX(-50%); width: min(240px, 30%); }
+.upx.duel .upx-feed:not([style]) { bottom: 50px; }
+.upx-grid.n3 .upx-xiB, .upx-grid.n4 .upx-xiB, .upx-grid.n5 .upx-xiB { width: min(220px, 46%); font-size: .74em; }
+html[data-mob] .upx.duel .upx-xiB { right: 6px; top: 50px; width: min(220px, 48%); }
+html[data-mob] .upx.duel .upx-xi { width: min(220px, 48%); }
+[data-up-theme="claro"] .upx-xiB { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
