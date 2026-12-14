@@ -18245,6 +18245,26 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.0.1",
+    date: "2026-12-14",
+    title: "Tática em campo",
+    summary: "A partida 2D agora joga do jeito que você mandou: posse, laterais, bola longa, pressão e altura do bloco aparecem em campo, e os passes chegam no companheiro. No celular, imagem bem mais nítida.",
+    highlights: [
+      { demo: "steps", title: "Tática em campo", text: "Posse troca passes curtos, bola longa liga direto, jogo pelas laterais abre o time e sobe os laterais, marcação alta pressiona com até três jogadores e o bloco alto, médio ou baixo muda a altura da defesa." },
+      { demo: "steps", title: "Passes de verdade", text: "O passe vai para onde o companheiro vai estar, ele corre e domina. Nada de bola parando no meio do nada." }
+    ],
+    novidades: [
+      "Ao recuperar a bola o time contra-ataca ou segura; ao perder, pressiona ou recompõe, conforme as instruções."
+    ],
+    melhorias: [
+      "Celular: partida e cenários desenhados na resolução da tela (até 3x).",
+      "Celular: um treinador e uma tela só; estatísticas e lances sem sobrepor.",
+      "Barra superior: o Estádio só fica destacado quando aberto."
+    ],
+    otimizacoes: [],
+    correcoes: ["Passes que paravam longe do jogador e outro boneco pegava."]
+  },
+  {
     version: "2.0.0",
     date: "2026-12-14",
     title: "Stadium Experience",
@@ -19084,7 +19104,7 @@ globalThis.SponsorArt = (() => {
     });
   }
   function size() {
-    dpr = Math.min(devicePixelRatio || 1, quality.effects > 0.8 ? 1.5 : 1);
+    dpr = Math.min(devicePixelRatio || 1, document.documentElement.dataset.mob ? 2.5 : quality.effects > 0.8 ? 1.5 : 1);
     W = Math.max(320, innerWidth);
     H = Math.max(240, innerHeight);
     canvas.width = Math.round(W * dpr);
@@ -19541,7 +19561,7 @@ globalThis.SponsorArt = (() => {
     raf = 0;
     if (!(root == null ? void 0 : root.isConnected)) return;
     const canvas = root.querySelector(".upd-fx"), ctx = canvas.getContext("2d");
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, document.documentElement.dataset.mob ? 2.5 : 1.5);
     if (canvas.width !== Math.round(w * dpr)) {
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
@@ -20043,9 +20063,10 @@ globalThis.SponsorArt = (() => {
       const size = () => {
         var _a2;
         const cap = { economico: 0.6, equilibrado: 0.8, premium: 1, cinematic: 1.25 }[settings.profile] ?? 1;
+        const capMob = document.documentElement.dataset.mob ? Math.max(cap * 2, 1.6) : cap;
         w = host.clientWidth || innerWidth;
         h = host.clientHeight || innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(22e5 / Math.max(1, w * h)));
+        dpr = Math.min(window.devicePixelRatio || 1, capMob, Math.sqrt(22e5 / Math.max(1, w * h)));
         canvas.width = Math.round(w * dpr);
         canvas.height = Math.round(h * dpr);
         (_a2 = scene.resize) == null ? void 0 : _a2.call(scene, w, h, dpr);
@@ -22920,7 +22941,7 @@ globalThis.SponsorArt = (() => {
       v.q = QUALITY[quality()] || QUALITY.media;
       const phone = isMobile() && !opts.multi;
       v.lowDetail = !phone && W * H < 17e4;
-      const phoneDpr = { baixa: 1.5, media: 2.25, alta: 2.75, ultra: 3 }[quality()] || 2.25;
+      const phoneDpr = { baixa: 2, media: 2.6, alta: 3, ultra: 3 }[quality()] || 2.6;
       const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
       if (W === v.W && H === v.H && dpr === v.dpr && !v.dirtyStatic) return;
       v.W = W;
@@ -25544,7 +25565,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.0.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.0.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

@@ -166,8 +166,10 @@
       const size = () => {
         // Resolução do cenário pelo perfil e com teto de pixels: é fundo de atmosfera, não precisa de 4K.
         const cap = { economico: .6, equilibrado: .8, premium: 1, cinematic: 1.25 }[settings.profile] ?? 1;
+        // Celular: tela pequena, densidade alta; o teto de pixels abaixo já segura o custo.
+        const capMob = document.documentElement.dataset.mob ? Math.max(cap * 2, 1.6) : cap;
         w = host.clientWidth || innerWidth; h = host.clientHeight || innerHeight;
-        dpr = Math.min(window.devicePixelRatio || 1, cap, Math.sqrt(2.2e6 / Math.max(1, w * h)));
+        dpr = Math.min(window.devicePixelRatio || 1, capMob, Math.sqrt(2.2e6 / Math.max(1, w * h)));
         canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr);
         scene.resize?.(w, h, dpr);
       };

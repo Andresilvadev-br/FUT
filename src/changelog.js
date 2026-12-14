@@ -3,6 +3,26 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.0.1',
+    date: '2026-12-14',
+    title: 'Tática em campo',
+    summary: 'A partida 2D agora joga do jeito que você mandou: posse, laterais, bola longa, pressão e altura do bloco aparecem em campo, e os passes chegam no companheiro. No celular, imagem bem mais nítida.',
+    highlights: [
+      { demo: 'steps', title: 'Tática em campo', text: 'Posse troca passes curtos, bola longa liga direto, jogo pelas laterais abre o time e sobe os laterais, marcação alta pressiona com até três jogadores e o bloco alto, médio ou baixo muda a altura da defesa.' },
+      { demo: 'steps', title: 'Passes de verdade', text: 'O passe vai para onde o companheiro vai estar, ele corre e domina. Nada de bola parando no meio do nada.' }
+    ],
+    novidades: [
+      'Ao recuperar a bola o time contra-ataca ou segura; ao perder, pressiona ou recompõe, conforme as instruções.'
+    ],
+    melhorias: [
+      'Celular: partida e cenários desenhados na resolução da tela (até 3x).',
+      'Celular: um treinador e uma tela só; estatísticas e lances sem sobrepor.',
+      'Barra superior: o Estádio só fica destacado quando aberto.'
+    ],
+    otimizacoes: [],
+    correcoes: ['Passes que paravam longe do jogador e outro boneco pegava.']
+  },
+  {
     version: '2.0.0',
     date: '2026-12-14',
     title: 'Stadium Experience',

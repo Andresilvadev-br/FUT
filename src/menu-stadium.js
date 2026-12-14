@@ -35,7 +35,7 @@ globalThis.MenuStadium = (() => {
     document.addEventListener('visibilitychange', () => { if (!document.hidden && visible && !raf && !still) raf = requestAnimationFrame(loop); });
   }
   function size() {
-    dpr = Math.min(devicePixelRatio || 1, quality.effects > .8 ? 1.5 : 1);
+    dpr = Math.min(devicePixelRatio || 1, document.documentElement.dataset.mob ? 2.5 : quality.effects > .8 ? 1.5 : 1);
     W = Math.max(320, innerWidth); H = Math.max(240, innerHeight);
     canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);

@@ -88,7 +88,7 @@ globalThis.BrasfcUpdate = (() => {
     raf = 0;
     if (!root?.isConnected) return;
     const canvas = root.querySelector('.upd-fx'), ctx = canvas.getContext('2d');
-    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, 1.5);
+    const w = canvas.clientWidth, h = canvas.clientHeight, dpr = Math.min(devicePixelRatio || 1, document.documentElement.dataset.mob ? 2.5 : 1.5);
     if (canvas.width !== Math.round(w * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0); ctx.clearRect(0, 0, w, h);
     const cx = w / 2, cy = h / 2, busy = state === 'busy';

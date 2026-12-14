@@ -426,7 +426,7 @@ globalThis.UltraPitch = (() => {
       // No celular a tela é uma só e tem alta densidade (2x-3x): desenha na resolução da tela, sem cortar detalhe.
       const phone = isMobile() && !opts.multi;
       v.lowDetail = !phone && W * H < 170000;
-      const phoneDpr = { baixa: 1.5, media: 2.25, alta: 2.75, ultra: 3 }[quality()] || 2.25;
+      const phoneDpr = { baixa: 2, media: 2.6, alta: 3, ultra: 3 }[quality()] || 2.6;
       const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
       if (W === v.W && H === v.H && dpr === v.dpr && !v.dirtyStatic) return;
       v.W = W; v.H = H; v.dpr = dpr;
