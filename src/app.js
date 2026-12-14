@@ -3317,7 +3317,7 @@
   function mobileMount() {
     const roots = [...document.querySelectorAll('#live .upx')];
     if (!live) return;
-    if (!roots.length) { live.mm = null; live.mms = []; UltraPitch?.Audio.setEnabled(false); return; }
+    if (!roots.length) { live.mm = null; live.mms = []; live.introWait = false; UltraPitch?.Audio.setEnabled(false); return; }
     live.mmDir ||= {}; live.mmFeed ||= {}; live.upViews ||= {};
     live.mms = roots.map(root => {
       const index = Number(root.dataset.mm), entry = live.entries[index];
@@ -3331,11 +3331,12 @@
       const mm = { index, root, dir, view, el, key: '', labels: new Map(), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
-      if (fresh && entry.match.tick < 60) dir.start('home');
+      if (fresh && entry.match.tick < 60) dir.start('home', { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
       dir.snap();
       return mm;
     });
     live.mm = live.mms[0];
+    live.introWait = false;
     UltraPitch.Audio.setEnabled(UltraPitch.get().audio.master > 0 && !live.done);
     mobileFrame(0, true);
     upDragSetup();
@@ -3592,7 +3593,7 @@
   const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
-  window.__brasfcTest = { draft: () => draft, catalog: () => activeCatalog(), results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
+  window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, catalog: () => activeCatalog(), results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;
@@ -3623,6 +3624,8 @@
   }
   function liveTick(paint = true) {
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
+    // Entrada dos times pelo túnel: o relógio só começa depois (o resultado não muda, só o momento).
+    if (live.introWait || live.mms?.some(mm => mm.root.isConnected && mm.dir.intro)) return;
     const step = TICKS_PER_FRAME * live.speed, sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
@@ -3730,6 +3733,8 @@
       live.filter = liveGroups()[0]?.comp || 'todos';
     }
     if (!entries.length) live.done = true;
+    // Entrada dos times (UltraPitch): o relógio espera o campo montar e os times saírem do túnel.
+    live.introWait = resumeAt === null && upLive() && window.UltraPitch.get().entrance && !window.UltraPitch.reduced();
     // Gols já marcados (rodada retomada) não acendem o cartão de novo.
     for (const entry of entries) if (entry.match) entry.goalsSeen = entry.match.events.filter(event => event.type === 'goal').length;
     if (resumeAt !== null) {

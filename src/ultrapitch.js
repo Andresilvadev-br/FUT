@@ -44,7 +44,7 @@ globalThis.UltraPitch = (() => {
     // Campo e jogadores
     camera: 'cinematic', zoom: 1, playerSize: 1, playerStyle: 'disco', grass: 'listras', shadows: .7, light: .8,
     // Torcida e efeitos (o estádio em si é o do clube: menu Estádio da carreira)
-    crowdDensity: 1, crowdMotion: 1, flags: true, banners: true, bannerText: '', mosaics: true, flares: true, particles: 1, ads: true,
+    crowdDensity: 1, crowdMotion: 1, flags: true, banners: true, bannerText: '', mosaics: true, flares: true, particles: 1, ads: true, entrance: true,
     // Áudio
     audio: { master: .6, crowd: .7, effects: .7, whistle: .6, ambience: .6, celebration: .8 },
   });
@@ -54,7 +54,7 @@ globalThis.UltraPitch = (() => {
   };
   const RANGES = { uiScale: [.8, 1.3], panelOpacity: [.4, 1], fontScale: [.85, 1.3], zoom: [.85, 1.4], playerSize: [.7, 1.5], shadows: [0, 1], light: [.3, 1],
     crowdDensity: [0, 1], crowdMotion: [0, 1], particles: [0, 1.5] };
-  const BOOLS = ['showStats', 'showFeed', 'showNames', 'showNumbers', 'showPossession', 'flags', 'banners', 'mosaics', 'flares', 'ads'];
+  const BOOLS = ['showStats', 'showFeed', 'showNames', 'showNumbers', 'showPossession', 'flags', 'banners', 'mosaics', 'flares', 'ads', 'entrance'];
   // Normaliza qualquer objeto vindo do armazenamento ou de um arquivo importado (valores fora do esperado viram o padrão).
   function sanitize(raw) {
     const out = JSON.parse(JSON.stringify(DEFAULTS));
@@ -1036,7 +1036,25 @@ globalThis.UltraPitch = (() => {
       if (state?.dir) drawMatch(c, state, dt, calm);
       drawParticles(c, dt);
       drawWeather(c, dt, m);
+      drawIntro(c, state);
       return true;
+    }
+    // Entrada dos times: a torcida levanta, sobe fumaça nos jogos grandes e aparece a legenda.
+    function drawIntro(c, state) {
+      const intro = !!state?.dir?.intro;
+      if (intro && !v.intro) {
+        v.excite.home = Math.max(v.excite.home, 1.1); v.excite.away = Math.max(v.excite.away, .8);
+        if (v.cfg.flares && v.q.particles && v.model?.big) { flares('home', .8); flares('away', .4); }
+        Audio.burst('chance');
+      }
+      v.intro = intro;
+      if (!intro) return;
+      v.excite.home = Math.max(v.excite.home, .8); v.excite.away = Math.max(v.excite.away, .6);
+      const size = clamp(v.W / 46, 11, 22);
+      c.save(); c.font = '800 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      const text = 'Os times entram em campo', w = c.measureText(text).width + size * 2, y = v.H * .86;
+      c.fillStyle = 'rgba(0,0,0,.55)'; roundRect(c, v.W / 2 - w / 2, y - size, w, size * 2, size); c.fill();
+      c.fillStyle = '#fff'; c.fillText(text, v.W / 2, y + 1); c.restore();
     }
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites; if (!sp) return;
@@ -1206,6 +1224,11 @@ globalThis.UltraPitch = (() => {
         const r = base * s;
         let y = y0 - r * 1.05;
         if (p.pose === 'celebrate' && !calm) y -= Math.abs(Math.sin(v.t * 11 + p.seed)) * r * .9;
+        else if (p.pose === 'wave' && !calm) y -= Math.abs(Math.sin(v.t * 5 + p.seed)) * r * .3;
+        if (p.pose === 'slide' && !calm && Math.hypot(p.vx, p.vy) > .5) {
+          c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = r * .5; c.lineCap = 'round'; c.beginPath();
+          c.moveTo(x, y0); c.lineTo(x - p.vx * r * .9, y0 - p.vy * r * .3); c.stroke();
+        }
         const color = p.keeper ? (p.side === 'home' ? '#2fb5a0' : '#e8c341') : kits[p.side];
         const ink = luma(color) > .6 ? '#111' : '#fff';
         c.globalAlpha = fade;
@@ -1213,6 +1236,8 @@ globalThis.UltraPitch = (() => {
         if (p.pose === 'dive') { c.rotate((p.vy > 0 ? 1 : -1) * .9); c.scale(1.35, .75); }
         else if (p.pose === 'down') c.scale(1.3, .55);
         else if (p.pose === 'kick') c.scale(1.12, 1.12);
+        else if (p.pose === 'slide') { c.rotate((p.vx >= 0 ? 1 : -1) * .45); c.scale(1.3, .78); }
+        else if (p.pose === 'sad') { c.scale(.9, .9); c.globalAlpha = fade * .82; }
         // aro de quem está com a bola / meu time
         const mineTeam = v.mine.has(p.side);
         if (cfg.playerStyle === 'camisa') {

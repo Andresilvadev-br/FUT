@@ -218,22 +218,32 @@
       const scorer = P(ev.data?.ownGoal ? null : ev.player) || ownerP();
       const def = other(side);
       let flag = null;
+      // Comemoração: o autor corre para a bandeirinha e desliza de joelhos; os companheiros chegam cada um no seu
+      // tempo e fazem o montinho; o goleiro vibra na área; quem levou o gol fica parado, cabisbaixo.
       return [
         S(.35, () => { d.net = { side: X(side, 100) > 50 ? 'r' : 'l', until: d.t + 1.4 }; fire(ev); }, { pace: .5 }),
-        S(2.3, () => {
+        S(2.6, () => {
           flag = [X(side, 97), scorer && scorer.y < 50 ? 6 : 94];
-          if (scorer) pose(scorer, 'celebrate', 2.3);
-          const assist = P(ev.data?.assist || ev.other); if (assist) pose(assist, 'celebrate', 2.3);
+          if (scorer) pose(scorer, 'celebrate', 1.5);
+          const assist = P(ev.data?.assist || ev.other); if (assist) pose(assist, 'celebrate', 2.6);
+          const gk = keeper(side); if (gk) pose(gk, 'celebrate', 2.6);
+          for (const p of field(def)) pose(p, 'sad', 3.4);
+          d.party = { side, until: d.t + 2.6 };
         }, {
           pace: 1.9,
           over: p => {
-            if (p.side === def) return p.keeper ? [X(def, 2), 50] : null;
-            if (p === scorer) return flag;
-            if (p.keeper || !scorer) return null;
+            if (p.side === def) return p.keeper ? [X(def, 2), 50] : [p.x, p.y];
+            if (p === scorer) {
+              if (d.stepT > 1.5 && p.pose !== 'slide') pose(p, 'slide', 1.1);
+              return flag;
+            }
+            if (p.keeper) return [X(side, 14), 50];
+            if (!scorer || d.stepT < (p.seed % 1) * .7) return null;
             const a = p.seed * 3;
             return [scorer.x + Math.cos(a) * 3.2, scorer.y + Math.sin(a) * 4.5];
           },
         }),
+        S(.01, () => { d.party = null; }),
         ...kickoff(def, 1.3),
       ];
     }
@@ -282,6 +292,24 @@
           const mate = mates.length ? weighted(mates, p => p.f + .2) : null;
           return mate ? [passTo(mate, null, { loft: 12 })] : [];
         }),
+      ];
+    }
+    // Entrada pelo túnel: os dois times saem em fila da lateral de cá, param lado a lado no meio-campo,
+    // acenam para a torcida e só então vão para a saída de bola.
+    function entrance(side) {
+      const order = new Map();
+      const lineup = s => [...d.players.values()].filter(p => p.side === s).sort((a, b) => (b.keeper ? 1 : 0) - (a.keeper ? 1 : 0) || a.bu - b.bu);
+      // Fila de frente para a câmera, paralela à lateral: o primeiro a sair vai mais longe do meio.
+      const spot = p => { const n = Math.max(1, team(p.side).length), i = order.get(p.id) ?? 5; return [50 + (p.side === 'home' ? -1 : 1) * (3 + (n - 1 - i) * 3.1), 62]; };
+      return [
+        S(.01, () => {
+          place(50, 50); d.owner = null; d.drib = null; d.flight = null; d.intro = true;
+          for (const s of ['home', 'away']) lineup(s).forEach((p, i) => { order.set(p.id, i); p.x = 50 + (s === 'home' ? -1.4 : 1.4); p.y = 104 + i * 2.2; p.vx = p.vy = 0; });
+        }),
+        S(9, null, { pace: .5, over: spot, done: () => d.stepT > 2 && arrived(spot) }),
+        S(1.8, () => { for (const p of d.players.values()) pose(p, 'wave', 1.8); }, { pace: .3, over: spot }),
+        S(.01, () => { d.intro = false; }),
+        ...kickoff(side, 1.4),
       ];
     }
     function kickoff(side, dur = 1) {
@@ -644,10 +672,13 @@
       flush() { for (const ev of d.queue) fire(ev); d.queue.length = 0; },
       // Coloca todos direto nas posições (ao abrir a tela).
       snap() {
+        if (d.intro) return; // na entrada pelo túnel os jogadores ainda estão no vestiário
         for (const p of d.players.values()) { const [x, y] = target(p); p.x = x; p.y = y; p.vx = p.vy = 0; }
         const own = ownerP(); if (own) { d.ball.x = own.x + (own.side === 'home' ? 1 : -1); d.ball.y = own.y; }
       },
-      start(side = 'home') { d.kickSide = side; d.steps = kickoff(side, .01); d.step = null; },
+      // opts.entrance: os times entram pelo túnel antes da saída de bola.
+      start(side = 'home', opts = {}) { d.kickSide = side; d.steps = opts.entrance ? entrance(side) : kickoff(side, .01); d.step = null; d.intro = !!opts.entrance; if (d.intro) nextStep(); },
+      get intro() { return !!d.intro; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;
   }
