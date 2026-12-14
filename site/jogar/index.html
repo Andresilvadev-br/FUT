@@ -1989,6 +1989,18 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 .st-scroll { position: relative; z-index: 1; height: 100%; overflow: auto; padding: 60px max(24px, calc(50vw - 560px)) 60px; display: grid; gap: 28px; align-content: start; scrollbar-width: thin; }
 .st-hero { display: grid; justify-items: center; text-align: center; gap: 8px; padding-top: 3vh; position: relative; }
 .st-hero .crest.xl { width: 132px; height: 132px; font-size: 2.4rem; border-radius: 24px 24px 44px 44px; box-shadow: 0 24px 60px #000a, 0 0 0 6px #ffffff10; animation: stCrest 1.1s cubic-bezier(.2, 1.4, .3, 1) both; }
+.st-coach { grid-template-columns: auto auto; grid-template-areas: 'face gauge' 'name name' 'text text'; justify-content: center; column-gap: clamp(18px, 4vw, 48px); align-items: center; }
+.st-coach .coach-face.big { grid-area: face; width: 132px; height: 132px; border-radius: 50%; box-shadow: 0 24px 60px #000a, 0 0 0 6px #ffffff10; animation: stCrest 1.1s cubic-bezier(.2, 1.4, .3, 1) both; }
+.st-coach h1 { grid-area: name; } .st-coach p { grid-area: text; }
+.st-gauge { grid-area: gauge; position: relative; display: grid; place-items: center; width: 140px; height: 140px; animation: stCrest 1.1s .2s cubic-bezier(.2, 1.4, .3, 1) both; }
+.st-gauge svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-gauge .track { fill: none; stroke: #ffffff18; stroke-width: 10; }
+.st-gauge .fill { fill: none; stroke: var(--accent, #c5fb79); stroke-width: 10; stroke-linecap: round; filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent, #c5fb79) 60%, transparent)); }
+.st-gauge b { font-size: 1.8rem; font-weight: 800; font-variant-numeric: tabular-nums; line-height: 1; letter-spacing: -.03em; }
+.st-gauge small { position: absolute; bottom: -20px; white-space: nowrap; font-size: .68rem; text-transform: uppercase; letter-spacing: .08em; opacity: .7; }
+.st-wdl .rk-wdl { height: 14px; border-radius: 8px; }
+.coach-story .st-line .crest.big { width: 56px; height: 56px; }
+@media (max-width: 560px) { .st-coach { grid-template-columns: 1fr; grid-template-areas: 'face' 'gauge' 'name' 'text'; } .st-gauge { width: 120px; height: 120px; } }
 .st-shirt { position: absolute; top: 3vh; width: 132px; display: grid; place-items: center; opacity: 0; animation: stShirt 1.4s .35s ease both; z-index: -1; }
 .st-shirt .shirt { width: 120px; height: 120px; filter: drop-shadow(0 10px 30px #000a); }
 .st-hero h1 { font-size: clamp(2rem, 4.4vw, 3.6rem); margin: 8px 0 0; letter-spacing: -.02em; text-shadow: 0 6px 30px #000a; animation: stUp .8s .45s var(--ease-out) both; }
@@ -2517,6 +2529,76 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 html[data-calm="1"] .upd *, html[data-calm="1"] .upd, html[data-calm="1"] .upd-welcome * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 @media (prefers-reduced-motion: reduce) { .upd *, .upd, .upd-welcome * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
 @media (max-height: 700px) { .upd-card { padding: 22px 26px; } .upd-version { font-size: 3.2rem; } .upd-ring { width: 160px; height: 160px; } .upd-notes li { padding: 7px 12px 7px 34px; } }
+
+/* Melhores do campeonato (votação de fim de temporada) */
+.aw-hero .trophy { color: #f5c94a; filter: drop-shadow(0 10px 30px #f5c94a66); animation: stCrest 1.1s cubic-bezier(.2, 1.4, .3, 1) both; }
+.aw-switch { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+.aw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.aw-card { padding: 16px; border-radius: 16px; background: #ffffff0d; border: 1px solid #ffffff1c; backdrop-filter: blur(6px); animation: stUp .7s calc(.7s + var(--d) * .12s) var(--ease-out) both; }
+.aw-card header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.aw-card h2 { margin: 0; font-size: 1.05rem; } .aw-card header small { opacity: .7; }
+.aw-trophy { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #f5c94a22; color: #f5c94a; }
+.aw-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.aw-card li { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'crest who votes' 'bar bar bar'; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #0003; }
+.aw-card li > .crest, .aw-card li > .coach-face { grid-area: crest; }
+.aw-who { grid-area: who; display: grid; min-width: 0; } .aw-who b, .aw-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .aw-who small { opacity: .7; font-size: .74rem; }
+.aw-card li em { grid-area: votes; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+.aw-bar { grid-area: bar; height: 6px; border-radius: 4px; background: #ffffff12; overflow: hidden; }
+.aw-bar i { display: block; height: 100%; border-radius: inherit; background: #ffffff55; }
+.aw-card li.win { background: linear-gradient(90deg, #f5c94a26, #0003 70%); box-shadow: inset 0 0 0 1px #f5c94a55; }
+.aw-card li.win .aw-bar i { background: linear-gradient(90deg, #f5c94a, #ffe9a6); }
+.aw-card li.win em { color: #f5c94a; }
+.aw-card li.mine .aw-who b::after, .aw-player.mine b::after { content: ' •'; color: var(--accent, #c5fb79); }
+.aw-pitch { display: grid; gap: 14px; padding: 22px 12px; border-radius: 18px; background: repeating-linear-gradient(0deg, #1f6b3a 0 44px, #1b6034 44px 88px); box-shadow: inset 0 0 0 2px #ffffff30; }
+.aw-line { display: flex; justify-content: space-evenly; gap: 8px; }
+.aw-player { display: grid; justify-items: center; text-align: center; width: 110px; animation: stUp .6s 1.2s var(--ease-out) both; }
+.aw-player .shirt { width: 46px; height: 46px; filter: drop-shadow(0 6px 10px #0008); }
+.aw-player b { font-size: .8rem; line-height: 1.1; } .aw-player small { font-size: .66rem; opacity: .75; }
+.aw-history { display: grid; gap: 6px; margin-top: 10px; } .aw-history h4 { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.aw-row { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #ffffff1c); background: transparent; color: inherit; cursor: pointer; }
+.aw-row:hover { background: #ffffff0d; } .aw-row span { font-size: .78rem; opacity: .75; }
+@media (max-width: 560px) { .aw-grid { grid-template-columns: 1fr; } .aw-player { width: 76px; } .aw-player b { font-size: .7rem; } }
+@media (prefers-reduced-motion: reduce) { .aw-card, .aw-player { animation: none; } }
+
+/* Proposta com jogadores + dinheiro */
+.swap-box { border: 1px solid var(--line, #ffffff1c); border-radius: 14px; padding: 12px 14px; margin: 10px 0; background: #ffffff05; }
+.swap-box summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; list-style: none; }
+.swap-box summary::-webkit-details-marker { display: none; }
+.swap-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.swap-count { flex: none; min-width: 42px; text-align: center; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #ffffff10; font-variant-numeric: tabular-nums; }
+.swap-count.on { background: color-mix(in srgb, var(--accent, #c5fb79) 22%, transparent); color: var(--accent, #c5fb79); }
+.swap-hint { margin: 8px 0 10px; font-size: .8rem; line-height: 1.35; opacity: .7; }
+.swap-meter { margin-bottom: 12px; }
+.swap-track { position: relative; height: 8px; border-radius: 6px; background: #ffffff12; overflow: hidden; }
+.swap-track i { position: absolute; top: 0; bottom: 0; left: 0; transition: width .35s var(--ease-out, ease), left .35s var(--ease-out, ease); }
+.swap-track .cash, .swap-sum .dot.cash { background: #7aa7ff; }
+.swap-track .players, .swap-sum .dot.players { background: var(--accent, #c5fb79); }
+.swap-sum { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: .8rem; }
+.swap-sum span { display: inline-flex; align-items: center; gap: 6px; } .swap-sum span:last-child { margin-left: auto; font-weight: 700; }
+.swap-sum .dot { width: 8px; height: 8px; border-radius: 50%; }
+.swap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.swap-chip { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 8px; border-radius: 12px;
+  border: 1px solid var(--line, #ffffff1f); background: #ffffff08; color: inherit; text-align: left; cursor: pointer; transition: transform .15s, background .15s, border-color .15s; }
+.swap-chip .pos-tag { justify-self: center; width: 38px; text-align: center; }
+.swap-who { display: grid; min-width: 0; line-height: 1.2; }
+.swap-who b, .swap-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swap-who small { font-size: .72rem; opacity: .65; }
+.swap-chip em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent, #c5fb79); white-space: nowrap; }
+.swap-chip:hover:not([disabled]) { background: #ffffff12; transform: translateY(-1px); }
+.swap-chip.on { border-color: var(--accent, #c5fb79); background: color-mix(in srgb, var(--accent, #c5fb79) 14%, transparent); box-shadow: inset 0 0 0 1px var(--accent, #c5fb79); }
+.swap-chip[disabled] { opacity: .35; cursor: not-allowed; }
+.swap-chip.quer { border-color: color-mix(in srgb, #ffd166 55%, transparent); background: color-mix(in srgb, #ffd166 9%, transparent); }
+.swap-chip.quer .swap-who b { display: inline-flex; align-items: center; gap: 4px; color: #ffd166; }
+.swap-chip.nao { opacity: .5; filter: grayscale(.8); }
+.swap-chip.nao em { color: #ff8a8a; font-size: .74rem; font-weight: 600; }
+.swap-chip.nao.on { opacity: .8; border-color: #ff8a8a; box-shadow: inset 0 0 0 1px #ff8a8a; background: #ff8a8a14; }
+.swap-want-tag { display: inline-flex; align-items: center; gap: 4px; color: #ffd166; }
+.swap-counter { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  border: 1px solid color-mix(in srgb, #ffd166 45%, transparent); background: color-mix(in srgb, #ffd166 8%, transparent); animation: swap-pop .35s var(--ease-out, ease) both; }
+.swap-counter p { margin: 0; flex: 1 1 220px; font-weight: 600; line-height: 1.35; }
+@keyframes swap-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
+@media (prefers-reduced-motion: reduce) { .swap-counter { animation: none; } }
+@media (max-width: 560px) { .swap-list { grid-template-columns: 1fr; } }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -8973,8 +9055,10 @@ globalThis.V2 = (() => {
       if (state.complete) for (const league of Object.values(state.leagues || {})) league.awarded = state.year;
       state.statsEdition = 1;
     }
-    if (fresh) {
-      for (const club of Object.values(state.clubs)) if (!club.guest) openPeneira(state, club, humans.has(club.id));
+    if (fresh) for (const club of Object.values(state.clubs)) {
+      if (club.guest) continue;
+      foundYouth(state, club);
+      openPeneira(state, club, humans.has(club.id));
     }
     if (!state.liveLog || state.liveLog.engine === FOOTBALL_VERSION) state.engine = FOOTBALL_VERSION;
     else if (state.liveLog.engine === UNIFIED_FAST) state.engine = UNIFIED_FAST;
@@ -9186,14 +9270,15 @@ globalThis.V2 = (() => {
     if (!Array.isArray(club.tactic.bench)) return auto;
     const usable = new Set(squad.map((player) => player.id));
     const mine = club.tactic.bench.filter((id) => usable.has(id) && !starters.has(id));
-    return [...mine, ...auto.filter((id) => !mine.includes(id))].slice(0, M.MATCH_BENCH_SIZE);
+    const lost = club.tactic.bench.filter((id) => !usable.has(id) || starters.has(id)).length;
+    return [...mine, ...auto.filter((id) => !mine.includes(id)).slice(0, lost)].slice(0, M.MATCH_BENCH_SIZE);
   }
-  function moveInGrid(state, clubId, playerId, target) {
+  function moveInGrid(state, clubId, playerId, target, fixture = null) {
     const club = teamOf(state, clubId);
     const player = club == null ? void 0 : club.players.find((entry) => entry.id === playerId);
     if (!player) throw Error("Jogador não encontrado.");
-    const grid = { ...gridOf(club) };
-    const bench = [...Array.isArray(club.tactic.bench) ? club.tactic.bench : benchList(club)].filter((id) => !Object.values(grid).includes(id));
+    const grid = { ...gridOf(club, fixture) };
+    const bench = benchList(club, fixture).filter((id) => !Object.values(grid).includes(id));
     const where = (id) => {
       const key = Object.keys(grid).find((k) => grid[k] === id);
       return key ? { slot: key } : bench.includes(id) ? { bench: bench.indexOf(id) } : { out: true };
@@ -9249,7 +9334,7 @@ globalThis.V2 = (() => {
     usable(playerId);
     if (target in grid) {
       const occupant = grid[target];
-      if (occupant) return moveInGrid(state, clubId, playerId, "p:" + occupant);
+      if (occupant) return moveInGrid(state, clubId, playerId, "p:" + occupant, fixture);
       lift(playerId);
       grid[target] = playerId;
       return finish();
@@ -11734,6 +11819,7 @@ globalThis.V2 = (() => {
       payLeaguePrizes(state);
       for (const club of Object.values(state.clubs)) if ((_c = club.cashflow) == null ? void 0 : _c.length) club.cashflow[club.cashflow.length - 1].budget = club.budget;
       state.complete = true;
+      state.awards = { year: state.year, leagues: seasonAwards(state) };
     } else {
       state.week++;
       if (state.mundial && !state.cups.MUN && state.week === state.mundial.weeks[0]) createMundial(state);
@@ -11981,8 +12067,105 @@ globalThis.V2 = (() => {
     state.activeCoach++;
     return null;
   }
+  const AWARD_SECTOR = { GOL: "GOL", LD: "DEF", ZAG: "DEF", LE: "DEF", VOL: "MEI", MC: "MEI", MEI: "MEI", PD: "ATA", PE: "ATA", ATA: "ATA" };
+  function seasonAwards(state) {
+    var _a, _b;
+    const out = {};
+    for (const league of Object.values(state.leagues || {})) {
+      const ids = Object.keys(league.table || {});
+      if (ids.length < 4) continue;
+      const rows = sortTable(league.table, state.clubs, league.rulesEdition).map((row) => row.id);
+      const place = new Map(rows.map((id, i) => [id, i]));
+      const games = Math.max(...ids.map((id) => league.table[id].games || 0), (ids.length - 1) * 2);
+      const minApps = Math.max(3, Math.round(games * 0.4));
+      const pool = ids.flatMap((id) => {
+        var _a2;
+        return (((_a2 = state.clubs[id]) == null ? void 0 : _a2.players) || []).map((player) => ({ player, club: state.clubs[id] }));
+      }).filter(({ player }) => (player.apps || 0) >= minApps);
+      if (pool.length < 11) continue;
+      const rng = random(state.seed + "|premios|" + state.year + "|" + league.id);
+      const rating = (player) => (player.ratingSum || 0) / Math.max(1, player.apps);
+      const teamBonus = (club) => (1 - place.get(club.id) / ids.length) * 0.6;
+      const score = ({ player, club }) => rating(player) * 1.6 + (player.goals || 0) * 0.12 + (player.assists || 0) * 0.08 + teamBonus(club);
+      const entry = ({ player, club }, value) => ({
+        id: player.id,
+        name: player.name,
+        club: club.name,
+        clubId: club.id,
+        pos: player.pos || player.position,
+        age: player.age,
+        goals: player.goals || 0,
+        assists: player.assists || 0,
+        apps: player.apps || 0,
+        rating: Math.round(rating(player) * 10) / 10,
+        value
+      });
+      const ballot = (list, valueOf) => {
+        const top = [...list].sort((a, b) => valueOf(b) - valueOf(a) || a.player.id.localeCompare(b.player.id)).slice(0, 3);
+        if (!top.length) return null;
+        const floor = Math.min(...top.map(valueOf));
+        const weights = top.map((item) => Math.max(0.2, valueOf(item) - floor + 0.6) * (0.85 + rng() * 0.3));
+        const total = weights.reduce((sum, value) => sum + value, 0);
+        const nominees = top.map((item, i) => ({ ...entry(item, Math.round(valueOf(item) * 10) / 10), votes: Math.round(weights[i] / total * 1e3) / 10 })).sort((a, b) => b.votes - a.votes);
+        return { nominees };
+      };
+      const sector = (player) => AWARD_SECTOR[player.pos] || player.position;
+      const scorers = [...pool].sort((a, b) => (b.player.goals || 0) - (a.player.goals || 0) || rating(b.player) - rating(a.player)).slice(0, 3);
+      const awards = {
+        craque: ballot(pool, score),
+        artilheiro: scorers.length ? { nominees: scorers.map((item) => ({ ...entry(item, item.player.goals || 0), votes: null })) } : null,
+        revelacao: ballot(pool.filter(({ player }) => player.age <= 21), score),
+        goleiro: ballot(pool.filter(({ player }) => player.position === "GOL"), (item) => rating(item.player) * 2 + teamBonus(item.club))
+      };
+      const strengthRank = [...ids].sort((a, b) => (state.clubs[b].strength || 0) - (state.clubs[a].strength || 0));
+      const coaches = ids.map((id) => {
+        var _a2;
+        const club = state.clubs[id], coach = state.coaches.find((entry2) => entry2.clubId === id);
+        const name = (coach == null ? void 0 : coach.name) || ((_a2 = club.manager) == null ? void 0 : _a2.name);
+        if (!name) return null;
+        const over = strengthRank.indexOf(id) - place.get(id), champion = (league.champion || rows[0]) === id;
+        return { name, club: club.name, clubId: id, human: Boolean(coach), place: place.get(id) + 1, value: over + (champion ? 4 : 0) + (ids.length - place.get(id)) * 0.25 };
+      }).filter(Boolean).sort((a, b) => b.value - a.value).slice(0, 3);
+      if (coaches.length) {
+        const floor = Math.min(...coaches.map((c) => c.value));
+        const weights = coaches.map((c) => Math.max(0.2, c.value - floor + 1) * (0.85 + rng() * 0.3)), total = weights.reduce((a, b) => a + b, 0);
+        awards.tecnico = { nominees: coaches.map((c, i) => ({ ...c, value: Math.round(c.value * 10) / 10, votes: Math.round(weights[i] / total * 1e3) / 10 })).sort((a, b) => b.votes - a.votes) };
+      }
+      const team = [];
+      for (const [group, count] of [["GOL", 1], ["DEF", 4], ["MEI", 3], ["ATA", 3]]) {
+        team.push(...pool.filter(({ player }) => sector(player) === group).sort((a, b) => score(b) - score(a)).slice(0, count).map((item) => ({ ...entry(item, Math.round(score(item) * 10) / 10), sector: group })));
+      }
+      awards.selecao = team;
+      out[league.id] = { name: (((_a = state.definitions[league.country]) == null ? void 0 : _a.name) || league.country) + " · " + league.name, champion: ((_b = state.clubs[league.champion || rows[0]]) == null ? void 0 : _b.name) || "", awards };
+    }
+    return out;
+  }
+  function peakOf(player) {
+    if (Number.isFinite(player.peak)) return player.peak;
+    if (Number.isFinite(player.ceiling)) return player.peak = Math.max(player.skill, player.ceiling);
+    const luck = hash(player.id + "|teto") % 1e3 / 1e3;
+    const talent = clamp(((player.potential ?? 5) - 3) / 5, 0, 1);
+    const span = player.age <= 19 ? 13 : player.age <= 21 ? 10 : player.age <= 23 ? 6 : player.age <= 26 ? 3 : 1;
+    return player.peak = clamp(player.skill + Math.round(span * (0.2 + 0.45 * talent + 0.4 * luck)), player.skill, 96);
+  }
+  function seasonGrowth(state, player) {
+    const room = peakOf(player) - player.skill, age = player.age;
+    const rng = random(state.seed + "|evolucao|" + state.year + "|" + player.id);
+    const minutes = player.seasonMinutes ?? player.apps * 70;
+    const pace = 0.7 + hash(player.id + "|ritmo") % 61 / 100;
+    if (age <= 23) {
+      const play = minutes >= 1800 ? 1.1 : minutes >= 900 ? 0.9 : minutes >= 300 ? 0.7 : age <= 19 ? 0.55 : 0.35;
+      const expected = room * (age <= 19 ? 0.28 : age <= 21 ? 0.24 : 0.2) * pace * play;
+      return clamp(Math.floor(expected + rng() * 1.3 - 0.15), -1, Math.max(0, Math.min(3, room)));
+    }
+    const roll = rng();
+    if (age <= 28) return room > 0 && roll < 0.25 + room * 0.08 ? 1 : roll > 0.94 ? -1 : 0;
+    if (age <= 31) return room > 0 && roll < 0.08 ? 1 : roll > 0.72 ? -1 : 0;
+    if (age <= 33) return roll < 0.2 ? -2 : roll < 0.75 ? -1 : 0;
+    return roll < 0.35 ? -3 : roll < 0.85 ? -2 : -1;
+  }
   function nextSeason(state) {
-    var _a;
+    var _a, _b;
     if (!state.complete) throw Error("Conclua a temporada para avançar.");
     const { rankings, moves } = seasonMoves(state);
     state.management || (state.management = 1);
@@ -12012,10 +12195,13 @@ globalThis.V2 = (() => {
       var _a2;
       return id && ((_a2 = state.cups[id]) == null ? void 0 : _a2.champion);
     }).map((id) => [id, state.cups[id].champion]));
+    const awards = ((_a = state.awards) == null ? void 0 : _a.year) === state.year ? state.awards.leagues : seasonAwards(state);
+    delete state.awards;
     state.history.unshift({
       year: state.year,
       champions,
       archive,
+      ...Object.keys(awards).length ? { awards } : {},
       movements: [...moves].map(([id, move]) => [id, state.clubs[id].division, move.division]),
       qualification: state.orders
     });
@@ -12038,9 +12224,7 @@ globalThis.V2 = (() => {
           player.record.bestGoals = Math.max(player.record.bestGoals, player.goals);
         }
         player.age++;
-        const minutes = player.seasonMinutes ?? player.apps * 70;
-        const growth = player.age < 25 ? (minutes >= 450 || player.age <= 21 ? 1 : 0) + (player.age < 23 && minutes >= 1080 ? 1 : 0) : player.age >= 34 ? -2 : player.age > 32 ? -1 : 0;
-        player.skill = clamp(Math.min(player.skill + growth, growth > 0 && player.ceiling ? Math.max(player.skill, player.ceiling) : 96), 32, 96);
+        player.skill = clamp(player.skill + seasonGrowth(state, player), 32, Math.max(player.skill, 96));
         player.fitness = 100;
         delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
@@ -12053,10 +12237,11 @@ globalThis.V2 = (() => {
     youthSeason(state);
     refillSquads(state);
     staffSeason(state);
+    rotateGuests(state);
     state.latest = null;
     arrangeSeason(state);
     refreshMarketOffers(state);
-    if ((_a = state.transferList) == null ? void 0 : _a.length) state.transferList = state.transferList.filter(({ clubId, playerId }) => {
+    if ((_b = state.transferList) == null ? void 0 : _b.length) state.transferList = state.transferList.filter(({ clubId, playerId }) => {
       var _a2;
       return (_a2 = state.clubs[clubId]) == null ? void 0 : _a2.players.some((player) => player.id === playerId && marketEligible(player));
     });
@@ -12318,7 +12503,7 @@ globalThis.V2 = (() => {
     descanso: { name: "Descanso", short: "Descanso", energy: 2, load: -4, text: "Folga: recupera energia e é o que mais alivia a carga, sem depender da comissão." }
   };
   const TRAINING_STEP = 0.35;
-  const trainingCap = (age) => age <= 21 ? 3 : age <= 25 ? 2 : 1;
+  const trainingCap = (age) => age <= 21 ? 2 : 1;
   const trainingAge = (age) => age <= 21 ? 1.5 : age <= 25 ? 1 : age <= 29 ? 0.5 : age <= 32 ? 0.25 : 0.1;
   function roundDays(state) {
     return clamp(Math.floor(334 / Math.max(1, state.lastWeek || 1)), 3, 7);
@@ -12413,7 +12598,7 @@ globalThis.V2 = (() => {
         gained += gain;
         player.tp = (player.tp ?? hash(player.id + "|treino") % 80) + gain;
         if (player.tp < 100) continue;
-        const ceiling = Math.min(96, player.ceiling ? Math.max(player.skill, player.ceiling) : 96);
+        const ceiling = Math.min(96, peakOf(player));
         if ((player.tg || 0) >= trainingCap(player.age) || player.skill >= ceiling) {
           player.tp = 100;
           continue;
@@ -12609,6 +12794,106 @@ globalThis.V2 = (() => {
   const MARKET_SHORTLIST = 5;
   const MARKET_BIDS_PER_PLAYER = 4;
   const marketActive = (state, club) => club && !club.guest && state.countries.includes(club.country);
+  const sellerActive = (state, club) => club && (club.guest || marketActive(state, club));
+  const worlds = /* @__PURE__ */ new WeakMap(), worldViews = /* @__PURE__ */ new WeakMap();
+  function attachWorld(state, catalog) {
+    if (!(catalog == null ? void 0 : catalog.clubs) || state.catalogName && catalog.name && catalog.name !== state.catalogName) {
+      worlds.delete(state);
+      return false;
+    }
+    worlds.set(state, catalog);
+    worldViews.delete(state);
+    return true;
+  }
+  const worldOn = (state) => worlds.has(state);
+  function agedClub(state, source) {
+    const years = Math.max(0, state.year - YEAR);
+    const players = source.players.map((player) => {
+      const age = player.age + years;
+      const lost = years ? Math.max(0, Math.min(years, age - 31)) * 2 : 0;
+      return lost ? { ...player, age, skill: clamp(player.skill - lost, 32, 96) } : years ? { ...player, age } : player;
+    }).filter((player) => player.age < 40);
+    return { ...source, players };
+  }
+  function worldClubs(state) {
+    const catalog = worlds.get(state);
+    if (!catalog) return [];
+    const cached = worldViews.get(state);
+    if (cached && cached.year === state.year && cached.size === Object.keys(state.clubs).length) return cached.list;
+    const list = Object.values(catalog.clubs).filter((club) => !state.clubs[club.id]).map((club) => ({ ...agedClub(state, club), world: true }));
+    worldViews.set(state, { year: state.year, size: Object.keys(state.clubs).length, list });
+    return list;
+  }
+  function worldClub(state, id) {
+    return worldClubs(state).find((club) => club.id === id) || null;
+  }
+  function adoptClub(state, id, touched = true) {
+    var _a, _b;
+    if (state.clubs[id]) {
+      if (touched && state.clubs[id].guest) state.clubs[id].touched = true;
+      return state.clubs[id];
+    }
+    const source = (_a = worlds.get(state)) == null ? void 0 : _a.clubs[id];
+    if (!source) throw Error("Clube não encontrado no banco de dados.");
+    const club = { ...structuredClone(agedClub(state, source)), guest: true, world: true, ...touched ? { touched: true } : {} };
+    const budget = Math.round(typicalPayroll(club) * (club.division === 1 ? 22 : 16) / 1e4) * 1e4;
+    Object.assign(club, {
+      budget,
+      lastTrainingWeek: 0,
+      finances: [],
+      youth: [],
+      academy: club.division === 1 ? 2 : 1,
+      tactic: { formation: defaultFormation(club), mentality: "equilibrada", style: "posse", intensity: "Normal", starters: [] }
+    });
+    const coach = club.coach;
+    delete club.coach;
+    const pooled = (state.managerPool || []).findIndex((manager) => manager.last === club.name && manager.name === (coach == null ? void 0 : coach.name));
+    if (pooled >= 0) club.manager = { ...state.managerPool.splice(pooled, 1)[0], history: [{ clubId: club.id, club: club.name, from: state.year }] };
+    else if (coach == null ? void 0 : coach.name) club.manager = managerFrom(coach, club, true, state.year);
+    else club.manager = fictionalManager(state, club, "mundo");
+    const record = (_b = state.worldRecords) == null ? void 0 : _b[id];
+    if (record) {
+      club.record = record.record;
+      delete state.worldRecords[id];
+    }
+    assignPositions(club);
+    club.tactic = normalizeTactic(club.tactic, club, false);
+    for (const player of club.players) {
+      Object.assign(player, { injury: player.injury || 0, ban: player.ban || 0, yellows: player.yellows || 0, assists: player.assists || 0, apps: player.apps || 0, ratingSum: player.ratingSum || 0 });
+      if (!(player.contract >= 1)) player.contract = 1 + hash(player.id + "|contrato") % 4;
+    }
+    state.clubs[id] = club;
+    worldViews.delete(state);
+    nationCache.delete(state);
+    return club;
+  }
+  function rotateGuests(state) {
+    var _a, _b;
+    const catalog = worlds.get(state);
+    if (!catalog) return;
+    const active = new Set(state.countries), ranks = countryRanks(state);
+    const keep = new Set(Object.values(state.holders || {}));
+    for (const club of Object.values(state.clubs)) for (const player of club.players) if (player.loan) keep.add(player.loan.from);
+    const byCountry = {};
+    for (const club of Object.values(catalog.clubs)) if (!active.has(club.country) && club.division === 1) (byCountry[_a = club.country] || (byCountry[_a] = [])).push(club);
+    const rng = random(state.seed + "|convidados|" + state.year), chosen = /* @__PURE__ */ new Set();
+    for (const code of Object.keys(byCountry).sort()) {
+      if (!state.coef[code]) continue;
+      const seats = seatsOf(state, code, ranks);
+      byCountry[code].map((club) => {
+        var _a2;
+        return [club.id, (((_a2 = state.clubs[club.id]) == null ? void 0 : _a2.strength) ?? club.strength) + rng() * 14];
+      }).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, seats.main + seats.second).forEach(([id]) => chosen.add(id));
+    }
+    for (const club of Object.values(state.clubs)) {
+      if (!club.guest || chosen.has(club.id) || keep.has(club.id) || club.touched || !catalog.clubs[club.id]) continue;
+      if ((_b = club.record) == null ? void 0 : _b.g) (state.worldRecords || (state.worldRecords = {}))[club.id] = { name: club.name, country: club.country, record: club.record };
+      delete state.clubs[club.id];
+    }
+    for (const id of chosen) adoptClub(state, id, false);
+    worldViews.delete(state);
+    nationCache.delete(state);
+  }
   const marketPrice = (amount) => Math.max(1e4, Math.round(amount / 1e4) * 1e4);
   const marketPair = (buyer, player) => buyer + "|" + player;
   function marketEligible(player) {
@@ -12782,7 +13067,7 @@ globalThis.V2 = (() => {
   function marketOfferReason(state, offer, humans) {
     var _a;
     const from = state.clubs[offer.clubId], buyer = state.clubs[offer.buyer];
-    if (!marketActive(state, from) || !marketActive(state, buyer) || from === buyer) return "Clube indisponível.";
+    if (!(offer.kind === "humano" ? sellerActive : marketActive)(state, from) || !marketActive(state, buyer) || from === buyer) return "Clube indisponível.";
     if (offer.kind !== "humano" && humans.has(buyer.id) || offer.kind === "cpu" && humans.has(from.id) || offer.kind === "incoming" && !humans.has(from.id)) return "O comando de um dos clubes mudou.";
     if (offer.year !== state.year || state.week > offer.deadline || !marketWindow(state, buyer)) return "O prazo da proposta acabou.";
     const player = from.players.find((entry) => entry.id === offer.playerId);
@@ -13013,7 +13298,8 @@ globalThis.V2 = (() => {
   function transfer(state, from, to, playerId, selling = false, agreed = null, terms = null) {
     if (state.complete) throw Error("A janela reabre na próxima temporada.");
     const origin = state.clubs[from], destination = state.clubs[to];
-    if (!marketActive(state, origin) || !marketActive(state, destination) || from === to) throw Error("Clubes da transferência inválidos.");
+    if (!sellerActive(state, origin) || !marketActive(state, destination) || from === to) throw Error("Clubes da transferência inválidos.");
+    if (origin.guest && !state.coaches.some((coach) => coach.clubId === to)) throw Error("Clubes da transferência inválidos.");
     requireMarket(state, destination);
     const index = origin.players.findIndex((player2) => player2.id === playerId);
     if (index < 0) throw Error("O jogador já saiu desse clube.");
@@ -13024,7 +13310,7 @@ globalThis.V2 = (() => {
       throw Error("O clube de origem precisa manter cobertura no elenco.");
     }
     if (destination.players.length >= 35) throw Error("O clube de destino atingiu o limite do elenco.");
-    if (agreed !== null && (!Number.isSafeInteger(Math.round(agreed)) || typeof agreed !== "number" || agreed < 1)) throw Error("Preço de transferência inválido.");
+    if (agreed !== null && (!Number.isSafeInteger(Math.round(agreed)) || typeof agreed !== "number" || agreed < 0)) throw Error("Preço de transferência inválido.");
     if (terms) assertTerms(terms);
     const price = agreed !== null ? Math.round(agreed) : selling ? Math.round(playerPrice(player) * 0.8) : playerPrice(player);
     const bonus = (terms == null ? void 0 : terms.bonus) || 0;
@@ -13041,6 +13327,115 @@ globalThis.V2 = (() => {
     state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from, to, price });
     if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     return { player, price, origin, destination };
+  }
+  const SWAP_LIMIT = 2;
+  const SWAP_STARTERS = { GOL: 1, DEF: 4, MEI: 3, ATA: 3 };
+  function swapContext(seller, position) {
+    const peers = seller.players.filter((peer) => peer.position === position).map((peer) => peer.skill).sort((a, b) => b - a);
+    const need = { GOL: 2, DEF: 6, MEI: 6, ATA: 4 }[position] || 5;
+    const level = seller.players.map((peer) => peer.skill).sort((a, b) => b - a).slice(0, 11);
+    const base = level.reduce((sum, value) => sum + value, 0) / Math.max(1, level.length);
+    return { peers, need, base };
+  }
+  function swapFree(player) {
+    return !player.loan && !player.precontract && !player.retiring;
+  }
+  function swapRefusal(state, sellerId, player) {
+    const seller = state.clubs[sellerId];
+    if (!seller) return "sem clube";
+    const { peers, need, base } = swapContext(seller, player.position);
+    if (player.skill < base - 8) return "abaixo do nível do time";
+    if (player.age >= 33) return "veterano demais";
+    if (peers.length >= need + 2 && player.skill <= (peers[need - 1] ?? 0)) return "já sobra gente na posição";
+    return null;
+  }
+  function swapWanted(state, sellerId, buyerId) {
+    const seller = state.clubs[sellerId], buyer = state.clubs[buyerId];
+    if (!seller || !buyer || sellerId === buyerId) return [];
+    const picks = buyer.players.filter((player) => swapFree(player) && player.age <= 29 && !swapRefusal(state, sellerId, player)).map((player) => {
+      const { peers, need, base } = swapContext(seller, player.position);
+      const short = peers.length < need, starter = player.skill > (peers[SWAP_STARTERS[player.position] - 1] ?? 0);
+      if (player.skill < base - 3 || !short && !starter) return null;
+      const left = buyer.players.filter((entry) => entry !== player && entry.position === player.position).length;
+      if (left < MARKET_MIN[player.position] || !moveAppeal(state, player, sellerId)) return null;
+      return [player, player.skill - base + (short ? 4 : 0) + (starter ? 3 : 0) + (player.age <= 24 ? 2 : 0) + hash(player.id + sellerId) % 3];
+    }).filter(Boolean).sort((a, b) => b[1] - a[1]);
+    return picks.slice(0, SWAP_LIMIT).map(([player]) => player.id);
+  }
+  function swapInterest(state, sellerId, player, buyerId = null) {
+    if (!swapFree(player)) return { level: "nao", why: "não pode entrar na negociação" };
+    const why = swapRefusal(state, sellerId, player);
+    if (why) return { level: "nao", why };
+    if (buyerId && swapWanted(state, sellerId, buyerId).includes(player.id)) return { level: "quer", why: "encaixa no que eles precisam" };
+    return { level: "ok", why: "" };
+  }
+  function swapValue(state, sellerId, player, buyerId = null) {
+    const seller = state.clubs[sellerId];
+    if (!seller || !swapFree(player)) return 0;
+    const interest = swapInterest(state, sellerId, player, buyerId);
+    if (interest.level === "nao") return 0;
+    const { peers, need } = swapContext(seller, player.position);
+    let factor = 0.72;
+    if (peers.length < need) factor += 0.12;
+    if (player.skill > (peers[Math.min(peers.length - 1, Math.ceil(need / 2))] ?? 0)) factor += 0.1;
+    if (player.age >= 31) factor -= 0.15;
+    else if (player.age <= 23) factor += 0.05;
+    factor = interest.level === "quer" ? Math.max(factor, 0.9) * 1.25 : clamp(factor, 0.1, 1);
+    return Math.max(0, Math.round(playerPrice(player) * Math.min(factor, 1.3) / 1e4) * 1e4);
+  }
+  function swapCheck(state, sellerId, buyerId, ids) {
+    const buyer = state.clubs[buyerId], seller = state.clubs[sellerId];
+    if (!Array.isArray(ids) || ids.length > SWAP_LIMIT || new Set(ids).size !== ids.length) throw Error("Ofereça no máximo " + SWAP_LIMIT + " jogadores.");
+    const players = ids.map((id) => buyer == null ? void 0 : buyer.players.find((player) => player.id === id));
+    if (players.some((player) => !player)) throw Error("Jogador oferecido não está no seu elenco.");
+    const left = buyer.players.filter((player) => !ids.includes(player.id));
+    for (const player of players) {
+      if (!swapFree(player)) throw Error(player.name + " não pode entrar na negociação.");
+      if (!moveAppeal(state, player, sellerId)) throw Error(player.name + " não aceita ir para o " + seller.name + ".");
+      if (left.filter((entry) => entry.position === player.position).length < MARKET_MIN[player.position]) throw Error("Seu elenco ficaria sem cobertura na posição de " + player.name + ".");
+    }
+    if (seller.players.length + players.length - 1 > 35) throw Error("O " + seller.name + " não tem espaço no elenco para tantos jogadores.");
+    return players;
+  }
+  function swapCounter(state, sellerId, buyerId, asking) {
+    const ids = swapWanted(state, sellerId, buyerId);
+    if (!ids.length) return null;
+    const buyer = state.clubs[buyerId];
+    const worth = (id) => swapValue(state, sellerId, buyer.players.find((player) => player.id === id), buyerId);
+    const single = ids.filter((id) => worth(id) >= asking).sort((a, b) => worth(a) - worth(b))[0];
+    const pick = single ? [single] : ids;
+    const value = pick.reduce((sum, id) => sum + worth(id), 0);
+    return { ids: pick, names: pick.map((id) => buyer.players.find((player) => player.id === id).name), money: Math.max(0, asking - value) };
+  }
+  function swapOffer(state, sellerId, buyerId, targetId, money, ids, terms = null) {
+    const seller = state.clubs[sellerId], buyer = state.clubs[buyerId];
+    if (!seller || !buyer || state.coaches.some((coach) => coach.clubId === sellerId)) throw Error("Troca disponível só com clubes da IA.");
+    const target = seller.players.find((player) => player.id === targetId);
+    if (!target) throw Error("O jogador já saiu desse clube.");
+    if (!Number.isSafeInteger(money) || money < 0) throw Error("Valor inválido.");
+    const players = swapCheck(state, sellerId, buyerId, ids);
+    const values = players.map((player) => swapValue(state, sellerId, player, buyerId));
+    const asking = askingPrice(state, target, sellerId), total = money + values.reduce((sum, value) => sum + value, 0);
+    const refused = players.map((player) => ({ id: player.id, name: player.name, why: swapRefusal(state, sellerId, player) })).filter((entry) => entry.why);
+    if (refused.length || total < asking) {
+      const counter = swapCounter(state, sellerId, buyerId, asking);
+      const same = counter && counter.ids.length === ids.length && counter.ids.every((id) => ids.includes(id)) && money >= counter.money;
+      return { accepted: false, total, asking, values, refused, counter: same ? null : counter };
+    }
+    const deal = transfer(state, sellerId, buyerId, targetId, false, money, terms);
+    for (const player of players) {
+      detachPlayer(buyer, player);
+      clearPlayerMarket(state, buyerId, player.id);
+      seller.players.push(player);
+      player.marketYear = state.year;
+      setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
+      state.marketLedger.unshift({ year: state.year, week: state.week, playerId: player.id, name: player.name, from: buyerId, to: sellerId, price: 0, swap: true });
+    }
+    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    if (seller.guest) seller.touched = true;
+    assignPositions(seller);
+    nationCache.delete(state);
+    return { accepted: true, total, asking, values, deal };
   }
   const ACADEMY_COST = { 1: 8e3, 2: 18e3, 3: 32e3, 4: 5e4, 5: 75e3 };
   function academyCost(club, level) {
@@ -13107,6 +13502,18 @@ globalThis.V2 = (() => {
       salary: 0,
       youth: true
     };
+  }
+  function foundYouth(state, club) {
+    club.youth || (club.youth = []);
+    if (club.youth.length) return;
+    const count = 4 + hash(club.id + "|base-inicial") % 3;
+    for (let index = 0; index < count && club.youth.length < YOUTH_LIMIT - PENEIRA_PICKS; index++) {
+      const kid = youthProspect(state, club, "i" + index);
+      const grown = hash(kid.id + "|idade") % 4;
+      kid.age = 15 + grown;
+      kid.skill = kid.start = clamp(kid.skill + grown * 2, 30, Math.min(72, kid.ceiling));
+      club.youth.push(kid);
+    }
   }
   function potentialStars(value) {
     return clamp(Math.round((value - 50) / 9 * 2) / 2 + 0.5, 0.5, 5);
@@ -13183,7 +13590,9 @@ globalThis.V2 = (() => {
       for (const player of club.youth || []) {
         if (player.skill >= player.ceiling) continue;
         const rng = random(state.seed + "|evolucao|" + state.year + "|" + state.week + "|" + player.id);
-        if (rng() < 0.1 + club.academy * 0.035 + (player.ceiling - player.skill) / 260) player.skill++;
+        const pace = 0.7 + hash(player.id + "|ritmo") % 61 / 100;
+        const season = Math.min(6, (player.ceiling - player.skill) * (0.14 + (club.academy || 1) * 0.03) * pace);
+        if (rng() < season / Math.max(10, state.lastWeek || 38)) player.skill++;
       }
     }
   }
@@ -13952,11 +14361,15 @@ globalThis.V2 = (() => {
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players.filter((entry) => entry.loan)) {
         const home = state.clubs[player.loan.from];
+        delete player.loan;
+        if (!home) {
+          addFreeAgent(state, club, player);
+          continue;
+        }
         club.players.splice(club.players.indexOf(player), 1);
         club.tactic.starters = club.tactic.starters.filter((id) => id !== player.id);
-        delete player.loan;
-        if (!home) continue;
         home.players.push(player);
+        player.contract = Math.max(player.contract || 1, 2);
         if (humans.has(home.id) || humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + " voltou do empréstimo ao " + home.name + "." });
       }
     }
@@ -14050,6 +14463,18 @@ globalThis.V2 = (() => {
     requestLoan,
     loanedOut,
     loanWagesOwed,
+    SWAP_LIMIT,
+    swapValue,
+    swapOffer,
+    swapInterest,
+    swapWanted,
+    seasonAwards,
+    attachWorld,
+    worldOn,
+    worldClubs,
+    worldClub,
+    adoptClub,
+    rotateGuests,
     rosterPosition,
     invalidateNationalSquads: (state) => nationCache.delete(state),
     motor: M,
@@ -21161,6 +21586,7 @@ globalThis.SponsorArt = (() => {
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     market: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
     ranking: '<path d="M3 20h18M5 20v-5h4v5M10 20V10h4v10M15 20v-7h4v7M12 3.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
@@ -21662,7 +22088,7 @@ globalThis.SponsorArt = (() => {
   }
   function findPlayer(clubId, playerId) {
     var _a2;
-    return ((_a2 = career.clubs[clubId]) == null ? void 0 : _a2.players.find((player) => player.id === playerId)) || null;
+    return ((_a2 = career.clubs[clubId] || V2.worldClub(career, clubId)) == null ? void 0 : _a2.players.find((player) => player.id === playerId)) || null;
   }
   const views = {
     squad: ["Elenco", "squad"],
@@ -21786,6 +22212,23 @@ globalThis.SponsorArt = (() => {
     const value = digits(field.value), rounds = Number(((_a2 = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _a2.value) || 38), rate = V2.LOAN_TERMS[rounds] || 0;
     node.innerHTML = value ? "= <b>" + words(value) + "</b> · parcela de " + words(Math.ceil(value * (1 + rate) / rounds)) + " por rodada" : "Digite o valor";
   }
+  function swapTotal() {
+    var _a2;
+    if ((modal == null ? void 0 : modal.type) !== "buy" || !((_a2 = modal.swap) == null ? void 0 : _a2.length)) return 0;
+    const club = selectedClub();
+    return modal.swap.map((id2) => club.players.find((player) => player.id === id2)).filter(Boolean).reduce((sum, player) => sum + V2.swapValue(career, modal.from, player, club.id), 0);
+  }
+  function swapPicker(club, owner) {
+    const chosen = new Set(modal.swap || []), wanted = new Set(V2.swapWanted(career, owner.id, club.id));
+    const rank = { quer: 0, ok: 1, nao: 2 };
+    const options = club.players.filter((player) => !player.loan && !player.precontract && !player.retiring).map((player) => [player, V2.swapValue(career, owner.id, player, club.id), V2.swapInterest(career, owner.id, player, club.id)]).sort((a, b) => Number(chosen.has(b[0].id)) - Number(chosen.has(a[0].id)) || rank[a[2].level] - rank[b[2].level] || b[1] - a[1] || b[0].skill - a[0].skill).slice(0, 16);
+    if (!options.length) return "";
+    const target = findPlayer(modal.from, modal.id), asking = target ? dealTerms(target, modal.from).asking : 0;
+    const cash = Number.isFinite(modal.bid) ? modal.bid : 0, covered = swapTotal(), total = cash + covered;
+    const pct2 = asking ? Math.min(100, total / asking * 100) : 0, cashPct = asking ? Math.min(100, cash / asking * 100) : 0;
+    const names = [...wanted].map((id2) => club.players.find((player) => player.id === id2)).filter(Boolean).map((player) => shortName(player.name));
+    return '<details class="swap-box"' + (chosen.size || modal.counter ? " open" : "") + '><summary><span class="swap-title">' + icon("swap", 16) + 'Incluir jogadores na proposta</span><span class="swap-count' + (chosen.size ? " on" : "") + '">' + chosen.size + "/" + V2.SWAP_LIMIT + '</span></summary><p class="swap-hint">' + (names.length ? '<b class="swap-want-tag">' + icon("star", 12) + "Eles querem</b> " + esc(names.join(" e ")) + ": valem mais que o preço de mercado. " : "") + "Jogador abaixo do nível do " + esc(owner.name) + ", veterano demais ou de posição em que sobra gente aparece como <i>sem interesse</i>.</p>" + (chosen.size ? '<div class="swap-meter"><div class="swap-track"><i class="cash" style="width:' + cashPct.toFixed(1) + '%"></i><i class="players" style="left:' + cashPct.toFixed(1) + "%;width:" + Math.max(0, pct2 - cashPct).toFixed(1) + '%"></i></div><div class="swap-sum"><span><i class="dot cash"></i>Dinheiro <b>' + short(cash) + '</b></span><span><i class="dot players"></i>Jogadores <b>' + short(covered) + '</b></span><span class="' + (total >= asking ? "positive" : "negative") + '">' + (total >= asking ? "Cobre o pedido" : "Faltam " + short(asking - total)) + "</span></div></div>" : "") + '<div class="swap-list">' + options.map(([player, value, interest]) => '<button type="button" class="swap-chip' + (chosen.has(player.id) ? " on" : "") + (interest.level !== "ok" ? " " + interest.level : "") + '" data-action="bid-swap" data-value="' + esc(player.id) + '"' + (!chosen.has(player.id) && chosen.size >= V2.SWAP_LIMIT ? " disabled" : "") + ' aria-pressed="' + chosen.has(player.id) + '"' + (interest.why ? ' title="' + esc(interest.why[0].toUpperCase() + interest.why.slice(1)) + '"' : "") + '><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><span class="swap-who"><b>' + (interest.level === "quer" ? icon("star", 11) : "") + esc(shortName(player.name)) + "</b><small>" + F(player.skill) + " · " + player.age + " anos</small></span><em>" + (interest.level === "nao" ? "Sem interesse" : short(value)) + "</em></button>").join("") + "</div>" + (modal.counter ? '<div class="swap-counter"><p>' + esc(modal.counter.text) + "</p>" + btn("Aceitar contraproposta", "bid-counter", "", "primary") + "</div>" : "") + "</details>";
+  }
   function offerReadout() {
     var _a2, _b2, _c2;
     const player = (modal == null ? void 0 : modal.type) === "buy" && findPlayer(modal.from, modal.id);
@@ -21800,7 +22243,7 @@ globalThis.SponsorArt = (() => {
     set("bid-words", bid ? "= <b>" + words(bid) + "</b>" + (bid > club.budget ? ' · <span class="negative">acima do seu saldo</span>' : "") : "Digite o valor");
     const need = Math.round(demand * (years >= 3 ? 1.05 : 1) * 0.95 * 4 / 100) * 100;
     set("salary-words", monthly ? "= <b>" + words(monthly) + " por mês</b> · " + words(monthly * 12) + " por ano" + (monthly < need ? ' · <span class="negative">ele quer pelo menos ' + words(need) + "</span>" : "") : "Digite o salário");
-    const [cls, text] = !demand ? ["none", "O jogador não quer vir."] : isHuman(modal.from) ? ["mid", "Quem decide é o outro treinador."] : bid >= asking ? ["high", "O clube aceita esse valor."] : ["mid", "O clube pede " + words(asking) + "."];
+    const [cls, text] = !demand ? ["none", "O jogador não quer vir."] : isHuman(modal.from) ? ["mid", "Quem decide é o outro treinador."] : bid + swapTotal() >= asking ? ["high", swapTotal() ? "O clube aceita: " + (bid ? words(bid) + " + jogadores" : "só os jogadores") + " (" + words(swapTotal()) + ")." : "O clube aceita esse valor."] : ["mid", "O clube pede " + words(asking) + (swapTotal() ? ". Dinheiro + jogadores somam " + words(bid + swapTotal()) : "") + "."];
     set("bid-chance", '<span class="chance-' + cls + '">' + text + "</span>");
   }
   const marketPositions = [
@@ -21855,8 +22298,8 @@ globalThis.SponsorArt = (() => {
   function marketSearch(club) {
     const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split("-").map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [], watched = marketTab === "observados" ? new Set(club.watch || []) : null;
-    for (const other of Object.values(career.clubs)) {
-      if (other.id === club.id || other.guest) continue;
+    for (const other of [...Object.values(career.clubs), ...V2.worldClubs(career)]) {
+      if (other.id === club.id || isHuman(other.id)) continue;
       if (market.league && other.country + "-" + other.division !== market.league) continue;
       if (market.club && other.id !== market.club) continue;
       for (const player of other.players) {
@@ -21922,7 +22365,12 @@ globalThis.SponsorArt = (() => {
   }
   function marketView(club) {
     const leagues = Object.entries(career.leagues).filter(([id2]) => career.definitions[id2.split("-")[0]]).sort(([a, x], [b, y]) => career.definitions[a.split("-")[0]].name.localeCompare(career.definitions[b.split("-")[0]].name, "pt-BR") || x.number - y.number || a.localeCompare(b));
-    const clubs = market.league ? Object.values(career.clubs).filter((entry) => entry.country + "-" + entry.division === market.league && entry.id !== club.id).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) : [];
+    if (V2.worldOn(career)) {
+      const playing = new Set(leagues.map(([id2]) => id2));
+      const extra = Object.values(career.definitions).filter((def) => !career.countries.includes(def.country || "")).flatMap((def) => (def.divisions || []).map((division) => [(def.country || "") + "-" + division.number, { name: division.name + " (mundo)", number: division.number }])).filter(([id2]) => !playing.has(id2) && career.definitions[id2.split("-")[0]]).sort(([a, x], [b, y]) => career.definitions[a.split("-")[0]].name.localeCompare(career.definitions[b.split("-")[0]].name, "pt-BR") || x.number - y.number);
+      leagues.push(...extra);
+    }
+    const clubs = market.league ? [...Object.values(career.clubs), ...V2.worldClubs(career)].filter((entry) => entry.country + "-" + entry.division === market.league && entry.id !== club.id).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) : [];
     const select = (name, label, first, items) => '<select data-input="mk-' + name + '" aria-label="' + label + '" class="' + (market[name] ? "on" : "") + '"><option value="">' + first + "</option>" + items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? " selected" : "") + ">" + esc(text) + "</option>").join("") + "</select>";
     const filters = '<div class="market-filters"><input type="search" class="mk-name" data-input="mk-q" placeholder="Nome do jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off">' + select("pos", "Posição", "Posição: todas", marketPositions) + select("league", "Liga", "Liga: todas", leagues.map(([id2, league]) => [id2, career.definitions[id2.split("-")[0]].name + " · " + league.name])) + select("club", "Clube", market.league ? "Clube: todos" : "Clube: escolha a liga", clubs.map((entry) => [entry.id, entry.name])) + select("trait", "Característica", "Característica", marketTraits) + select("ovr", "Faixa de overall", "Overall: qualquer", OVR_BANDS) + select("age", "Idade máxima", "Idade: qualquer", [19, 21, 23, 25, 28, 30, 33].map((n) => [n, "Até " + n + " anos"])) + select("price", "Valor máximo", "Valor: qualquer", marketPrices.map((n) => [n, "Até " + words(n)])) + btn("Limpar", "market-clear", "", "small mk-clear") + "</div>";
     const window2 = V2.marketWindow(career, club);
@@ -22603,7 +23051,11 @@ globalThis.SponsorArt = (() => {
   }
   function history(club) {
     const ledger = career.marketLedger.filter((entry) => ledgerFilter === "all" || entry.from === club.id || entry.to === club.id);
-    return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' + (career.history.length ? career.history.map((entry) => '<section class="panel"><h3>Campeões · ' + entry.year + "</h3>" + tableMarkup(["Competição", "Clube"], entry.champions.map((champion) => row([esc(champion.competition), "<b>" + esc(champion.club) + "</b>"])), "grid-table") + archivedLeague(entry, club) + "</section>").join("") : '<section class="panel"><h3>Títulos por temporada</h3><p class="muted">Os campeões ficam registrados quando a temporada fecha.</p></section>') + '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(["Treinador", "Clube", "Período"], career.coaches.flatMap((coach) => (coach.history || []).map((entry) => {
+    const current = career.complete && career.awards ? '<section class="panel"><h3>' + trophyIcon(18) + " Votação " + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id2, data]) => '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id2) + '"><b>' + esc(data.name) + "</b><span>Ver os melhores do campeonato</span></button>").join("") + "</div></section>" : "";
+    return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' + current + (career.history.length ? career.history.map((entry) => '<section class="panel"><h3>Campeões · ' + entry.year + "</h3>" + tableMarkup(["Competição", "Clube"], entry.champions.map((champion) => row([esc(champion.competition), "<b>" + esc(champion.club) + "</b>"])), "grid-table") + archivedLeague(entry, club) + (entry.awards ? '<div class="aw-history"><h4>' + trophyIcon(16) + " Melhores do campeonato</h4>" + Object.entries(entry.awards).map(([id2, data]) => {
+      var _a2, _b2, _c2, _d2, _e, _f;
+      return '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(entry.year + "@" + id2) + '"><b>' + esc(data.name) + "</b><span>Craque: " + esc(((_b2 = (_a2 = data.awards.craque) == null ? void 0 : _a2.nominees[0]) == null ? void 0 : _b2.name) || "—") + " · Artilheiro: " + esc(((_d2 = (_c2 = data.awards.artilheiro) == null ? void 0 : _c2.nominees[0]) == null ? void 0 : _d2.name) || "—") + " · Técnico: " + esc(((_f = (_e = data.awards.tecnico) == null ? void 0 : _e.nominees[0]) == null ? void 0 : _f.name) || "—") + "</span></button>";
+    }).join("") + "</div>" : "") + "</section>").join("") : '<section class="panel"><h3>Títulos por temporada</h3><p class="muted">Os campeões ficam registrados quando a temporada fecha.</p></section>') + '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(["Treinador", "Clube", "Período"], career.coaches.flatMap((coach) => (coach.history || []).map((entry) => {
       var _a2;
       return row([esc(coach.name), crest(career.clubs[entry.clubId], "tiny") + " " + esc(((_a2 = career.clubs[entry.clubId]) == null ? void 0 : _a2.name) || ""), entry.from + (entry.until ? "–" + entry.until : "–atual")]);
     })), "grid-table") + '</section></div><section class="panel"><div class="group-head"><h3>Últimas transferências</h3><select data-input="ledger" aria-label="Filtro">' + option("mine", "Meu clube", ledgerFilter) + option("all", "Todas", ledgerFilter) + "</select></div>" + (ledger.length ? tableMarkup(["Sem.", "Jogador", "Origem", "Destino", "Valor"], ledger.slice(0, 40).map((entry) => {
@@ -22652,16 +23104,19 @@ globalThis.SponsorArt = (() => {
     if (!titles.length) return '<p class="muted">' + empty + "</p>";
     return '<ul class="rk-titles">' + titleGroups(titles).map(([name, list]) => "<li>" + trophyIcon(20) + "<span><b>" + (list.length > 1 ? list.length + "× " : "") + esc(name) + "</b><small>" + list.map((title) => title.year + (withClub && title.club ? " · " + esc(title.club) : "")).join(", ") + "</small></span></li>").join("") + "</ul>";
   }
+  function rankInScope(club) {
+    if (!club) return false;
+    if (rankScope === "guest") return Boolean(club.guest);
+    if (club.guest) return false;
+    return rankScope.includes("-") ? club.country + "-" + club.division === rankScope : club.country === rankScope;
+  }
   function coachRows() {
     const rows = V2.coachRanking(career);
-    return rankScope === "all" ? rows : rankScope === "human" ? rows.filter((row2) => row2.human) : rankScope === "free" ? rows.filter((row2) => !row2.human && !row2.clubId) : rows.filter((row2) => {
-      var _a2;
-      return row2.clubId && ((_a2 = career.clubs[row2.clubId]) == null ? void 0 : _a2.country) === rankScope && !career.clubs[row2.clubId].guest;
-    });
+    return rankScope === "all" ? rows : rankScope === "human" ? rows.filter((row2) => row2.human) : rankScope === "free" ? rows.filter((row2) => !row2.human && !row2.clubId) : rows.filter((row2) => row2.clubId && rankInScope(career.clubs[row2.clubId]));
   }
   function clubRows() {
     const rows = V2.clubRanking(career).map((row2) => ({ ...row2, name: career.clubs[row2.id].name }));
-    return rankScope === "all" || rankScope === "human" || rankScope === "free" ? rows : rows.filter((row2) => career.clubs[row2.id].country === rankScope && !career.clubs[row2.id].guest);
+    return rankScope === "all" || rankScope === "human" || rankScope === "free" ? rows : rows.filter((row2) => rankInScope(career.clubs[row2.id]));
   }
   function podium(rows, kind) {
     if (!rows.length) return "";
@@ -22691,8 +23146,13 @@ globalThis.SponsorArt = (() => {
       var _a2;
       return [code, ((_a2 = career.definitions[code]) == null ? void 0 : _a2.name) || V2.countryName(code)];
     }).sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
+    const scopes = countries.flatMap(([code, name]) => [[code, name + " · todas as ligas"], ...Object.values(career.leagues).filter((league) => league.country === code).sort((a, b) => a.division - b.division).map((league) => [code + "-" + league.division, " " + name + " · " + league.name])]);
+    if (Object.values(career.clubs).some((entry) => {
+      var _a2;
+      return entry.guest && ((_a2 = entry.record) == null ? void 0 : _a2.g);
+    })) scopes.push(["guest", "Convidados das copas"]);
     const floor = rankFloor(rows);
-    return '<div class="rk-filters"><label class="field">Ordenar por<select data-input="rank-sort">' + Object.entries(RANK_SORTS).map(([key2, label]) => option(key2, label, rankSort)).join("") + '</select></label><label class="field">Mostrar<select data-input="rank-scope">' + option("all", "Todos", rankScope) + (rankTab === "coaches" ? option("human", "Treinadores humanos", rankScope) + option("free", "Sem clube", rankScope) : "") + countries.map(([code, name]) => option(code, name, rankScope)).join("") + "</select></label>" + (rankSort === "pct" ? '<label class="field">Jogos mínimos<select data-input="rank-min">' + option("auto", "Automático (" + floor + ")", rankMin) + [1, 5, 10, 20, 38, 76].map((n) => option(String(n), n + "+", rankMin)).join("") + "</select></label>" : "") + "</div>";
+    return '<div class="rk-filters"><label class="field">Ordenar por<select data-input="rank-sort">' + Object.entries(RANK_SORTS).map(([key2, label]) => option(key2, label, rankSort)).join("") + '</select></label><label class="field">Mostrar<select data-input="rank-scope">' + option("all", "Todos", rankScope) + (rankTab === "coaches" ? option("human", "Treinadores humanos", rankScope) + option("free", "Sem clube", rankScope) : "") + scopes.map(([code, name]) => option(code, name, rankScope)).join("") + "</select></label>" + (rankSort === "pct" ? '<label class="field">Jogos mínimos<select data-input="rank-min">' + option("auto", "Automático (" + floor + ")", rankMin) + [1, 5, 10, 20, 38, 76].map((n) => option(String(n), n + "+", rankMin)).join("") + "</select></label>" : "") + "</div>";
   }
   function rankingView(club) {
     const tab = (id2, label) => btn(label, "rank-tab", id2, rankTab === id2 ? "small primary" : "small");
@@ -22740,8 +23200,72 @@ globalThis.SponsorArt = (() => {
     return rows.length > rankLimit ? '<div class="actions rk-more">' + btn("Mostrar mais (" + (rows.length - rankLimit) + ")", "rank-more", "", "small") + "</div>" : !rows.length ? '<p class="muted">Ninguém atende a esse filtro.</p>' : "";
   }
   const STORY_SCENES = ["refletores", "faixas", "aneis", "confete"];
+  const AWARD_TITLES = {
+    craque: ["Craque do campeonato", "Nota média, gols, assistências e campanha do time"],
+    artilheiro: ["Artilheiro", "Quem mais marcou gols"],
+    revelacao: ["Revelação", "O melhor jogador de até 21 anos"],
+    goleiro: ["Melhor goleiro", "Nota média e campanha do time"],
+    tecnico: ["Melhor técnico", "Campanha acima do esperado pelo elenco"]
+  };
+  function awardsData(id2) {
+    var _a2, _b2, _c2;
+    if ((_b2 = (_a2 = career.awards) == null ? void 0 : _a2.leagues) == null ? void 0 : _b2[id2]) return { year: career.awards.year, data: career.awards.leagues[id2] };
+    const [year, league] = id2.split("@");
+    const entry = career.history.find((item) => String(item.year) === year);
+    return ((_c2 = entry == null ? void 0 : entry.awards) == null ? void 0 : _c2[league]) ? { year: entry.year, data: entry.awards[league] } : null;
+  }
+  function awardsMarkup(id2) {
+    var _a2;
+    const found = awardsData(id2);
+    if (!found) return "";
+    const { year, data } = found, played = storyPlayed === story;
+    const mine = new Set(career.coaches.map((coach) => coach.clubId).filter(Boolean));
+    const detail = (key2, n) => key2 === "artilheiro" ? n.value + (n.value === 1 ? " gol" : " gols") + " · " + n.apps + " jogos" : key2 === "tecnico" ? n.place + "º lugar" + (n.human ? " · treinador humano" : "") : "nota " + String(n.rating).replace(".", ",") + " · " + n.goals + "G " + n.assists + "A · " + n.apps + " jogos";
+    const card = (key2, award, i) => {
+      var _a3;
+      if (!((_a3 = award == null ? void 0 : award.nominees) == null ? void 0 : _a3.length)) return "";
+      const [title, hint] = AWARD_TITLES[key2];
+      const top = award.nominees[0].votes === null ? Math.max(...award.nominees.map((n) => n.value)) : 100;
+      return '<article class="aw-card" style="--d:' + i + '"><header><span class="aw-trophy">' + trophyIcon(26) + "</span><div><h2>" + title + "</h2><small>" + hint + "</small></div></header><ol>" + award.nominees.map((n, j) => {
+        const club = career.clubs[n.clubId];
+        const share = n.votes === null ? n.value / Math.max(1, top) * 100 : n.votes;
+        const label = n.votes === null ? n.value : String(n.votes).replace(".", ",");
+        return '<li class="' + (j === 0 ? "win" : "") + (mine.has(n.clubId) ? " mine" : "") + '">' + (key2 === "tecnico" ? coachFace(n.name, club, "tiny") : crest(club || { name: n.club }, "tiny")) + '<span class="aw-who"><b>' + esc(n.name) + "</b><small>" + esc(n.club) + " · " + esc(detail(key2, n)) + '</small></span><span class="aw-bar"><i data-bar="' + share.toFixed(1) + '" style="width:' + (played ? share.toFixed(1) : 0) + '%"></i></span><em><span data-count="' + (n.votes === null ? n.value : Math.round(n.votes)) + '" data-suffix="' + (n.votes === null ? "" : "%") + '">' + (played ? label + (n.votes === null ? "" : "%") : "0") + "</span></em></li>";
+      }).join("") + "</ol></article>";
+    };
+    const team = data.awards.selecao || [];
+    const lines = ["ATA", "MEI", "DEF", "GOL"].map((sector) => '<div class="aw-line">' + team.filter((p) => p.sector === sector).map((p) => '<span class="aw-player' + (mine.has(p.clubId) ? " mine" : "") + '">' + shirt(sector === "GOL" ? { color: "#2e3238" } : career.clubs[p.clubId] || {}) + "<b>" + esc(p.name) + "</b><small>" + esc(p.club) + "</small></span>").join("") + "</div>").join("");
+    const others = Object.keys(((_a2 = career.awards) == null ? void 0 : _a2.leagues) || {}).filter((key2) => key2 !== id2);
+    return '<div class="story awards-story scene-refletores' + (played ? " played" : "") + '" role="dialog" aria-modal="true" aria-label="Melhores do campeonato" style="--club:#1c7f6c"><div class="st-bg"><span class="st-light a"></span><span class="st-light b"></span><span class="st-rings"><i></i><i></i><i></i></span></div><header class="st-top"><span class="st-tag">Votação · ' + year + '</span><div class="actions">' + (played ? "" : btn("Pular", "story-skip", "", "small")) + '<button type="button" class="st-close" data-action="story-close" aria-label="Fechar">' + icon("close", 22) + '</button></div></header><div class="st-scroll"><section class="st-hero aw-hero">' + trophyIcon(64) + "<h1>Melhores do campeonato</h1><p>" + esc(data.name) + " · " + year + (data.champion ? " · campeão: " + esc(data.champion) : "") + "</p>" + (others.length ? '<div class="aw-switch">' + others.map((key2) => btn(career.awards.leagues[key2].name, "awards-open", key2, "small")).join("") + "</div>" : "") + '</section><section class="aw-grid">' + ["craque", "artilheiro", "revelacao", "goleiro", "tecnico"].map((key2, i) => card(key2, data.awards[key2], i)).join("") + "</section>" + (team.length ? '<section class="st-block"><h2>' + icon("lineup", 20) + ' Seleção do campeonato</h2><div class="aw-pitch">' + lines + "</div></section>" : "") + "</div></div>";
+  }
+  function coachStoryMarkup(key2) {
+    var _a2, _b2;
+    const rows = V2.coachRanking(career), row2 = rows.find((entry) => entry.key === key2);
+    if (!row2) return "";
+    const club = career.clubs[row2.clubId];
+    const record = row2.stats, titles = row2.titles || [];
+    const stints = V2.coachStints(career, key2);
+    const profile = row2.profile && V2.coachProfile(row2.profile);
+    const scene = STORY_SCENES[V2.hash(key2 + "|cena") % STORY_SCENES.length];
+    const color = /^#[0-9a-f]{6}$/i.test((club == null ? void 0 : club.color) || "") ? club.color : "#1c7f6c";
+    const played = storyPlayed === story;
+    const pct2 = Math.round(Number(row2.pct) || 0);
+    const ranked = rows.filter((entry) => entry.stats.g >= Math.min(10, Math.ceil(Math.max(0, ...rows.map((r2) => r2.stats.g)) * 0.3)) || entry.key === key2).sort((a, b) => b.pct - a.pct || b.titles.length - a.titles.length || b.stats.g - a.stats.g);
+    const rank = ranked.findIndex((entry) => entry.key === key2) + 1;
+    const where = club ? club.name + (club.guest ? "" : " · " + (((_a2 = career.definitions[club.country]) == null ? void 0 : _a2.name) || "") + " · " + (((_b2 = leagueOf(club)) == null ? void 0 : _b2.name) || "")) : row2.human && row2.nation ? "Seleção " + V2.countryName(row2.nation) : row2.last ? "Sem clube · último: " + row2.last : "Sem clube";
+    const num = (value, label, cls = "", suffix = "") => '<span class="st-num ' + cls + '"><b data-count="' + value + '" data-suffix="' + suffix + '">' + (played ? value + suffix : "0" + suffix) + "</b><small>" + label + "</small></span>";
+    const particles = scene === "confete" ? '<span class="st-confetti">' + Array.from({ length: 28 }, (_, i) => '<i style="--i:' + i + ";--x:" + V2.hash(key2 + i) % 100 + '%"></i>').join("") + "</span>" : "";
+    const r = 54, c = 2 * Math.PI * r;
+    const gauge = '<span class="st-gauge" style="--pct:' + pct2 + '"><svg viewBox="0 0 128 128" aria-hidden="true"><circle cx="64" cy="64" r="' + r + '" class="track"/><circle cx="64" cy="64" r="' + r + '" class="fill" stroke-dasharray="' + (played ? (c * pct2 / 100).toFixed(1) : "0") + " " + c.toFixed(1) + '" data-arc="' + (c * pct2 / 100).toFixed(1) + '" transform="rotate(-90 64 64)"/></svg><b data-count="' + pct2 + '" data-suffix="%">' + (played ? pct2 + "%" : "0%") + "</b><small>aproveitamento</small></span>";
+    return '<div class="story coach-story scene-' + scene + (played ? " played" : "") + '" role="dialog" aria-modal="true" aria-label="Carreira de ' + esc(row2.name) + '" style="--club:' + color + '"><div class="st-bg"><span class="st-light a"></span><span class="st-light b"></span><span class="st-stripes"></span><span class="st-rings"><i></i><i></i><i></i></span>' + particles + '</div><header class="st-top"><span class="st-tag">Carreira do treinador</span><div class="actions">' + (played ? "" : btn("Pular", "story-skip", "", "small")) + '<button type="button" class="st-close" data-action="story-close" aria-label="Fechar">' + icon("close", 22) + '</button></div></header><div class="st-scroll"><section class="st-hero st-coach">' + coachFace(row2.name, club, "big st-crest") + gauge + "<h1>" + esc(row2.name) + "</h1><p>" + esc((row2.human ? "Treinador humano" : row2.nat ? V2.countryName(row2.nat) : "Treinador") + (profile ? " · " + profile.label : "") + " · " + where) + (rank ? " · " + rank + "º no ranking de treinadores" : "") + '</p></section><section class="st-stats">' + num(record.g, "Jogos") + num(record.w, "Vitórias", "w") + num(record.d, "Empates", "d") + num(record.l, "Derrotas", "l") + num(record.gf, "Gols marcados") + num(record.ga, "Gols sofridos") + num(stints.length, stints.length === 1 ? "Clube" : "Clubes") + num(titles.length, titles.length === 1 ? "Título" : "Títulos", "t") + "</section>" + (record.g ? '<section class="st-block st-wdl"><h2>Vitórias, empates e derrotas</h2>' + wdl(record) + "</section>" : "") + '<section class="st-block"><h2>' + trophyIcon(22) + " Sala de troféus</h2>" + (titles.length ? '<div class="st-shelf">' + [...titles].reverse().map((title, i) => '<div class="st-cup" style="--d:' + i + '">' + trophyIcon(40) + "<b>" + esc(title.name) + "</b><small>" + title.year + (title.club ? " · " + esc(title.club) : "") + "</small></div>").join("") + "</div>" : '<p class="st-none">Nenhum título nesta carreira ainda.</p>') + '</section><section class="st-block"><h2>' + icon("lineup", 20) + " Passagens</h2>" + (stints.length ? '<ol class="st-line">' + stints.map((stint, i) => {
+      const at = career.clubs[stint.clubId];
+      return '<li style="--d:' + i + '">' + crest(at, "big") + "<div><b>" + esc(at.name) + "</b><small>" + stint.from + (stint.until ? stint.until === stint.from ? "" : "–" + stint.until : " – atual") + '</small><span class="st-row"><em>' + stint.g + ' jogos</em><em class="w">' + stint.w + 'V</em><em class="d">' + stint.d + 'E</em><em class="l">' + stint.l + "D</em><em>" + stint.gf + ":" + stint.ga + "</em></span>" + (stint.g ? wdl(stint) : "") + "</div><strong>" + pctText(stint.pct) + (stint.titles ? "<span>" + trophyIcon(14) + " " + stint.titles + "</span>" : "") + "</strong></li>";
+    }).join("") + "</ol>" : '<p class="st-none">Ainda sem jogos registrados nesta carreira.</p>') + "</section></div></div>";
+  }
   function storyMarkup() {
     var _a2, _b2;
+    if (typeof story === "string" && story.startsWith("coach:")) return coachStoryMarkup(story.slice(6));
+    if (typeof story === "string" && story.startsWith("awards:")) return awardsMarkup(story.slice(7));
     if (!story || !(career == null ? void 0 : career.clubs[story])) return "";
     const club = career.clubs[story];
     const record = club.record || { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
@@ -22770,15 +23294,22 @@ globalThis.SponsorArt = (() => {
       node.querySelectorAll("[data-count]").forEach((el) => {
         el.textContent = el.dataset.count + el.dataset.suffix;
       });
+      node.querySelectorAll("[data-arc]").forEach((el) => el.setAttribute("stroke-dasharray", el.dataset.arc + " 999"));
+      node.querySelectorAll("[data-bar]").forEach((el) => {
+        el.style.width = el.dataset.bar + "%";
+      });
       done();
       return;
     }
     const start = performance.now() + 900, span = 1400;
     const counters = [...node.querySelectorAll("[data-count]")];
+    const arcs = [...node.querySelectorAll("[data-arc]")], bars = [...node.querySelectorAll("[data-bar]")];
     const tick = (now) => {
       if (!node.isConnected) return;
       const t = Math.max(0, Math.min(1, (now - start) / span)), e = 1 - Math.pow(1 - t, 3);
       for (const el of counters) el.textContent = Math.round(Number(el.dataset.count) * e) + el.dataset.suffix;
+      for (const el of arcs) el.setAttribute("stroke-dasharray", (Number(el.dataset.arc) * e).toFixed(1) + " 999");
+      for (const el of bars) el.style.width = (Number(el.dataset.bar) * e).toFixed(1) + "%";
       if (t < 1) requestAnimationFrame(tick);
       else done();
     };
@@ -22798,7 +23329,7 @@ globalThis.SponsorArt = (() => {
     if (tab === "juniores") {
       const levels = Object.keys(V2.ACADEMY_COST).map((level) => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? " on" : "") + '" data-action="set-academy" data-value="' + level + '"><b>' + "●".repeat(Number(level)) + "<i>" + "●".repeat(5 - Number(level)) + "</i></b><small>" + short(cost) + "/rodada</small></button>").join("");
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map((player) => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) + (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : "") + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td class="num evo">' + (player.skill > (player.start ?? player.skill) ? "+" + (player.skill - player.start) : "—") + "</td><td>" + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' + btn("Promover", "promote-youth", player.id, "small primary", player.age < 16) + btn("Dispensar", "release-youth", player.id, "small") + "</td></tr>").join("");
-      body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div><p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section><section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + " de " + V2.YOUTH_LIMIT + "</h3></div>" + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th><th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<p class="empty">Nenhum junior. O banco não traz a base deste clube: contrate garotos na peneira.</p>') + "</section>";
+      body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div><p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section><section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + " de " + V2.YOUTH_LIMIT + "</h3></div>" + (rows ? '<div class="table-wrap"><table class="grid-table compact"><thead><tr><th>Pos</th><th>Nome</th><th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + "</section>";
     } else if (tab === "peneira") {
       const cards = ((peneira == null ? void 0 : peneira.prospects) || []).map((player) => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + "</div><b>" + esc(player.name) + "</b><small>" + posName[player.position] + " · " + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + "</b></span><span><small>Potencial</small>" + starRow(V2.potentialStars(player.scouted)) + "</span></div>" + btn("Contratar · " + short(1e4 * club.academy), "sign-prospect", player.id, "small primary", left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + "</article>").join("");
       body = '<section class="panel fill"><div class="group-head"><h3>Peneira ' + career.year + '</h3><span class="chip' + (left ? " on" : "") + '">' + left + " de " + V2.PENEIRA_PICKS + " escolhas restantes</span></div>" + (cards ? '<p class="hint">O olheiro estima o potencial de cada garoto. A estimativa melhora com o investimento na base.</p><div class="prospects">' + cards + "</div>" : '<p class="empty">Nenhum garoto disponível. A próxima peneira abre na nova temporada.</p>') + "</section>";
@@ -22813,6 +23344,18 @@ globalThis.SponsorArt = (() => {
   function careerEvent() {
     var _a2;
     if (modal || live || route !== "career" || career.negotiation) return;
+    if (career.complete && career.awards && career.awardsSeen !== career.awards.year && !story) {
+      career.awardsSeen = career.awards.year;
+      const leagues = Object.keys(career.awards.leagues);
+      const own = career.coaches.map((coach2) => career.clubs[coach2.clubId]).filter(Boolean).map((club) => club.country + "-" + club.division).find((id2) => leagues.includes(id2));
+      if (own || leagues[0]) {
+        story = "awards:" + (own || leagues[0]);
+        storyPlayed = "";
+        remember(true).catch(() => {
+        });
+        return;
+      }
+    }
     const order = career.complete ? career.coaches.map((coach2, index2) => index2) : [career.activeCoach];
     for (const index2 of order) {
       const fired = (career.alerts || []).find((entry) => entry.coach === index2 && entry.type === "demissao");
@@ -23084,9 +23627,9 @@ globalThis.SponsorArt = (() => {
       const owner = career.clubs[modal.from];
       title = "Fazer oferta";
       const a = attrs(player), { asking, appeal, demand } = dealTerms(player, modal.from), market2 = V2.playerPrice(player);
-      const bid = modal.bid || asking, salary = modal.salary || Math.max(player.salary, demand);
+      const bid = modal.bid ?? asking, salary = modal.salary || Math.max(player.salary, demand);
       const quick = [[0.85, "−15%"], [0.95, "−5%"], [1, "Preço pedido"], [1.1, "+10%"], [1.25, "+25%"]];
-      body = '<div class="offer"><div class="offer-player big">' + crest(owner, "large") + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b></div><small>" + esc(owner.name) + " · " + player.age + " anos · " + esc(a.traits.join(" / ")) + '</small></div><b class="op-ovr">' + F(player.skill) + '</b></div><ul class="facts"><li><span>Valor de mercado</span><b>' + words(market2) + "</b></li><li><span>O " + esc(owner.name) + " pede</span><b>" + words(asking) + "</b></li><li><span>Seu saldo</span><b>" + words(club.budget) + "</b></li><li><span>Salário que ele pede para vir</span><b>" + (appeal ? words(demand * 4) + " por mês" : "—") + "</b></li></ul>" + (player.releaseClause ? '<p class="hint">Multa prevista no contrato · ' + money(player.releaseClause) + "</p>" : "") + (!appeal ? '<p class="notice">' + esc(player.name) + " não aceita jogar no " + esc(club.name) + ": o time é fraco demais para ele.</p>" : appeal > 1.05 ? '<p class="hint">Seu time é mais fraco do que ele está acostumado: ele pede ' + Math.round((appeal - 1) * 100) + "% a mais de salário para vir.</p>" : "") + '<label class="field money-field"><span>Quanto você paga ao ' + esc(owner.name) + '</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid" value="' + grouped.format(bid) + '"></div><small class="readout" id="bid-words"></small></label><div class="quick">' + quick.map(([k, label]) => btn(label, "bid-quick", k, "small")).join("") + '</div><div class="two-col"><label class="field money-field"><span>Salário mensal do jogador</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid-salary" value="' + grouped.format(Math.round(salary * 4)) + '"></div><small class="readout" id="salary-words"></small></label><label class="field"><span>Duração do contrato</span><select data-input="bid-years">' + [1, 2, 3, 4].map((years) => option(years, count(years, "temporada", "temporadas") + " além desta", modal.years || 3)).join("") + '</select><small class="readout">Contrato de 3 ou mais temporadas: ele pede 5% a mais.</small></label></div><div class="quick">' + btn("Dar o que ele pede", "salary-quick", 1, "small") + btn("+10% de salário", "salary-quick", 1.1, "small") + "</div>" + extraContractFields(modal.terms) + '<p class="chance" id="bid-chance"></p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar oferta", "bid", "", "primary", !appeal) + (player.releaseClause ? btn("Pagar multa", "bid", "clause", "small", !appeal || player.releaseClause > club.budget) : "") + btn("Cancelar", "close-modal") + "</div></div>";
+      body = '<div class="offer"><div class="offer-player big">' + crest(owner, "large") + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b></div><small>" + esc(owner.name) + " · " + player.age + " anos · " + esc(a.traits.join(" / ")) + '</small></div><b class="op-ovr">' + F(player.skill) + '</b></div><ul class="facts"><li><span>Valor de mercado</span><b>' + words(market2) + "</b></li><li><span>O " + esc(owner.name) + " pede</span><b>" + words(asking) + "</b></li><li><span>Seu saldo</span><b>" + words(club.budget) + "</b></li><li><span>Salário que ele pede para vir</span><b>" + (appeal ? words(demand * 4) + " por mês" : "—") + "</b></li></ul>" + (player.releaseClause ? '<p class="hint">Multa prevista no contrato · ' + money(player.releaseClause) + "</p>" : "") + (!appeal ? '<p class="notice">' + esc(player.name) + " não aceita jogar no " + esc(club.name) + ": o time é fraco demais para ele.</p>" : appeal > 1.05 ? '<p class="hint">Seu time é mais fraco do que ele está acostumado: ele pede ' + Math.round((appeal - 1) * 100) + "% a mais de salário para vir.</p>" : "") + '<label class="field money-field"><span>Quanto você paga ao ' + esc(owner.name) + '</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid" value="' + grouped.format(bid) + '"></div><small class="readout" id="bid-words"></small></label><div class="quick">' + quick.map(([k, label]) => btn(label, "bid-quick", k, "small")).join("") + "</div>" + (isHuman(modal.from) ? "" : swapPicker(club, owner)) + '<div class="two-col"><label class="field money-field"><span>Salário mensal do jogador</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid-salary" value="' + grouped.format(Math.round(salary * 4)) + '"></div><small class="readout" id="salary-words"></small></label><label class="field"><span>Duração do contrato</span><select data-input="bid-years">' + [1, 2, 3, 4].map((years) => option(years, count(years, "temporada", "temporadas") + " além desta", modal.years || 3)).join("") + '</select><small class="readout">Contrato de 3 ou mais temporadas: ele pede 5% a mais.</small></label></div><div class="quick">' + btn("Dar o que ele pede", "salary-quick", 1, "small") + btn("+10% de salário", "salary-quick", 1.1, "small") + "</div>" + extraContractFields(modal.terms) + '<p class="chance" id="bid-chance"></p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar oferta", "bid", "", "primary", !appeal) + (player.releaseClause ? btn("Pagar multa", "bid", "clause", "small", !appeal || player.releaseClause > club.budget) : "") + btn("Cancelar", "close-modal") + "</div></div>";
       queueMicrotask(offerReadout);
     } else if (modal.type === "market-inbox") {
       title = "Propostas de transferência";
@@ -24219,8 +24762,19 @@ globalThis.SponsorArt = (() => {
     const cls = node.className && typeof node.className === "string" ? node.className.split(" ")[0] : node.tagName;
     return cls + "#" + [...app.querySelectorAll("." + cls)].indexOf(node);
   }
+  const worldTried = /* @__PURE__ */ new WeakSet();
+  function linkWorld() {
+    if (!career || worldTried.has(career)) return;
+    worldTried.add(career);
+    V2.attachWorld(career, activeCatalog());
+  }
+  function clubFor(id2) {
+    if (career.clubs[id2]) return career.clubs[id2];
+    return V2.worldClub(career, id2) ? V2.adoptClub(career, id2) : null;
+  }
   function render() {
     var _a2, _b2, _c2, _d2;
+    linkWorld();
     document.documentElement.dataset.theme = theme;
     captionTheme();
     if (route === "career" && (career == null ? void 0 : career.negotiation) && career.negotiation.step !== "done" && !(career.offers || []).some((entry) => entry.id === career.negotiation.offerId)) delete career.negotiation;
@@ -24499,7 +25053,7 @@ globalThis.SponsorArt = (() => {
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u;
+    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z;
     switch (action) {
       case "route":
         modal = null;
@@ -24681,6 +25235,10 @@ globalThis.SponsorArt = (() => {
         break;
       case "pick": {
         const [club, player] = value.split("|");
+        if (!career.clubs[club]) {
+          clubFor(club);
+          await remember(true);
+        }
         selected = { club, id: player };
         if (((_e = window.BRASFCMobile) == null ? void 0 : _e.layout) && findPlayer(club, player)) modal = { type: "player", club, id: player };
         render();
@@ -24764,6 +25322,7 @@ globalThis.SponsorArt = (() => {
         break;
       case "rank-coach":
         rankCoach = value;
+        story = "coach:" + value;
         render();
         break;
       case "rank-more":
@@ -24781,6 +25340,11 @@ globalThis.SponsorArt = (() => {
         break;
       case "story-close":
         story = null;
+        render();
+        break;
+      case "awards-open":
+        story = "awards:" + value;
+        storyPlayed = "";
         render();
         break;
       case "teams-tab":
@@ -25212,6 +25776,10 @@ globalThis.SponsorArt = (() => {
         break;
       case "precontract-open": {
         const [from, id2] = value.split("|");
+        if (!career.clubs[from]) {
+          clubFor(from);
+          await remember(true);
+        }
         modal = { type: "precontract", from, id: id2 };
         render();
         break;
@@ -25247,18 +25815,50 @@ globalThis.SponsorArt = (() => {
       }
       case "offer": {
         const [from, player] = value.split("|");
+        if (!career.clubs[from]) {
+          clubFor(from);
+          await remember(true);
+        }
         modal = { type: "buy", from, id: player };
+        render();
+        break;
+      }
+      case "bid-counter": {
+        if ((modal == null ? void 0 : modal.type) !== "buy" || !modal.counter) break;
+        modal.swap = [...modal.counter.ids];
+        modal.bid = modal.counter.money;
+        modal.counter = null;
+        modal.message = "";
+        const salary = digits((_n = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _n.value);
+        if (salary) modal.salary = Math.round(salary / 4);
+        modal.years = Number(((_o = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _o.value) || modal.years || 3);
+        render();
+        break;
+      }
+      case "bid-swap": {
+        if ((modal == null ? void 0 : modal.type) !== "buy") break;
+        const list = new Set(modal.swap || []);
+        if (list.has(value)) list.delete(value);
+        else if (list.size < V2.SWAP_LIMIT) list.add(value);
+        modal.swap = [...list];
+        modal.message = "";
+        modal.counter = null;
+        const target = findPlayer(modal.from, modal.id);
+        if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
+        const salary = digits((_p = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _p.value);
+        if (salary) modal.salary = Math.round(salary / 4);
+        modal.years = Number(((_q = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _q.value) || modal.years || 3);
         render();
         break;
       }
       case "bid": {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
-        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_n = document.querySelector('[data-input="bid"]')) == null ? void 0 : _n.value);
+        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_r = document.querySelector('[data-input="bid"]')) == null ? void 0 : _r.value);
         if (!player) throw Error("O jogador já saiu desse clube.");
         modal.bid = amount;
-        modal.salary = Math.round(digits((_o = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _o.value) / 4);
-        modal.years = Number(((_p = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _p.value) || 3);
+        modal.salary = Math.round(digits((_s = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _s.value) / 4);
+        modal.years = Number(((_t = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _t.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
         const terms = dealTerms(player, modal.from);
         if (!terms.appeal) {
@@ -25273,7 +25873,8 @@ globalThis.SponsorArt = (() => {
           break;
         }
         const asking = terms.asking;
-        if (!Number.isSafeInteger(amount) || amount <= 0) throw Error("Informe um valor válido.");
+        const swapping = !isHuman(modal.from) && value !== "clause" && ((_u = modal.swap) == null ? void 0 : _u.length);
+        if (!Number.isSafeInteger(amount) || amount < 0 || amount === 0 && !swapping) throw Error("Informe um valor válido.");
         if (amount + modal.terms.bonus > club.budget) {
           modal.message = "Saldo insuficiente para essa oferta.";
           render();
@@ -25296,6 +25897,30 @@ globalThis.SponsorArt = (() => {
           modal = { type: "handoff" };
           await remember(true);
           render();
+          break;
+        }
+        if (swapping) {
+          const seller2 = career.clubs[modal.from];
+          const result = V2.swapOffer(career, modal.from, club.id, player.id, amount, modal.swap, modal.terms);
+          if (!result.accepted) {
+            const list = (items) => items.length > 1 ? items.slice(0, -1).join(", ") + " e " + items.at(-1) : items[0];
+            const nope = result.refused.length ? "Não queremos " + list(result.refused.map((entry) => "o " + shortName(entry.name))) + " (" + result.refused[0].why + ")" : seller2.name + " pede " + words(result.asking) + ". Dinheiro + jogadores somam " + words(result.total);
+            const counter = result.counter && list(result.counter.names.map((name) => "o " + shortName(name))) + (result.counter.money ? " + " + words(result.counter.money) : "");
+            modal.counter = counter ? { ids: result.counter.ids, money: result.counter.money, text: "“" + nope + ", mas aceitamos " + counter + ".”" } : null;
+            modal.message = counter ? "" : nope + ".";
+            render();
+            break;
+          }
+          const names = modal.swap.map((id2) => {
+            var _a3;
+            return (_a3 = seller2.players.find((entry) => entry.id === id2)) == null ? void 0 : _a3.name;
+          }).filter(Boolean);
+          modal = null;
+          selected = { club: club.id, id: player.id };
+          await remember(true);
+          render();
+          announce(player.name + " contratado por " + money(amount) + " + " + names.join(" e ") + ".");
+          cinema.moment("transfer", { kind: "compra", player: player.name, from: seller2, to: club, price: money(amount) + " + " + names.length + (names.length > 1 ? " jogadores" : " jogador") });
           break;
         }
         if (amount < asking) {
@@ -25496,7 +26121,7 @@ globalThis.SponsorArt = (() => {
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_q = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _q.value);
+        const price = V2.setTicket(career, club.id, (_v = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _v.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -25542,7 +26167,7 @@ globalThis.SponsorArt = (() => {
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_r = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _r.value), Number((_s = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _s.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_w = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _w.value), Number((_x = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _x.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
@@ -25636,7 +26261,7 @@ globalThis.SponsorArt = (() => {
       }
       case "negotiation-counter": {
         const deal = career.offers.find((entry) => entry.id === career.negotiation.offerId);
-        const amount = Math.round(Number(((_t = document.querySelector('[data-input="counter"]')) == null ? void 0 : _t.value) || 0));
+        const amount = Math.round(Number(((_y = document.querySelector('[data-input="counter"]')) == null ? void 0 : _y.value) || 0));
         if (!Number.isSafeInteger(amount) || amount <= deal.price) throw Error("A contraproposta precisa ser maior que a oferta recebida.");
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: "buyer" };
@@ -25651,7 +26276,7 @@ globalThis.SponsorArt = (() => {
         const club = selectedClub(), offer = V2.marketOffers(career, club.id).find((entry) => entry.id === value);
         if (!offer) throw Error("Esta proposta já foi encerrada.");
         const decision = action === "accept-offer" ? "accept" : action === "reject-offer" ? "reject" : "counter";
-        const amount = Number((_u = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _u.value);
+        const amount = Number((_z = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _z.value);
         const deal = V2.actMarketOffer(career, club.id, offer.id, decision, amount);
         if (decision !== "counter" || deal.withdrawn) modal = { type: "market-inbox", playerId: offer.playerId };
         if (deal == null ? void 0 : deal.player) selected = null;
@@ -26179,7 +26804,7 @@ globalThis.SponsorArt = (() => {
     const shape = V2.formationName(Object.keys(V2.gridOf(club)));
     pending = true;
     try {
-      V2.moveInGrid(career, club.id, id2, target);
+      V2.moveInGrid(career, club.id, id2, target, upcoming(club, 1)[0] || null);
       await remember(true);
     } catch (error) {
       gridPick = "";

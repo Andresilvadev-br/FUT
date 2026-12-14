@@ -802,6 +802,33 @@ test('proposta com jogadores + dinheiro: o vendedor avalia os jogadores e a troc
   assert.throws(() => V2.swapOffer(state, seller.id, me.id, seller.players[0].id, 0, ['x', 'y', 'z']), /no máximo/);
 });
 
+test('troca: o vendedor recusa quem não serve, aponta quem quer e faz contraproposta', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'troca-interesse');
+  const me = state.clubs['bra-1-1'], seller = state.clubs['bra-1-3'];
+  while (!V2.marketWindow(state, me)) round(state);
+  const target = [...seller.players].sort((a, b) => b.skill - a.skill)[3];
+  const asking = V2.askingPrice(state, target, seller.id);
+  // Um reserva fraco e veterano: sem interesse, vale zero e trava a troca.
+  const weak = me.players.find(p => p.position === 'ATA' && !p.loan);
+  weak.skill = 40; weak.age = 34;
+  assert.equal(V2.swapInterest(state, seller.id, weak, me.id).level, 'nao');
+  assert.equal(V2.swapValue(state, seller.id, weak, me.id), 0);
+  // Os que eles querem: até dois, valem mais que o preço de mercado.
+  const wanted = V2.swapWanted(state, seller.id, me.id);
+  assert.ok(wanted.length >= 1 && wanted.length <= V2.SWAP_LIMIT);
+  const star = me.players.find(p => p.id === wanted[0]);
+  assert.equal(V2.swapInterest(state, seller.id, star, me.id).level, 'quer');
+  assert.ok(V2.swapValue(state, seller.id, star, me.id) > V2.swapValue(state, seller.id, star));
+  me.budget = asking * 3;
+  const refused = V2.swapOffer(state, seller.id, me.id, target.id, asking * 2, [weak.id]);
+  assert.ok(!refused.accepted && refused.refused[0].id === weak.id && seller.players.includes(target));
+  assert.ok(refused.counter.ids.length >= 1 && refused.counter.ids.every(id => wanted.includes(id)));
+  assert.ok(refused.counter.money >= 0 && refused.counter.money < asking);
+  // Aceitar a contraproposta fecha o negócio.
+  const done = V2.swapOffer(state, seller.id, me.id, target.id, refused.counter.money, refused.counter.ids);
+  assert.ok(done.accepted && me.players.includes(target) && refused.counter.ids.every(id => seller.players.some(p => p.id === id)));
+});
+
 test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'banco');
   const club = state.clubs['bra-1-1'];

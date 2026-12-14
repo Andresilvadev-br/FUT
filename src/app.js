@@ -122,6 +122,7 @@
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
     close: '<path d="M6 6l12 12M18 6L6 18"/>',
     swap: '<path d="M4 8h13l-3-3M20 16H7l3 3"/>',
+    star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     market: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
     ranking: '<path d="M3 20h18M5 20v-5h4v5M10 20V10h4v10M15 20v-7h4v7M12 3.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
@@ -834,26 +835,31 @@
   function swapTotal() {
     if (modal?.type !== 'buy' || !modal.swap?.length) return 0;
     const club = selectedClub();
-    return modal.swap.map(id => club.players.find(player => player.id === id)).filter(Boolean).reduce((sum, player) => sum + V2.swapValue(career, modal.from, player), 0);
+    return modal.swap.map(id => club.players.find(player => player.id === id)).filter(Boolean).reduce((sum, player) => sum + V2.swapValue(career, modal.from, player, club.id), 0);
   }
   function swapPicker(club, owner) {
-    const chosen = new Set(modal.swap || []);
+    const chosen = new Set(modal.swap || []), wanted = new Set(V2.swapWanted(career, owner.id, club.id));
+    const rank = { quer: 0, ok: 1, nao: 2 };
     const options = club.players.filter(player => !player.loan && !player.precontract && !player.retiring)
-      .map(player => [player, V2.swapValue(career, owner.id, player)]).filter(([, value]) => value > 0)
-      .sort((a, b) => Number(chosen.has(b[0].id)) - Number(chosen.has(a[0].id)) || b[1] - a[1]).slice(0, 14);
+      .map(player => [player, V2.swapValue(career, owner.id, player, club.id), V2.swapInterest(career, owner.id, player, club.id)])
+      .sort((a, b) => Number(chosen.has(b[0].id)) - Number(chosen.has(a[0].id)) || rank[a[2].level] - rank[b[2].level] || b[1] - a[1] || b[0].skill - a[0].skill).slice(0, 16);
     if (!options.length) return '';
     const target = findPlayer(modal.from, modal.id), asking = target ? dealTerms(target, modal.from).asking : 0;
     const cash = Number.isFinite(modal.bid) ? modal.bid : 0, covered = swapTotal(), total = cash + covered;
     const pct = asking ? Math.min(100, total / asking * 100) : 0, cashPct = asking ? Math.min(100, cash / asking * 100) : 0;
-    return '<details class="swap-box"' + (chosen.size ? ' open' : '') + '><summary><span class="swap-title">' + icon('swap', 16) + 'Incluir jogadores na proposta</span>' +
+    const names = [...wanted].map(id => club.players.find(player => player.id === id)).filter(Boolean).map(player => shortName(player.name));
+    return '<details class="swap-box"' + (chosen.size || modal.counter ? ' open' : '') + '><summary><span class="swap-title">' + icon('swap', 16) + 'Incluir jogadores na proposta</span>' +
       '<span class="swap-count' + (chosen.size ? ' on' : '') + '">' + chosen.size + '/' + V2.SWAP_LIMIT + '</span></summary>' +
-      '<p class="swap-hint">O ' + esc(owner.name) + ' dá mais valor a posições carentes e menos a veteranos ou jogadores abaixo do nível do time.</p>' +
+      '<p class="swap-hint">' + (names.length ? '<b class="swap-want-tag">' + icon('star', 12) + 'Eles querem</b> ' + esc(names.join(' e ')) + ': valem mais que o preço de mercado. ' : '') +
+      'Jogador abaixo do nível do ' + esc(owner.name) + ', veterano demais ou de posição em que sobra gente aparece como <i>sem interesse</i>.</p>' +
       (chosen.size ? '<div class="swap-meter"><div class="swap-track"><i class="cash" style="width:' + cashPct.toFixed(1) + '%"></i><i class="players" style="left:' + cashPct.toFixed(1) + '%;width:' + Math.max(0, pct - cashPct).toFixed(1) + '%"></i></div>' +
         '<div class="swap-sum"><span><i class="dot cash"></i>Dinheiro <b>' + short(cash) + '</b></span><span><i class="dot players"></i>Jogadores <b>' + short(covered) + '</b></span>' +
         '<span class="' + (total >= asking ? 'positive' : 'negative') + '">' + (total >= asking ? 'Cobre o pedido' : 'Faltam ' + short(asking - total)) + '</span></div></div>' : '') +
-      '<div class="swap-list">' + options.map(([player, value]) => '<button type="button" class="swap-chip' + (chosen.has(player.id) ? ' on' : '') + '" data-action="bid-swap" data-value="' + esc(player.id) + '"' +
-        (!chosen.has(player.id) && chosen.size >= V2.SWAP_LIMIT ? ' disabled' : '') + ' aria-pressed="' + chosen.has(player.id) + '"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span>' +
-        '<span class="swap-who"><b>' + esc(shortName(player.name)) + '</b><small>' + F(player.skill) + ' · ' + player.age + ' anos</small></span><em>' + short(value) + '</em></button>').join('') + '</div></details>';
+      '<div class="swap-list">' + options.map(([player, value, interest]) => '<button type="button" class="swap-chip' + (chosen.has(player.id) ? ' on' : '') + (interest.level !== 'ok' ? ' ' + interest.level : '') + '" data-action="bid-swap" data-value="' + esc(player.id) + '"' +
+        (!chosen.has(player.id) && chosen.size >= V2.SWAP_LIMIT ? ' disabled' : '') + ' aria-pressed="' + chosen.has(player.id) + '"' + (interest.why ? ' title="' + esc(interest.why[0].toUpperCase() + interest.why.slice(1)) + '"' : '') + '><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span>' +
+        '<span class="swap-who"><b>' + (interest.level === 'quer' ? icon('star', 11) : '') + esc(shortName(player.name)) + '</b><small>' + F(player.skill) + ' · ' + player.age + ' anos</small></span>' +
+        '<em>' + (interest.level === 'nao' ? 'Sem interesse' : short(value)) + '</em></button>').join('') + '</div>' +
+      (modal.counter ? '<div class="swap-counter"><p>' + esc(modal.counter.text) + '</p>' + btn('Aceitar contraproposta', 'bid-counter', '', 'primary') + '</div>' : '') + '</details>';
   }
   function offerReadout() {
     const player = modal?.type === 'buy' && findPlayer(modal.from, modal.id);
@@ -866,7 +872,7 @@
     const need = Math.round(demand * (years >= 3 ? 1.05 : 1) * .95 * 4 / 100) * 100;
     set('salary-words', monthly ? '= <b>' + words(monthly) + ' por mês</b> · ' + words(monthly * 12) + ' por ano' + (monthly < need ? ' · <span class="negative">ele quer pelo menos ' + words(need) + '</span>' : '') : 'Digite o salário');
     const [cls, text] = !demand ? ['none', 'O jogador não quer vir.'] : isHuman(modal.from) ? ['mid', 'Quem decide é o outro treinador.'] :
-      bid + swapTotal() >= asking ? ['high', swapTotal() ? 'O clube aceita: ' + words(bid) + ' + jogadores (' + words(swapTotal()) + ').' : 'O clube aceita esse valor.'] :
+      bid + swapTotal() >= asking ? ['high', swapTotal() ? 'O clube aceita: ' + (bid ? words(bid) + ' + jogadores' : 'só os jogadores') + ' (' + words(swapTotal()) + ').' : 'O clube aceita esse valor.'] :
       ['mid', 'O clube pede ' + words(asking) + (swapTotal() ? '. Dinheiro + jogadores somam ' + words(bid + swapTotal()) : '') + '.'];
     set('bid-chance', '<span class="chance-' + cls + '">' + text + '</span>');
   }
@@ -4230,11 +4236,19 @@
         if (!career.clubs[from]) { clubFor(from); await remember(true); }
         modal = { type: 'buy', from, id: player }; render(); break;
       }
+      case 'bid-counter': {
+        if (modal?.type !== 'buy' || !modal.counter) break;
+        modal.swap = [...modal.counter.ids]; modal.bid = modal.counter.money; modal.counter = null; modal.message = '';
+        const salary = digits(document.querySelector('[data-input="bid-salary"]')?.value);
+        if (salary) modal.salary = Math.round(salary / 4);
+        modal.years = Number(document.querySelector('[data-input="bid-years"]')?.value || modal.years || 3);
+        render(); break;
+      }
       case 'bid-swap': {
         if (modal?.type !== 'buy') break;
         const list = new Set(modal.swap || []);
         if (list.has(value)) list.delete(value); else if (list.size < V2.SWAP_LIMIT) list.add(value);
-        modal.swap = [...list]; modal.message = '';
+        modal.swap = [...list]; modal.message = ''; modal.counter = null;
         // O dinheiro sugerido passa a ser o que falta depois dos jogadores; salário e contrato digitados continuam.
         const target = findPlayer(modal.from, modal.id);
         if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
@@ -4280,7 +4294,14 @@
         if (swapping) {
           const seller = career.clubs[modal.from];
           const result = V2.swapOffer(career, modal.from, club.id, player.id, amount, modal.swap, modal.terms);
-          if (!result.accepted) { modal.message = seller.name + ' pede ' + words(result.asking) + '. Dinheiro + jogadores somam ' + words(result.total) + '.'; render(); break; }
+          if (!result.accepted) {
+            const list = items => items.length > 1 ? items.slice(0, -1).join(', ') + ' e ' + items.at(-1) : items[0];
+            const nope = result.refused.length ? 'Não queremos ' + list(result.refused.map(entry => 'o ' + shortName(entry.name))) + ' (' + result.refused[0].why + ')' : seller.name + ' pede ' + words(result.asking) + '. Dinheiro + jogadores somam ' + words(result.total);
+            const counter = result.counter && (list(result.counter.names.map(name => 'o ' + shortName(name))) + (result.counter.money ? ' + ' + words(result.counter.money) : ''));
+            modal.counter = counter ? { ids: result.counter.ids, money: result.counter.money, text: '“' + nope + ', mas aceitamos ' + counter + '.”' } : null;
+            modal.message = counter ? '' : nope + '.';
+            render(); break;
+          }
           const names = modal.swap.map(id => seller.players.find(entry => entry.id === id)?.name).filter(Boolean);
           modal = null;
           selected = { club: club.id, id: player.id };
