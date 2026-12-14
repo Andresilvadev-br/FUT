@@ -3179,6 +3179,80 @@
     model.label = final ? 'Final' : derby ? 'Clássico' : '';
     return (live.upModels[index] = model);
   }
+  /* Painéis flutuantes de cada partida (titulares ao vivo, estatísticas, lances): abrem e fecham pela barra, arrastam pelo título.
+     Padrão: estatísticas e lances abertos; titulares abertos só com até 2 jogos no PC (no celular e em grades cheias, por toque). */
+  function upFloats(index) {
+    live.upFloat ||= {};
+    const crowded = upMatches().length > 2 || Boolean(document.documentElement.dataset.mob), cfg = UltraPitch.get();
+    const saved = live.upFloat[index] || {};
+    const one = (name, on) => ({ on: saved[name]?.on ?? on, forced: saved[name]?.on === true, x: saved[name]?.x ?? null, y: saved[name]?.y ?? null });
+    return { xi: one('xi', !crowded), stats: one('stats', cfg.showStats), feed: one('feed', cfg.showFeed) };
+  }
+  function upXiSide(index) {
+    const chosen = live.upXi?.[index];
+    if (chosen) return chosen;
+    return humanSidesOf(live.entries[index])[0] || 'home';
+  }
+  function upFloatSet(index, name, patch) {
+    live.upFloat ||= {};
+    const now = upFloats(index)[name];
+    live.upFloat[index] = { ...live.upFloat[index], [name]: { on: now.on, x: now.x, y: now.y, ...live.upFloat[index]?.[name], ...patch } };
+  }
+  // Mostrar/esconder sem refazer o painel (a partida e o desenho continuam rodando).
+  function upFloatApply(index) {
+    const panel = document.querySelector('#live .upx[data-mm="' + index + '"]'), floats = upFloats(index);
+    if (!panel) return;
+    for (const [name, f] of Object.entries(floats)) {
+      const node = panel.querySelector('[data-float="' + name + '"]'), toolBtn = panel.querySelector('[data-action="up-float"][data-value="' + index + '|' + name + '"]');
+      if (node) { node.hidden = !f.on; if (f.forced) node.dataset.on = '1'; else delete node.dataset.on; }
+      toolBtn?.classList.toggle('on', f.on); toolBtn?.setAttribute('aria-pressed', String(f.on));
+      if (f.on && node && umx && !reduceMotion()) { try { umx.animate(node, { opacity: 1, scale: 1 }, { spring: 'snappy', from: { opacity: 0, scale: .94 } }); } catch { /* sem animação */ } }
+    }
+    const mm = live.mms?.find(item => item.index === index);
+    if (mm) { mm.xiKey = ''; mm.stats = ''; mm.feedLen = -1; mobilePaintOne(mm); }
+  }
+  // Arrastar um painel flutuante pelo título (posição guardada em % do quadro, vale para a rodada inteira).
+  function upFloatDrag(event) {
+    const head = event.target.closest?.('[data-float-drag]');
+    if (!head || event.target.closest('button') || event.button > 0) return;
+    const node = head.parentElement, stage = node.closest('.upx-stage'), panel = node.closest('.upx');
+    if (!stage || !panel) return;
+    event.preventDefault();
+    const box = stage.getBoundingClientRect(), start = node.getBoundingClientRect(), dx = event.clientX - start.left, dy = event.clientY - start.top;
+    node.classList.add('dragging');
+    head.setPointerCapture?.(event.pointerId);
+    const place = (x, y) => {
+      const left = Math.max(0, Math.min(box.width - start.width, x - box.left - dx)), top = Math.max(0, Math.min(box.height - start.height, y - box.top - dy));
+      Object.assign(node.style, { left: left + 'px', top: top + 'px', right: 'auto', bottom: 'auto' });
+      return [left / box.width * 100, top / box.height * 100];
+    };
+    let last = null;
+    const move = ev => { last = place(ev.clientX, ev.clientY); };
+    const up = () => {
+      head.removeEventListener('pointermove', move); head.removeEventListener('pointerup', up); head.removeEventListener('pointercancel', up);
+      node.classList.remove('dragging');
+      if (last) upFloatSet(Number(panel.dataset.mm), node.dataset.float, { x: +last[0].toFixed(2), y: +last[1].toFixed(2) });
+    };
+    head.addEventListener('pointermove', move); head.addEventListener('pointerup', up); head.addEventListener('pointercancel', up);
+  }
+  // Titulares ao vivo: posição, número, nome, energia e nota (a mesma conta da nota final do motor).
+  function upXiPaint(mm) {
+    const list = mm.el.xi, node = list?.closest('.upx-float');
+    if (!list || !node || node.hidden) return;
+    const match = live.entries[mm.index].match, side = upXiSide(mm.index);
+    const key = side + '|' + match.tick + '|' + match.events.length;
+    const now = performance.now();
+    if (key === mm.xiKey || (mm.xiAt && now - mm.xiAt < 900 && mm.xiKey?.startsWith(side + '|'))) return;
+    mm.xiKey = key; mm.xiAt = now;
+    const squad = V2.liveSquad(match, side);
+    const rows = squad.onPitch.slice().sort((a, b) => a.slot - b.slot);
+    const tone = value => value >= 7.5 ? 'top' : value >= 6.8 ? 'good' : value >= 6 ? 'mid' : 'low';
+    list.innerHTML = rows.map(item => '<li' + (item.injured ? ' class="hurt"' : '') + '><i class="upx-pos">' + esc(item.slotPos || '') + '</i><b>' + (item.player?.number || item.slot + 1) + '</b>' +
+      '<span>' + esc(shortName(item.player?.name || '')) + (item.yellow ? ' <i class="upx-card y"></i>' : '') + (item.injured ? ' ✚' : '') + '</span>' +
+      '<em class="upx-energy" style="--v:' + item.condition + '%" data-low="' + (item.condition < 55 ? 1 : 0) + '"><i></i><small>' + item.condition + '</small></em>' +
+      '<strong class="upx-rate ' + tone(item.rating) + '">' + item.rating.toFixed(1) + '</strong></li>').join('') +
+      '<li class="upx-xi-foot"><small>' + count(squad.subsLeft, 'troca restante', 'trocas restantes') + '</small></li>';
+  }
   function upPanelMarkup(index, area) {
     const entry = live.entries[index], model = upModel(index);
     const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sides = humanSidesOf(entry), cfg = UltraPitch.get();
@@ -3187,8 +3261,15 @@
     const team = (club, key) => '<span class="upx-team ' + key + (sides.includes(key) ? ' mine' : '') + '"><i class="upx-chip" style="background:' + (key === 'home' ? homeColor : visitor) + '"></i>' +
       crest(club, 'tiny') + '<b title="' + esc(club.name) + '">' + esc(teamAbbr(club)) + '</b></span>';
     // Confronto direto: dois controles, um para cada treinador (cada um só mexe no próprio time).
-    const controls = sides.length ? sides.map(side => btn(icon('swap', 14) + ' ' + (sides.length > 1 ? esc(coach(side)?.name || (side === 'home' ? 'Mandante' : 'Visitante')) + ' · ' : '') + 'Tática ' + esc(teamAbbr(teamOf(entry.fixture[side]))),
+    const controls = sides.length ? sides.map(side => btn(icon('swap', 14) + ' ' + (sides.length > 1 ? esc(coach(side)?.name || (side === 'home' ? 'Mandante' : 'Visitante')) + ' · ' : '') + 'Substituições e tática' + (sides.length > 1 ? ' ' + esc(teamAbbr(teamOf(entry.fixture[side]))) : ''),
       'live-subs', index + '|' + side, 'small primary')).join('') : btn(icon('swap', 14) + ' Escalações', 'live-subs', index, 'small');
+    const floats = upFloats(index), muted = UltraPitch.get().audio.master <= 0;
+    const tool = (name, glyph, title) => '<button type="button" class="upx-icon' + (floats[name].on ? ' on' : '') + '" data-action="up-float" data-value="' + index + '|' + name + '" aria-pressed="' + floats[name].on + '" title="' + title + '">' + glyph + '</button>';
+    const box = (name, title, head, body) => { const f = floats[name]; return '<div class="upx-float upx-' + name + '" data-float="' + name + '"' + (f.on ? '' : ' hidden') + (f.forced ? ' data-on="1"' : '') +
+      (f.x != null ? ' style="left:' + f.x + '%;top:' + f.y + '%;right:auto;bottom:auto"' : '') + '><header class="upx-fhead" data-float-drag="' + name + '" title="Arraste para mover"><b><i aria-hidden="true">⠿</i> ' + title + '</b>' + head +
+      '<button type="button" class="upx-fx" data-action="up-float" data-value="' + index + '|' + name + '|0" aria-label="Fechar ' + title + '">✕</button></header>' + body + '</div>'; };
+    const xiSide = upXiSide(index), xiMode = live.upXiMode || 'both';
+    const xiHead = '<span class="upx-ftabs">' + ['home', 'away'].map(key => '<button type="button" class="' + (xiSide === key ? 'on' : '') + '" data-action="up-xi" data-value="' + index + '|side|' + key + '">' + esc(teamAbbr(key === 'home' ? home : away)) + '</button>').join('') + '</span>';
     const venue = esc(home.stadium || 'Estádio') + ' · ' + Number(entry.crowd || 0).toLocaleString('pt-BR') + ' torcedores';
     const style = '--home:' + homeColor + ';--home-ink:' + inkFor(homeColor) + ';--away:' + visitor + ';--away-ink:' + inkFor(visitor) + ';--up-accent:' + cfg.accent + ';--up-panel:' + cfg.panelOpacity + ';--up-font:' + cfg.fontScale +
       (area ? ';grid-area:' + area[1] + ' / ' + area[0] + ' / span ' + area[3] + ' / span ' + area[2] : '');
@@ -3196,11 +3277,13 @@
       '<div class="upx-stage" data-mm="field"><canvas class="upx-canvas" data-mm="canvas" aria-label="Partida ' + esc(home.name) + ' x ' + esc(away.name) + '" role="img"></canvas>' +
         '<div class="upx-score" draggable="true" data-up-drag="' + index + '" title="Arraste para reorganizar"><span class="upx-clock" data-mm="clock"></span>' + team(home, 'home') + '<b class="upx-goals" data-mm="score"></b>' + team(away, 'away') +
           '<i class="upx-prog"><i data-mm="progress"></i></i></div>' +
-        (cfg.showStats ? '<div class="upx-stats" data-mm="stats"></div>' : '<i hidden data-mm="stats"></i>') +
-        (cfg.showFeed ? '<ol class="upx-feed" data-mm="feed" aria-label="Lances"></ol>' : '<i hidden data-mm="feed"></i>') +
+        box('xi', 'Titulares ao vivo', xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>') +
+        box('stats', 'Estatísticas', '', '<div class="upx-stats-body" data-mm="stats"></div>') +
+        box('feed', 'Lances', '', '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') +
         '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div>' +
         '<div class="upx-bar"><small class="upx-comp">' + (model.label ? '<em>' + model.label + '</em> ' : '') + esc(compTitle(entry.fixture)) + ' · ' + venue + '</small>' +
-          '<span class="upx-ctl">' + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? '▣' : '⤢') + '</button>' : '') + controls + '</span></div>' +
+          '<span class="upx-ctl"><span class="upx-tools">' + tool('xi', '👥', 'Titulares ao vivo: energia e nota') + tool('stats', '📊', 'Estatísticas da partida') + tool('feed', '📝', 'Lances') +
+            '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? 'Ligar o som' : 'Desligar o som') + '">' + (muted ? '🔇' : '🔊') + '</button></span>' + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? '▣' : '⤢') + '</button>' : '') + controls + '</span></div>' +
       '</div></section>';
   }
   function mobileMatchMarkup() {
@@ -3249,6 +3332,7 @@
     const grid = document.querySelector('#live .upx-grid');
     if (!grid || grid.dataset.drag) return;
     grid.dataset.drag = '1';
+    grid.addEventListener('pointerdown', upFloatDrag);
     grid.addEventListener('dragstart', event => { const from = event.target.closest?.('[data-up-drag]'); if (!from) return; event.dataTransfer.setData('text/plain', from.dataset.upDrag); event.dataTransfer.effectAllowed = 'move'; });
     grid.addEventListener('dragover', event => { if (event.target.closest?.('.upx')) event.preventDefault(); });
     grid.addEventListener('drop', event => {
@@ -3324,7 +3408,7 @@
   function mobileStats(view) {
     const row = (label, a, b) => '<span>' + a + '</span><small>' + label + '</small><span>' + b + '</span>';
     return '<div class="mm-poss"><b>' + view.home.possession + '%</b><span><i style="width:' + view.home.possession + '%"></i></span><b>' + view.away.possession + '%</b></div>' +
-      '<div class="mm-rows">' + row('Finalizações', view.home.shots, view.away.shots) + row('No gol', view.home.onTarget, view.away.onTarget) + row('Escanteios', view.home.corners ?? 0, view.away.corners ?? 0) +
+      '<div class="mm-rows">' + row('Gols esperados (xG)', (view.home.xg || 0).toFixed(1), (view.away.xg || 0).toFixed(1)) + row('Finalizações', view.home.shots, view.away.shots) + row('No gol', view.home.onTarget, view.away.onTarget) + row('Escanteios', view.home.corners ?? 0, view.away.corners ?? 0) +
       row('Faltas', view.home.fouls ?? 0, view.away.fouls ?? 0) + row('Cartões', (view.home.yellows || 0) + (view.home.reds ? ' · ' + view.home.reds + 'V' : ''), (view.away.yellows || 0) + (view.away.reds ? ' · ' + view.away.reds + 'V' : '')) + '</div>';
   }
   function mobilePaint() { for (const mm of live?.mms || []) mobilePaintOne(mm); }
@@ -3343,12 +3427,13 @@
     const label = live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : clock.label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
     mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + '%';
-    if (!mm.el.stats.hidden) {
+    if (!mm.el.stats.closest('.upx-float')?.hidden) {
       const stats = mobileStats(view);
       if (stats !== mm.stats) { mm.el.stats.innerHTML = stats; mm.stats = stats; }
     }
+    upXiPaint(mm);
     const feed = live.mmFeed[mm.index];
-    if (!mm.el.feed.hidden && (feed.length !== mm.feedLen || feed.version !== mm.feedVersion)) {
+    if (!mm.el.feed.closest('.upx-float')?.hidden && !mm.el.feed.hidden && (feed.length !== mm.feedLen || feed.version !== mm.feedVersion)) {
       mm.feedLen = feed.length; mm.feedVersion = feed.version;
       mm.el.feed.innerHTML = feed.length ? feed.slice(0, 4).map(item => '<li class="t-' + item.type + (item.side ? ' ' + item.side : '') + '"><em>' + esc(item.min) + (/^\d/.test(item.min) ? '′' : '') + '</em><span>' + (eventIcon[item.type] || mobileIcon[item.type] || '•') + ' ' + esc(item.text) + '</span></li>').join('') :
         '<li class="t-none"><span>A bola vai rolar.</span></li>';
@@ -4337,6 +4422,26 @@
       }
       case 'live-focus': if (live && live.entries[Number(value)]?.match) { live.focus = Number(value); paintLive(); } return;
       // MultiView: destaca um jogo (maior) sem esconder os outros; clicar de novo volta à grade igual.
+      case 'up-float': if (live) {
+        const [index, name, state] = value.split('|'), i = Number(index), now = upFloats(i)[name];
+        const on = state === '0' ? false : !now.on;
+        upFloatSet(i, name, { on }); upFloatApply(i);
+      } return;
+      case 'up-xi': if (live) {
+        const [index, , side] = value.split('|');
+        live.upXi = { ...live.upXi, [index]: side };
+        const panel = document.querySelector('#live .upx[data-mm="' + index + '"]');
+        panel?.querySelectorAll('.upx-xi .upx-ftabs button').forEach(button => button.classList.toggle('on', button.dataset.value.endsWith('|' + side)));
+        const mm = live.mms?.find(item => item.index === Number(index)); if (mm) { mm.xiKey = ''; upXiPaint(mm); }
+      } return;
+      case 'up-mute': {
+        const audio = UltraPitch.get().audio;
+        if (audio.master > 0) { live && (live.upVolume = audio.master); UltraPitch.set({ audio: { master: 0 } }); UltraPitch.Audio.setEnabled(false); }
+        else { UltraPitch.set({ audio: { master: live?.upVolume || .6 } }); UltraPitch.Audio.setEnabled(Boolean(live && !live.done)); }
+        const muted = UltraPitch.get().audio.master <= 0;
+        document.querySelectorAll('#live [data-action="up-mute"]').forEach(button => { button.textContent = muted ? '🔇' : '🔊'; button.title = muted ? 'Ligar o som' : 'Desligar o som'; });
+        return;
+      }
       case 'up-feature': if (live) { const index = Number(value); live.upFeature = live.upFeature === index ? null : index; upRelayout(); } return;
       case 'live-subs': {
         // Aberta pelo treinador (fora da fila): mexe só no próprio time; no confronto direto, escolhe o lado.

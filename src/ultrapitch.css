@@ -201,3 +201,55 @@ html[data-mob="land"] .upx-feed li { font-size: .68em; }
   .std-facts { font-size: 12px; gap: 2px 12px; }
   .std-facts b { font-size: 13px; }
 }
+
+/* ===================== Painéis flutuantes da partida (titulares, estatísticas, lances) ===================== */
+.upx-float { z-index: 4; }
+.upx-float[hidden] { display: none !important; }
+.upx-float[data-on] { display: grid !important; }
+.upx-float.dragging { opacity: .92; box-shadow: 0 16px 40px #000a; transition: none; }
+.upx-fhead { display: flex; align-items: center; gap: 6px; margin: -2px -2px 4px; padding: 2px 2px 4px; border-bottom: 1px solid #ffffff14; cursor: grab; touch-action: none; user-select: none; pointer-events: auto; }
+.upx-fhead:active { cursor: grabbing; }
+.upx-fhead > b { flex: 1; font-size: .72em; letter-spacing: .06em; text-transform: uppercase; color: #c9d4de; white-space: nowrap; }
+.upx-fhead > b i { font-style: normal; opacity: .5; margin-right: 2px; }
+.upx-fx { width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: #9fb0c0; font-size: 11px; cursor: pointer; }
+.upx-fx:hover { background: #ffffff1a; color: #fff; }
+.upx-ftabs { display: flex; gap: 3px; }
+.upx-ftabs button { padding: 2px 7px; border-radius: 5px; border: 0; background: #ffffff12; color: #c9d4de; font: inherit; font-size: .68em; font-weight: 800; cursor: pointer; }
+.upx-ftabs button.on { background: var(--up-accent, #c5fb79); color: #0c1408; }
+/* estatísticas: o quadro inteiro é o painel */
+.upx-stats { pointer-events: auto; }
+/* lances: só o título recebe toque (a lista não atrapalha o campo) */
+.upx-feed { pointer-events: none; }
+.upx-feed .upx-fhead { background: rgba(8, 12, 18, var(--up-panel, .85)); border-radius: 6px; margin: 0; padding: 3px 6px; border: 0; justify-self: start; }
+.upx-feed-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+/* titulares ao vivo */
+.upx-xi { position: absolute; left: 10px; top: 58px; width: min(268px, 38%); max-height: calc(100% - 120px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 7px 8px; border-radius: 8px;
+  background: rgba(8, 12, 18, var(--up-panel, .85)); color: #e6edf3; font-size: .8em; box-shadow: 0 8px 24px #0007; }
+.upx.score-bl .upx-xi, .upx.score-br .upx-xi { top: 10px; }
+.upx.score-tr .upx-xi { top: 10px; }
+.upx-xi-cols { display: grid; grid-template-columns: 1fr 64px 30px; gap: 6px; padding: 0 2px 3px; font-size: .68em; color: #8796a5; text-transform: uppercase; letter-spacing: .05em; }
+.upx-xi-cols span:not(:first-child) { text-align: right; }
+.upx-xi-list { margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: thin; display: grid; gap: 1px; align-content: start; }
+.upx-xi-list li { display: grid; grid-template-columns: 30px 20px minmax(0, 1fr) 64px 30px; gap: 6px; align-items: center; padding: 2px 2px; border-radius: 4px; font-size: .86em; }
+.upx-xi-list li:nth-child(odd):not(.upx-xi-foot) { background: #ffffff07; }
+.upx-xi-list li.hurt span { color: #ff8a80; }
+.upx-pos { font-style: normal; font-size: .72em; font-weight: 900; text-align: center; padding: 1px 0; border-radius: 4px; background: #ffffff14; color: #cfd8e1; }
+.upx-xi-list b { color: #93a3b1; font-size: .86em; text-align: right; }
+.upx-xi-list span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.upx-card.y { display: inline-block; width: 6px; height: 9px; border-radius: 1px; background: #f5c542; vertical-align: -1px; }
+.upx-energy { display: grid; grid-template-columns: 1fr 22px; gap: 4px; align-items: center; font-style: normal; }
+.upx-energy i { height: 4px; border-radius: 2px; background: #ffffff18; overflow: hidden; position: relative; }
+.upx-energy i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v); background: #3ddc97; border-radius: 2px; }
+.upx-energy[data-low="1"] i::after { background: #f5a442; }
+.upx-energy small { font-size: .82em; text-align: right; color: #cfd8e1; font-variant-numeric: tabular-nums; }
+.upx-rate { text-align: center; font-size: .82em; font-weight: 900; border-radius: 4px; padding: 1px 0; font-variant-numeric: tabular-nums; }
+.upx-rate.top { background: #1f9d55; color: #fff; } .upx-rate.good { background: #2f6f3e; color: #e9ffe9; } .upx-rate.mid { background: #ffffff16; color: #dfe7ee; } .upx-rate.low { background: #8a2b2b; color: #fff; }
+.upx-xi-foot { grid-template-columns: 1fr !important; padding-top: 4px !important; color: #8796a5; text-align: right; }
+/* barra de controles */
+.upx-tools { display: flex; gap: 4px; padding-right: 4px; margin-right: 2px; border-right: 1px solid #ffffff1c; }
+.upx-icon.on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 26%, transparent); border-color: color-mix(in srgb, var(--up-accent, #c5fb79) 60%, transparent); }
+.upx-grid.n4 .upx-xi, .upx-grid.n5 .upx-xi, .upx-grid.n3 .upx-xi { width: min(240px, 70%); font-size: .74em; }
+html[data-mob] .upx-xi { left: 6px; top: 50px; width: min(260px, 82%); max-height: calc(100% - 100px); }
+html[data-mob] .upx-tools .upx-icon { width: 34px; height: 34px; }
+html[data-mob="port"] .upx-grid.n1 .upx-xi { top: calc(min(60%, 86vw) + 8px); bottom: 50px; max-height: none; width: auto; right: 6px; z-index: 5; }
+[data-up-theme="claro"] .upx-xi { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
