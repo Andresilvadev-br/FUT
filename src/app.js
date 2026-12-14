@@ -41,6 +41,22 @@
     return sign + decimal.format(abs) + ' reais';
   };
   const digits = text => Number(String(text || '').replace(/\D/g, '')) || 0;
+  // Valor falado, sem arredondar: "180 mil", "1 milhão e 800 mil", "2 milhões, 350 mil e 500".
+  const spoken = value => {
+    let rest = Math.max(0, Math.round(Number(value) || 0));
+    if (!rest) return 'R$ 0';
+    const parts = [];
+    for (const [size, one, many] of [[1e9, 'bilhão', 'bilhões'], [1e6, 'milhão', 'milhões'], [1e3, 'mil', 'mil']]) {
+      const n = Math.floor(rest / size);
+      if (n) { parts.push(grouped.format(n) + ' ' + (n > 1 ? many : one)); rest -= n * size; }
+    }
+    if (rest) parts.push(grouped.format(rest));
+    return 'R$ ' + (parts.length > 1 ? parts.slice(0, -1).join(', ') + ' e ' + parts.at(-1) : parts[0]);
+  };
+  // Campo de dinheiro: digita só números, aparece "180.000" e embaixo "R$ 180 mil".
+  const moneyField = (name, value, attrs = '') => '<input type="text" inputmode="numeric" autocomplete="off" class="money-in" data-input="' + name + '" value="' +
+    grouped.format(Math.max(0, Math.round(Number(value) || 0))) + '"' + (attrs ? ' ' + attrs : '') + '><small class="money-say" aria-live="polite">' + (Number(value) > 0 ? spoken(value) : '') + '</small>';
+  const moneyOf = name => digits(document.querySelector('[data-input="' + name + '"]')?.value);
   const grouped = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 0 });
   const short = value => {
     const abs = Math.abs(value), sign = value < 0 ? '-' : '';
@@ -1012,14 +1028,14 @@
         '<b>' + (marketPage + 1) + ' / ' + pages + '</b>' + btn('›', 'market-page', marketPage + 1, 'small', marketPage >= pages - 1) + '</div>' : '');
   }
   function extraContractFields(terms = {}) {
-    return '<div class="two-col"><label class="field">Luvas (R$)<input type="number" min="0" data-input="contract-bonus" value="' + (terms.bonus || 0) + '"></label>' +
-      '<label class="field">Multa rescisória (R$)<input type="number" min="0" data-input="contract-clause" value="' + (terms.clause || 0) + '"></label></div>' +
-      '<label class="field">Bônus por partida (R$)<input type="number" min="0" data-input="contract-appearance" value="' + (terms.appearance || 0) + '"></label>' +
+    return '<div class="two-col"><label class="field">Luvas (R$)' + moneyField('contract-bonus', terms.bonus || 0) + '</label>' +
+      '<label class="field">Multa rescisória (R$)' + moneyField('contract-clause', terms.clause || 0) + '</label></div>' +
+      '<label class="field">Bônus por partida (R$)' + moneyField('contract-appearance', terms.appearance || 0) + '</label>' +
       '<label class="field">Promessa de minutos por jogo<select data-input="contract-minutes">' +
       [option(0, 'Sem promessa', terms.minutes || 0), option(45, '45 minutos', terms.minutes), option(65, '65 minutos', terms.minutes)].join('') + '</select></label>';
   }
   function readExtraContract() {
-    return Object.fromEntries(['bonus', 'clause', 'appearance', 'minutes'].map(key => [key, Number(document.querySelector('[data-input="contract-' + key + '"]')?.value || 0)]));
+    return Object.fromEntries(['bonus', 'clause', 'appearance', 'minutes'].map(key => [key, key === 'minutes' ? Number(document.querySelector('[data-input="contract-minutes"]')?.value || 0) : moneyOf('contract-' + key)]));
   }
   function marketView(club) {
     const leagues = Object.entries(career.leagues).filter(([id]) => career.definitions[id.split('-')[0]])
@@ -2596,8 +2612,8 @@
       body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) + ' · Força ' + F(player.skill) + ' · ' + player.age +
         ' anos</small></div><ul class="facts"><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) + '</b></li></ul>' +
         '<div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map(share => option(share, pct(share) + ' · ' + money(Math.round(player.salary * share)), modal.share)).join('') + '</select></label>' +
-        '<label class="field">Taxa de empréstimo (R$)<input type="number" min="0" step="10000" data-input="borrow-fee" value="' + (modal.fee || 0) + '"></label></div>' +
-        '<label class="field">Opção de compra (R$)<input type="number" min="0" step="10000" data-input="borrow-option" value="' + (modal.option || 0) + '"></label>' +
+        '<label class="field">Taxa de empréstimo (R$)' + moneyField('borrow-fee', modal.fee || 0) + '</label></div>' +
+        '<label class="field">Opção de compra (R$)' + moneyField('borrow-option', modal.option || 0) + '</label>' +
         '<p class="muted">Até o fim da temporada. O ' + esc(owner.name) + ' não cede titulares e responde uma vez por rodada.</p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') +
         '<div class="actions spaced">' + btn('Enviar pedido', 'borrow-send', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
     } else if (modal.type === 'skipped') {
@@ -2649,7 +2665,7 @@
         '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · ' + esc(career.clubs[deal.clubId].name) + '</small></div>' +
         '<ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Saldo de ' + esc(selectedClub().name) + '</span><b>' + money(selectedClub().budget) + '</b></li>' +
         (seller ? '' : '<li><span>Sua oferta original</span><b>' + money(deal.price) + '</b></li>') + '</ul>' +
-        (seller ? '<label class="field">Contraproposta (R$)<input type="number" min="0" step="10000" data-input="counter" value="' + Math.round(deal.price * 1.2 / 10000) * 10000 + '"></label>' : '') +
+        (seller ? '<label class="field">Contraproposta (R$)' + moneyField('counter', Math.round(deal.price * 1.2 / 10000) * 10000) + '</label>' : '') +
         '<div class="actions spaced">' + btn(seller ? 'Aceitar e vender' : 'Aceitar e comprar', 'negotiation-accept', '', 'primary') + btn('Recusar', 'negotiation-refuse') +
         (seller ? btn('Enviar contraproposta', 'negotiation-counter') : '') + '</div></div>';
     } else if (modal.type === 'player') {
@@ -2679,7 +2695,7 @@
         Math.ceil(V2.salaryDemand(player) * (V2.moveAppeal(career, player, club.id) || 1) / 100) * 100;
       body = '<div class="offer"><p><b>' + esc(player.name) + '</b> · ' + esc(V2.contractMood(player)) + '</p>' +
         (modal.type === 'precontract' ? '<p class="muted">O atleta chega na próxima temporada se houver vaga e saldo para as luvas.</p>' : '') +
-        '<div class="two-col"><label class="field">Salário por rodada (R$)<input type="number" min="100" data-input="contract-salary" value="' + demand + '"></label>' +
+        '<div class="two-col"><label class="field">Salário por rodada (R$)' + moneyField('contract-salary', demand) + '</label>' +
         '<label class="field">Temporadas<select data-input="contract-years">' + [1, 2, 3, 4].map(year => option(year, year, 2)).join('') + '</select></label></div>' +
         extraContractFields() + '<div class="actions spaced">' + btn('Assinar', 'contract-sign', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
     } else if (modal.type === 'buy') {
@@ -2726,7 +2742,7 @@
         '<ul class="facts"><li><span>Idade</span><b>' + player.age + '</b></li><li><span>Gols</span><b>' + player.goals + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) +
         '</b></li><li><span>Prazo</span><b>Até a rodada ' + offer.deadline + '</b></li></ul>' +
         (offer.countered ? '<p class="notice">Esta é a proposta final do clube.</p>' :
-          '<label class="field">Contraproposta (R$)<input type="number" min="' + (offer.price + 1) + '" step="1" data-input="market-counter" value="' + suggested + '"></label>') +
+          '<label class="field">Contraproposta (R$)' + moneyField('market-counter', suggested) + '</label>') +
         '<div class="actions spaced">' + btn('Aceitar e vender', 'accept-offer', offer.id, 'primary') + btn('Recusar proposta', 'reject-offer', offer.id) +
         (offer.countered ? '' : btn('Enviar contraproposta', 'counter-offer', offer.id)) + btn('Ver propostas', 'show-offer', player.id) + '</div></div>';
     }
@@ -3514,12 +3530,18 @@
     }
     mm.dir.sync(list);
   }
+  // A mola do UMX deixa opacidade/escala gravadas no elemento: ao esconder, solta tudo para o CSS voltar a mandar
+  // (sem isso o "GOL!" ficava na tela até o próximo gol).
+  function release(el) {
+    try { el.getAnimations?.().forEach(animation => animation.cancel()); } catch { /* navegador antigo */ }
+    for (const prop of ['opacity', 'transform', 'scale', 'translate']) el.style.removeProperty(prop);
+  }
   function mobileBubble(mm, text, kind = '') {
     if (!mm?.root.isConnected) return;
     const el = mm.el.bubble;
     el.textContent = text; el.className = 'mm-bubble show ' + kind;
     clearTimeout(mm.bubbleTimer);
-    mm.bubbleTimer = setTimeout(() => el.classList.remove('show'), 1700 / Math.sqrt(live?.speed || 1));
+    mm.bubbleTimer = setTimeout(() => { release(el); el.classList.remove('show'); }, 1700 / Math.sqrt(live?.speed || 1));
     if (umx && !reduceMotion()) { try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'snappy', from: { y: -8, scale: .9, opacity: 0 } }); } catch { /* sem animação */ } }
   }
   function mobileGoal(mm, side, scorer, assist) {
@@ -3532,7 +3554,7 @@
     el.className = 'mm-banner show ' + side;
     mm.root.classList.add('goal-' + side);
     clearTimeout(mm.goalTimer);
-    mm.goalTimer = setTimeout(() => { el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 2600);
+    mm.goalTimer = setTimeout(() => { release(el); el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 2600 / Math.sqrt(Math.max(1, live?.speed || 1) / 2 + .5));
     if (umx && !reduceMotion()) {
       try { umx.animate(el, { scale: 1, opacity: 1 }, { spring: 'snappy', from: { scale: .35, opacity: 0 } }); } catch { /* sem animação */ }
       try {
@@ -4626,7 +4648,7 @@
       case 'renew-talk': modal = { type: 'renew-talk', id: value }; render(); break;
       case 'contract-sign': {
         const club = selectedClub();
-        const terms = { ...readExtraContract(), salary: Number(document.querySelector('[data-input="contract-salary"]').value),
+        const terms = { ...readExtraContract(), salary: moneyOf('contract-salary'),
           years: Number(document.querySelector('[data-input="contract-years"]').value) };
         if (modal.type === 'free') V2.hireFreeAgent(career, club.id, modal.id, terms);
         else if (modal.type === 'precontract') V2.signPrecontract(career, modal.from, club.id, modal.id, terms);
@@ -4770,8 +4792,8 @@
         modal = { type: 'borrow', from, id, share: 0.75, fee: 0 }; render(); break;
       }
       case 'borrow-send': {
-        const share = Number(document.querySelector('[data-input="borrow-share"]').value), fee = Math.max(0, Math.round(Number(document.querySelector('[data-input="borrow-fee"]').value) || 0));
-        const option = Number(document.querySelector('[data-input="borrow-option"]').value || 0);
+        const share = Number(document.querySelector('[data-input="borrow-share"]').value), fee = moneyOf('borrow-fee');
+        const option = moneyOf('borrow-option');
         Object.assign(modal, { share, fee, option });
         const player = findPlayer(modal.from, modal.id), owner = career.clubs[modal.from];
         const answer = V2.requestLoan(career, selectedClub().id, modal.from, modal.id, share, fee, option);
@@ -4932,7 +4954,7 @@
       }
       case 'negotiation-counter': {
         const deal = career.offers.find(entry => entry.id === career.negotiation.offerId);
-        const amount = Math.round(Number(document.querySelector('[data-input="counter"]')?.value || 0));
+        const amount = moneyOf('counter');
         if (!Number.isSafeInteger(amount) || amount <= deal.price) throw Error('A contraproposta precisa ser maior que a oferta recebida.');
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: 'buyer' };
@@ -4945,7 +4967,7 @@
         const club = selectedClub(), offer = V2.marketOffers(career, club.id).find(entry => entry.id === value);
         if (!offer) throw Error('Esta proposta já foi encerrada.');
         const decision = action === 'accept-offer' ? 'accept' : action === 'reject-offer' ? 'reject' : 'counter';
-        const amount = Number(document.querySelector('[data-input="market-counter"]')?.value);
+        const amount = moneyOf('market-counter');
         const deal = V2.actMarketOffer(career, club.id, offer.id, decision, amount);
         if (decision !== 'counter' || deal.withdrawn) modal = { type: 'market-inbox', playerId: offer.playerId };
         if (deal?.player) selected = null;
@@ -5063,6 +5085,18 @@
   app.addEventListener('focusin', menuHover);
   app.addEventListener('pointerout', finLeave, { passive: true });
   app.addEventListener('input', event => {
+    const field = event.target;
+    if (field.classList?.contains('money-in')) {
+      // Mantém o cursor depois do mesmo número de dígitos ao recolocar os pontos.
+      const before = field.value.slice(0, field.selectionStart ?? field.value.length).replace(/\D/g, '').length;
+      const value = digits(field.value);
+      field.value = String(field.value).replace(/\D/g, '') ? grouped.format(value) : '';
+      let at = 0, seen = 0;
+      while (at < field.value.length && seen < before) { if (/\d/.test(field.value[at])) seen++; at++; }
+      try { field.setSelectionRange(at, at); } catch {}
+      const say = field.nextElementSibling;
+      if (say?.classList.contains('money-say')) say.textContent = value > 0 ? spoken(value) : '';
+    }
     if (pending) return;
     const name = event.target.dataset.input;
     if (name === 'coach-name') draft.coaches[Number(event.target.dataset.index)].name = event.target.value;

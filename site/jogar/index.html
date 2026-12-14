@@ -2669,6 +2669,11 @@ html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-ca
 .is-dragging .pitch .slot.off.drop-ok, .is-dragging .pitch .slot.on.empty.drop-ok { border-color: var(--accent); background: #c5fb7926; }
 .is-dragging .pitch .slot.off.drop-hover, .is-dragging .pitch .slot.on.empty.drop-hover { transform: translate(-50%, -50%) scale(1.15); }
 .bf-slot { border: 2px dashed #ffffff70; background: #00000030; color: #ffffffd6; text-shadow: 0 1px 2px #0008; }
+
+/* Campos de dinheiro: número com pontos e o valor falado logo abaixo ("R$ 1 milhão e 800 mil"). */
+.money-in { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.money-say { display: block; min-height: 0; margin-top: 4px; font-size: .86em; font-weight: 700; color: var(--accent, #b8f04a); text-transform: none; letter-spacing: 0; }
+.money-say:empty { display: none; }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -25358,6 +25363,25 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return sign + decimal.format(abs) + " reais";
   };
   const digits = (text) => Number(String(text || "").replace(/\D/g, "")) || 0;
+  const spoken = (value) => {
+    let rest = Math.max(0, Math.round(Number(value) || 0));
+    if (!rest) return "R$ 0";
+    const parts = [];
+    for (const [size, one, many] of [[1e9, "bilhão", "bilhões"], [1e6, "milhão", "milhões"], [1e3, "mil", "mil"]]) {
+      const n = Math.floor(rest / size);
+      if (n) {
+        parts.push(grouped.format(n) + " " + (n > 1 ? many : one));
+        rest -= n * size;
+      }
+    }
+    if (rest) parts.push(grouped.format(rest));
+    return "R$ " + (parts.length > 1 ? parts.slice(0, -1).join(", ") + " e " + parts.at(-1) : parts[0]);
+  };
+  const moneyField = (name, value, attrs2 = "") => '<input type="text" inputmode="numeric" autocomplete="off" class="money-in" data-input="' + name + '" value="' + grouped.format(Math.max(0, Math.round(Number(value) || 0))) + '"' + (attrs2 ? " " + attrs2 : "") + '><small class="money-say" aria-live="polite">' + (Number(value) > 0 ? spoken(value) : "") + "</small>";
+  const moneyOf = (name) => {
+    var _a2;
+    return digits((_a2 = document.querySelector('[data-input="' + name + '"]')) == null ? void 0 : _a2.value);
+  };
   const grouped = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
   const short = (value) => {
     const abs = Math.abs(value), sign = value < 0 ? "-" : "";
@@ -25613,17 +25637,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         signal: AbortSignal.timeout(8e3)
       });
       if (!response.ok) throw Error("HTTP " + response.status);
-      const release = await response.json();
-      const latest = String(release.tag_name || "").replace(/^v/, "");
+      const release2 = await response.json();
+      const latest = String(release2.tag_name || "").replace(/^v/, "");
       update = { latest, newer: newerVersion(latest, APP_VERSION) };
       if (manual && update.newer && window.BrasfcUpdate && !window.BRASFC_WEB) {
-        const asset = (release.assets || []).find((item) => item.name === "BRASFC-V2.html");
+        const asset = (release2.assets || []).find((item) => item.name === "BRASFC-V2.html");
         window.BrasfcUpdate.open({
           current: APP_VERSION,
           latest,
-          name: release.name || "",
-          body: release.body || "",
-          date: release.published_at,
+          name: release2.name || "",
+          body: release2.body || "",
+          date: release2.published_at,
           bytes: (asset == null ? void 0 : asset.size) || 0,
           page: releasesPage,
           launcher: fromLauncher() && !!((_a2 = window.chrome) == null ? void 0 : _a2.webview),
@@ -26270,12 +26294,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     ])), "grid-table compact") + (pages > 1 ? '<div class="pager">' + btn("‹", "market-page", marketPage - 1, "small", marketPage === 0) + "<b>" + (marketPage + 1) + " / " + pages + "</b>" + btn("›", "market-page", marketPage + 1, "small", marketPage >= pages - 1) + "</div>" : "");
   }
   function extraContractFields(terms = {}) {
-    return '<div class="two-col"><label class="field">Luvas (R$)<input type="number" min="0" data-input="contract-bonus" value="' + (terms.bonus || 0) + '"></label><label class="field">Multa rescisória (R$)<input type="number" min="0" data-input="contract-clause" value="' + (terms.clause || 0) + '"></label></div><label class="field">Bônus por partida (R$)<input type="number" min="0" data-input="contract-appearance" value="' + (terms.appearance || 0) + '"></label><label class="field">Promessa de minutos por jogo<select data-input="contract-minutes">' + [option(0, "Sem promessa", terms.minutes || 0), option(45, "45 minutos", terms.minutes), option(65, "65 minutos", terms.minutes)].join("") + "</select></label>";
+    return '<div class="two-col"><label class="field">Luvas (R$)' + moneyField("contract-bonus", terms.bonus || 0) + '</label><label class="field">Multa rescisória (R$)' + moneyField("contract-clause", terms.clause || 0) + '</label></div><label class="field">Bônus por partida (R$)' + moneyField("contract-appearance", terms.appearance || 0) + '</label><label class="field">Promessa de minutos por jogo<select data-input="contract-minutes">' + [option(0, "Sem promessa", terms.minutes || 0), option(45, "45 minutos", terms.minutes), option(65, "65 minutos", terms.minutes)].join("") + "</select></label>";
   }
   function readExtraContract() {
     return Object.fromEntries(["bonus", "clause", "appearance", "minutes"].map((key2) => {
       var _a2;
-      return [key2, Number(((_a2 = document.querySelector('[data-input="contract-' + key2 + '"]')) == null ? void 0 : _a2.value) || 0)];
+      return [key2, key2 === "minutes" ? Number(((_a2 = document.querySelector('[data-input="contract-minutes"]')) == null ? void 0 : _a2.value) || 0) : moneyOf("contract-" + key2)];
     }));
   }
   function marketView(club) {
@@ -27583,7 +27607,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       const owner = career.clubs[modal.from];
       title = "Pedir emprestado";
-      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + esc(owner.name) + " · Força " + F(player.skill) + " · " + player.age + ' anos</small></div><ul class="facts"><li><span>Salário</span><b>' + money(player.salary) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li><li><span>Seu saldo</span><b>" + money(club.budget) + '</b></li></ul><div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map((share) => option(share, pct(share) + " · " + money(Math.round(player.salary * share)), modal.share)).join("") + '</select></label><label class="field">Taxa de empréstimo (R$)<input type="number" min="0" step="10000" data-input="borrow-fee" value="' + (modal.fee || 0) + '"></label></div><label class="field">Opção de compra (R$)<input type="number" min="0" step="10000" data-input="borrow-option" value="' + (modal.option || 0) + '"></label><p class="muted">Até o fim da temporada. O ' + esc(owner.name) + " não cede titulares e responde uma vez por rodada.</p>" + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar pedido", "borrow-send", "", "primary") + btn("Cancelar", "close-modal") + "</div></div>";
+      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + esc(owner.name) + " · Força " + F(player.skill) + " · " + player.age + ' anos</small></div><ul class="facts"><li><span>Salário</span><b>' + money(player.salary) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li><li><span>Seu saldo</span><b>" + money(club.budget) + '</b></li></ul><div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map((share) => option(share, pct(share) + " · " + money(Math.round(player.salary * share)), modal.share)).join("") + '</select></label><label class="field">Taxa de empréstimo (R$)' + moneyField("borrow-fee", modal.fee || 0) + '</label></div><label class="field">Opção de compra (R$)' + moneyField("borrow-option", modal.option || 0) + '</label><p class="muted">Até o fim da temporada. O ' + esc(owner.name) + " não cede titulares e responde uma vez por rodada.</p>" + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar pedido", "borrow-send", "", "primary") + btn("Cancelar", "close-modal") + "</div></div>";
     } else if (modal.type === "skipped") {
       const weeks = modal.weeks;
       title = weeks.length > 1 ? "Rodadas simuladas" : "Rodada simulada";
@@ -27624,7 +27648,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       const seller = n.step === "seller";
       title = seller ? "Proposta de " + coachOf(deal.buyer).name : "Contraproposta de " + coachOf(deal.clubId).name;
-      body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[seller ? deal.buyer : deal.clubId], "tiny") + "<b>" + esc(career.clubs[seller ? deal.buyer : deal.clubId].name) + "</b> " + (seller ? "oferece" : "pede") + ' <b class="positive">' + money(seller ? deal.price : deal.counter) + '</b></p><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>Força " + F(player.skill) + " · " + player.age + " anos · " + esc(career.clubs[deal.clubId].name) + '</small></div><ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + "</b></li><li><span>Saldo de " + esc(selectedClub().name) + "</span><b>" + money(selectedClub().budget) + "</b></li>" + (seller ? "" : "<li><span>Sua oferta original</span><b>" + money(deal.price) + "</b></li>") + "</ul>" + (seller ? '<label class="field">Contraproposta (R$)<input type="number" min="0" step="10000" data-input="counter" value="' + Math.round(deal.price * 1.2 / 1e4) * 1e4 + '"></label>' : "") + '<div class="actions spaced">' + btn(seller ? "Aceitar e vender" : "Aceitar e comprar", "negotiation-accept", "", "primary") + btn("Recusar", "negotiation-refuse") + (seller ? btn("Enviar contraproposta", "negotiation-counter") : "") + "</div></div>";
+      body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[seller ? deal.buyer : deal.clubId], "tiny") + "<b>" + esc(career.clubs[seller ? deal.buyer : deal.clubId].name) + "</b> " + (seller ? "oferece" : "pede") + ' <b class="positive">' + money(seller ? deal.price : deal.counter) + '</b></p><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>Força " + F(player.skill) + " · " + player.age + " anos · " + esc(career.clubs[deal.clubId].name) + '</small></div><ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + "</b></li><li><span>Saldo de " + esc(selectedClub().name) + "</span><b>" + money(selectedClub().budget) + "</b></li>" + (seller ? "" : "<li><span>Sua oferta original</span><b>" + money(deal.price) + "</b></li>") + "</ul>" + (seller ? '<label class="field">Contraproposta (R$)' + moneyField("counter", Math.round(deal.price * 1.2 / 1e4) * 1e4) + "</label>" : "") + '<div class="actions spaced">' + btn(seller ? "Aceitar e vender" : "Aceitar e comprar", "negotiation-accept", "", "primary") + btn("Recusar", "negotiation-refuse") + (seller ? btn("Enviar contraproposta", "negotiation-counter") : "") + "</div></div>";
     } else if (modal.type === "player") {
       const player = findPlayer(modal.club, modal.id);
       if (!player) {
@@ -27645,7 +27669,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       title = modal.type === "free" ? "Contratar jogador livre" : modal.type === "precontract" ? "Assinar pré-contrato" : "Negociar renovação";
       const demand = modal.type === "renew-talk" ? Math.max(V2.salaryDemand(player), Math.round(player.salary * 0.9 / 100) * 100) : Math.ceil(V2.salaryDemand(player) * (V2.moveAppeal(career, player, club.id) || 1) / 100) * 100;
-      body = '<div class="offer"><p><b>' + esc(player.name) + "</b> · " + esc(V2.contractMood(player)) + "</p>" + (modal.type === "precontract" ? '<p class="muted">O atleta chega na próxima temporada se houver vaga e saldo para as luvas.</p>' : "") + '<div class="two-col"><label class="field">Salário por rodada (R$)<input type="number" min="100" data-input="contract-salary" value="' + demand + '"></label><label class="field">Temporadas<select data-input="contract-years">' + [1, 2, 3, 4].map((year) => option(year, year, 2)).join("") + "</select></label></div>" + extraContractFields() + '<div class="actions spaced">' + btn("Assinar", "contract-sign", "", "primary") + btn("Cancelar", "close-modal") + "</div></div>";
+      body = '<div class="offer"><p><b>' + esc(player.name) + "</b> · " + esc(V2.contractMood(player)) + "</p>" + (modal.type === "precontract" ? '<p class="muted">O atleta chega na próxima temporada se houver vaga e saldo para as luvas.</p>' : "") + '<div class="two-col"><label class="field">Salário por rodada (R$)' + moneyField("contract-salary", demand) + '</label><label class="field">Temporadas<select data-input="contract-years">' + [1, 2, 3, 4].map((year) => option(year, year, 2)).join("") + "</select></label></div>" + extraContractFields() + '<div class="actions spaced">' + btn("Assinar", "contract-sign", "", "primary") + btn("Cancelar", "close-modal") + "</div></div>";
     } else if (modal.type === "buy") {
       const player = findPlayer(modal.from, modal.id);
       if (!player) {
@@ -27672,7 +27696,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const a = attrs(player);
       title = "Oferta de compra";
       const suggested = Math.max(offer.price + 1, Math.round(offer.price * 1.1 / 1e4) * 1e4);
-      body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[offer.buyer], "tiny") + "<b>" + esc(career.clubs[offer.buyer].name) + '</b> oferece <b class="positive">' + money(offer.price) + '</b></p><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + V2.attributeKeys.filter((k) => k !== "gol" || player.position === "GOL").map((k) => k[0].toUpperCase() + k.slice(1) + ": " + a[k]).join(" · ") + '</small></div><ul class="facts"><li><span>Idade</span><b>' + player.age + "</b></li><li><span>Gols</span><b>" + player.goals + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li><li><span>Prazo</span><b>Até a rodada " + offer.deadline + "</b></li></ul>" + (offer.countered ? '<p class="notice">Esta é a proposta final do clube.</p>' : '<label class="field">Contraproposta (R$)<input type="number" min="' + (offer.price + 1) + '" step="1" data-input="market-counter" value="' + suggested + '"></label>') + '<div class="actions spaced">' + btn("Aceitar e vender", "accept-offer", offer.id, "primary") + btn("Recusar proposta", "reject-offer", offer.id) + (offer.countered ? "" : btn("Enviar contraproposta", "counter-offer", offer.id)) + btn("Ver propostas", "show-offer", player.id) + "</div></div>";
+      body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[offer.buyer], "tiny") + "<b>" + esc(career.clubs[offer.buyer].name) + '</b> oferece <b class="positive">' + money(offer.price) + '</b></p><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + V2.attributeKeys.filter((k) => k !== "gol" || player.position === "GOL").map((k) => k[0].toUpperCase() + k.slice(1) + ": " + a[k]).join(" · ") + '</small></div><ul class="facts"><li><span>Idade</span><b>' + player.age + "</b></li><li><span>Gols</span><b>" + player.goals + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li><li><span>Prazo</span><b>Até a rodada " + offer.deadline + "</b></li></ul>" + (offer.countered ? '<p class="notice">Esta é a proposta final do clube.</p>' : '<label class="field">Contraproposta (R$)' + moneyField("market-counter", suggested) + "</label>") + '<div class="actions spaced">' + btn("Aceitar e vender", "accept-offer", offer.id, "primary") + btn("Recusar proposta", "reject-offer", offer.id) + (offer.countered ? "" : btn("Enviar contraproposta", "counter-offer", offer.id)) + btn("Ver propostas", "show-offer", player.id) + "</div></div>";
     }
     const locked = lockedModals.has(modal.type);
     return '<div class="modal-back"' + (locked ? "" : ' data-action="close-modal"') + '><div class="modal' + (locked ? " locked" : "") + (["jobs", "market-inbox"].includes(modal.type) ? " wide" : "") + '" role="dialog" aria-modal="true" aria-label="' + esc(title) + '"><header><h2>' + esc(title) + "</h2>" + (locked ? "" : '<button type="button" class="icon-only" data-action="close-modal" aria-label="Fechar">' + icon("close", 18) + "</button>") + "</header>" + body + "</div></div>";
@@ -28496,13 +28520,24 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     mm.dir.sync(list);
   }
+  function release(el) {
+    var _a2;
+    try {
+      (_a2 = el.getAnimations) == null ? void 0 : _a2.call(el).forEach((animation) => animation.cancel());
+    } catch {
+    }
+    for (const prop of ["opacity", "transform", "scale", "translate"]) el.style.removeProperty(prop);
+  }
   function mobileBubble(mm, text, kind = "") {
     if (!(mm == null ? void 0 : mm.root.isConnected)) return;
     const el = mm.el.bubble;
     el.textContent = text;
     el.className = "mm-bubble show " + kind;
     clearTimeout(mm.bubbleTimer);
-    mm.bubbleTimer = setTimeout(() => el.classList.remove("show"), 1700 / Math.sqrt((live == null ? void 0 : live.speed) || 1));
+    mm.bubbleTimer = setTimeout(() => {
+      release(el);
+      el.classList.remove("show");
+    }, 1700 / Math.sqrt((live == null ? void 0 : live.speed) || 1));
     if (umx && !reduceMotion()) {
       try {
         umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: "snappy", from: { y: -8, scale: 0.9, opacity: 0 } });
@@ -28524,9 +28559,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     mm.root.classList.add("goal-" + side);
     clearTimeout(mm.goalTimer);
     mm.goalTimer = setTimeout(() => {
+      release(el);
       el.classList.remove("show");
       mm.root.classList.remove("goal-home", "goal-away");
-    }, 2600);
+    }, 2600 / Math.sqrt(Math.max(1, (live == null ? void 0 : live.speed) || 1) / 2 + 0.5));
     if (umx && !reduceMotion()) {
       try {
         umx.animate(el, { scale: 1, opacity: 1 }, { spring: "snappy", from: { scale: 0.35, opacity: 0 } });
@@ -29340,7 +29376,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z;
     switch (action) {
       case "route":
         modal = null;
@@ -30147,7 +30183,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         const club = selectedClub();
         const terms = {
           ...readExtraContract(),
-          salary: Number(document.querySelector('[data-input="contract-salary"]').value),
+          salary: moneyOf("contract-salary"),
           years: Number(document.querySelector('[data-input="contract-years"]').value)
         };
         if (modal.type === "free") V2.hireFreeAgent(career, club.id, modal.id, terms);
@@ -30370,8 +30406,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "borrow-send": {
-        const share = Number(document.querySelector('[data-input="borrow-share"]').value), fee = Math.max(0, Math.round(Number(document.querySelector('[data-input="borrow-fee"]').value) || 0));
-        const option2 = Number(document.querySelector('[data-input="borrow-option"]').value || 0);
+        const share = Number(document.querySelector('[data-input="borrow-share"]').value), fee = moneyOf("borrow-fee");
+        const option2 = moneyOf("borrow-option");
         Object.assign(modal, { share, fee, option: option2 });
         const player = findPlayer(modal.from, modal.id), owner = career.clubs[modal.from];
         const answer = V2.requestLoan(career, selectedClub().id, modal.from, modal.id, share, fee, option2);
@@ -30652,7 +30688,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "negotiation-counter": {
         const deal = career.offers.find((entry) => entry.id === career.negotiation.offerId);
-        const amount = Math.round(Number(((_A = document.querySelector('[data-input="counter"]')) == null ? void 0 : _A.value) || 0));
+        const amount = moneyOf("counter");
         if (!Number.isSafeInteger(amount) || amount <= deal.price) throw Error("A contraproposta precisa ser maior que a oferta recebida.");
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: "buyer" };
@@ -30667,7 +30703,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         const club = selectedClub(), offer = V2.marketOffers(career, club.id).find((entry) => entry.id === value);
         if (!offer) throw Error("Esta proposta já foi encerrada.");
         const decision = action === "accept-offer" ? "accept" : action === "reject-offer" ? "reject" : "counter";
-        const amount = Number((_B = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _B.value);
+        const amount = moneyOf("market-counter");
         const deal = V2.actMarketOffer(career, club.id, offer.id, decision, amount);
         if (decision !== "counter" || deal.withdrawn) modal = { type: "market-inbox", playerId: offer.playerId };
         if (deal == null ? void 0 : deal.player) selected = null;
@@ -30878,6 +30914,24 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   app.addEventListener("focusin", menuHover);
   app.addEventListener("pointerout", finLeave, { passive: true });
   app.addEventListener("input", (event) => {
+    var _a2;
+    const field = event.target;
+    if ((_a2 = field.classList) == null ? void 0 : _a2.contains("money-in")) {
+      const before = field.value.slice(0, field.selectionStart ?? field.value.length).replace(/\D/g, "").length;
+      const value = digits(field.value);
+      field.value = String(field.value).replace(/\D/g, "") ? grouped.format(value) : "";
+      let at = 0, seen = 0;
+      while (at < field.value.length && seen < before) {
+        if (/\d/.test(field.value[at])) seen++;
+        at++;
+      }
+      try {
+        field.setSelectionRange(at, at);
+      } catch {
+      }
+      const say = field.nextElementSibling;
+      if (say == null ? void 0 : say.classList.contains("money-say")) say.textContent = value > 0 ? spoken(value) : "";
+    }
     if (pending) return;
     const name = event.target.dataset.input;
     if (name === "coach-name") draft.coaches[Number(event.target.dataset.index)].name = event.target.value;
@@ -30896,12 +30950,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }, 160);
     } else if (name === "ticket") ticketReadout();
     else if (name === "loan-amount") {
-      const field = event.target, value = digits(field.value);
-      field.value = value ? grouped.format(value) : "";
+      const field2 = event.target, value = digits(field2.value);
+      field2.value = value ? grouped.format(value) : "";
       loanReadout();
     } else if (name === "bid" || name === "bid-salary") {
-      const field = event.target, value = digits(field.value);
-      field.value = value ? grouped.format(value) : "";
+      const field2 = event.target, value = digits(field2.value);
+      field2.value = value ? grouped.format(value) : "";
       offerReadout();
     }
   });

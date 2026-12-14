@@ -1122,3 +1122,8 @@ html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-ca
 .is-dragging .pitch .slot.off.drop-ok, .is-dragging .pitch .slot.on.empty.drop-ok { border-color: var(--accent); background: #c5fb7926; }
 .is-dragging .pitch .slot.off.drop-hover, .is-dragging .pitch .slot.on.empty.drop-hover { transform: translate(-50%, -50%) scale(1.15); }
 .bf-slot { border: 2px dashed #ffffff70; background: #00000030; color: #ffffffd6; text-shadow: 0 1px 2px #0008; }
+
+/* Campos de dinheiro: número com pontos e o valor falado logo abaixo ("R$ 1 milhão e 800 mil"). */
+.money-in { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
+.money-say { display: block; min-height: 0; margin-top: 4px; font-size: .86em; font-weight: 700; color: var(--accent, #b8f04a); text-transform: none; letter-spacing: 0; }
+.money-say:empty { display: none; }
