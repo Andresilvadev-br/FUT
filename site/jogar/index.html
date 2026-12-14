@@ -4141,6 +4141,57 @@ html[data-mob="land"] .upx-feed li { font-size: .68em; }
 [data-up-theme="claro"] .upx-clock { color: #0c1408; }
 [data-up-theme="clube"] .upx-score, [data-up-theme="clube"] .upx-stats { background: color-mix(in srgb, var(--home) 70%, rgba(8, 12, 18, var(--up-panel, .85))); color: var(--home-ink, #fff); }
 [data-up-theme="clube"] .upx-feed li { background: color-mix(in srgb, var(--home) 45%, rgba(8, 12, 18, var(--up-panel, .85))); }
+.upf-note { padding: 10px 12px; border-radius: 10px; background: rgba(197,251,121,.07); border: 1px solid rgba(197,251,121,.18); color: #cfe7b8; }
+
+/* ===================== Menu Estádio (carreira) ===================== */
+.tool-sep { flex: none; width: 1px; align-self: stretch; margin: 6px 6px; background: color-mix(in srgb, currentColor 18%, transparent); }
+.tool.tool-stadium { color: #ff9f5a; }
+.tool.tool-stadium[aria-current="page"] { background: color-mix(in srgb, #ff9f5a 16%, transparent); }
+.std { display: grid; gap: 14px; }
+.std-hero { position: relative; height: clamp(220px, 38vh, 420px); border-radius: 16px; overflow: hidden; background: #070a0d; box-shadow: 0 14px 40px #0006; }
+.std-hero canvas { width: 100%; height: 100%; display: block; }
+.std-hero-info { position: absolute; left: 0; right: 0; bottom: 0; padding: 40px 18px 14px; background: linear-gradient(transparent, rgba(4,6,8,.88)); color: #fff; display: grid; gap: 4px; }
+.std-hero-info small { color: #ff9f5a; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; font-size: 11px; }
+.std-hero-info h2 { margin: 0; font-size: clamp(20px, 3vw, 30px); }
+.std-stars i { font-style: normal; color: #ffffff30; font-size: 18px; }
+.std-stars i.on { color: #f5c542; }
+.std-stars i.half { background: linear-gradient(90deg, #f5c542 50%, #ffffff30 50%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.std-facts { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: #c9d2cc; }
+.std-facts b { color: #fff; font-size: 15px; }
+.std-preview-tag { position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; padding: 6px 6px 6px 12px; border-radius: 99px; background: rgba(0,0,0,.65); color: #ff9f5a; font-weight: 700; font-size: 13px; }
+.std-jobs { display: grid; gap: 8px; }
+.std-job { display: grid; gap: 4px; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, #ff9f5a 10%, var(--panel, #111)); border: 1px solid color-mix(in srgb, #ff9f5a 30%, transparent); }
+.std-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
+.std-side { display: grid; gap: 14px; }
+.std-panel h3 { margin-top: 0; }
+.std-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.std-card, .std-style { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+.std-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.std-pips { display: flex; gap: 3px; }
+.std-pips i { width: 14px; height: 6px; border-radius: 3px; background: color-mix(in srgb, currentColor 16%, transparent); }
+.std-pips i.on { background: #ff9f5a; }
+.std-now { margin: 0; font-weight: 700; font-size: 13px; }
+.std-text { margin: 0; font-size: 12px; opacity: .72; line-height: 1.35; }
+.std-next { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 4px; font-size: 12px; }
+.std-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+.std-max { margin: 0; font-size: 12px; color: #3ddc97; font-weight: 700; }
+.std-card.max { border-color: color-mix(in srgb, #3ddc97 35%, transparent); }
+.std-rename { display: flex; gap: 6px; }
+.std-rename input { flex: 1; min-width: 0; padding: 7px 9px; border-radius: 8px; border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: transparent; color: inherit; font: inherit; }
+.std-styles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 10px; }
+.std-style small { font-size: 12px; opacity: .75; line-height: 1.35; }
+.std-range { font-size: 11px; font-weight: 700; opacity: .8; }
+.std-style.current { border-color: #ff9f5a; box-shadow: 0 0 0 1px #ff9f5a inset; }
+.std-style.current em { font-style: normal; color: #ff9f5a; font-weight: 800; font-size: 12px; }
+.std-style.off { opacity: .55; }
+@media (max-width: 900px) { .std-cols { grid-template-columns: 1fr; } .std-hero { height: clamp(180px, 32vh, 300px); } }
+@media (max-width: 720px) {
+  .tool-sep { display: none; }
+  .std-hero-info { padding: 30px 12px 10px; }
+  .std-hero-info h2 { font-size: 19px; }
+  .std-facts { font-size: 12px; gap: 2px 12px; }
+  .std-facts b { font-size: 13px; }
+}
 </style>
 </head>
 <body>
@@ -10265,17 +10316,17 @@ globalThis.V2 = (() => {
   }
   function attendance(state, fixture, home, away) {
     var _a;
-    const capacity = capacityOf(home);
+    const capacity = Math.round(capacityOf(home) * (home.works ? 0.9 : 1));
     const rng = random(matchSeed(state, fixture) + "|publico");
     const row = (_a = state.leagues[home.country + "-" + home.division]) == null ? void 0 : _a.table[home.id];
     const form = row && row.games ? (row.points / (row.games * 3) - 0.45) * 0.5 : 0;
-    const interest = 0.42 + form + (away.strength - 55) / 160 + (fixture.cup ? 0.12 : 0) + rng() * 0.28;
+    const interest = (0.42 + form + (away.strength - 55) / 160 + (fixture.cup ? 0.12 : 0) + rng() * 0.28) * arenaPull(home);
     const occupancy = clamp(clamp(interest, 0.18, 1.15) * priceEffect(home, ticketPrice(home)), 0.05, 1);
     return { capacity, crowd: Math.round(capacity * occupancy) };
   }
   const TICKET_BASE = { 1: 15, 2: 15 };
   function ticketBase(club) {
-    return TICKET_BASE[club.division] || 10;
+    return Math.round((TICKET_BASE[club.division] || 10) * (1 + 0.08 * arenaGain(club, "seats")));
   }
   function ticketPrice(club) {
     return club.ticket || ticketBase(club);
@@ -10291,7 +10342,7 @@ globalThis.V2 = (() => {
     return club.capacity || baseCapacity(club);
   }
   function expectedCrowd(club, price = ticketPrice(club)) {
-    return Math.round(capacityOf(club) * clamp(clamp(0.56, 0.18, 1.15) * priceEffect(club, price), 0.05, 1));
+    return Math.round(capacityOf(club) * clamp(clamp(0.56 * arenaPull(club), 0.18, 1.15) * priceEffect(club, price), 0.05, 1));
   }
   function setTicket(state, clubId, price) {
     const club = state.clubs[clubId];
@@ -10304,20 +10355,184 @@ globalThis.V2 = (() => {
   const SEAT_COST = 850;
   const MAX_CAPACITY = 1e5;
   function worksOptions(club) {
-    return Object.entries(WORKS).map(([seats, rounds]) => ({ seats: Number(seats), rounds, cost: Number(seats) * SEAT_COST })).filter((option) => capacityOf(club) + option.seats <= MAX_CAPACITY);
+    return Object.entries(WORKS).map(([seats, rounds]) => ({ seats: Number(seats), rounds, cost: Number(seats) * SEAT_COST })).filter((option) => capacityOf(club) + option.seats <= Math.min(MAX_CAPACITY, ARENA_STYLES[arenaOf(club).style].max));
   }
   function expandStadium(state, clubId, seats) {
     const club = state.clubs[clubId];
     const option = worksOptions(club).find((entry) => entry.seats === Number(seats));
     if (!option) throw Error("Ampliação indisponível para este estádio.");
-    if (club.works) throw Error("Já existe uma obra em andamento.");
+    if (club.works) throw Error("Já existe uma obra estrutural em andamento.");
     if (club.budget < option.cost) throw Error("Saldo insuficiente para a obra.");
+    ensureArena(club);
     cash(club, state.week, "Obra · ampliação de " + option.seats.toLocaleString("pt-BR") + " lugares", -option.cost, "estadio");
-    club.works = { seats: option.seats, left: option.rounds, total: option.rounds };
+    club.works = { kind: "expand", seats: option.seats, left: option.rounds, total: option.rounds };
     return club.works;
   }
+  const ARENA_STYLES = {
+    modesto: { name: "Estádio de bairro", article: "um estádio de bairro", min: 0, max: 15e3, text: "Uma arquibancada principal, cabeceiras baixas e alambrado. Barato de manter." },
+    popular: { name: "Estádio popular", article: "um estádio popular", min: 5e3, max: 6e4, text: "Lado principal grande e coberto, cabeceiras de concreto e torres de luz." },
+    europeu: { name: "Caldeirão europeu", article: "um caldeirão europeu", min: 15e3, max: 75e3, text: "Quatro arquibancadas retas e íngremes coladas no gramado. A torcida em cima do lance." },
+    classico: { name: "Oval clássico", article: "um oval clássico", min: 25e3, max: 1e5, text: "Anel de concreto com pista de atletismo e cobertura no lado principal." },
+    arena: { name: "Arena moderna", article: "uma arena moderna", min: 3e4, max: 1e5, text: "Anel fechado em três andares, cobertura em volta e fachada iluminada." }
+  };
+  const ARENA_UPGRADES = {
+    roof: {
+      name: "Cobertura",
+      levels: ["Sem cobertura", "Cobertura na social", "Cobertura parcial", "Cobertura completa"],
+      pull: 0.04,
+      upkeep: 0.05,
+      seat: 110,
+      fixed: 4e5,
+      rounds: 8,
+      text: "Protege a torcida da chuva e do sol: mais gente vai ao estádio."
+    },
+    seats: {
+      name: "Assentos",
+      levels: ["Concreto", "Cadeiras plásticas", "Cadeiras nas cores do clube", "Numeradas e camarotes"],
+      pull: 0,
+      upkeep: 0.04,
+      seat: 75,
+      fixed: 15e4,
+      rounds: 6,
+      text: "Conforto melhor: a torcida aceita pagar um ingresso mais caro (referência +8% por nível)."
+    },
+    lights: {
+      name: "Iluminação",
+      levels: ["Refletores simples", "Torres de luz", "Iluminação de LED", "LED com show de luzes"],
+      pull: 0.02,
+      upkeep: 0.03,
+      seat: 25,
+      fixed: 5e5,
+      rounds: 5,
+      text: "Jogos noturnos mais bonitos e mais atraentes."
+    },
+    screen: {
+      name: "Telão e placas de LED",
+      levels: ["Placas pintadas", "Placas de LED", "Placas de LED e telão"],
+      pull: 0.01,
+      upkeep: 0.03,
+      seat: 20,
+      fixed: 7e5,
+      rounds: 5,
+      text: "Renda extra de publicidade em cada jogo em casa."
+    },
+    access: {
+      name: "Acesso e estacionamento",
+      levels: ["Ruas do bairro", "Estacionamento", "Esplanada e estacionamento", "Esplanada, metrô e estacionamento"],
+      pull: 0.035,
+      upkeep: 0.02,
+      seat: 60,
+      fixed: 3e5,
+      rounds: 7,
+      text: "Chegar ao estádio fica mais fácil: o público cresce."
+    },
+    pitch: {
+      name: "Gramado",
+      levels: ["Grama comum", "Grama com drenagem", "Gramado híbrido"],
+      pull: 0.015,
+      upkeep: 0.02,
+      seat: 15,
+      fixed: 35e4,
+      rounds: 4,
+      text: "Gramado bonito e sem poças em dia de chuva."
+    }
+  };
+  const ARENA_KEYS = Object.keys(ARENA_UPGRADES);
+  function arenaDefaults(club) {
+    const cap = club.capacity || baseCapacity(club), h = hash(club.id || club.name || ""), pick = (list) => list[h % list.length];
+    let style = cap < 9e3 ? pick(["modesto", "modesto", "popular"]) : cap < 2e4 ? pick(["popular", "popular", "europeu", "modesto"]) : cap < 38e3 ? pick(["europeu", "popular", "classico"]) : cap < 58e3 ? pick(["classico", "europeu", "arena"]) : pick(["arena", "classico", "arena"]);
+    if (cap < ARENA_STYLES[style].min || cap > ARENA_STYLES[style].max) style = cap > 15e3 ? "popular" : "modesto";
+    const band = cap < 9e3 ? 0 : cap < 22e3 ? 1 : cap < 45e3 ? 2 : 3;
+    return {
+      style,
+      roof: style === "arena" ? 3 : Math.min(3, band === 0 ? h % 2 : band),
+      seats: Math.min(3, band),
+      lights: Math.min(3, band),
+      screen: Math.min(2, band ? band - 1 : 0),
+      access: Math.min(3, Math.max(0, band - 1)),
+      pitch: club.division === 1 ? 1 : 0
+    };
+  }
+  function arenaOf(club) {
+    const base = arenaDefaults(club), own = club.arena || {};
+    const out = { style: ARENA_STYLES[own.style] ? own.style : base.style, base };
+    for (const key of ARENA_KEYS) out[key] = Math.max(0, Math.min(ARENA_UPGRADES[key].levels.length - 1, Number.isInteger(own[key]) ? own[key] : base[key]));
+    return out;
+  }
+  function arenaGain(club, key) {
+    var _a;
+    if (!club.arena) return 0;
+    const now = arenaOf(club);
+    return now[key] - Math.min(now[key], ((_a = club.arena.start) == null ? void 0 : _a[key]) ?? now.base[key]);
+  }
+  function arenaPull(club) {
+    return 1 + ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].pull, 0);
+  }
+  function arenaRating(club) {
+    const now = arenaOf(club), cap = capacityOf(club);
+    const size = cap >= 6e4 ? 2 : cap >= 35e3 ? 1.5 : cap >= 18e3 ? 1 : cap >= 8e3 ? 0.5 : 0;
+    const levels = ARENA_KEYS.reduce((sum, key) => sum + now[key] / (ARENA_UPGRADES[key].levels.length - 1), 0) / ARENA_KEYS.length;
+    return Math.max(1, Math.min(5, Math.round((1 + size + levels * 2 + (now.style === "arena" ? 0.5 : 0)) * 2) / 2));
+  }
+  function upgradeCost(club, key, level) {
+    const def = ARENA_UPGRADES[key];
+    return Math.round((def.fixed + def.seat * capacityOf(club)) * level / 1e4) * 1e4;
+  }
+  function arenaOptions(club) {
+    const now = arenaOf(club), cap = capacityOf(club);
+    return {
+      upgrades: ARENA_KEYS.map((key) => {
+        const def = ARENA_UPGRADES[key], next = now[key] + 1, max = def.levels.length - 1;
+        return { key, name: def.name, text: def.text, levels: def.levels, level: now[key], max, next: next <= max ? { level: next, cost: upgradeCost(club, key, next), rounds: def.rounds + next * 2 } : null };
+      }),
+      styles: Object.entries(ARENA_STYLES).map(([id, def]) => ({
+        id,
+        ...def,
+        current: id === now.style,
+        allowed: cap >= def.min && cap <= def.max,
+        cost: id === now.style ? 0 : Math.round((25e5 + cap * 260) / 1e4) * 1e4,
+        rounds: 18
+      }))
+    };
+  }
+  function ensureArena(club) {
+    var _a;
+    if (!club.arena) {
+      const now = arenaOf(club);
+      club.arena = { style: now.style, ...Object.fromEntries(ARENA_KEYS.map((key) => [key, now[key]])), start: { ...now.base } };
+    } else (_a = club.arena).start || (_a.start = { ...arenaDefaults(club) });
+    return club.arena;
+  }
+  function upgradeArena(state, clubId, key) {
+    const club = state.clubs[clubId], option = club && arenaOptions(club).upgrades.find((item) => item.key === key);
+    if (!(option == null ? void 0 : option.next)) throw Error("Esta melhoria já está no nível máximo.");
+    if (club.upgrade) throw Error("Já existe uma melhoria em andamento. Espere terminar.");
+    if (club.budget < option.next.cost) throw Error("Saldo insuficiente para a melhoria.");
+    ensureArena(club);
+    cash(club, state.week, "Obra · " + option.name.toLowerCase() + ": " + option.levels[option.next.level].toLowerCase(), -option.next.cost, "estadio");
+    club.upgrade = { key, level: option.next.level, left: option.next.rounds, total: option.next.rounds };
+    return club.upgrade;
+  }
+  function restyleArena(state, clubId, style) {
+    const club = state.clubs[clubId], option = club && arenaOptions(club).styles.find((item) => item.id === style);
+    if (!option || option.current) throw Error("Escolha um estilo diferente do atual.");
+    if (!option.allowed) throw Error(option.name + " pede entre " + option.min.toLocaleString("pt-BR") + " e " + option.max.toLocaleString("pt-BR") + " lugares.");
+    if (club.works) throw Error("Já existe uma obra estrutural em andamento.");
+    if (club.budget < option.cost) throw Error("Saldo insuficiente para a reforma.");
+    ensureArena(club);
+    cash(club, state.week, "Reforma · " + option.name.toLowerCase(), -option.cost, "estadio");
+    club.works = { kind: "style", style, seats: 0, left: option.rounds, total: option.rounds };
+    return club.works;
+  }
+  function renameStadium(state, clubId, name) {
+    const club = state.clubs[clubId], clean = String(name || "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 48);
+    if (!club || clean.length < 3) throw Error("O nome do estádio precisa ter pelo menos 3 letras.");
+    club.stadium = clean;
+    return clean;
+  }
   function maintenanceOf(club, payroll = wagesOf(club)) {
-    return Math.round(Math.min(capacityOf(club) * 1.2, Math.max(2e3, payroll * 0.1)) / 100) * 100;
+    const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club);
+    return Math.round((Math.min(capacityOf(club) * 1.2, Math.max(2e3, payroll * 0.1)) + extra) / 100) * 100;
   }
   function wagesOf(club) {
     return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0);
@@ -10687,9 +10902,21 @@ globalThis.V2 = (() => {
       }
       if (club.loans) club.loans = club.loans.filter((loan) => loan.left > 0 && loan.principal + loan.interest > 0);
       if (club.works && --club.works.left <= 0) {
-        club.capacity = capacityOf(club) + club.works.seats;
-        if (humans.has(club.id)) state.news.unshift({ week: state.week, text: "Obra concluída: o estádio do " + club.name + " agora tem " + club.capacity.toLocaleString("pt-BR") + " lugares." });
+        const done = club.works;
+        if (done.kind === "style") {
+          ensureArena(club).style = done.style;
+          if (humans.has(club.id)) state.news.unshift({ week: state.week, text: "Reforma concluída: o " + (club.stadium || "estádio") + " agora é " + ARENA_STYLES[done.style].article + "." });
+        } else {
+          club.capacity = capacityOf(club) + done.seats;
+          if (humans.has(club.id)) state.news.unshift({ week: state.week, text: "Obra concluída: o estádio do " + club.name + " agora tem " + club.capacity.toLocaleString("pt-BR") + " lugares." });
+        }
         delete club.works;
+      }
+      if (club.upgrade && --club.upgrade.left <= 0) {
+        const done = club.upgrade, def = ARENA_UPGRADES[done.key];
+        ensureArena(club)[done.key] = done.level;
+        if (humans.has(club.id) && def) state.news.unshift({ week: state.week, text: "Melhoria entregue no " + (club.stadium || "estádio") + ": " + def.name.toLowerCase() + " · " + def.levels[done.level] + "." });
+        delete club.upgrade;
       }
       if (humans.has(club.id)) {
         club.cashflow = [...(club.cashflow || []).filter((point) => point.year === state.year), { year: state.year, week: state.week, budget: club.budget }];
@@ -12146,6 +12373,8 @@ globalThis.V2 = (() => {
       if (!club || club.guest || result.forfeit) continue;
       cash(club, state.week, "Bilheteria · " + result.crowd.toLocaleString("pt-BR") + " torcedores", Math.round(result.crowd * ticketPrice(club)), "bilheteria");
       club.occupancy = [...club.occupancy || [], result.crowd / capacityOf(club)].slice(-5);
+      const screens = arenaGain(club, "screen");
+      if (screens > 0) cash(club, state.week, "Telão e placas de LED", Math.round(result.crowd * 0.9 * screens), "bilheteria");
     }
     roundEconomy(state, results);
     aiEconomy(state);
@@ -14921,6 +15150,15 @@ globalThis.V2 = (() => {
     worksOptions,
     expandStadium,
     maintenanceOf,
+    arenaOf,
+    arenaOptions,
+    arenaRating,
+    arenaPull,
+    upgradeArena,
+    restyleArena,
+    renameStadium,
+    ARENA_STYLES,
+    ARENA_UPGRADES,
     wagesOf,
     sponsorOffers,
     chooseSponsor,
@@ -21770,20 +22008,14 @@ globalThis.SponsorArt = (() => {
     grass: "listras",
     shadows: 0.7,
     light: 0.8,
-    // Estádio e torcida
-    architecture: "auto",
-    scenery: "auto",
-    roof: "auto",
+    // Torcida e efeitos (o estádio em si é o do clube: menu Estádio da carreira)
     crowdDensity: 1,
     crowdMotion: 1,
     flags: true,
     banners: true,
     bannerText: "",
     mosaics: true,
-    standColors: "clube",
     flares: true,
-    weather: "auto",
-    time: "auto",
     particles: 1,
     ads: true,
     // Áudio
@@ -21796,13 +22028,7 @@ globalThis.SponsorArt = (() => {
     theme: ["escuro", "claro", "clube"],
     camera: ["cinematic"],
     playerStyle: ["disco", "camisa"],
-    grass: ["listras", "xadrez", "liso", "circulos"],
-    architecture: ["auto", "modesto", "popular", "classico", "europeu", "arena"],
-    scenery: ["auto", "metropole", "cidade", "litoral", "serra", "campo"],
-    roof: ["auto", "sim", "nao"],
-    standColors: ["clube", "listras", "neutro"],
-    weather: ["auto", "limpo", "nublado", "chuva", "neblina"],
-    time: ["auto", "dia", "tarde", "noite"]
+    grass: ["listras", "xadrez", "liso", "circulos"]
   };
   const RANGES = {
     uiScale: [0.8, 1.3],
@@ -22106,31 +22332,45 @@ globalThis.SponsorArt = (() => {
     const words = String(name || "Time").replace(/\b(Esporte|Sport|Futebol|Football|Clube|Club|Associação|Atlético|Athletic|Sociedade|Esportiva|FC|EC|SC|AC|CF|CA)\b\.?/gi, " ").trim().split(/\s+/).filter(Boolean);
     return (words[0] || String(name || "Time").split(/\s+/)[0]).slice(0, 14);
   }
+  const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"];
   function stadiumFor(home, away, info = {}) {
     var _a, _b, _c, _d, _e, _f;
     const cfg = get(), look = packLook(home) || {}, seed = hash((home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const capacity = Math.max(1500, info.capacity || 15e3), crowd = clamp(info.crowd ?? capacity * 0.6, 0, capacity);
     const variant = seed % 3;
     const auto = capacity >= 58e3 ? ["arena", "classico", "arena"][variant] : capacity >= 38e3 ? ["classico", "europeu", "arena"][variant] : capacity >= 16e3 ? ["europeu", "popular", "popular"][variant] : ["modesto", "popular", "modesto"][variant];
-    const architecture = cfg.architecture !== "auto" ? cfg.architecture : ((_a = look.stadium) == null ? void 0 : _a.architecture) || auto;
-    const tiers = ((_b = look.stadium) == null ? void 0 : _b.tiers) || { modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[architecture];
-    const roof = ((_c = look.stadium) == null ? void 0 : _c.roof) ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[architecture];
+    const arena = info.arena && MODEL_STYLES.includes(info.arena.style) ? info.arena : null;
+    const architecture = (arena == null ? void 0 : arena.style) || ((_a = look.stadium) == null ? void 0 : _a.architecture) || auto;
+    const tiers = ((_b = look.stadium) == null ? void 0 : _b.tiers) || Math.min({ modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[architecture], capacity < 1e4 ? 1 : capacity < 32e3 ? 2 : 3);
+    const roofAuto = ((_c = look.stadium) == null ? void 0 : _c.roof) ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[architecture];
+    const roofLevel = arena ? clamp(arena.roof | 0, 0, 3) : roofAuto ? { modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture] : 0;
+    const size = clamp(Math.sqrt(capacity / { modesto: 7e3, popular: 26e3, europeu: 36e3, classico: 52e3, arena: 58e3 }[architecture]), 0.62, architecture === "modesto" ? 1.55 : 1.18);
+    const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
+    const band = capacity < 9e3 ? 0 : capacity < 22e3 ? 1 : capacity < 45e3 ? 2 : 3;
     const scenery = look.scenery || (capacity >= 5e4 ? ["metropole", "cidade", "litoral"][variant] : capacity >= 16e3 ? ["cidade", "litoral", "serra"][(seed >> 3) % 3] : ["campo", "serra", "cidade"][(seed >> 3) % 3]);
     const hp = palette(home, info.homeLook), ap = palette(away, info.awayLook);
     const chants = (((_d = look.banners) == null ? void 0 : _d.length) ? look.banners : NICK_CHANTS.slice().sort((a, b) => hash(a + seed) - hash(b + seed)).slice(0, 4)).map((t) => t.replace("{c}", shortName(home == null ? void 0 : home.name)));
     const big = Boolean(info.big);
     const r = rng(seed ^ (info.week || 1) * 2654435761);
     const night = info.time ? info.time === "noite" : r() < 0.45;
-    const time = cfg.time !== "auto" ? cfg.time : info.time || (night ? "noite" : r() < 0.5 ? "tarde" : "dia");
-    const weather = cfg.weather !== "auto" ? cfg.weather : info.weather || (r() < 0.12 ? "chuva" : r() < 0.08 ? "neblina" : r() < 0.25 ? "nublado" : "limpo");
+    const time = info.time || (night ? "noite" : r() < 0.5 ? "tarde" : "dia");
+    const weather = info.weather || (r() < 0.12 ? "chuva" : r() < 0.08 ? "neblina" : r() < 0.25 ? "nublado" : "limpo");
     const occupancy = clamp(crowd / capacity, 0, 1);
     return {
       architecture,
       variant,
       tiers,
-      roof,
+      roof: roofLevel > 0,
+      roofLevel,
+      size,
       scenery,
       capacity,
+      standColors: ["concreto", "neutro", "clube", "listras"][level("seats", Math.min(2, band + 1), 3)],
+      lights: level("lights", Math.min(3, band), 3),
+      screen: level("screen", band >= 2 ? 1 : 0, 2),
+      access: level("access", Math.max(0, band - 1), 3),
+      pitch: level("pitch", 1, 2),
+      stadiumName: info.stadiumName || "",
       crowd,
       occupancy,
       time,
@@ -22141,7 +22381,7 @@ globalThis.SponsorArt = (() => {
       away: ap,
       kits: kitPair(hp, ap),
       awayShare: clamp(info.awayShare ?? (big ? 0.12 : 0.07), 0.03, 0.2),
-      seats: ((_e = look.stadium) == null ? void 0 : _e.seats) || (cfg.standColors === "clube" ? hp.primary : "#3a4048"),
+      seats: ((_e = look.stadium) == null ? void 0 : _e.seats) || hp.primary,
       structure: ((_f = look.stadium) == null ? void 0 : _f.structure) || (architecture === "modesto" ? "#7c7468" : architecture === "arena" ? "#2a2f37" : "#59595f"),
       chants: cfg.bannerText ? [cfg.bannerText, ...chants.slice(1)] : chants,
       mosaic: look.mosaic || shortName(home == null ? void 0 : home.name).slice(0, 4).toUpperCase(),
@@ -22427,11 +22667,21 @@ globalThis.SponsorArt = (() => {
     };
     function designStadium(m, cam, H) {
       const arch = MODELS[m.architecture] || MODELS.popular;
-      const roofCfg = v.cfg.roof === "sim" ? true : v.cfg.roof === "nao" ? false : m.roof;
+      const sz = m.size || 1, scaleTier = (t) => [t[0], t[0] + (t[1] - t[0]) * sz, t[2] * sz, t[3] * sz];
+      const fit = (list) => list.slice(0, Math.max(1, m.tiers || list.length)).map(scaleTier);
+      const chain = (list) => {
+        const out = fit(list);
+        for (let i = 1; i < out.length; i++) {
+          const gap = list[i][0] - list[i - 1][1];
+          out[i] = [out[i - 1][1] + gap, out[i - 1][1] + gap + (list[i][1] - list[i][0]) * sz, out[i - 1][3] + (list[i][2] - list[i - 1][3]) * sz, out[i - 1][3] + (list[i][3] - list[i - 1][3]) * sz];
+        }
+        return out;
+      };
+      const mainTiers = chain(arch.tiers), endTiers = arch.endTiers ? chain(arch.endTiers) : mainTiers;
       const pieces = [];
-      const tiersFor = (side) => side % 4 === 0 ? arch.tiers : arch.endTiers || arch.tiers;
+      const tiersFor = (side) => side % 4 === 0 ? mainTiers : endTiers;
       const add = (side, f0, f1, tiers) => pieces.push({ side, f0, f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers });
-      if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, arch.tiers);
+      if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, mainTiers);
       else {
         const ext = arch.small ? -0.02 : 0.06;
         add(0, arch.small ? 0.18 : -ext, arch.small ? 0.82 : 1 + ext, tiersFor(0));
@@ -22439,13 +22689,20 @@ globalThis.SponsorArt = (() => {
         add(6, arch.small ? 0.1 : 0, arch.small ? 0.9 : 1, tiersFor(6));
         add(4, -ext, 1 + ext, tiersFor(4));
       }
-      const roof = roofCfg && arch.roof ? { d0: arch.roof[0], d1: arch.roof[1], h: arch.roof[2], sides: arch.roofOnly || [0, 1, 2, 3, 5, 6, 7] } : null;
+      const lvl = m.roofLevel ?? (m.roof ? 3 : 0), topT = mainTiers.at(-1);
+      const roof = lvl > 0 && arch.roof ? {
+        d0: arch.roof[0],
+        d1: Math.min(arch.roof[1], topT[1] + 3),
+        h: Math.max(topT[3] + 5, arch.roof[2] * Math.min(1, sz + 0.15)),
+        sides: lvl === 1 ? [0] : lvl === 2 ? [0, 1, 7, 2, 6] : [0, 1, 2, 3, 5, 6, 7]
+      } : null;
+      if (roof && !arch.ring && lvl < 3) roof.sides = roof.sides.filter((side) => side % 2 === 0);
       v.plan = { k: 1 };
-      const topTier = arch.tiers.at(-1), topH = Math.max(topTier[3] + 2.5, roof && roof.sides.includes(0) ? roof.h + 1 : 0);
+      const topTier = mainTiers.at(-1), topH = Math.max(topTier[3] + 2.5, roof && roof.sides.includes(0) ? roof.h + 1 : 0);
       const farTop = Math.min(P(0, 0.5, topTier[1], topH)[1], P(0, 0, topTier[1], topH)[1]);
       const want = H * (arch.small ? 0.3 : 0.11), farLine = cam.p(50, 0)[1];
       const k = farTop < want ? clamp((farLine - want) / (farLine - farTop), 0.45, 1) : 1;
-      return { arch, pieces, roof, k, name: m.architecture };
+      return { arch: { ...arch, tiers: mainTiers }, pieces, roof, k, name: m.architecture };
     }
     function drawSky(b) {
       const { W, H, model: m } = v, night = m.time === "noite", dusk = m.time === "tarde", grey = m.weather === "nublado" || m.weather === "chuva";
@@ -22490,7 +22747,7 @@ globalThis.SponsorArt = (() => {
     }
     function drawScenery(b) {
       const { W, model: m } = v, r = rng(m.seed + 23), y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
-      const kind = v.cfg.scenery !== "auto" ? v.cfg.scenery : m.scenery;
+      const kind = m.scenery;
       const far = night ? "#0d1320" : dusk ? "#6b5a66" : "#8396a8", near = night ? "#121a29" : dusk ? "#4b4150" : "#5f6f80";
       if (kind === "serra" || kind === "litoral" || kind === "campo") {
         for (let layerN = 0; layerN < 2; layerN++) {
@@ -22545,7 +22802,7 @@ globalThis.SponsorArt = (() => {
     function drawGround(b) {
       var _a;
       const { W, H, model: m } = v, y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
-      const kind = v.cfg.scenery !== "auto" ? v.cfg.scenery : m.scenery, rural = kind === "campo" || kind === "serra";
+      const kind = m.scenery, rural = kind === "campo" || kind === "serra";
       const g = b.createLinearGradient(0, y0, 0, H);
       g.addColorStop(0, night ? "#10151c" : rural ? "#6f8a5e" : "#75797a");
       g.addColorStop(1, night ? "#0a0d11" : rural ? "#4f6b44" : "#4a4f50");
@@ -22609,16 +22866,49 @@ globalThis.SponsorArt = (() => {
         for (let side = 0; side < 8; side++) for (let i = 0; i <= (side % 2 ? 6 : 1); i++) pts.push(P(side, i / (side % 2 ? 6 : 1), d, 0));
         return pts;
       };
-      b.fillStyle = night ? "#1a1f26" : rural ? "#8b8a7e" : "#9a968c";
-      poly(b, ringPoly(outer + 10));
+      const acc = m.access ?? 1, plaza = outer + [3, 8, 13, 15][acc];
+      b.fillStyle = night ? "#1a1f26" : acc ? rural ? "#8b8a7e" : "#9a968c" : rural ? "#6f7a5e" : "#7d7a72";
+      poly(b, ringPoly(plaza));
       b.fill();
       b.strokeStyle = night ? "#2a3038" : "#6e6a62";
       b.lineWidth = 2;
-      poly(b, ringPoly(outer + 10));
+      poly(b, ringPoly(plaza));
       b.stroke();
+      if (acc >= 2) {
+        b.strokeStyle = night ? "rgba(255,255,255,.04)" : "rgba(255,255,255,.18)";
+        b.lineWidth = 1;
+        for (let d = outer + 2; d < plaza - 1; d += 2.5) {
+          poly(b, ringPoly(d));
+          b.stroke();
+        }
+      }
+      if (acc >= 1) for (const side of [6, 2]) {
+        const a0 = P(side, 0.05, plaza + 1, 0), a1 = P(side, 0.95, plaza + 1, 0), b1 = P(side, 0.95, plaza + 9, 0), b0 = P(side, 0.05, plaza + 9, 0);
+        b.fillStyle = night ? "#12161b" : "#55595d";
+        poly(b, [a0, a1, b1, b0]);
+        b.fill();
+        const rc = rng(m.seed + side);
+        for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) if (rc() < 0.75) {
+          const pt = P(side, 0.1 + i * 0.09, plaza + 2.5 + row * 2.4, 0), cs = 1.5 + 2.2 * pt[2];
+          b.fillStyle = night ? ["#2a2f36", "#40362a"][i % 2] : ["#c43b3b", "#e8e8e8", "#2e5aa8", "#222", "#9aa1a8"][Math.floor(rc() * 5)];
+          b.fillRect(pt[0] - cs, pt[1] - cs * 0.5, cs * 2, cs);
+        }
+      }
+      if (acc >= 3) {
+        const pt = P(1, 0.5, plaza + 4, 0), w2 = v.cam.wn * 0.05 * pt[2] / Math.max(0.4, v.plan.k), h2 = w2 * 0.35;
+        b.fillStyle = night ? "#1c2430" : "#d9dde2";
+        b.fillRect(pt[0] - w2 / 2, pt[1] - h2, w2, h2);
+        b.fillStyle = "#2a63c6";
+        b.fillRect(pt[0] - w2 / 2, pt[1] - h2 * 1.25, w2, h2 * 0.3);
+        b.fillStyle = "#fff";
+        b.font = "900 " + Math.max(6, h2 * 0.6) + "px system-ui, sans-serif";
+        b.textAlign = "center";
+        b.textBaseline = "middle";
+        b.fillText("M", pt[0], pt[1] - h2 * 0.5);
+      }
       const rt = rng(m.seed + 51);
-      for (let i = 0; i < 28; i++) {
-        const side = [0, 1, 7, 2, 6][i % 5], pt = P(side, rt(), outer + 6 + rt() * 3, 0), s2 = 3 + 4 * pt[2];
+      for (let i = 0; i < 10 + acc * 8; i++) {
+        const side = [0, 1, 7, 2, 6][i % 5], pt = P(side, rt(), plaza - 3 + rt() * 3, 0), s2 = 3 + 4 * pt[2];
         b.fillStyle = night ? "#0c140f" : "#3f6d3a";
         b.beginPath();
         b.arc(pt[0], pt[1] - s2 * 0.6, s2, 0, 7);
@@ -22664,14 +22954,14 @@ globalThis.SponsorArt = (() => {
       for (const [side, f] of [[7, 0.5], [1, 0.5], [3, 0.5], [5, 0.5]]) {
         const isNear = side === 3 || side === 5;
         if (isNear !== nearSide) continue;
-        const d = v.plan.arch.small ? 18 : 46, base = P(side, f, d, 0), top = P(side, f, d, v.plan.arch.small ? 26 : 62);
+        const weak = (v.model.lights ?? 2) === 0, d = v.plan.arch.small ? 18 : 46, base = P(side, f, d, 0), top = P(side, f, d, (v.plan.arch.small ? 26 : 62) * (weak ? 0.62 : 1));
         c.strokeStyle = night ? "#1b2027" : "#5d6168";
         c.lineWidth = Math.max(2, v.cam.wn / 260);
         c.beginPath();
         c.moveTo(base[0], base[1]);
         c.lineTo(top[0], top[1]);
         c.stroke();
-        const w = v.cam.wn * 0.045 * top[2], h = w * 0.55;
+        const w = v.cam.wn * 0.045 * top[2] * (weak ? 0.6 : 1), h = w * 0.55;
         c.fillStyle = "#20252c";
         c.fillRect(top[0] - w / 2, top[1] - h, w, h);
         c.fillStyle = night ? "#fffbe8" : "#d6dbe0";
@@ -22843,8 +23133,9 @@ globalThis.SponsorArt = (() => {
       var _a;
       const m = v.model, look = (_a = m.look.stadium) == null ? void 0 : _a.seats;
       if (look) return look;
-      if (v.cfg.standColors === "neutro") return "#3a4048";
-      if (v.cfg.standColors === "listras") return i % 2 ? m.home.primary : m.home.secondary;
+      if (m.standColors === "concreto") return i % 3 ? "#8e8a82" : "#86827a";
+      if (m.standColors === "neutro") return tier % 2 ? "#4a515c" : "#3a4048";
+      if (m.standColors === "listras") return i % 2 ? m.home.primary : m.home.secondary;
       return tier % 2 ? m.home.secondary === "#f6f6f6" || m.home.secondary === "#f1f1f1" ? shade(m.home.primary, -0.35) : m.home.secondary : m.home.primary;
     }
     function drawRoofs(c) {
@@ -22919,7 +23210,7 @@ globalThis.SponsorArt = (() => {
           b.stroke();
         }
       }
-      const base = night ? "#2f7d35" : m.time === "tarde" ? "#4b8a36" : "#3f8f3a";
+      const pl = m.pitch ?? 1, base = shade(night ? "#2f7d35" : m.time === "tarde" ? "#4b8a36" : "#3f8f3a", [-0.08, 0, 0.05][pl]);
       b.fillStyle = shade(base, -0.18);
       poly(b, ringPoly(v.plan.arch.track ? 2.5 : 4.2));
       b.fill();
@@ -22936,9 +23227,20 @@ globalThis.SponsorArt = (() => {
         for (let i = 0; i < bands; i++) for (let j = 0; j < cells; j++) {
           const x0 = i * 100 / bands, x1 = (i + 1) * 100 / bands, y0 = j * 100 / cells, y1 = (j + 1) * 100 / cells;
           const light = grass === "liso" ? 0 : grass === "xadrez" ? (i + j) % 2 : i % 2;
-          b.fillStyle = light ? shade(base, 0.08) : shade(base, -0.04);
+          b.fillStyle = light ? shade(base, [0.05, 0.08, 0.11][pl]) : shade(base, [-0.02, -0.04, -0.06][pl]);
           poly(b, [P2(x0, y0), P2(x1, y0), P2(x1, y1), P2(x0, y1)]);
           b.fill();
+        }
+        if (pl === 0) {
+          b.save();
+          poly(b, corners);
+          b.clip();
+          for (const [x, y, r2] of [[5, 50, 6], [95, 50, 6], [50, 50, 7], [11, 50, 4], [89, 50, 4]]) {
+            b.fillStyle = "rgba(132,112,70,.28)";
+            ellipseOnPitch(b, cam, x, y, r2);
+            b.fill();
+          }
+          b.restore();
         }
         if (grass === "circulos") {
           b.save();
@@ -23099,6 +23401,7 @@ globalThis.SponsorArt = (() => {
           v.mood[rival] = -0.6;
           v.excite[rival] = 0.1;
           if (v.cfg.flares && v.q.particles) flares(fan, 1);
+          if ((m.lights ?? 0) >= 3 && fan === "home" && !reduced()) v.show = 3.2;
           confetti(fan);
           Audio.burst("goal");
           break;
@@ -23194,6 +23497,8 @@ globalThis.SponsorArt = (() => {
       drawAds(c);
       c.drawImage(v.layers.front, 0, 0, W, H);
       drawLights(c, m);
+      drawScreen(c, state);
+      drawShow(c, dt);
       drawSmoke(c, dt);
       if (state == null ? void 0 : state.dir) drawMatch(c, state, dt, calm);
       drawParticles(c, dt);
@@ -23250,7 +23555,7 @@ globalThis.SponsorArt = (() => {
     }
     function drawLights(c, m) {
       if (!v.lights || m.time === "dia") return;
-      const night = m.time === "noite", k = v.q.glow * (night ? 1 : 0.4);
+      const night = m.time === "noite", k = v.q.glow * (night ? 1 : 0.4) * [0.5, 0.85, 1, 1.15][m.lights ?? 2];
       if (!k) return;
       for (const [x, y] of v.lights) {
         const g = c.createRadialGradient(x, y, 0, x, y, v.cam.wn * 0.09);
@@ -23259,6 +23564,59 @@ globalThis.SponsorArt = (() => {
         g.addColorStop(1, "rgba(255,245,210,0)");
         c.fillStyle = g;
         c.fillRect(x - v.cam.wn * 0.09, y - v.cam.wn * 0.09, v.cam.wn * 0.18, v.cam.wn * 0.18);
+      }
+    }
+    function drawShow(c, dt) {
+      var _a, _b;
+      if (!(v.show > 0)) return;
+      v.show -= dt;
+      const m = v.model, a = Math.min(1, v.show / 1.2) * (m.time === "noite" ? 0.5 : 0.22), cols = [m.home.primary, m.home.secondary, "#ffffff"];
+      c.save();
+      c.globalCompositeOperation = "lighter";
+      for (let i = 0; i < 6; i++) {
+        const [x, y] = P(0, (i + 0.5) / 6, (((_a = v.plan.roof) == null ? void 0 : _a.d1) || 30) - 2, ((_b = v.plan.roof) == null ? void 0 : _b.h) || 20), ang = Math.PI / 2 + Math.sin(v.t * 2.2 + i * 1.3) * 0.7, len = v.H * 0.9;
+        const g = c.createLinearGradient(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
+        g.addColorStop(0, alpha(cols[i % 3], a));
+        g.addColorStop(1, alpha(cols[i % 3], 0));
+        c.fillStyle = g;
+        c.beginPath();
+        c.moveTo(x, y);
+        c.lineTo(x + Math.cos(ang - 0.07) * len, y + Math.sin(ang - 0.07) * len);
+        c.lineTo(x + Math.cos(ang + 0.07) * len, y + Math.sin(ang + 0.07) * len);
+        c.closePath();
+        c.fill();
+      }
+      c.restore();
+    }
+    function drawScreen(c, state) {
+      const m = v.model;
+      if ((m.screen ?? 0) < 2 || !v.plan) return;
+      const ring = v.plan.pieces.some((pc) => pc.side === 7), top = v.plan.arch.tiers.at(-1);
+      const [x, y, sc] = ring ? P(7, 0.5, top[0] + 3, top[3] + 3) : P(0, 0.1, top[0] + 3, top[3] + 3);
+      const w = Math.max(34, v.cam.wn * 0.085 * sc / Math.max(0.4, v.plan.k)), h = w * 0.42;
+      c.fillStyle = "#0a0c10";
+      c.fillRect(x - w / 2 - 2, y - h - 2, w + 4, h + 4);
+      c.fillStyle = "#2a2f37";
+      c.fillRect(x - 1, y + 2, 2, h * 0.6);
+      const g = c.createLinearGradient(0, y - h, 0, y);
+      g.addColorStop(0, "#101826");
+      g.addColorStop(1, "#05070b");
+      c.fillStyle = g;
+      c.fillRect(x - w / 2, y - h, w, h);
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const sc2 = state == null ? void 0 : state.score, flash = v.show > 0 && Math.floor(v.t * 6) % 2;
+      if (sc2) {
+        c.font = "900 " + Math.round(h * 0.42) + "px system-ui, sans-serif";
+        c.fillStyle = flash ? v.cfg.accent : "#ffffff";
+        c.fillText(sc2[0] + " - " + sc2[1], x, y - h * 0.58, w - 6);
+        c.font = "700 " + Math.max(6, Math.round(h * 0.2)) + "px system-ui, sans-serif";
+        c.fillStyle = "#9fb0c4";
+        c.fillText((state.clock || "") + "", x, y - h * 0.2, w - 6);
+      } else {
+        c.font = "800 " + Math.round(h * 0.3) + "px system-ui, sans-serif";
+        c.fillStyle = m.home.primary === "#ffffff" ? "#ddd" : "#fff";
+        c.fillText(shortName(m.homeName).toUpperCase(), x, y - h / 2, w - 6);
       }
     }
     function drawAds(c) {
@@ -23271,13 +23629,13 @@ globalThis.SponsorArt = (() => {
         c.drawImage(a.texts.image, a.x0, a.y - a.h, w, a.h);
         return;
       }
-      const shift = reduced() ? 0 : Math.floor(v.t / 5) % segs;
+      const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
       c.font = "800 " + Math.max(5, Math.round(a.h * 0.72)) + "px system-ui, sans-serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
       for (let i = 0; i < segs; i++) {
         const x = a.x0 + w * i / segs, pal = (i + shift) % 2 ? v.model.home : { primary: "#11151b", secondary: v.cfg.accent };
-        c.fillStyle = shade(pal.primary, night ? 0.05 : -0.1);
+        c.fillStyle = shade(pal.primary, painted ? -0.3 : night ? 0.05 : -0.1);
         c.fillRect(x + 1, a.y - a.h + 1, w / segs - 2, a.h - 2);
         c.fillStyle = luma(pal.primary) > 0.55 ? "#111" : pal === v.model.home ? "#fff" : v.cfg.accent;
         c.fillText(a.texts.list[(i + shift) % segs], x + w / segs / 2, a.y - a.h / 2, w / segs - 6);
@@ -23672,9 +24030,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const UP = () => globalThis.UltraPitch;
   const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
   let root = null, tab = "modo", preview = null, raf = 0, opts = {}, demo = null, toast = "";
-  const TABS = [["modo", "Modo e qualidade"], ["interface", "Interface"], ["campo", "Campo e jogadores"], ["estadio", "Estádio e torcida"], ["audio", "Áudio"], ["perfis", "Perfis"], ["pacotes", "Pacotes gráficos"]];
-  const ARCH = [["auto", "Automático (pelo clube)"], ["arena", "Arena moderna"], ["europeu", "Europeu (retas coladas)"], ["classico", "Clássico oval com pista"], ["popular", "Popular"], ["modesto", "Modesto (cidade pequena)"]];
-  const SCENERY = [["auto", "Automático"], ["metropole", "Metrópole"], ["cidade", "Cidade"], ["litoral", "Litoral"], ["serra", "Serra"], ["campo", "Interior / campo"]];
+  const TABS = [["modo", "Modo e qualidade"], ["interface", "Interface"], ["campo", "Campo e jogadores"], ["estadio", "Torcida e efeitos"], ["audio", "Áudio"], ["perfis", "Perfis"], ["pacotes", "Pacotes gráficos"]];
   const fields = {
     interface: [
       ["color", "accent", "Cor de destaque", ["#c5fb79", "#e5484d", "#4c9aff", "#a78bfa", "#f5b544", "#f1f1f1"]],
@@ -23698,12 +24054,6 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       ["range", "light", "Iluminação", [0.3, 1, 0.05, "%"]]
     ],
     estadio: [
-      ["select", "architecture", "Arquitetura do estádio", ARCH],
-      ["select", "roof", "Cobertura", [["auto", "Automática"], ["sim", "Sempre"], ["nao", "Sem cobertura"]]],
-      ["select", "scenery", "Entorno", SCENERY],
-      ["select", "standColors", "Cores das arquibancadas", [["clube", "Cores do clube"], ["listras", "Listras do clube"], ["neutro", "Neutras"]]],
-      ["select", "time", "Horário", [["auto", "Automático (varia por jogo)"], ["dia", "Dia"], ["tarde", "Fim de tarde"], ["noite", "Noite"]]],
-      ["select", "weather", "Clima", [["auto", "Automático"], ["limpo", "Céu limpo"], ["nublado", "Nublado"], ["chuva", "Chuva"], ["neblina", "Neblina"]]],
       ["range", "crowdDensity", "Densidade da torcida", [0, 1, 0.05, "%"]],
       ["range", "crowdMotion", "Intensidade das animações da torcida", [0, 1, 0.05, "%"]],
       ["range", "particles", "Partículas (papel picado, fumaça)", [0, 1.5, 0.05, "%"]],
@@ -23754,6 +24104,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (tab === "modo") return modeTab();
     if (tab === "perfis") return profilesTab();
     if (tab === "pacotes") return packsTab();
+    if (tab === "estadio") return '<p class="upf-hint upf-note">🏟 O estádio é o do clube: o tamanho vem da capacidade e o resto (estilo, cobertura, assentos, iluminação, telão, acesso e gramado) das obras feitas no menu <b>Estádio</b> da carreira. Aqui você ajusta só a torcida e os efeitos.</p><div class="upf-grid">' + fields.estadio.map(control).join("") + "</div>";
     return '<div class="upf-grid">' + fields[tab].map(control).join("") + "</div>";
   }
   function markup() {
@@ -23769,7 +24120,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!canvas || !globalThis.BrasfcPitch) return;
     const teams = demoTeams();
     preview = UP().createView(canvas, { mine: ["home"] });
-    preview.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook }));
+    preview.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook, arena: teams.arena }));
     if (!demo) {
       const dir = globalThis.BrasfcPitch.create(), list = [], labels = /* @__PURE__ */ new Map();
       const spots = [[50, 95], [15, 75], [38, 78], [62, 78], [85, 75], [30, 55], [50, 58], [70, 55], [20, 30], [50, 25], [80, 30]];
@@ -23810,7 +24161,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     raf = requestAnimationFrame(loop);
   }
   function rerender(keepPreview = true) {
-    var _a, _b;
+    var _a, _b, _c;
     if (!root) return;
     const scroll = ((_a = root.querySelector("[data-up-body]")) == null ? void 0 : _a.scrollTop) || 0;
     if (keepPreview) {
@@ -23818,7 +24169,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const bodyEl = root.querySelector("[data-up-body]");
       bodyEl.innerHTML = body();
       bodyEl.scrollTop = scroll;
-      (_b = root.querySelector(".upf-toast")) == null ? void 0 : _b.remove();
+      (_b = root.querySelector(".upf-tabs button.on")) == null ? void 0 : _b.scrollIntoView({ block: "nearest", inline: "center" });
+      (_c = root.querySelector(".upf-toast")) == null ? void 0 : _c.remove();
       if (toast) bodyEl.insertAdjacentHTML("afterend", '<p class="upf-toast" role="status">' + esc(toast) + "</p>");
     } else {
       root.innerHTML = markup();
@@ -23828,7 +24180,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function changed(full = true) {
     var _a;
     const teams = demoTeams();
-    preview == null ? void 0 : preview.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook }));
+    preview == null ? void 0 : preview.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook, arena: teams.arena }));
     preview == null ? void 0 : preview.refresh();
     applyRootStyle();
     (_a = opts.onChange) == null ? void 0 : _a.call(opts, UP().get(), full);
@@ -23911,6 +24263,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         tab = tabBtn.dataset.upTab;
         toast = "";
         rerender();
+        root.querySelector("[data-up-body]").scrollTop = 0;
         return;
       }
       const mode = t.closest("[data-up-mode]");
@@ -23966,10 +24319,13 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         changed();
       }
     });
-    root.addEventListener("keydown", (event) => {
-      if (event.key === "Escape") close();
-    });
   }
+  const onKey = (event) => {
+    if (event.key === "Escape" && root) {
+      event.stopPropagation();
+      close();
+    }
+  };
   function open(options = {}) {
     var _a;
     opts = options;
@@ -23979,6 +24335,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     document.body.append(root);
     root.innerHTML = markup();
     wire();
+    document.addEventListener("keydown", onKey, true);
     UP().packs.load().then(() => {
       if (tab === "pacotes") rerender();
     });
@@ -23994,6 +24351,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function close(notify = true) {
     var _a;
+    document.removeEventListener("keydown", onKey, true);
     cancelAnimationFrame(raf);
     raf = 0;
     preview == null ? void 0 : preview.destroy();
@@ -24662,6 +25020,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     options: '<circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1L7 17M17 7l2.1-2.1"/>',
     more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
     home: '<path d="M3 11l9-7 9 7"/><path d="M5 10v10h5v-6h4v6h5V10"/>',
+    stadium: '<path d="M2.5 10c3-2.2 6.2-3.3 9.5-3.3s6.5 1.1 9.5 3.3v7.5c-3 1.8-6.2 2.6-9.5 2.6s-6.5-.8-9.5-2.6z"/><path d="M2.5 10c3 1.8 6.2 2.7 9.5 2.7s6.5-.9 9.5-2.7M6 5.5v3M18 5.5v3M12 12.7v7.4"/>',
     play: '<path d="M7 4l13 8-13 8z"/>',
     sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M5 5l1.5 1.5M17.5 17.5L19 19M5 19l1.5-1.5M17.5 6.5L19 5"/>',
     moon: '<path d="M20 14.5A8 8 0 019.5 4 8 8 0 1020 14.5z"/>',
@@ -25198,7 +25557,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const SHORT_TABS = { tables: "Tabelas" };
   const freeViews = { jobs: ["Propostas", "mail"], tables: ["Competições", "tables"], ranking: ["Ranking", "ranking"], history: ["História", "history"] };
   function careerTools(club) {
-    return '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span" + (SHORT_TABS[id2] ? ' data-short="' + SHORT_TABS[id2] + '"' : "") + ">" + title + "</span></button>").join("") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-extra" data-action="screen-ui">' + icon("play", 22) + '<span>Tela de jogo</span></button><button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon("home", 22) + '<span>Menu principal</span></button><button type="button" class="tool tool-more" data-mobile="more" aria-expanded="false" aria-haspopup="dialog"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + "<span>Mais</span></button></nav>";
+    return '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span" + (SHORT_TABS[id2] ? ' data-short="' + SHORT_TABS[id2] + '"' : "") + ">" + title + "</span></button>").join("") + (club ? '<span class="tool-sep" aria-hidden="true"></span><button type="button" class="tool tool-extra tool-stadium" data-umx-press data-action="view" data-value="stadium"' + (view === "stadium" ? ' aria-current="page"' : "") + ">" + icon("stadium", 22) + "<span>Estádio</span></button>" : "") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-extra" data-action="screen-ui">' + icon("play", 22) + '<span>Tela de jogo</span></button><button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon("home", 22) + '<span>Menu principal</span></button><button type="button" class="tool tool-more" data-mobile="more" aria-expanded="false" aria-haspopup="dialog"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + "<span>Mais</span></button></nav>";
   }
   function toolbar(club, navigation) {
     const ready = career.ready.length;
@@ -25844,7 +26203,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     staff: "Comissão técnica",
     outros: "Outros"
   };
-  const financeTabs = { resumo: "Resumo", estadio: "Estádio e ingresso", patrocinio: "Patrocínio e TV", emprestimos: "Empréstimos", contratos: "Contratos" };
+  const financeTabs = { resumo: "Resumo", patrocinio: "Patrocínio e TV", emprestimos: "Empréstimos", contratos: "Contratos" };
   function kindOf(entry) {
     return entry.kind || (/^Bilheteria/.test(entry.label) ? "bilheteria" : /^Venda/.test(entry.label) ? "vendas" : /^Contrata/.test(entry.label) ? "compras" : /^Prêmio/.test(entry.label) ? "premios" : /^Cota/.test(entry.label) ? "cotas" : "outros");
   }
@@ -25970,6 +26329,55 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const works = club.works;
     queueMicrotask(ticketReadout);
     return '<div class="fin-stadium"><section class="panel fin-card fin-ticket"><h3>Ingresso</h3>' + stadiumArc(crowd / capacity) + '<div class="tk-slider"><div class="tk-head"><span>Preço do ingresso</span><b id="tk-price">' + money(price) + '</b></div><input type="range" min="5" max="300" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ((price - 5) / 295 * 100).toFixed(1) + "%;--base:" + ((base - 5) / 295 * 100).toFixed(1) + '%"><div class="tk-scale"><span>R$ 5</span><span class="ref">referência ' + money(base) + '</span><span>R$ 300</span></div></div><div class="tk-stats"><div><small>Público estimado</small><b id="tk-crowd">' + crowd.toLocaleString("pt-BR") + '</b></div><div><small>Renda por jogo</small><b id="tk-income" class="positive">' + money(crowd * price) + '</b></div><div><small>Torcida</small><b id="tk-mood">—</b></div></div><div class="actions">' + btn("Definir preço", "set-ticket", "", "primary", true) + '</div><p class="hint">Estimativa para um jogo comum: clássicos e decisões lotam mais. Ingresso barato enche o estádio e agrada a torcida.</p></section><section class="panel fin-card fin-arena-card"><h3>Estádio</h3><div class="fin-arena-head">' + finIcon("estadio", 30) + "<div><b>" + esc(club.stadium || "Estádio") + "</b><small>" + capacity.toLocaleString("pt-BR") + ' lugares</small></div></div><div class="fin-mini-grid"><div><small>Público médio</small><b>' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>" + (avg ? bar(avg, capacity) : "") + '</div><div><small>Manutenção</small><b class="negative">' + short(-V2.maintenanceOf(club)) + "<i>/rodada</i></b></div><div><small>Jogos em casa</small><b>" + homeGames.length + "</b></div><div><small>Melhor público</small><b>" + (homeGames.length ? Math.max(...homeGames.map((result) => result.crowd)).toLocaleString("pt-BR") : "—") + "</b></div></div>" + (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString("pt-BR") + " lugares</b>" + bar(works.total - works.left, works.total, "good") + "<small>Faltam " + count(works.left, "rodada", "rodadas") + ".</small></div>" : '<h3>Ampliação</h3><div class="fin-works">' + V2.worksOptions(club).map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || career.complete) + "</div>").join("") + '</div><p class="hint">A obra é paga na hora; a capacidade nova vale quando termina.</p>') + "</section></div>";
+  }
+  let arenaPreview = null, stadiumHero = null;
+  const pips = (level, max) => '<span class="std-pips">' + Array.from({ length: max }, (_, i) => "<i" + (i < level ? ' class="on"' : "") + "></i>").join("") + "</span>";
+  const stdStars = (value) => '<span class="std-stars" aria-label="' + value + ' de 5 estrelas">' + Array.from({ length: 5 }, (_, i) => '<i class="' + (value >= i + 1 ? "on" : value >= i + 0.5 ? "half" : "") + '">★</i>').join("") + "</span>";
+  function stadiumArena(club) {
+    const arena = V2.arenaOf(club);
+    if (!arenaPreview) return arena;
+    return arenaPreview.style ? { ...arena, style: arenaPreview.style } : { ...arena, [arenaPreview.key]: arenaPreview.level };
+  }
+  function stadiumView(club) {
+    if (!club) return "";
+    const arena = V2.arenaOf(club), options = V2.arenaOptions(club), capacity = V2.capacityOf(club), styleDef = V2.ARENA_STYLES[arena.style];
+    const homeGames = career.results.filter((result) => result.home === club.id && result.crowd);
+    const avg = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
+    const works = club.works, upgrade = club.upgrade, locked = career.complete;
+    const previewLabel = arenaPreview ? arenaPreview.style ? V2.ARENA_STYLES[arenaPreview.style].name : V2.ARENA_UPGRADES[arenaPreview.key].name + ": " + V2.ARENA_UPGRADES[arenaPreview.key].levels[arenaPreview.level] : "";
+    queueMicrotask(mountStadiumHero);
+    queueMicrotask(ticketReadout);
+    const job = (title, done, total, left) => '<div class="std-job"><b>' + title + "</b>" + bar(done, total, "good") + "<small>Faltam " + count(left, "rodada", "rodadas") + ".</small></div>";
+    const upgradeCard = (item) => {
+      const next = item.next, previewing = (arenaPreview == null ? void 0 : arenaPreview.key) === item.key;
+      return '<article class="std-card' + (item.next ? "" : " max") + '"><header><b>' + esc(item.name) + "</b>" + pips(item.level, item.max) + '</header><p class="std-now">' + esc(item.levels[item.level]) + '</p><p class="std-text">' + esc(item.text) + "</p>" + (next ? '<div class="std-next"><span>Próximo: <b>' + esc(item.levels[next.level]) + "</b></span><span>" + short(next.cost) + " · " + count(next.rounds, "rodada", "rodadas") + '</span></div><div class="std-btns">' + btn(previewing ? "Ver atual" : "Prévia", "arena-preview", previewing ? "" : item.key + ":" + next.level, "small" + (previewing ? " primary" : "")) + btn("Melhorar", "arena-upgrade", item.key, "small primary", Boolean(upgrade) || club.budget < next.cost || locked) + "</div>" : '<p class="std-max">Nível máximo</p>') + "</article>";
+    };
+    const styleCard = (item) => {
+      const previewing = (arenaPreview == null ? void 0 : arenaPreview.style) === item.id;
+      return '<article class="std-style' + (item.current ? " current" : "") + (item.allowed ? "" : " off") + '"><b>' + esc(item.name) + "</b><small>" + esc(item.text) + '</small><span class="std-range">' + (item.min ? item.min.toLocaleString("pt-BR") + " a " : "até ") + item.max.toLocaleString("pt-BR") + " lugares</span>" + (item.current ? "<em>Seu estádio</em>" : '<div class="std-btns">' + btn(previewing ? "Ver atual" : "Prévia", "arena-preview", previewing ? "" : "style:" + item.id, "small" + (previewing ? " primary" : "")) + btn("Reformar · " + short(item.cost), "arena-style", item.id, "small", !item.allowed || Boolean(works) || club.budget < item.cost || locked) + "</div>") + "</article>";
+    };
+    const expandOptions = V2.worksOptions(club);
+    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc(styleDef.name) + (previewLabel ? "" : "") + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias</h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina. Melhorias aumentam o público e a renda, e também a manutenção.</p><div class="std-grid">' + options.upgrades.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + '</div></section></div></div><section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
+  }
+  function mountStadiumHero() {
+    var _a2, _b2;
+    const canvas = document.querySelector("[data-stadium-canvas]"), club = selectedClub();
+    if (!canvas || !club || !window.UltraPitch) return;
+    (_b2 = stadiumHero == null ? void 0 : (_a2 = stadiumHero.view).destroy) == null ? void 0 : _b2.call(_a2);
+    const view2 = UltraPitch.createView(canvas, { mine: ["home"] });
+    const capacity = V2.capacityOf(club), rival = Object.values(career.clubs).find((other) => other.id !== club.id && other.country === club.country && other.division === club.division) || club;
+    view2.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * 0.82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: stadiumArena(club), time: "tarde", weather: "limpo" }));
+    const hero = stadiumHero = { view: view2, canvas };
+    const loop = (now) => {
+      var _a3;
+      if (stadiumHero !== hero || !canvas.isConnected) {
+        (_a3 = view2.destroy) == null ? void 0 : _a3.call(view2);
+        return;
+      }
+      view2.draw({ running: false }, now);
+      requestAnimationFrame(loop);
+    };
+    requestAnimationFrame(loop);
   }
   function brandLogo(name, size = 46, sponsorId = "", kind = "") {
     const def = sponsorId && V2.sponsorDef(career, sponsorId);
@@ -26115,7 +26523,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const FIN_TAB_ICONS = { resumo: "cotas", estadio: "estadio", patrocinio: "patrocinio", emprestimos: "emprestimos", contratos: "salarios" };
   function finances(club) {
     const book = club.book || {};
-    const views2 = { resumo: financeSummary, estadio: financeStadium, patrocinio: financeSponsor, emprestimos: financeLoans, contratos: financeContracts };
+    const views2 = { resumo: financeSummary, patrocinio: financeSponsor, emprestimos: financeLoans, contratos: financeContracts };
     const tab = views2[financeTab] ? financeTab : "resumo";
     const projection = V2.financeProjection(career, club);
     const health = finHealth(club, projection);
@@ -27252,7 +27660,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const derby = home2.country === away.country && (home2.city && home2.city === away.city || home2.state && home2.state === away.state && home2.division === 1 && away.division === 1);
     const final = entry.fixture.cup && /final/i.test(entry.fixture.stage || "") && !/oitavas|quartas|semi/i.test(entry.fixture.stage || "");
     const capacity = home2.capacity || (V2.capacityOf ? V2.capacityOf(home2) : 2e4);
-    const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away) });
+    const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : V2.arenaOf(home2), stadiumName: home2.stadium });
     model.label = final ? "Final" : derby ? "Clássico" : "";
     return live.upModels[index] = model;
   }
@@ -27371,7 +27779,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     if (!home2 || !away) return null;
     const capacity = home2.capacity || V2.capacityOf(home2);
-    return { home: home2, away, capacity, crowd: Math.round(capacity * 0.85), homeLook: kitColors(home2), awayLook: kitColors(away) };
+    return { home: home2, away, capacity, crowd: Math.round(capacity * 0.85), homeLook: kitColors(home2), awayLook: kitColors(away), arena: V2.arenaOf(home2) };
   }
   function openScreenUI() {
     if (!window.UltraPitchUI) return;
@@ -28007,7 +28415,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function careerPage() {
     const club = selectedClub();
     if (!club) return freePage();
-    const pages = { squad, lineup: lineupView, postgame: postGameView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
+    const pages = { squad, lineup: lineupView, postgame: postGameView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView, stadium: stadiumView };
     if (view === "nation" && !myNation()) view = "squad";
     return careerFrame(club, '<div class="game-body' + (view === "squad" ? " with-info squad-side" : "") + '">' + clubPanel(club) + '<main class="board">' + pages[view](club) + "</main>" + infoPanel(club) + "</div>") + modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + "</div>";
   }
@@ -28320,7 +28728,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z;
+    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A;
     switch (action) {
       case "route":
         modal = null;
@@ -29414,9 +29822,41 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         render();
         break;
       }
+      case "arena-preview": {
+        if (!value) arenaPreview = null;
+        else {
+          const [key2, level] = value.split(":");
+          arenaPreview = key2 === "style" ? { style: level } : { key: key2, level: Number(level) };
+        }
+        render();
+        break;
+      }
+      case "arena-upgrade": {
+        const club = selectedClub(), job = V2.upgradeArena(career, club.id, value);
+        arenaPreview = null;
+        await remember(true);
+        render();
+        announce("Obra iniciada: " + V2.ARENA_UPGRADES[value].name.toLowerCase() + " (" + V2.ARENA_UPGRADES[value].levels[job.level].toLowerCase() + ") em " + count(job.left, "rodada", "rodadas") + ".");
+        break;
+      }
+      case "arena-style": {
+        const club = selectedClub(), job = V2.restyleArena(career, club.id, value);
+        arenaPreview = null;
+        await remember(true);
+        render();
+        announce("Reforma iniciada: " + V2.ARENA_STYLES[value].name.toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
+        break;
+      }
+      case "stadium-rename": {
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_v = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _v.value);
+        await remember(true);
+        render();
+        announce("Estádio renomeado: " + name + ".");
+        break;
+      }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_v = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _v.value);
+        const price = V2.setTicket(career, club.id, (_w = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _w.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -29462,7 +29902,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_w = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _w.value), Number((_x = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _x.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_x = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _x.value), Number((_y = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _y.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
@@ -29556,7 +29996,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "negotiation-counter": {
         const deal = career.offers.find((entry) => entry.id === career.negotiation.offerId);
-        const amount = Math.round(Number(((_y = document.querySelector('[data-input="counter"]')) == null ? void 0 : _y.value) || 0));
+        const amount = Math.round(Number(((_z = document.querySelector('[data-input="counter"]')) == null ? void 0 : _z.value) || 0));
         if (!Number.isSafeInteger(amount) || amount <= deal.price) throw Error("A contraproposta precisa ser maior que a oferta recebida.");
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: "buyer" };
@@ -29571,7 +30011,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         const club = selectedClub(), offer = V2.marketOffers(career, club.id).find((entry) => entry.id === value);
         if (!offer) throw Error("Esta proposta já foi encerrada.");
         const decision = action === "accept-offer" ? "accept" : action === "reject-offer" ? "reject" : "counter";
-        const amount = Number((_z = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _z.value);
+        const amount = Number((_A = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _A.value);
         const deal = V2.actMarketOffer(career, club.id, offer.id, decision, amount);
         if (decision !== "counter" || deal.withdrawn) modal = { type: "market-inbox", playerId: offer.playerId };
         if (deal == null ? void 0 : deal.player) selected = null;
@@ -29661,6 +30101,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     "news",
     "graphics",
     "screen-ui",
+    "arena-preview",
     "live-speed",
     "menu",
     "all-countries",

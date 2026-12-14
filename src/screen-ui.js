@@ -10,9 +10,7 @@ globalThis.UltraPitchUI = (() => {
   const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   let root = null, tab = 'modo', preview = null, raf = 0, opts = {}, demo = null, toast = '';
 
-  const TABS = [['modo', 'Modo e qualidade'], ['interface', 'Interface'], ['campo', 'Campo e jogadores'], ['estadio', 'Estádio e torcida'], ['audio', 'Áudio'], ['perfis', 'Perfis'], ['pacotes', 'Pacotes gráficos']];
-  const ARCH = [['auto', 'Automático (pelo clube)'], ['arena', 'Arena moderna'], ['europeu', 'Europeu (retas coladas)'], ['classico', 'Clássico oval com pista'], ['popular', 'Popular'], ['modesto', 'Modesto (cidade pequena)']];
-  const SCENERY = [['auto', 'Automático'], ['metropole', 'Metrópole'], ['cidade', 'Cidade'], ['litoral', 'Litoral'], ['serra', 'Serra'], ['campo', 'Interior / campo']];
+  const TABS = [['modo', 'Modo e qualidade'], ['interface', 'Interface'], ['campo', 'Campo e jogadores'], ['estadio', 'Torcida e efeitos'], ['audio', 'Áudio'], ['perfis', 'Perfis'], ['pacotes', 'Pacotes gráficos']];
   const fields = {
     interface: [
       ['color', 'accent', 'Cor de destaque', ['#c5fb79', '#e5484d', '#4c9aff', '#a78bfa', '#f5b544', '#f1f1f1']],
@@ -33,12 +31,6 @@ globalThis.UltraPitchUI = (() => {
       ['range', 'light', 'Iluminação', [.3, 1, .05, '%']],
     ],
     estadio: [
-      ['select', 'architecture', 'Arquitetura do estádio', ARCH],
-      ['select', 'roof', 'Cobertura', [['auto', 'Automática'], ['sim', 'Sempre'], ['nao', 'Sem cobertura']]],
-      ['select', 'scenery', 'Entorno', SCENERY],
-      ['select', 'standColors', 'Cores das arquibancadas', [['clube', 'Cores do clube'], ['listras', 'Listras do clube'], ['neutro', 'Neutras']]],
-      ['select', 'time', 'Horário', [['auto', 'Automático (varia por jogo)'], ['dia', 'Dia'], ['tarde', 'Fim de tarde'], ['noite', 'Noite']]],
-      ['select', 'weather', 'Clima', [['auto', 'Automático'], ['limpo', 'Céu limpo'], ['nublado', 'Nublado'], ['chuva', 'Chuva'], ['neblina', 'Neblina']]],
       ['range', 'crowdDensity', 'Densidade da torcida', [0, 1, .05, '%']],
       ['range', 'crowdMotion', 'Intensidade das animações da torcida', [0, 1, .05, '%']],
       ['range', 'particles', 'Partículas (papel picado, fumaça)', [0, 1.5, .05, '%']],
@@ -100,6 +92,7 @@ globalThis.UltraPitchUI = (() => {
     if (tab === 'modo') return modeTab();
     if (tab === 'perfis') return profilesTab();
     if (tab === 'pacotes') return packsTab();
+    if (tab === 'estadio') return '<p class="upf-hint upf-note">🏟 O estádio é o do clube: o tamanho vem da capacidade e o resto (estilo, cobertura, assentos, iluminação, telão, acesso e gramado) das obras feitas no menu <b>Estádio</b> da carreira. Aqui você ajusta só a torcida e os efeitos.</p><div class="upf-grid">' + fields.estadio.map(control).join('') + '</div>';
     return '<div class="upf-grid">' + fields[tab].map(control).join('') + '</div>';
   }
   function markup() {
@@ -119,7 +112,7 @@ globalThis.UltraPitchUI = (() => {
     if (!canvas || !globalThis.BrasfcPitch) return;
     const teams = demoTeams();
     preview = UP().createView(canvas, { mine: ['home'] });
-    preview.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook }));
+    preview.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook, arena: teams.arena }));
     if (!demo) {
       const dir = globalThis.BrasfcPitch.create(), list = [], labels = new Map();
       const spots = [[50, 95], [15, 75], [38, 78], [62, 78], [85, 75], [30, 55], [50, 58], [70, 55], [20, 30], [50, 25], [80, 30]];
@@ -159,7 +152,7 @@ globalThis.UltraPitchUI = (() => {
   }
   function changed(full = true) {
     const teams = demoTeams();
-    preview?.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook }));
+    preview?.setup(UP().stadiumFor(teams.home, teams.away, { capacity: teams.capacity, crowd: teams.crowd, big: true, week: 7, homeLook: teams.homeLook, awayLook: teams.awayLook, arena: teams.arena }));
     preview?.refresh();
     applyRootStyle();
     opts.onChange?.(UP().get(), full);

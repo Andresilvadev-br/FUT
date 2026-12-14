@@ -1283,18 +1283,19 @@ globalThis.V2 = (() => {
   }
   // Público e renda: ocupação do estádio pela força e pela fase do mandante (determinística).
   function attendance(state, fixture, home, away) {
-    const capacity = capacityOf(home);
+    const capacity = Math.round(capacityOf(home) * (home.works ? .9 : 1)); // obra grande fecha um setor
     const rng = random(matchSeed(state, fixture) + '|publico');
     const row = state.leagues[home.country + '-' + home.division]?.table[home.id];
     const form = row && row.games ? (row.points / (row.games * 3) - .45) * .5 : 0;
-    const interest = .42 + form + (away.strength - 55) / 160 + (fixture.cup ? .12 : 0) + rng() * .28;
+    const interest = (.42 + form + (away.strength - 55) / 160 + (fixture.cup ? .12 : 0) + rng() * .28) * arenaPull(home);
     const occupancy = clamp(clamp(interest, .18, 1.15) * priceEffect(home, ticketPrice(home)), .05, 1);
     return { capacity, crowd: Math.round(capacity * occupancy) };
   }
 
   /* ---------- economia: ingresso, estádio, TV, patrocínio, empréstimos, contratos ---------- */
   const TICKET_BASE = { 1: 15, 2: 15 };
-  function ticketBase(club) { return TICKET_BASE[club.division] || 10; }
+  // Referência de preço: assentos melhores (acima do padrão do estádio) fazem a torcida aceitar pagar mais.
+  function ticketBase(club) { return Math.round((TICKET_BASE[club.division] || 10) * (1 + .08 * arenaGain(club, 'seats'))); }
   function ticketPrice(club) { return club.ticket || ticketBase(club); }
   // Ingresso acima do preço de referência afasta o público mais do que a renda sobe; abaixo, enche o estádio.
   function priceEffect(club, price) {
@@ -1307,7 +1308,7 @@ globalThis.V2 = (() => {
   function capacityOf(club) { return club.capacity || baseCapacity(club); }
   // Público esperado num jogo comum em casa (adversário médio, campanha neutra), para a tela de ingresso.
   function expectedCrowd(club, price = ticketPrice(club)) {
-    return Math.round(capacityOf(club) * clamp(clamp(.56, .18, 1.15) * priceEffect(club, price), .05, 1));
+    return Math.round(capacityOf(club) * clamp(clamp(.56 * arenaPull(club), .18, 1.15) * priceEffect(club, price), .05, 1));
   }
   function setTicket(state, clubId, price) {
     const club = state.clubs[clubId];
@@ -1321,20 +1322,128 @@ globalThis.V2 = (() => {
   const MAX_CAPACITY = 100000;
   function worksOptions(club) {
     return Object.entries(WORKS).map(([seats, rounds]) => ({ seats: Number(seats), rounds, cost: Number(seats) * SEAT_COST }))
-      .filter(option => capacityOf(club) + option.seats <= MAX_CAPACITY);
+      .filter(option => capacityOf(club) + option.seats <= Math.min(MAX_CAPACITY, ARENA_STYLES[arenaOf(club).style].max));
   }
   function expandStadium(state, clubId, seats) {
     const club = state.clubs[clubId];
     const option = worksOptions(club).find(entry => entry.seats === Number(seats));
     if (!option) throw Error('Ampliação indisponível para este estádio.');
-    if (club.works) throw Error('Já existe uma obra em andamento.');
+    if (club.works) throw Error('Já existe uma obra estrutural em andamento.');
     if (club.budget < option.cost) throw Error('Saldo insuficiente para a obra.');
+    ensureArena(club);
     cash(club, state.week, 'Obra · ampliação de ' + option.seats.toLocaleString('pt-BR') + ' lugares', -option.cost, 'estadio');
-    club.works = { seats: option.seats, left: option.rounds, total: option.rounds };
+    club.works = { kind: 'expand', seats: option.seats, left: option.rounds, total: option.rounds };
     return club.works;
   }
+  /* ---------- estádio: estilo, melhorias e reformas ----------
+     O estádio nasce do tamanho do clube (capacidade) e evolui com obras pagas. Os níveis "de fábrica" de cada estádio não
+     mudam nada na economia de ninguém: só o que o clube melhora acima deles conta (público, preço aceito, renda de placas). */
+  const ARENA_STYLES = {
+    modesto: { name: 'Estádio de bairro', article: 'um estádio de bairro', min: 0, max: 15000, text: 'Uma arquibancada principal, cabeceiras baixas e alambrado. Barato de manter.' },
+    popular: { name: 'Estádio popular', article: 'um estádio popular', min: 5000, max: 60000, text: 'Lado principal grande e coberto, cabeceiras de concreto e torres de luz.' },
+    europeu: { name: 'Caldeirão europeu', article: 'um caldeirão europeu', min: 15000, max: 75000, text: 'Quatro arquibancadas retas e íngremes coladas no gramado. A torcida em cima do lance.' },
+    classico: { name: 'Oval clássico', article: 'um oval clássico', min: 25000, max: 100000, text: 'Anel de concreto com pista de atletismo e cobertura no lado principal.' },
+    arena: { name: 'Arena moderna', article: 'uma arena moderna', min: 30000, max: 100000, text: 'Anel fechado em três andares, cobertura em volta e fachada iluminada.' },
+  };
+  const ARENA_UPGRADES = {
+    roof: { name: 'Cobertura', levels: ['Sem cobertura', 'Cobertura na social', 'Cobertura parcial', 'Cobertura completa'], pull: .04, upkeep: .05, seat: 110, fixed: 400000, rounds: 8,
+      text: 'Protege a torcida da chuva e do sol: mais gente vai ao estádio.' },
+    seats: { name: 'Assentos', levels: ['Concreto', 'Cadeiras plásticas', 'Cadeiras nas cores do clube', 'Numeradas e camarotes'], pull: 0, upkeep: .04, seat: 75, fixed: 150000, rounds: 6,
+      text: 'Conforto melhor: a torcida aceita pagar um ingresso mais caro (referência +8% por nível).' },
+    lights: { name: 'Iluminação', levels: ['Refletores simples', 'Torres de luz', 'Iluminação de LED', 'LED com show de luzes'], pull: .02, upkeep: .03, seat: 25, fixed: 500000, rounds: 5,
+      text: 'Jogos noturnos mais bonitos e mais atraentes.' },
+    screen: { name: 'Telão e placas de LED', levels: ['Placas pintadas', 'Placas de LED', 'Placas de LED e telão'], pull: .01, upkeep: .03, seat: 20, fixed: 700000, rounds: 5,
+      text: 'Renda extra de publicidade em cada jogo em casa.' },
+    access: { name: 'Acesso e estacionamento', levels: ['Ruas do bairro', 'Estacionamento', 'Esplanada e estacionamento', 'Esplanada, metrô e estacionamento'], pull: .035, upkeep: .02, seat: 60, fixed: 300000, rounds: 7,
+      text: 'Chegar ao estádio fica mais fácil: o público cresce.' },
+    pitch: { name: 'Gramado', levels: ['Grama comum', 'Grama com drenagem', 'Gramado híbrido'], pull: .015, upkeep: .02, seat: 15, fixed: 350000, rounds: 4,
+      text: 'Gramado bonito e sem poças em dia de chuva.' },
+  };
+  const ARENA_KEYS = Object.keys(ARENA_UPGRADES);
+  // Estádio "de fábrica" pelo tamanho (com variação por clube): o mesmo para sempre enquanto ninguém mexer.
+  function arenaDefaults(club) {
+    const cap = club.capacity || baseCapacity(club), h = hash(club.id || club.name || ''), pick = list => list[h % list.length];
+    let style = cap < 9000 ? pick(['modesto', 'modesto', 'popular']) : cap < 20000 ? pick(['popular', 'popular', 'europeu', 'modesto']) : cap < 38000 ? pick(['europeu', 'popular', 'classico'])
+      : cap < 58000 ? pick(['classico', 'europeu', 'arena']) : pick(['arena', 'classico', 'arena']);
+    if (cap < ARENA_STYLES[style].min || cap > ARENA_STYLES[style].max) style = cap > 15000 ? 'popular' : 'modesto';
+    const band = cap < 9000 ? 0 : cap < 22000 ? 1 : cap < 45000 ? 2 : 3;
+    return {
+      style, roof: style === 'arena' ? 3 : Math.min(3, band === 0 ? h % 2 : band), seats: Math.min(3, band), lights: Math.min(3, band), screen: Math.min(2, band ? band - 1 : 0),
+      access: Math.min(3, Math.max(0, band - 1)), pitch: club.division === 1 ? 1 : 0,
+    };
+  }
+  function arenaOf(club) {
+    const base = arenaDefaults(club), own = club.arena || {};
+    const out = { style: ARENA_STYLES[own.style] ? own.style : base.style, base };
+    for (const key of ARENA_KEYS) out[key] = Math.max(0, Math.min(ARENA_UPGRADES[key].levels.length - 1, Number.isInteger(own[key]) ? own[key] : base[key]));
+    return out;
+  }
+  // Quanto o clube melhorou um item acima do padrão do próprio estádio (nunca negativo para quem nunca mexeu).
+  function arenaGain(club, key) {
+    if (!club.arena) return 0;
+    const now = arenaOf(club);
+    return now[key] - Math.min(now[key], club.arena.start?.[key] ?? now.base[key]);
+  }
+  function arenaPull(club) { return 1 + ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].pull, 0); }
+  // Nota do estádio (1 a 5 estrelas): tamanho e estrutura.
+  function arenaRating(club) {
+    const now = arenaOf(club), cap = capacityOf(club);
+    const size = cap >= 60000 ? 2 : cap >= 35000 ? 1.5 : cap >= 18000 ? 1 : cap >= 8000 ? .5 : 0;
+    const levels = ARENA_KEYS.reduce((sum, key) => sum + now[key] / (ARENA_UPGRADES[key].levels.length - 1), 0) / ARENA_KEYS.length;
+    return Math.max(1, Math.min(5, Math.round((1 + size + levels * 2 + (now.style === 'arena' ? .5 : 0)) * 2) / 2));
+  }
+  function upgradeCost(club, key, level) {
+    const def = ARENA_UPGRADES[key];
+    return Math.round((def.fixed + def.seat * capacityOf(club)) * level / 10000) * 10000;
+  }
+  function arenaOptions(club) {
+    const now = arenaOf(club), cap = capacityOf(club);
+    return {
+      upgrades: ARENA_KEYS.map(key => {
+        const def = ARENA_UPGRADES[key], next = now[key] + 1, max = def.levels.length - 1;
+        return { key, name: def.name, text: def.text, levels: def.levels, level: now[key], max, next: next <= max ? { level: next, cost: upgradeCost(club, key, next), rounds: def.rounds + next * 2 } : null };
+      }),
+      styles: Object.entries(ARENA_STYLES).map(([id, def]) => ({ id, ...def, current: id === now.style, allowed: cap >= def.min && cap <= def.max,
+        cost: id === now.style ? 0 : Math.round((2500000 + cap * 260) / 10000) * 10000, rounds: 18 })),
+    };
+  }
+  function ensureArena(club) {
+    if (!club.arena) { const now = arenaOf(club); club.arena = { style: now.style, ...Object.fromEntries(ARENA_KEYS.map(key => [key, now[key]])), start: { ...now.base } }; }
+    else club.arena.start ||= { ...arenaDefaults(club) };
+    return club.arena;
+  }
+  function upgradeArena(state, clubId, key) {
+    const club = state.clubs[clubId], option = club && arenaOptions(club).upgrades.find(item => item.key === key);
+    if (!option?.next) throw Error('Esta melhoria já está no nível máximo.');
+    if (club.upgrade) throw Error('Já existe uma melhoria em andamento. Espere terminar.');
+    if (club.budget < option.next.cost) throw Error('Saldo insuficiente para a melhoria.');
+    ensureArena(club);
+    cash(club, state.week, 'Obra · ' + option.name.toLowerCase() + ': ' + option.levels[option.next.level].toLowerCase(), -option.next.cost, 'estadio');
+    club.upgrade = { key, level: option.next.level, left: option.next.rounds, total: option.next.rounds };
+    return club.upgrade;
+  }
+  function restyleArena(state, clubId, style) {
+    const club = state.clubs[clubId], option = club && arenaOptions(club).styles.find(item => item.id === style);
+    if (!option || option.current) throw Error('Escolha um estilo diferente do atual.');
+    if (!option.allowed) throw Error(option.name + ' pede entre ' + option.min.toLocaleString('pt-BR') + ' e ' + option.max.toLocaleString('pt-BR') + ' lugares.');
+    if (club.works) throw Error('Já existe uma obra estrutural em andamento.');
+    if (club.budget < option.cost) throw Error('Saldo insuficiente para a reforma.');
+    ensureArena(club);
+    cash(club, state.week, 'Reforma · ' + option.name.toLowerCase(), -option.cost, 'estadio');
+    club.works = { kind: 'style', style, seats: 0, left: option.rounds, total: option.rounds };
+    return club.works;
+  }
+  function renameStadium(state, clubId, name) {
+    const club = state.clubs[clubId], clean = String(name || '').replace(/<[^>]*>/g, '').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 48);
+    if (!club || clean.length < 3) throw Error('O nome do estádio precisa ter pelo menos 3 letras.');
+    club.stadium = clean;
+    return clean;
+  }
   // Manutenção: pelo tamanho do estádio, limitada a 10% da folha do clube (estádio grande de time pequeno não quebra o clube).
-  function maintenanceOf(club, payroll = wagesOf(club)) { return Math.round(Math.min(capacityOf(club) * 1.2, Math.max(2000, payroll * .1)) / 100) * 100; }
+  function maintenanceOf(club, payroll = wagesOf(club)) {
+    const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club);
+    return Math.round((Math.min(capacityOf(club) * 1.2, Math.max(2000, payroll * .1)) + extra) / 100) * 100;
+  }
   // Folha do clube: emprestados recebidos entram só com a parte combinada do salário.
   function wagesOf(club) { return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0); }
   function median(values) {
@@ -1642,9 +1751,21 @@ globalThis.V2 = (() => {
       }
       if (club.loans) club.loans = club.loans.filter(loan => loan.left > 0 && loan.principal + loan.interest > 0);
       if (club.works && --club.works.left <= 0) {
-        club.capacity = capacityOf(club) + club.works.seats;
-        if (humans.has(club.id)) state.news.unshift({ week: state.week, text: 'Obra concluída: o estádio do ' + club.name + ' agora tem ' + club.capacity.toLocaleString('pt-BR') + ' lugares.' });
+        const done = club.works;
+        if (done.kind === 'style') {
+          ensureArena(club).style = done.style;
+          if (humans.has(club.id)) state.news.unshift({ week: state.week, text: 'Reforma concluída: o ' + (club.stadium || 'estádio') + ' agora é ' + ARENA_STYLES[done.style].article + '.' });
+        } else {
+          club.capacity = capacityOf(club) + done.seats;
+          if (humans.has(club.id)) state.news.unshift({ week: state.week, text: 'Obra concluída: o estádio do ' + club.name + ' agora tem ' + club.capacity.toLocaleString('pt-BR') + ' lugares.' });
+        }
         delete club.works;
+      }
+      if (club.upgrade && --club.upgrade.left <= 0) {
+        const done = club.upgrade, def = ARENA_UPGRADES[done.key];
+        ensureArena(club)[done.key] = done.level;
+        if (humans.has(club.id) && def) state.news.unshift({ week: state.week, text: 'Melhoria entregue no ' + (club.stadium || 'estádio') + ': ' + def.name.toLowerCase() + ' · ' + def.levels[done.level] + '.' });
+        delete club.upgrade;
       }
       if (humans.has(club.id)) {
         club.cashflow = [...(club.cashflow || []).filter(point => point.year === state.year), { year: state.year, week: state.week, budget: club.budget }];
@@ -2872,6 +2993,8 @@ globalThis.V2 = (() => {
       if (!club || club.guest || result.forfeit) continue;
       cash(club, state.week, 'Bilheteria · ' + result.crowd.toLocaleString('pt-BR') + ' torcedores', Math.round(result.crowd * ticketPrice(club)), 'bilheteria');
       club.occupancy = [...(club.occupancy || []), result.crowd / capacityOf(club)].slice(-5);
+      const screens = arenaGain(club, 'screen');
+      if (screens > 0) cash(club, state.week, 'Telão e placas de LED', Math.round(result.crowd * .9 * screens), 'bilheteria');
     }
     roundEconomy(state, results);
     aiEconomy(state);
@@ -5288,6 +5411,6 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
+    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();
