@@ -2,7 +2,11 @@
 
 A landing page usa /download/BRASFC-V2-Setup.exe, /download/BRASFC-V2.exe e /download/BRASFC-V2.apk. O Worker entrega os bytes do arquivo, com Content-Disposition attachment. Sem R2 configurado, a origem continua sendo a última release do GitHub, mas o navegador não recebe redirecionamento.
 
-## Ativar a cópia independente no R2
+## Cópia no R2 (desligada)
+
+O workflow "Sincronizar downloads do site" (`.github/workflows/site-downloads.yml`) foi removido: os downloads saem direto da última release do GitHub, por streaming do Worker. O Worker ainda aceita o binding BRASFC_DOWNLOADS; para religar a cópia, recupere o workflow no histórico do git e siga os passos abaixo.
+
+### Como era ativada
 
 1. Na Cloudflare, crie um bucket R2 privado chamado brasfc-downloads (não é necessário publicar o bucket).
 2. No projeto Pages do BRASFC, em Settings > Bindings, adicione um binding R2 com nome BRASFC_DOWNLOADS apontando para esse bucket; configure o ambiente de produção e redeploy.
