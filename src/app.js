@@ -658,7 +658,14 @@
     const expected = Object.keys(league.table).map(id => career.clubs[id]).sort((a, b) => b.strength - a.strength).findIndex(entry => entry.id === club.id) + 1;
     return { league, rows, rank, expected, size: rows.length };
   }
+  const OFFICE_LABEL = { board: 'Diretoria', fans: 'Torcida', press: 'Imprensa', squad: 'Elenco' };
+  function officeMeters(office) {
+    const bar = value => '<i class="om-bar"><i style="width:' + Math.max(2, Math.min(100, value)) + '%;background:' + (value >= 60 ? 'var(--ok, #6ad08a)' : value >= 40 ? '#e6c35a' : '#e8665f') + '"></i></i>';
+    return '<div class="office-meters">' + ['board', 'fans', 'press', 'squad'].map(key => '<div><span>' + OFFICE_LABEL[key] + '</span>' + bar(office[key]) + '<b>' + office[key] + '</b></div>').join('') + '</div>';
+  }
   function confidence(club) {
+    const index = career.coaches.findIndex(coach => coach.clubId === club.id), office = index >= 0 && V2.officeView(career, index);
+    if (office) return { board: office.board, fans: office.fans, office };
     const { rank, expected, size } = standing(club);
     const games = leagueOf(club).table[club.id].games;
     const form = clubResults(club).slice(-5).map(result => outcome(result, club.id));
@@ -674,10 +681,13 @@
     const { expected, size, rank, league } = standing(club);
     const target = Math.min(size, Math.max(1, expected + 1));
     const list = [];
-    if (club.division > 1) list.push({ text: 'Brigar pelo acesso', done: rank <= 2 });
+    const index = career.coaches.findIndex(coach => coach.clubId === club.id), office = index >= 0 && V2.officeView(career, index);
+    if (office?.goal) list.push({ text: office.goal.text + (office.goal.promised ? ' (prometido)' : ''), done: rank <= office.goal.rank });
+    else if (club.division > 1) list.push({ text: 'Brigar pelo acesso', done: rank <= 2 });
     else if (expected <= 2) list.push({ text: 'Ser campeão da ' + league.name, done: rank === 1 });
     else list.push({ text: 'Terminar entre os ' + target + ' primeiros', done: rank <= target });
-    if (league.relegated) list.push({ text: 'Evitar o rebaixamento', done: rank <= size - league.relegated });
+    for (const promise of office?.promises || []) if (promise.kind === 'pontos') list.push({ text: 'Promessa: ' + promise.text + (promise.done == null ? '' : promise.done ? ' ✓' : ' ✗'), done: promise.done === true });
+    if (league.relegated && office?.goal?.kind !== 'permanencia') list.push({ text: 'Evitar o rebaixamento', done: rank <= size - league.relegated });
     const cup = career.cups[club.country];
     if (cup?.phases) list.push({ text: 'Avançar na ' + cup.name.split(' · ')[0], done: cupPhaseOf(cup, club.id) >= 1 || cup.champion === club.id });
     else if (cup) list.push({ text: 'Avançar na ' + cup.name.split(' · ')[0], done: cup.teams.includes(club.id) && cup.stage > 0 });
@@ -763,7 +773,7 @@
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
-    const { board, fans } = confidence(club);
+    const { board, fans, office } = confidence(club);
     const { rank, league } = standing(club);
     const next = upcoming(club, 1)[0];
     const goals = objectives(club);
@@ -778,7 +788,9 @@
       '<div class="club-league"><span class="cl-name">' + esc(league.name) + '<i class="cl-country"> · ' + esc(career.definitions[club.country].name) + '</i></span><i class="cl-dot"> · </i><b>' + rank + 'º</b></div>' +
       (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : '') +
       (V2.jobsOf(career, career.activeCoach).length ? btn(icon('mail', 16) + ' Propostas de emprego <b>' + V2.jobsOf(career, career.activeCoach).length + '</b>', 'jobs-open', career.activeCoach, 'job-cta') : '') +
-      '<div class="meters"><div><span><i class="mt-word">Confiança </i>diretoria</span>' + bar(board) + '<b>' + board + '%</b></div><div><span><i class="mt-word">Confiança </i>torcida</span>' + bar(fans) + '<b>' + fans + '%</b></div></div>' +
+      '<div class="meters"><div><span><i class="mt-word">Confiança </i>diretoria</span>' + bar(board) + '<b>' + board + '%</b></div><div><span><i class="mt-word">Confiança </i>torcida</span>' + bar(fans) + '<b>' + fans + '%</b></div>' +
+        (office ? '<div><span>Imprensa</span>' + bar(office.press) + '<b>' + office.press + '%</b></div><div><span>Elenco</span>' + bar(office.squad) + '<b>' + office.squad + '%</b></div>' : '') + '</div>' +
+      (office?.pending ? btn((office.pending.type === 'press' ? '🎙️ Entrevista coletiva' : '🏛️ ' + esc(office.pending.title)) + ' <b>1</b>', 'office-open', '', 'job-cta') : '') +
       '<details class="goals"><summary><span>Objetivos<i class="gl-word"> da temporada</i></span> <b>' + goals.length + '</b></summary><ul>' +
       goals.map(goal => '<li class="' + (goal.done ? 'ok' : '') + '">' + esc(goal.text) + '</li>').join('') + '</ul></details>' + nextCard +
       btn(icon('lineup', 18) + ' Escalar time', 'view', 'lineup', 'lineup-cta');
@@ -2408,6 +2420,9 @@
     const alert = (career.alerts || []).find(entry => entry.coach === index && entry.type === 'ultimato');
     if (alert) { career.alerts = career.alerts.filter(entry => entry !== alert); modal = { type: 'alert', title: 'Ultimato da diretoria', text: alert.text }; return; }
     if (!coach.clubId) return;
+    // Entrevista coletiva ou reunião com a diretoria (uma por vez; abre uma vez, depois fica no painel do clube).
+    const office = V2.officeView(career, index);
+    if (office?.pending && !office.pending.seen && !career.complete) { office.pending.seen = true; modal = { type: 'office', coach: index, id: office.pending.id }; return; }
     const talk = (career.retireTalks || []).find(entry => entry.clubId === coach.clubId && !entry.done);
     if (talk) { modal = { type: 'retire', id: talk.id }; return; }
     const peneira = career.peneira?.[coach.clubId];
@@ -2596,6 +2611,16 @@
         '<ul class="facts"><li><span>Salário atual (mês)</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Com +15%</span><b>' + money(monthly(Math.round(player.salary * 1.15 / 100) * 100)) + '</b></li><li><span>Com +30%</span><b>' +
         money(monthly(Math.round(player.salary * 1.3 / 100) * 100)) + '</b></li></ul><p class="muted">Só dá para tentar uma vez.</p><div class="actions spaced">' +
         btn('Convencer com +15%', 'retire-convince', '0.15') + btn('Convencer com +30%', 'retire-convince', '0.3', 'primary') + btn('Aceitar a aposentadoria', 'retire-accept') + '</div></div>';
+    } else if (modal.type === 'office') {
+      const office = V2.officeView(career, modal.coach), pend = office?.pending;
+      if (!pend || pend.id !== modal.id) { modal = null; return ''; }
+      const press = pend.type === 'press';
+      const arrow = fx => Object.entries(fx || {}).filter(([, v]) => Math.abs(v) >= 1).map(([key, v]) => '<i class="' + (v > 0 ? 'up' : 'down') + '">' + OFFICE_LABEL[key] + (v > 0 ? ' ▲' : ' ▼') + '</i>').join('');
+      title = press ? 'Entrevista coletiva' : pend.title;
+      body = '<div class="career-event office-event">' + (press ? '<p class="press-q"><span aria-hidden="true">🎙️</span> ' + esc(pend.question) + '</p>' : '<p>' + esc(pend.text) + '</p>') +
+        '<div class="office-opts">' + pend.options.map(option => '<button type="button" class="office-opt" data-action="office-answer" data-value="' + option.id + '"><b>' + esc(option.label) + '</b><small>' + esc(option.text) + '</small>' +
+          (press ? '<span class="office-fx">' + arrow(V2.stanceEffect(pend.topic, option.id)) + '</span>' : '') + '</button>').join('') + '</div>' +
+        officeMeters(office) + '<div class="actions spaced">' + btn(press ? 'Não falar agora' : 'Decidir depois', 'close-modal') + '</div></div>';
     } else if (modal.type === 'alert') {
       title = modal.title;
       body = '<div class="career-event"><p>' + esc(modal.text) + '</p><div class="actions spaced">' + (modal.go ? btn('Ver agora', 'alert-ok', modal.go, 'primary') + btn('Depois', 'alert-ok') : btn('Entendi', 'alert-ok', '', 'primary')) + '</div></div>';
@@ -3387,7 +3412,7 @@
       view.setup(upModel(index));
       live.upViews[index] = view;
       const mm = { index, root, dir, view, el, key: '', labels: new Map(), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
-      if (live.slow && performance.now() < live.slow.until) { root.classList.add('slowmo'); root.setAttribute('data-slow', '1x · ' + live.slow.label); }
+      if (live.slow && performance.now() < live.slow.until) { root.classList.add('slowmo'); root.querySelector('.upx-stage')?.setAttribute('data-slow', '1x · ' + live.slow.label); }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
       if (fresh && entry.match.tick < 60) dir.start('home', { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
@@ -3645,7 +3670,7 @@
   function slowmoStart(label) {
     if (!live || !slowmoOn() || (live.speed || 1) <= 1) return;
     live.slow = { label, until: performance.now() + 9000, open: true };
-    for (const mm of live.mms || []) { mm.root?.classList.add('slowmo'); mm.root?.setAttribute('data-slow', '1x · ' + label); }
+    for (const mm of live.mms || []) { mm.root?.classList.add('slowmo'); mm.root?.querySelector('.upx-stage')?.setAttribute('data-slow', '1x · ' + label); }
     live.dirty = true;
   }
   function slowmoEnd(extra = 1400) {
@@ -4942,6 +4967,17 @@
         await remember(true); render();
         announce(answer.stays ? player.name + ' aceitou jogar mais uma temporada!' : player.name + ' agradeceu, mas manteve a decisão de se aposentar.', !answer.stays); break;
       }
+      case 'office-answer': {
+        const index = modal?.coach ?? career.activeCoach, office = V2.officeView(career, index), pend = office?.pending;
+        if (!pend) { modal = null; render(); break; }
+        const label = pend.options.find(option => option.id === value)?.label || '';
+        const answer = pend.type === 'press' ? V2.answerPress(career, index, value) : V2.answerBoard(career, index, value);
+        modal = null; await remember(true); render();
+        const moved = Object.entries(answer.effect || {}).filter(([, v]) => Math.abs(v) >= 1).map(([key, v]) => OFFICE_LABEL[key] + ' ' + (v > 0 ? '+' : '') + Math.round(v)).join(' · ');
+        announce(label + (moved ? ' — ' + moved : ''));
+        break;
+      }
+      case 'office-open': { const office = V2.officeView(career, career.activeCoach); if (office?.pending) { modal = { type: 'office', coach: career.activeCoach, id: office.pending.id }; render(); } break; }
       case 'alert-ok': modal = null; if (value) view = value; if (value === 'base') baseTab = 'peneira'; render(); break;
       case 'job-accept': {
         const offer = (career.jobOffers || []).find(entry => entry.id === value);
@@ -5133,7 +5169,7 @@
     }
   }
   const instant = ['postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'office-open', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
     if (!target || pending) return;

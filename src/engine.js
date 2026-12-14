@@ -3050,6 +3050,8 @@ globalThis.V2 = (() => {
     if (state.week === retireWeek(state)) announceRetirements(state);
     recordCareerStats(state, results);
     awardTitles(state);
+    reviewOffices(state, results);
+    if (state.week === state.lastWeek) closeOffices(state);
     reviewCoaches(state, state.week === state.lastWeek);
     reviewManagers(state, state.week === state.lastWeek);
     state.results.push(...results);
@@ -3431,6 +3433,7 @@ globalThis.V2 = (() => {
     state.latest = null;
     arrangeSeason(state);
     refreshMarketOffers(state);
+    seasonOffices(state);
     if (state.transferList?.length) state.transferList = state.transferList.filter(({ clubId, playerId }) =>
       state.clubs[clubId]?.players.some(player => player.id === playerId && marketEligible(player)));
     return state;
@@ -4853,6 +4856,283 @@ globalThis.V2 = (() => {
     const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
     return Math.round(clamp(82 + (standing.expected - standing.rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0), 5, 100));
   }
+  /* ---------- Relações e pressão (treinador humano) ----------
+     Diretoria, torcida, imprensa e elenco (0–100) mudam devagar, rodada a rodada: resultado contra o esperado pelo
+     confronto, meta da temporada, finanças, entrevistas e promessas. Cada clube tem a sua paciência (os grandes cobram
+     mais rápido). A meta muda no máximo uma posição por revisão: nada de reagir a um resultado isolado. */
+  const OFFICE_BASE = { board: 70, fans: 62, press: 55, squad: 62 };
+  function patienceOf(club) {
+    const size = clamp((club.strength - 55) / 30, 0, 1);
+    return Math.round((1.25 - size * .4 + (random(club.id + '|paciencia')() - .5) * .2) * 100) / 100;
+  }
+  // Meta da liga: força do elenco, dinheiro e títulos recentes (prestígio). Movimenta no máximo 1 posição por revisão.
+  function clubGoal(state, club, previous) {
+    const standing = standingOf(state, club);
+    if (!standing) return previous || null;
+    const { league, size, expected } = standing;
+    const ids = Object.keys(league.table);
+    const wealth = ids.map(id => state.clubs[id]).sort((a, b) => b.budget - a.budget).findIndex(entry => entry.id === club.id) + 1;
+    const prestige = (club.titles || []).filter(title => title.year >= state.year - 6).length;
+    const raw = clamp(Math.round(expected * .8 + wealth * .2 - Math.min(2, prestige * .5)), 1, size);
+    const rank = previous?.rank ? clamp(raw, previous.rank - 1, previous.rank + 1) : raw;
+    const drop = league.relegated || 0, up = club.division > 1 ? Math.max(1, league.promoted || 2) : 0;
+    const kind = up && rank <= up + 1 ? 'acesso' : rank === 1 ? 'titulo' : drop && rank >= size - drop - 1 ? 'permanencia' : rank <= Math.ceil(size * .3) ? 'topo' : 'meio';
+    const text = kind === 'acesso' ? 'Conquistar o acesso' : kind === 'titulo' ? 'Ser campeão da ' + league.name : kind === 'permanencia' ? 'Evitar o rebaixamento' :
+      'Terminar entre os ' + rank + ' primeiros';
+    return { rank: kind === 'acesso' ? Math.min(rank, up) : kind === 'permanencia' ? size - drop : rank, kind, text, week: state.week, year: state.year };
+  }
+  function ensureOffice(state, index) {
+    const coach = state.coaches[index], club = coach?.clubId && state.clubs[coach.clubId];
+    if (!club) return null;
+    if (coach.office?.clubId === club.id) return coach.office;
+    coach.office = { clubId: club.id, year: state.year, ...OFFICE_BASE, board: clamp(boardConfidence(state, club.id), 45, 80), goal: clubGoal(state, club, null),
+      promises: [], log: [], pending: null, pressWeek: -9, boardWeek: -9, claim: null, seq: 0 };
+    coach.office.pending = boardMeeting(state, index, 'inicio');
+    return coach.office;
+  }
+  const officeOf = (state, index) => ensureOffice(state, index);
+  function officeLog(office, state, text, delta) {
+    office.log.unshift({ year: state.year, week: state.week, text, ...(delta ? { delta } : {}) });
+    office.log = office.log.slice(0, 14);
+  }
+  function nudge(office, delta) {
+    for (const key of Object.keys(OFFICE_BASE)) if (delta[key]) office[key] = Math.round(clamp(office[key] + delta[key], 0, 100) * 10) / 10;
+  }
+  // Pontos esperados de um jogo pela força dos dois lados e pelo mando.
+  function expectedPoints(state, result, side) {
+    const own = teamOf(state, side === 'home' ? result.home : result.away), rival = teamOf(state, side === 'home' ? result.away : result.home);
+    return clamp(1.35 + ((own?.strength || 60) - (rival?.strength || 60)) * .07 + (side === 'home' ? .22 : -.22), .3, 2.6);
+  }
+  const derbyOf = (a, b) => a && b && a.country === b.country && ((a.city && a.city === b.city) || (a.state && a.state === b.state && a.division === 1 && b.division === 1));
+
+  // ---- entrevistas ----
+  const STANCES = {
+    diplomatico: { label: 'Diplomático', fx: { board: 2, press: 3, squad: 1 }, morale: 0 },
+    confiante: { label: 'Confiante', fx: { fans: 3, board: 1, press: 1, squad: 2 }, morale: 1.5 },
+    humilde: { label: 'Humilde', fx: { fans: 1, board: 1, press: 2 }, morale: .5 },
+    defensivo: { label: 'Defensivo', fx: { fans: -1, board: -1, press: -4, squad: 3 }, morale: .5 },
+    critico: { label: 'Crítico com o elenco', fx: { fans: 2, board: 1, press: 2, squad: -6 }, morale: -1.5 },
+    provocador: { label: 'Provocador', fx: { fans: 5, board: -3, press: -3, squad: 1 }, morale: 1 },
+  };
+  const PRESS_LINES = {
+    derrota: { q: 'Derrota para o {r}. O que faltou para o time hoje?', a: { diplomatico: 'O adversário mereceu; vamos analisar com calma.', confiante: 'Foi um tropeço. Esse grupo vai dar a resposta já no próximo jogo.', humilde: 'Erramos e a responsabilidade é minha.', defensivo: 'Não vou ficar discutindo cada lance com vocês.', critico: 'Alguns jogadores não entregaram o que pedi.', provocador: 'Eles comemoram hoje; a tabela é longa.' } },
+    goleada: { q: 'Vitória larga sobre o {r}. O time chegou ao seu melhor momento?', a: { diplomatico: 'Foi um bom jogo, mas ainda há muito a melhorar.', confiante: 'Esse é o nosso nível. Quem quiser nos parar vai ter trabalho.', humilde: 'Tudo mérito dos jogadores.', defensivo: 'Na semana passada vocês nos criticavam; hoje elogiam.', critico: 'Mesmo vencendo, cobrei atenção em vários lances.', provocador: 'Que o {r} aprenda: aqui é outro patamar.' } },
+    sequencia_ruim: { q: 'São {n} jogos sem vencer. Seu cargo está ameaçado?', a: { diplomatico: 'Tenho uma relação franca com a diretoria e sigo trabalhando.', confiante: 'Essa fase vai passar. Confio totalmente no grupo.', humilde: 'Entendo a cobrança; ela é justa.', defensivo: 'Essa pergunta não ajuda em nada.', critico: 'Tem jogador que precisa acordar.', provocador: 'Quem quer a minha cadeira que venha treinar.' } },
+    sequencia_boa: { q: 'São {n} jogos sem perder. Dá para sonhar mais alto?', a: { diplomatico: 'Um jogo de cada vez.', confiante: 'Dá, sim. Esse time pode ir muito longe.', humilde: 'Os méritos são dos jogadores; eu só organizo.', defensivo: 'Não vou alimentar expectativa de vocês.', critico: 'Ainda há vícios que preciso corrigir.', provocador: 'Os rivais já estão olhando para nós com medo.' } },
+    classico: { q: 'Vem aí o clássico contra o {r}. Qual o recado para a torcida?', a: { diplomatico: 'Respeito o rival; vamos jogar com equilíbrio.', confiante: 'A torcida pode confiar: estamos prontos.', humilde: 'Clássico não tem favorito.', defensivo: 'Não vou falar sobre o rival.', critico: 'Quem não estiver pronto para o clássico não joga.', provocador: 'O {r} já sabe como termina essa história.' } },
+    pressao: { q: 'A diretoria anda insatisfeita. Como você vê a cobrança?', a: { diplomatico: 'A cobrança faz parte; conversamos sempre.', confiante: 'Vou entregar a meta, podem anotar.', humilde: 'Precisamos melhorar, e eu primeiro.', defensivo: 'Cobrança vem de todo lado; foco no campo.', critico: 'O elenco também precisa assumir a sua parte.', provocador: 'Se quiserem trocar, que troquem.' } },
+  };
+  function pressTopic(state, index, office, result, side) {
+    const club = state.clubs[office.clubId];
+    const form = office.form || [];
+    const winless = form.findIndex(points => points === 3); const unbeaten = form.findIndex(points => points === 0);
+    const next = state.fixtures?.find?.(f => f.week > state.week && (f.home === club.id || f.away === club.id));
+    const rivalNext = next && derbyOf(club, state.clubs[next.home === club.id ? next.away : next.home]) ? state.clubs[next.home === club.id ? next.away : next.home] : null;
+    if (rivalNext) return { topic: 'classico', rival: rivalNext.name, p: .8 };
+    if (result) {
+      const gd = side === 'home' ? result.hg - result.ag : result.ag - result.hg;
+      const rival = teamOf(state, side === 'home' ? result.away : result.home)?.name || '';
+      if (gd <= -2) return { topic: 'derrota', rival, p: .7 };
+      if (gd >= 3) return { topic: 'goleada', rival, p: .65 };
+      if (gd < 0 && derbyOf(club, teamOf(state, side === 'home' ? result.away : result.home))) return { topic: 'derrota', rival, p: .8 };
+    }
+    if ((winless === -1 ? form.length : winless) >= 4) return { topic: 'sequencia_ruim', n: winless === -1 ? form.length : winless, p: .6 };
+    if ((unbeaten === -1 ? form.length : unbeaten) >= 5) return { topic: 'sequencia_boa', n: unbeaten === -1 ? form.length : unbeaten, p: .45 };
+    if (office.board < 45) return { topic: 'pressao', p: .4 };
+    if (result && result.hg !== result.ag) return { topic: (side === 'home') === (result.hg > result.ag) ? 'goleada' : 'derrota', rival: teamOf(state, side === 'home' ? result.away : result.home)?.name || '', p: .12, soft: true };
+    return null;
+  }
+  function pressConference(state, index, topic) {
+    const lines = PRESS_LINES[topic.topic], fill = text => text.replace(/\{r\}/g, topic.rival || 'adversário').replace(/\{n\}/g, String(topic.n || ''));
+    const office = state.coaches[index].office;
+    return { type: 'press', id: 'p' + (++office.seq), week: state.week, year: state.year, topic: topic.topic, rival: topic.rival || '',
+      question: fill(topic.soft ? (topic.topic === 'goleada' ? 'Boa vitória sobre o {r}. O que mais gostou?' : 'Resultado ruim contra o {r}. Como corrigir?') : lines.q),
+      options: Object.keys(STANCES).map(id => ({ id, label: STANCES[id].label, text: fill(lines.a[id]) })) };
+  }
+  // Efeito de uma postura depende do momento: humildade pesa mais na derrota, confiança na boa fase, provocação no clássico.
+  function stanceEffect(topic, stance) {
+    const base = { ...STANCES[stance].fx };
+    const add = (key, value) => { base[key] = (base[key] || 0) + value; };
+    if (topic === 'derrota' || topic === 'sequencia_ruim' || topic === 'pressao') {
+      if (stance === 'humilde') { add('fans', 2); add('board', 2); }
+      if (stance === 'confiante') add('press', -2);
+      if (stance === 'provocador') { add('board', -3); add('press', -2); }
+    }
+    if (topic === 'goleada' || topic === 'sequencia_boa') { if (stance === 'confiante') add('fans', 2); if (stance === 'critico') add('squad', 2); }
+    if (topic === 'classico' && stance === 'provocador') { add('fans', 4); add('press', -2); }
+    return base;
+  }
+  function answerPress(state, index, stance) {
+    const office = officeOf(state, index);
+    const pending = office?.pending;
+    if (!pending || pending.type !== 'press' || !STANCES[stance]) throw Error('Não há entrevista para responder.');
+    const fx = stanceEffect(pending.topic, stance), club = state.clubs[office.clubId];
+    nudge(office, fx);
+    const morale = STANCES[stance].morale;
+    if (morale) for (const player of club.players) player.confidence = clamp((player.confidence || 0) + morale, -12, 12);
+    const coach = state.coaches[index];
+    if (stance === 'provocador' || stance === 'confiante') office.claim = { stance, week: state.week };
+    if (stance === 'provocador') coach.reputation = Math.round(clamp((coach.reputation ?? 55) + (office.fans > 60 ? 1 : -1), 10, 95));
+    const said = pending.options.find(option => option.id === stance)?.text || '';
+    officeLog(office, state, 'Entrevista (' + STANCES[stance].label.toLowerCase() + '): “' + said + '”', fx);
+    state.news.unshift({ week: state.week, text: coach.name + ' na coletiva: “' + said + '”' });
+    office.pending = null; office.pressWeek = state.week;
+    return { effect: fx, morale };
+  }
+
+  // ---- reuniões com a diretoria e promessas ----
+  function boardMeeting(state, index, kind) {
+    const office = state.coaches[index].office, club = state.clubs[office.clubId], goal = office.goal;
+    const id = 'b' + (++office.seq), base = { type: 'board', id, kind, week: state.week, year: state.year };
+    if (kind === 'inicio') return { ...base, title: 'Reunião de início de trabalho', text: 'A diretoria do ' + club.name + ' apresenta a meta: ' + (goal ? goal.text.toLowerCase() : 'fazer uma campanha digna') + '.',
+      options: [{ id: 'aceitar', label: 'Aceitar a meta', text: 'Meta aceita. A diretoria gosta da postura.' },
+        { id: 'ambicao', label: 'Prometer mais', text: 'Você promete ' + (goal ? (goal.rank > 1 ? 'terminar entre os ' + Math.max(1, goal.rank - 1) + ' primeiros' : 'o título') : 'uma boa campanha') + '. A promessa fica registrada.' },
+        { id: 'cautela', label: 'Pedir uma meta menor', text: 'A diretoria aceita, mas não esconde a decepção.' }] };
+    if (kind === 'crise') return { ...base, title: 'Reunião de emergência', text: 'A diretoria convocou uma reunião: a campanha preocupa.',
+      options: [{ id: 'pontos', label: 'Prometer 7 pontos em 4 jogos', text: 'Promessa registrada. A diretoria vai cobrar.' },
+        { id: 'paciencia', label: 'Pedir paciência', text: 'Você pede tempo para o trabalho amadurecer.' },
+        { id: 'assumir', label: 'Assumir a responsabilidade', text: 'Você assume a culpa e promete mais trabalho.' }] };
+    if (kind === 'elogio') return { ...base, title: 'A diretoria está satisfeita', text: 'A campanha supera a meta. A diretoria quer saber os próximos passos.',
+      options: [{ id: 'investimento', label: 'Pedir investimento', text: 'A diretoria libera reforço de caixa em troca de uma meta mais alta.' },
+        { id: 'pesnochao', label: 'Manter os pés no chão', text: 'Você agradece e pede calma: a temporada é longa.' }] };
+    return { ...base, title: 'Revisão da meta', text: 'Com o elenco e o momento atuais, a diretoria revisou a meta para: ' + (goal?.text || '').toLowerCase() + '.',
+      options: [{ id: 'aceitar', label: 'Concordar', text: 'Meta revisada aceita.' }, { id: 'contestar', label: 'Contestar', text: 'Você contesta; a meta anterior volta a valer, mas a diretoria não gostou.' }] };
+  }
+  function answerBoard(state, index, option) {
+    const office = officeOf(state, index), pending = office?.pending;
+    if (!pending || pending.type !== 'board') throw Error('Não há reunião para responder.');
+    const club = state.clubs[office.clubId], played = clubPoints(state, club.id);
+    let fx = {};
+    const promise = data => office.promises.push({ id: 'pr' + (++office.seq), made: state.week, year: state.year, ...data });
+    if (pending.kind === 'inicio') {
+      if (option === 'aceitar') fx = { board: 3 };
+      else if (option === 'ambicao' && office.goal) { office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? 'Ser campeão' : 'Terminar entre os ' + (office.goal.rank - 1) + ' primeiros', promised: true }; fx = { board: 6, fans: 2 }; promise({ kind: 'posicao', rank: office.goal.rank, text: office.goal.text }); }
+      else if (option === 'cautela' && office.goal) { office.goal = { ...office.goal, rank: Math.min(standingOf(state, club)?.size || 20, office.goal.rank + 2), text: 'Terminar entre os ' + Math.min(standingOf(state, club)?.size || 20, office.goal.rank + 2) + ' primeiros' }; fx = { board: -6, fans: -2 }; }
+    } else if (pending.kind === 'crise') {
+      if (option === 'pontos') { fx = { board: 8 }; promise({ kind: 'pontos', need: 7, games: 4, base: played.games, points: played.points, text: '7 pontos em 4 jogos' }); }
+      else if (option === 'paciencia') fx = { board: patienceOf(club) >= 1 ? 4 : -3 };
+      else fx = { board: 2, press: 3, fans: 2 };
+    } else if (pending.kind === 'elogio') {
+      if (option === 'investimento') {
+        const bonus = Math.round(Math.max(200000, club.budget * .06) / 1000) * 1000;
+        cash(club, state.week, 'Aporte da diretoria', bonus, 'outros');
+        if (office.goal) { office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? 'Ser campeão' : 'Terminar entre os ' + (office.goal.rank - 1) + ' primeiros', promised: true }; promise({ kind: 'posicao', rank: office.goal.rank, text: office.goal.text }); }
+        fx = { board: 2 };
+      } else fx = { board: 3, press: 2 };
+    } else {
+      if (option === 'contestar' && pending.previous) { office.goal = pending.previous; fx = { board: -3 }; } else fx = { board: 1 };
+    }
+    nudge(office, fx);
+    officeLog(office, state, pending.title + ': ' + (pending.options.find(entry => entry.id === option)?.label || option), fx);
+    office.pending = null; office.boardWeek = state.week;
+    return { effect: fx };
+  }
+  function clubPoints(state, clubId) {
+    const club = state.clubs[clubId], league = club && state.leagues[club.country + '-' + club.division];
+    const row = league?.table[clubId];
+    return { points: row?.points || 0, games: row?.games || 0 };
+  }
+  // Depois de cada rodada: resultado, metas, promessas, entrevista e reunião (uma pendência por vez).
+  function reviewOffices(state, results) {
+    state.coaches.forEach((coach, index) => {
+      if (!coach.clubId || !state.clubs[coach.clubId]) return;
+      const office = ensureOffice(state, index), club = state.clubs[coach.clubId];
+      // Pendência sem resposta: a entrevista vira "sem comentários" (imprensa não gosta); a reunião fica no padrão.
+      if (office.pending && office.pending.week < state.week) {
+        if (office.pending.type === 'press') { nudge(office, { press: -2 }); officeLog(office, state, 'Sem comentários na coletiva.', { press: -2 }); }
+        else officeLog(office, state, office.pending.title + ': sem resposta');
+        office.pending = null;
+      }
+      const result = results.find(entry => entry.home === club.id || entry.away === club.id);
+      const side = result ? (result.home === club.id ? 'home' : 'away') : null;
+      const patience = patienceOf(club);
+      if (result && !result.forfeit) {
+        const gd = side === 'home' ? result.hg - result.ag : result.ag - result.hg;
+        const points = gd > 0 ? 3 : gd === 0 ? 1 : 0, surprise = points - expectedPoints(state, result, side);
+        const derby = derbyOf(club, teamOf(state, side === 'home' ? result.away : result.home));
+        office.form = [points, ...(office.form || [])].slice(0, 8);
+        nudge(office, { fans: surprise * (derby ? 5 : 3), press: surprise * 2, squad: surprise * 1.2 });
+        // Promessa ousada na coletiva: a torcida cobra se o time perde logo depois.
+        if (office.claim && office.claim.week < state.week) { if (points === 0) nudge(office, { fans: office.claim.stance === 'provocador' ? -6 : -3, press: -3 }); office.claim = null; }
+      }
+      for (const key of Object.keys(OFFICE_BASE)) if (key !== 'board') office[key] = Math.round((office[key] + (OFFICE_BASE[key] - office[key]) * .05) * 10) / 10;
+      // Promessas vencidas.
+      const now = clubPoints(state, club.id);
+      for (const promise of office.promises) {
+        if (promise.done != null) continue;
+        if (promise.kind === 'pontos' && now.games - promise.base >= promise.games) {
+          promise.done = now.points - promise.points >= promise.need;
+          nudge(office, promise.done ? { board: 10, fans: 3 } : { board: -14, press: -5 });
+          officeLog(office, state, 'Promessa ' + (promise.done ? 'cumprida' : 'quebrada') + ': ' + promise.text, promise.done ? { board: 10 } : { board: -14 });
+        }
+      }
+      // Diretoria: campanha contra a meta, finanças, torcida e imprensa; muda devagar (clubes grandes mais rápido).
+      const standing = standingOf(state, club);
+      if (standing) {
+        const weight = Math.min(1, standing.games / Math.max(4, standing.size - 1));
+        const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
+        const goalRank = office.goal?.rank || standing.expected;
+        const broken = office.promises.filter(promise => promise.done === false && promise.year === state.year).length;
+        const target = clamp(80 + (goalRank - standing.rank) * 8 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0) +
+          (office.fans - 60) * .15 + (office.press - 55) * .08 - broken * 6, 3, 100);
+        office.board = Math.round((office.board + (target - office.board) * clamp(.18 + (1.3 - patience) * .3, .15, .4)) * 10) / 10;
+        // Revisão da meta a cada quarto de temporada.
+        const quarter = Math.max(4, Math.round(state.lastWeek / 4));
+        if (state.week % quarter === 0 && state.week < state.lastWeek - 2 && !office.goal?.promised) {
+          const previous = office.goal, next = clubGoal(state, club, previous);
+          if (next && previous && next.rank !== previous.rank && !office.pending) { office.goal = next; office.pending = { ...boardMeeting(state, index, 'revisao'), previous }; }
+        }
+      }
+      if (office.pending) return;
+      const rng = random(state.seed + '|escritorio|' + index + '|' + state.year + '|' + state.week);
+      const settled = state.week >= 4;
+      if (settled && office.board < 45 && state.week - office.boardWeek >= 6 && state.week < state.lastWeek - 4 && !office.promises.some(p => p.done == null && p.kind === 'pontos')) office.pending = boardMeeting(state, index, 'crise');
+      else if (settled && office.board >= 88 && state.week - office.boardWeek >= 10 && state.week < state.lastWeek - 6 && rng() < .5) office.pending = boardMeeting(state, index, 'elogio');
+      else if (state.week - office.pressWeek >= 2 && state.week < state.lastWeek) {
+        const topic = pressTopic(state, index, office, result, side);
+        if (topic && rng() < topic.p) office.pending = pressConference(state, index, topic);
+      }
+      if (office.pending?.type === 'board') office.boardWeek = state.week;
+    });
+  }
+  // Fim de temporada: promessas de posição e nova meta (reunião de início).
+  function closeOffices(state) {
+    state.coaches.forEach((coach, index) => {
+      const office = coach.office, club = office && state.clubs[office.clubId];
+      if (!club || coach.clubId !== club.id) return;
+      const rank = standingOf(state, club)?.rank;
+      for (const promise of office.promises) if (promise.done == null && promise.kind === 'posicao' && promise.year === state.year) {
+        promise.done = rank != null && rank <= promise.rank;
+        nudge(office, promise.done ? { board: 12, fans: 4 } : { board: -10, press: -4 });
+        officeLog(office, state, 'Promessa ' + (promise.done ? 'cumprida' : 'quebrada') + ': ' + promise.text);
+      }
+      // Promessa de pontos que a temporada interrompeu: cobrada na proporção dos jogos disputados.
+      const now = clubPoints(state, club.id);
+      for (const promise of office.promises) if (promise.done == null && promise.kind === 'pontos') {
+        const games = now.games - promise.base;
+        promise.done = games > 0 && (now.points - promise.points) >= promise.need * games / promise.games;
+        nudge(office, promise.done ? { board: 6 } : { board: -8, press: -3 });
+        officeLog(office, state, 'Promessa ' + (promise.done ? 'cumprida' : 'quebrada') + ': ' + promise.text);
+      }
+    });
+  }
+  function seasonOffices(state) {
+    state.coaches.forEach((coach, index) => {
+      const office = coach.office;
+      if (!office || office.clubId !== coach.clubId) return;
+      office.promises = office.promises.filter(promise => promise.year >= state.year - 1).slice(-8);
+      office.goal = clubGoal(state, state.clubs[office.clubId], null); office.year = state.year;
+      office.pending = boardMeeting(state, index, 'inicio'); office.boardWeek = state.week;
+    });
+  }
+  // Leitura para a interface.
+  function officeView(state, index) {
+    const office = ensureOffice(state, index);
+    if (!office) return null;
+    const club = state.clubs[office.clubId];
+    return { board: Math.round(office.board), fans: Math.round(office.fans), press: Math.round(office.press), squad: Math.round(office.squad), goal: office.goal,
+      patience: patienceOf(club), promises: office.promises.filter(p => p.year === state.year), log: office.log, pending: office.pending };
+  }
   // Mercado de treinadores. Toda proposta tem prazo em rodadas; quem está sem clube recebe propostas com mais frequência.
   // Os clubes vêm só dos países ativos e sem treinador humano. A faixa (maior, parecido, menor) depende da reputação.
   const stamp = (year, week) => year * 1000 + week;
@@ -4980,7 +5260,7 @@ globalThis.V2 = (() => {
   }
   function fireCoach(state, index, reason) {
     const coach = state.coaches[index], club = state.clubs[coach.clubId];
-    const board = boardConfidence(state, club.id);
+    const board = coach.office?.clubId === club.id ? coach.office.board : boardConfidence(state, club.id);
     coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .6 + board * .4, 10, 95));
     coach.fired = { year: state.year, week: state.week, clubId: club.id, reason };
     const last = coach.history[coach.history.length - 1];
@@ -5226,16 +5506,18 @@ globalThis.V2 = (() => {
         return;
       }
       const club = state.clubs[coach.clubId];
-      const board = boardConfidence(state, club.id);
+      // Confiança da diretoria vem do escritório (campanha × meta, promessas, torcida, imprensa); a tolerância é do clube.
+      const office = ensureOffice(state, index), board = office ? office.board : boardConfidence(state, club.id);
+      const shift = (1 - patienceOf(club)) * 15;
       const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * .3));
       if (seasonEnd) {
         coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .5 + board * .5, 10, 95));
-        if (board < 35) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
+        if (board < 35 + shift) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
         offerJobs(state, index, 2 + (rng() < .5 ? 1 : 0), 'fim');
         return;
       }
-      coach.lowStreak = board < 30 && settled ? coach.lowStreak + 1 : 0;
-      if (board >= 45) coach.warned = null;
+      coach.lowStreak = board < 30 + shift && settled ? coach.lowStreak + 1 : 0;
+      if (board >= 45 + shift) coach.warned = null;
       if (coach.lowStreak >= 3 && !coach.warned) {
         coach.warned = { year: state.year, week: state.week };
         state.alerts.push({ coach: index, type: 'ultimato', text: 'A diretoria do ' + club.name + ' está insatisfeita. Sem reação nas próximas rodadas, você será demitido.' });
@@ -5432,7 +5714,7 @@ globalThis.V2 = (() => {
   return { resultPlayers, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,

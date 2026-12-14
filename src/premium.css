@@ -1127,3 +1127,18 @@ html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-ca
 .money-in { font-variant-numeric: tabular-nums; letter-spacing: .02em; }
 .money-say { display: block; min-height: 0; margin-top: 4px; font-size: .86em; font-weight: 700; color: var(--accent, #b8f04a); text-transform: none; letter-spacing: 0; }
 .money-say:empty { display: none; }
+
+/* Entrevista coletiva e reunião com a diretoria */
+.office-event .press-q { font-size: 1.05rem; font-weight: 700; line-height: 1.4; }
+.office-opts { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 8px; margin: 10px 0; }
+.office-opt { display: grid; gap: 4px; text-align: left; padding: 10px 12px; border-radius: 10px; border: 1px solid #ffffff1f; background: #ffffff0a; color: inherit; cursor: pointer; transition: background .2s, border-color .2s, transform .15s; }
+.office-opt:hover, .office-opt:focus-visible { background: #ffffff16; border-color: var(--accent, #c5fb79); transform: translateY(-1px); }
+.office-opt b { font-size: .95rem; }
+.office-opt small { opacity: .8; line-height: 1.35; }
+.office-fx { display: flex; flex-wrap: wrap; gap: 4px; }
+.office-fx i { font-style: normal; font-size: .68rem; font-weight: 800; padding: 1px 6px; border-radius: 999px; }
+.office-fx i.up { background: #6ad08a26; color: #8fe3a8; } .office-fx i.down { background: #e8665f26; color: #f19a94; }
+.office-meters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 6px 14px; margin-top: 6px; font-size: .8rem; }
+.office-meters div { display: grid; grid-template-columns: 70px 1fr 28px; align-items: center; gap: 6px; }
+.om-bar { height: 6px; border-radius: 6px; background: #ffffff14; overflow: hidden; } .om-bar i { display: block; height: 100%; border-radius: 6px; }
+html[data-mob] .office-opts { grid-template-columns: 1fr; }
