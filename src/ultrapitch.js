@@ -119,6 +119,7 @@ globalThis.UltraPitch = (() => {
      { format: 'brasfc-pacote-grafico', version: 1, id, name, author?, clubs: { <clubId ou nome>: { colors?, stadium?, banners?, chants?, mosaic?, grass?, kit?, crowd? } },
        defaults?: {...mesmos campos}, assets?: { <nome>: 'data:image/png;base64,...' }, sounds?: { goal?, crowd?, whistle?: 'data:audio/...' } }
      Tudo é validado; o que não passar é ignorado e o visual original continua valendo. Ficam no IndexedDB (sem internet). */
+  const MODEL_STYLES = ['modesto', 'popular', 'classico', 'europeu', 'arena'], SCENERIES = ['metropole', 'cidade', 'litoral', 'serra', 'campo'];
   const PACK_DB = 'brasfc-v2-graficos', PACK_STORE = 'pacotes';
   const MAX_PACK = 24 * 1024 * 1024, MAX_ASSET = 4 * 1024 * 1024;
   const assetRe = /^data:(image\/(png|jpeg|webp)|audio\/(mpeg|ogg|wav|webm));base64,[a-z0-9+/=]+$/i;
@@ -131,7 +132,7 @@ globalThis.UltraPitch = (() => {
     if (Array.isArray(raw.colors)) { const list = raw.colors.filter(isHex).slice(0, 3).map(c => c.toLowerCase()); if (list.length) look.colors = list; }
     if (raw.stadium && typeof raw.stadium === 'object') {
       const s = {};
-      if (ENUMS.architecture.includes(raw.stadium.architecture) && raw.stadium.architecture !== 'auto') s.architecture = raw.stadium.architecture;
+      if (MODEL_STYLES.includes(raw.stadium.architecture)) s.architecture = raw.stadium.architecture;
       if (Number.isInteger(raw.stadium.tiers)) s.tiers = clamp(raw.stadium.tiers, 1, 3);
       if (typeof raw.stadium.roof === 'boolean') s.roof = raw.stadium.roof;
       if (isHex(raw.stadium.seats)) s.seats = raw.stadium.seats;
@@ -143,7 +144,7 @@ globalThis.UltraPitch = (() => {
     const banners = texts(raw.banners); if (banners?.length) look.banners = banners;
     if (typeof raw.mosaic === 'string' && raw.mosaic.trim()) look.mosaic = raw.mosaic.replace(/[<>]/g, '').trim().slice(0, 6).toUpperCase();
     if (ENUMS.grass.includes(raw.grass)) look.grass = raw.grass;
-    if (ENUMS.scenery.includes(raw.scenery) && raw.scenery !== 'auto') look.scenery = raw.scenery;
+    if (SCENERIES.includes(raw.scenery)) look.scenery = raw.scenery;
     for (const key of ['flag', 'ads', 'grassTexture', 'crowdTexture', 'kit']) if (typeof raw[key] === 'string' && assets[raw[key]]) look[key] = raw[key];
     return Object.keys(look).length ? look : null;
   }
@@ -257,7 +258,6 @@ globalThis.UltraPitch = (() => {
     const words = String(name || 'Time').replace(/\b(Esporte|Sport|Futebol|Football|Clube|Club|Associação|Atlético|Athletic|Sociedade|Esportiva|FC|EC|SC|AC|CF|CA)\b\.?/gi, ' ').trim().split(/\s+/).filter(Boolean);
     return (words[0] || String(name || 'Time').split(/\s+/)[0]).slice(0, 14);
   }
-  const MODEL_STYLES = ['modesto', 'popular', 'classico', 'europeu', 'arena'];
   function stadiumFor(home, away, info = {}) {
     const cfg = get(), look = packLook(home) || {}, seed = hash(home?.id || home?.name || 'x');
     const capacity = Math.max(1500, info.capacity || 15000), crowd = clamp(info.crowd ?? capacity * .6, 0, capacity);
@@ -267,10 +267,10 @@ globalThis.UltraPitch = (() => {
       : capacity >= 16000 ? ['europeu', 'popular', 'popular'][variant] : ['modesto', 'popular', 'modesto'][variant];
     // O estádio é o do clube (menu Estádio): estilo, cobertura, assentos, luz, telão, acesso e gramado vêm das obras feitas.
     const arena = info.arena && MODEL_STYLES.includes(info.arena.style) ? info.arena : null;
-    const architecture = arena?.style || look.stadium?.architecture || auto;
+    const architecture = (arena?.custom ? arena.style : look.stadium?.architecture || arena?.style) || auto;
     const tiers = look.stadium?.tiers || Math.min({ modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[architecture], capacity < 10000 ? 1 : capacity < 32000 ? 2 : 3);
     const roofAuto = look.stadium?.roof ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[architecture];
-    const roofLevel = arena ? clamp(arena.roof | 0, 0, 3) : roofAuto ? ({ modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture]) : 0;
+    const roofLevel = arena && (arena.custom || look.stadium?.roof == null) ? clamp(arena.roof | 0, 0, 3) : roofAuto ? ({ modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture]) : 0;
     const size = clamp(Math.sqrt(capacity / { modesto: 7000, popular: 26000, europeu: 36000, classico: 52000, arena: 58000 }[architecture]), .62, architecture === 'modesto' ? 1.55 : 1.18);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
     const band = capacity < 9000 ? 0 : capacity < 22000 ? 1 : capacity < 45000 ? 2 : 3;
@@ -341,12 +341,36 @@ globalThis.UltraPitch = (() => {
     function whistle(long = false) {
       const v = get().audio.whistle * .25;
       if (!v) return;
+      if (enabled && ensure() && playPack('whistle', v * 3)) { if (long) setTimeout(() => playPack('whistle', v * 3), 1000); return; }
       tone(2850, long ? .9 : .32, 'square', v * .3, -40);
       tone(2920, long ? .9 : .32, 'sine', v, 30);
       if (long) setTimeout(() => tone(2880, .55, 'sine', v), 1000);
     }
+    // Sons de pacote gráfico (data:audio em base64): decodificados uma vez no próprio WebAudio, sem rede.
+    const packBuffers = new Map();
+    function packSound(kind) {
+      const pack = packs.find(item => item.enabled && item.sounds?.[kind]);
+      if (!pack || !ac) return null;
+      const id = pack.id + '|' + kind;
+      if (packBuffers.has(id)) return packBuffers.get(id);
+      packBuffers.set(id, null);
+      try {
+        const raw = atob(pack.sounds[kind].split(',')[1] || ''), bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        ac.decodeAudioData(bytes.buffer).then(buffer => packBuffers.set(id, buffer), () => {});
+      } catch { /* som inválido: fica o sintetizado */ }
+      return null;
+    }
+    function playPack(kind, volume) {
+      const buffer = packSound(kind);
+      if (!buffer) return false;
+      const src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = buffer; g.gain.value = volume; src.connect(g).connect(master); src.start();
+      return true;
+    }
     function burst(kind) {
       if (!enabled || !ensure()) return;
+      if (playPack(kind === 'chance' ? 'crowd' : kind, (kind === 'goal' ? get().audio.celebration : get().audio.crowd) * .9)) return;
       const a = get().audio, now = ac.currentTime;
       const peak = kind === 'goal' ? .9 * a.celebration : kind === 'boo' ? .35 : kind === 'chance' ? .5 : .3;
       const g = ac.createGain(), f = ac.createBiquadFilter(), src = ac.createBufferSource();

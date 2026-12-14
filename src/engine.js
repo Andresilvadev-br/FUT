@@ -1791,8 +1791,28 @@ globalThis.V2 = (() => {
         if (club.ticket !== price) club.occupancy = [];
         const option = !club.works && avg > .9 && worksOptions(club).find(entry => entry.seats === 5000);
         if (option && club.budget > option.cost * 4) {
+          ensureArena(club);
           cash(club, state.week, 'Obra · ampliação de ' + option.seats.toLocaleString('pt-BR') + ' lugares', -option.cost, 'estadio');
-          club.works = { seats: option.seats, left: option.rounds, total: option.rounds };
+          club.works = { kind: 'expand', seats: option.seats, left: option.rounds, total: option.rounds };
+        }
+        // Estádio cheio que bateu no limite do estilo: reforma para o próximo (só clube com folga grande no caixa).
+        const style = arenaOf(club).style;
+        if (!club.works && avg > .92 && capacityOf(club) + 2000 > ARENA_STYLES[style].max) {
+          const next = arenaOptions(club).styles.find(item => item.allowed && !item.current && ARENA_STYLES[item.id].max > ARENA_STYLES[style].max);
+          if (next && club.budget > next.cost * 5) {
+            ensureArena(club);
+            cash(club, state.week, 'Reforma · ' + next.name.toLowerCase(), -next.cost, 'estadio');
+            club.works = { kind: 'style', style: next.id, seats: 0, left: next.rounds, total: next.rounds };
+          }
+        }
+      }
+      // Melhorias da CPU: clube com caixa muito folgado investe aos poucos (sorteio fixo pela semente, nada aleatório).
+      if (!club.upgrade && hash(state.seed + '|arena|' + state.year + '|' + state.week + '|' + club.id) % 12 === 0) {
+        const pick = arenaOptions(club).upgrades.filter(item => item.next && ['roof', 'access', 'seats', 'lights', 'screen'].includes(item.key)).sort((a, b) => a.next.cost - b.next.cost)[0];
+        if (pick && club.budget > pick.next.cost * 6 + wagesOf(club) * 6) {
+          ensureArena(club);
+          cash(club, state.week, 'Obra · ' + pick.name.toLowerCase() + ': ' + pick.levels[pick.next.level].toLowerCase(), -pick.next.cost, 'estadio');
+          club.upgrade = { key: pick.key, level: pick.next.level, left: pick.next.rounds, total: pick.next.rounds };
         }
       }
       const wages = wagesOf(club);

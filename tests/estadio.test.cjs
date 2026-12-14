@@ -81,3 +81,16 @@ test('obra antiga (save sem tipo) continua sendo ampliação; nome do estádio',
   assert.equal(V2.renameStadium(state, club.id, '  Arena   <b>do Povo</b> '), 'Arena do Povo');
   assert.throws(() => V2.renameStadium(state, club.id, 'a'), /3 letras/);
 });
+
+test('CPU rica investe no estádio aos poucos (determinístico pela semente)', () => {
+  const run = () => {
+    const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'arena-cpu');
+    const cpu = Object.values(state.clubs).filter(club => club.country === 'BRA' && club.id !== 'bra-1-1').slice(0, 6);
+    for (const club of cpu) club.budget = 400e6;
+    for (let i = 0; i < 14; i++) round(state);
+    return cpu.map(club => JSON.stringify([club.arena && Object.fromEntries(Object.entries(club.arena).filter(([k]) => k !== 'start')), club.upgrade || null]));
+  };
+  const a = run();
+  assert.deepEqual(a, run());
+  assert.ok(a.some(item => !item.startsWith('[null')), 'algum clube rico fez obra');
+});

@@ -85,6 +85,8 @@
       if (!reducedMotion) umx.bind(document);
     }
   } catch { umx = null; }
+  // Pacotes gráficos (estádios, cores, faixas, sons): carregados do aparelho ao abrir o jogo, sem internet.
+  window.UltraPitch?.packs.load().catch(() => {});
   function motionEnter(el, spring = 'page', from = { y: 10, opacity: 0 }) {
     if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === '1') return;
     try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from }); } catch { /* sem animação */ }
@@ -1687,7 +1689,7 @@
     stadiumHero?.view.destroy?.();
     const view = UltraPitch.createView(canvas, { mine: ['home'] });
     const capacity = V2.capacityOf(club), rival = Object.values(career.clubs).find(other => other.id !== club.id && other.country === club.country && other.division === club.division) || club;
-    view.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * .82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: stadiumArena(club), time: 'tarde', weather: 'limpo' }));
+    view.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * .82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), custom: Boolean(club.arena || arenaPreview) }, time: 'tarde', weather: 'limpo' }));
     const hero = stadiumHero = { view, canvas };
     const loop = now => { if (stadiumHero !== hero || !canvas.isConnected) { view.destroy?.(); return; } view.draw({ running: false }, now); requestAnimationFrame(loop); };
     requestAnimationFrame(loop);
@@ -3175,7 +3177,7 @@
     const derby = home.country === away.country && ((home.city && home.city === away.city) || (home.state && home.state === away.state && home.division === 1 && away.division === 1));
     const final = entry.fixture.cup && /final/i.test(entry.fixture.stage || '') && !/oitavas|quartas|semi/i.test(entry.fixture.stage || '');
     const capacity = home.capacity || (V2.capacityOf ? V2.capacityOf(home) : 20000);
-    const model = UltraPitch.stadiumFor(home, away, { capacity, crowd: entry.crowd ?? capacity * .6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home), awayLook: kitColors(away), arena: home.guest || String(home.id).startsWith('sel:') ? null : V2.arenaOf(home), stadiumName: home.stadium });
+    const model = UltraPitch.stadiumFor(home, away, { capacity, crowd: entry.crowd ?? capacity * .6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home), awayLook: kitColors(away), arena: home.guest || String(home.id).startsWith('sel:') ? null : { ...V2.arenaOf(home), custom: Boolean(home.arena) }, stadiumName: home.stadium });
     model.label = final ? 'Final' : derby ? 'Clássico' : '';
     return (live.upModels[index] = model);
   }
@@ -3590,7 +3592,7 @@
   const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
-  window.__brasfcTest = { draft: () => draft, catalog: () => activeCatalog() }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
+  window.__brasfcTest = { draft: () => draft, catalog: () => activeCatalog(), results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;
