@@ -3,6 +3,7 @@
 const assert = require('node:assert/strict');
 const test = require('node:test');
 require('../src/engine.js');
+require('../src/saves.js');
 
 const base = V2.defaultCatalog();
 const career = (coaches, seed = 'integra') => V2.createCareer(base, ['BRA', 'ARG'], coaches, seed);
@@ -729,6 +730,37 @@ test('evolução: cada jogador tem teto próprio, jovens sobem com variedade e s
   club.youth = [kid];
   while (!state.complete) round(state);
   assert.ok(kid.skill - 45 <= 7, 'júnior subiu ' + (kid.skill - 45));
+});
+
+test('mundo completo: ligas não escolhidas vendem jogadores e os convidados das copas mudam a cada temporada', () => {
+  const catalog = V2.defaultCatalog();
+  const state = V2.createCareer(catalog, ['BRA'], [{ name: 'A', clubId: 'bra-1-1' }], 'mundo');
+  assert.ok(V2.attachWorld(state, catalog));
+  const world = V2.worldClubs(state);
+  assert.ok(world.length > 50 && world.every(club => !state.clubs[club.id]));
+  const size = JSON.stringify(state).length;
+  // Comprar de um clube do mundo: ele entra na carreira como convidado e o jogador muda de clube sem duplicar.
+  const target = world.find(club => club.country === 'ENG');
+  const player = [...target.players].sort((a, b) => b.skill - a.skill)[3];
+  const club = V2.adoptClub(state, target.id);
+  assert.ok(club.guest && club.touched && JSON.stringify(state).length > size);
+  const me = state.clubs['bra-1-1'];
+  me.budget = 5e9;
+  while (!V2.marketWindow(state, me)) round(state);
+  V2.transfer(state, club.id, me.id, player.id, false, V2.playerPrice(player) * 2);
+  assert.ok(me.players.some(p => p.id === player.id) && !club.players.some(p => p.id === player.id));
+  // A IA não compra de convidados.
+  assert.throws(() => V2.transfer(state, club.id, 'bra-1-2', club.players[0].id), /inválidos/);
+  const guests = () => new Set(Object.values(state.clubs).filter(c => c.guest && !c.touched).map(c => c.id));
+  const before = guests();
+  while (!state.complete) round(state);
+  V2.nextSeason(state);
+  const after = guests();
+  assert.ok([...after].some(id => !before.has(id)), 'novos convidados nas copas');
+  assert.ok(state.clubs[target.id], 'clube com quem negociou continua na carreira');
+  const ids = new Set();
+  for (const c of [...Object.values(state.clubs), ...V2.worldClubs(state)]) for (const p of c.players) { assert.ok(!ids.has(p.id), 'jogador duplicado ' + p.id); ids.add(p.id); }
+  V2Saves.validate(JSON.parse(JSON.stringify(state)));
 });
 
 test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {

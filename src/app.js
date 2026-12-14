@@ -657,7 +657,7 @@
   }
   function squadValue(club) { return club.players.reduce((sum, player) => sum + V2.playerPrice(player), 0); }
   function findPlayer(clubId, playerId) {
-    return career.clubs[clubId]?.players.find(player => player.id === playerId) || null;
+    return (career.clubs[clubId] || V2.worldClub(career, clubId))?.players.find(player => player.id === playerId) || null;
   }
 
   /* ---------- carreira: moldura ---------- */
@@ -878,8 +878,8 @@
   function marketSearch(club) {
     const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split('-').map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [], watched = marketTab === 'observados' ? new Set(club.watch || []) : null;
-    for (const other of Object.values(career.clubs)) {
-      if (other.id === club.id || other.guest) continue;
+    for (const other of [...Object.values(career.clubs), ...V2.worldClubs(career)]) {
+      if (other.id === club.id || isHuman(other.id)) continue;
       if (market.league && other.country + '-' + other.division !== market.league) continue;
       if (market.club && other.id !== market.club) continue;
       for (const player of other.players) {
@@ -948,7 +948,16 @@
   function marketView(club) {
     const leagues = Object.entries(career.leagues).filter(([id]) => career.definitions[id.split('-')[0]])
       .sort(([a, x], [b, y]) => career.definitions[a.split('-')[0]].name.localeCompare(career.definitions[b.split('-')[0]].name, 'pt-BR') || x.number - y.number || a.localeCompare(b));
-    const clubs = market.league ? Object.values(career.clubs).filter(entry => entry.country + '-' + entry.division === market.league && entry.id !== club.id)
+    // Ligas não escolhidas também entram no filtro: os clubes delas vendem jogadores, mas não são jogáveis.
+    if (V2.worldOn(career)) {
+      const playing = new Set(leagues.map(([id]) => id));
+      const extra = Object.values(career.definitions).filter(def => !career.countries.includes(def.country || '')).flatMap(def =>
+        (def.divisions || []).map(division => [(def.country || '') + '-' + division.number, { name: division.name + ' (mundo)', number: division.number }]))
+        .filter(([id]) => !playing.has(id) && career.definitions[id.split('-')[0]])
+        .sort(([a, x], [b, y]) => career.definitions[a.split('-')[0]].name.localeCompare(career.definitions[b.split('-')[0]].name, 'pt-BR') || x.number - y.number);
+      leagues.push(...extra);
+    }
+    const clubs = market.league ? [...Object.values(career.clubs), ...V2.worldClubs(career)].filter(entry => entry.country + '-' + entry.division === market.league && entry.id !== club.id)
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) : [];
     const select = (name, label, first, items) => '<select data-input="mk-' + name + '" aria-label="' + label + '" class="' + (market[name] ? 'on' : '') + '"><option value="">' + first + '</option>' +
       items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select>';
@@ -3407,7 +3416,20 @@
     const cls = node.className && typeof node.className === 'string' ? node.className.split(' ')[0] : node.tagName;
     return cls + '#' + [...app.querySelectorAll('.' + cls)].indexOf(node);
   }
+  // Liga o banco de dados à carreira: os clubes das ligas não escolhidas aparecem no Mercado (só para contratar).
+  const worldTried = new WeakSet();
+  function linkWorld() {
+    if (!career || worldTried.has(career)) return;
+    worldTried.add(career);
+    V2.attachWorld(career, activeCatalog());
+  }
+  // Clube da carreira ou, se for do resto do mundo, trazido para a carreira na hora (ficha, proposta, empréstimo).
+  function clubFor(id) {
+    if (career.clubs[id]) return career.clubs[id];
+    return V2.worldClub(career, id) ? V2.adoptClub(career, id) : null;
+  }
   function render() {
+    linkWorld();
     document.documentElement.dataset.theme = theme; captionTheme();
     if (route === 'career' && career?.negotiation && career.negotiation.step !== 'done' && !(career.offers || []).some(entry => entry.id === career.negotiation.offerId)) delete career.negotiation;
     if (route === 'career' && career?.negotiation && (!modal || !['handoff', 'negotiation'].includes(modal.type)) && !live) modal = { type: 'handoff' };
@@ -3756,6 +3778,7 @@
         render(); break;
       case 'pick': {
         const [club, player] = value.split('|');
+        if (!career.clubs[club]) { clubFor(club); await remember(true); }
         selected = { club, id: player };
         // Celular: sem painel lateral, o toque no jogador abre a ficha com as ações.
         if (window.BRASFCMobile?.layout && findPlayer(club, player)) modal = { type: 'player', club, id: player };
@@ -4037,7 +4060,9 @@
       }
       case 'free-open': modal = { type: 'free', id: value }; render(); break;
       case 'precontract-open': {
-        const [from, id] = value.split('|'); modal = { type: 'precontract', from, id }; render(); break;
+        const [from, id] = value.split('|');
+        if (!career.clubs[from]) { clubFor(from); await remember(true); }
+        modal = { type: 'precontract', from, id }; render(); break;
       }
       case 'renew-talk': modal = { type: 'renew-talk', id: value }; render(); break;
       case 'contract-sign': {
@@ -4057,6 +4082,7 @@
       }
       case 'offer': {
         const [from, player] = value.split('|');
+        if (!career.clubs[from]) { clubFor(from); await remember(true); }
         modal = { type: 'buy', from, id: player }; render(); break;
       }
       case 'bid': {
