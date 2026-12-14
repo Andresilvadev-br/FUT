@@ -4942,7 +4942,7 @@ globalThis.V2 = (() => {
     if ((winless === -1 ? form.length : winless) >= 4) return { topic: 'sequencia_ruim', n: winless === -1 ? form.length : winless, p: .6 };
     if ((unbeaten === -1 ? form.length : unbeaten) >= 5) return { topic: 'sequencia_boa', n: unbeaten === -1 ? form.length : unbeaten, p: .45 };
     if (office.board < 45) return { topic: 'pressao', p: .4 };
-    if (result && result.hg !== result.ag) return { topic: (side === 'home') === (result.hg > result.ag) ? 'goleada' : 'derrota', rival: teamOf(state, side === 'home' ? result.away : result.home)?.name || '', p: .12, soft: true };
+    if (result && result.hg !== result.ag) return { topic: (side === 'home') === (result.hg > result.ag) ? 'goleada' : 'derrota', rival: teamOf(state, side === 'home' ? result.away : result.home)?.name || '', p: .3, soft: true };
     return null;
   }
   function pressConference(state, index, topic) {

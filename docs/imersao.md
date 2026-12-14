@@ -1,0 +1,109 @@
+# Football Immersion Update
+
+O que mudou na partida 2D e na carreira, e como cada parte se liga ao motor. Regra de ouro: **o motor decide, a tela mostra**. Nenhuma animação altera um resultado, e tudo funciona offline.
+
+## Partida 2D
+
+### Jogadas do motor
+O motor rápido (`FastMatch`) anota em cada finalização (`event.visual.look`, fora do evento: replay e saves não mudam) estes dados:
+
+- de onde saiu o chute;
+- se a jogada veio de contra-ataque ou pelos lados;
+- quantos passes teve;
+- a pressão sofrida.
+
+A partir disso a tela escolhe uma das seis jogadas: contra-ataque, cruzamento, troca de passes, enfiada, jogada individual ou construção. Termina sempre no ponto de chute que o motor calculou. Uma defesa vira rebote ou encaixe, conforme o xG.
+
+### Trajetória da bola
+O gol mira o ponto onde a bola cruza a linha, sempre dentro da rede, mesmo em ângulo fechado. Chute para fora passa fora, e bola na trave bate na trave.
+
+### Gol pela perspectiva do treinador
+O banner muda conforme quem marcou:
+
+| Perspectiva | O que aparece |
+| --- | --- |
+| Seu gol | "GOL!" com escudo, autor e assistência, festa no som e partículas |
+| Gol sofrido | "Gol do XXX", torcida lamentando, sem festa |
+| Confronto direto entre dois humanos | Nome do treinador que marcou |
+
+O time que marcou pisca no placar do gramado.
+
+### Câmera lenta inteligente
+Botão **🎬 Lance em 1x**, ligado por padrão e salvo no aparelho. Só funciona acima de 1x.
+
+Nos lances de perigo real a partida volta sozinha para 1x até o desfecho (máximo de 9 s) e depois retoma a velocidade escolhida. São eles:
+
+- pênalti;
+- cara a cara;
+- contra-ataque;
+- finalização perigosa;
+- lance decisivo no fim.
+
+O relógio do motor é o mesmo para todas as telas: no multiplayer local o jogo fica sincronizado.
+
+### Atmosfera e invasões
+A relação da torcida com o clube do treinador deixa a arquibancada mais quieta ou mais animada, e há vaia na derrota em casa.
+
+A invasão de campo é decidida pelo motor (`V2.pitchInvasion`), com a mesma regra e a mesma semente na tela ao vivo e no fim da rodada:
+
+- **Festa**: o mandante garante título, acesso ou permanência (vindo da zona) em casa com aquele resultado. Probabilidade de 60% para título e 45% para os demais.
+- **Protesto**: goleada sofrida em casa (3 gols ou mais) com a torcida abaixo de 34, ou clássico perdido por 2 gols com a torcida abaixo de 40.
+
+Consequências:
+
+- Multa e notícia.
+- Efeito na diretoria, torcida, imprensa e elenco do treinador.
+- No protesto, metade do estádio interditada no próximo jogo em casa: menos público e menos bilheteria.
+
+## Carreira
+
+### Relações
+Cada treinador humano tem quatro medidores de 0 a 100: diretoria, torcida, imprensa e elenco (`coach.office`). Eles são criados sob demanda, então saves antigos abrem normalmente.
+
+Os medidores mudam devagar, conforme:
+
+- o resultado contra o esperado para o confronto (clássico pesa mais para a torcida);
+- a campanha contra a meta;
+- as finanças;
+- entrevistas e promessas.
+
+### Metas dinâmicas
+A meta da temporada (título, acesso, topo, meio ou permanência) vem de três fatores:
+
+- força do elenco;
+- dinheiro em relação à liga;
+- títulos recentes.
+
+A diretoria revê a meta a cada trimestre, mudando no máximo uma posição por vez.
+
+### Imprensa
+Há coletivas depois de goleadas, derrotas, sequências boas ou ruins, antes de clássicos e em momentos de pressão. O treinador escolhe entre seis posturas:
+
+- diplomático;
+- confiante;
+- humilde;
+- defensivo;
+- crítico;
+- provocador.
+
+O efeito de cada postura depende do contexto: provocar antes do clássico inflama a torcida, e ser humilde após uma derrota acalma a diretoria. A postura mexe na moral do elenco. Promessa de vitória ("confiante" ou "provocador") cobra o preço se o time perder o próximo jogo.
+
+### Diretoria e promessas
+Há reuniões no início da temporada, na crise, no elogio e na revisão de meta. Nelas o treinador pode prometer:
+
+- uma posição na tabela;
+- 7 pontos em 4 jogos.
+
+Promessa cumprida rende confiança; promessa quebrada custa caro. O elogio pode trazer aporte financeiro.
+
+### Pressão integrada
+Cada clube tem a sua paciência: os grandes cobram mais rápido. A demissão usa a confiança acumulada da diretoria, com limites ajustados pela paciência do clube, e nunca acontece por um jogo isolado.
+
+## Validação
+
+| Verificação | Resultado |
+| --- | --- |
+| `npm test` | 186 testes passando, incluindo `escritorio.test.cjs`, `torcida.test.cjs` e as jogadas do motor em `pitch2d.test.cjs` |
+| Simulação longa (todos os países, 4 treinadores, 3 temporadas) | 134 ms por rodada, contra 142 ms antes; relações sempre entre 0 e 100; nenhuma demissão arbitrária; cerca de 5 a 8 invasões festivas por temporada no mundo todo |
+| Motor de partidas | Resultados idênticos aos de antes (a anotação visual não entra no evento) |
+| Visual (PC 1600×900 e iPhone 13) | Jogadas, câmera lenta, banner por perspectiva, reunião/coletiva e invasão (festa e protesto) sem erros no console |
