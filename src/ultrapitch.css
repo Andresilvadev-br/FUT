@@ -274,3 +274,28 @@ html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { font-size: .82em;
 html[data-mob="port"] .upx-grid.n1 .upx-stats:not([style]) ~ .upx-feed:not([style]),
 html[data-mob="port"] .upx-grid.n1 .upx-feed:not([style]) { top: auto; bottom: 50px; max-height: calc(100% - min(60%, 86vw) - 160px); }
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
+
+/* Gol pela perspectiva do treinador: festa no gol do meu time, anúncio contido no gol sofrido. */
+.mm-banner .mm-crest { display: grid; place-items: center; margin-bottom: 4px; }
+.mm-banner .mm-crest .crest { width: clamp(44px, 11vmin, 76px); height: clamp(44px, 11vmin, 76px); font-size: 1.1em; box-shadow: 0 0 0 3px #fff3, 0 8px 26px #000a; }
+.mm-banner.ours b, .mm-banner.duel b { font-size: clamp(2.4rem, 11vmin, 4.2rem); }
+.mm-banner.home.ours, .mm-banner.home.duel { background: radial-gradient(60% 60% at 50% 50%, color-mix(in srgb, var(--home) 45%, #000a), transparent 78%); }
+.mm-banner.away.ours, .mm-banner.away.duel { background: radial-gradient(60% 60% at 50% 50%, color-mix(in srgb, var(--away) 45%, #000a), transparent 78%); }
+.mm-banner.against { background: radial-gradient(55% 50% at 50% 50%, #000b, transparent 75%); }
+.mm-banner.against b { font-size: clamp(1.4rem, 6vmin, 2.2rem); color: #ff8a80; text-shadow: 0 2px 0 #2a0d0d, 0 0 16px #ff8a8055; }
+.mm-banner.against .mm-crest .crest { width: clamp(34px, 8vmin, 52px); height: clamp(34px, 8vmin, 52px); filter: saturate(.7); }
+/* Placar: o lado que marcou acende. */
+.upx-team.scored { animation: upx-scored 3.2s ease-out; }
+@keyframes upx-scored { 0%, 60% { background: color-mix(in srgb, var(--up-accent, #c5fb79) 35%, transparent); } 100% { background: transparent; } }
+.upx-team.home.scored { --up-accent: var(--home); } .upx-team.away.scored { --up-accent: var(--away); }
+html[data-mob] .upx-team .crest.tiny { display: inline-grid; width: 14px; height: 14px; }
+@media (prefers-reduced-motion: reduce) { .upx-team.scored { animation: none; background: color-mix(in srgb, var(--up-accent, #c5fb79) 25%, transparent); } }
+
+/* Câmera lenta inteligente: vinheta e selo "1x · motivo" enquanto o lance de perigo passa devagar. */
+.slowmo .upx-stage, .slowmo .mm-pitch { box-shadow: inset 0 0 70px #000c; transition: box-shadow .4s; }
+.slowmo.upx, .slowmo.mm { position: relative; }
+.slowmo[data-slow]::after { content: attr(data-slow); position: absolute; right: 10px; top: 10px; z-index: 6; padding: 3px 9px; border-radius: 999px; background: #000b;
+  color: var(--up-accent, #c5fb79); font: 800 .72rem/1.4 system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; animation: slowmo-in .35s ease-out; }
+@keyframes slowmo-in { from { opacity: 0; translate: 0 -6px; } }
+[data-action="live-slowmo"].on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 22%, transparent); }
+html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }

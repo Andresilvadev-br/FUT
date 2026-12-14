@@ -1,4 +1,4 @@
-import { Match, type MatchOptions } from '#lib/engine/match.ts';
+import { Match, annotate, type MatchOptions } from '#lib/engine/match.ts';
 import { FORMATIONS } from '#lib/domain/tactics.ts';
 import { createRng, deriveSeed } from '#lib/domain/rng.ts';
 import type { EnginePlayer, PlayerState, Side, TeamSetup } from '#lib/engine/types.ts';
@@ -52,6 +52,8 @@ export class FastMatch extends Match {
       this.shooter = this.pick(side, (player, state) => (event.penalty ? 1 : scoringRole[slots[state.slot].position]) *
         (player.attributes.finalizacao + player.attributes.compostura)) ?? this.onPitch(side)[0];
       this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
+      // Onde e como a chance nasceu, só para a animação (fora dos dados do evento).
+      if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
     } else if (type === 'goal') {
       this.score[side]++;
       const assist = event.penalty || event.ownGoal ? undefined : this.pick(side, player => player.position === 'GOL' ? 0 : player.attributes.passe, this.shooter?.id)?.id;

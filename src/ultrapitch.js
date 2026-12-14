@@ -372,9 +372,9 @@ globalThis.UltraPitch = (() => {
       if (!enabled || !ensure()) return;
       if (playPack(kind === 'chance' ? 'crowd' : kind, (kind === 'goal' ? get().audio.celebration : get().audio.crowd) * .9)) return;
       const a = get().audio, now = ac.currentTime;
-      const peak = kind === 'goal' ? .9 * a.celebration : kind === 'boo' ? .35 : kind === 'chance' ? .5 : .3;
+      const peak = kind === 'goal' ? .9 * a.celebration : kind === 'boo' ? .35 : kind === 'groan' ? .42 : kind === 'chance' ? .5 : .3;
       const g = ac.createGain(), f = ac.createBiquadFilter(), src = ac.createBufferSource();
-      src.buffer = noise.buffer; f.type = kind === 'boo' ? 'lowpass' : 'bandpass'; f.frequency.value = kind === 'boo' ? 380 : kind === 'goal' ? 1200 : 900; f.Q.value = .7;
+      src.buffer = noise.buffer; f.type = kind === 'boo' || kind === 'groan' ? 'lowpass' : 'bandpass'; f.frequency.value = kind === 'boo' ? 380 : kind === 'groan' ? 520 : kind === 'goal' ? 1200 : 900; f.Q.value = .7;
       const dur = kind === 'goal' ? 4.5 : kind === 'chance' ? 1.6 : 2;
       g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(peak * a.crowd * .5, now + (kind === 'goal' ? .12 : .4)); g.gain.exponentialRampToValueAtTime(.0001, now + dur);
       src.connect(f).connect(g).connect(master); src.start(now, Math.random()); src.stop(now + dur + .1);
@@ -965,18 +965,20 @@ globalThis.UltraPitch = (() => {
       return list;
     }
     // ---------- reações ----------
-    // type: goal | chance | save | miss | penalty | foul | card | boo | kickoff | half | end | sub | injury | offside
+    // type: goal | goal-mine | chance | save | miss | penalty | foul | card | boo | kickoff | half | end | sub | injury | offside
     function react(type, side) {
       const m = v.model; if (!m) return;
       const fan = side || 'home', rival = fan === 'home' ? 'away' : 'home';
       const bump = (s, val) => { v.excite[s] = clamp(Math.max(v.excite[s], val), 0, 1.4); };
       switch (type) {
-        case 'goal':
+        case 'goal': case 'goal-mine':
           bump(fan, 1.4); v.mood[fan] = 1; v.mood[rival] = -.6; v.excite[rival] = .1;
           if (v.cfg.flares && v.q.particles) flares(fan, 1);
           if ((m.lights ?? 0) >= 3 && fan === 'home' && !reduced()) v.show = 3.2;
           confetti(fan);
-          Audio.burst('goal');
+          // Gol do visitante: o grosso da torcida (da casa) lamenta; a festa é só do setor visitante.
+          // Gol do treinador humano é sempre festa no som.
+          if (fan === 'away' && type !== 'goal-mine') { Audio.burst('groan'); Audio.burst('chance'); } else Audio.burst('goal');
           break;
         case 'chance': bump(fan, .85); bump(rival, .5); Audio.burst('chance'); break;
         case 'penalty': bump('home', .9); bump('away', .9); break;

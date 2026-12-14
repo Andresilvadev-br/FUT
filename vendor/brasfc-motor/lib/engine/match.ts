@@ -2144,7 +2144,7 @@ export const HALF_LENGTH_TICKS = 45 * 60;
  * Detalhe só para a animação (cabeceio, tipo de defesa, rebote). Fica fora dos dados do evento (não enumerável):
  * não entra em saves nem em comparações de eventos e não muda nenhum sorteio.
  */
-function annotate(e: MatchEvent | null, info: Record<string, unknown>) {
+export function annotate(e: MatchEvent | null, info: Record<string, unknown>) {
 	if (!e) return;
 	const current = (e as MatchEvent & { visual?: Record<string, unknown> }).visual || {};
 	Object.defineProperty(e, 'visual', { value: { ...current, ...info }, enumerable: false, configurable: true, writable: true });

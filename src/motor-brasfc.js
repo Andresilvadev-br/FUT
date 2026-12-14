@@ -927,7 +927,7 @@ var BRASFC_MOTOR = (() => {
       pressure = fieldPressure(press, coverage, transition && !step);
       const near = PITCH.length - x;
       const danger = baseXg(x, y);
-      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure };
+      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure, wide, transition, passes: step };
       const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
       const support = cap((own.support - 3.5) * 0.036 + (wide ? (own.outlets - 1.5) * 0.037 : 0), -0.1, 0.12);
       const control = (own.control - 1) * 0.5 + (a.construcao === 1 ? 0.026 : 0);
@@ -946,7 +946,7 @@ var BRASFC_MOTOR = (() => {
         break;
       }
       if (observe && contested && ahead > 75 && rng.next() < 0.04 + (d.linha - 1) * 0.013) {
-        if (ahead > 84) return { x: ahead, y, pressure, offside: true };
+        if (ahead > 84) return { x: ahead, y, pressure, offside: true, wide, transition, passes: step };
         observe("offside");
         break;
       }
@@ -1179,7 +1179,12 @@ var BRASFC_MOTOR = (() => {
             );
             if (attack2) {
               const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((setups[side].familiarity?.setPieces ?? 60) - 60) * 8e-3 : 1;
-              chances.push({ xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false), offside: attack2.offside });
+              chances.push({
+                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false),
+                offside: attack2.offside,
+                // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
+                look: { x: attack2.x, y: attack2.y, wide: attack2.wide, counter: attack2.transition, passes: attack2.passes, pressure: attack2.pressure }
+              });
             }
           }
         }
@@ -1203,7 +1208,7 @@ var BRASFC_MOTOR = (() => {
           }
           s.shots++;
           s.xg += xg;
-          if (record) emit({ type: "shot", minute, side, xg, ...kick ? { penalty: true } : {} });
+          if (record) emit({ type: "shot", minute, side, xg, ...kick ? { penalty: true } : {}, ...!kick && chances[i]?.look ? { look: chances[i].look } : {} });
           const blockedShot = !!blocked && rng.next() < blocked;
           if (!blockedShot && rng.next() < hit) {
             s.onTarget++;
@@ -3684,6 +3689,7 @@ var BRASFC_MOTOR = (() => {
         const slots = FORMATIONS[this.teams[side].tactic.formation];
         this.shooter = this.pick(side, (player, state) => (event.penalty ? 1 : scoringRole[slots[state.slot].position]) * (player.attributes.finalizacao + player.attributes.compostura)) ?? this.onPitch(side)[0];
         this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
+        if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
       } else if (type === "goal") {
         this.score[side]++;
         const assist = event.penalty || event.ownGoal ? void 0 : this.pick(side, (player) => player.position === "GOL" ? 0 : player.attributes.passe, this.shooter?.id)?.id;

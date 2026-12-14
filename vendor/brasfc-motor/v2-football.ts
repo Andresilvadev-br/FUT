@@ -125,7 +125,8 @@ function poisson(rng: Rng, mean: number) {
 
 export type FastEvent = { type: 'goal' | 'yellow' | 'red' | 'injury' | 'penalty_miss' | 'foul' | 'corner' |
   'shot' | 'shot_saved' | 'shot_blocked' | 'shot_off' | 'pass' | 'pass_fail' | 'offside'; minute: number; side: Side;
-  penalty?: boolean; ownGoal?: boolean; xg?: number };
+  penalty?: boolean; ownGoal?: boolean; xg?: number;
+  look?: { x: number; y: number; wide: boolean; counter: boolean; passes: number; pressure: number } };
 type FastStats = { shots: number; onTarget: number; xg: number; fouls: number; corners: number; yellows: number; reds: number; penalties: number; injuries: number; possession: number };
 const empty = (): FastStats => ({ shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, yellows: 0, reds: 0, penalties: 0, injuries: 0, possession: 0 });
 
@@ -199,7 +200,7 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
       if (rng.next() < injuryChance) { s.injuries++; emit({ type: 'injury', minute: start + rng.int(1, minutes), side }); }
       const finish = measured?.[side];
       const marking = measured?.[opp];
-      const chances: { xg: number; offside?: boolean }[] = [];
+      const chances: { xg: number; offside?: boolean; look?: FastEvent['look'] }[] = [];
       if (territorial && finish && marking) {
         // A vantagem afeta quem progride e recebe espaço, antes de surgir o chute.
         const possessions = poisson(rng, opportunities * 3.35 * pace * Math.exp(sign * balance * .37) * fraction);
@@ -210,7 +211,9 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
             record ? outcome => emit({ type: outcome, minute: start + minutes, side }) : undefined);
           if (attack) {
             const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((setups[side].familiarity?.setPieces ?? 60) - 60) * .008 : 1;
-            chances.push({ xg: chanceAt(attack.x, attack.y, attack.pressure, tuning.conversion * setPieces, false), offside: attack.offside });
+            chances.push({ xg: chanceAt(attack.x, attack.y, attack.pressure, tuning.conversion * setPieces, false), offside: attack.offside,
+                // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
+                look: { x: attack.x, y: attack.y, wide: attack.wide, counter: attack.transition, passes: attack.passes, pressure: attack.pressure } });
           }
         }
       }
@@ -237,7 +240,7 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
         }
         s.shots++;
         s.xg += xg;
-        if (record) emit({ type: 'shot', minute, side, xg, ...(kick ? { penalty: true } : {}) });
+        if (record) emit({ type: 'shot', minute, side, xg, ...(kick ? { penalty: true } : {}), ...(!kick && chances[i]?.look ? { look: chances[i].look } : {}) });
         const blockedShot = !!blocked && rng.next() < blocked;
         if (!blockedShot && rng.next() < hit) {
           s.onTarget++;

@@ -115,7 +115,7 @@
     const el = document.querySelector('.std-jobs');
     if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === '1') return;
     try {
-      umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'bouncy', from: { y: -12, scale: .96, opacity: 0 } });
+      umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'wobble', from: { y: -12, scale: .96, opacity: 0 } });
       const r = el.getBoundingClientRect();
       umx.effects?.burst?.({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 30, speed: 260, life: .8, color: '#c5fb79' });
     } catch { /* sem animação */ }
@@ -3387,6 +3387,7 @@
       view.setup(upModel(index));
       live.upViews[index] = view;
       const mm = { index, root, dir, view, el, key: '', labels: new Map(), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
+      if (live.slow && performance.now() < live.slow.until) { root.classList.add('slowmo'); root.setAttribute('data-slow', '1x · ' + live.slow.label); }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
       if (fresh && entry.match.tick < 60) dir.start('home', { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
@@ -3494,7 +3495,7 @@
     if (mm.el.score.innerHTML !== score) {
       const changed = mm.el.score.innerHTML !== '';
       mm.el.score.innerHTML = score;
-      if (changed && umx && !reduceMotion()) { try { umx.animate(mm.el.score, { scale: 1 }, { spring: 'bouncy', from: { scale: 1.45 } }); } catch { /* sem animação */ } }
+      if (changed && umx && !reduceMotion()) { try { umx.animate(mm.el.score, { scale: 1 }, { spring: 'wobble', from: { scale: 1.45 } }); } catch { /* sem animação */ } }
     }
     const label = live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : clock.label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
@@ -3548,26 +3549,116 @@
     if (umx && !reduceMotion()) { try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'snappy', from: { y: -8, scale: .9, opacity: 0 } }); } catch { /* sem animação */ } }
   }
   function mobileGoal(mm, side, scorer, assist) {
-    if (!mm?.root.isConnected) return;
-    const match = live.entries[mm.index].match, el = mm.el.banner, team = teamOf(live.entries[mm.index].fixture[side]);
+    if (!mm?.root.isConnected) return false;
+    const entry = live.entries[mm.index], match = entry.match, el = mm.el.banner, team = teamOf(entry.fixture[side]);
     const who = id => { const player = id && match.player(id); return player ? '<i>' + (player.number || '') + '</i>' + esc(player.name) : ''; };
-    el.innerHTML = '<b>GOL!</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + '</span>' + (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + '</span>' : '') + '<small>' + esc(team.name) + '</small>';
+    // Perspectiva do treinador: gol do meu time (festa), gol sofrido (contido), confronto direto (diz quem marcou).
+    const rival = side === 'home' ? 'away' : 'home', humans = humanSidesOf(entry);
+    const view = humans.includes(side) ? (humans.includes(rival) ? 'duel' : 'ours') : humans.includes(rival) ? 'against' : 'neutral';
+    const coachName = view === 'duel' ? coachOfSide(entry, side)?.name : '';
+    const head = view === 'against' ? 'Gol do ' + esc(teamAbbr(team)) : 'GOL!';
+    el.innerHTML = '<span class="mm-crest">' + crest(team) + '</span><b>' + head + '</b><span class="mm-who">' + (who(scorer) || esc(team.name)) + '</span>' +
+      (assist ? '<span class="mm-who assist"><em>Assistência</em>' + who(assist) + '</span>' : '') +
+      '<small>' + (coachName ? esc(coachName) + ' · ' : '') + esc(team.name) + '</small>';
     // Quem marcou e quem deu o passe brilham no campo.
     mm.flash = { until: performance.now() + 2800, ids: new Map([[scorer, 'scorer'], [assist, 'assist']].filter(([id]) => id)) };
-    el.className = 'mm-banner show ' + side;
+    el.className = 'mm-banner show ' + side + ' ' + view;
+    // Placar: o lado que marcou acende por alguns segundos.
+    const cell = mm.root.querySelector('.upx-team.' + side);
+    if (cell) { cell.classList.remove('scored'); void cell.offsetWidth; cell.classList.add('scored'); setTimeout(() => cell.classList.remove('scored'), 3200); }
     mm.root.classList.add('goal-' + side);
     clearTimeout(mm.goalTimer);
     mm.goalTimer = setTimeout(() => { release(el); el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 2600 / Math.sqrt(Math.max(1, live?.speed || 1) / 2 + .5));
     if (umx && !reduceMotion()) {
       try { umx.animate(el, { scale: 1, opacity: 1 }, { spring: 'snappy', from: { scale: .35, opacity: 0 } }); } catch { /* sem animação */ }
-      try {
+      // Escudo entra girando e quica (gol do meu time com mais força).
+      const badge = el.querySelector('.mm-crest');
+      if (badge) try { umx.animate(badge, { scale: 1, rotate: 0 }, { spring: view === 'against' ? 'gentle' : 'wobble', from: { scale: view === 'against' ? .7 : .2, rotate: view === 'against' ? 0 : -200 } }); } catch { /* sem animação */ }
+      if (cell?.querySelector('.crest')) try { umx.animate(cell.querySelector('.crest'), { scale: 1 }, { spring: 'wobble', from: { scale: 1.9 } }); } catch { /* sem animação */ }
+      if (view !== 'against') try {
         const r = el.getBoundingClientRect();
         umx.effects?.burst?.({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: mm.view.lowDetail ? 16 : 34, speed: 320, life: .9, color: side === 'home' ? getComputedStyle(mm.root).getPropertyValue('--home') : getComputedStyle(mm.root).getPropertyValue('--away') });
       } catch { /* sem partículas */ }
     }
+    return view === 'ours' || view === 'duel';
   }
   // Cada lance novo do motor vai para o diretor do painel (src/pitch2d.js), que monta a jogada; o texto, o placar, a
   // torcida e os destaques só reagem quando a animação chega no lance (reveal).
+  // Como o motor construiu a finalização: os passes da posse, cruzamento, drible, contra-ataque ou tabelinha.
+  // O diretor 2D repete essa construção (mesmos jogadores) em vez de inventar uma jogada qualquer.
+  const RESTARTS = new Set(['kickoff', 'goal_kick', 'free_kick', 'throw_in', 'corner', 'goal', 'half_time', 'second_half', 'foul', 'offside']);
+  function buildupOf(match, shot) {
+    const list = match.events, at = list.lastIndexOf(shot);
+    if (at < 0) return null;
+    const side = shot.side, passes = [], dribbles = [];
+    // Motor rápido: a própria chance diz de onde saiu o chute e como nasceu (contra-ataque, pelo lado, quantos passes).
+    const look = shot.visual?.look;
+    if (look) {
+      const ids = [];
+      for (let i = at - 1; i >= 0 && list[i].tick === shot.tick && ids.length < 4; i--) if (list[i].type === 'pass' && list[i].side === side && list[i].player) ids.unshift(list[i].player);
+      const u = look.x / 105 * 100, v = look.y / 68 * 100;
+      const kind = look.counter ? 'counter' : look.wide && Math.abs(look.y - 34) > 7 ? 'cross' : look.passes >= 3 ? 'tiki' : (shot.data?.xg || 0) >= .25 ? 'through' : look.pressure >= .178 ? 'solo' : 'build';
+      return { kind, passes: ids, low: true, at: side === 'home' ? [u, v] : [100 - u, 100 - v], span: 0 };
+    }
+    let cross = null, won = null, aerial = false, start = shot.tick;
+    for (let i = at - 1; i >= 0 && shot.tick - list[i].tick <= 30; i--) {
+      const e = list[i];
+      if (e.side && e.side !== side && ['pass', 'interception', 'tackle', 'clearance', 'aerial', 'dribble'].includes(e.type)) break;
+      if (RESTARTS.has(e.type)) { if ((e.type === 'corner' || e.type === 'free_kick') && e.side === side) return { kind: 'setpiece' }; break; }
+      start = e.tick;
+      if (e.type === 'pass' && e.side === side) passes.unshift(e.player, e.other);
+      else if (e.type === 'cross' && e.side === side && !cross) cross = e;
+      else if (e.type === 'dribble' && e.side === side) dribbles.unshift({ player: e.player, other: e.other });
+      else if (e.type === 'aerial' && e.side === side && e.player === shot.player) aerial = true;
+      else if ((e.type === 'interception' || e.type === 'tackle') && e.side === side) { won = e; break; }
+    }
+    const chain = passes.filter((id, i) => id && id !== passes[i - 1]);
+    const count = passes.length / 2;
+    const own = won && won.x != null ? (side === 'home' ? won.x < 52.5 : won.x > 52.5) : false;
+    const solo = dribbles.find(item => item.player === shot.player);
+    // tabelinha: A toca em B e recebe de volta logo antes de finalizar
+    const n = chain.length;
+    const onetwo = n >= 3 && chain[n - 1] === shot.player && chain[n - 3] === shot.player;
+    // infiltração: o último passe deixa o atacante na cara do gol (chance clara logo após receber)
+    const gx = shot.x == null ? null : side === 'home' ? 105 - shot.x : shot.x, gy = shot.y == null ? 0 : shot.y - 34;
+    const near = gx != null && Math.hypot(gx, gy) <= 14;
+    const through = n >= 2 && chain[n - 1] === shot.player && shot.data?.keyPassFrom && near && !shot.data?.header;
+    const kind = won && own && shot.tick - won.tick <= 14 ? 'counter' : cross ? 'cross' : solo ? 'solo' : onetwo ? 'onetwo' : count >= 6 ? 'tiki' : through ? 'through' : 'build';
+    return { kind, passes: chain, crosser: cross?.player, low: cross ? !(aerial || shot.data?.header) : undefined, dribbled: solo?.other, span: shot.tick - start,
+      at: shot.x == null ? null : [shot.x / 105 * 100, shot.y / 68 * 100] };
+  }
+  /* Câmera lenta inteligente: só em perigo real (pênalti, chance clara, contra-ataque perigoso, lance decisivo no fim),
+     o lance passa em 1x — relógio do motor e animação de todos os painéis juntos (multiplayer segue sincronizado) — e
+     depois volta à velocidade escolhida. Pode ser desligada. */
+  const SLOWMO_KEY = 'brasfc-v2:camera-lenta';
+  const slowmoOn = () => { try { return localStorage.getItem(SLOWMO_KEY) !== '0'; } catch { return true; } };
+  function dangerOf(info, entry, side) {
+    if (info.penalty) return 'Pênalti';
+    const xg = Number(info.xg) || 0, kind = info.buildup?.kind, match = entry.match;
+    const minute = match.tick / 60, diff = Math.abs((match.score?.home || 0) - (match.score?.away || 0));
+    if (xg >= .3) return kind === 'through' || kind === 'counter' ? 'Cara a cara' : 'Chance clara';
+    if (kind === 'counter' && xg >= .14) return 'Contra-ataque';
+    if (xg >= .22) return 'Finalização perigosa';
+    if (minute >= 80 && diff <= 1 && xg >= .1) return 'Lance decisivo';
+    return null;
+  }
+  function slowmoStart(label) {
+    if (!live || !slowmoOn() || (live.speed || 1) <= 1) return;
+    live.slow = { label, until: performance.now() + 9000, open: true };
+    for (const mm of live.mms || []) { mm.root?.classList.add('slowmo'); mm.root?.setAttribute('data-slow', '1x · ' + label); }
+    live.dirty = true;
+  }
+  function slowmoEnd(extra = 1400) {
+    if (!live?.slow?.open) return;
+    live.slow.open = false; live.slow.until = Math.min(live.slow.until, performance.now() + extra);
+  }
+  const slowActive = () => {
+    if (!live?.slow) return false;
+    if (performance.now() < live.slow.until) return true;
+    live.slow = null; for (const mm of live.mms || []) mm.root?.classList.remove('slowmo');
+    return false;
+  };
+  const liveSpeed = () => slowActive() ? 1 : live.speed || 1;
   function mobileEvent(event, entry, mm) {
     const dir = mm.dir, side = event.side, rival = side === 'home' ? 'away' : 'home';
     // O painel pode ter sido redesenhado (pausa, velocidade) até a animação chegar no lance: reage no atual.
@@ -3583,12 +3674,25 @@
     // O diretor chama reveal() no próprio lance: `this` traz o que a animação mostrou (trave, tipo de defesa...).
     // `visual`: detalhes que o motor anota só para a animação (cabeceio, tipo de defesa, rebote); não fazem parte do evento.
     const info = { ...(event.data || {}), ...(event.visual || {}) };
+    // Motor rápido não diz como foi a defesa: chute forte (xG alto) às vezes é espalmado para a frente, nunca para escanteio
+    // (só há escanteio na tela quando o motor manda um).
+    if (event.type === 'shot_saved' && !info.save) {
+      const list = entry.match.events, i = list.lastIndexOf(event), shot = i > 0 && list[i - 1].type === 'shot' ? list[i - 1] : null;
+      const xg = Number(shot?.data?.xg) || 0, roll = (Math.abs(Math.sin(event.tick * 12.9898 + i * 78.233)) * 43758.5453) % 1;
+      info.save = xg >= .15 && roll < .45 ? 'rebound' : 'hold';
+    }
+    if (event.type === 'shot' && !info.penalty) { try { info.buildup = buildupOf(entry.match, event); } catch { /* sem construção: o diretor monta uma */ } }
+    const OUTCOME = ['goal', 'shot_saved', 'shot_off', 'shot_blocked', 'goal_disallowed', 'penalty_miss'].includes(event.type);
     const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
-      show?.(this); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
+      show?.(this); if (OUTCOME) slowmoEnd(event.type === 'goal' ? 2600 : 1400); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
     } });
     const bubble = (text, kind) => mobileBubble(live.mms?.find(item => item.index === mm.index) || mm, text, kind);
     switch (event.type) {
-      case 'shot': push(() => view.react(event.data?.penalty ? 'penalty' : 'chance', side)); break;
+      case 'shot': {
+        const danger = dangerOf(info, entry, side);
+        push(() => { view.react(event.data?.penalty ? 'penalty' : 'chance', side); if (danger) slowmoStart(danger); });
+        break;
+      }
       case 'shot_saved': push(() => {
         const how = info.save === 'corner' ? ' espalma para escanteio' : info.save === 'rebound' ? ' espalma, rebote na área' : ' defende';
         say('save', name(event.other) + (info.header ? ' cabeceia, ' : ' finaliza, ') + name(event.player) + how);
@@ -3606,8 +3710,8 @@
           dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
           say('goal', 'GOL! ' + name(event.player) + (event.data?.assist ? ' (' + name(event.data.assist) + ')' : '') + (event.data?.ownGoal ? ' (contra)' : '') + (info.penalty ? ' (pênalti)' : info.header ? ' (de cabeça)' : '') + ' · ' + team(side));
           const current = live.mms?.find(item => item.index === mm.index) || mm;
-          mobileGoal(current, side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other);
-          current.view.react('goal', side);
+          const mine = mobileGoal(current, side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other);
+          current.view.react(mine ? 'goal-mine' : 'goal', side);
         });
         break;
       case 'penalty_miss': push(() => { say('penalty_miss', name(event.player) + ' perde o pênalti'); bubble('Pênalti perdido!'); view.react('miss', side); }); break;
@@ -3648,7 +3752,8 @@
     // Ritmo: acompanha a velocidade escolhida e acelera um pouco quando os lances se acumulam.
     // Se o campinho ficar mais de ~1 minuto de jogo atrás do motor, acelera até alcançar.
     const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
-    let scale = Math.pow(live.speed || 1, .9) * Math.min(4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
+    const slow = slowActive();
+    let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) scale *= 2.5;
     else if (dir.ended) scale = Math.min(scale, 1.6);
     const dt = frozen || snap ? 0 : Math.min(.1, elapsed / 1000) * scale;
@@ -3662,7 +3767,8 @@
     const upcoming = live.waiting ? live.panels[nextStage()] : null;
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
-      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') + btn('Tela de jogo', 'screen-ui', '', 'small');
+      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') +
+        '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Câmera lenta nos lances de perigo (volta sozinha à velocidade escolhida)">🎬<span class="sl-txt"> Lance em 1x</span></button>' + btn('Tela de jogo', 'screen-ui', '', 'small');
     const mode = live.subs !== null ? ' subs-mode' : upLive() && mobileFocus() >= 0 ? ' mm-mode up-mode' : splitView() ? ' split-mode' : '';
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
@@ -3707,7 +3813,7 @@
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
     // Entrada dos times pelo túnel: o relógio só começa depois (o resultado não muda, só o momento).
     if (live.introWait || live.mms?.some(mm => mm.root.isConnected && mm.dir.intro)) return;
-    const step = TICKS_PER_FRAME * live.speed, sequential = isSequential();
+    const step = TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
     for (const entry of live.entries) {
@@ -4506,6 +4612,14 @@
         break;
       }
       case 'live-speed': if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
+      case 'live-slowmo': {
+        const on = !slowmoOn();
+        try { localStorage.setItem(SLOWMO_KEY, on ? '1' : '0'); } catch { /* sem armazenamento */ }
+        if (!on && live?.slow) live.slow.until = 0;
+        announce(on ? 'Câmera lenta ligada: lances de perigo passam em 1x.' : 'Câmera lenta desligada.');
+        if (live) { live.dirty = true; paintLive(); }
+        return;
+      }
       case 'live-pause': if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
       case 'advanced-tactics': modal = { type: 'advanced-tactics', playerId: null }; render(); return;
       case 'tactics-reset': {
@@ -5019,7 +5133,7 @@
     }
   }
   const instant = ['postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
     if (!target || pending) return;

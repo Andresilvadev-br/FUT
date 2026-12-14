@@ -52,7 +52,7 @@ export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfi
     pressure = fieldPressure(press, coverage, transition && !step);
     const near = PITCH.length - x;
     const danger = baseXg(x, y);
-    if (near < 36 && rng.next() < cap(.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * .047, .07, .92)) return { x, y, pressure };
+    if (near < 36 && rng.next() < cap(.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * .047, .07, .92)) return { x, y, pressure, wide, transition, passes: step };
     const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
     const support = cap((own.support - 3.5) * .036 + (wide ? (own.outlets - 1.5) * .037 : 0), -.10, .12);
     const control = (own.control - 1) * .50 + (a.construcao === 1 ? .026 : 0);
@@ -63,7 +63,7 @@ export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfi
     const progress = territoryUtility(ahead - x, complete, PITCH.length - ahead, 3 + support * 20);
     if (rng.next() >= complete) { observe?.('pass_fail'); break; }
     if (observe && contested && ahead > 75 && rng.next() < .04 + (d.linha - 1) * .013) {
-      if (ahead > 84) return { x: ahead, y, pressure, offside: true };
+      if (ahead > 84) return { x: ahead, y, pressure, offside: true, wide, transition, passes: step };
       observe('offside');
       break;
     }

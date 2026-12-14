@@ -99,12 +99,12 @@ test('tática muda o jogo: posse x bola longa, laterais, bloco alto x retranca',
 });
 
 // Coerência com o motor: só entra no gol (entre as traves, abaixo do travessão) o que o motor diz que é gol.
-function shotRun(outcome, seed, penalty = false) {
+function shotRun(outcome, seed, penalty = false, buildup = null, secs = 14) {
   let s = seed; const real = Math.random; Math.random = () => (s = (s * 16807) % 2147483647) / 2147483647;
   try {
     const dir = window.BrasfcPitch.create(); dir.sync(squad()); dir.start('home');
     for (let t = 0; t < 3; t += 1 / 60) dir.update(1 / 60, {});
-    const shot = { type: 'shot', side: 'home', player: 'home9', tick: 500, data: { xg: .3, penalty, header: outcome.header || false } };
+    const shot = { type: 'shot', side: 'home', player: 'home9', tick: 500, data: { xg: .3, penalty, header: outcome.header || false, buildup } };
     let keeperGap = null;
     const ev = { tick: 500, ...outcome, data: { penalty, ...(outcome.data || {}) }, reveal() {
       // No instante da defesa (fim do chute), a bola tem de estar com o goleiro.
@@ -112,7 +112,7 @@ function shotRun(outcome, seed, penalty = false) {
     } };
     dir.push(shot); dir.push(ev);
     const cross = []; let prev = { ...dir.ball }, revealedPost = false;
-    for (let t = 0; t < 14; t += 1 / 60) {
+    for (let t = 0; t < secs; t += 1 / 60) {
       dir.update(1 / 60, {});
       const b = dir.ball;
       if (prev.x <= 100 && b.x > 100) cross.push({ y: prev.y + (b.y - prev.y) * (100 - prev.x) / Math.max(1e-6, b.x - prev.x), z: (prev.z + b.z) / 2 });
@@ -141,5 +141,31 @@ test('trajetória da bola bate com o motor: gol entra, fora sai, defesa termina 
     assert.ok(pen.cross.every(c => !inGoal(c)), 'pênalti para fora nunca entra');
     const penGoal = shotRun({ type: 'goal', side: 'home', player: 'home9' }, seed * 2909, true);
     assert.ok(penGoal.cross.length && inGoal(penGoal.cross[0]), 'pênalti convertido entra');
+  }
+});
+
+test('construção da jogada: cada tipo do motor termina em finalização coerente', () => {
+  const kinds = [
+    { kind: 'counter', passes: ['home4', 'home7'] },
+    { kind: 'cross', passes: ['home6'], crosser: 'home8', low: false },
+    { kind: 'cross', passes: [], crosser: 'home5', low: true },
+    { kind: 'solo', passes: ['home6'], dribbled: 'away3' },
+    { kind: 'onetwo', passes: ['home6', 'home10'] },
+    { kind: 'through', passes: ['home7'] },
+    { kind: 'through', passes: ['home7', 'home9'], at: [91, 58] },
+    { kind: 'build', passes: ['home6', 'home9'], at: [72, 30] },
+    { kind: 'counter', passes: ['home4', 'home9'], at: [99, 3] },
+    { kind: 'tiki', passes: ['home2', 'home3', 'home6', 'home7', 'home10'] },
+    { kind: 'build', passes: [] },
+    { kind: 'setpiece' },
+  ];
+  for (const [i, build] of kinds.entries()) for (let seed = 1; seed <= 6; seed++) {
+    const header = build.kind === 'cross' && !build.low;
+    const goal = shotRun({ type: 'goal', side: 'home', player: 'home9', other: 'home10', header, data: { header, assist: build.kind === 'onetwo' ? 'home10' : undefined } }, seed * 7919 + i, false, build, 30);
+    assert.ok(goal.cross.length >= 1 && inGoal(goal.cross[0]), build.kind + ': gol entra ' + JSON.stringify(goal.cross));
+    const off = shotRun({ type: 'shot_off', side: 'home', player: 'home9', header, data: { header, xg: .2 } }, seed * 104729 + i, false, build, 30);
+    assert.ok(off.cross.every(c => !inGoal(c)), build.kind + ': fora nunca entra');
+    const saved = shotRun({ type: 'shot_saved', side: 'away', player: 'away0', other: 'home9', data: { save: ['hold', 'corner', 'rebound'][seed % 3] } }, seed * 31337 + i, false, build, 30);
+    assert.ok(saved.cross.every(c => !inGoal(c)) && saved.keeperGap != null && saved.keeperGap < 2.6, build.kind + ': defesa termina no goleiro ' + saved.keeperGap);
   }
 });
