@@ -40,7 +40,7 @@ globalThis.BRASFCMobile = (() => {
     bar.addEventListener('click', event => {
       const what = event.target.closest('[data-mob-update]')?.dataset.mobUpdate;
       if (what === 'go') {
-        try { localStorage.setItem('brasfc-v2:recem-atualizado', version); } catch { /* sem armazenamento */ }
+        // Sem a marca de "recém-atualizado": ao reabrir, a comemoração completa (baixando → instalada) toca.
         if (native) native.post('reiniciar'); else location.reload();
       }
       if (what) bar.remove();

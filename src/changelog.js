@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.9.3',
+    date: '2026-12-14',
+    title: 'Campo mais claro',
+    summary: 'Escalação com as linhas mais espaçadas e as vagas bem visíveis, Elenco do celular rolando e a animação de atualização também no celular.',
+    highlights: [],
+    novidades: [],
+    melhorias: [
+      'Escalação: as linhas do meio e do ataque ficam mais espaçadas no campo e as vagas livres aparecem como círculos com o nome da posição, no PC e no celular.',
+      'No celular, as vagas livres só aparecem quando você escolhe ou arrasta um jogador, e aí os jogadores em campo mostram só o nome.',
+      'A animação de atualização agora aparece sempre no celular, também no modo econômico.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'No celular, a lista do Elenco à direita volta a rolar.'
+    ]
+  },
+  {
     version: '1.9.2',
     date: '2026-12-14',
     title: 'Fim de jogo',

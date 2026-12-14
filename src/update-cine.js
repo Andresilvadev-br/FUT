@@ -253,7 +253,8 @@ globalThis.BrasfcUpdate = (() => {
       if (items.length) card.querySelector('.upd-wait').insertAdjacentHTML('afterend', '<ul class="upd-notes upd-cele-notes">' + items.slice(0, 3).map((item, i) => '<li style="--i:' + i + '">' + esc(item) + '</li>').join('') + '</ul>');
       target = 0; shown = 0; paintRing(); setState('busy');
       // Download simulado em três atos (baixar, conferir, instalar), no ritmo do pop-up de verdade.
-      const total = calm() || lowFx() ? 0 : 2600, start = performance.now();
+      // Sempre mostra o progresso (também no celular e no modo econômico); só o modo calmo encurta.
+      const total = calm() ? 1400 : 2600, start = performance.now();
       const step = () => {
         if (!root || !opts.celebrate) return;
         const t = total ? Math.min(1, (performance.now() - start) / total) : 1;

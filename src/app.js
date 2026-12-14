@@ -1053,6 +1053,16 @@
   // A grade vertical da Escalação (goleiro embaixo) é girada. `left`/`top` são as coordenadas do campo em pé, em %.
   const landPitch = () => Boolean(document.documentElement.dataset.mob);
   const spotStyle = (left, top) => landPitch() ? 'left:' + (5 + (100 - top) * .9).toFixed(1) + '%;top:' + (7 + left * .86).toFixed(1) + '%' : 'left:' + left + '%;top:' + Number(top).toFixed(1) + '%';
+  /* Altura de cada linha no desenho do campo. As vagas do motor ficam onde estão (a tática não muda); na tela as linhas
+     do meio e do ataque (MC, MEI, SA, pontas, ATA) ganham mais espaço entre si para não ficarem grudadas. */
+  const PITCH_ROWS = [[0, 4], [14, 10], [21, 18], [27, 26], [32, 34], [37.5, 42], [47, 50], [57.5, 59], [70, 68], [74.5, 74], [83.5, 83], [92, 92], [100, 100]];
+  function pitchY(y) {
+    for (let i = 1; i < PITCH_ROWS.length; i++) {
+      const [a, da] = PITCH_ROWS[i - 1], [b, db] = PITCH_ROWS[i];
+      if (y <= b) return da + (db - da) * (y - a) / (b - a);
+    }
+    return y;
+  }
   function lineupView(club) {
     const coming = upcoming(club, 1)[0] || (club.nation ? { cup: true, comp: 'WC' } : null);
     const grid = V2.gridOf(club, coming);
@@ -1065,7 +1075,7 @@
     const slots = V2.GRID.map(base => {
       const on = base.key in grid, slot = effective[base.key] || base;
       const player = on && grid[base.key] && byId(grid[base.key]);
-      const style = ' style="' + spotStyle(slot.x, 3 + (slot.y - 10) * 1.07) + '"';
+      const style = ' style="' + spotStyle(slot.x, 3 + (pitchY(slot.y) - 10) * 1.07) + '"';
       if (player) return '<div class="slot on' + (base.key === 'gol' ? ' gk' : '') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + '>' + playerChip(club, player, coming, 'slot', slot) + '</div>';
       return '<div class="slot ' + (on ? 'on empty' : 'off') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: '#f4f4f4' }) : '') + '<span>' + slot.label + '</span></div>';
     }).join('');
@@ -1080,7 +1090,7 @@
         'Arraste ou clique no jogador e depois no destino.') + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
       '<span>Força dos titulares <b>' + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span>' + affinityChip(club, coming) + '</div></div>' +
       
-      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? ' horiz' : '') + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
+      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + (pick ? ' picking' : '') + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? ' horiz' : '') + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
       '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
       '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' +
       bench.map(player => playerChip(club, player, coming, 'banco')).join('') + Array.from({ length: Math.max(0, 9 - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: '#f4f4f4' }) + '</div>').join('') + '</div>' +
@@ -1366,7 +1376,7 @@
     const men = slots.map(slot => {
       const player = byId(grid[slot.key]);
       if (!player) return '';
-      return '<span class="bf-man" style="' + spotStyle(slot.x, 4 + (slot.y - 10) * 1.0) + '">' + shirt(player.position === 'GOL' ? { color: '#2e3238' } : target) +
+      return '<span class="bf-man" style="' + spotStyle(slot.x, 4 + (pitchY(slot.y) - 10) * 1.0) + '">' + shirt(player.position === 'GOL' ? { color: '#2e3238' } : target) +
         '<b>' + esc(player.shortName || player.name.split(' ').at(-1)) + '</b><small>' + slot.label + ' · F' + F(player.skill) + '</small></span>';
     }).join('');
     const bench = V2.benchList(target).map(byId).filter(Boolean);
@@ -2766,7 +2776,7 @@
     const best = top && top.rating > 6 ? top.id : null;
     const pitch = squad.onPitch.map(item => {
       const open = human && !pendingOut.has(item.id);
-      return '<button type="button" data-slot="' + esc(item.key) + '" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="' + spotStyle(item.x, 6 + item.y * .86) + '"' +
+      return '<button type="button" data-slot="' + esc(item.key) + '" class="bf-man' + (picked(item.id) ? ' active' : '') + (pendingOut.has(item.id) ? ' leaving' : '') + (item.injured ? ' hurt' : '') + (item.condition < 60 ? ' tired' : '') + '" style="' + spotStyle(item.x, 6 + pitchY(item.y) * .86) + '"' +
         (open ? ' data-action="live-pick" data-value="' + esc(side + '|' + item.id + '|pitch') + '" data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '"' :
           // Quem vai sair ainda está em campo: pode trocar de posição (só arrastando), mas não recebe outra substituição.
           human && pendingOut.has(item.id) ? ' data-ldrag="' + esc(side + '|' + item.id + '|pitch') + '" data-leaving="1" tabindex="-1"' : ' tabindex="-1"') + '>' + shirt(item.slotPos === 'GOL' ? { color: '#2e3238' } : club) +
@@ -2775,7 +2785,7 @@
         'F' + skill(item.id) + ' <span class="' + (item.condition < 60 ? 'lo' : item.condition < 80 ? 'mid' : '') + '">E' + item.condition + '</span></small></button>';
     }).join('');
     // Vagas livres da grade (as mesmas da Escalação), com o nome apagado na grama: soltar um titular nelas muda a posição dele.
-    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (spot.vacant ? ' vacant' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="' + spotStyle(spot.x, 6 + spot.y * .86) + '"' +
+    const slotsFree = human ? squad.free.map(spot => '<span class="bf-slot' + (spot.vacant ? ' vacant' : '') + (live.pick && live.pickSide === side && live.pickWhere === 'pitch' ? ' can' : '') + '" style="' + spotStyle(spot.x, 6 + pitchY(spot.y) * .86) + '"' +
       ' data-ldrag="' + esc(side + '|' + spot.key + '|slot') + '" data-action="live-pick" data-value="' + esc(side + '|' + spot.key + '|slot') + '" role="button" tabindex="-1" title="' + (spot.vacant ? 'Vaga vazia: leve um titular para ' : 'Levar um titular para ') + spot.label + '">' + spot.label + '</span>').join('') : '';
     const bench = squad.bench.map(item => {
       const open = human && !pendingIn.has(item.id) && left > 0;
