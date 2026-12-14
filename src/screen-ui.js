@@ -199,7 +199,9 @@ globalThis.UltraPitchUI = (() => {
     root.addEventListener('click', event => {
       const t = event.target;
       if (t.closest('[data-up-close]') && (t.matches('[data-up-close]') || t.closest('.upf-x'))) { close(); return; }
-      const tabBtn = t.closest('[data-up-tab]'); if (tabBtn) { tab = tabBtn.dataset.upTab; toast = ''; rerender(); root.querySelector('[data-up-body]').scrollTop = 0; return; }
+      const tabBtn = t.closest('[data-up-tab]'); if (tabBtn) { tab = tabBtn.dataset.upTab; toast = ''; rerender(); const body = root.querySelector('[data-up-body]'); body.scrollTop = 0;
+        if (opts.umx && !UP().reduced()) { try { opts.umx.animate(body, { x: 0, opacity: 1 }, { spring: 'snappy', from: { x: 14, opacity: 0 } }); } catch { /* sem animação */ } }
+        return; }
       const mode = t.closest('[data-up-mode]'); if (mode && !mode.disabled) { UP().set({ mode: mode.dataset.upMode }); changed(); rerender(); return; }
       const q = t.closest('[data-up-quality]'); if (q) { UP().set({ quality: q.dataset.upQuality }); changed(); rerender(); return; }
       const pick = t.closest('[data-up-pick]'); if (pick) { setKey(pick.dataset.upPick, pick.dataset.value); changed(false); rerender(); return; }

@@ -91,6 +91,16 @@
     if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === '1') return;
     try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from }); } catch { /* sem animação */ }
   }
+  // Obra iniciada no menu Estádio: o quadro da obra entra com mola e solta um estouro de partículas.
+  function workStarted() {
+    const el = document.querySelector('.std-jobs');
+    if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === '1') return;
+    try {
+      umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'bouncy', from: { y: -12, scale: .96, opacity: 0 } });
+      const r = el.getBoundingClientRect();
+      umx.effects?.burst?.({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: 30, speed: 260, life: .8, color: '#c5fb79' });
+    } catch { /* sem animação */ }
+  }
   // Depois de redesenhar: anima só o que mudou de verdade (tela nova ou janela aberta), não cada clique.
   function motionAfterRender() {
     const key = route + '|' + (route === 'career' ? view : '') + '|' + (modal?.type || '');
@@ -4792,16 +4802,16 @@
       case 'arena-preview': {
         if (!value) arenaPreview = null;
         else { const [key, level] = value.split(':'); arenaPreview = key === 'style' ? { style: level } : { key, level: Number(level) }; }
-        render(); break;
+        render(); motionEnter(document.querySelector('.std-hero canvas'), 'smooth', { scale: 1.03, opacity: .4 }); break;
       }
       case 'arena-upgrade': {
         const club = selectedClub(), job = V2.upgradeArena(career, club.id, value);
-        arenaPreview = null; await remember(true); render();
+        arenaPreview = null; await remember(true); render(); workStarted();
         announce('Obra iniciada: ' + V2.ARENA_UPGRADES[value].name.toLowerCase() + ' (' + V2.ARENA_UPGRADES[value].levels[job.level].toLowerCase() + ') em ' + count(job.left, 'rodada', 'rodadas') + '.'); break;
       }
       case 'arena-style': {
         const club = selectedClub(), job = V2.restyleArena(career, club.id, value);
-        arenaPreview = null; await remember(true); render();
+        arenaPreview = null; await remember(true); render(); workStarted();
         announce('Reforma iniciada: ' + V2.ARENA_STYLES[value].name.toLowerCase() + ' em ' + count(job.left, 'rodada', 'rodadas') + '.'); break;
       }
       case 'stadium-rename': {
@@ -4816,7 +4826,7 @@
       case 'expand-stadium': {
         const club = selectedClub();
         const works = V2.expandStadium(career, club.id, value);
-        await remember(true); render(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
+        await remember(true); render(); workStarted(); announce('Obra iniciada: +' + works.seats.toLocaleString('pt-BR') + ' lugares em ' + count(works.left, 'rodada', 'rodadas') + '.'); break;
       }
       case 'sponsor-pick': sponsorPick = Number(value); render(); break;
       case 'tv-pick': tvPick = value; render(); break;
