@@ -328,7 +328,8 @@ test('contratos: renovação, salário negociado na compra e saída ao fim do co
   const snapshot = JSON.stringify(state);
   V2.nextSeason(state);
   assert.ok(club.players.includes(renew) && club.players.includes(leave), 'renovação automática mantém o elenco');
-  assert.ok(leave.contract >= 1 && leave.salary === V2.salaryDemand(leave));
+  // O salário é renegociado antes da evolução do ano; a força pode mudar um pouco depois disso.
+  assert.ok(leave.contract >= 1 && Math.abs(leave.salary - V2.salaryDemand(leave)) <= V2.salaryDemand(leave) * .2);
   // Desligada nas Opções: quem não renovou sai.
   const manual = V2.prepareState(JSON.parse(snapshot));
   V2.setAutoRenew(manual, 0, false);
@@ -703,6 +704,28 @@ test('fim do empréstimo: quem volta com contrato vencendo é reintegrado, não 
   state.complete = true;
   V2.nextSeason(state);
   for (const p of guys) assert.ok(owner.players.includes(p) && !p.loan && p.contract >= 1, p.name + ' voltou ao clube');
+});
+
+test('evolução: cada jogador tem teto próprio, jovens sobem com variedade e sem saltos fora da curva', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'evolucao');
+  const before = new Map(Object.values(state.clubs).flatMap(c => c.players).map(p => [p.id, p.skill]));
+  while (!state.complete) round(state);
+  V2.nextSeason(state);
+  const young = [];
+  for (const p of Object.values(state.clubs).flatMap(c => c.players)) {
+    if (!before.has(p.id)) continue;
+    assert.ok(p.skill <= Math.max(p.peak, before.get(p.id)), p.name + ' passou do teto');
+    const delta = p.skill - before.get(p.id);
+    assert.ok(delta <= 5, p.name + ' subiu ' + delta + ' num ano');
+    if (p.age <= 21) young.push(delta);
+  }
+  assert.ok(new Set(young).size >= 3, 'jovens evoluem em ritmos diferentes');
+  // Base: um júnior não ganha mais que uns 7 pontos numa temporada.
+  const club = state.clubs['bra-1-1'];
+  const kid = { id: 'kid', name: 'Kid', position: 'MEI', age: 16, skill: 45, start: 45, ceiling: 90, fitness: 100, youth: true };
+  club.youth = [kid];
+  while (!state.complete) round(state);
+  assert.ok(kid.skill - 45 <= 7, 'júnior subiu ' + (kid.skill - 45));
 });
 
 test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {

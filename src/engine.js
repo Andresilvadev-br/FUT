@@ -3118,6 +3118,33 @@ globalThis.V2 = (() => {
     state.activeCoach++;
     return null;
   }
+  // Evolução: cada jogador tem um teto (definido uma vez) e um ritmo próprio. Jovens se aproximam do teto mais
+  // rápido quando jogam; no auge a força oscila pouco; veteranos caem aos poucos. Ninguém passa do teto.
+  function peakOf(player) {
+    if (Number.isFinite(player.peak)) return player.peak;
+    if (Number.isFinite(player.ceiling)) return (player.peak = Math.max(player.skill, player.ceiling));
+    const luck = hash(player.id + '|teto') % 1000 / 1000;
+    const talent = clamp(((player.potential ?? 5) - 3) / 5, 0, 1);
+    const span = player.age <= 19 ? 13 : player.age <= 21 ? 10 : player.age <= 23 ? 6 : player.age <= 26 ? 3 : 1;
+    return (player.peak = clamp(player.skill + Math.round(span * (.2 + .45 * talent + .4 * luck)), player.skill, 96));
+  }
+  function seasonGrowth(state, player) {
+    const room = peakOf(player) - player.skill, age = player.age;
+    const rng = random(state.seed + '|evolucao|' + state.year + '|' + player.id);
+    const minutes = player.seasonMinutes ?? player.apps * 70;
+    // Ritmo do atleta: uns explodem cedo, outros demoram (0,7 a 1,3).
+    const pace = .7 + hash(player.id + '|ritmo') % 61 / 100;
+    if (age <= 23) {
+      const play = minutes >= 1800 ? 1.1 : minutes >= 900 ? .9 : minutes >= 300 ? .7 : age <= 19 ? .55 : .35;
+      const expected = room * (age <= 19 ? .28 : age <= 21 ? .24 : .2) * pace * play;
+      return clamp(Math.floor(expected + rng() * 1.3 - .15), -1, Math.max(0, Math.min(3, room)));
+    }
+    const roll = rng();
+    if (age <= 28) return room > 0 && roll < .25 + room * .08 ? 1 : roll > .94 ? -1 : 0;
+    if (age <= 31) return room > 0 && roll < .08 ? 1 : roll > .72 ? -1 : 0;
+    if (age <= 33) return roll < .2 ? -2 : roll < .75 ? -1 : 0;
+    return roll < .35 ? -3 : roll < .85 ? -2 : -1;
+  }
   function nextSeason(state) {
     if (!state.complete) throw Error('Conclua a temporada para avançar.');
     const { rankings, moves } = seasonMoves(state);
@@ -3160,11 +3187,7 @@ globalThis.V2 = (() => {
           player.record.bestGoals = Math.max(player.record.bestGoals, player.goals);
         }
         player.age++;
-        // Jovens evoluem mais com minutos em campo; vindos da base, até o teto deles. Veteranos perdem força.
-        const minutes = player.seasonMinutes ?? player.apps * 70;
-        const growth = player.age < 25 ? (minutes >= 450 || player.age <= 21 ? 1 : 0) + (player.age < 23 && minutes >= 1080 ? 1 : 0) :
-          player.age >= 34 ? -2 : player.age > 32 ? -1 : 0;
-        player.skill = clamp(Math.min(player.skill + growth, growth > 0 && player.ceiling ? Math.max(player.skill, player.ceiling) : 96), 32, 96);
+        player.skill = clamp(player.skill + seasonGrowth(state, player), 32, Math.max(player.skill, 96));
         player.fitness = 100;
         delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
@@ -3421,7 +3444,7 @@ globalThis.V2 = (() => {
     descanso: { name: 'Descanso', short: 'Descanso', energy: 2, load: -4, text: 'Folga: recupera energia e é o que mais alivia a carga, sem depender da comissão.' }
   };
   const TRAINING_STEP = .35;
-  const trainingCap = age => age <= 21 ? 3 : age <= 25 ? 2 : 1;
+  const trainingCap = age => age <= 21 ? 2 : 1;
   const trainingAge = age => age <= 21 ? 1.5 : age <= 25 ? 1 : age <= 29 ? .5 : age <= 32 ? .25 : .1;
   // Dias entre partidas: a temporada inteira cabe num ano, com 3 a 7 dias por rodada; o último é o dia do jogo.
   function roundDays(state) { return clamp(Math.floor(334 / Math.max(1, state.lastWeek || 1)), 3, 7); }
@@ -3509,7 +3532,7 @@ globalThis.V2 = (() => {
         // Quem nunca treinou no CT já chega com parte do caminho andado (varia por atleta).
         player.tp = (player.tp ?? hash(player.id + '|treino') % 80) + gain;
         if (player.tp < 100) continue;
-        const ceiling = Math.min(96, player.ceiling ? Math.max(player.skill, player.ceiling) : 96);
+        const ceiling = Math.min(96, peakOf(player));
         if ((player.tg || 0) >= trainingCap(player.age) || player.skill >= ceiling) { player.tp = 100; continue; }
         player.tp -= 100;
         player.tg = (player.tg || 0) + 1;
@@ -4237,7 +4260,11 @@ globalThis.V2 = (() => {
       for (const player of club.youth || []) {
         if (player.skill >= player.ceiling) continue;
         const rng = random(state.seed + '|evolucao|' + state.year + '|' + state.week + '|' + player.id);
-        if (rng() < .1 + club.academy * .035 + (player.ceiling - player.skill) / 260) player.skill++;
+        // Ganho esperado na temporada (até 6), repartido pelas rodadas: cresce com a academia, a distância do
+        // teto e o ritmo do garoto. Antes eram cerca de 12 pontos por ano e a base chegava pronta ao teto.
+        const pace = .7 + hash(player.id + '|ritmo') % 61 / 100;
+        const season = Math.min(6, (player.ceiling - player.skill) * (.14 + (club.academy || 1) * .03) * pace);
+        if (rng() < season / Math.max(10, state.lastWeek || 38)) player.skill++;
       }
     }
   }
