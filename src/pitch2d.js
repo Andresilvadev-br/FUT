@@ -94,8 +94,16 @@
     }
     // Fim de jogo: depois do apito todos param um instante e saem andando para o túnel, na lateral do meio-campo,
     // cada um no seu tempo (uns cumprimentam, outros vão direto).
+    // Invasão: no protesto todo mundo corre para o túnel na hora; na festa o time da casa fica comemorando com a torcida
+    // e o visitante sai de cabeça baixa.
     function exitSpot(p) {
-      const wait = .8 + (p.seed % 1) * 1.2;
+      const inv = d.invasion;
+      if (inv?.kind === 'festa' && p.side === 'home' && d.t - inv.t < 7.2) {
+        if (p.pose !== 'celebrate' || p.poseUntil < d.t + .2) { p.pose = 'celebrate'; p.poseUntil = d.t + 1; }
+        return [50 + Math.sin(p.seed * 5) * 14, 50 + Math.cos(p.seed * 3) * 12];
+      }
+      if (inv?.kind === 'festa' && p.side === 'away' && !p.pose) { p.pose = 'sad'; p.poseUntil = d.t + 6; }
+      const wait = inv?.kind === 'protesto' ? .1 + (p.seed % 1) * .3 : .8 + (p.seed % 1) * 1.2;
       if (d.t - d.ended < wait) return [p.x, p.y];
       return [50 + (p.side === 'home' ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
     }
@@ -904,7 +912,8 @@
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
         const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
-        const want = Math.min(top, dist * 2.6);
+        const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : 1; // protesto: saem correndo
+        const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > .01 ? dxm / dist * want : 0, wy = dist > .01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
         p.vx += (wx - p.vx) * a; p.vy += (wy - p.vy) * a;
@@ -981,6 +990,8 @@
       // Instruções táticas de cada time (as do motor): { home, away }.
       tactics(tac) { d.tac = { home: tac?.home ? { ...NEUTRAL, ...tac.home } : null, away: tac?.away ? { ...NEUTRAL, ...tac.away } : null }; },
       get flight() { return d.flight; },
+      // Invasão de campo decidida pelo motor da carreira ('festa' | 'protesto'): muda a saída dos jogadores.
+      invasion(kind) { d.invasion = { kind, t: d.t }; if (d.ended == null) d.ended = d.t; },
       get intro() { return !!d.intro; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;

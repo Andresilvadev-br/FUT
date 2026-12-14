@@ -3766,7 +3766,7 @@
         if (invasion) setTimeout(() => {
           const current = live?.mms?.find(item => item.index === mm.index);
           if (!current) return;
-          current.view.invade(invasion.kind);
+          current.view.invade(invasion.kind); current.dir.invasion?.(invasion.kind);
           say('invasion', invasion.kind === 'festa' ? 'A torcida invade o gramado para comemorar!' : 'Protesto: torcedores invadem o gramado', 'home');
         }, 1600);
       }); break;
@@ -3817,7 +3817,7 @@
   const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
-  window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => live?.mms?.[0]?.view.invade(kind), catalog: () => activeCatalog(), results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
+  window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(), results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;

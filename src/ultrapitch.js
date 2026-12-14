@@ -996,44 +996,80 @@ globalThis.UltraPitch = (() => {
     function invade(kind) {
       const m = v.model; if (!m) return;
       const r = rng(m.seed ^ 0x9e3779b9), festa = kind === 'festa';
-      const n = Math.round((festa ? 26 : 14) * clamp(.5 + m.occupancy * .6, .5, 1.1) * clamp(v.q.crowd, .55, 1.2) * (v.lowDetail ? .6 : 1));
+      const n = Math.round((festa ? 28 : 16) * clamp(.5 + m.occupancy * .6, .5, 1.1) * clamp(v.q.crowd, .55, 1.2) * (v.lowDetail ? .6 : 1));
+      const skins = ['#f1c9a5', '#d9a77f', '#b07d56', '#8a5a3c', '#5e3b27'];
       const fans = [];
       for (let i = 0; i < n; i++) {
         const near = r() < .62, sx = 6 + r() * 88, sy = near ? 104 : -4;
         fans.push({ sx, sy, tx: 50 + (r() - .5) * (festa ? 46 : 24), ty: 50 + (r() - .5) * (festa ? 40 : 22), delay: r() * 1.6, speed: .8 + r() * .5, seed: r() * 6.28,
-          color: r() < .78 ? m.home.primary : m.home.secondary, flag: festa && r() < .25 });
+          shirt: r() < .75 ? m.home.primary : m.home.secondary, skin: skins[Math.floor(r() * skins.length)], flag: r() < (festa ? .3 : .12), shirtless: festa && r() < .15 });
       }
-      const stewards = festa ? [] : Array.from({ length: 6 }, (_, i) => ({ sx: 10 + i * 16, sy: i % 2 ? 104 : -4, seed: i }));
+      const stewards = festa ? [] : Array.from({ length: 7 }, (_, i) => ({ sx: 8 + i * 14, sy: i % 2 ? 104 : -4, seed: i }));
       v.invasion = { kind, t0: v.t, fans, stewards };
       if (festa) { v.excite.home = 1.4; v.mood.home = 1; confetti('home'); Audio.burst('goal'); }
       else { v.mood.home = -1; Audio.burst('boo'); }
     }
+    // Bonequinho de torcedor (cabeça, corpo, braços para cima) ou segurança (colete laranja com faixa refletiva).
+    function drawPerson(c, x, y, r, o) {
+      const arm = o.arms || 0; // 0 baixo, 1 para cima (festa), 2 punho erguido (protesto)
+      c.lineCap = 'round'; c.lineWidth = Math.max(1.2, r * .32); c.strokeStyle = o.skin;
+      if (arm === 1) { const w = Math.sin(o.wave) * r * .35; c.beginPath(); c.moveTo(x - r * .55, y - r * .9); c.lineTo(x - r * 1.05 + w, y - r * 2.1); c.moveTo(x + r * .55, y - r * .9); c.lineTo(x + r * 1.05 - w, y - r * 2.1); c.stroke(); }
+      else if (arm === 2) { c.beginPath(); c.moveTo(x + r * .55, y - r * .9); c.lineTo(x + r * .8, y - r * 2.2); c.stroke(); c.fillStyle = o.skin; c.beginPath(); c.arc(x + r * .8, y - r * 2.3, r * .28, 0, 7); c.fill(); }
+      // pernas
+      c.strokeStyle = o.legs || '#22262e'; c.lineWidth = Math.max(1.2, r * .34);
+      const step = Math.sin(o.wave * 1.7) * r * .3;
+      c.beginPath(); c.moveTo(x - r * .25, y - r * .1); c.lineTo(x - r * .3 + step, y + r * .75); c.moveTo(x + r * .25, y - r * .1); c.lineTo(x + r * .3 - step, y + r * .75); c.stroke();
+      // corpo
+      c.fillStyle = o.body; c.beginPath(); roundRect(c, x - r * .62, y - r * 1.15, r * 1.24, r * 1.2, r * .35); c.fill();
+      c.strokeStyle = 'rgba(0,0,0,.5)'; c.lineWidth = 1; c.stroke();
+      if (o.vest) { c.fillStyle = '#e8eef5'; c.fillRect(x - r * .62, y - r * .62, r * 1.24, r * .2); }
+      // cabeça
+      c.fillStyle = o.skin; c.beginPath(); c.arc(x, y - r * 1.55, r * .45, 0, 7); c.fill(); c.stroke();
+      if (o.cap) { c.fillStyle = '#1b1f27'; c.beginPath(); c.arc(x, y - r * 1.65, r * .45, Math.PI, 0); c.fill(); }
+      if (o.flag) {
+        c.strokeStyle = '#ddd'; c.lineWidth = 1; c.beginPath(); c.moveTo(x - r * 1, y - r * 2); c.lineTo(x - r * 1, y - r * 4.2); c.stroke();
+        const fw = Math.sin(o.wave * 2) * r * .3;
+        c.fillStyle = o.flagA; c.beginPath(); c.moveTo(x - r, y - r * 4.2); c.lineTo(x + r * 1.4 + fw, y - r * 4 + fw * .3); c.lineTo(x + r * 1.3 + fw, y - r * 3.1); c.lineTo(x - r, y - r * 3.2); c.closePath(); c.fill();
+        c.fillStyle = o.flagB; c.fillRect(x - r, y - r * 3.85, r * 2.2, r * .28);
+      }
+    }
     function drawInvasion(c, base, calm) {
-      const inv = v.invasion, t = v.t - inv.t0, cam = v.cam, festa = inv.kind === 'festa', END = festa ? 11 : 10;
+      const inv = v.invasion, t = v.t - inv.t0, cam = v.cam, festa = inv.kind === 'festa', END = festa ? 11 : 10, m = v.model;
       if (t > END) { v.invasion = null; return; }
       const ease = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
       const leave = festa ? 7.5 : 6.2; // protesto: os seguranças entram e levam todo mundo de volta
-      const dot = (x, y, color, size, hop) => {
-        const [px, py, s] = cam.p(x, Math.min(y, 106)), r = base * s * size;
-        const fade = y > 100 ? clamp(1 - (y - 100) / 5, 0, 1) : y < 0 ? clamp(1 + y / 5, 0, 1) : 1;
-        if (fade <= 0) return null;
-        c.globalAlpha = fade; c.fillStyle = color; c.beginPath(); c.arc(px, py - r - hop * r, r, 0, 7); c.fill();
-        c.strokeStyle = 'rgba(0,0,0,.45)'; c.lineWidth = 1; c.stroke(); c.globalAlpha = 1;
-        return [px, py - r - hop * r, r];
-      };
+      const people = [];
       for (const f of inv.fans) {
         const go = ease((t - f.delay) / (2.6 / f.speed)), back = ease((t - leave - f.delay * .5) / (2.8 / f.speed));
         const x = f.sx + (f.tx - f.sx) * go - (f.tx - f.sx) * back, y = f.sy + (f.ty - f.sy) * go - (f.ty - f.sy) * back;
-        const hop = calm ? 0 : festa ? Math.abs(Math.sin(v.t * 9 + f.seed)) * .8 * go * (1 - back) : Math.abs(Math.sin(v.t * 5 + f.seed)) * .25;
-        const at = dot(x, y, f.color, .6, hop);
-        if (at && f.flag) { c.fillStyle = v.model.home.secondary; c.fillRect(at[0] + at[2] * .4, at[1] - at[2] * 2.6, at[2] * 1.8, at[2] * 1.1); c.strokeStyle = '#ddd'; c.beginPath(); c.moveTo(at[0] + at[2] * .4, at[1]); c.lineTo(at[0] + at[2] * .4, at[1] - at[2] * 2.6); c.stroke(); }
+        const hop = calm ? 0 : festa ? Math.abs(Math.sin(v.t * 9 + f.seed)) * .7 * go * (1 - back) : Math.abs(Math.sin(v.t * 5 + f.seed)) * .2;
+        people.push({ x, y, hop, o: { body: f.shirtless ? f.skin : f.shirt, skin: f.skin, arms: festa ? (go > .9 && back < .1 ? 1 : 0) : 2, wave: v.t * 6 + f.seed, flag: f.flag, flagA: m.home.primary, flagB: m.home.secondary } });
       }
       inv.stewards.forEach((st, i) => {
         const go = ease((t - 2.4 - i * .15) / 2.2), back = ease((t - leave - .3) / 2.8), fan = inv.fans[i % inv.fans.length];
         if (!fan) return;
         const tx = fan.tx + 2, ty = fan.ty + 1.5;
-        dot(st.sx + (tx - st.sx) * go - (tx - fan.sx) * back * go, st.sy + (ty - st.sy) * go - (ty - fan.sy) * back * go, '#d8ff2a', .8, 0);
+        people.push({ x: st.sx + (tx - st.sx) * go - (tx - fan.sx) * back * go, y: st.sy + (ty - st.sy) * go - (ty - fan.sy) * back * go, hop: 0,
+          o: { body: '#ff7a1a', skin: '#d9a77f', vest: true, cap: true, legs: '#101318', wave: v.t * 7 + i } });
       });
+      people.sort((a, b) => a.y - b.y);
+      for (const p of people) {
+        const [px, py, s] = cam.p(p.x, Math.min(p.y, 106)), r = base * s * 1.05;
+        const fade = p.y > 100 ? clamp(1 - (p.y - 100) / 5, 0, 1) : p.y < 0 ? clamp(1 + p.y / 5, 0, 1) : 1;
+        if (fade <= 0) continue;
+        c.globalAlpha = fade * .3; c.fillStyle = '#000'; c.beginPath(); c.ellipse(px, py + r * .8, r * .8, r * .28, 0, 0, 7); c.fill();
+        c.globalAlpha = fade; drawPerson(c, px, py - p.hop * r, r, p.o);
+      }
+      c.globalAlpha = 1;
+      // Aviso no campo: deixa claro o que está acontecendo.
+      if (t < END - 1) {
+        const text = festa ? '🎉 INVASÃO DE CAMPO · FESTA DA TORCIDA' : '📣 PROTESTO DA TORCIDA · INVASÃO DE CAMPO';
+        const size = clamp(v.W / 42, 11, 22), a = Math.min(1, t * 2, (END - 1 - t) * 2);
+        c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+        const tw = c.measureText(text).width + size * 1.6, y = v.H * .8;
+        c.globalAlpha = a; c.fillStyle = festa ? 'rgba(20,90,40,.88)' : 'rgba(150,24,24,.9)'; roundRect(c, v.W / 2 - tw / 2, y - size, tw, size * 2, size); c.fill();
+        c.fillStyle = '#fff'; c.fillText(text, v.W / 2, y + 1); c.globalAlpha = 1;
+      }
     }
     function flares(side, power) {
       const secs = v.sectors.filter(s => side === 'away' ? s.away : !s.away && s.kind !== 'near');
