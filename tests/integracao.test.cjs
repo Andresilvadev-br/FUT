@@ -485,12 +485,15 @@ test('base: peneira com escolha limitada, evolução dos juniores, promoção e 
   const peneira = state.peneira['bra-1-1'];
   assert.equal(peneira.prospects.length, 5);
   assert.ok(Object.values(state.clubs).filter(c => c.id !== club.id && !c.guest).every(c => !state.peneira[c.id] && c.youth.length > 0), 'IA já começa com juniores');
+  // A base do treinador também já começa com juniores próprios; a peneira acrescenta.
+  const founded = club.youth.length;
+  assert.ok(founded >= 4);
   const [first, second, third] = peneira.prospects;
   const budget = club.budget;
   V2.signProspect(state, club.id, first.id);
   V2.signProspect(state, club.id, second.id);
   assert.throws(() => V2.signProspect(state, club.id, third.id), /já escolheu/);
-  assert.equal(club.youth.length, 2);
+  assert.equal(club.youth.length, founded + 2);
   assert.equal(club.budget, budget - 2 * 10000 * club.academy);
   V2.setAcademy(state, club.id, 5);
   const start = club.youth.map(p => p.skill);

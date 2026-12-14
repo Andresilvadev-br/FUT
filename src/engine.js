@@ -618,7 +618,11 @@ globalThis.V2 = (() => {
       if (state.complete) for (const league of Object.values(state.leagues || {})) league.awarded = state.year;
       state.statsEdition = 1;
     }
-    if (fresh) for (const club of Object.values(state.clubs)) if (!club.guest) openPeneira(state, club, humans.has(club.id));
+    if (fresh) for (const club of Object.values(state.clubs)) {
+      if (club.guest) continue;
+      foundYouth(state, club);
+      openPeneira(state, club, humans.has(club.id));
+    }
     // Um log antigo aberto conserva a revisão até a conclusão da rodada.
     if (!state.liveLog || state.liveLog.engine === FOOTBALL_VERSION) state.engine = FOOTBALL_VERSION;
     else if (state.liveLog.engine === UNIFIED_FAST) state.engine = UNIFIED_FAST;
@@ -4199,6 +4203,19 @@ globalThis.V2 = (() => {
       age: 15 + Math.floor(rng() * 3), skill, start: skill, ceiling, scouted: clamp(ceiling + error, 45, 96), potential: clamp(Math.round((ceiling - 40) / 7), 3, 8),
       fitness: 100, goals: 0, salary: 0, youth: true
     };
+  }
+  // Carreira nova: todo clube já tem a sua base (4 a 6 juniores de 15 a 18 anos), sem depender da peneira.
+  function foundYouth(state, club) {
+    club.youth ||= [];
+    if (club.youth.length) return; // o banco de dados já trouxe os juniores do clube
+    const count = 4 + hash(club.id + '|base-inicial') % 3;
+    for (let index = 0; index < count && club.youth.length < YOUTH_LIMIT - PENEIRA_PICKS; index++) {
+      const kid = youthProspect(state, club, 'i' + index);
+      const grown = hash(kid.id + '|idade') % 4;
+      kid.age = 15 + grown;
+      kid.skill = kid.start = clamp(kid.skill + grown * 2, 30, Math.min(72, kid.ceiling));
+      club.youth.push(kid);
+    }
   }
   // Estrelas de potencial (1 a 5, de meia em meia) a partir da força máxima estimada.
   function potentialStars(value) { return clamp(Math.round((value - 50) / 9 * 2) / 2 + .5, .5, 5); }
