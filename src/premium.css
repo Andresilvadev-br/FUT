@@ -1012,3 +1012,14 @@ html[data-calm="1"] .upd *, html[data-calm="1"] .upd, html[data-calm="1"] .upd-w
 .aw-row:hover { background: #ffffff0d; } .aw-row span { font-size: .78rem; opacity: .75; }
 @media (max-width: 560px) { .aw-grid { grid-template-columns: 1fr; } .aw-player { width: 76px; } .aw-player b { font-size: .7rem; } }
 @media (prefers-reduced-motion: reduce) { .aw-card, .aw-player { animation: none; } }
+
+/* Proposta com jogadores + dinheiro */
+.swap-box { border: 1px solid var(--line, #ffffff1c); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
+.swap-box summary { cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 700; }
+.swap-box summary small { font-weight: 400; opacity: .7; margin-left: auto; }
+.swap-list { display: flex; flex-wrap: wrap; gap: 6px; }
+.swap-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line, #ffffff26); background: #ffffff08; color: inherit; cursor: pointer; transition: transform .15s, background .15s, border-color .15s; }
+.swap-chip:hover:not([disabled]) { transform: translateY(-1px); background: #ffffff14; }
+.swap-chip.on { border-color: var(--accent, #c5fb79); background: color-mix(in srgb, var(--accent, #c5fb79) 18%, transparent); }
+.swap-chip[disabled] { opacity: .4; cursor: not-allowed; }
+.swap-chip small { opacity: .7; } .swap-chip em { font-style: normal; font-weight: 700; color: var(--accent, #c5fb79); }

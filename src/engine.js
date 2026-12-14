@@ -4291,7 +4291,7 @@ globalThis.V2 = (() => {
       throw Error('O clube de origem precisa manter cobertura no elenco.');
     }
     if (destination.players.length >= 35) throw Error('O clube de destino atingiu o limite do elenco.');
-    if (agreed !== null && (!Number.isSafeInteger(Math.round(agreed)) || typeof agreed !== 'number' || agreed < 1)) throw Error('Preço de transferência inválido.');
+    if (agreed !== null && (!Number.isSafeInteger(Math.round(agreed)) || typeof agreed !== 'number' || agreed < 0)) throw Error('Preço de transferência inválido.');
     if (terms) assertTerms(terms);
     const price = agreed !== null ? Math.round(agreed) : selling ? Math.round(playerPrice(player) * 0.8) : playerPrice(player);
     const bonus = terms?.bonus || 0;
@@ -4308,6 +4308,66 @@ globalThis.V2 = (() => {
     state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from, to, price });
     if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     return { player, price, origin, destination };
+  }
+
+  /* ---------- troca: jogadores + dinheiro ----------
+     O treinador pode oferecer até dois jogadores do elenco para cobrir parte do preço. O clube vendedor avalia cada um
+     pelo que precisa: posição carente vale mais, veterano e jogador abaixo do nível do time valem menos. O jogador
+     oferecido precisa aceitar ir para lá. */
+  const SWAP_LIMIT = 2;
+  function swapValue(state, sellerId, player) {
+    const seller = state.clubs[sellerId];
+    if (!seller || player.loan || player.precontract || player.retiring) return 0;
+    const peers = seller.players.filter(peer => peer.position === player.position).map(peer => peer.skill).sort((a, b) => b - a);
+    const need = { GOL: 2, DEF: 6, MEI: 6, ATA: 4 }[player.position] || 5;
+    const level = seller.players.map(peer => peer.skill).sort((a, b) => b - a).slice(0, 11);
+    const base = level.reduce((sum, value) => sum + value, 0) / Math.max(1, level.length);
+    let factor = .72;
+    if (peers.length < need) factor += .12;
+    if (player.skill > (peers[Math.min(peers.length - 1, Math.ceil(need / 2))] ?? 0)) factor += .1;
+    if (player.age >= 31) factor -= .15; else if (player.age <= 23) factor += .05;
+    if (player.skill < base - 10) factor *= .35;
+    return Math.max(0, Math.round(playerPrice(player) * clamp(factor, .1, 1) / 10000) * 10000);
+  }
+  function swapCheck(state, sellerId, buyerId, ids) {
+    const buyer = state.clubs[buyerId], seller = state.clubs[sellerId];
+    if (!Array.isArray(ids) || ids.length > SWAP_LIMIT || new Set(ids).size !== ids.length) throw Error('Ofereça no máximo ' + SWAP_LIMIT + ' jogadores.');
+    const players = ids.map(id => buyer?.players.find(player => player.id === id));
+    if (players.some(player => !player)) throw Error('Jogador oferecido não está no seu elenco.');
+    const left = buyer.players.filter(player => !ids.includes(player.id));
+    for (const player of players) {
+      if (player.loan || player.precontract || player.retiring) throw Error(player.name + ' não pode entrar na negociação.');
+      if (!moveAppeal(state, player, sellerId)) throw Error(player.name + ' não aceita ir para o ' + seller.name + '.');
+      if (left.filter(entry => entry.position === player.position).length < MARKET_MIN[player.position]) throw Error('Seu elenco ficaria sem cobertura na posição de ' + player.name + '.');
+    }
+    if (seller.players.length + players.length - 1 > 35) throw Error('O ' + seller.name + ' não tem espaço no elenco para tantos jogadores.');
+    return players;
+  }
+  // Proposta com dinheiro + jogadores a um clube da IA (ou convidado). Devolve { accepted, total, asking, values }.
+  function swapOffer(state, sellerId, buyerId, targetId, money, ids, terms = null) {
+    const seller = state.clubs[sellerId], buyer = state.clubs[buyerId];
+    if (!seller || !buyer || state.coaches.some(coach => coach.clubId === sellerId)) throw Error('Troca disponível só com clubes da IA.');
+    const target = seller.players.find(player => player.id === targetId);
+    if (!target) throw Error('O jogador já saiu desse clube.');
+    if (!Number.isSafeInteger(money) || money < 0) throw Error('Valor inválido.');
+    const players = swapCheck(state, sellerId, buyerId, ids);
+    const values = players.map(player => swapValue(state, sellerId, player));
+    const asking = askingPrice(state, target, sellerId), total = money + values.reduce((sum, value) => sum + value, 0);
+    if (total < asking) return { accepted: false, total, asking, values };
+    const deal = transfer(state, sellerId, buyerId, targetId, false, money, terms);
+    for (const player of players) {
+      detachPlayer(buyer, player);
+      clearPlayerMarket(state, buyerId, player.id);
+      seller.players.push(player);
+      player.marketYear = state.year;
+      setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
+      state.marketLedger.unshift({ year: state.year, week: state.week, playerId: player.id, name: player.name, from: buyerId, to: sellerId, price: 0, swap: true });
+    }
+    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    if (seller.guest) seller.touched = true;
+    assignPositions(seller);
+    nationCache.delete(state);
+    return { accepted: true, total, asking, values, deal };
   }
 
   /* ---------- categorias de base ---------- */
@@ -5160,7 +5220,7 @@ globalThis.V2 = (() => {
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
-    seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
+    SWAP_LIMIT, swapValue, swapOffer, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };

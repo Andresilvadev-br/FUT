@@ -830,6 +830,23 @@
     node.innerHTML = value ? '= <b>' + words(value) + '</b> · parcela de ' + words(Math.ceil(value * (1 + rate) / rounds)) + ' por rodada' : 'Digite o valor';
   }
   // Atualiza os valores e a resposta do clube enquanto o treinador digita.
+  // Jogadores oferecidos na proposta (troca): quanto o clube vendedor considera que valem.
+  function swapTotal() {
+    if (modal?.type !== 'buy' || !modal.swap?.length) return 0;
+    const club = selectedClub();
+    return modal.swap.map(id => club.players.find(player => player.id === id)).filter(Boolean).reduce((sum, player) => sum + V2.swapValue(career, modal.from, player), 0);
+  }
+  function swapPicker(club, owner) {
+    const chosen = new Set(modal.swap || []);
+    const options = club.players.filter(player => !player.loan && !player.precontract && !player.retiring)
+      .map(player => [player, V2.swapValue(career, owner.id, player)]).filter(([, value]) => value > 0)
+      .sort((a, b) => Number(chosen.has(b[0].id)) - Number(chosen.has(a[0].id)) || b[1] - a[1]).slice(0, 14);
+    if (!options.length) return '';
+    return '<details class="swap-box"' + (chosen.size ? ' open' : '') + '><summary>' + icon('swap', 16) + ' Incluir jogadores na proposta <small>' + (chosen.size ? chosen.size + ' de ' + V2.SWAP_LIMIT + ' · valem ' + words(swapTotal()) : 'até ' + V2.SWAP_LIMIT + ', para cobrir parte do valor') + '</small></summary>' +
+      '<p class="hint">O ' + esc(owner.name) + ' avalia cada jogador pelo que precisa: posição carente vale mais; veterano ou abaixo do nível do time vale menos.</p><div class="swap-list">' +
+      options.map(([player, value]) => '<button type="button" class="swap-chip' + (chosen.has(player.id) ? ' on' : '') + '" data-action="bid-swap" data-value="' + esc(player.id) + '"' +
+        (!chosen.has(player.id) && chosen.size >= V2.SWAP_LIMIT ? ' disabled' : '') + '><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(shortName(player.name)) + '</b><small>' + F(player.skill) + ' · ' + player.age + 'a</small><em>' + short(value) + '</em></button>').join('') + '</div></details>';
+  }
   function offerReadout() {
     const player = modal?.type === 'buy' && findPlayer(modal.from, modal.id);
     if (!player) return;
@@ -841,7 +858,8 @@
     const need = Math.round(demand * (years >= 3 ? 1.05 : 1) * .95 * 4 / 100) * 100;
     set('salary-words', monthly ? '= <b>' + words(monthly) + ' por mês</b> · ' + words(monthly * 12) + ' por ano' + (monthly < need ? ' · <span class="negative">ele quer pelo menos ' + words(need) + '</span>' : '') : 'Digite o salário');
     const [cls, text] = !demand ? ['none', 'O jogador não quer vir.'] : isHuman(modal.from) ? ['mid', 'Quem decide é o outro treinador.'] :
-      bid >= asking ? ['high', 'O clube aceita esse valor.'] : ['mid', 'O clube pede ' + words(asking) + '.'];
+      bid + swapTotal() >= asking ? ['high', swapTotal() ? 'O clube aceita: ' + words(bid) + ' + jogadores (' + words(swapTotal()) + ').' : 'O clube aceita esse valor.'] :
+      ['mid', 'O clube pede ' + words(asking) + (swapTotal() ? '. Dinheiro + jogadores somam ' + words(bid + swapTotal()) : '') + '.'];
     set('bid-chance', '<span class="chance-' + cls + '">' + text + '</span>');
   }
 
@@ -2468,7 +2486,7 @@
       const owner = career.clubs[modal.from];
       title = 'Fazer oferta';
       const a = attrs(player), { asking, appeal, demand } = dealTerms(player, modal.from), market = V2.playerPrice(player);
-      const bid = modal.bid || asking, salary = modal.salary || Math.max(player.salary, demand);
+      const bid = modal.bid ?? asking, salary = modal.salary || Math.max(player.salary, demand);
       const quick = [[.85, '−15%'], [.95, '−5%'], [1, 'Preço pedido'], [1.1, '+10%'], [1.25, '+25%']];
       body = '<div class="offer"><div class="offer-player big">' + crest(owner, 'large') + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b></div>' +
         '<small>' + esc(owner.name) + ' · ' + player.age + ' anos · ' + esc(a.traits.join(' / ')) + '</small></div><b class="op-ovr">' + F(player.skill) + '</b></div>' +
@@ -2480,6 +2498,7 @@
         '<label class="field money-field"><span>Quanto você paga ao ' + esc(owner.name) + '</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid" value="' + grouped.format(bid) + '"></div>' +
         '<small class="readout" id="bid-words"></small></label>' +
         '<div class="quick">' + quick.map(([k, label]) => btn(label, 'bid-quick', k, 'small')).join('') + '</div>' +
+        (isHuman(modal.from) ? '' : swapPicker(club, owner)) +
         '<div class="two-col"><label class="field money-field"><span>Salário mensal do jogador</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid-salary" value="' + grouped.format(Math.round(salary * 4)) + '"></div>' +
         '<small class="readout" id="salary-words"></small></label>' +
         '<label class="field"><span>Duração do contrato</span><select data-input="bid-years">' + [1, 2, 3, 4].map(years => option(years, count(years, 'temporada', 'temporadas') + ' além desta', modal.years || 3)).join('') + '</select>' +
@@ -4203,6 +4222,19 @@
         if (!career.clubs[from]) { clubFor(from); await remember(true); }
         modal = { type: 'buy', from, id: player }; render(); break;
       }
+      case 'bid-swap': {
+        if (modal?.type !== 'buy') break;
+        const list = new Set(modal.swap || []);
+        if (list.has(value)) list.delete(value); else if (list.size < V2.SWAP_LIMIT) list.add(value);
+        modal.swap = [...list]; modal.message = '';
+        // O dinheiro sugerido passa a ser o que falta depois dos jogadores; salário e contrato digitados continuam.
+        const target = findPlayer(modal.from, modal.id);
+        if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
+        const salary = digits(document.querySelector('[data-input="bid-salary"]')?.value);
+        if (salary) modal.salary = Math.round(salary / 4);
+        modal.years = Number(document.querySelector('[data-input="bid-years"]')?.value || modal.years || 3);
+        render(); break;
+      }
       case 'bid': {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
@@ -4221,7 +4253,8 @@
           render(); break;
         }
         const asking = terms.asking;
-        if (!Number.isSafeInteger(amount) || amount <= 0) throw Error('Informe um valor válido.');
+        const swapping = !isHuman(modal.from) && value !== 'clause' && modal.swap?.length;
+        if (!Number.isSafeInteger(amount) || amount < 0 || (amount === 0 && !swapping)) throw Error('Informe um valor válido.');
         if (amount + modal.terms.bonus > club.budget) { modal.message = 'Saldo insuficiente para essa oferta.'; render(); break; }
         if (value === 'clause') {
           const signed = V2.activateReleaseClause(career, modal.from, club.id, player.id, modal.terms);
@@ -4235,6 +4268,17 @@
           career.negotiation = { offerId: offer.id, step: 'seller' };
           modal = { type: 'handoff' };
           await remember(true); render(); break;
+        }
+        if (swapping) {
+          const seller = career.clubs[modal.from];
+          const result = V2.swapOffer(career, modal.from, club.id, player.id, amount, modal.swap, modal.terms);
+          if (!result.accepted) { modal.message = seller.name + ' pede ' + words(result.asking) + '. Dinheiro + jogadores somam ' + words(result.total) + '.'; render(); break; }
+          const names = modal.swap.map(id => seller.players.find(entry => entry.id === id)?.name).filter(Boolean);
+          modal = null;
+          selected = { club: club.id, id: player.id };
+          await remember(true); render(); announce(player.name + ' contratado por ' + money(amount) + ' + ' + names.join(' e ') + '.');
+          cinema.moment('transfer', { kind: 'compra', player: player.name, from: seller, to: club, price: money(amount) + ' + ' + names.length + (names.length > 1 ? ' jogadores' : ' jogador') });
+          break;
         }
         if (amount < asking) {
           modal.message = career.clubs[modal.from].name + ' pede ' + words(asking) + '.';

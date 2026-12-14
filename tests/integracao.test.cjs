@@ -779,6 +779,29 @@ test('melhores do campeonato: votação no fim da temporada e guardada na histó
   V2Saves.validate(JSON.parse(JSON.stringify(state)));
 });
 
+test('proposta com jogadores + dinheiro: o vendedor avalia os jogadores e a troca fecha quando cobre o preço', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'troca');
+  const me = state.clubs['bra-1-1'], seller = state.clubs['bra-1-3'];
+  while (!V2.marketWindow(state, me)) round(state);
+  const target = [...seller.players].sort((a, b) => b.skill - a.skill)[4];
+  const asking = V2.askingPrice(state, target, seller.id);
+  const offered = [...me.players].filter(p => p.position !== 'GOL').sort((a, b) => V2.swapValue(state, seller.id, b) - V2.swapValue(state, seller.id, a)).slice(0, 2);
+  const values = offered.map(p => V2.swapValue(state, seller.id, p));
+  assert.ok(values.every(v => v > 0 && v <= V2.playerPrice(offered[0]) * 1.01));
+  // Pouco dinheiro: recusa sem mexer em nada.
+  const low = V2.swapOffer(state, seller.id, me.id, target.id, 0, [offered[0].id]);
+  if (values[0] < asking) assert.ok(!low.accepted && seller.players.includes(target));
+  // O que falta em dinheiro fecha o negócio: o alvo vem, os oferecidos vão.
+  me.budget = Math.max(me.budget, asking * 2);
+  const cash = Math.max(0, asking - values[0] - values[1]);
+  const budget = me.budget;
+  const done = V2.swapOffer(state, seller.id, me.id, target.id, cash, offered.map(p => p.id));
+  assert.ok(done.accepted);
+  assert.ok(me.players.includes(target) && offered.every(p => seller.players.includes(p) && !me.players.includes(p)));
+  assert.equal(me.budget, budget - cash);
+  assert.throws(() => V2.swapOffer(state, seller.id, me.id, seller.players[0].id, 0, ['x', 'y', 'z']), /no máximo/);
+});
+
 test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'banco');
   const club = state.clubs['bra-1-1'];
