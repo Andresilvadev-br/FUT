@@ -2604,6 +2604,63 @@ html[data-calm="1"] .upd *, html[data-calm="1"] .upd, html[data-calm="1"] .upd-w
 @keyframes swap-pop { from { opacity: 0; transform: translateY(6px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) { .swap-counter { animation: none; } }
 @media (max-width: 560px) { .swap-list { grid-template-columns: 1fr; } }
+
+/* ---------- 1.9.2 · pós-jogo ---------- */
+.postgame { display: grid; grid-auto-rows: max-content; gap: 12px; align-content: start; overflow-y: auto; padding-bottom: 8px; }
+.pg-score { grid-template-columns: 1fr auto 1fr; align-items: center; gap: 18px; padding: 22px 18px; position: relative; overflow: hidden;
+  background: radial-gradient(120% 140% at 50% 0%, var(--pg-glow, #c5fb7922), transparent 60%), var(--panel); }
+.pg-anim .pg-score { animation: pgIn .55s cubic-bezier(.2, 1.2, .3, 1) both; }
+.pg-score.pg-V { --pg-glow: #c5fb7930; } .pg-score.pg-E { --pg-glow: #e3b34126; } .pg-score.pg-D { --pg-glow: #ff6b6b26; }
+.pg-team { display: grid; justify-items: center; gap: 8px; text-align: center; min-width: 0; }
+.pg-team b { font-size: 1.05rem; line-height: 1.2; overflow-wrap: anywhere; }
+.pg-team .crest.xl { width: 72px; height: 72px; }
+.pg-mid { display: grid; justify-items: center; gap: 4px; }
+.pg-mid strong { display: flex; align-items: center; gap: 14px; font-size: 3.4rem; line-height: 1; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.pg-mid strong i { font-style: normal; font-size: 1.4rem; color: var(--faint); }
+.pg-word { font-size: .78rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.pg-E .pg-word { background: #e3b34122; color: #e3b341; } .pg-D .pg-word { background: #ff6b6b22; color: #ff8a8a; }
+.pg-pens { color: var(--dim); }
+.pg-cols { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 12px; }
+.pg-events h3, .pg-stats h3, .pg-table h3 { margin: 0; font-size: .95rem; }
+.pg-timeline { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; position: relative; }
+.pg-timeline::before { content: ''; position: absolute; left: 50%; top: 4px; bottom: 4px; width: 1px; background: var(--line); }
+.pg-timeline li { display: grid; grid-template-columns: 1fr 26px 40px 26px 1fr; align-items: center; gap: 8px; padding: 5px 0; position: relative; animation: pgRow .45s cubic-bezier(.2, 1, .3, 1) both; animation-delay: calc(var(--i) * 45ms + .15s); }
+.pg-timeline em { grid-column: 3; grid-row: 1; font-style: normal; font-size: .8rem; color: var(--dim); text-align: center; font-variant-numeric: tabular-nums; background: var(--panel); position: relative; z-index: 1; }
+.pg-timeline .pg-ico { grid-row: 1; display: grid; place-items: center; font-size: .95rem; }
+.pg-timeline .pg-text { grid-row: 1; display: grid; line-height: 1.2; min-width: 0; }
+.pg-timeline .pg-text b { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-timeline .pg-text small { color: var(--dim); font-size: .76rem; }
+.pg-timeline li.left .pg-text { grid-column: 1; text-align: right; } .pg-timeline li.left .pg-ico { grid-column: 2; }
+.pg-timeline li.right .pg-ico { grid-column: 4; } .pg-timeline li.right .pg-text { grid-column: 5; }
+.pg-timeline li.pg-goal .pg-text b { color: var(--accent); }
+.pg-card { display: inline-block; width: 11px; height: 15px; border-radius: 2px; transform: rotate(8deg); box-shadow: 0 1px 3px #0006; }
+.pg-card.y { background: #f5d33d; } .pg-card.r { background: #ec4646; }
+.pg-empty { margin: 4px 0; }
+.pg-stats ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pg-stats li { display: grid; grid-template-columns: 48px 1fr 48px; align-items: center; text-align: center; padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pg-stats li:last-child { border-bottom: 0; }
+.pg-stats li span { color: var(--dim); font-size: .74rem; letter-spacing: .1em; text-transform: uppercase; }
+.pg-stats li b { font-variant-numeric: tabular-nums; }
+.pg-anim .pg-table { animation: pgIn .5s .2s cubic-bezier(.2, 1, .3, 1) both; }
+.pg-table .table-wrap { max-height: none; }
+.pg-actions { display: flex; justify-content: center; padding: 4px 0 6px; position: sticky; bottom: 0; }
+.pg-actions .primary { min-width: 220px; justify-content: center; }
+@keyframes pgIn { from { opacity: 0; transform: translateY(14px) scale(.98); } }
+@keyframes pgRow { from { opacity: 0; transform: translateY(8px); } }
+html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-calm="1"] .pg-table { animation: none; }
+@media (prefers-reduced-motion: reduce) { .pg-score, .pg-timeline li, .pg-table { animation: none; } }
+@media (max-width: 900px) { .pg-cols { grid-template-columns: 1fr; } }
+.pg-goals { grid-column: 1 / -1; display: grid; grid-template-columns: 1fr auto 1fr; gap: 14px; align-items: start; padding-top: 12px; border-top: 1px solid var(--line); }
+.pg-goals ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: .9rem; }
+.pg-goals ul.home { text-align: right; } .pg-goals ul.home li { justify-content: flex-end; }
+.pg-goals li { display: flex; gap: 6px; align-items: baseline; min-width: 0; }
+.pg-goals li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pg-goals li em { font-style: normal; color: var(--dim); font-size: .8rem; font-variant-numeric: tabular-nums; flex: none; }
+.pg-goals .pg-ball { font-size: .9rem; opacity: .8; padding-top: 1px; }
+.pg-more { grid-column: 1 / -1; justify-self: center; background: none; border: 1px solid var(--line); color: var(--dim); border-radius: 999px; padding: 6px 16px; font: inherit; font-size: .85rem; cursor: pointer; }
+.pg-more:hover { color: var(--ink); border-color: var(--accent); }
+.pg-more i { font-style: normal; margin-left: 4px; }
+.pg-cols { animation: pgIn .4s cubic-bezier(.2, 1, .3, 1) both; }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -3631,6 +3688,88 @@ html[data-mob="port"] .youth-table td.evo { display: none; }
 html[data-mob="port"] .youth-table td:nth-child(6) { grid-area: stars; justify-self: end; }
 html[data-mob="port"] .youth-table td.row-actions { grid-area: act; display: flex; gap: 6px; }
 html[data-mob="port"] .youth-table td.row-actions .button { flex: 1; justify-content: center; }
+
+/* 1.9.2 · pós-jogo no celular */
+html[data-mob] .board > .postgame { flex: none; height: auto; overflow: visible; }
+html[data-mob] .pg-cols { grid-template-columns: 1fr; }
+html[data-mob="port"] .pg-score { gap: 8px; padding: 16px 10px; }
+html[data-mob="port"] .pg-team .crest.xl { width: 52px; height: 52px; }
+html[data-mob="port"] .pg-team b { font-size: .88rem; }
+html[data-mob="port"] .pg-mid strong { font-size: 2.6rem; gap: 10px; }
+html[data-mob="port"] .pg-timeline li.left, html[data-mob="port"] .pg-timeline li.right { grid-template-columns: 1fr 20px 34px 20px 1fr; gap: 4px; }
+html[data-mob="port"] .pg-timeline .pg-text b { white-space: normal; font-size: .84rem; }
+html[data-mob="port"] .pg-table .standings th:nth-child(n+8), html[data-mob="port"] .pg-table .standings td:nth-child(n+8) { display: none; }
+html[data-mob] .pg-actions { position: static; }
+html[data-mob] .pg-actions .primary { width: 100%; }
+
+/* 1.9.2 · Elenco no celular como no PC: painel do clube fixo à esquerda, elenco à direita. */
+.cm-short, .club-panel i.cm-full, .club-panel i.cl-country, .club-panel i.cl-dot, .club-panel i.mt-word, .club-panel i.gl-word { font-style: normal; }
+.cm-short { display: none; }
+html[data-mob] .game-body.squad-side { grid-template-columns: minmax(0, 37%) minmax(0, 1fr); align-items: start; }
+html[data-mob="land"] .game-body.squad-side { grid-template-columns: minmax(0, 28%) minmax(0, 1fr); }
+html[data-mob] .game-body.squad-side::after { display: none; }
+html[data-mob] .game-body.squad-side > .club-panel {
+  position: sticky; top: 10px; z-index: 1; transform: none; transition: none; width: auto; grid-column: 1; grid-row: 1; margin: 10px 0 10px 8px;
+  max-height: calc(var(--vh, 100vh) / var(--ui-zoom, 1) - 170px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 12px 10px; gap: 10px; border-radius: 16px; border: 1px solid #ffffff1c;
+  box-shadow: 0 10px 30px #0006, inset 0 1px 0 #ffffff1f;
+  background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--club) 80%, #fff 6%) 0%, transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--club) 58%, #05080b) 0%, color-mix(in srgb, var(--club) 26%, #070b0f) 100%); }
+html[data-mob] .game-body.squad-side > .club-panel::-webkit-scrollbar { display: none; }
+html[data-mob] .game-body.squad-side > .board { grid-column: 2; grid-row: 1; padding-left: 10px; min-width: 0; }
+html[data-mob] .game-body.squad-side > .club-panel .player-card { display: none; }
+/* cabeçalho: escudo + nome */
+html[data-mob] .squad-side .club-id { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #ffffff1a; }
+html[data-mob] .squad-side .club-id .crest.xl { width: 36px; height: 36px; font-size: .62rem; border-radius: 10px 10px 16px 16px; }
+html[data-mob] .squad-side .club-id h2 { font-size: .8rem; line-height: 1.15; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-mob] .squad-side .club-id small { font-size: .66rem; }
+/* dinheiro curto + caixa de propostas */
+html[data-mob] .squad-side .club-money { font-size: .95rem; letter-spacing: -.01em; gap: 6px; }
+html[data-mob] .squad-side .club-money .cm-full { display: none; } html[data-mob] .squad-side .club-money .cm-short { display: inline; }
+html[data-mob] .squad-side .club-money .mail { padding: 3px 7px; gap: 4px; border-radius: 9px; font-size: .72rem; }
+html[data-mob] .squad-side .club-money .mail svg { width: 14px; height: 14px; }
+/* liga + posição em destaque */
+html[data-mob] .squad-side .club-league { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .7rem; color: #ffffffc4; margin-top: -4px; }
+html[data-mob] .squad-side .club-league .cl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mob] .squad-side .club-league .cl-country, html[data-mob] .squad-side .club-league .cl-dot { display: none; }
+html[data-mob] .squad-side .club-league b { flex: none; min-width: 30px; text-align: center; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .74rem; }
+/* confiança */
+html[data-mob] .squad-side .meters { gap: 7px; padding: 8px; border-radius: 12px; background: #00000030; }
+html[data-mob] .squad-side .meters .mt-word { display: none; }
+html[data-mob] .squad-side .meters div { font-size: .68rem; gap: 3px 6px; }
+html[data-mob] .squad-side .meters span:first-child { text-transform: capitalize; }
+html[data-mob] .squad-side .meters .bar { height: 5px; }
+/* objetivos */
+html[data-mob] .squad-side .goals { padding: 7px 8px; font-size: .72rem; border-radius: 12px; }
+html[data-mob] .squad-side .goals .gl-word { display: none; }
+html[data-mob] .squad-side .goals summary { align-items: center; gap: 4px; }
+html[data-mob] .squad-side .goals summary b { min-width: 18px; height: 18px; font-size: .66rem; }
+html[data-mob] .squad-side .goals ul { padding-left: 14px; font-size: .68rem; }
+/* próximo jogo */
+html[data-mob] .squad-side .next-match { font-size: .7rem; border-radius: 12px; }
+html[data-mob] .squad-side .next-head { font-size: .58rem; padding: 4px 8px; letter-spacing: .06em; }
+html[data-mob] .squad-side .next-body { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 7px; align-items: center; padding: 7px 8px; }
+html[data-mob] .squad-side .next-body .crest { width: 30px; height: 30px; font-size: .56rem; }
+html[data-mob] .squad-side .next-body b { font-size: .74rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-mob] .squad-side .next-body small { font-size: .62rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* botões */
+html[data-mob] .squad-side .lineup-cta { min-height: 38px; font-size: .78rem; padding: 4px 6px; gap: 6px; border-radius: 11px; }
+html[data-mob] .squad-side .lineup-cta svg { width: 15px; height: 15px; }
+html[data-mob] .squad-side .job-cta { font-size: .7rem; }
+html[data-mob] .squad-side .ultimatum { font-size: .68rem; }
+/* elenco à direita */
+html[data-mob="port"] .squad-side .board-head .head-facts { display: none; }
+html[data-mob="port"] .squad-side .board-head h1 { font-size: 1.5rem; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(5), html[data-mob="port"] .squad-side .squad-table:not(.market-table) td:nth-child(5),
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(6), html[data-mob="port"] .squad-side .squad-table:not(.market-table) td:nth-child(6) { display: none; }
+html[data-mob="port"] .squad-side .squad-table .col-pos { width: 40px; }
+html[data-mob="port"] .squad-side .squad-table .col-skill { width: 40px; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th { font-size: .56rem; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4) { font-size: 0; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4)::after { content: 'FOR'; font-size: .56rem; }
+html[data-mob="port"] .squad-side .squad-table td.name { font-size: .8rem; }
+html[data-mob] .squad-side .club-money > span { white-space: nowrap; font-size: .9rem; }
+html[data-mob] .squad-side .next-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
 </style>
   <style>/* BRASFC V2 · Centro de Treinamento. Retratos e cenários são SVG desenhados por ct-arte.js. */
 .ct-page, .ct-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -5261,6 +5400,7 @@ html[data-mob] .ct-page .board-head .tabs { scrollbar-width: none; }
         ...environment(context),
         ...territorial ? { territorial } : {},
         ...context.positionAware ? { positionAware: true } : {},
+        ...context.shortStoppage ? { shortStoppage: true } : {},
         equilibrium: context.equilibrium !== false,
         decisive: !!context.decisive,
         decider: !!context.decider,
@@ -6359,8 +6499,14 @@ html[data-mob] .ct-page .board-head .tabs { scrollbar-width: none; }
       }
     }
     addedMinutes(half) {
-      const extra = Math.round(this.stoppageSeconds / 60);
+      var _a;
+      const stopped = this.stoppageSeconds;
       this.stoppageSeconds = 0;
+      if ((_a = this.rules.football) == null ? void 0 : _a.shortStoppage) {
+        const extra2 = stopped * (half === 1 ? 0.38 : 0.5) / 60;
+        return Math.max(1, Math.min(half === 1 ? 4 : 7, Math.round(extra2 + (half === 1 ? 0 : 0.9))));
+      }
+      const extra = Math.round(stopped / 60);
       return Math.max(half === 1 ? 1 : 2, Math.min(half === 1 ? 5 : 8, extra + 1));
     }
     endMatch() {
@@ -8358,8 +8504,9 @@ globalThis.V2 = (() => {
   const TERRITORIAL_FAIR = "v2-football-6";
   const POSITIONAL_FOOTBALL = "v2-football-7";
   const UNIFIED_FAST = "v2-football-8";
-  const FOOTBALL_VERSION = "v2-football-9";
-  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === UNIFIED_FAST;
+  const CALM_CARDS = "v2-football-9";
+  const FOOTBALL_VERSION = "v2-football-10";
+  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = (revision) => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ["GOL", "DEF", "MEI", "ATA"];
   const formations = Object.fromEntries(M.FORMATION_IDS.map((id) => {
@@ -9225,18 +9372,21 @@ globalThis.V2 = (() => {
     "5-4-1": ["gol", "ld", "zag-d", "zag-c", "zag-e", "le", "md", "vol-d", "vol-e", "me", "ata-c"]
   };
   const gridOrder = (keys) => GRID.filter((slot) => keys.includes(slot.key)).map((slot) => slot.key);
-  function gridSlots(keys) {
+  const gradeKeys = (id) => id.slice(6).split(",").map((key) => key.replace(/!$/, ""));
+  const gradeEmpty = (id) => typeof id === "string" && id.startsWith("grade:") ? id.slice(6).split(",").filter((key) => key.endsWith("!")).map((key) => key.slice(0, -1)) : [];
+  function gridSlots(keys, empty = []) {
     const ordered = gridOrder(keys);
     const rows = {};
     ordered.forEach((key) => {
+      if (empty.includes(key)) return;
       const row = GRID_KEY[key].row;
       (rows[row] || (rows[row] = [])).push(key);
     });
     return ordered.map((key) => {
       var _a;
-      const base = GRID_KEY[key], row = rows[base.row];
+      const base = GRID_KEY[key], row = rows[base.row] || [];
       let { x, position, label } = base;
-      const spread = (_a = SPREAD[base.row]) == null ? void 0 : _a[row.length];
+      const spread = row.includes(key) && ((_a = SPREAD[base.row]) == null ? void 0 : _a[row.length]);
       if (spread) x = spread[row.indexOf(key)];
       if (key === "me" && !ordered.includes("le")) {
         position = "LE";
@@ -9249,14 +9399,15 @@ globalThis.V2 = (() => {
       return { key, label, position, x, y: base.y };
     });
   }
-  function gridFormation(keys) {
+  function gridFormation(keys, empty = []) {
     const ordered = gridOrder(keys);
-    const id = "grade:" + ordered.join(",");
-    if (!M.FORMATIONS[id]) M.FORMATIONS[id] = gridSlots(ordered).map(({ position, x, y }) => ({ position, x, y }));
+    const hole = ordered.filter((key) => empty.includes(key));
+    const id = "grade:" + ordered.map((key) => hole.includes(key) ? key + "!" : key).join(",");
+    if (!M.FORMATIONS[id]) M.FORMATIONS[id] = gridSlots(ordered, hole).map(({ position, x, y }) => ({ position, x, y }));
     return id;
   }
   function formationKeys(id, legacy = false) {
-    if (typeof id === "string" && id.startsWith("grade:")) return ensureFormation(id) ? gridOrder(id.slice(6).split(",")) : null;
+    if (typeof id === "string" && id.startsWith("grade:")) return ensureFormation(id) ? gridOrder(gradeKeys(id)) : null;
     const shape = M.FORMATIONS[id];
     if (!shape) return null;
     const preset = legacy && OLD_MEI_SHAPES[id] || SHAPES[id];
@@ -9275,8 +9426,8 @@ globalThis.V2 = (() => {
   }
   function ensureFormation(id) {
     if (typeof id === "string" && id.startsWith("grade:") && !M.FORMATIONS[id]) {
-      const keys = id.slice(6).split(",");
-      if (keys.length === 11 && keys.every((key) => GRID_KEY[key]) && keys.includes("gol")) gridFormation(keys);
+      const keys = gradeKeys(id);
+      if (keys.length === 11 && keys.every((key) => GRID_KEY[key]) && keys.includes("gol")) gridFormation(keys, gradeEmpty(id));
     }
     return Boolean(M.FORMATIONS[id]);
   }
@@ -11570,7 +11721,7 @@ globalThis.V2 = (() => {
   const KNOW_SCALE = typeof globalThis.BRASFC_KNOW_SCALE === "number" ? globalThis.BRASFC_KNOW_SCALE : 1;
   function tacticShape(formation) {
     const id = String(formation || "");
-    return id.startsWith("grade:") ? formationName(id.slice(6).split(",")) : id;
+    return id.startsWith("grade:") ? formationName(gradeKeys(id)) : id;
   }
   function coachOfTeam(state, teamId) {
     if (typeof teamId !== "string") return null;
@@ -11678,7 +11829,8 @@ globalThis.V2 = (() => {
         ...fixtureContext(state, fixture, home, away, schedule.lateFrom),
         equilibrium,
         positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL,
-        ...revision === FOOTBALL_VERSION ? { calmCards: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === CALM_CARDS ? { calmCards: true } : {},
+        ...revision === FOOTBALL_VERSION ? { shortStoppage: true } : {},
         projection: territorial(revision) ? "territorial" : revision === EARLY_EQUILIBRIUM ? "initial" : "measured"
       } : null;
       const seed = matchSeed(state, fixture);
@@ -11958,7 +12110,7 @@ globalThis.V2 = (() => {
     }
     const { stats } = ratings;
     const keys = formationKeys(team.tactic.formation, !((_a = match.rules.football) == null ? void 0 : _a.positionAware)) || [];
-    const spots = Object.fromEntries(gridSlots(keys).map((slot) => [slot.key, slot]));
+    const spots = Object.fromEntries(gridSlots(keys, gradeEmpty(team.tactic.formation)).map((slot) => [slot.key, slot]));
     const onPitch = match.onPitch(side).filter((state) => !state.sentOff).map((state) => {
       var _a2, _b2, _c2, _d, _e;
       const spot = spots[keys[state.slot]];
@@ -12027,7 +12179,7 @@ globalThis.V2 = (() => {
       delete byKey[from];
       byKey[key] = id;
       const ordered = gridOrder(keys.includes(key) ? keys : keys.map((slot) => slot === from ? key : slot));
-      const decision = { type: "formation", value: gridFormation(ordered), lineup: ordered.map((slot) => byKey[slot] || "") };
+      const decision = { type: "formation", value: gridFormation(ordered, ordered.filter((slot) => !byKey[slot])), lineup: ordered.map((slot) => byKey[slot] || "") };
       if (immediate) {
         const problem = match.placeFormation(side, decision);
         if (problem) throw Error(problem + ".");
@@ -15448,7 +15600,7 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     }
     const log = value.liveLog;
     const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
-    if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
+    if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
     log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) invalid("rodada ao vivo");
     return value;
   }
@@ -20438,7 +20590,8 @@ globalThis.SponsorArt = (() => {
       seen: -1,
       started: false,
       kickSide: "home",
-      pendingShot: null
+      pendingShot: null,
+      ended: null
     };
     const P = (id) => id != null ? d.players.get(id) : void 0;
     const team = (side) => [...d.players.values()].filter((p) => p.side === side);
@@ -20506,8 +20659,14 @@ globalThis.SponsorArt = (() => {
       }
       return [X(p.side, u), Y(p.side, v)];
     }
+    function exitSpot(p) {
+      const wait2 = 0.8 + p.seed % 1 * 1.2;
+      if (d.t - d.ended < wait2) return [p.x, p.y];
+      return [50 + (p.side === "home" ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
+    }
     function target(p) {
       var _a, _b;
+      if (d.ended != null) return exitSpot(p);
       const forced = (_a = d.over) == null ? void 0 : _a.call(d, p);
       if (forced) return forced;
       if (p.id === d.owner) {
@@ -21115,9 +21274,16 @@ globalThis.SponsorArt = (() => {
         case "second_half":
           return [S(0.05, () => fire(ev)), ...kickoff(ev.side || other(d.kickSide), 1)];
         case "half_time":
-        case "full_time":
         case "extra_half":
           return whistle(ev);
+        case "full_time":
+          return [...whistle(ev), S(0.05, () => {
+            d.ended = d.t;
+            d.owner = null;
+            d.drib = null;
+            d.flight = null;
+            place(50, 50);
+          })];
         default:
           return [S(0.05, () => fire(ev))];
       }
@@ -21130,8 +21296,8 @@ globalThis.SponsorArt = (() => {
             const ev = d.queue.shift();
             d.playTick = ev.tick;
             d.steps = playFor(ev, d.queue.find((item) => !CARDS.has(item.type)));
-          } else if (d.running) d.steps = openPlay();
-          else d.steps = [S(0.4, null, { pace: 0.35 })];
+          } else if (d.running && d.ended == null) d.steps = openPlay();
+          else d.steps = [S(0.4, null, { pace: d.ended != null ? 0.6 : 0.35 })];
         }
         const step = d.steps.shift();
         if (!step) continue;
@@ -21192,7 +21358,7 @@ globalThis.SponsorArt = (() => {
       }
       const owner = ownerP();
       let presser = null;
-      if (d.press && owner && !d.over) presser = nearest(field(other(owner.side)), ball.x, ball.y);
+      if (d.press && owner && !d.over && d.ended == null) presser = nearest(field(other(owner.side)), ball.x, ball.y);
       for (const p of d.players.values()) {
         let [tx, ty] = p === presser ? [ball.x + (owner.side === "home" ? 2.4 : -2.4), ball.y] : target(p);
         if (p.pose === "down" && p.poseUntil > d.t) {
@@ -21207,7 +21373,7 @@ globalThis.SponsorArt = (() => {
         p.vx += (wx - p.vx) * a;
         p.vy += (wy - p.vy) * a;
         p.x = clamp(p.x + p.vx * dt / MX, -2, 102);
-        p.y = clamp(p.y + p.vy * dt / MY, -2, 102);
+        p.y = clamp(p.y + p.vy * dt / MY, -2, d.ended != null ? 114 : 102);
         if (p.pose && p.poseUntil <= d.t) p.pose = "";
         if (p.card && p.cardUntil <= d.t) p.card = "";
       }
@@ -21236,6 +21402,9 @@ globalThis.SponsorArt = (() => {
       },
       get mark() {
         return d.mark;
+      },
+      get ended() {
+        return d.ended != null;
       },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() {
@@ -22528,7 +22697,8 @@ globalThis.SponsorArt = (() => {
       const home2 = next.home === club.id, rival = career.clubs[home2 ? next.away : next.home];
       nextCard = '<div class="next-match"><div class="next-head">Próximo jogo · ' + (home2 ? "Casa" : "Fora") + '</div><div class="next-body">' + crest(rival, "large") + "<div><b>" + esc(rival.name) + "</b><small>" + esc(compName(next)) + (fixtureRound(next) ? " · " + esc(fixtureRound(next)) : "") + "</small></div></div></div>";
     }
-    return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="club-id">' + crest(club, "xl") + "<div><h2>" + esc(club.name) + "</h2><small>" + esc(coach.name) + '</small></div></div><div class="club-money"><span>' + money(club.budget) + '</span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon("mail", 18) + "<b>" + offers + '</b></button></div><div class="club-league">' + esc(league.name) + " · " + esc(career.definitions[club.country].name) + " · <b>" + rank + "º</b></div>" + (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : "") + (V2.jobsOf(career, career.activeCoach).length ? btn(icon("mail", 16) + " Propostas de emprego <b>" + V2.jobsOf(career, career.activeCoach).length + "</b>", "jobs-open", career.activeCoach, "job-cta") : "") + '<div class="meters"><div><span>Confiança diretoria</span>' + bar(board) + "<b>" + board + "%</b></div><div><span>Confiança torcida</span>" + bar(fans) + "<b>" + fans + '%</b></div></div><details class="goals"><summary>Objetivos da temporada <b>' + goals.length + "</b></summary><ul>" + goals.map((goal) => '<li class="' + (goal.done ? "ok" : "") + '">' + esc(goal.text) + "</li>").join("") + "</ul></details>" + nextCard + btn(icon("lineup", 18) + " Escalar time", "view", "lineup", "lineup-cta") + playerCard(club) + "</aside>";
+    const body = '<div class="club-money"><span><i class="cm-full">' + money(club.budget) + '</i><i class="cm-short">R$ ' + short(club.budget) + '</i></span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon("mail", 18) + "<b>" + offers + '</b></button></div><div class="club-league"><span class="cl-name">' + esc(league.name) + '<i class="cl-country"> · ' + esc(career.definitions[club.country].name) + '</i></span><i class="cl-dot"> · </i><b>' + rank + "º</b></div>" + (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : "") + (V2.jobsOf(career, career.activeCoach).length ? btn(icon("mail", 16) + " Propostas de emprego <b>" + V2.jobsOf(career, career.activeCoach).length + "</b>", "jobs-open", career.activeCoach, "job-cta") : "") + '<div class="meters"><div><span><i class="mt-word">Confiança </i>diretoria</span>' + bar(board) + "<b>" + board + '%</b></div><div><span><i class="mt-word">Confiança </i>torcida</span>' + bar(fans) + "<b>" + fans + '%</b></div></div><details class="goals"><summary><span>Objetivos<i class="gl-word"> da temporada</i></span> <b>' + goals.length + "</b></summary><ul>" + goals.map((goal) => '<li class="' + (goal.done ? "ok" : "") + '">' + esc(goal.text) + "</li>").join("") + "</ul></details>" + nextCard + btn(icon("lineup", 18) + " Escalar time", "view", "lineup", "lineup-cta");
+    return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="club-id">' + crest(club, "xl") + "<div><h2>" + esc(club.name) + "</h2><small>" + esc(coach.name) + "</small></div></div>" + body + playerCard(club) + "</aside>";
   }
   function playerCard(club) {
     const pick = selected && findPlayer(selected.club, selected.id);
@@ -22960,6 +23130,62 @@ globalThis.SponsorArt = (() => {
     const champion = cup.champion ? '<span class="chip on">🏆 ' + esc(teamOf(cup.champion).name) + "</span>" : "";
     const mine = club && cupStatus(cup, club.id);
     return '<div class="cup-head">' + champion + (mine ? '<span class="chip">' + esc(club.name) + ": " + esc(mine) + "</span>" : "") + '</div><div class="cup-phases fill">' + phases + "</div>";
+  }
+  let postGame = null, postMore = false, postFresh = false;
+  function postGameResult(club) {
+    if (!postGame || postGame.club !== club.id) return null;
+    return career.results.find((result) => result.id === postGame.id && result.week === postGame.week) || null;
+  }
+  function postGameTable(club, result) {
+    var _a2, _b2;
+    const league = career.leagues[result.comp];
+    if (league) {
+      const rows = V2.sortTable(
+        ((_a2 = league.groups) == null ? void 0 : _a2.length) > 1 ? Object.fromEntries((league.groups.find((group) => group.includes(club.id)) || Object.keys(league.table)).map((id2) => [id2, league.table[id2]])) : league.table,
+        career.clubs,
+        league.rulesEdition
+      );
+      const lower = career.leagues[league.country + "-" + (league.division + 1)];
+      const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
+      return { title: league.name, body: standingsTable(rows, club, (i) => i >= rows.length - down ? "zone-down" : i < 4 && league.division === 1 ? "zone-int" : "") };
+    }
+    const cup = career.cups[result.comp];
+    const phase = (_b2 = cup == null ? void 0 : cup.phases) == null ? void 0 : _b2.findLast((entry) => entry.started && entry.kind === "groups" && entry.groups.some((group) => club.id in group.table));
+    if (phase) {
+      const group = phase.groups.find((entry) => club.id in entry.table);
+      return {
+        title: cup.name + (phase.groups.length > 1 ? " · Grupo " + group.name : ""),
+        body: standingsTable(V2.sortTable(group.table, V2.teamMap(career), phase.rankEdition), club, (i) => i < phase.advance ? "zone-up" : "")
+      };
+    }
+    const own = leagueOf(club);
+    return own ? { title: own.name, body: standingsTable(V2.sortTable(own.table, career.clubs, own.rulesEdition), club) } : null;
+  }
+  function postGameView(club) {
+    const result = postGameResult(club);
+    if (!result) {
+      view = "lineup";
+      return lineupView(club);
+    }
+    const home2 = teamOf(result.home), away = teamOf(result.away);
+    const mine = result.home === club.id ? "home" : "away";
+    const verdict = outcome(result, club.id);
+    const word = { V: "Vitória", E: "Empate", D: "Derrota" }[verdict];
+    const when = (item) => item.label || String(item.minute);
+    const icons = { goal: "⚽", yellow: '<i class="pg-card y"></i>', red: '<i class="pg-card r"></i>', sub: "⇄", injury: "✚", penalty_miss: "✖", goal_disallowed: "🚩" };
+    const lines = [...result.events.map((event) => ({ ...event, type: "goal" })), ...(result.moments || []).filter((item) => icons[item.type])].sort((a, b) => a.minute - b.minute || String(when(a)).localeCompare(String(when(b))));
+    const text = (item) => item.type === "goal" ? "<b>" + esc(item.name) + "</b>" + (item.assist ? "<small>assistência de " + esc(item.assist) + "</small>" : "") : item.type === "sub" ? "<b>Entra " + esc(item.name) + "</b><small>sai " + esc(item.other || "") + "</small>" : item.type === "yellow" ? "<b>" + esc(item.name) + "</b><small>cartão amarelo</small>" : item.type === "red" ? "<b>" + esc(item.name) + "</b><small>expulso</small>" : item.type === "injury" ? "<b>" + esc(item.name) + "</b><small>se machucou</small>" : item.type === "penalty_miss" ? "<b>" + esc(item.name) + "</b><small>perdeu pênalti</small>" : "<b>" + esc(item.name) + "</b><small>gol anulado</small>";
+    const timeline = lines.length ? '<ol class="pg-timeline">' + lines.map((item, i) => '<li class="pg-' + item.type + (item.team === result.home ? " left" : " right") + '" style="--i:' + i + '"><em>' + esc(when(item)) + `'</em><span class="pg-ico">` + icons[item.type] + '</span><span class="pg-text">' + text(item) + "</span></li>").join("") + "</ol>" : '<p class="muted pg-empty">Jogo sem gols, cartões ou substituições.</p>';
+    const st = result.stats;
+    const statRow = (label, key2, suffix = "") => st ? "<li><b>" + st.home[key2] + suffix + "</b><span>" + label + "</span><b>" + st.away[key2] + suffix + "</b></li>" : "";
+    const table = postGameTable(club, result);
+    const fresh = postFresh;
+    postFresh = false;
+    const scorers = (side) => result.events.filter((event) => event.team === result[side]).map((event) => "<li><span>" + esc(event.name) + "</span><em>" + esc(when(event)) + "'</em></li>").join("");
+    const goals = result.events.length ? '<div class="pg-goals"><ul class="home">' + scorers("home") + '</ul><span class="pg-ball">⚽</span><ul class="away">' + scorers("away") + "</ul></div>" : "";
+    const round = fixtureRound({ ...result, cup: !career.leagues[result.comp] });
+    const extra = result.penalties ? '<small class="pg-pens">Pênaltis ' + result.penalties[0] + "–" + result.penalties[1] + "</small>" : result.extraTime ? '<small class="pg-pens">Prorrogação</small>' : "";
+    return '<div class="board-head"><h1>Fim de jogo</h1><div class="head-facts"><span>' + esc(compName({ ...result, cup: !career.leagues[result.comp] })) + (round ? " · " + esc(round) : "") + "</span>" + (result.stadium ? "<span>" + esc(result.stadium) + (result.crowd ? " · " + Number(result.crowd).toLocaleString("pt-BR") + " torcedores" : "") + "</span>" : "") + '</div></div><div class="postgame fill' + (fresh ? " pg-anim" : "") + '"><section class="panel pg-score pg-' + verdict + '"><div class="pg-team">' + crest(home2, "xl") + "<b>" + esc(home2.name) + '</b></div><div class="pg-mid"><span class="pg-word">' + word + '</span><strong><span data-pg-count="' + result.hg + '">' + result.hg + '</span><i>×</i><span data-pg-count="' + result.ag + '">' + result.ag + "</span></strong>" + extra + '</div><div class="pg-team">' + crest(away, "xl") + "<b>" + esc(away.name) + "</b></div>" + goals + '<button type="button" class="pg-more" data-action="postgame-more" aria-expanded="' + postMore + '">' + (postMore ? "Menos detalhes" : "Mais detalhes") + " <i>" + (postMore ? "▴" : "▾") + "</i></button></section>" + (postMore ? '<div class="pg-cols"><section class="panel pg-events"><h3>Lances da partida</h3>' + timeline + "</section>" + (st ? '<section class="panel pg-stats"><h3>Estatísticas</h3><ul>' + statRow("Posse de bola", "possession", "%") + statRow("Finalizações", "shots") + statRow("No gol", "onTarget") + statRow("Escanteios", "corners") + statRow("Faltas", "fouls") + statRow("Amarelos", "yellows") + statRow("Vermelhos", "reds") + "</ul></section>" : "") + "</div>" : "") + (table ? '<section class="panel pg-table"><h3>' + esc(table.title) + "</h3>" + table.body + "</section>" : "") + '<div class="pg-actions">' + btn("Continuar " + icon("play", 15), "postgame-done", "", "primary") + "</div></div>";
   }
   function tables(club) {
     var _a2, _b2;
@@ -24180,7 +24406,7 @@ globalThis.SponsorArt = (() => {
     return tabs + '<section class="bf-feature"><div class="bf-feature-head"><b>' + esc(compTitle(entry.fixture)) + '</b></div><div class="bf-score-line"><span class="bf-venue big">' + esc(home2.stadium || "Estádio") + "<small>" + entry.crowd.toLocaleString("pt-BR") + " torcedores</small></span>" + crest(home2, "large") + teamBar(home2, "home", " big", mine("home")) + '<b class="bf-score">' + view2.home.goals + " x " + view2.away.goals + "</b>" + teamBar(away, "away", " big", mine("away")) + crest(away, "large") + statsTable(view2) + '</div><div class="bf-feature-events">' + list("home") + list("away") + '</div><div class="bf-feature-actions">' + btn(icon("swap", 15) + (humanSides.length && !entry.match.finished ? " Substituições e tática" : " Ver escalações"), "live-subs", live.focus, "small primary") + '<small class="muted">Clique em qualquer time para ver a escalação' + (humanSides.length && !entry.match.finished ? " · " + humanSides.map((side) => esc(teamOf(entry.fixture[side]).name) + ": " + (V2.liveSquad(entry.match, side).ai ? "assistente automático ligado" : "você comanda")).join(" · ") : "") + "</small></div></section>";
   }
   function liveFormationName(value) {
-    return String(value).startsWith("grade:") ? V2.formationName(String(value).slice(6).split(",")) : String(value);
+    return String(value).startsWith("grade:") ? V2.formationName(String(value).slice(6).split(",").map((key2) => key2.replace(/!$/, ""))) : String(value);
   }
   function subsSide(entry, side) {
     var _a2, _b2;
@@ -24667,7 +24893,8 @@ globalThis.SponsorArt = (() => {
     const team = (key2) => key2 ? teamOf(entry.fixture[key2]).name : "";
     const feed = live.mmFeed[mm.index];
     const clock = V2.liveClock(entry.match);
-    const min = String(clock.label).replace(/'$/, "");
+    const raw = String(clock.label).replace(/'$/, "");
+    const min = /^\d/.test(raw) ? raw : event.type === "full_time" || entry.match.finished ? "Fim" : /interv/i.test(raw) ? "Int" : raw.slice(0, 4);
     const say = (type, text, keySide = side) => {
       feed.unshift({ min, type, side: keySide, text });
       if (feed.length > 40) feed.length = 40;
@@ -24778,7 +25005,8 @@ globalThis.SponsorArt = (() => {
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
     const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
     let scale = Math.pow(live.speed || 1, 0.9) * Math.min(4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
-    if (match.finished || live.done) scale *= 2.5;
+    if ((match.finished || live.done) && !dir.ended) scale *= 2.5;
+    else if (dir.ended) scale = Math.min(scale, 1.6);
     const dt = frozen || snap ? 0 : Math.min(0.1, elapsed / 1e3) * scale;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
@@ -24797,6 +25025,8 @@ globalThis.SponsorArt = (() => {
       else if (p.pose === "kick") extra = " scale(1.2)";
       else if (p.pose === "celebrate") py -= Math.abs(Math.sin(mm.t * 11 + p.seed)) * 5;
       el.style.transform = "translate3d(" + px.toFixed(1) + "px," + py.toFixed(1) + "px,0)" + extra;
+      const fade = p.y > 100 ? Math.max(0, 1 - (p.y - 100) / 8).toFixed(2) : "";
+      if (el.style.opacity !== fade) el.style.opacity = fade;
       const cls = el.dataset.base + (p.id === dir.owner ? " on" : "") + (p.pose ? " " + p.pose : "") + (p.card ? " card-" + p.card : "") + ((flash == null ? void 0 : flash.has(p.id)) ? " " + flash.get(p.id) : "");
       if (el.dataset.cls !== cls) {
         el.dataset.cls = cls;
@@ -25136,9 +25366,9 @@ globalThis.SponsorArt = (() => {
   function careerPage() {
     const club = selectedClub();
     if (!club) return freePage();
-    const pages = { squad, lineup: lineupView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
+    const pages = { squad, lineup: lineupView, postgame: postGameView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
     if (view === "nation" && !myNation()) view = "squad";
-    return careerFrame(club, '<div class="game-body' + (view === "squad" ? " with-info" : "") + '">' + clubPanel(club) + '<main class="board">' + pages[view](club) + "</main>" + infoPanel(club) + "</div>") + modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + "</div>";
+    return careerFrame(club, '<div class="game-body' + (view === "squad" ? " with-info squad-side" : "") + '">' + clubPanel(club) + '<main class="board">' + pages[view](club) + "</main>" + infoPanel(club) + "</div>") + modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + "</div>";
   }
   let captionSent = "";
   function captionTheme() {
@@ -26086,12 +26316,18 @@ globalThis.SponsorArt = (() => {
         await progressWrite;
         if (!(live == null ? void 0 : live.done)) return;
         const before = snapshot();
+        const played = career.results.length, mineClub = selectedClub();
         V2.finishRound(career, live.round);
         delete career.liveLog;
         V2Packs.repairCareerPositions(career, imported);
         stopLive();
         await remember();
-        view = "squad";
+        const club = selectedClub() || mineClub;
+        const last = club && career.results.slice(played).findLast((result) => result.home === club.id || result.away === club.id);
+        postGame = last ? { id: last.id, week: last.week, club: club.id } : null;
+        postMore = false;
+        postFresh = true;
+        view = last ? "postgame" : "lineup";
         selected = null;
         swapPick = "";
         render();
@@ -26099,6 +26335,16 @@ globalThis.SponsorArt = (() => {
         moments(before);
         break;
       }
+      case "postgame-done":
+        postGame = null;
+        postMore = false;
+        view = "lineup";
+        render();
+        break;
+      case "postgame-more":
+        postMore = !postMore;
+        render();
+        break;
       case "next-season": {
         const before = snapshot();
         V2.nextSeason(career);
@@ -26729,6 +26975,7 @@ globalThis.SponsorArt = (() => {
     }
   }
   const instant = [
+    "postgame-more",
     "ct-tab",
     "ct-role",
     "ct-page",
@@ -27256,6 +27503,23 @@ globalThis.SponsorArt = (() => {
     document.body.classList.add("is-dragging");
     drag.started = true;
   }
+  function nearestOnPitch(targets, event) {
+    var _a2;
+    let best = null, bestDist = Infinity;
+    for (const el of targets) {
+      const field = (_a2 = el.parentElement) == null ? void 0 : _a2.closest("[data-pitch], .bf-pitch, .pitch");
+      if (!field) continue;
+      const box = field.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) continue;
+      const rect = el.getBoundingClientRect();
+      const dist = Math.hypot(event.clientX - (rect.left + rect.width / 2), event.clientY - (rect.top + rect.height / 2));
+      if (dist < bestDist && dist <= Math.max(box.width, box.height) * 0.25) {
+        best = el;
+        bestDist = dist;
+      }
+    }
+    return best;
+  }
   function dragOver(event) {
     var _a2, _b2;
     const z = uiZoom();
@@ -27264,6 +27528,7 @@ globalThis.SponsorArt = (() => {
     let hover = under == null ? void 0 : under.closest("[data-drop]");
     if (hover && !drag.targets.includes(hover)) hover = (_a2 = hover.parentElement) == null ? void 0 : _a2.closest("[data-drop]");
     if (hover && !drag.targets.includes(hover)) hover = null;
+    if (!hover) hover = nearestOnPitch(drag.targets, event);
     if (hover !== drag.hover) {
       (_b2 = drag.hover) == null ? void 0 : _b2.classList.remove("drop-hover");
       hover == null ? void 0 : hover.classList.add("drop-hover");
@@ -27425,7 +27690,7 @@ globalThis.SponsorArt = (() => {
     var _a2;
     const z = uiZoom();
     ldrag.ghost.style.transform = "translate(" + (event.clientX - ldrag.offX - ldrag.origin.left) / z + "px," + (event.clientY - ldrag.offY - ldrag.origin.top) / z + "px) scale(1.06)";
-    const hover = document.elementsFromPoint(event.clientX, event.clientY).map((el) => el.closest("[data-ldrag]")).find((el) => ldrag.targets.includes(el)) || null;
+    const hover = document.elementsFromPoint(event.clientX, event.clientY).map((el) => el.closest("[data-ldrag]")).find((el) => ldrag.targets.includes(el)) || nearestOnPitch(ldrag.targets, event);
     if (hover !== ldrag.hover) {
       (_a2 = ldrag.hover) == null ? void 0 : _a2.classList.remove("drop-hover");
       hover == null ? void 0 : hover.classList.add("drop-hover");

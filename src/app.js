@@ -712,16 +712,17 @@
       nextCard = '<div class="next-match"><div class="next-head">Próximo jogo · ' + (home ? 'Casa' : 'Fora') + '</div><div class="next-body">' + crest(rival, 'large') +
         '<div><b>' + esc(rival.name) + '</b><small>' + esc(compName(next)) + (fixtureRound(next) ? ' · ' + esc(fixtureRound(next)) : '') + '</small></div></div></div>';
     }
-    return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
-      '<div class="club-id">' + crest(club, 'xl') + '<div><h2>' + esc(club.name) + '</h2><small>' + esc(coach.name) + '</small></div></div>' +
-      '<div class="club-money"><span>' + money(club.budget) + '</span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon('mail', 18) + '<b>' + offers + '</b></button></div>' +
-      '<div class="club-league">' + esc(league.name) + ' · ' + esc(career.definitions[club.country].name) + ' · <b>' + rank + 'º</b></div>' +
+    const body = '<div class="club-money"><span><i class="cm-full">' + money(club.budget) + '</i><i class="cm-short">R$ ' + short(club.budget) + '</i></span><button type="button" class="mail" data-action="show-offer" aria-label="Propostas">' + icon('mail', 18) + '<b>' + offers + '</b></button></div>' +
+      '<div class="club-league"><span class="cl-name">' + esc(league.name) + '<i class="cl-country"> · ' + esc(career.definitions[club.country].name) + '</i></span><i class="cl-dot"> · </i><b>' + rank + 'º</b></div>' +
       (coach.warned ? '<div class="ultimatum" role="status">Ultimato da diretoria: reaja ou será demitido</div>' : '') +
       (V2.jobsOf(career, career.activeCoach).length ? btn(icon('mail', 16) + ' Propostas de emprego <b>' + V2.jobsOf(career, career.activeCoach).length + '</b>', 'jobs-open', career.activeCoach, 'job-cta') : '') +
-      '<div class="meters"><div><span>Confiança diretoria</span>' + bar(board) + '<b>' + board + '%</b></div><div><span>Confiança torcida</span>' + bar(fans) + '<b>' + fans + '%</b></div></div>' +
-      '<details class="goals"><summary>Objetivos da temporada <b>' + goals.length + '</b></summary><ul>' +
+      '<div class="meters"><div><span><i class="mt-word">Confiança </i>diretoria</span>' + bar(board) + '<b>' + board + '%</b></div><div><span><i class="mt-word">Confiança </i>torcida</span>' + bar(fans) + '<b>' + fans + '%</b></div></div>' +
+      '<details class="goals"><summary><span>Objetivos<i class="gl-word"> da temporada</i></span> <b>' + goals.length + '</b></summary><ul>' +
       goals.map(goal => '<li class="' + (goal.done ? 'ok' : '') + '">' + esc(goal.text) + '</li>').join('') + '</ul></details>' + nextCard +
-      btn(icon('lineup', 18) + ' Escalar time', 'view', 'lineup', 'lineup-cta') + playerCard(club) + '</aside>';
+      btn(icon('lineup', 18) + ' Escalar time', 'view', 'lineup', 'lineup-cta');
+    return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
+      '<div class="club-id">' + crest(club, 'xl') + '<div><h2>' + esc(club.name) + '</h2><small>' + esc(coach.name) + '</small></div></div>' +
+      body + playerCard(club) + '</aside>';
   }
   function playerCard(club) {
     const pick = selected && findPlayer(selected.club, selected.id);
@@ -3619,7 +3620,7 @@
     if (!club) return freePage();
     const pages = { squad, lineup: lineupView, postgame: postGameView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
     if (view === 'nation' && !myNation()) view = 'squad';
-    return careerFrame(club, '<div class="game-body' + (view === 'squad' ? ' with-info' : '') + '">' + clubPanel(club) +
+    return careerFrame(club, '<div class="game-body' + (view === 'squad' ? ' with-info squad-side' : '') + '">' + clubPanel(club) +
       '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div>') +
       modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }

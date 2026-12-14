@@ -1037,3 +1037,72 @@ html[data-mob="port"] .pg-timeline .pg-text b { white-space: normal; font-size: 
 html[data-mob="port"] .pg-table .standings th:nth-child(n+8), html[data-mob="port"] .pg-table .standings td:nth-child(n+8) { display: none; }
 html[data-mob] .pg-actions { position: static; }
 html[data-mob] .pg-actions .primary { width: 100%; }
+
+/* 1.9.2 · Elenco no celular como no PC: painel do clube fixo à esquerda, elenco à direita. */
+.cm-short, .club-panel i.cm-full, .club-panel i.cl-country, .club-panel i.cl-dot, .club-panel i.mt-word, .club-panel i.gl-word { font-style: normal; }
+.cm-short { display: none; }
+html[data-mob] .game-body.squad-side { grid-template-columns: minmax(0, 37%) minmax(0, 1fr); align-items: start; }
+html[data-mob="land"] .game-body.squad-side { grid-template-columns: minmax(0, 28%) minmax(0, 1fr); }
+html[data-mob] .game-body.squad-side::after { display: none; }
+html[data-mob] .game-body.squad-side > .club-panel {
+  position: sticky; top: 10px; z-index: 1; transform: none; transition: none; width: auto; grid-column: 1; grid-row: 1; margin: 10px 0 10px 8px;
+  max-height: calc(var(--vh, 100vh) / var(--ui-zoom, 1) - 170px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: none;
+  padding: 12px 10px; gap: 10px; border-radius: 16px; border: 1px solid #ffffff1c;
+  box-shadow: 0 10px 30px #0006, inset 0 1px 0 #ffffff1f;
+  background: radial-gradient(120% 60% at 0% 0%, color-mix(in srgb, var(--club) 80%, #fff 6%) 0%, transparent 70%),
+    linear-gradient(180deg, color-mix(in srgb, var(--club) 58%, #05080b) 0%, color-mix(in srgb, var(--club) 26%, #070b0f) 100%); }
+html[data-mob] .game-body.squad-side > .club-panel::-webkit-scrollbar { display: none; }
+html[data-mob] .game-body.squad-side > .board { grid-column: 2; grid-row: 1; padding-left: 10px; min-width: 0; }
+html[data-mob] .game-body.squad-side > .club-panel .player-card { display: none; }
+/* cabeçalho: escudo + nome */
+html[data-mob] .squad-side .club-id { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 8px; align-items: center; padding-bottom: 10px; border-bottom: 1px solid #ffffff1a; }
+html[data-mob] .squad-side .club-id .crest.xl { width: 36px; height: 36px; font-size: .62rem; border-radius: 10px 10px 16px 16px; }
+html[data-mob] .squad-side .club-id h2 { font-size: .8rem; line-height: 1.15; margin: 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-mob] .squad-side .club-id small { font-size: .66rem; }
+/* dinheiro curto + caixa de propostas */
+html[data-mob] .squad-side .club-money { font-size: .95rem; letter-spacing: -.01em; gap: 6px; }
+html[data-mob] .squad-side .club-money .cm-full { display: none; } html[data-mob] .squad-side .club-money .cm-short { display: inline; }
+html[data-mob] .squad-side .club-money .mail { padding: 3px 7px; gap: 4px; border-radius: 9px; font-size: .72rem; }
+html[data-mob] .squad-side .club-money .mail svg { width: 14px; height: 14px; }
+/* liga + posição em destaque */
+html[data-mob] .squad-side .club-league { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: .7rem; color: #ffffffc4; margin-top: -4px; }
+html[data-mob] .squad-side .club-league .cl-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html[data-mob] .squad-side .club-league .cl-country, html[data-mob] .squad-side .club-league .cl-dot { display: none; }
+html[data-mob] .squad-side .club-league b { flex: none; min-width: 30px; text-align: center; padding: 2px 7px; border-radius: 999px; background: var(--accent); color: var(--accent-ink); font-size: .74rem; }
+/* confiança */
+html[data-mob] .squad-side .meters { gap: 7px; padding: 8px; border-radius: 12px; background: #00000030; }
+html[data-mob] .squad-side .meters .mt-word { display: none; }
+html[data-mob] .squad-side .meters div { font-size: .68rem; gap: 3px 6px; }
+html[data-mob] .squad-side .meters span:first-child { text-transform: capitalize; }
+html[data-mob] .squad-side .meters .bar { height: 5px; }
+/* objetivos */
+html[data-mob] .squad-side .goals { padding: 7px 8px; font-size: .72rem; border-radius: 12px; }
+html[data-mob] .squad-side .goals .gl-word { display: none; }
+html[data-mob] .squad-side .goals summary { align-items: center; gap: 4px; }
+html[data-mob] .squad-side .goals summary b { min-width: 18px; height: 18px; font-size: .66rem; }
+html[data-mob] .squad-side .goals ul { padding-left: 14px; font-size: .68rem; }
+/* próximo jogo */
+html[data-mob] .squad-side .next-match { font-size: .7rem; border-radius: 12px; }
+html[data-mob] .squad-side .next-head { font-size: .58rem; padding: 4px 8px; letter-spacing: .06em; }
+html[data-mob] .squad-side .next-body { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 7px; align-items: center; padding: 7px 8px; }
+html[data-mob] .squad-side .next-body .crest { width: 30px; height: 30px; font-size: .56rem; }
+html[data-mob] .squad-side .next-body b { font-size: .74rem; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+html[data-mob] .squad-side .next-body small { font-size: .62rem; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* botões */
+html[data-mob] .squad-side .lineup-cta { min-height: 38px; font-size: .78rem; padding: 4px 6px; gap: 6px; border-radius: 11px; }
+html[data-mob] .squad-side .lineup-cta svg { width: 15px; height: 15px; }
+html[data-mob] .squad-side .job-cta { font-size: .7rem; }
+html[data-mob] .squad-side .ultimatum { font-size: .68rem; }
+/* elenco à direita */
+html[data-mob="port"] .squad-side .board-head .head-facts { display: none; }
+html[data-mob="port"] .squad-side .board-head h1 { font-size: 1.5rem; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(5), html[data-mob="port"] .squad-side .squad-table:not(.market-table) td:nth-child(5),
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(6), html[data-mob="port"] .squad-side .squad-table:not(.market-table) td:nth-child(6) { display: none; }
+html[data-mob="port"] .squad-side .squad-table .col-pos { width: 40px; }
+html[data-mob="port"] .squad-side .squad-table .col-skill { width: 40px; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th { font-size: .56rem; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4) { font-size: 0; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4)::after { content: 'FOR'; font-size: .56rem; }
+html[data-mob="port"] .squad-side .squad-table td.name { font-size: .8rem; }
+html[data-mob] .squad-side .club-money > span { white-space: nowrap; font-size: .9rem; }
+html[data-mob] .squad-side .next-head { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; letter-spacing: .02em; }
