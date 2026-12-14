@@ -842,10 +842,18 @@
       .map(player => [player, V2.swapValue(career, owner.id, player)]).filter(([, value]) => value > 0)
       .sort((a, b) => Number(chosen.has(b[0].id)) - Number(chosen.has(a[0].id)) || b[1] - a[1]).slice(0, 14);
     if (!options.length) return '';
-    return '<details class="swap-box"' + (chosen.size ? ' open' : '') + '><summary>' + icon('swap', 16) + ' Incluir jogadores na proposta <small>' + (chosen.size ? chosen.size + ' de ' + V2.SWAP_LIMIT + ' · valem ' + words(swapTotal()) : 'até ' + V2.SWAP_LIMIT + ', para cobrir parte do valor') + '</small></summary>' +
-      '<p class="hint">O ' + esc(owner.name) + ' avalia cada jogador pelo que precisa: posição carente vale mais; veterano ou abaixo do nível do time vale menos.</p><div class="swap-list">' +
-      options.map(([player, value]) => '<button type="button" class="swap-chip' + (chosen.has(player.id) ? ' on' : '') + '" data-action="bid-swap" data-value="' + esc(player.id) + '"' +
-        (!chosen.has(player.id) && chosen.size >= V2.SWAP_LIMIT ? ' disabled' : '') + '><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(shortName(player.name)) + '</b><small>' + F(player.skill) + ' · ' + player.age + 'a</small><em>' + short(value) + '</em></button>').join('') + '</div></details>';
+    const target = findPlayer(modal.from, modal.id), asking = target ? dealTerms(target, modal.from).asking : 0;
+    const cash = Number.isFinite(modal.bid) ? modal.bid : 0, covered = swapTotal(), total = cash + covered;
+    const pct = asking ? Math.min(100, total / asking * 100) : 0, cashPct = asking ? Math.min(100, cash / asking * 100) : 0;
+    return '<details class="swap-box"' + (chosen.size ? ' open' : '') + '><summary><span class="swap-title">' + icon('swap', 16) + 'Incluir jogadores na proposta</span>' +
+      '<span class="swap-count' + (chosen.size ? ' on' : '') + '">' + chosen.size + '/' + V2.SWAP_LIMIT + '</span></summary>' +
+      '<p class="swap-hint">O ' + esc(owner.name) + ' dá mais valor a posições carentes e menos a veteranos ou jogadores abaixo do nível do time.</p>' +
+      (chosen.size ? '<div class="swap-meter"><div class="swap-track"><i class="cash" style="width:' + cashPct.toFixed(1) + '%"></i><i class="players" style="left:' + cashPct.toFixed(1) + '%;width:' + Math.max(0, pct - cashPct).toFixed(1) + '%"></i></div>' +
+        '<div class="swap-sum"><span><i class="dot cash"></i>Dinheiro <b>' + short(cash) + '</b></span><span><i class="dot players"></i>Jogadores <b>' + short(covered) + '</b></span>' +
+        '<span class="' + (total >= asking ? 'positive' : 'negative') + '">' + (total >= asking ? 'Cobre o pedido' : 'Faltam ' + short(asking - total)) + '</span></div></div>' : '') +
+      '<div class="swap-list">' + options.map(([player, value]) => '<button type="button" class="swap-chip' + (chosen.has(player.id) ? ' on' : '') + '" data-action="bid-swap" data-value="' + esc(player.id) + '"' +
+        (!chosen.has(player.id) && chosen.size >= V2.SWAP_LIMIT ? ' disabled' : '') + ' aria-pressed="' + chosen.has(player.id) + '"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span>' +
+        '<span class="swap-who"><b>' + esc(shortName(player.name)) + '</b><small>' + F(player.skill) + ' · ' + player.age + ' anos</small></span><em>' + short(value) + '</em></button>').join('') + '</div></details>';
   }
   function offerReadout() {
     const player = modal?.type === 'buy' && findPlayer(modal.from, modal.id);

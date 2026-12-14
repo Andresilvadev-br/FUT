@@ -1014,12 +1014,30 @@ html[data-calm="1"] .upd *, html[data-calm="1"] .upd, html[data-calm="1"] .upd-w
 @media (prefers-reduced-motion: reduce) { .aw-card, .aw-player { animation: none; } }
 
 /* Proposta com jogadores + dinheiro */
-.swap-box { border: 1px solid var(--line, #ffffff1c); border-radius: 12px; padding: 8px 12px; margin: 6px 0; }
-.swap-box summary { cursor: pointer; display: flex; align-items: center; gap: 8px; font-weight: 700; }
-.swap-box summary small { font-weight: 400; opacity: .7; margin-left: auto; }
-.swap-list { display: flex; flex-wrap: wrap; gap: 6px; }
-.swap-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line, #ffffff26); background: #ffffff08; color: inherit; cursor: pointer; transition: transform .15s, background .15s, border-color .15s; }
-.swap-chip:hover:not([disabled]) { transform: translateY(-1px); background: #ffffff14; }
-.swap-chip.on { border-color: var(--accent, #c5fb79); background: color-mix(in srgb, var(--accent, #c5fb79) 18%, transparent); }
-.swap-chip[disabled] { opacity: .4; cursor: not-allowed; }
-.swap-chip small { opacity: .7; } .swap-chip em { font-style: normal; font-weight: 700; color: var(--accent, #c5fb79); }
+.swap-box { border: 1px solid var(--line, #ffffff1c); border-radius: 14px; padding: 12px 14px; margin: 10px 0; background: #ffffff05; }
+.swap-box summary { cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px; list-style: none; }
+.swap-box summary::-webkit-details-marker { display: none; }
+.swap-title { display: inline-flex; align-items: center; gap: 8px; font-weight: 700; }
+.swap-count { flex: none; min-width: 42px; text-align: center; padding: 2px 10px; border-radius: 999px; font-size: .8rem; font-weight: 700; background: #ffffff10; font-variant-numeric: tabular-nums; }
+.swap-count.on { background: color-mix(in srgb, var(--accent, #c5fb79) 22%, transparent); color: var(--accent, #c5fb79); }
+.swap-hint { margin: 8px 0 10px; font-size: .8rem; line-height: 1.35; opacity: .7; }
+.swap-meter { margin-bottom: 12px; }
+.swap-track { position: relative; height: 8px; border-radius: 6px; background: #ffffff12; overflow: hidden; }
+.swap-track i { position: absolute; top: 0; bottom: 0; left: 0; transition: width .35s var(--ease-out, ease), left .35s var(--ease-out, ease); }
+.swap-track .cash, .swap-sum .dot.cash { background: #7aa7ff; }
+.swap-track .players, .swap-sum .dot.players { background: var(--accent, #c5fb79); }
+.swap-sum { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-top: 6px; font-size: .8rem; }
+.swap-sum span { display: inline-flex; align-items: center; gap: 6px; } .swap-sum span:last-child { margin-left: auto; font-weight: 700; }
+.swap-sum .dot { width: 8px; height: 8px; border-radius: 50%; }
+.swap-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+.swap-chip { display: grid; grid-template-columns: 38px minmax(0, 1fr) auto; align-items: center; gap: 10px; min-height: 48px; padding: 6px 12px 6px 8px; border-radius: 12px;
+  border: 1px solid var(--line, #ffffff1f); background: #ffffff08; color: inherit; text-align: left; cursor: pointer; transition: transform .15s, background .15s, border-color .15s; }
+.swap-chip .pos-tag { justify-self: center; width: 38px; text-align: center; }
+.swap-who { display: grid; min-width: 0; line-height: 1.2; }
+.swap-who b, .swap-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.swap-who small { font-size: .72rem; opacity: .65; }
+.swap-chip em { font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--accent, #c5fb79); white-space: nowrap; }
+.swap-chip:hover:not([disabled]) { background: #ffffff12; transform: translateY(-1px); }
+.swap-chip.on { border-color: var(--accent, #c5fb79); background: color-mix(in srgb, var(--accent, #c5fb79) 14%, transparent); box-shadow: inset 0 0 0 1px var(--accent, #c5fb79); }
+.swap-chip[disabled] { opacity: .35; cursor: not-allowed; }
+@media (max-width: 560px) { .swap-list { grid-template-columns: 1fr; } }
