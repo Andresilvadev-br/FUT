@@ -14,6 +14,8 @@ for (const [placeholder, name] of Object.entries({
   APP_MOBILE_STYLES: 'mobile.css',
   // Centro de Treinamento: telas e simulação da semana.
   APP_CT_STYLES: 'ct.css',
+  // Stadium Experience: painéis da UltraPitch 2D e a grade do MultiView.
+  APP_ULTRAPITCH_STYLES: 'ultrapitch.css',
   // Arte do CT (retratos e cenários em SVG desenhados pelo jogo).
   APP_CT_ART: 'ct-arte.js',
   APP_CT: 'ct.js',
@@ -36,6 +38,7 @@ for (const [placeholder, name] of Object.entries({
   APP_UPDATE: 'update-cine.js',
   APP_CINEMA: 'cinema.js',
   APP_PITCH: 'pitch2d.js',
+  APP_ULTRAPITCH: 'ultrapitch.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');

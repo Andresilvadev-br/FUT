@@ -1,0 +1,89 @@
+/* BRASFC V2 · UltraPitch 2D + MultiView (Stadium Experience).
+   Cada painel é um canvas com o estádio e, por cima, o placar no estilo transmissão, as estatísticas, os últimos lances
+   e a barra com os controles táticos. A grade mantém todos os jogos visíveis ao mesmo tempo. */
+.live.bf.up-mode { width: min(100%, 1800px); height: min(calc(var(--vh, 100vh) - 24px), 1100px); max-height: none; background: #05080c; }
+.live.bf.up-mode .live-main { padding: 6px; overflow: hidden; display: block; min-height: 0; }
+.live.bf.up-mode > footer { padding: 6px 10px; gap: 6px; justify-content: center; flex-wrap: wrap; background: #0a0f15; }
+.upx-grid { height: 100%; display: grid; gap: 6px; grid-template-columns: repeat(var(--cols, 6), minmax(0, 1fr)); grid-template-rows: repeat(var(--rows, 1), minmax(0, 1fr)); }
+.upx { position: relative; min-width: 0; min-height: 0; border-radius: 12px; overflow: hidden; background: #0b1016; box-shadow: 0 0 0 1px #ffffff14, 0 10px 30px #0008; font-size: calc(1rem * var(--up-font, 1)); }
+.upx-stage { position: absolute; inset: 0; }
+.upx-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+/* placar */
+.upx-score { position: absolute; z-index: 3; display: flex; align-items: center; gap: 0; border-radius: 8px; overflow: hidden; background: rgba(8, 12, 18, calc(var(--up-panel, .85) + .05));
+  box-shadow: 0 6px 18px #0009; cursor: grab; user-select: none; font-variant-numeric: tabular-nums; }
+.upx.score-tl .upx-score { left: 10px; top: 10px; } .upx.score-tc .upx-score { left: 50%; top: 10px; translate: -50% 0; } .upx.score-tr .upx-score { right: 10px; top: 10px; }
+.upx.score-bl .upx-score { left: 10px; bottom: 52px; } .upx.score-br .upx-score { right: 10px; bottom: 52px; }
+.upx.score-tr .upx-stats { left: 10px; right: auto; }
+.upx-clock { align-self: stretch; display: grid; place-items: center; min-width: 54px; padding: 0 9px; background: var(--up-accent, #c5fb79); color: #0c1408; font-weight: 900; font-size: .92em; }
+.upx-team { display: flex; align-items: center; gap: 5px; padding: 7px 8px; }
+.upx-team b { font-weight: 900; font-size: .98em; letter-spacing: .03em; color: #fff; }
+.upx-team.mine b { color: var(--up-accent, #c5fb79); }
+.upx-team .crest.tiny { width: 18px; height: 18px; }
+.upx-chip { width: 4px; height: 20px; border-radius: 2px; }
+.upx-team.away { flex-direction: row-reverse; }
+.upx-goals { display: flex; gap: 6px; padding: 0 9px; font-size: 1.28em; font-weight: 900; color: #fff; background: #ffffff10; align-self: stretch; align-items: center; }
+.upx-goals i { font-style: normal; opacity: .45; font-weight: 600; }
+.upx-prog { position: absolute; left: 0; right: 0; bottom: 0; height: 2px; background: #ffffff18; }
+.upx-prog i { display: block; height: 100%; background: var(--up-accent, #c5fb79); transition: width .3s linear; }
+/* estatísticas (canto oposto ao placar) */
+.upx-stats { position: absolute; right: 10px; top: 10px; z-index: 3; width: min(220px, 34%); padding: 7px 9px; border-radius: 8px; background: rgba(8, 12, 18, var(--up-panel, .85)); color: #dfe7ee; font-size: .72em; display: grid; gap: 4px; }
+.upx-stats .mm-poss { display: grid; grid-template-columns: auto 1fr auto; gap: 6px; align-items: center; font-weight: 800; }
+.upx-stats .mm-poss span { height: 5px; border-radius: 3px; background: var(--away); overflow: hidden; }
+.upx-stats .mm-poss span i { display: block; height: 100%; background: var(--home); }
+.upx-stats .mm-rows { display: grid; grid-template-columns: auto 1fr auto; gap: 2px 8px; }
+.upx-stats .mm-rows small { text-align: center; color: #93a3b1; }
+.upx-stats .mm-rows span { font-weight: 800; }
+/* lances */
+.upx-feed { position: absolute; left: 10px; bottom: 50px; z-index: 3; margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; width: min(330px, 46%); pointer-events: none; }
+.upx-feed li { display: flex; gap: 6px; padding: 3px 8px; border-radius: 6px; background: rgba(8, 12, 18, var(--up-panel, .85)); color: #e8eef3; font-size: .74em; line-height: 1.25; }
+.upx-feed li:not(:first-child) { opacity: .75; }
+.upx-feed li em { font-style: normal; font-weight: 800; color: var(--up-accent, #c5fb79); min-width: 2.2em; }
+.upx-feed li.t-goal { background: color-mix(in srgb, var(--up-accent, #c5fb79) 30%, rgba(8, 12, 18, .9)); font-weight: 800; }
+/* barra de controles */
+.upx-bar { position: absolute; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 6px 8px; background: linear-gradient(0deg, rgba(5, 8, 12, .92), rgba(5, 8, 12, .55) 70%, transparent); }
+.upx-comp { flex: 1; min-width: 0; color: #c4cfd8; font-size: .72em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.upx-comp em { font-style: normal; font-weight: 900; color: #10160c; background: var(--up-accent, #c5fb79); padding: 1px 6px; border-radius: 4px; margin-right: 4px; }
+.upx-ctl { display: flex; gap: 6px; flex: none; }
+.upx-ctl .button { min-height: 30px; padding: 0 10px; font-size: .78em; }
+.upx-icon { width: 30px; height: 30px; border-radius: 8px; border: 1px solid #ffffff2a; background: #ffffff10; color: #fff; font-size: 15px; cursor: pointer; }
+.upx-icon:hover { background: #ffffff22; }
+.upx .mm-bubble { position: absolute; left: 50%; top: 54px; translate: -50% 0; z-index: 4; padding: 5px 12px; border-radius: 999px; background: rgba(8, 12, 18, .9); color: #fff; font-size: .82em; font-weight: 800; opacity: 0; transition: opacity .2s; pointer-events: none; white-space: nowrap; }
+.upx .mm-bubble.show { opacity: 1; }
+.upx .mm-banner { position: absolute; inset: 0; z-index: 5; display: grid; place-content: center; justify-items: center; gap: 4px; text-align: center; opacity: 0; pointer-events: none; transition: opacity .3s; background: radial-gradient(ellipse at center, #0008, transparent 65%); }
+.upx .mm-banner.show { opacity: 1; }
+.upx .mm-banner b { font-size: clamp(2rem, 7vmin, 4.6rem); font-weight: 900; color: var(--up-accent, #c5fb79); letter-spacing: .05em; text-shadow: 0 4px 0 #0a1206, 0 0 30px color-mix(in srgb, var(--up-accent, #c5fb79) 60%, transparent); }
+.upx .mm-who { color: #fff; font-weight: 800; font-size: 1.05em; text-shadow: 0 2px 6px #000; }
+.upx .mm-who i { font-style: normal; display: inline-grid; place-items: center; min-width: 1.6em; margin-right: 6px; border-radius: 50%; background: #fff; color: #111; font-size: .85em; }
+.upx .mm-who.assist { font-size: .85em; opacity: .9; } .upx .mm-who.assist em { font-style: normal; color: #9fe7ff; margin-right: 6px; }
+.upx .mm-banner small { color: #dfe7ee; font-weight: 700; }
+.upx.goal-home, .upx.goal-away { box-shadow: 0 0 0 2px var(--up-accent, #c5fb79), 0 10px 30px #0008; }
+/* painéis pequenos (4-5 jogos): placar e controles compactos, estatísticas e lances recolhidos */
+.upx-grid.n4 .upx-stats, .upx-grid.n5 .upx-stats { display: none; }
+.upx-grid.n3 .upx-feed, .upx-grid.n4 .upx-feed, .upx-grid.n5 .upx-feed { width: min(260px, 60%); }
+.upx-grid.n4 .upx-feed li:nth-child(n+3), .upx-grid.n5 .upx-feed li:nth-child(n+3) { display: none; }
+/* celular: em pé os jogos empilham; deitado a grade aproveita a largura. Controles maiores para o toque. */
+html[data-mob] .live.bf.up-mode { width: 100%; height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); border-radius: 0; }
+html[data-mob] .live.bf.up-mode .live-main { padding: 4px; overflow: hidden; }
+html[data-mob] .upx { border-radius: 10px; font-size: .86rem; }
+html[data-mob] .upx-score { left: 6px; top: 6px; }
+html[data-mob] .upx-clock { min-width: 44px; padding: 0 6px; }
+html[data-mob] .upx-team { padding: 5px 6px; gap: 4px; }
+html[data-mob] .upx-team .crest.tiny { display: none; }
+html[data-mob] .upx-stats { display: none; }
+html[data-mob] .upx-feed { bottom: 44px; left: 6px; width: min(300px, 70%); }
+html[data-mob] .upx-feed li:nth-child(n+3) { display: none; }
+html[data-mob] .upx-comp { display: none; }
+html[data-mob] .upx-bar { justify-content: flex-end; padding: 5px 6px; }
+html[data-mob] .upx-ctl .button { min-height: 34px; }
+html[data-mob] .upx-grid.n2 .upx-feed, html[data-mob] .upx-grid.n3 .upx-feed, html[data-mob] .upx-grid.n4 .upx-feed, html[data-mob] .upx-grid.n5 .upx-feed { display: none; }
+html[data-mob] .upx-grid:not(.n1) .upx-ctl .button { padding: 0 8px; font-size: .74em; }
+/* celular em pé com um jogo: estádio em cima, estatísticas e lances embaixo */
+html[data-mob="port"] .upx-grid.n1 .upx-canvas { height: min(60%, 86vw); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats { display: grid; left: 6px; right: 6px; width: auto; top: calc(min(60%, 86vw) + 8px); font-size: .8em; padding: 8px 10px; }
+html[data-mob="port"] .upx-grid.n1 .upx-feed { display: grid; left: 6px; right: 6px; width: auto; top: calc(min(60%, 86vw) + 128px); bottom: 50px; align-content: start; overflow: hidden; }
+html[data-mob="port"] .upx-grid.n1 .upx-feed li:nth-child(n+3) { display: flex; }
+html[data-mob="port"] .upx-grid.n1 .upx-feed li { font-size: .82em; padding: 5px 8px; }
+html[data-mob="port"] .upx-grid.n1 .upx-bar { background: #05080c; }
+html[data-mob="land"] .upx-feed { width: min(280px, 36%); }
+html[data-mob="land"] .upx-feed li { font-size: .68em; }
+@media (prefers-reduced-motion: reduce) { .upx-prog i, .upx .mm-banner, .upx .mm-bubble { transition: none; } }
