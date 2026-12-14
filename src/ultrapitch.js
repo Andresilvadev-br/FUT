@@ -1052,7 +1052,7 @@ globalThis.UltraPitch = (() => {
       v.excite.home = Math.max(v.excite.home, .8); v.excite.away = Math.max(v.excite.away, .6);
       const size = clamp(v.W / 46, 11, 22);
       c.save(); c.font = '800 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-      const text = 'Os times entram em campo', w = c.measureText(text).width + size * 2, y = v.H * .86;
+      const text = 'Os times entram em campo', w = c.measureText(text).width + size * 2, y = v.H * .42;
       c.fillStyle = 'rgba(0,0,0,.55)'; roundRect(c, v.W / 2 - w / 2, y - size, w, size * 2, size); c.fill();
       c.fillStyle = '#fff'; c.fillText(text, v.W / 2, y + 1); c.restore();
     }

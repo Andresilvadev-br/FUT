@@ -91,6 +91,8 @@ Para trocar dois painéis de lugar, arraste o placar de um sobre o outro.
 
 Novas carreiras aceitam de 1 a 5 treinadores (`MAX_COACHES`). Saves antigos com mais treinadores continuam abrindo.
 
+No celular é sempre um treinador e uma tela só: a carreira nova não oferece "+ Treinador" e, num save antigo com vários treinadores, o celular mostra só o jogo em destaque.
+
 ## Desempenho
 
 A simulação anda em passos fixos de 100 ms. O limite de fps da qualidade só afeta o desenho.

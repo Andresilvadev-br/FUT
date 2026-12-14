@@ -508,7 +508,7 @@
         btn('›', 'setup-coach-page', 1, 'small', i === total - 1, ' aria-label="Próximo treinador"') + '</div>' +
         '<label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) +
         '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' +
-        (total < V2.MAX_COACHES && total < clubs.length ? btn('+ Treinador', 'add-coach', '', 'small') : '') +
+        (total < coachLimit() && total < clubs.length ? btn('+ Treinador', 'add-coach', '', 'small') : '') +
         (total > 1 ? btn('Remover', 'remove-coach', i, 'small') : '') + '</div></div>';
     }
     return mobileSetupFrame('Nova carreira', '<nav class="ms-tabs" aria-label="Configuração da carreira">' + tabs + '</nav><div class="ms-content">' + panel +
@@ -542,7 +542,7 @@
         (draft.countries.includes(league.country) ? ' checked' : '') + '></td><td>' + esc(league.name) + '</td><td class="num">' + league.divisions.length +
         '</td><td class="num">' + clubCount(league.country) + '</td></tr>').join('') + '</tbody></table></div></section>';
     const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' +
-      (draft.coaches.length < V2.MAX_COACHES && draft.coaches.length < clubs.length ? btn('+ Adicionar', 'add-coach', '', 'small') : '') + '</div>' +
+      (draft.coaches.length < coachLimit() && draft.coaches.length < clubs.length ? btn('+ Adicionar', 'add-coach', '', 'small') : '') + '</div>' +
       draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span>' +
         '<label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' +
         pickChip(coach, i) + (i ? btn(icon('close', 16), 'remove-coach', i, 'icon-only', false, ' aria-label="Remover treinador"') : '<span></span>') + '</div>').join('') +
@@ -3167,8 +3167,11 @@
   const upLive = () => Boolean(window.UltraPitch?.active());
   const humanTeams = () => new Set(career.coaches.flatMap(coach => [coach.clubId, coach.nation && 'sel:' + coach.nation].filter(Boolean)));
   // Partidas distintas da rodada com treinador humano (as que já acabaram continuam na grade até o fim da rodada).
+  // Celular: um treinador só (carreira nova) e uma tela só (saves antigos com mais treinadores mostram o jogo em destaque).
+  function coachLimit() { return document.documentElement.dataset.mob ? 1 : V2.MAX_COACHES; }
   function upMatches() {
     const list = UltraPitch.distinctMatches(live.entries.map(entry => entry.match ? entry : null), humanTeams());
+    if (document.documentElement.dataset.mob && list.length > 1) return [list.includes(live.focus) ? live.focus : list[0]];
     const order = live.upOrder?.filter(index => list.includes(index)) || [];
     return [...order, ...list.filter(index => !order.includes(index))];
   }
@@ -4218,7 +4221,7 @@
         render(); break;
       }
       case 'pick-cancel': draft.picker = null; render(); break;
-      case 'add-coach': if (draft.coaches.length >= V2.MAX_COACHES) break; draft.coaches.push({ name: '', country: draft.countries[0], clubId: '' }); draft.coachIndex = draft.coaches.length - 1; render(); break;
+      case 'add-coach': if (draft.coaches.length >= coachLimit()) break; draft.coaches.push({ name: '', country: draft.countries[0], clubId: '' }); draft.coachIndex = draft.coaches.length - 1; render(); break;
       case 'remove-coach': draft.coaches.splice(Number(value), 1); draft.coachIndex = Math.min(draft.coachIndex || 0, draft.coaches.length - 1); render(); break;
       case 'start': {
         if (window.BRASFCMobile?.layout) {

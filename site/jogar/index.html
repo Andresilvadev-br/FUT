@@ -4258,6 +4258,13 @@ html[data-mob="port"] .upx-grid.n1 .upx-xi { top: calc(min(60%, 86vw) + 8px); bo
 html[data-mob] .upx.duel .upx-xiB { right: 6px; top: 50px; width: min(220px, 48%); }
 html[data-mob] .upx.duel .upx-xi { width: min(220px, 48%); }
 [data-up-theme="claro"] .upx-xiB { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
+
+/* Celular em pé (uma tela): estatísticas em duas colunas para os Lances caberem logo abaixo, sem sobrepor. */
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows { grid-template-columns: auto 1fr auto auto 1fr auto; column-gap: 6px; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { font-size: .82em; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats:not([style]) ~ .upx-feed:not([style]),
+html[data-mob="port"] .upx-grid.n1 .upx-feed:not([style]) { top: auto; bottom: 50px; max-height: calc(100% - min(60%, 86vw) - 160px); }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
 </style>
 </head>
 <body>
@@ -23724,7 +23731,7 @@ globalThis.SponsorArt = (() => {
       c.font = "800 " + Math.round(size) + "px system-ui, sans-serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
-      const text = "Os times entram em campo", w = c.measureText(text).width + size * 2, y = v.H * 0.86;
+      const text = "Os times entram em campo", w = c.measureText(text).width + size * 2, y = v.H * 0.42;
       c.fillStyle = "rgba(0,0,0,.55)";
       roundRect(c, v.W / 2 - w / 2, y - size, w, size * 2, size);
       c.fill();
@@ -25676,7 +25683,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     } else if (mode === "options") {
       panel = '<div class="ms-options">' + databaseBox(true) + competitions + "</div>";
     } else {
-      panel = '<div class="ms-coach"><div class="ms-page">' + btn("‹", "setup-coach-page", -1, "small", !i, ' aria-label="Treinador anterior"') + "<b>Treinador " + (i + 1) + " / " + total + "</b>" + btn("›", "setup-coach-page", 1, "small", i === total - 1, ' aria-label="Próximo treinador"') + '</div><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' + (total < V2.MAX_COACHES && total < clubs.length ? btn("+ Treinador", "add-coach", "", "small") : "") + (total > 1 ? btn("Remover", "remove-coach", i, "small") : "") + "</div></div>";
+      panel = '<div class="ms-coach"><div class="ms-page">' + btn("‹", "setup-coach-page", -1, "small", !i, ' aria-label="Treinador anterior"') + "<b>Treinador " + (i + 1) + " / " + total + "</b>" + btn("›", "setup-coach-page", 1, "small", i === total - 1, ' aria-label="Próximo treinador"') + '</div><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' + (total < coachLimit() && total < clubs.length ? btn("+ Treinador", "add-coach", "", "small") : "") + (total > 1 ? btn("Remover", "remove-coach", i, "small") : "") + "</div></div>";
     }
     return mobileSetupFrame(
       "Nova carreira",
@@ -25699,7 +25706,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (mobile) return mobileCreation(leagues, chosen, clubs, competitions);
     const clubCount = (code) => Object.values(catalog.clubs).filter((club) => club.country === code).length;
     const countries = '<section class="group"><div class="group-head"><h2>Ligas nacionais</h2><div class="actions">' + btn("Marcar todas", "all-countries", "1", "small") + btn("Limpar", "all-countries", "0", "small") + '</div></div><div class="table-wrap tall"><table class="grid-table"><thead><tr><th>Jogar</th><th>País</th><th class="num">Divisões</th><th class="num">Times</th></tr></thead><tbody>' + leagues.map((league) => '<tr><td><input type="checkbox" data-input="country" aria-label="Jogar ' + esc(league.name) + '" value="' + esc(league.country) + '"' + (draft.countries.includes(league.country) ? " checked" : "") + "></td><td>" + esc(league.name) + '</td><td class="num">' + league.divisions.length + '</td><td class="num">' + clubCount(league.country) + "</td></tr>").join("") + "</tbody></table></div></section>";
-    const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' + (draft.coaches.length < V2.MAX_COACHES && draft.coaches.length < clubs.length ? btn("+ Adicionar", "add-coach", "", "small") : "") + "</div>" + draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + (i ? btn(icon("close", 16), "remove-coach", i, "icon-only", false, ' aria-label="Remover treinador"') : "<span></span>") + "</div>").join("") + '<p class="hint">Até dez treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
+    const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' + (draft.coaches.length < coachLimit() && draft.coaches.length < clubs.length ? btn("+ Adicionar", "add-coach", "", "small") : "") + "</div>" + draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + (i ? btn(icon("close", 16), "remove-coach", i, "icon-only", false, ' aria-label="Remover treinador"') : "<span></span>") + "</div>").join("") + '<p class="hint">Até dez treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
     const summary = '<section class="group"><h2>Resumo</h2><ul class="facts">' + [
       ["Países", chosen.length],
       ["Divisões", chosen.reduce((sum, league) => sum + league.divisions.length, 0)],
@@ -27905,9 +27912,13 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return Boolean((_a2 = window.UltraPitch) == null ? void 0 : _a2.active());
   };
   const humanTeams = () => new Set(career.coaches.flatMap((coach) => [coach.clubId, coach.nation && "sel:" + coach.nation].filter(Boolean)));
+  function coachLimit() {
+    return document.documentElement.dataset.mob ? 1 : V2.MAX_COACHES;
+  }
   function upMatches() {
     var _a2;
     const list = UltraPitch.distinctMatches(live.entries.map((entry) => entry.match ? entry : null), humanTeams());
+    if (document.documentElement.dataset.mob && list.length > 1) return [list.includes(live.focus) ? live.focus : list[0]];
     const order = ((_a2 = live.upOrder) == null ? void 0 : _a2.filter((index) => list.includes(index))) || [];
     return [...order, ...list.filter((index) => !order.includes(index))];
   }
@@ -29228,7 +29239,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         render();
         break;
       case "add-coach":
-        if (draft.coaches.length >= V2.MAX_COACHES) break;
+        if (draft.coaches.length >= coachLimit()) break;
         draft.coaches.push({ name: "", country: draft.countries[0], clubId: "" });
         draft.coachIndex = draft.coaches.length - 1;
         render();

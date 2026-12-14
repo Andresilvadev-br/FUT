@@ -267,3 +267,10 @@ html[data-mob="port"] .upx-grid.n1 .upx-xi { top: calc(min(60%, 86vw) + 8px); bo
 html[data-mob] .upx.duel .upx-xiB { right: 6px; top: 50px; width: min(220px, 48%); }
 html[data-mob] .upx.duel .upx-xi { width: min(220px, 48%); }
 [data-up-theme="claro"] .upx-xiB { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
+
+/* Celular em pé (uma tela): estatísticas em duas colunas para os Lances caberem logo abaixo, sem sobrepor. */
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows { grid-template-columns: auto 1fr auto auto 1fr auto; column-gap: 6px; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { font-size: .82em; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats:not([style]) ~ .upx-feed:not([style]),
+html[data-mob="port"] .upx-grid.n1 .upx-feed:not([style]) { top: auto; bottom: 50px; max-height: calc(100% - min(60%, 86vw) - 160px); }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
