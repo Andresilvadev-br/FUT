@@ -93,6 +93,7 @@ export interface MatchRules {
 		equilibrium?: boolean;
 		territorial?: boolean;
 		positionAware?: boolean;
+		shortStoppage?: boolean;
 		pace: number;
 		conversion: number;
 		discipline: number;

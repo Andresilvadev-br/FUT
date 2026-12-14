@@ -494,8 +494,15 @@ export class Match {
 	}
 
 	private addedMinutes(half: 1 | 2): number {
-		const extra = Math.round(this.stoppageSeconds / 60);
+		const stopped = this.stoppageSeconds;
 		this.stoppageSeconds = 0;
+		// Carreira nova: só parte do tempo parado vira acréscimo (como na arbitragem real). O primeiro tempo
+		// costuma ter 1 a 3 minutos e o segundo 2 a 5; jogo muito picotado ainda chega a 7.
+		if (this.rules.football?.shortStoppage) {
+			const extra = (stopped * (half === 1 ? 0.38 : 0.5)) / 60;
+			return Math.max(1, Math.min(half === 1 ? 4 : 7, Math.round(extra + (half === 1 ? 0 : 0.9))));
+		}
+		const extra = Math.round(stopped / 60);
 		return Math.max(half === 1 ? 1 : 2, Math.min(half === 1 ? 5 : 8, extra + 1));
 	}
 

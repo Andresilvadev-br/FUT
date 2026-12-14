@@ -1024,3 +1024,16 @@ html[data-mob="port"] .youth-table td.evo { display: none; }
 html[data-mob="port"] .youth-table td:nth-child(6) { grid-area: stars; justify-self: end; }
 html[data-mob="port"] .youth-table td.row-actions { grid-area: act; display: flex; gap: 6px; }
 html[data-mob="port"] .youth-table td.row-actions .button { flex: 1; justify-content: center; }
+
+/* 1.9.2 · pós-jogo no celular */
+html[data-mob] .board > .postgame { flex: none; height: auto; overflow: visible; }
+html[data-mob] .pg-cols { grid-template-columns: 1fr; }
+html[data-mob="port"] .pg-score { gap: 8px; padding: 16px 10px; }
+html[data-mob="port"] .pg-team .crest.xl { width: 52px; height: 52px; }
+html[data-mob="port"] .pg-team b { font-size: .88rem; }
+html[data-mob="port"] .pg-mid strong { font-size: 2.6rem; gap: 10px; }
+html[data-mob="port"] .pg-timeline li.left, html[data-mob="port"] .pg-timeline li.right { grid-template-columns: 1fr 20px 34px 20px 1fr; gap: 4px; }
+html[data-mob="port"] .pg-timeline .pg-text b { white-space: normal; font-size: .84rem; }
+html[data-mob="port"] .pg-table .standings th:nth-child(n+8), html[data-mob="port"] .pg-table .standings td:nth-child(n+8) { display: none; }
+html[data-mob] .pg-actions { position: static; }
+html[data-mob] .pg-actions .primary { width: 100%; }

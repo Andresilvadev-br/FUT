@@ -18,7 +18,7 @@ test('motor rápido é o núcleo único: jogos com e sem treinador humano saem d
   const mine = week.find((r) => r.home === 'bra-1-1' || r.away === 'bra-1-1');
   assert.equal(mine.engine, 'rapido');
   assert.ok(mine.simulation && week.every((r) => r.simulation === mine.simulation));
-  assert.ok(mine.stats.home.passes > 100 && mine.stats.home.possession + mine.stats.away.possession === 100);
+  assert.ok(mine.stats.home.passes > 80 && mine.stats.home.possession + mine.stats.away.possession === 100);
   assert.equal(mine.events.length, mine.hg + mine.ag);
   assert.ok(week.filter((r) => r !== mine).every((r) => r.engine === 'rapido'));
   assert.equal(state.engine, V2.engineVersion);

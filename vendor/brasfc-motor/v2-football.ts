@@ -13,6 +13,7 @@ export interface FixtureContext {
   positionAware?: boolean;
   /** Revisão 9: expulsões na frequência do futebol real (menos vermelho direto; o amarelado se cuida). */
   calmCards?: boolean;
+  shortStoppage?: boolean;
   projection?: 'initial' | 'measured' | 'territorial';
   country?: string;
   tier?: number;
@@ -39,7 +40,7 @@ export function matchEngineRules(context: FixtureContext) {
   const territorial = context.equilibrium !== false && (context.projection === undefined || context.projection === 'territorial');
   return {
     homeAdvantage: context.homeAdvantage !== false,
-    football: { ...environment(context), ...(territorial ? { territorial } : {}), ...(context.positionAware ? { positionAware: true } : {}), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
+    football: { ...environment(context), ...(territorial ? { territorial } : {}), ...(context.positionAware ? { positionAware: true } : {}), ...(context.shortStoppage ? { shortStoppage: true } : {}), equilibrium: context.equilibrium !== false, decisive: !!context.decisive, decider: !!context.decider, mustWin: context.mustWin,
       aggregate: context.aggregate || [0, 0] as [number, number], extraTime: !!context.extraTime }
   };
 }

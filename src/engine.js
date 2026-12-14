@@ -14,8 +14,10 @@ globalThis.V2 = (() => {
   const POSITIONAL_FOOTBALL = 'v2-football-7';
   const UNIFIED_FAST = 'v2-football-8';
   // Revisão 9: mesmo motor rápido da 8, com expulsões na frequência do futebol real.
-  const FOOTBALL_VERSION = 'v2-football-9';
-  const fastCore = revision => revision === FOOTBALL_VERSION || revision === UNIFIED_FAST;
+  const CALM_CARDS = 'v2-football-9';
+  // Revisão 10: igual à 9, com acréscimos na medida do futebol real (não mais 5 a 8 minutos em todo jogo).
+  const FOOTBALL_VERSION = 'v2-football-10';
+  const fastCore = revision => revision === FOOTBALL_VERSION || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = revision => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
@@ -714,14 +716,18 @@ globalThis.V2 = (() => {
   };
   const gridOrder = keys => GRID.filter(slot => keys.includes(slot.key)).map(slot => slot.key);
   // Vagas efetivas de um conjunto de chaves: ME/MD viram alas (LE/LD) quando não há lateral daquele lado.
-  function gridSlots(keys) {
+  // Chaves de uma formação da grade. Vaga marcada com "!" está vazia (expulso): fica no desenho, mas não conta na
+  // distribuição da linha, para quem sobrou nela ir de verdade para o centro ou para o lado escolhido.
+  const gradeKeys = id => id.slice(6).split(',').map(key => key.replace(/!$/, ''));
+  const gradeEmpty = id => typeof id === 'string' && id.startsWith('grade:') ? id.slice(6).split(',').filter(key => key.endsWith('!')).map(key => key.slice(0, -1)) : [];
+  function gridSlots(keys, empty = []) {
     const ordered = gridOrder(keys);
     const rows = {};
-    ordered.forEach(key => { const row = GRID_KEY[key].row; (rows[row] ||= []).push(key); });
+    ordered.forEach(key => { if (empty.includes(key)) return; const row = GRID_KEY[key].row; (rows[row] ||= []).push(key); });
     return ordered.map(key => {
-      const base = GRID_KEY[key], row = rows[base.row];
+      const base = GRID_KEY[key], row = rows[base.row] || [];
       let { x, position, label } = base;
-      const spread = SPREAD[base.row]?.[row.length];
+      const spread = row.includes(key) && SPREAD[base.row]?.[row.length];
       if (spread) x = spread[row.indexOf(key)];
       if (key === 'me' && !ordered.includes('le')) { position = 'LE'; label = 'ALE'; }
       if (key === 'md' && !ordered.includes('ld')) { position = 'LD'; label = 'ALD'; }
@@ -729,16 +735,17 @@ globalThis.V2 = (() => {
     });
   }
   // Registra a formação da grade no motor (as formações são dados do motor: vagas com posição e coordenadas).
-  function gridFormation(keys) {
+  function gridFormation(keys, empty = []) {
     const ordered = gridOrder(keys);
-    const id = 'grade:' + ordered.join(',');
-    if (!M.FORMATIONS[id]) M.FORMATIONS[id] = gridSlots(ordered).map(({ position, x, y }) => ({ position, x, y }));
+    const hole = ordered.filter(key => empty.includes(key));
+    const id = 'grade:' + ordered.map(key => hole.includes(key) ? key + '!' : key).join(',');
+    if (!M.FORMATIONS[id]) M.FORMATIONS[id] = gridSlots(ordered, hole).map(({ position, x, y }) => ({ position, x, y }));
     return id;
   }
   // Vagas da grade (as mesmas da Escalação) de uma formação do motor, na ordem das vagas dela. Formações da grade já
   // dizem as vagas; as prontas usam o desenho da seleção automática quando as posições batem, senão a vaga mais próxima.
   function formationKeys(id, legacy = false) {
-    if (typeof id === 'string' && id.startsWith('grade:')) return ensureFormation(id) ? gridOrder(id.slice(6).split(',')) : null;
+    if (typeof id === 'string' && id.startsWith('grade:')) return ensureFormation(id) ? gridOrder(gradeKeys(id)) : null;
     const shape = M.FORMATIONS[id];
     if (!shape) return null;
     const preset = (legacy && OLD_MEI_SHAPES[id]) || SHAPES[id];
@@ -757,8 +764,8 @@ globalThis.V2 = (() => {
   }
   function ensureFormation(id) {
     if (typeof id === 'string' && id.startsWith('grade:') && !M.FORMATIONS[id]) {
-      const keys = id.slice(6).split(',');
-      if (keys.length === 11 && keys.every(key => GRID_KEY[key]) && keys.includes('gol')) gridFormation(keys);
+      const keys = gradeKeys(id);
+      if (keys.length === 11 && keys.every(key => GRID_KEY[key]) && keys.includes('gol')) gridFormation(keys, gradeEmpty(id));
     }
     return Boolean(M.FORMATIONS[id]);
   }
@@ -2638,7 +2645,7 @@ globalThis.V2 = (() => {
   const KNOW_SCALE = typeof globalThis.BRASFC_KNOW_SCALE === 'number' ? globalThis.BRASFC_KNOW_SCALE : 1;
   function tacticShape(formation) {
     const id = String(formation || '');
-    return id.startsWith('grade:') ? formationName(id.slice(6).split(',')) : id;
+    return id.startsWith('grade:') ? formationName(gradeKeys(id)) : id;
   }
   function coachOfTeam(state, teamId) {
     if (typeof teamId !== 'string') return null;
@@ -2735,7 +2742,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION ? { calmCards: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION ? { shortStoppage: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -2986,7 +2993,7 @@ globalThis.V2 = (() => {
     const { stats } = ratings;
     // Em campo, cada jogador fica na vaga da grade da Escalação; as vagas sem ninguém aparecem para receber um titular.
     const keys = formationKeys(team.tactic.formation, !match.rules.football?.positionAware) || [];
-    const spots = Object.fromEntries(gridSlots(keys).map(slot => [slot.key, slot]));
+    const spots = Object.fromEntries(gridSlots(keys, gradeEmpty(team.tactic.formation)).map(slot => [slot.key, slot]));
     const onPitch = match.onPitch(side).filter(state => !state.sentOff).map(state => {
       const spot = spots[keys[state.slot]];
       return { id: state.id, slot: state.slot, key: keys[state.slot] || '', x: spot?.x ?? shape[state.slot]?.x ?? 50, y: spot?.y ?? shape[state.slot]?.y ?? 50, slotPos: shape[state.slot]?.position,
@@ -3033,7 +3040,7 @@ globalThis.V2 = (() => {
       delete byKey[from]; byKey[key] = id;
       // Vaga vazia do próprio desenho (expulso): só o jogador muda de lugar e a vaga dele fica vazia.
       const ordered = gridOrder(keys.includes(key) ? keys : keys.map(slot => slot === from ? key : slot));
-      const decision = { type: 'formation', value: gridFormation(ordered), lineup: ordered.map(slot => byKey[slot] || '') };
+      const decision = { type: 'formation', value: gridFormation(ordered, ordered.filter(slot => !byKey[slot])), lineup: ordered.map(slot => byKey[slot] || '') };
       if (immediate) {
         const problem = match.placeFormation(side, decision);
         if (problem) throw Error(problem + '.');

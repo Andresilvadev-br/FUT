@@ -230,6 +230,22 @@ test('vaga do expulso fica livre: outro titular pode ir para a posição dele', 
   assert.throws(() => V.liveDecide(match, 'home', { place: { id: moved.onPitch.find(i => i.slotPos !== 'GOL' && i.id !== mover.id).id, key: expelled.key } }), /ocupada/);
 });
 
+test('expulso não puxa para o lado quem sobrou: o zagueiro vai de verdade para o centro', () => {
+  const match = new M.Match(matchOptions());
+  while (match.phase !== 'half_time') match.step();
+  const before = V.liveSquad(match, 'home');
+  const left = before.onPitch.find(item => item.key === 'zag-e'), right = before.onPitch.find(item => item.key === 'zag-d');
+  assert.ok(left && right, 'time com dois zagueiros');
+  match.card(match.states.get(left.id), 'red');
+  V.liveDecide(match, 'home', { place: { id: right.id, key: 'zag-c' } });
+  const after = V.liveSquad(match, 'home');
+  const moved = after.onPitch.find(item => item.id === right.id);
+  assert.equal(moved.key, 'zag-c');
+  assert.equal(moved.x, 50);
+  assert.equal(M.FORMATIONS[after.formation][moved.slot].x, 50, 'o motor também joga com ele no centro');
+  assert.ok(after.free.some(spot => spot.key === 'zag-e' && spot.vacant));
+});
+
 test('rodada da projeção da Fase 02.1 preserva os eventos após o núcleo territorial', () => {
   const state = V.createCareer(catalog, ['BRA', 'ARG'], [{ name: 'Legado', clubId: 'bra-1-1' }], 'equilibrium-old-replay');
   const engine = 'v2-football-3';

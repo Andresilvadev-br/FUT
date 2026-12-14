@@ -1008,6 +1008,7 @@ var BRASFC_MOTOR = (() => {
         ...environment(context),
         ...territorial ? { territorial } : {},
         ...context.positionAware ? { positionAware: true } : {},
+        ...context.shortStoppage ? { shortStoppage: true } : {},
         equilibrium: context.equilibrium !== false,
         decisive: !!context.decisive,
         decider: !!context.decider,
@@ -2108,8 +2109,13 @@ var BRASFC_MOTOR = (() => {
       }
     }
     addedMinutes(half) {
-      const extra = Math.round(this.stoppageSeconds / 60);
+      const stopped = this.stoppageSeconds;
       this.stoppageSeconds = 0;
+      if (this.rules.football?.shortStoppage) {
+        const extra2 = stopped * (half === 1 ? 0.38 : 0.5) / 60;
+        return Math.max(1, Math.min(half === 1 ? 4 : 7, Math.round(extra2 + (half === 1 ? 0 : 0.9))));
+      }
+      const extra = Math.round(stopped / 60);
       return Math.max(half === 1 ? 1 : 2, Math.min(half === 1 ? 5 : 8, extra + 1));
     }
     endMatch() {

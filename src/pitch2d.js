@@ -35,7 +35,7 @@
       players: new Map(), ball: { x: 50, y: 50, z: 0 }, owner: null, poss: 'home', flight: null,
       queue: [], steps: [], step: null, stepT: 0, over: null, pace: 1, drib: null, press: true,
       mark: null, net: null, t: 0, share: .5, running: true, hidden: { home: 0, away: 0 }, seen: -1, started: false,
-      kickSide: 'home', pendingShot: null,
+      kickSide: 'home', pendingShot: null, ended: null,
     };
     const P = id => id != null ? d.players.get(id) : undefined;
     const team = side => [...d.players.values()].filter(p => p.side === side);
@@ -66,7 +66,15 @@
       if (p.side === side && p === forwardMost(side)) { u = 49.4; v = 50; }
       return [X(p.side, u), Y(p.side, v)];
     }
+    // Fim de jogo: depois do apito todos param um instante e saem andando para o túnel, na lateral do meio-campo,
+    // cada um no seu tempo (uns cumprimentam, outros vão direto).
+    function exitSpot(p) {
+      const wait = .8 + (p.seed % 1) * 1.2;
+      if (d.t - d.ended < wait) return [p.x, p.y];
+      return [50 + (p.side === 'home' ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
+    }
     function target(p) {
+      if (d.ended != null) return exitSpot(p);
       const forced = d.over?.(p);
       if (forced) return forced;
       if (p.id === d.owner) {
@@ -513,7 +521,8 @@
         case 'injury': return injuryPlay(ev);
         case 'kickoff': return [S(.05, () => fire(ev)), ...kickoff(ev.side || 'home', .8)];
         case 'second_half': return [S(.05, () => fire(ev)), ...kickoff(ev.side || other(d.kickSide), 1)];
-        case 'half_time': case 'full_time': case 'extra_half': return whistle(ev);
+        case 'half_time': case 'extra_half': return whistle(ev);
+        case 'full_time': return [...whistle(ev), S(.05, () => { d.ended = d.t; d.owner = null; d.drib = null; d.flight = null; place(50, 50); })];
         default: return [S(.05, () => fire(ev))];
       }
     }
@@ -521,8 +530,8 @@
       for (let guard = 0; guard < 40; guard++) {
         if (!d.steps.length) {
           if (d.queue.length) { const ev = d.queue.shift(); d.playTick = ev.tick; d.steps = playFor(ev, d.queue.find(item => !CARDS.has(item.type))); }
-          else if (d.running) d.steps = openPlay();
-          else d.steps = [S(.4, null, { pace: .35 })];
+          else if (d.running && d.ended == null) d.steps = openPlay();
+          else d.steps = [S(.4, null, { pace: d.ended != null ? .6 : .35 })];
         }
         const step = d.steps.shift();
         if (!step) continue;
@@ -565,7 +574,7 @@
       // Jogadores: correm até o alvo com aceleração (nada de teletransporte).
       const owner = ownerP();
       let presser = null;
-      if (d.press && owner && !d.over) presser = nearest(field(other(owner.side)), ball.x, ball.y);
+      if (d.press && owner && !d.over && d.ended == null) presser = nearest(field(other(owner.side)), ball.x, ball.y);
       for (const p of d.players.values()) {
         let [tx, ty] = p === presser ? [ball.x + (owner.side === 'home' ? 2.4 : -2.4), ball.y] : target(p);
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
@@ -575,7 +584,7 @@
         const wx = dist > .01 ? dxm / dist * want : 0, wy = dist > .01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
         p.vx += (wx - p.vx) * a; p.vy += (wy - p.vy) * a;
-        p.x = clamp(p.x + p.vx * dt / MX, -2, 102); p.y = clamp(p.y + p.vy * dt / MY, -2, 102);
+        p.x = clamp(p.x + p.vx * dt / MX, -2, 102); p.y = clamp(p.y + p.vy * dt / MY, -2, d.ended != null ? 114 : 102);
         if (p.pose && p.poseUntil <= d.t) p.pose = '';
         if (p.card && p.cardUntil <= d.t) p.card = '';
       }
@@ -594,7 +603,7 @@
     // ---------- interface ----------
     const api = {
       get ball() { return d.ball; }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; },
+      get mark() { return d.mark; }, get ended() { return d.ended != null; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.queue[0]?.tick ?? (d.steps.length || d.step ? d.playTick : null); }, get net() { return d.net; }, get backlog() { return d.queue.length; },
       hidden: d.hidden,

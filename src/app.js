@@ -1238,6 +1238,72 @@
     const mine = club && cupStatus(cup, club.id);
     return '<div class="cup-head">' + champion + (mine ? '<span class="chip">' + esc(club.name) + ': ' + esc(mine) + '</span>' : '') + '</div><div class="cup-phases fill">' + phases + '</div>';
   }
+  /* ---------- pós-jogo ---------- */
+  // Depois da partida: placar, gols, cartões, substituições e a tabela da competição. "Continuar" leva à Escalação.
+  let postGame = null, postMore = false, postFresh = false;
+  function postGameResult(club) {
+    if (!postGame || postGame.club !== club.id) return null;
+    return career.results.find(result => result.id === postGame.id && result.week === postGame.week) || null;
+  }
+  function postGameTable(club, result) {
+    const league = career.leagues[result.comp];
+    if (league) {
+      const rows = V2.sortTable(league.groups?.length > 1 ? Object.fromEntries((league.groups.find(group => group.includes(club.id)) || Object.keys(league.table)).map(id => [id, league.table[id]])) : league.table,
+        career.clubs, league.rulesEdition);
+      const lower = career.leagues[league.country + '-' + (league.division + 1)];
+      const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
+      return { title: league.name, body: standingsTable(rows, club, i => i >= rows.length - down ? 'zone-down' : i < 4 && league.division === 1 ? 'zone-int' : '') };
+    }
+    const cup = career.cups[result.comp];
+    const phase = cup?.phases?.findLast(entry => entry.started && entry.kind === 'groups' && entry.groups.some(group => club.id in group.table));
+    if (phase) {
+      const group = phase.groups.find(entry => club.id in entry.table);
+      return { title: cup.name + (phase.groups.length > 1 ? ' · Grupo ' + group.name : ''),
+        body: standingsTable(V2.sortTable(group.table, V2.teamMap(career), phase.rankEdition), club, i => i < phase.advance ? 'zone-up' : '') };
+    }
+    const own = leagueOf(club);
+    return own ? { title: own.name, body: standingsTable(V2.sortTable(own.table, career.clubs, own.rulesEdition), club) } : null;
+  }
+  function postGameView(club) {
+    const result = postGameResult(club);
+    if (!result) { view = 'lineup'; return lineupView(club); }
+    const home = teamOf(result.home), away = teamOf(result.away);
+    const mine = result.home === club.id ? 'home' : 'away';
+    const verdict = outcome(result, club.id);
+    const word = { V: 'Vitória', E: 'Empate', D: 'Derrota' }[verdict];
+    const when = item => item.label || String(item.minute);
+    const icons = { goal: '⚽', yellow: '<i class="pg-card y"></i>', red: '<i class="pg-card r"></i>', sub: '⇄', injury: '✚', penalty_miss: '✖', goal_disallowed: '🚩' };
+    const lines = [...result.events.map(event => ({ ...event, type: 'goal' })), ...(result.moments || []).filter(item => icons[item.type])]
+      .sort((a, b) => a.minute - b.minute || String(when(a)).localeCompare(String(when(b))));
+    const text = item => item.type === 'goal' ? '<b>' + esc(item.name) + '</b>' + (item.assist ? '<small>assistência de ' + esc(item.assist) + '</small>' : '') :
+      item.type === 'sub' ? '<b>Entra ' + esc(item.name) + '</b><small>sai ' + esc(item.other || '') + '</small>' :
+      item.type === 'yellow' ? '<b>' + esc(item.name) + '</b><small>cartão amarelo</small>' : item.type === 'red' ? '<b>' + esc(item.name) + '</b><small>expulso</small>' :
+      item.type === 'injury' ? '<b>' + esc(item.name) + '</b><small>se machucou</small>' : item.type === 'penalty_miss' ? '<b>' + esc(item.name) + '</b><small>perdeu pênalti</small>' :
+      '<b>' + esc(item.name) + '</b><small>gol anulado</small>';
+    const timeline = lines.length ? '<ol class="pg-timeline">' + lines.map((item, i) => '<li class="pg-' + item.type + (item.team === result.home ? ' left' : ' right') + '" style="--i:' + i + '">' +
+      '<em>' + esc(when(item)) + '\'</em><span class="pg-ico">' + icons[item.type] + '</span><span class="pg-text">' + text(item) + '</span></li>').join('') + '</ol>' :
+      '<p class="muted pg-empty">Jogo sem gols, cartões ou substituições.</p>';
+    const st = result.stats;
+    const statRow = (label, key, suffix = '') => st ? '<li><b>' + st.home[key] + suffix + '</b><span>' + label + '</span><b>' + st.away[key] + suffix + '</b></li>' : '';
+    const table = postGameTable(club, result);
+    const fresh = postFresh; postFresh = false;
+    // Placar enxuto: só os gols, embaixo de cada time. O resto (cartões, trocas, números) fica em "Mais detalhes".
+    const scorers = side => result.events.filter(event => event.team === result[side]).map(event => '<li><span>' + esc(event.name) + '</span><em>' + esc(when(event)) + '\'</em></li>').join('');
+    const goals = result.events.length ? '<div class="pg-goals"><ul class="home">' + scorers('home') + '</ul><span class="pg-ball">⚽</span><ul class="away">' + scorers('away') + '</ul></div>' : '';
+    const round = fixtureRound({ ...result, cup: !career.leagues[result.comp] });
+    const extra = result.penalties ? '<small class="pg-pens">Pênaltis ' + result.penalties[0] + '–' + result.penalties[1] + '</small>' : result.extraTime ? '<small class="pg-pens">Prorrogação</small>' : '';
+    return '<div class="board-head"><h1>Fim de jogo</h1><div class="head-facts"><span>' + esc(compName({ ...result, cup: !career.leagues[result.comp] })) + (round ? ' · ' + esc(round) : '') + '</span>' +
+        (result.stadium ? '<span>' + esc(result.stadium) + (result.crowd ? ' · ' + Number(result.crowd).toLocaleString('pt-BR') + ' torcedores' : '') + '</span>' : '') + '</div></div>' +
+      '<div class="postgame fill' + (fresh ? ' pg-anim' : '') + '"><section class="panel pg-score pg-' + verdict + '"><div class="pg-team">' + crest(home, 'xl') + '<b>' + esc(home.name) + '</b></div>' +
+        '<div class="pg-mid"><span class="pg-word">' + word + '</span><strong><span data-pg-count="' + result.hg + '">' + result.hg + '</span><i>×</i><span data-pg-count="' + result.ag + '">' + result.ag + '</span></strong>' + extra + '</div>' +
+        '<div class="pg-team">' + crest(away, 'xl') + '<b>' + esc(away.name) + '</b></div>' + goals +
+        '<button type="button" class="pg-more" data-action="postgame-more" aria-expanded="' + postMore + '">' + (postMore ? 'Menos detalhes' : 'Mais detalhes') + ' <i>' + (postMore ? '▴' : '▾') + '</i></button></section>' +
+      (postMore ? '<div class="pg-cols"><section class="panel pg-events"><h3>Lances da partida</h3>' + timeline + '</section>' +
+        (st ? '<section class="panel pg-stats"><h3>Estatísticas</h3><ul>' + statRow('Posse de bola', 'possession', '%') + statRow('Finalizações', 'shots') + statRow('No gol', 'onTarget') +
+          statRow('Escanteios', 'corners') + statRow('Faltas', 'fouls') + statRow('Amarelos', 'yellows') + statRow('Vermelhos', 'reds') + '</ul></section>' : '') + '</div>' : '') +
+      (table ? '<section class="panel pg-table"><h3>' + esc(table.title) + '</h3>' + table.body + '</section>' : '') +
+      '<div class="pg-actions">' + btn('Continuar ' + icon('play', 15), 'postgame-done', '', 'primary') + '</div></div>';
+  }
   function tables(club) {
     const own = club ? club.country + '-' + club.division : Object.keys(career.leagues)[0];
     const cup = career.cups[currentCompetition];
@@ -2682,7 +2748,7 @@
   // Substituições: titulares no campo, reservas em lista ao lado. Arrastar um sobre o outro (ou clicar em um e depois no outro) faz a troca.
   // Times da CPU aparecem só para consulta (escalação, banco e tática).
   function liveFormationName(value) {
-    return String(value).startsWith('grade:') ? V2.formationName(String(value).slice(6).split(',')) : String(value);
+    return String(value).startsWith('grade:') ? V2.formationName(String(value).slice(6).split(',').map(key => key.replace(/!$/, ''))) : String(value);
   }
   function subsSide(entry, side) {
     const clubId = entry.fixture[side], club = teamOf(clubId), human = isHuman(clubId) && !entry.match.finished && live.actor === side;
@@ -3168,7 +3234,9 @@
     const team = key => key ? teamOf(entry.fixture[key]).name : '';
     const feed = live.mmFeed[mm.index];
     const clock = V2.liveClock(entry.match);
-    const min = String(clock.label).replace(/'$/, '');
+    const raw = String(clock.label).replace(/'$/, '');
+    // "Fim de jogo"/"Intervalo" não cabem na coluna do minuto.
+    const min = /^\d/.test(raw) ? raw : event.type === 'full_time' || entry.match.finished ? 'Fim' : /interv/i.test(raw) ? 'Int' : raw.slice(0, 4);
     const say = (type, text, keySide = side) => { feed.unshift({ min, type, side: keySide, text }); if (feed.length > 40) feed.length = 40; };
     const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: event.data, tick: entry.match.tick, reveal: () => {
       show?.(); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
@@ -3216,7 +3284,8 @@
     // Se o campinho ficar mais de ~1 minuto de jogo atrás do motor, acelera até alcançar.
     const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
     let scale = Math.pow(live.speed || 1, .9) * Math.min(4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
-    if (match.finished || live.done) scale *= 2.5;
+    if ((match.finished || live.done) && !dir.ended) scale *= 2.5;
+    else if (dir.ended) scale = Math.min(scale, 1.6);
     const dt = frozen || snap ? 0 : Math.min(.1, elapsed / 1000) * scale;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
@@ -3235,6 +3304,9 @@
       else if (p.pose === 'kick') extra = ' scale(1.2)';
       else if (p.pose === 'celebrate') py -= Math.abs(Math.sin(mm.t * 11 + p.seed)) * 5;
       el.style.transform = 'translate3d(' + px.toFixed(1) + 'px,' + py.toFixed(1) + 'px,0)' + extra;
+      // Saindo de campo no fim do jogo: some aos poucos ao passar da linha lateral.
+      const fade = p.y > 100 ? Math.max(0, 1 - (p.y - 100) / 8).toFixed(2) : '';
+      if (el.style.opacity !== fade) el.style.opacity = fade;
       const cls = el.dataset.base + (p.id === dir.owner ? ' on' : '') + (p.pose ? ' ' + p.pose : '') + (p.card ? ' card-' + p.card : '') + (flash?.has(p.id) ? ' ' + flash.get(p.id) : '');
       if (el.dataset.cls !== cls) { el.dataset.cls = cls; el.className = cls; }
     }
@@ -3545,7 +3617,7 @@
   function careerPage() {
     const club = selectedClub();
     if (!club) return freePage();
-    const pages = { squad, lineup: lineupView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
+    const pages = { squad, lineup: lineupView, postgame: postGameView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView };
     if (view === 'nation' && !myNation()) view = 'squad';
     return careerFrame(club, '<div class="game-body' + (view === 'squad' ? ' with-info' : '') + '">' + clubPanel(club) +
       '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div>') +
@@ -4164,18 +4236,24 @@
         await progressWrite;
         if (!live?.done) return;
         const before = snapshot();
+        const played = career.results.length, mineClub = selectedClub();
         V2.finishRound(career, live.round);
         delete career.liveLog;
         V2Packs.repairCareerPositions(career, imported);
         stopLive();
         await remember();
-        // Como no Brasfoot: terminou o jogo, volta para o Elenco.
-        view = 'squad'; selected = null; swapPick = '';
+        // Terminou o jogo: resumo da partida com a tabela; dali o "Continuar" leva à Escalação.
+        const club = selectedClub() || mineClub;
+        const last = club && career.results.slice(played).findLast(result => result.home === club.id || result.away === club.id);
+        postGame = last ? { id: last.id, week: last.week, club: club.id } : null; postMore = false; postFresh = true;
+        view = last ? 'postgame' : 'lineup'; selected = null; swapPick = '';
         render();
         if (career.complete) announce('Temporada encerrada! Veja as tabelas e comece a próxima.');
         moments(before);
         break;
       }
+      case 'postgame-done': postGame = null; postMore = false; view = 'lineup'; render(); break;
+      case 'postgame-more': postMore = !postMore; render(); break;
       case 'next-season': {
         const before = snapshot();
         V2.nextSeason(career); currentCompetition = ''; await remember(true); render(); announce('Temporada ' + career.year + ' iniciada.');
@@ -4553,7 +4631,7 @@
       }
     }
   }
-  const instant = ['ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
@@ -4880,6 +4958,21 @@
     document.body.classList.add('is-dragging');
     drag.started = true;
   }
+  /* Ímã do campo: soltar em qualquer ponto do gramado leva à vaga mais próxima (no raio de um quarto do campo), não só
+     em cima do círculo pequeno da vaga. Listas (banco, disponíveis) continuam exigindo o ponteiro em cima. */
+  function nearestOnPitch(targets, event) {
+    let best = null, bestDist = Infinity;
+    for (const el of targets) {
+      const field = el.parentElement?.closest('[data-pitch], .bf-pitch, .pitch');
+      if (!field) continue;
+      const box = field.getBoundingClientRect();
+      if (event.clientX < box.left || event.clientX > box.right || event.clientY < box.top || event.clientY > box.bottom) continue;
+      const rect = el.getBoundingClientRect();
+      const dist = Math.hypot(event.clientX - (rect.left + rect.width / 2), event.clientY - (rect.top + rect.height / 2));
+      if (dist < bestDist && dist <= Math.max(box.width, box.height) * 0.25) { best = el; bestDist = dist; }
+    }
+    return best;
+  }
   function dragOver(event) {
     const z = uiZoom();
     drag.ghost.style.transform = 'translate(' + (event.clientX - drag.offX - drag.origin.left) / z + 'px,' + (event.clientY - drag.offY - drag.origin.top) / z + 'px) scale(1.06)';
@@ -4887,6 +4980,7 @@
     let hover = under?.closest('[data-drop]');
     if (hover && !drag.targets.includes(hover)) hover = hover.parentElement?.closest('[data-drop]');
     if (hover && !drag.targets.includes(hover)) hover = null;
+    if (!hover) hover = nearestOnPitch(drag.targets, event);
     if (hover !== drag.hover) { drag.hover?.classList.remove('drop-hover'); hover?.classList.add('drop-hover'); drag.hover = hover; }
   }
   function cleanDrag(d) {
@@ -4995,7 +5089,7 @@
     const z = uiZoom();
     ldrag.ghost.style.transform = 'translate(' + (event.clientX - ldrag.offX - ldrag.origin.left) / z + 'px,' + (event.clientY - ldrag.offY - ldrag.origin.top) / z + 'px) scale(1.06)';
     const hover = document.elementsFromPoint(event.clientX, event.clientY)
-      .map(el => el.closest('[data-ldrag]')).find(el => ldrag.targets.includes(el)) || null;
+      .map(el => el.closest('[data-ldrag]')).find(el => ldrag.targets.includes(el)) || nearestOnPitch(ldrag.targets, event);
     if (hover !== ldrag.hover) { ldrag.hover?.classList.remove('drop-hover'); hover?.classList.add('drop-hover'); ldrag.hover = hover; }
   }
   window.addEventListener('pointermove', event => {
