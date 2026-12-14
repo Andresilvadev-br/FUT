@@ -982,3 +982,33 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 html[data-calm="1"] .upd *, html[data-calm="1"] .upd, html[data-calm="1"] .upd-welcome * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; }
 @media (prefers-reduced-motion: reduce) { .upd *, .upd, .upd-welcome * { animation-duration: .01ms !important; animation-delay: 0s !important; transition-duration: .01ms !important; } }
 @media (max-height: 700px) { .upd-card { padding: 22px 26px; } .upd-version { font-size: 3.2rem; } .upd-ring { width: 160px; height: 160px; } .upd-notes li { padding: 7px 12px 7px 34px; } }
+
+/* Melhores do campeonato (votação de fim de temporada) */
+.aw-hero .trophy { color: #f5c94a; filter: drop-shadow(0 10px 30px #f5c94a66); animation: stCrest 1.1s cubic-bezier(.2, 1.4, .3, 1) both; }
+.aw-switch { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; margin-top: 6px; }
+.aw-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); gap: 14px; }
+.aw-card { padding: 16px; border-radius: 16px; background: #ffffff0d; border: 1px solid #ffffff1c; backdrop-filter: blur(6px); animation: stUp .7s calc(.7s + var(--d) * .12s) var(--ease-out) both; }
+.aw-card header { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.aw-card h2 { margin: 0; font-size: 1.05rem; } .aw-card header small { opacity: .7; }
+.aw-trophy { display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px; background: #f5c94a22; color: #f5c94a; }
+.aw-card ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.aw-card li { display: grid; grid-template-columns: auto 1fr auto; grid-template-areas: 'crest who votes' 'bar bar bar'; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 12px; background: #0003; }
+.aw-card li > .crest, .aw-card li > .coach-face { grid-area: crest; }
+.aw-who { grid-area: who; display: grid; min-width: 0; } .aw-who b, .aw-who small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .aw-who small { opacity: .7; font-size: .74rem; }
+.aw-card li em { grid-area: votes; font-style: normal; font-weight: 800; font-variant-numeric: tabular-nums; font-size: 1.1rem; }
+.aw-bar { grid-area: bar; height: 6px; border-radius: 4px; background: #ffffff12; overflow: hidden; }
+.aw-bar i { display: block; height: 100%; border-radius: inherit; background: #ffffff55; }
+.aw-card li.win { background: linear-gradient(90deg, #f5c94a26, #0003 70%); box-shadow: inset 0 0 0 1px #f5c94a55; }
+.aw-card li.win .aw-bar i { background: linear-gradient(90deg, #f5c94a, #ffe9a6); }
+.aw-card li.win em { color: #f5c94a; }
+.aw-card li.mine .aw-who b::after, .aw-player.mine b::after { content: ' •'; color: var(--accent, #c5fb79); }
+.aw-pitch { display: grid; gap: 14px; padding: 22px 12px; border-radius: 18px; background: repeating-linear-gradient(0deg, #1f6b3a 0 44px, #1b6034 44px 88px); box-shadow: inset 0 0 0 2px #ffffff30; }
+.aw-line { display: flex; justify-content: space-evenly; gap: 8px; }
+.aw-player { display: grid; justify-items: center; text-align: center; width: 110px; animation: stUp .6s 1.2s var(--ease-out) both; }
+.aw-player .shirt { width: 46px; height: 46px; filter: drop-shadow(0 6px 10px #0008); }
+.aw-player b { font-size: .8rem; line-height: 1.1; } .aw-player small { font-size: .66rem; opacity: .75; }
+.aw-history { display: grid; gap: 6px; margin-top: 10px; } .aw-history h4 { display: flex; gap: 6px; align-items: center; margin: 4px 0; }
+.aw-row { display: grid; gap: 2px; text-align: left; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--line, #ffffff1c); background: transparent; color: inherit; cursor: pointer; }
+.aw-row:hover { background: #ffffff0d; } .aw-row span { font-size: .78rem; opacity: .75; }
+@media (max-width: 560px) { .aw-grid { grid-template-columns: 1fr; } .aw-player { width: 76px; } .aw-player b { font-size: .7rem; } }
+@media (prefers-reduced-motion: reduce) { .aw-card, .aw-player { animation: none; } }

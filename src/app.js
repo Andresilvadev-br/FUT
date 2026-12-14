@@ -1793,9 +1793,13 @@
   }
   function history(club) {
     const ledger = career.marketLedger.filter(entry => ledgerFilter === 'all' || entry.from === club.id || entry.to === club.id);
-    return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' +
+    const current = career.complete && career.awards ? '<section class="panel"><h3>' + trophyIcon(18) + ' Votação ' + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id, data]) =>
+      '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id) + '"><b>' + esc(data.name) + '</b><span>Ver os melhores do campeonato</span></button>').join('') + '</div></section>' : '';
+    return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' + current +
       (career.history.length ? career.history.map(entry => '<section class="panel"><h3>Campeões · ' + entry.year + '</h3>' +
-        tableMarkup(['Competição', 'Clube'], entry.champions.map(champion => row([esc(champion.competition), '<b>' + esc(champion.club) + '</b>'])), 'grid-table') + archivedLeague(entry, club) + '</section>').join('') :
+        tableMarkup(['Competição', 'Clube'], entry.champions.map(champion => row([esc(champion.competition), '<b>' + esc(champion.club) + '</b>'])), 'grid-table') + archivedLeague(entry, club) +
+        (entry.awards ? '<div class="aw-history"><h4>' + trophyIcon(16) + ' Melhores do campeonato</h4>' + Object.entries(entry.awards).map(([id, data]) => '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(entry.year + '@' + id) + '">' +
+          '<b>' + esc(data.name) + '</b><span>Craque: ' + esc(data.awards.craque?.nominees[0]?.name || '—') + ' · Artilheiro: ' + esc(data.awards.artilheiro?.nominees[0]?.name || '—') + ' · Técnico: ' + esc(data.awards.tecnico?.nominees[0]?.name || '—') + '</span></button>').join('') + '</div>' : '') + '</section>').join('') :
         '<section class="panel"><h3>Títulos por temporada</h3><p class="muted">Os campeões ficam registrados quando a temporada fecha.</p></section>') +
       '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(['Treinador', 'Clube', 'Período'], career.coaches.flatMap(coach => (coach.history || []).map(entry =>
         row([esc(coach.name), crest(career.clubs[entry.clubId], 'tiny') + ' ' + esc(career.clubs[entry.clubId]?.name || ''), entry.from + (entry.until ? '–' + entry.until : '–atual')]))), 'grid-table') + '</section>' +
@@ -1954,6 +1958,50 @@
   // História do clube: abertura com o escudo, números que sobem, prateleira de troféus e a linha dos treinadores.
   // A abertura muda de clube para clube (4 cenários sorteados pelo nome) e respeita o modo de animação reduzida.
   const STORY_SCENES = ['refletores', 'faixas', 'aneis', 'confete'];
+  // Melhores do campeonato: a votação de fim de temporada, com as barras de votos subindo e o vencedor em destaque.
+  const AWARD_TITLES = { craque: ['Craque do campeonato', 'Nota média, gols, assistências e campanha do time'], artilheiro: ['Artilheiro', 'Quem mais marcou gols'],
+    revelacao: ['Revelação', 'O melhor jogador de até 21 anos'], goleiro: ['Melhor goleiro', 'Nota média e campanha do time'], tecnico: ['Melhor técnico', 'Campanha acima do esperado pelo elenco'] };
+  function awardsData(id) {
+    if (career.awards?.leagues?.[id]) return { year: career.awards.year, data: career.awards.leagues[id] };
+    const [year, league] = id.split('@');
+    const entry = career.history.find(item => String(item.year) === year);
+    return entry?.awards?.[league] ? { year: entry.year, data: entry.awards[league] } : null;
+  }
+  function awardsMarkup(id) {
+    const found = awardsData(id);
+    if (!found) return '';
+    const { year, data } = found, played = storyPlayed === story;
+    const mine = new Set(career.coaches.map(coach => coach.clubId).filter(Boolean));
+    const detail = (key, n) => key === 'artilheiro' ? n.value + (n.value === 1 ? ' gol' : ' gols') + ' · ' + n.apps + ' jogos' : key === 'tecnico' ? n.place + 'º lugar' + (n.human ? ' · treinador humano' : '') :
+      'nota ' + String(n.rating).replace('.', ',') + ' · ' + n.goals + 'G ' + n.assists + 'A · ' + n.apps + ' jogos';
+    const card = (key, award, i) => {
+      if (!award?.nominees?.length) return '';
+      const [title, hint] = AWARD_TITLES[key];
+      const top = award.nominees[0].votes === null ? Math.max(...award.nominees.map(n => n.value)) : 100;
+      return '<article class="aw-card" style="--d:' + i + '"><header><span class="aw-trophy">' + trophyIcon(26) + '</span><div><h2>' + title + '</h2><small>' + hint + '</small></div></header><ol>' +
+        award.nominees.map((n, j) => {
+          const club = career.clubs[n.clubId];
+          const share = n.votes === null ? n.value / Math.max(1, top) * 100 : n.votes;
+          const label = n.votes === null ? n.value : String(n.votes).replace('.', ',');
+          return '<li class="' + (j === 0 ? 'win' : '') + (mine.has(n.clubId) ? ' mine' : '') + '">' + (key === 'tecnico' ? coachFace(n.name, club, 'tiny') : crest(club || { name: n.club }, 'tiny')) +
+            '<span class="aw-who"><b>' + esc(n.name) + '</b><small>' + esc(n.club) + ' · ' + esc(detail(key, n)) + '</small></span>' +
+            '<span class="aw-bar"><i data-bar="' + share.toFixed(1) + '" style="width:' + (played ? share.toFixed(1) : 0) + '%"></i></span>' +
+            '<em><span data-count="' + (n.votes === null ? n.value : Math.round(n.votes)) + '" data-suffix="' + (n.votes === null ? '' : '%') + '">' + (played ? label + (n.votes === null ? '' : '%') : '0') + '</span></em></li>';
+        }).join('') + '</ol></article>';
+    };
+    const team = data.awards.selecao || [];
+    const lines = ['ATA', 'MEI', 'DEF', 'GOL'].map(sector => '<div class="aw-line">' + team.filter(p => p.sector === sector).map(p =>
+      '<span class="aw-player' + (mine.has(p.clubId) ? ' mine' : '') + '">' + shirt(sector === 'GOL' ? { color: '#2e3238' } : career.clubs[p.clubId] || {}) + '<b>' + esc(p.name) + '</b><small>' + esc(p.club) + '</small></span>').join('') + '</div>').join('');
+    const others = Object.keys(career.awards?.leagues || {}).filter(key => key !== id);
+    return '<div class="story awards-story scene-refletores' + (played ? ' played' : '') + '" role="dialog" aria-modal="true" aria-label="Melhores do campeonato" style="--club:#1c7f6c">' +
+      '<div class="st-bg"><span class="st-light a"></span><span class="st-light b"></span><span class="st-rings"><i></i><i></i><i></i></span></div>' +
+      '<header class="st-top"><span class="st-tag">Votação · ' + year + '</span><div class="actions">' + (played ? '' : btn('Pular', 'story-skip', '', 'small')) +
+      '<button type="button" class="st-close" data-action="story-close" aria-label="Fechar">' + icon('close', 22) + '</button></div></header>' +
+      '<div class="st-scroll"><section class="st-hero aw-hero">' + trophyIcon(64) + '<h1>Melhores do campeonato</h1><p>' + esc(data.name) + ' · ' + year + (data.champion ? ' · campeão: ' + esc(data.champion) : '') + '</p>' +
+      (others.length ? '<div class="aw-switch">' + others.map(key => btn(career.awards.leagues[key].name, 'awards-open', key, 'small')).join('') + '</div>' : '') + '</section>' +
+      '<section class="aw-grid">' + ['craque', 'artilheiro', 'revelacao', 'goleiro', 'tecnico'].map((key, i) => card(key, data.awards[key], i)).join('') + '</section>' +
+      (team.length ? '<section class="st-block"><h2>' + icon('lineup', 20) + ' Seleção do campeonato</h2><div class="aw-pitch">' + lines + '</div></section>' : '') + '</div></div>';
+  }
   // História do treinador: mesma abertura da do clube, com o aproveitamento e os números subindo do zero,
   // a sala de troféus e a linha das passagens por clube.
   function coachStoryMarkup(key) {
@@ -1997,6 +2045,7 @@
   }
   function storyMarkup() {
     if (typeof story === 'string' && story.startsWith('coach:')) return coachStoryMarkup(story.slice(6));
+    if (typeof story === 'string' && story.startsWith('awards:')) return awardsMarkup(story.slice(7));
     if (!story || !career?.clubs[story]) return '';
     const club = career.clubs[story];
     const record = club.record || { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
@@ -2033,16 +2082,18 @@
     if (reduceMotion()) {
       node.querySelectorAll('[data-count]').forEach(el => { el.textContent = el.dataset.count + el.dataset.suffix; });
       node.querySelectorAll('[data-arc]').forEach(el => el.setAttribute('stroke-dasharray', el.dataset.arc + ' 999'));
+      node.querySelectorAll('[data-bar]').forEach(el => { el.style.width = el.dataset.bar + '%'; });
       done(); return;
     }
     const start = performance.now() + 900, span = 1400;
     const counters = [...node.querySelectorAll('[data-count]')];
-    const arcs = [...node.querySelectorAll('[data-arc]')];
+    const arcs = [...node.querySelectorAll('[data-arc]')], bars = [...node.querySelectorAll('[data-bar]')];
     const tick = now => {
       if (!node.isConnected) return;
       const t = Math.max(0, Math.min(1, (now - start) / span)), e = 1 - Math.pow(1 - t, 3);
       for (const el of counters) el.textContent = Math.round(Number(el.dataset.count) * e) + el.dataset.suffix;
       for (const el of arcs) el.setAttribute('stroke-dasharray', (Number(el.dataset.arc) * e).toFixed(1) + ' 999');
+      for (const el of bars) el.style.width = (Number(el.dataset.bar) * e).toFixed(1) + '%';
       if (t < 1) requestAnimationFrame(tick); else done();
     };
     requestAnimationFrame(tick);
@@ -2094,6 +2145,13 @@
   const lockedModals = new Set(['retire']);
   function careerEvent() {
     if (modal || live || route !== 'career' || career.negotiation) return;
+    // Fim de temporada: a votação dos melhores do campeonato abre uma vez, na liga do primeiro treinador.
+    if (career.complete && career.awards && career.awardsSeen !== career.awards.year && !story) {
+      career.awardsSeen = career.awards.year;
+      const leagues = Object.keys(career.awards.leagues);
+      const own = career.coaches.map(coach => career.clubs[coach.clubId]).filter(Boolean).map(club => club.country + '-' + club.division).find(id => leagues.includes(id));
+      if (own || leagues[0]) { story = 'awards:' + (own || leagues[0]); storyPlayed = ''; remember(true).catch(() => {}); return; }
+    }
     const order = career.complete ? career.coaches.map((coach, index) => index) : [career.activeCoach];
     for (const index of order) {
       const fired = (career.alerts || []).find(entry => entry.coach === index && entry.type === 'demissao');
@@ -3882,6 +3940,7 @@
       case 'club-story': if (!career.clubs[value]) break; story = value; render(); break;
       case 'story-skip': storyPlayed = story; render(); break;
       case 'story-close': story = null; render(); break;
+      case 'awards-open': story = 'awards:' + value; storyPlayed = ''; render(); break;
       case 'teams-tab': teamsTab = ['lineup', 'coach', 'market'].includes(value) ? value : 'squad'; render(); break;
       case 'browse': if (!career.clubs[value]) break; browseClub = value; view = selectedClub() ? 'teams' : view; render(); break;
       case 'nation-tab': nationTab = value; render(); break;

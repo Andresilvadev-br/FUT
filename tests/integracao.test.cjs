@@ -763,6 +763,22 @@ test('mundo completo: ligas não escolhidas vendem jogadores e os convidados das
   V2Saves.validate(JSON.parse(JSON.stringify(state)));
 });
 
+test('melhores do campeonato: votação no fim da temporada e guardada na história', () => {
+  const state = career([{ name: 'Ana', clubId: 'bra-1-1' }], 'premios');
+  while (!state.complete) round(state);
+  const awards = state.awards.leagues['BRA-1'].awards;
+  for (const key of ['craque', 'revelacao', 'goleiro', 'tecnico']) {
+    const votes = awards[key].nominees.map(n => n.votes);
+    assert.ok(Math.abs(votes.reduce((a, b) => a + b, 0) - 100) < 0.5 && votes[0] >= votes.at(-1), key);
+  }
+  assert.ok(awards.revelacao.nominees.every(n => n.age <= 21));
+  assert.equal(awards.selecao.length, 11);
+  assert.ok(awards.artilheiro.nominees[0].goals >= awards.artilheiro.nominees.at(-1).goals);
+  V2.nextSeason(state);
+  assert.ok(state.history[0].awards['BRA-1'].awards.craque.nominees[0].name && !state.awards);
+  V2Saves.validate(JSON.parse(JSON.stringify(state)));
+});
+
 test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'banco');
   const club = state.clubs['bra-1-1'];

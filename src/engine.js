@@ -2910,6 +2910,7 @@ globalThis.V2 = (() => {
       payLeaguePrizes(state);
       for (const club of Object.values(state.clubs)) if (club.cashflow?.length) club.cashflow[club.cashflow.length - 1].budget = club.budget;
       state.complete = true;
+      state.awards = { year: state.year, leagues: seasonAwards(state) };
     } else {
       state.week++;
       if (state.mundial && !state.cups.MUN && state.week === state.mundial.weeks[0]) createMundial(state);
@@ -3122,6 +3123,72 @@ globalThis.V2 = (() => {
     state.activeCoach++;
     return null;
   }
+  /* ---------- Melhores do campeonato (votação de fim de temporada) ----------
+     Para cada liga da carreira: craque, artilheiro, revelação (até 21 anos), melhor goleiro, melhor técnico e a
+     seleção do campeonato. Os votos saem do desempenho (nota média, gols, assistências, jogos e campanha do time),
+     com um pouco de opinião dos jurados. Fica guardado com nomes, para a História não depender do elenco atual. */
+  const AWARD_SECTOR = { GOL: 'GOL', LD: 'DEF', ZAG: 'DEF', LE: 'DEF', VOL: 'MEI', MC: 'MEI', MEI: 'MEI', PD: 'ATA', PE: 'ATA', ATA: 'ATA' };
+  function seasonAwards(state) {
+    const out = {};
+    for (const league of Object.values(state.leagues || {})) {
+      const ids = Object.keys(league.table || {});
+      if (ids.length < 4) continue;
+      const rows = sortTable(league.table, state.clubs, league.rulesEdition).map(row => row.id);
+      const place = new Map(rows.map((id, i) => [id, i]));
+      const games = Math.max(...ids.map(id => league.table[id].games || 0), (ids.length - 1) * 2);
+      const minApps = Math.max(3, Math.round(games * .4));
+      const pool = ids.flatMap(id => (state.clubs[id]?.players || []).map(player => ({ player, club: state.clubs[id] })))
+        .filter(({ player }) => (player.apps || 0) >= minApps);
+      if (pool.length < 11) continue;
+      const rng = random(state.seed + '|premios|' + state.year + '|' + league.id);
+      const rating = player => (player.ratingSum || 0) / Math.max(1, player.apps);
+      const teamBonus = club => (1 - place.get(club.id) / ids.length) * .6;
+      const score = ({ player, club }) => rating(player) * 1.6 + (player.goals || 0) * .12 + (player.assists || 0) * .08 + teamBonus(club);
+      const entry = ({ player, club }, value) => ({ id: player.id, name: player.name, club: club.name, clubId: club.id, pos: player.pos || player.position, age: player.age,
+        goals: player.goals || 0, assists: player.assists || 0, apps: player.apps || 0, rating: Math.round(rating(player) * 10) / 10, value });
+      // Três finalistas por prêmio; os votos são proporcionais ao desempenho com um pouco de sorte dos jurados.
+      const ballot = (list, valueOf) => {
+        const top = [...list].sort((a, b) => valueOf(b) - valueOf(a) || a.player.id.localeCompare(b.player.id)).slice(0, 3);
+        if (!top.length) return null;
+        const floor = Math.min(...top.map(valueOf));
+        const weights = top.map(item => Math.max(.2, valueOf(item) - floor + .6) * (.85 + rng() * .3));
+        const total = weights.reduce((sum, value) => sum + value, 0);
+        const nominees = top.map((item, i) => ({ ...entry(item, Math.round(valueOf(item) * 10) / 10), votes: Math.round(weights[i] / total * 1000) / 10 }))
+          .sort((a, b) => b.votes - a.votes);
+        return { nominees };
+      };
+      const sector = player => AWARD_SECTOR[player.pos] || player.position;
+      const scorers = [...pool].sort((a, b) => (b.player.goals || 0) - (a.player.goals || 0) || rating(b.player) - rating(a.player)).slice(0, 3);
+      const awards = {
+        craque: ballot(pool, score),
+        artilheiro: scorers.length ? { nominees: scorers.map(item => ({ ...entry(item, item.player.goals || 0), votes: null })) } : null,
+        revelacao: ballot(pool.filter(({ player }) => player.age <= 21), score),
+        goleiro: ballot(pool.filter(({ player }) => player.position === 'GOL'), item => rating(item.player) * 2 + teamBonus(item.club))
+      };
+      // Melhor técnico: campanha acima do esperado pela força do elenco, com peso para o título.
+      const strengthRank = [...ids].sort((a, b) => (state.clubs[b].strength || 0) - (state.clubs[a].strength || 0));
+      const coaches = ids.map(id => {
+        const club = state.clubs[id], coach = state.coaches.find(entry => entry.clubId === id);
+        const name = coach?.name || club.manager?.name;
+        if (!name) return null;
+        const over = strengthRank.indexOf(id) - place.get(id), champion = (league.champion || rows[0]) === id;
+        return { name, club: club.name, clubId: id, human: Boolean(coach), place: place.get(id) + 1, value: over + (champion ? 4 : 0) + (ids.length - place.get(id)) * .25 };
+      }).filter(Boolean).sort((a, b) => b.value - a.value).slice(0, 3);
+      if (coaches.length) {
+        const floor = Math.min(...coaches.map(c => c.value));
+        const weights = coaches.map(c => Math.max(.2, c.value - floor + 1) * (.85 + rng() * .3)), total = weights.reduce((a, b) => a + b, 0);
+        awards.tecnico = { nominees: coaches.map((c, i) => ({ ...c, value: Math.round(c.value * 10) / 10, votes: Math.round(weights[i] / total * 1000) / 10 })).sort((a, b) => b.votes - a.votes) };
+      }
+      // Seleção do campeonato: 1 goleiro, 4 defensores, 3 meias e 3 atacantes pela nota.
+      const team = [];
+      for (const [group, count] of [['GOL', 1], ['DEF', 4], ['MEI', 3], ['ATA', 3]]) {
+        team.push(...pool.filter(({ player }) => sector(player) === group).sort((a, b) => score(b) - score(a)).slice(0, count).map(item => ({ ...entry(item, Math.round(score(item) * 10) / 10), sector: group })));
+      }
+      awards.selecao = team;
+      out[league.id] = { name: (state.definitions[league.country]?.name || league.country) + ' · ' + league.name, champion: state.clubs[league.champion || rows[0]]?.name || '', awards };
+    }
+    return out;
+  }
   // Evolução: cada jogador tem um teto (definido uma vez) e um ritmo próprio. Jovens se aproximam do teto mais
   // rápido quando jogam; no auge a força oscila pouco; veteranos caem aos poucos. Ninguém passa do teto.
   function peakOf(player) {
@@ -3171,7 +3238,9 @@ globalThis.V2 = (() => {
     // Vagas continentais da próxima temporada: ordem de cada país e campeões das copas continentais.
     state.orders = qualificationOrders(state);
     state.holders = Object.fromEntries(Object.values(CONTINENTAL).flatMap(conf => [conf.main, conf.second]).filter(id => id && state.cups[id]?.champion).map(id => [id, state.cups[id].champion]));
-    state.history.unshift({ year: state.year, champions, archive,
+    const awards = state.awards?.year === state.year ? state.awards.leagues : seasonAwards(state);
+    delete state.awards;
+    state.history.unshift({ year: state.year, champions, archive, ...(Object.keys(awards).length ? { awards } : {}),
       movements: [...moves].map(([id, move]) => [id, state.clubs[id].division, move.division]),
       qualification: state.orders });
     moves.forEach((move, id) => { state.clubs[id].division = move.division; });
@@ -5091,7 +5160,7 @@ globalThis.V2 = (() => {
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
-    attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
+    seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
