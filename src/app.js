@@ -32,6 +32,9 @@
     .replaceAll('>', '&gt;').replaceAll('"', '&quot;').replaceAll("'", '&#39;');
   const fmt = value => locale.format(value);
   const money = value => currency.format(value);
+  // Salário de jogador e folha aparecem por mês; o jogo paga por rodada (4 rodadas = 1 mês, como a comissão técnica).
+  const MONTH = 4;
+  const monthly = value => Math.round((Number(value) || 0) * MONTH);
   // Valor por extenso: "1,2 milhão", "850 mil", "12 milhões".
   const words = value => {
     const abs = Math.abs(value), sign = value < 0 ? 'menos ' : '';
@@ -791,7 +794,7 @@
     const shown = pick.position === 'GOL' ? ['gol', 'vel', 'tec', 'pas'] : V2.attributeKeys.filter(k => k !== 'gol');
     return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '">' + posCode(pick) + '</span><b>' + esc(pick.name) + '</b></div>' +
       '<small>' + esc(V2.detailed[a.pos] || posName[pick.position]) + ' · ' + sideLabel[a.side] + ' · ' + pick.age + ' anos' + (own ? '' : ' · ' + esc(owner.name)) + '</small>' +
-      '<div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário</span><b>' + short(pick.salary) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
+      '<div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário/mês</span><b>' + short(monthly(pick.salary)) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') + '</div>' +
       '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' + playerActions(club, pick, owner) +
       btn('Ficha', 'player-modal', owner.id + '|' + pick.id, 'small') + '</div></div>';
@@ -1021,8 +1024,8 @@
     const per = marketPer || rowsThatFit(318, MARKET_ROW), pages = Math.ceil(candidates.length / per);
     marketPage = Math.max(0, Math.min(marketPage, pages - 1));
     if (!candidates.length) return '<p class="muted">Nenhum jogador livre disponível.</p>';
-    return tableMarkup(['Jogador', 'Posição', 'Idade', 'Força', 'Salário por rodada', ''], candidates.slice(marketPage * per, (marketPage + 1) * per)
-      .map(({ player }) => row([esc(player.name), posCode(player), player.age, F(player.skill), money(V2.salaryDemand(player)),
+    return tableMarkup(['Jogador', 'Posição', 'Idade', 'Força', 'Salário por mês', ''], candidates.slice(marketPage * per, (marketPage + 1) * per)
+      .map(({ player }) => row([esc(player.name), posCode(player), player.age, F(player.skill), money(monthly(V2.salaryDemand(player))),
         btn('Negociar', 'free-open', player.id, 'small primary', !V2.marketWindow(career, club))])), 'grid-table compact') +
       (pages > 1 ? '<div class="pager">' + btn('‹', 'market-page', marketPage - 1, 'small', marketPage === 0) +
         '<b>' + (marketPage + 1) + ' / ' + pages + '</b>' + btn('›', 'market-page', marketPage + 1, 'small', marketPage >= pages - 1) + '</div>' : '');
@@ -1915,12 +1918,12 @@
     const expiring = players.filter(player => (player.contract || 1) <= 1).length;
     return '<p class="muted">' + (expiring ? '<b class="negative">' + count(expiring, 'contrato termina', 'contratos terminam') + ' nesta temporada.</b> ' + (V2.autoRenewOn(career.coaches[career.activeCoach]) ? 'Renovação automática ligada (Opções). ' : 'Quem não renovar sai na virada da temporada. ') : '') +
       'Renova quem tem até duas temporadas de contrato, pelo salário pedido.</p>' +
-      '<div class="table-wrap fill fit-rows" style="--n:' + club.players.length + '"><table class="grid-table compact finance-contracts"><thead><tr><th>Pos</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Salário</th><th>Pede</th><th>Contrato até</th><th>Renovar</th></tr></thead><tbody>' +
+      '<div class="table-wrap fill fit-rows" style="--n:' + club.players.length + '"><table class="grid-table compact finance-contracts"><thead><tr><th>Pos</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Salário/mês</th><th>Pede/mês</th><th>Contrato até</th><th>Renovar</th></tr></thead><tbody>' +
       players.map(player => {
         const end = V2.contractEnd(career, player), demand = V2.salaryDemand(player);
         const can = (player.contract || 1) <= 2 && !career.complete && !player.loan && !player.precontract;
         return '<tr' + (end === career.year ? ' class="is-warn"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) + '</td><td class="num">' + player.age +
-          '</td><td class="num">' + F(player.skill) + '</td><td>' + money(player.salary) + '</td><td class="' + (demand > player.salary ? 'negative' : '') + '">' + money(demand) + '</td><td>' + end + '</td><td>' +
+          '</td><td class="num">' + F(player.skill) + '</td><td>' + money(monthly(player.salary)) + '</td><td class="' + (demand > player.salary ? 'negative' : '') + '">' + money(monthly(demand)) + '</td><td>' + end + '</td><td>' +
           (can ? '<span class="renew">' + [1, 2, 3].map(years => btn('+' + years, 'renew', player.id + '|' + years, 'small', false, ' title="Renovar por mais ' + years + ' temporada(s)"')).join('') + btn('Negociar', 'renew-talk', player.id, 'small') + '</span>' : '<span class="muted">—</span>') +
           (!career.complete && !player.loan && !player.precontract ? ' ' + btn('Rescindir', 'release-player', player.id, 'small') : '') + '</td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -1959,7 +1962,7 @@
       '<div class="fin-kpis">' +
         kpi('resumo', 'vendas', 'Receitas na temporada', countMoney(income, 'positive', 'short'), pctOf(income, income - costs) + '% do movimento', 'positive') +
         kpi('resumo', 'compras', 'Despesas na temporada', countMoney(costs, 'negative', 'short'), 'resultado ' + (income + costs >= 0 ? '+' : '') + short(income + costs), income + costs >= 0 ? 'positive' : 'negative') +
-        kpi('contratos', 'salarios', 'Folha por rodada', countMoney(V2.wagesOf(club), '', 'short'), expiring ? count(expiring, 'contrato vencendo', 'contratos vencendo') : 'Contratos em dia', expiring ? 'negative' : '', alerts.contratos ? '<i class="alert-dot"></i>' : '') +
+        kpi('contratos', 'salarios', 'Folha mensal', countMoney(monthly(V2.wagesOf(club)), '', 'short'), expiring ? count(expiring, 'contrato vencendo', 'contratos vencendo') : 'Contratos em dia', expiring ? 'negative' : '', alerts.contratos ? '<i class="alert-dot"></i>' : '') +
         kpi('estadio', 'bilheteria', 'Público médio', '<b class="fin-count">' + (avg ? avg.toLocaleString('pt-BR') : '—') + '</b>', 'ingresso ' + money(V2.ticketPrice(club)), '', avg ? bar(avg, V2.capacityOf(club)) : '') +
         kpi('patrocinio', 'patrocinio', 'Patrocínios', '<b class="fin-count">' + short(sponsorTotal) + '</b>', 'por rodada · ' + count(sponsorDeals.length, 'marca', 'marcas') + ' na camisa', alerts.patrocinio ? 'negative' : '', alerts.patrocinio ? '<i class="alert-dot"></i>' : '') +
         kpi('emprestimos', 'emprestimos', 'Dívida bancária', countMoney(health.debt, health.debt ? 'negative' : '', 'short'), 'limite ' + short(V2.loanLimit(career, club)), '') +
@@ -2366,11 +2369,11 @@
         (cards ? '<p class="hint">O olheiro estima o potencial de cada garoto. A estimativa melhora com o investimento na base.</p><div class="prospects">' + cards + '</div>' :
           '<p class="empty">Nenhum garoto disponível. A próxima peneira abre na nova temporada.</p>') + '</section>';
     } else {
-      const outRows = out.map(({ player, club: holder }) => row([esc(player.name), F(player.skill), crest(holder, 'tiny') + ' ' + esc(holder.name), pct(player.loan.share), money(Math.round(player.salary * (1 - player.loan.share)))]));
-      const inRows = inn.map(player => row([esc(player.name), F(player.skill), crest(career.clubs[player.loan.from], 'tiny') + ' ' + esc(career.clubs[player.loan.from].name), money(Math.round(player.salary * player.loan.share)), player.loan.option ?
+      const outRows = out.map(({ player, club: holder }) => row([esc(player.name), F(player.skill), crest(holder, 'tiny') + ' ' + esc(holder.name), pct(player.loan.share), money(monthly(player.salary * (1 - player.loan.share)))]));
+      const inRows = inn.map(player => row([esc(player.name), F(player.skill), crest(career.clubs[player.loan.from], 'tiny') + ' ' + esc(career.clubs[player.loan.from].name), money(monthly(player.salary * player.loan.share)), player.loan.option ?
         btn('Comprar · ' + short(player.loan.option), 'exercise-option', player.id, 'small', !V2.marketWindow(career, club)) : '—']));
-      body = '<div class="tables-grid"><section class="panel"><h3>Cedidos</h3>' + (outRows.length ? tableMarkup(['Jogador', 'Força', 'Clube', 'Eles pagam', 'Você paga'], outRows, 'grid-table compact') : '<p class="muted">Nenhum jogador cedido.</p>') + '</section>' +
-        '<section class="panel"><h3>Recebidos</h3>' + (inRows.length ? tableMarkup(['Jogador', 'Força', 'Dono', 'Você paga', 'Opção'], inRows, 'grid-table compact') : '<p class="muted">Nenhum jogador recebido.</p>') + '</section></div>' +
+      body = '<div class="tables-grid"><section class="panel"><h3>Cedidos</h3>' + (outRows.length ? tableMarkup(['Jogador', 'Força', 'Clube', 'Eles pagam', 'Você paga/mês'], outRows, 'grid-table compact') : '<p class="muted">Nenhum jogador cedido.</p>') + '</section>' +
+        '<section class="panel"><h3>Recebidos</h3>' + (inRows.length ? tableMarkup(['Jogador', 'Força', 'Dono', 'Você paga/mês', 'Opção'], inRows, 'grid-table compact') : '<p class="muted">Nenhum jogador recebido.</p>') + '</section></div>' +
         '<p class="hint">Para emprestar, abra a ficha de um jogador seu e clique em <b>Emprestar</b>. Para pedir um jogador, abra a ficha dele em <b>Times</b> e clique em <b>Pedir emprestado</b>. Os empréstimos valem até o fim da temporada; clubes da IA não cedem titulares.</p>';
     }
     return '<div class="board-head"><h1>Base</h1><nav class="subtabs">' + Object.entries(tabs).map(([id, label]) => '<button type="button" class="subtab' + (id === tab ? ' on' : '') +
@@ -2460,7 +2463,7 @@
     return '<section class="panel job-squad"><div class="job-squad-head">' + crest(team, 'xl') + '<div><h3>' + esc(team.name) + '</h3><small>' + esc(leagueOf(team)?.name || '') + ' · ' +
       esc(career.definitions[team.country].name) + (place.rank ? ' · ' + place.rank + 'º de ' + place.size : '') + '</small>' + starRow(clubStars(team)) + '</div></div>' +
       '<ul class="facts job-money"><li><span>Força do time</span><b>' + Math.round(V2.clubRating(team)) + '</b></li><li><span>Saldo para gastar</span><b>' + money(team.budget) + '</b></li>' +
-      '<li><span>Folha por rodada</span><b>' + money(V2.wagesOf(team)) + '</b></li><li><span>Estádio</span><b>' + V2.capacityOf(team).toLocaleString('pt-BR') + ' lugares</b></li></ul>' +
+      '<li><span>Folha mensal</span><b>' + money(monthly(V2.wagesOf(team))) + '</b></li><li><span>Estádio</span><b>' + V2.capacityOf(team).toLocaleString('pt-BR') + ' lugares</b></li></ul>' +
       '<div class="table-wrap job-table"><table class="grid-table compact"><thead><tr><th>P</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Contrato</th></tr></thead><tbody>' +
       players.map(player => '<tr' + (eleven.includes(player.id) ? ' class="starter"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) +
         '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td>' + V2.contractEnd(career, player) + '</td></tr>').join('') + '</tbody></table></div></section>';
@@ -2590,8 +2593,8 @@
       title = 'Aposentadoria anunciada';
       body = '<div class="career-event"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + player.age + ' anos · Força ' + F(player.skill) + ' · ' +
         player.goals + ' gols na temporada</small></div><p>' + esc(player.name) + ' avisou que vai pendurar as chuteiras no fim da temporada. Você pode tentar convencê-lo a jogar mais um ano com um aumento.</p>' +
-        '<ul class="facts"><li><span>Salário atual</span><b>' + money(player.salary) + '</b></li><li><span>Com +15%</span><b>' + money(Math.round(player.salary * 1.15 / 100) * 100) + '</b></li><li><span>Com +30%</span><b>' +
-        money(Math.round(player.salary * 1.3 / 100) * 100) + '</b></li></ul><p class="muted">Só dá para tentar uma vez.</p><div class="actions spaced">' +
+        '<ul class="facts"><li><span>Salário atual (mês)</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Com +15%</span><b>' + money(monthly(Math.round(player.salary * 1.15 / 100) * 100)) + '</b></li><li><span>Com +30%</span><b>' +
+        money(monthly(Math.round(player.salary * 1.3 / 100) * 100)) + '</b></li></ul><p class="muted">Só dá para tentar uma vez.</p><div class="actions spaced">' +
         btn('Convencer com +15%', 'retire-convince', '0.15') + btn('Convencer com +30%', 'retire-convince', '0.3', 'primary') + btn('Aceitar a aposentadoria', 'retire-accept') + '</div></div>';
     } else if (modal.type === 'alert') {
       title = modal.title;
@@ -2610,8 +2613,8 @@
       const owner = career.clubs[modal.from];
       title = 'Pedir emprestado';
       body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) + ' · Força ' + F(player.skill) + ' · ' + player.age +
-        ' anos</small></div><ul class="facts"><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) + '</b></li></ul>' +
-        '<div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map(share => option(share, pct(share) + ' · ' + money(Math.round(player.salary * share)), modal.share)).join('') + '</select></label>' +
+        ' anos</small></div><ul class="facts"><li><span>Salário/mês</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) + '</b></li></ul>' +
+        '<div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map(share => option(share, pct(share) + ' · ' + money(monthly(player.salary * share)) + '/mês', modal.share)).join('') + '</select></label>' +
         '<label class="field">Taxa de empréstimo (R$)' + moneyField('borrow-fee', modal.fee || 0) + '</label></div>' +
         '<label class="field">Opção de compra (R$)' + moneyField('borrow-option', modal.option || 0) + '</label>' +
         '<p class="muted">Até o fim da temporada. O ' + esc(owner.name) + ' não cede titulares e responde uma vez por rodada.</p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') +
@@ -2682,7 +2685,7 @@
         V2.attributeKeys.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') +
         '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + '</b></li><li><span>Potencial</span><b>' + '★'.repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + '</b></li><li><span>Energia</span><b>' + player.fitness +
         '%</b></li><li><span>Jogos · nota média</span><b>' + (player.apps || 0) + ' · ' + avgRating(player) + '</b></li><li><span>Gols · assistências</span><b>' + player.goals + ' · ' + (player.assists || 0) +
-        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (domesticYellows(player) ? domesticYellows(player) + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário</span><b>' + money(player.salary) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? ' · Multa ' + money(player.releaseClause) : '') +
+        '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (domesticYellows(player) ? domesticYellows(player) + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário/mês</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? ' · Multa ' + money(player.releaseClause) : '') +
         (player.record ? ' · Recorde sazonal ' + player.record.bestGoals + ' gols · ' + player.record.goals + ' gols em temporadas arquivadas' : '') +
         (player.injuryCount ? ' · ' + count(player.injuryCount, 'lesão registrada', 'lesões registradas') : '') + '</p>' +
         (window.BRASFCMobile?.layout && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + '</div>' : '') + '</div>';
@@ -2695,7 +2698,7 @@
         Math.ceil(V2.salaryDemand(player) * (V2.moveAppeal(career, player, club.id) || 1) / 100) * 100;
       body = '<div class="offer"><p><b>' + esc(player.name) + '</b> · ' + esc(V2.contractMood(player)) + '</p>' +
         (modal.type === 'precontract' ? '<p class="muted">O atleta chega na próxima temporada se houver vaga e saldo para as luvas.</p>' : '') +
-        '<div class="two-col"><label class="field">Salário por rodada (R$)' + moneyField('contract-salary', demand) + '</label>' +
+        '<div class="two-col"><label class="field">Salário por mês (R$)' + moneyField('contract-salary', monthly(demand)) + '</label>' +
         '<label class="field">Temporadas<select data-input="contract-years">' + [1, 2, 3, 4].map(year => option(year, year, 2)).join('') + '</select></label></div>' +
         extraContractFields() + '<div class="actions spaced">' + btn('Assinar', 'contract-sign', '', 'primary') + btn('Cancelar', 'close-modal') + '</div></div>';
     } else if (modal.type === 'buy') {
@@ -4648,7 +4651,7 @@
       case 'renew-talk': modal = { type: 'renew-talk', id: value }; render(); break;
       case 'contract-sign': {
         const club = selectedClub();
-        const terms = { ...readExtraContract(), salary: moneyOf('contract-salary'),
+        const terms = { ...readExtraContract(), salary: Math.ceil(moneyOf('contract-salary') / MONTH),
           years: Number(document.querySelector('[data-input="contract-years"]').value) };
         if (modal.type === 'free') V2.hireFreeAgent(career, club.id, modal.id, terms);
         else if (modal.type === 'precontract') V2.signPrecontract(career, modal.from, club.id, modal.id, terms);
@@ -4910,7 +4913,7 @@
       case 'renew': {
         const [playerId, years] = value.split('|');
         const player = V2.renewContract(career, selectedClub().id, playerId, Number(years));
-        await remember(true); render(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(player.salary) + ' por rodada.'); break;
+        await remember(true); render(); announce(player.name + ' renovou até ' + V2.contractEnd(career, player) + ' por ' + money(monthly(player.salary)) + ' por mês.'); break;
       }
       case 'sell': {
         const club = selectedClub();
