@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.0.0',
+    date: '2026-12-14',
+    title: 'Stadium Experience',
+    summary: 'A partida ganhou estádio de verdade: UltraPitch 2D com torcida que reage, entrada pelo túnel e comemorações, o menu Estádio para evoluir o seu, MultiView para vários treinadores e a Tela de jogo para deixar tudo do seu jeito.',
+    highlights: [
+      { demo: 'steps', title: 'UltraPitch 2D', text: 'Câmera cinematográfica, estádio do mandante, torcida que levanta nos lances e painéis flutuantes com os titulares (energia e nota), estatísticas com gols esperados (xG) e lances. Arraste ou feche cada painel.' },
+      { demo: 'steps', title: 'Menu Estádio', text: 'Amplie, reforme para outro estilo e faça melhorias: cobertura, assentos, iluminação, telão, acessos e gramado. Tudo aparece no estádio e muda o público e a renda. Os clubes da CPU também investem.' },
+      { demo: 'steps', title: 'Entrada e festa', text: 'Os times saem do túnel e fazem a fila no meio-campo antes da saída de bola. No gol, o autor desliza na bandeirinha, os companheiros chegam para o abraço e quem sofreu fica cabisbaixo.' },
+      { demo: 'steps', title: 'MultiView', text: 'Com vários treinadores, cada partida com treinador ganha a sua tela. No confronto direto, um painel de titulares para cada um.' }
+    ],
+    novidades: [
+      'Tela de jogo: escolha entre Clássico e UltraPitch, qualidade (30, 60, 120 fps ou sem limite), cores, tema, campo, torcida, áudio, perfis e pacotes gráficos, com prévia ao vivo.',
+      'Menu Estádio separado, com prévia de cada obra antes de pagar.',
+      'Patches gráficos locais: pacotes com cores, arquitetura, faixas e sons, sem internet.'
+    ],
+    melhorias: [
+      'Novas carreiras com até 5 treinadores (saves antigos com mais continuam abrindo).',
+      'Animações nas obras do estádio e na troca de abas da Tela de jogo.'
+    ],
+    otimizacoes: ['O desenho é separado da simulação: o limite de quadros só muda a fluidez, nunca o resultado.'],
+    correcoes: ['Removido o link de download espelho antigo.']
+  },
+  {
     version: '1.9.3',
     date: '2026-12-14',
     title: 'Campo mais claro',

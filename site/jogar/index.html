@@ -4192,6 +4192,72 @@ html[data-mob="land"] .upx-feed li { font-size: .68em; }
   .std-facts { font-size: 12px; gap: 2px 12px; }
   .std-facts b { font-size: 13px; }
 }
+
+/* ===================== Painéis flutuantes da partida (titulares, estatísticas, lances) ===================== */
+.upx-float { z-index: 4; }
+.upx-float[hidden] { display: none !important; }
+.upx-float[data-on] { display: grid !important; }
+.upx-float.dragging { opacity: .92; box-shadow: 0 16px 40px #000a; transition: none; }
+.upx-fhead { display: flex; align-items: center; gap: 6px; margin: -2px -2px 4px; padding: 2px 2px 4px; border-bottom: 1px solid #ffffff14; cursor: grab; touch-action: none; user-select: none; pointer-events: auto; }
+.upx-fhead:active { cursor: grabbing; }
+.upx-fhead > b { flex: 1; font-size: .72em; letter-spacing: .06em; text-transform: uppercase; color: #c9d4de; white-space: nowrap; }
+.upx-fhead > b i { font-style: normal; opacity: .5; margin-right: 2px; }
+.upx-fx { width: 20px; height: 20px; border: 0; border-radius: 6px; background: transparent; color: #9fb0c0; font-size: 11px; cursor: pointer; }
+.upx-fx:hover { background: #ffffff1a; color: #fff; }
+.upx-ftabs { display: flex; gap: 3px; }
+.upx-ftabs button { padding: 2px 7px; border-radius: 5px; border: 0; background: #ffffff12; color: #c9d4de; font: inherit; font-size: .68em; font-weight: 800; cursor: pointer; }
+.upx-ftabs button.on { background: var(--up-accent, #c5fb79); color: #0c1408; }
+/* estatísticas: o quadro inteiro é o painel */
+.upx-stats { pointer-events: auto; }
+/* lances: só o título recebe toque (a lista não atrapalha o campo) */
+.upx-feed { pointer-events: none; }
+.upx-feed .upx-fhead { background: rgba(8, 12, 18, var(--up-panel, .85)); border-radius: 6px; margin: 0; padding: 3px 6px; border: 0; justify-self: start; }
+.upx-feed-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+/* titulares ao vivo */
+.upx-xi { position: absolute; left: 10px; top: 58px; width: min(268px, 38%); max-height: calc(100% - 120px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 7px 8px; border-radius: 8px;
+  background: rgba(8, 12, 18, var(--up-panel, .85)); color: #e6edf3; font-size: .8em; box-shadow: 0 8px 24px #0007; }
+.upx.score-bl .upx-xi, .upx.score-br .upx-xi { top: 10px; }
+.upx.score-tr .upx-xi { top: 10px; }
+.upx-xi-cols { display: grid; grid-template-columns: 1fr 64px 30px; gap: 6px; padding: 0 2px 3px; font-size: .68em; color: #8796a5; text-transform: uppercase; letter-spacing: .05em; }
+.upx-xi-cols span:not(:first-child) { text-align: right; }
+.upx-xi-list { margin: 0; padding: 0; list-style: none; overflow: auto; scrollbar-width: thin; display: grid; gap: 1px; align-content: start; }
+.upx-xi-list li { display: grid; grid-template-columns: 30px 20px minmax(0, 1fr) 64px 30px; gap: 6px; align-items: center; padding: 2px 2px; border-radius: 4px; font-size: .86em; }
+.upx-xi-list li:nth-child(odd):not(.upx-xi-foot) { background: #ffffff07; }
+.upx-xi-list li.hurt span { color: #ff8a80; }
+.upx-pos { font-style: normal; font-size: .72em; font-weight: 900; text-align: center; padding: 1px 0; border-radius: 4px; background: #ffffff14; color: #cfd8e1; }
+.upx-xi-list b { color: #93a3b1; font-size: .86em; text-align: right; }
+.upx-xi-list span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.upx-card.y { display: inline-block; width: 6px; height: 9px; border-radius: 1px; background: #f5c542; vertical-align: -1px; }
+.upx-energy { display: grid; grid-template-columns: 1fr 22px; gap: 4px; align-items: center; font-style: normal; }
+.upx-energy i { height: 4px; border-radius: 2px; background: #ffffff18; overflow: hidden; position: relative; }
+.upx-energy i::after { content: ''; position: absolute; inset: 0 auto 0 0; width: var(--v); background: #3ddc97; border-radius: 2px; }
+.upx-energy[data-low="1"] i::after { background: #f5a442; }
+.upx-energy small { font-size: .82em; text-align: right; color: #cfd8e1; font-variant-numeric: tabular-nums; }
+.upx-rate { text-align: center; font-size: .82em; font-weight: 900; border-radius: 4px; padding: 1px 0; font-variant-numeric: tabular-nums; }
+.upx-rate.top { background: #1f9d55; color: #fff; } .upx-rate.good { background: #2f6f3e; color: #e9ffe9; } .upx-rate.mid { background: #ffffff16; color: #dfe7ee; } .upx-rate.low { background: #8a2b2b; color: #fff; }
+.upx-xi-foot { grid-template-columns: 1fr !important; padding-top: 4px !important; color: #8796a5; text-align: right; }
+/* barra de controles */
+.upx-tools { display: flex; gap: 4px; padding-right: 4px; margin-right: 2px; border-right: 1px solid #ffffff1c; }
+.upx-icon.on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 26%, transparent); border-color: color-mix(in srgb, var(--up-accent, #c5fb79) 60%, transparent); }
+.upx-grid.n4 .upx-xi, .upx-grid.n5 .upx-xi, .upx-grid.n3 .upx-xi { width: min(240px, 70%); font-size: .74em; }
+html[data-mob] .upx-xi { left: 6px; top: 50px; width: min(260px, 82%); max-height: calc(100% - 100px); }
+html[data-mob] .upx-tools .upx-icon { width: 34px; height: 34px; }
+html[data-mob="port"] .upx-grid.n1 .upx-xi { top: calc(min(60%, 86vw) + 8px); bottom: 50px; max-height: none; width: auto; right: 6px; z-index: 5; }
+[data-up-theme="claro"] .upx-xi { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
+/* confronto direto: titulares dos dois lados e estatísticas no centro, embaixo */
+.upx.duel .upx-xiB { position: absolute; right: 10px; left: auto; top: 58px; }
+.upx-xiB { position: absolute; width: min(268px, 38%); max-height: calc(100% - 120px); display: grid; grid-template-rows: auto auto minmax(0, 1fr); padding: 7px 8px; border-radius: 8px;
+  background: rgba(8, 12, 18, var(--up-panel, .85)); color: #e6edf3; font-size: .8em; box-shadow: 0 8px 24px #0007; }
+.upx.duel .upx-xi .upx-fhead, .upx.duel .upx-xiB .upx-fhead { border-bottom-width: 2px; }
+.upx.duel .upx-xi .upx-fhead { border-bottom-color: var(--home); }
+.upx.duel .upx-xiB .upx-fhead { border-bottom-color: var(--away); }
+.upx-fhead .upx-chip { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+.upx.duel .upx-stats:not([style]) { right: auto; left: 50%; top: auto; bottom: 50px; transform: translateX(-50%); width: min(240px, 30%); }
+.upx.duel .upx-feed:not([style]) { bottom: 50px; }
+.upx-grid.n3 .upx-xiB, .upx-grid.n4 .upx-xiB, .upx-grid.n5 .upx-xiB { width: min(220px, 46%); font-size: .74em; }
+html[data-mob] .upx.duel .upx-xiB { right: 6px; top: 50px; width: min(220px, 48%); }
+html[data-mob] .upx.duel .upx-xi { width: min(220px, 48%); }
+[data-up-theme="claro"] .upx-xiB { background: rgba(244, 247, 245, var(--up-panel, .85)); color: #14201a; }
 </style>
 </head>
 <body>
@@ -9245,12 +9311,14 @@ globalThis.V2 = (() => {
     return state;
   }
   const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true });
+  const MAX_COACHES = 5;
   function* careerSteps(catalog, selected, coaches, seed = Date.now(), options = {}) {
     var _a, _b;
     const active = [...new Set(selected)].filter((code) => catalog.leagues[code]);
     const activeCountries = new Set(active);
     const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => activeCountries.has(club.country) && !club.guest));
-    if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > 10) throw Error("Selecione os países e cadastre de um a dez treinadores.");
+    const maxCoaches = Math.min(10, options.maxCoaches || MAX_COACHES);
+    if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > maxCoaches) throw Error("Selecione os países e cadastre de um a " + (maxCoaches === 5 ? "cinco" : maxCoaches) + " treinadores.");
     if (new Set(coaches.map((coach) => coach.clubId)).size !== coaches.length || coaches.some((coach) => !clubs[coach.clubId] || !coach.name.trim())) throw Error("Dê um nome e escolha um clube diferente para cada treinador.");
     const state = {
       schema: 1,
@@ -10936,8 +11004,26 @@ globalThis.V2 = (() => {
         if (club.ticket !== price) club.occupancy = [];
         const option = !club.works && avg > 0.9 && worksOptions(club).find((entry) => entry.seats === 5e3);
         if (option && club.budget > option.cost * 4) {
+          ensureArena(club);
           cash(club, state.week, "Obra · ampliação de " + option.seats.toLocaleString("pt-BR") + " lugares", -option.cost, "estadio");
-          club.works = { seats: option.seats, left: option.rounds, total: option.rounds };
+          club.works = { kind: "expand", seats: option.seats, left: option.rounds, total: option.rounds };
+        }
+        const style = arenaOf(club).style;
+        if (!club.works && avg > 0.92 && capacityOf(club) + 2e3 > ARENA_STYLES[style].max) {
+          const next = arenaOptions(club).styles.find((item) => item.allowed && !item.current && ARENA_STYLES[item.id].max > ARENA_STYLES[style].max);
+          if (next && club.budget > next.cost * 5) {
+            ensureArena(club);
+            cash(club, state.week, "Reforma · " + next.name.toLowerCase(), -next.cost, "estadio");
+            club.works = { kind: "style", style: next.id, seats: 0, left: next.rounds, total: next.rounds };
+          }
+        }
+      }
+      if (!club.upgrade && hash(state.seed + "|arena|" + state.year + "|" + state.week + "|" + club.id) % 12 === 0) {
+        const pick = arenaOptions(club).upgrades.filter((item) => item.next && ["roof", "access", "seats", "lights", "screen"].includes(item.key)).sort((a, b) => a.next.cost - b.next.cost)[0];
+        if (pick && club.budget > pick.next.cost * 6 + wagesOf(club) * 6) {
+          ensureArena(club);
+          cash(club, state.week, "Obra · " + pick.name.toLowerCase() + ": " + pick.levels[pick.next.level].toLowerCase(), -pick.next.cost, "estadio");
+          club.upgrade = { key: pick.key, level: pick.next.level, left: pick.next.rounds, total: pick.next.rounds };
         }
       }
       const wages = wagesOf(club);
@@ -15149,6 +15235,7 @@ globalThis.V2 = (() => {
     setTicket,
     worksOptions,
     expandStadium,
+    MAX_COACHES,
     maintenanceOf,
     arenaOf,
     arenaOptions,
@@ -18150,6 +18237,29 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.0.0",
+    date: "2026-12-14",
+    title: "Stadium Experience",
+    summary: "A partida ganhou estádio de verdade: UltraPitch 2D com torcida que reage, entrada pelo túnel e comemorações, o menu Estádio para evoluir o seu, MultiView para vários treinadores e a Tela de jogo para deixar tudo do seu jeito.",
+    highlights: [
+      { demo: "steps", title: "UltraPitch 2D", text: "Câmera cinematográfica, estádio do mandante, torcida que levanta nos lances e painéis flutuantes com os titulares (energia e nota), estatísticas com gols esperados (xG) e lances. Arraste ou feche cada painel." },
+      { demo: "steps", title: "Menu Estádio", text: "Amplie, reforme para outro estilo e faça melhorias: cobertura, assentos, iluminação, telão, acessos e gramado. Tudo aparece no estádio e muda o público e a renda. Os clubes da CPU também investem." },
+      { demo: "steps", title: "Entrada e festa", text: "Os times saem do túnel e fazem a fila no meio-campo antes da saída de bola. No gol, o autor desliza na bandeirinha, os companheiros chegam para o abraço e quem sofreu fica cabisbaixo." },
+      { demo: "steps", title: "MultiView", text: "Com vários treinadores, cada partida com treinador ganha a sua tela. No confronto direto, um painel de titulares para cada um." }
+    ],
+    novidades: [
+      "Tela de jogo: escolha entre Clássico e UltraPitch, qualidade (30, 60, 120 fps ou sem limite), cores, tema, campo, torcida, áudio, perfis e pacotes gráficos, com prévia ao vivo.",
+      "Menu Estádio separado, com prévia de cada obra antes de pagar.",
+      "Patches gráficos locais: pacotes com cores, arquitetura, faixas e sons, sem internet."
+    ],
+    melhorias: [
+      "Novas carreiras com até 5 treinadores (saves antigos com mais continuam abrindo).",
+      "Animações nas obras do estádio e na troca de abas da Tela de jogo."
+    ],
+    otimizacoes: ["O desenho é separado da simulação: o limite de quadros só muda a fluidez, nunca o resultado."],
+    correcoes: ["Removido o link de download espelho antigo."]
+  },
   {
     version: "1.9.3",
     date: "2026-12-14",
@@ -21307,21 +21417,32 @@ globalThis.SponsorArt = (() => {
           d.net = { side: X(side, 100) > 50 ? "r" : "l", until: d.t + 1.4 };
           fire(ev);
         }, { pace: 0.5 }),
-        S(2.3, () => {
+        S(2.6, () => {
           var _a2;
           flag = [X(side, 97), scorer && scorer.y < 50 ? 6 : 94];
-          if (scorer) pose(scorer, "celebrate", 2.3);
+          if (scorer) pose(scorer, "celebrate", 1.5);
           const assist = P(((_a2 = ev.data) == null ? void 0 : _a2.assist) || ev.other);
-          if (assist) pose(assist, "celebrate", 2.3);
+          if (assist) pose(assist, "celebrate", 2.6);
+          const gk = keeper(side);
+          if (gk) pose(gk, "celebrate", 2.6);
+          for (const p of field(def)) pose(p, "sad", 3.4);
+          d.party = { side, until: d.t + 2.6 };
         }, {
           pace: 1.9,
           over: (p) => {
-            if (p.side === def) return p.keeper ? [X(def, 2), 50] : null;
-            if (p === scorer) return flag;
-            if (p.keeper || !scorer) return null;
+            if (p.side === def) return p.keeper ? [X(def, 2), 50] : [p.x, p.y];
+            if (p === scorer) {
+              if (d.stepT > 1.5 && p.pose !== "slide") pose(p, "slide", 1.1);
+              return flag;
+            }
+            if (p.keeper) return [X(side, 14), 50];
+            if (!scorer || d.stepT < p.seed % 1 * 0.7) return null;
             const a = p.seed * 3;
             return [scorer.x + Math.cos(a) * 3.2, scorer.y + Math.sin(a) * 4.5];
           }
+        }),
+        S(0.01, () => {
+          d.party = null;
         }),
         ...kickoff(def, 1.3)
       ];
@@ -21396,6 +21517,37 @@ globalThis.SponsorArt = (() => {
           const mate = mates.length ? weighted(mates, (p) => p.f + 0.2) : null;
           return mate ? [passTo(mate, null, { loft: 12 })] : [];
         })
+      ];
+    }
+    function entrance(side) {
+      const order = /* @__PURE__ */ new Map();
+      const lineup = (s) => [...d.players.values()].filter((p) => p.side === s).sort((a, b) => (b.keeper ? 1 : 0) - (a.keeper ? 1 : 0) || a.bu - b.bu);
+      const spot = (p) => {
+        const n = Math.max(1, team(p.side).length), i = order.get(p.id) ?? 5;
+        return [50 + (p.side === "home" ? -1 : 1) * (3 + (n - 1 - i) * 3.1), 62];
+      };
+      return [
+        S(0.01, () => {
+          place(50, 50);
+          d.owner = null;
+          d.drib = null;
+          d.flight = null;
+          d.intro = true;
+          for (const s of ["home", "away"]) lineup(s).forEach((p, i) => {
+            order.set(p.id, i);
+            p.x = 50 + (s === "home" ? -1.4 : 1.4);
+            p.y = 104 + i * 2.2;
+            p.vx = p.vy = 0;
+          });
+        }),
+        S(9, null, { pace: 0.5, over: spot, done: () => d.stepT > 2 && arrived(spot) }),
+        S(1.8, () => {
+          for (const p of d.players.values()) pose(p, "wave", 1.8);
+        }, { pace: 0.3, over: spot }),
+        S(0.01, () => {
+          d.intro = false;
+        }),
+        ...kickoff(side, 1.4)
       ];
     }
     function kickoff(side, dur = 1) {
@@ -21916,6 +22068,7 @@ globalThis.SponsorArt = (() => {
       },
       // Coloca todos direto nas posições (ao abrir a tela).
       snap() {
+        if (d.intro) return;
         for (const p of d.players.values()) {
           const [x, y] = target(p);
           p.x = x;
@@ -21928,10 +22081,19 @@ globalThis.SponsorArt = (() => {
           d.ball.y = own.y;
         }
       },
-      start(side = "home") {
+      // opts.entrance: os times entram pelo túnel antes da saída de bola.
+      start(side = "home", opts = {}) {
         d.kickSide = side;
-        d.steps = kickoff(side, 0.01);
+        d.steps = opts.entrance ? entrance(side) : kickoff(side, 0.01);
         d.step = null;
+        d.intro = !!opts.entrance;
+        if (d.intro) nextStep();
+      },
+      get intro() {
+        return !!d.intro;
+      },
+      get party() {
+        return d.party && d.party.until > d.t ? d.party : null;
       }
     };
     return api;
@@ -22018,6 +22180,7 @@ globalThis.SponsorArt = (() => {
     flares: true,
     particles: 1,
     ads: true,
+    entrance: true,
     // Áudio
     audio: { master: 0.6, crowd: 0.7, effects: 0.7, whistle: 0.6, ambience: 0.6, celebration: 0.8 }
   });
@@ -22042,7 +22205,7 @@ globalThis.SponsorArt = (() => {
     crowdMotion: [0, 1],
     particles: [0, 1.5]
   };
-  const BOOLS = ["showStats", "showFeed", "showNames", "showNumbers", "showPossession", "flags", "banners", "mosaics", "flares", "ads"];
+  const BOOLS = ["showStats", "showFeed", "showNames", "showNumbers", "showPossession", "flags", "banners", "mosaics", "flares", "ads", "entrance"];
   function sanitize(raw) {
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     if (!raw || typeof raw !== "object") return out;
@@ -22152,6 +22315,7 @@ globalThis.SponsorArt = (() => {
     var _a, _b, _c;
     return ((_b = (_a = globalThis.document) == null ? void 0 : _a.documentElement) == null ? void 0 : _b.dataset.calm) === "1" || !!((_c = globalThis.matchMedia) == null ? void 0 : _c.call(globalThis, "(prefers-reduced-motion: reduce)").matches);
   };
+  const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"], SCENERIES = ["metropole", "cidade", "litoral", "serra", "campo"];
   const PACK_DB = "brasfc-v2-graficos", PACK_STORE = "pacotes";
   const MAX_PACK = 24 * 1024 * 1024, MAX_ASSET = 4 * 1024 * 1024;
   const assetRe = /^data:(image\/(png|jpeg|webp)|audio\/(mpeg|ogg|wav|webm));base64,[a-z0-9+/=]+$/i;
@@ -22167,7 +22331,7 @@ globalThis.SponsorArt = (() => {
     }
     if (raw.stadium && typeof raw.stadium === "object") {
       const s = {};
-      if (ENUMS.architecture.includes(raw.stadium.architecture) && raw.stadium.architecture !== "auto") s.architecture = raw.stadium.architecture;
+      if (MODEL_STYLES.includes(raw.stadium.architecture)) s.architecture = raw.stadium.architecture;
       if (Number.isInteger(raw.stadium.tiers)) s.tiers = clamp(raw.stadium.tiers, 1, 3);
       if (typeof raw.stadium.roof === "boolean") s.roof = raw.stadium.roof;
       if (isHex(raw.stadium.seats)) s.seats = raw.stadium.seats;
@@ -22180,7 +22344,7 @@ globalThis.SponsorArt = (() => {
     if (banners == null ? void 0 : banners.length) look.banners = banners;
     if (typeof raw.mosaic === "string" && raw.mosaic.trim()) look.mosaic = raw.mosaic.replace(/[<>]/g, "").trim().slice(0, 6).toUpperCase();
     if (ENUMS.grass.includes(raw.grass)) look.grass = raw.grass;
-    if (ENUMS.scenery.includes(raw.scenery) && raw.scenery !== "auto") look.scenery = raw.scenery;
+    if (SCENERIES.includes(raw.scenery)) look.scenery = raw.scenery;
     for (const key of ["flag", "ads", "grassTexture", "crowdTexture", "kit"]) if (typeof raw[key] === "string" && assets[raw[key]]) look[key] = raw[key];
     return Object.keys(look).length ? look : null;
   }
@@ -22332,24 +22496,23 @@ globalThis.SponsorArt = (() => {
     const words = String(name || "Time").replace(/\b(Esporte|Sport|Futebol|Football|Clube|Club|Associação|Atlético|Athletic|Sociedade|Esportiva|FC|EC|SC|AC|CF|CA)\b\.?/gi, " ").trim().split(/\s+/).filter(Boolean);
     return (words[0] || String(name || "Time").split(/\s+/)[0]).slice(0, 14);
   }
-  const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"];
   function stadiumFor(home, away, info = {}) {
-    var _a, _b, _c, _d, _e, _f;
+    var _a, _b, _c, _d, _e, _f, _g;
     const cfg = get(), look = packLook(home) || {}, seed = hash((home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const capacity = Math.max(1500, info.capacity || 15e3), crowd = clamp(info.crowd ?? capacity * 0.6, 0, capacity);
     const variant = seed % 3;
     const auto = capacity >= 58e3 ? ["arena", "classico", "arena"][variant] : capacity >= 38e3 ? ["classico", "europeu", "arena"][variant] : capacity >= 16e3 ? ["europeu", "popular", "popular"][variant] : ["modesto", "popular", "modesto"][variant];
     const arena = info.arena && MODEL_STYLES.includes(info.arena.style) ? info.arena : null;
-    const architecture = (arena == null ? void 0 : arena.style) || ((_a = look.stadium) == null ? void 0 : _a.architecture) || auto;
+    const architecture = ((arena == null ? void 0 : arena.custom) ? arena.style : ((_a = look.stadium) == null ? void 0 : _a.architecture) || (arena == null ? void 0 : arena.style)) || auto;
     const tiers = ((_b = look.stadium) == null ? void 0 : _b.tiers) || Math.min({ modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[architecture], capacity < 1e4 ? 1 : capacity < 32e3 ? 2 : 3);
     const roofAuto = ((_c = look.stadium) == null ? void 0 : _c.roof) ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[architecture];
-    const roofLevel = arena ? clamp(arena.roof | 0, 0, 3) : roofAuto ? { modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture] : 0;
+    const roofLevel = arena && (arena.custom || ((_d = look.stadium) == null ? void 0 : _d.roof) == null) ? clamp(arena.roof | 0, 0, 3) : roofAuto ? { modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture] : 0;
     const size = clamp(Math.sqrt(capacity / { modesto: 7e3, popular: 26e3, europeu: 36e3, classico: 52e3, arena: 58e3 }[architecture]), 0.62, architecture === "modesto" ? 1.55 : 1.18);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
     const band = capacity < 9e3 ? 0 : capacity < 22e3 ? 1 : capacity < 45e3 ? 2 : 3;
     const scenery = look.scenery || (capacity >= 5e4 ? ["metropole", "cidade", "litoral"][variant] : capacity >= 16e3 ? ["cidade", "litoral", "serra"][(seed >> 3) % 3] : ["campo", "serra", "cidade"][(seed >> 3) % 3]);
     const hp = palette(home, info.homeLook), ap = palette(away, info.awayLook);
-    const chants = (((_d = look.banners) == null ? void 0 : _d.length) ? look.banners : NICK_CHANTS.slice().sort((a, b) => hash(a + seed) - hash(b + seed)).slice(0, 4)).map((t) => t.replace("{c}", shortName(home == null ? void 0 : home.name)));
+    const chants = (((_e = look.banners) == null ? void 0 : _e.length) ? look.banners : NICK_CHANTS.slice().sort((a, b) => hash(a + seed) - hash(b + seed)).slice(0, 4)).map((t) => t.replace("{c}", shortName(home == null ? void 0 : home.name)));
     const big = Boolean(info.big);
     const r = rng(seed ^ (info.week || 1) * 2654435761);
     const night = info.time ? info.time === "noite" : r() < 0.45;
@@ -22381,8 +22544,8 @@ globalThis.SponsorArt = (() => {
       away: ap,
       kits: kitPair(hp, ap),
       awayShare: clamp(info.awayShare ?? (big ? 0.12 : 0.07), 0.03, 0.2),
-      seats: ((_e = look.stadium) == null ? void 0 : _e.seats) || hp.primary,
-      structure: ((_f = look.stadium) == null ? void 0 : _f.structure) || (architecture === "modesto" ? "#7c7468" : architecture === "arena" ? "#2a2f37" : "#59595f"),
+      seats: ((_f = look.stadium) == null ? void 0 : _f.seats) || hp.primary,
+      structure: ((_g = look.stadium) == null ? void 0 : _g.structure) || (architecture === "modesto" ? "#7c7468" : architecture === "arena" ? "#2a2f37" : "#59595f"),
       chants: cfg.bannerText ? [cfg.bannerText, ...chants.slice(1)] : chants,
       mosaic: look.mosaic || shortName(home == null ? void 0 : home.name).slice(0, 4).toUpperCase(),
       grass: look.grass || cfg.grass,
@@ -22464,12 +22627,46 @@ globalThis.SponsorArt = (() => {
     function whistle(long = false) {
       const v = get().audio.whistle * 0.25;
       if (!v) return;
+      if (enabled && ensure() && playPack("whistle", v * 3)) {
+        if (long) setTimeout(() => playPack("whistle", v * 3), 1e3);
+        return;
+      }
       tone(2850, long ? 0.9 : 0.32, "square", v * 0.3, -40);
       tone(2920, long ? 0.9 : 0.32, "sine", v, 30);
       if (long) setTimeout(() => tone(2880, 0.55, "sine", v), 1e3);
     }
+    const packBuffers = /* @__PURE__ */ new Map();
+    function packSound(kind) {
+      const pack = packs.find((item) => {
+        var _a;
+        return item.enabled && ((_a = item.sounds) == null ? void 0 : _a[kind]);
+      });
+      if (!pack || !ac) return null;
+      const id = pack.id + "|" + kind;
+      if (packBuffers.has(id)) return packBuffers.get(id);
+      packBuffers.set(id, null);
+      try {
+        const raw = atob(pack.sounds[kind].split(",")[1] || ""), bytes = new Uint8Array(raw.length);
+        for (let i = 0; i < raw.length; i++) bytes[i] = raw.charCodeAt(i);
+        ac.decodeAudioData(bytes.buffer).then((buffer) => packBuffers.set(id, buffer), () => {
+        });
+      } catch {
+      }
+      return null;
+    }
+    function playPack(kind, volume) {
+      const buffer = packSound(kind);
+      if (!buffer) return false;
+      const src = ac.createBufferSource(), g = ac.createGain();
+      src.buffer = buffer;
+      g.gain.value = volume;
+      src.connect(g).connect(master);
+      src.start();
+      return true;
+    }
     function burst(kind) {
       if (!enabled || !ensure()) return;
+      if (playPack(kind === "chance" ? "crowd" : kind, (kind === "goal" ? get().audio.celebration : get().audio.crowd) * 0.9)) return;
       const a = get().audio, now = ac.currentTime;
       const peak = kind === "goal" ? 0.9 * a.celebration : kind === "boo" ? 0.35 : kind === "chance" ? 0.5 : 0.3;
       const g = ac.createGain(), f = ac.createBiquadFilter(), src = ac.createBufferSource();
@@ -23503,7 +23700,37 @@ globalThis.SponsorArt = (() => {
       if (state == null ? void 0 : state.dir) drawMatch(c, state, dt, calm);
       drawParticles(c, dt);
       drawWeather(c, dt, m);
+      drawIntro(c, state);
       return true;
+    }
+    function drawIntro(c, state) {
+      var _a, _b;
+      const intro = !!((_a = state == null ? void 0 : state.dir) == null ? void 0 : _a.intro);
+      if (intro && !v.intro) {
+        v.excite.home = Math.max(v.excite.home, 1.1);
+        v.excite.away = Math.max(v.excite.away, 0.8);
+        if (v.cfg.flares && v.q.particles && ((_b = v.model) == null ? void 0 : _b.big)) {
+          flares("home", 0.8);
+          flares("away", 0.4);
+        }
+        Audio.burst("chance");
+      }
+      v.intro = intro;
+      if (!intro) return;
+      v.excite.home = Math.max(v.excite.home, 0.8);
+      v.excite.away = Math.max(v.excite.away, 0.6);
+      const size = clamp(v.W / 46, 11, 22);
+      c.save();
+      c.font = "800 " + Math.round(size) + "px system-ui, sans-serif";
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      const text = "Os times entram em campo", w = c.measureText(text).width + size * 2, y = v.H * 0.86;
+      c.fillStyle = "rgba(0,0,0,.55)";
+      roundRect(c, v.W / 2 - w / 2, y - size, w, size * 2, size);
+      c.fill();
+      c.fillStyle = "#fff";
+      c.fillText(text, v.W / 2, y + 1);
+      c.restore();
     }
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites;
@@ -23764,6 +23991,16 @@ globalThis.SponsorArt = (() => {
         const r = base * s;
         let y = y0 - r * 1.05;
         if (p.pose === "celebrate" && !calm) y -= Math.abs(Math.sin(v.t * 11 + p.seed)) * r * 0.9;
+        else if (p.pose === "wave" && !calm) y -= Math.abs(Math.sin(v.t * 5 + p.seed)) * r * 0.3;
+        if (p.pose === "slide" && !calm && Math.hypot(p.vx, p.vy) > 0.5) {
+          c.strokeStyle = "rgba(255,255,255,.35)";
+          c.lineWidth = r * 0.5;
+          c.lineCap = "round";
+          c.beginPath();
+          c.moveTo(x, y0);
+          c.lineTo(x - p.vx * r * 0.9, y0 - p.vy * r * 0.3);
+          c.stroke();
+        }
         const color = p.keeper ? p.side === "home" ? "#2fb5a0" : "#e8c341" : kits[p.side];
         const ink = luma(color) > 0.6 ? "#111" : "#fff";
         c.globalAlpha = fade;
@@ -23774,6 +24011,13 @@ globalThis.SponsorArt = (() => {
           c.scale(1.35, 0.75);
         } else if (p.pose === "down") c.scale(1.3, 0.55);
         else if (p.pose === "kick") c.scale(1.12, 1.12);
+        else if (p.pose === "slide") {
+          c.rotate((p.vx >= 0 ? 1 : -1) * 0.45);
+          c.scale(1.3, 0.78);
+        } else if (p.pose === "sad") {
+          c.scale(0.9, 0.9);
+          c.globalAlpha = fade * 0.82;
+        }
         const mineTeam = v.mine.has(p.side);
         if (cfg.playerStyle === "camisa") {
           c.fillStyle = color;
@@ -24062,6 +24306,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       ["check", "mosaics", "Mosaicos em clássicos e finais"],
       ["check", "flares", "Sinalizadores"],
       ["check", "ads", "Placas publicitárias"],
+      ["check", "entrance", "Entrada dos times pelo túnel"],
       ["text", "bannerText", "Texto da sua faixa", 28]
     ],
     audio: [
@@ -24263,7 +24508,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         tab = tabBtn.dataset.upTab;
         toast = "";
         rerender();
-        root.querySelector("[data-up-body]").scrollTop = 0;
+        const body2 = root.querySelector("[data-up-body]");
+        body2.scrollTop = 0;
+        if (opts.umx && !UP().reduced()) {
+          try {
+            opts.umx.animate(body2, { x: 0, opacity: 1 }, { spring: "snappy", from: { x: 14, opacity: 0 } });
+          } catch {
+          }
+        }
         return;
       }
       const mode = t.closest("[data-up-mode]");
@@ -24896,7 +25148,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
 </script>
   <script>"use strict";
 (() => {
-  var _a, _b, _c, _d;
+  var _a, _b, _c, _d, _e;
   const app = document.querySelector("#app");
   const toast = document.querySelector("#toast");
   const starterCatalog = V2.defaultCatalog();
@@ -24986,10 +25238,23 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   } catch {
     umx = null;
   }
+  (_c = window.UltraPitch) == null ? void 0 : _c.packs.load().catch(() => {
+  });
   function motionEnter(el, spring = "page", from = { y: 10, opacity: 0 }) {
     if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === "1") return;
     try {
       umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from });
+    } catch {
+    }
+  }
+  function workStarted() {
+    var _a2, _b2;
+    const el = document.querySelector(".std-jobs");
+    if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === "1") return;
+    try {
+      umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: "bouncy", from: { y: -12, scale: 0.96, opacity: 0 } });
+      const r = el.getBoundingClientRect();
+      (_b2 = (_a2 = umx.effects) == null ? void 0 : _a2.burst) == null ? void 0 : _b2.call(_a2, { x: r.left + r.width / 2, y: r.top + r.height / 2, count: 30, speed: 260, life: 0.8, color: "#c5fb79" });
     } catch {
     }
   }
@@ -25133,7 +25398,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.9.3", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.0.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -25243,7 +25508,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         value: "",
         kicker: "Pronto para o apito inicial?",
         title: "Nova carreira",
-        text: "Escolha o clube, monte o elenco e leve o time do túnel até a taça. Até 10 treinadores no mesmo computador, cada um na sua vez."
+        text: "Escolha o clube, monte o elenco e leve o time do túnel até a taça. Até 5 treinadores no mesmo computador, cada um na sua vez."
       },
       {
         id: "load",
@@ -25411,7 +25676,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     } else if (mode === "options") {
       panel = '<div class="ms-options">' + databaseBox(true) + competitions + "</div>";
     } else {
-      panel = '<div class="ms-coach"><div class="ms-page">' + btn("‹", "setup-coach-page", -1, "small", !i, ' aria-label="Treinador anterior"') + "<b>Treinador " + (i + 1) + " / " + total + "</b>" + btn("›", "setup-coach-page", 1, "small", i === total - 1, ' aria-label="Próximo treinador"') + '</div><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' + (total < 10 && total < clubs.length ? btn("+ Treinador", "add-coach", "", "small") : "") + (total > 1 ? btn("Remover", "remove-coach", i, "small") : "") + "</div></div>";
+      panel = '<div class="ms-coach"><div class="ms-page">' + btn("‹", "setup-coach-page", -1, "small", !i, ' aria-label="Treinador anterior"') + "<b>Treinador " + (i + 1) + " / " + total + "</b>" + btn("›", "setup-coach-page", 1, "small", i === total - 1, ' aria-label="Próximo treinador"') + '</div><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + '<div class="ms-coach-actions">' + (total < V2.MAX_COACHES && total < clubs.length ? btn("+ Treinador", "add-coach", "", "small") : "") + (total > 1 ? btn("Remover", "remove-coach", i, "small") : "") + "</div></div>";
     }
     return mobileSetupFrame(
       "Nova carreira",
@@ -25434,7 +25699,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (mobile) return mobileCreation(leagues, chosen, clubs, competitions);
     const clubCount = (code) => Object.values(catalog.clubs).filter((club) => club.country === code).length;
     const countries = '<section class="group"><div class="group-head"><h2>Ligas nacionais</h2><div class="actions">' + btn("Marcar todas", "all-countries", "1", "small") + btn("Limpar", "all-countries", "0", "small") + '</div></div><div class="table-wrap tall"><table class="grid-table"><thead><tr><th>Jogar</th><th>País</th><th class="num">Divisões</th><th class="num">Times</th></tr></thead><tbody>' + leagues.map((league) => '<tr><td><input type="checkbox" data-input="country" aria-label="Jogar ' + esc(league.name) + '" value="' + esc(league.country) + '"' + (draft.countries.includes(league.country) ? " checked" : "") + "></td><td>" + esc(league.name) + '</td><td class="num">' + league.divisions.length + '</td><td class="num">' + clubCount(league.country) + "</td></tr>").join("") + "</tbody></table></div></section>";
-    const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' + (draft.coaches.length < 10 && draft.coaches.length < clubs.length ? btn("+ Adicionar", "add-coach", "", "small") : "") + "</div>" + draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + (i ? btn(icon("close", 16), "remove-coach", i, "icon-only", false, ' aria-label="Remover treinador"') : "<span></span>") + "</div>").join("") + '<p class="hint">Até dez treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
+    const coaches = '<section class="group"><div class="group-head"><h2>Treinadores</h2>' + (draft.coaches.length < V2.MAX_COACHES && draft.coaches.length < clubs.length ? btn("+ Adicionar", "add-coach", "", "small") : "") + "</div>" + draft.coaches.map((coach, i) => '<div class="coach-row"><span class="coach-n">' + (i + 1) + '</span><label class="field">Nome<input data-input="coach-name" data-index="' + i + '" maxlength="50" value="' + esc(coach.name) + '" placeholder="Seu nome"></label>' + pickChip(coach, i) + (i ? btn(icon("close", 16), "remove-coach", i, "icon-only", false, ' aria-label="Remover treinador"') : "<span></span>") + "</div>").join("") + '<p class="hint">Até dez treinadores no mesmo computador. A rodada é jogada depois que todos confirmam o time.</p></section>';
     const summary = '<section class="group"><h2>Resumo</h2><ul class="facts">' + [
       ["Países", chosen.length],
       ["Divisões", chosen.reduce((sum, league) => sum + league.divisions.length, 0)],
@@ -26366,7 +26631,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     (_b2 = stadiumHero == null ? void 0 : (_a2 = stadiumHero.view).destroy) == null ? void 0 : _b2.call(_a2);
     const view2 = UltraPitch.createView(canvas, { mine: ["home"] });
     const capacity = V2.capacityOf(club), rival = Object.values(career.clubs).find((other) => other.id !== club.id && other.country === club.country && other.division === club.division) || club;
-    view2.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * 0.82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: stadiumArena(club), time: "tarde", weather: "limpo" }));
+    view2.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * 0.82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), custom: Boolean(club.arena || arenaPreview) }, time: "tarde", weather: "limpo" }));
     const hero = stadiumHero = { view: view2, canvas };
     const loop = (now) => {
       var _a3;
@@ -26559,7 +26824,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     requestAnimationFrame(tick);
   }
   function finHover(event) {
-    var _a2, _b2, _c2, _d2, _e, _f;
+    var _a2, _b2, _c2, _d2, _e2, _f;
     const chart = (_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, ".fin-chart");
     if (chart) {
       const points = JSON.parse(chart.dataset.points || "[]");
@@ -26574,7 +26839,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       return;
     }
     const piece = (_d2 = (_c2 = event.target).closest) == null ? void 0 : _d2.call(_c2, ".fin-donut [data-k]");
-    const donut = (_f = (_e = event.target).closest) == null ? void 0 : _f.call(_e, ".fin-donut");
+    const donut = (_f = (_e2 = event.target).closest) == null ? void 0 : _f.call(_e2, ".fin-donut");
     if (!donut) return;
     donut.querySelectorAll(".hl").forEach((node) => node.classList.remove("hl"));
     const center = donut.querySelector(".fin-center");
@@ -26617,8 +26882,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const ledger = career.marketLedger.filter((entry) => ledgerFilter === "all" || entry.from === club.id || entry.to === club.id);
     const current = career.complete && career.awards ? '<section class="panel"><h3>' + trophyIcon(18) + " Votação " + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id2, data]) => '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id2) + '"><b>' + esc(data.name) + "</b><span>Ver os melhores do campeonato</span></button>").join("") + "</div></section>" : "";
     return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' + current + (career.history.length ? career.history.map((entry) => '<section class="panel"><h3>Campeões · ' + entry.year + "</h3>" + tableMarkup(["Competição", "Clube"], entry.champions.map((champion) => row([esc(champion.competition), "<b>" + esc(champion.club) + "</b>"])), "grid-table") + archivedLeague(entry, club) + (entry.awards ? '<div class="aw-history"><h4>' + trophyIcon(16) + " Melhores do campeonato</h4>" + Object.entries(entry.awards).map(([id2, data]) => {
-      var _a2, _b2, _c2, _d2, _e, _f;
-      return '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(entry.year + "@" + id2) + '"><b>' + esc(data.name) + "</b><span>Craque: " + esc(((_b2 = (_a2 = data.awards.craque) == null ? void 0 : _a2.nominees[0]) == null ? void 0 : _b2.name) || "—") + " · Artilheiro: " + esc(((_d2 = (_c2 = data.awards.artilheiro) == null ? void 0 : _c2.nominees[0]) == null ? void 0 : _d2.name) || "—") + " · Técnico: " + esc(((_f = (_e = data.awards.tecnico) == null ? void 0 : _e.nominees[0]) == null ? void 0 : _f.name) || "—") + "</span></button>";
+      var _a2, _b2, _c2, _d2, _e2, _f;
+      return '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(entry.year + "@" + id2) + '"><b>' + esc(data.name) + "</b><span>Craque: " + esc(((_b2 = (_a2 = data.awards.craque) == null ? void 0 : _a2.nominees[0]) == null ? void 0 : _b2.name) || "—") + " · Artilheiro: " + esc(((_d2 = (_c2 = data.awards.artilheiro) == null ? void 0 : _c2.nominees[0]) == null ? void 0 : _d2.name) || "—") + " · Técnico: " + esc(((_f = (_e2 = data.awards.tecnico) == null ? void 0 : _e2.nominees[0]) == null ? void 0 : _f.name) || "—") + "</span></button>";
     }).join("") + "</div>" : "") + "</section>").join("") : '<section class="panel"><h3>Títulos por temporada</h3><p class="muted">Os campeões ficam registrados quando a temporada fecha.</p></section>') + '<section class="panel"><h3>Carreira dos treinadores</h3>' + tableMarkup(["Treinador", "Clube", "Período"], career.coaches.flatMap((coach) => (coach.history || []).map((entry) => {
       var _a2;
       return row([esc(coach.name), crest(career.clubs[entry.clubId], "tiny") + " " + esc(((_a2 = career.clubs[entry.clubId]) == null ? void 0 : _a2.name) || ""), entry.from + (entry.until ? "–" + entry.until : "–atual")]);
@@ -26999,7 +27264,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   let jobFocus = "";
   function freePage() {
-    var _a2, _b2, _c2, _d2, _e;
+    var _a2, _b2, _c2, _d2, _e2;
     const index = career.activeCoach, coach = career.coaches[index];
     if (!freeViews[view]) view = "jobs";
     const last = career.clubs[((_a2 = coach.fired) == null ? void 0 : _a2.clubId) || ((_c2 = (_b2 = coach.history) == null ? void 0 : _b2[coach.history.length - 1]) == null ? void 0 : _c2.clubId)];
@@ -27010,7 +27275,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       var _a3;
       return "<li>" + crest(career.clubs[entry.clubId], "tiny") + "<span>" + esc(((_a3 = career.clubs[entry.clubId]) == null ? void 0 : _a3.name) || "") + "</span><small>" + entry.from + (entry.until ? "–" + entry.until : "") + "</small></li>";
     }).join("") + "</ul></div></aside>";
-    const info = '<aside class="info-panel">' + (career.coaches.length > 1 ? '<section><h3>Treinadores</h3><ul class="coach-list">' + career.coaches.map((entry, i) => '<li class="' + (i === index && !career.complete ? "now" : "") + '"><b>' + esc(entry.name) + "</b><small>" + esc(clubName(entry)) + "</small></li>").join("") + "</ul></section>" : "") + (((_e = career.news) == null ? void 0 : _e.length) ? '<section><h3>Notícias</h3><ul class="news">' + career.news.slice(0, 6).map((item) => "<li><small>R" + item.week + "</small> " + esc(item.text) + "</li>").join("") + "</ul></section>" : "") + "</aside>";
+    const info = '<aside class="info-panel">' + (career.coaches.length > 1 ? '<section><h3>Treinadores</h3><ul class="coach-list">' + career.coaches.map((entry, i) => '<li class="' + (i === index && !career.complete ? "now" : "") + '"><b>' + esc(entry.name) + "</b><small>" + esc(clubName(entry)) + "</small></li>").join("") + "</ul></section>" : "") + (((_e2 = career.news) == null ? void 0 : _e2.length) ? '<section><h3>Notícias</h3><ul class="news">' + career.news.slice(0, 6).map((item) => "<li><small>R" + item.week + "</small> " + esc(item.text) + "</li>").join("") + "</ul></section>" : "") + "</aside>";
     return careerFrame(null, '<div class="game-body">' + side + '<main class="board">' + main + "</main>" + info + "</div>") + modalMarkup(null) + storyMarkup() + '<div id="live">' + liveMarkup() + "</div>";
   }
   function screenOptions() {
@@ -27043,7 +27308,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return '<div class="tactic-advanced-fields"><label class="field">Jogador<select data-input="advanced-player"' + sideAttr + ">" + rows.map((row2) => option(row2.id, row2.player.name, choice.id)).join("") + '</select></label><label class="field">Função<select data-input="advanced-role"' + attributes + ">" + option("", "Padrão da posição", choice.role || "") + roles.map((role) => option(role.id, role.label, choice.role)).join("") + '</select></label><label class="field">Instrução individual<select data-input="advanced-order"' + attributes + ">" + option("", "Sem instrução", choice.order || "") + orders.map(([key2, value]) => option(key2, value.label, choice.order)).join("") + "</select></label></div>";
   }
   function modalMarkup(club) {
-    var _a2, _b2, _c2, _d2, _e, _f;
+    var _a2, _b2, _c2, _d2, _e2, _f;
     if (!modal) return "";
     let title = "", body = "";
     if (modal.type === "advanced-tactics") {
@@ -27174,7 +27439,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const full = '<div class="sheet-full">' + groups.map(([label, keys]) => "<section><h4>" + label + "</h4>" + keys.map((key2) => "<div><span>" + esc(V2.motor.ATTRIBUTE_LABELS[key2]) + '</span><b class="' + (a.all[key2] >= 70 ? "hi" : a.all[key2] < 30 ? "lo" : "") + '">' + Math.round(a.all[key2]) + "</b></div>").join("") + "</section>").join("") + "</div>";
       body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(F(player.skill))) + "<div><b>" + esc(V2.detailed[a.pos] || posName[player.position]) + "</b><small>" + esc(owner.name) + "</small><small>" + player.age + " anos · Lado " + sideLabel[a.side].toLowerCase() + "</small>" + (alternative ? "<small>Secundárias · " + esc(alternative) + "</small>" : "") + "<small>" + esc(a.traits.join(" / ")) + '</small></div></div><div class="sheet-attrs">' + V2.attributeKeys.map((k) => "<div><span>" + V2.attributeNames[k] + "</span>" + bar(F(a[k]), 99) + "<b>" + F(a[k]) + "</b></div>").join("") + '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + "</b></li><li><span>Potencial</span><b>" + "★".repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + "</b></li><li><span>Energia</span><b>" + player.fitness + "%</b></li><li><span>Jogos · nota média</span><b>" + (player.apps || 0) + " · " + avgRating(player) + "</b></li><li><span>Gols · assistências</span><b>" + player.goals + " · " + (player.assists || 0) + "</b></li><li><span>Situação</span><b>" + (((_c2 = statusOf(player)) == null ? void 0 : _c2.text) || (domesticYellows(player) ? domesticYellows(player) + " amarelo(s)" : "Disponível")) + "</b></li><li><span>Salário</span><b>" + money(player.salary) + "</b></li><li><span>Contrato até</span><b>" + V2.contractEnd(career, player) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li></ul>" + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? " · Multa " + money(player.releaseClause) : "") + (player.record ? " · Recorde sazonal " + player.record.bestGoals + " gols · " + player.record.goals + " gols em temporadas arquivadas" : "") + (player.injuryCount ? " · " + count(player.injuryCount, "lesão registrada", "lesões registradas") : "") + "</p>" + (((_d2 = window.BRASFCMobile) == null ? void 0 : _d2.layout) && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + "</div>" : "") + "</div>";
     } else if (["free", "precontract", "renew-talk"].includes(modal.type)) {
-      const player = modal.type === "free" ? (_f = (_e = career.freeAgents) == null ? void 0 : _e.find((entry) => entry.player.id === modal.id)) == null ? void 0 : _f.player : findPlayer(modal.from || club.id, modal.id);
+      const player = modal.type === "free" ? (_f = (_e2 = career.freeAgents) == null ? void 0 : _e2.find((entry) => entry.player.id === modal.id)) == null ? void 0 : _f.player : findPlayer(modal.from || club.id, modal.id);
       if (!player) {
         modal = null;
         return "";
@@ -27660,9 +27925,119 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const derby = home2.country === away.country && (home2.city && home2.city === away.city || home2.state && home2.state === away.state && home2.division === 1 && away.division === 1);
     const final = entry.fixture.cup && /final/i.test(entry.fixture.stage || "") && !/oitavas|quartas|semi/i.test(entry.fixture.stage || "");
     const capacity = home2.capacity || (V2.capacityOf ? V2.capacityOf(home2) : 2e4);
-    const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : V2.arenaOf(home2), stadiumName: home2.stadium });
+    const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : { ...V2.arenaOf(home2), custom: Boolean(home2.arena) }, stadiumName: home2.stadium });
     model.label = final ? "Final" : derby ? "Clássico" : "";
     return live.upModels[index] = model;
+  }
+  function upFloats(index) {
+    live.upFloat || (live.upFloat = {});
+    const crowded = upMatches().length > 2 || Boolean(document.documentElement.dataset.mob), cfg = UltraPitch.get();
+    const saved = live.upFloat[index] || {};
+    const one = (name, on) => {
+      var _a2, _b2, _c2, _d2;
+      return { on: ((_a2 = saved[name]) == null ? void 0 : _a2.on) ?? on, forced: ((_b2 = saved[name]) == null ? void 0 : _b2.on) === true, x: ((_c2 = saved[name]) == null ? void 0 : _c2.x) ?? null, y: ((_d2 = saved[name]) == null ? void 0 : _d2.y) ?? null };
+    };
+    const duel = humanSidesOf(live.entries[index]).length > 1;
+    return { xi: one("xi", !crowded || duel), ...duel ? { xiB: one("xiB", true) } : {}, stats: one("stats", cfg.showStats), feed: one("feed", cfg.showFeed) };
+  }
+  function upXiSide(index) {
+    var _a2;
+    const chosen = (_a2 = live.upXi) == null ? void 0 : _a2[index];
+    if (chosen) return chosen;
+    return humanSidesOf(live.entries[index])[0] || "home";
+  }
+  function upFloatSet(index, name, patch) {
+    var _a2;
+    live.upFloat || (live.upFloat = {});
+    const now = upFloats(index)[name];
+    live.upFloat[index] = { ...live.upFloat[index], [name]: { on: now.on, x: now.x, y: now.y, ...(_a2 = live.upFloat[index]) == null ? void 0 : _a2[name], ...patch } };
+  }
+  function upFloatApply(index) {
+    var _a2;
+    const panel = document.querySelector('#live .upx[data-mm="' + index + '"]'), floats = upFloats(index);
+    if (!panel) return;
+    for (const [name, f] of Object.entries(floats)) {
+      const node = panel.querySelector('[data-float="' + name + '"]'), toolBtn = panel.querySelector('[data-action="up-float"][data-value="' + index + "|" + name + '"]');
+      if (node) {
+        node.hidden = !f.on;
+        if (f.forced) node.dataset.on = "1";
+        else delete node.dataset.on;
+      }
+      toolBtn == null ? void 0 : toolBtn.classList.toggle("on", f.on);
+      toolBtn == null ? void 0 : toolBtn.setAttribute("aria-pressed", String(f.on));
+      if (f.on && node && umx && !reduceMotion()) {
+        try {
+          umx.animate(node, { opacity: 1, scale: 1 }, { spring: "snappy", from: { opacity: 0, scale: 0.94 } });
+        } catch {
+        }
+      }
+    }
+    const mm = (_a2 = live.mms) == null ? void 0 : _a2.find((item) => item.index === index);
+    if (mm) {
+      mm.xiKey = "";
+      mm.stats = "";
+      mm.feedLen = -1;
+      mobilePaintOne(mm);
+    }
+  }
+  function upFloatDrag(event) {
+    var _a2, _b2, _c2;
+    const head = (_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, "[data-float-drag]");
+    if (!head || event.target.closest("button") || event.button > 0) return;
+    const node = head.parentElement, stage = node.closest(".upx-stage"), panel = node.closest(".upx");
+    if (!stage || !panel) return;
+    event.preventDefault();
+    const box = stage.getBoundingClientRect(), start = node.getBoundingClientRect(), dx = event.clientX - start.left, dy = event.clientY - start.top;
+    node.classList.add("dragging");
+    (_c2 = head.setPointerCapture) == null ? void 0 : _c2.call(head, event.pointerId);
+    const place = (x, y) => {
+      const left = Math.max(0, Math.min(box.width - start.width, x - box.left - dx)), top = Math.max(0, Math.min(box.height - start.height, y - box.top - dy));
+      Object.assign(node.style, { left: left + "px", top: top + "px", right: "auto", bottom: "auto" });
+      return [left / box.width * 100, top / box.height * 100];
+    };
+    let last = null;
+    const move = (ev) => {
+      last = place(ev.clientX, ev.clientY);
+    };
+    const up = () => {
+      head.removeEventListener("pointermove", move);
+      head.removeEventListener("pointerup", up);
+      head.removeEventListener("pointercancel", up);
+      node.classList.remove("dragging");
+      if (last) upFloatSet(Number(panel.dataset.mm), node.dataset.float, { x: +last[0].toFixed(2), y: +last[1].toFixed(2) });
+    };
+    head.addEventListener("pointermove", move);
+    head.addEventListener("pointerup", up);
+    head.addEventListener("pointercancel", up);
+  }
+  function upXiPaint(mm) {
+    if (mm.el.xiB) {
+      upXiList(mm, "xi", "home");
+      upXiList(mm, "xiB", "away");
+    } else upXiList(mm, "xi", upXiSide(mm.index));
+  }
+  function upXiList(mm, name, side) {
+    const list = mm.el[name], node = list == null ? void 0 : list.closest(".upx-float");
+    if (!list || !node || node.hidden) return;
+    const match = live.entries[mm.index].match;
+    const key2 = side + "|" + match.tick + "|" + match.events.length, now = performance.now();
+    mm.xiKeys || (mm.xiKeys = {});
+    mm.xiAts || (mm.xiAts = {});
+    if (mm.xiKey === "") {
+      mm.xiKeys = {};
+      mm.xiKey = null;
+    }
+    const last = mm.xiKeys[name] || "";
+    if (key2 === last || mm.xiAts[name] && now - mm.xiAts[name] < 900 && last.startsWith(side + "|")) return;
+    mm.xiKeys[name] = key2;
+    mm.xiAts[name] = now;
+    const squad2 = V2.liveSquad(match, side);
+    const rows = squad2.onPitch.slice().sort((a, b) => a.slot - b.slot);
+    const tone = (value) => value >= 7.5 ? "top" : value >= 6.8 ? "good" : value >= 6 ? "mid" : "low";
+    list.innerHTML = rows.map((item) => {
+      var _a2, _b2;
+      return "<li" + (item.injured ? ' class="hurt"' : "") + '><i class="upx-pos">' + esc(item.slotPos || "") + "</i><b>" + (((_a2 = item.player) == null ? void 0 : _a2.number) || item.slot + 1) + "</b><span>" + esc(shortName(((_b2 = item.player) == null ? void 0 : _b2.name) || "")) + (item.yellow ? ' <i class="upx-card y"></i>' : "") + (item.injured ? " ✚" : "") + '</span><em class="upx-energy" style="--v:' + item.condition + '%" data-low="' + (item.condition < 55 ? 1 : 0) + '"><i></i><small>' + item.condition + '</small></em><strong class="upx-rate ' + tone(item.rating) + '">' + item.rating.toFixed(1) + "</strong></li>";
+    }).join("") + '<li class="upx-xi-foot"><small>' + count(squad2.subsLeft, "troca restante", "trocas restantes") + "</small></li>";
   }
   function upPanelMarkup(index, area) {
     const entry = live.entries[index], model = upModel(index);
@@ -27673,15 +28048,31 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const controls = sides.length ? sides.map((side) => {
       var _a2;
       return btn(
-        icon("swap", 14) + " " + (sides.length > 1 ? esc(((_a2 = coach(side)) == null ? void 0 : _a2.name) || (side === "home" ? "Mandante" : "Visitante")) + " · " : "") + "Tática " + esc(teamAbbr(teamOf(entry.fixture[side]))),
+        icon("swap", 14) + " " + (sides.length > 1 ? esc(((_a2 = coach(side)) == null ? void 0 : _a2.name) || (side === "home" ? "Mandante" : "Visitante")) + " · " : "") + "Substituições e tática" + (sides.length > 1 ? " " + esc(teamAbbr(teamOf(entry.fixture[side]))) : ""),
         "live-subs",
         index + "|" + side,
         "small primary"
       );
     }).join("") : btn(icon("swap", 14) + " Escalações", "live-subs", index, "small");
+    const floats = upFloats(index), muted = UltraPitch.get().audio.master <= 0;
+    const tool = (name, glyph, title) => '<button type="button" class="upx-icon' + (floats[name].on ? " on" : "") + '" data-action="up-float" data-value="' + index + "|" + name + '" aria-pressed="' + floats[name].on + '" title="' + title + '">' + glyph + "</button>";
+    const box = (name, title, head, body) => {
+      const f = floats[name];
+      return '<div class="upx-float upx-' + name + '" data-float="' + name + '"' + (f.on ? "" : " hidden") + (f.forced ? ' data-on="1"' : "") + (f.x != null ? ' style="left:' + f.x + "%;top:" + f.y + '%;right:auto;bottom:auto"' : "") + '><header class="upx-fhead" data-float-drag="' + name + '" title="Arraste para mover"><b><i aria-hidden="true">⠿</i> ' + title + "</b>" + head + '<button type="button" class="upx-fx" data-action="up-float" data-value="' + index + "|" + name + '|0" aria-label="Fechar ' + title + '">✕</button></header>' + body + "</div>";
+    };
+    const xiSide = upXiSide(index);
+    const xiHead = '<span class="upx-ftabs">' + ["home", "away"].map((key2) => '<button type="button" class="' + (xiSide === key2 ? "on" : "") + '" data-action="up-xi" data-value="' + index + "|side|" + key2 + '">' + esc(teamAbbr(key2 === "home" ? home2 : away)) + "</button>").join("") + "</span>";
     const venue = esc(home2.stadium || "Estádio") + " · " + Number(entry.crowd || 0).toLocaleString("pt-BR") + " torcedores";
     const style = "--home:" + homeColor + ";--home-ink:" + inkFor(homeColor) + ";--away:" + visitor + ";--away-ink:" + inkFor(visitor) + ";--up-accent:" + cfg.accent + ";--up-panel:" + cfg.panelOpacity + ";--up-font:" + cfg.fontScale + (area ? ";grid-area:" + area[1] + " / " + area[0] + " / span " + area[3] + " / span " + area[2] : "");
-    return '<section class="upx score-' + cfg.scorePos + (sides.length > 1 ? " duel" : "") + '" data-mm="' + index + '" data-up-panel="' + index + '" style="' + style + '"><div class="upx-stage" data-mm="field"><canvas class="upx-canvas" data-mm="canvas" aria-label="Partida ' + esc(home2.name) + " x " + esc(away.name) + '" role="img"></canvas><div class="upx-score" draggable="true" data-up-drag="' + index + '" title="Arraste para reorganizar"><span class="upx-clock" data-mm="clock"></span>' + team(home2, "home") + '<b class="upx-goals" data-mm="score"></b>' + team(away, "away") + '<i class="upx-prog"><i data-mm="progress"></i></i></div>' + (cfg.showStats ? '<div class="upx-stats" data-mm="stats"></div>' : '<i hidden data-mm="stats"></i>') + (cfg.showFeed ? '<ol class="upx-feed" data-mm="feed" aria-label="Lances"></ol>' : '<i hidden data-mm="feed"></i>') + '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="upx-bar"><small class="upx-comp">' + (model.label ? "<em>" + model.label + "</em> " : "") + esc(compTitle(entry.fixture)) + " · " + venue + '</small><span class="upx-ctl">' + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? "▣" : "⤢") + "</button>" : "") + controls + "</span></div></div></section>";
+    return '<section class="upx score-' + cfg.scorePos + (sides.length > 1 ? " duel" : "") + '" data-mm="' + index + '" data-up-panel="' + index + '" style="' + style + '"><div class="upx-stage" data-mm="field"><canvas class="upx-canvas" data-mm="canvas" aria-label="Partida ' + esc(home2.name) + " x " + esc(away.name) + '" role="img"></canvas><div class="upx-score" draggable="true" data-up-drag="' + index + '" title="Arraste para reorganizar"><span class="upx-clock" data-mm="clock"></span>' + team(home2, "home") + '<b class="upx-goals" data-mm="score"></b>' + team(away, "away") + '<i class="upx-prog"><i data-mm="progress"></i></i></div>' + (sides.length > 1 ? ["home", "away"].map((key2) => {
+      var _a2;
+      return box(
+        key2 === "home" ? "xi" : "xiB",
+        esc(((_a2 = coach(key2)) == null ? void 0 : _a2.name) || (key2 === "home" ? "Mandante" : "Visitante")) + " · " + esc(teamAbbr(key2 === "home" ? home2 : away)),
+        '<i class="upx-chip" style="background:' + (key2 === "home" ? homeColor : visitor) + '"></i>',
+        '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="' + (key2 === "home" ? "xi" : "xiB") + '"></ol>'
+      );
+    }).join("") : box("xi", "Titulares ao vivo", xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) + box("stats", "Estatísticas", "", '<div class="upx-stats-body" data-mm="stats"></div>') + box("feed", "Lances", "", '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') + '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="upx-bar"><small class="upx-comp">' + (model.label ? "<em>" + model.label + "</em> " : "") + esc(compTitle(entry.fixture)) + " · " + venue + '</small><span class="upx-ctl"><span class="upx-tools">' + tool("xi", "👥", "Titulares ao vivo: energia e nota") + tool("stats", "📊", "Estatísticas da partida") + tool("feed", "📝", "Lances") + '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? "Ligar o som" : "Desligar o som") + '">' + (muted ? "🔇" : "🔊") + "</button></span>" + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? "▣" : "⤢") + "</button>" : "") + controls + "</span></div></div></section>";
   }
   function mobileMatchMarkup() {
     const list = upMatches(), portrait = document.documentElement.dataset.mob === "port" || !mobileLive() && innerHeight > innerWidth * 1.1;
@@ -27701,6 +28092,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!roots.length) {
       live.mm = null;
       live.mms = [];
+      live.introWait = false;
       UltraPitch == null ? void 0 : UltraPitch.Audio.setEnabled(false);
       return;
     }
@@ -27722,11 +28114,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const mm = { index, root, dir, view: view2, el, key: "", labels: /* @__PURE__ */ new Map(), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
-      if (fresh && entry.match.tick < 60) dir.start("home");
+      if (fresh && entry.match.tick < 60) dir.start("home", { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
       dir.snap();
       return mm;
     });
     live.mm = live.mms[0];
+    live.introWait = false;
     UltraPitch.Audio.setEnabled(UltraPitch.get().audio.master > 0 && !live.done);
     mobileFrame(0, true);
     upDragSetup();
@@ -27735,6 +28128,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const grid = document.querySelector("#live .upx-grid");
     if (!grid || grid.dataset.drag) return;
     grid.dataset.drag = "1";
+    grid.addEventListener("pointerdown", upFloatDrag);
     grid.addEventListener("dragstart", (event) => {
       var _a2, _b2;
       const from = (_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, "[data-up-drag]");
@@ -27834,12 +28228,13 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function mobileStats(view2) {
     const row2 = (label, a, b) => "<span>" + a + "</span><small>" + label + "</small><span>" + b + "</span>";
-    return '<div class="mm-poss"><b>' + view2.home.possession + '%</b><span><i style="width:' + view2.home.possession + '%"></i></span><b>' + view2.away.possession + '%</b></div><div class="mm-rows">' + row2("Finalizações", view2.home.shots, view2.away.shots) + row2("No gol", view2.home.onTarget, view2.away.onTarget) + row2("Escanteios", view2.home.corners ?? 0, view2.away.corners ?? 0) + row2("Faltas", view2.home.fouls ?? 0, view2.away.fouls ?? 0) + row2("Cartões", (view2.home.yellows || 0) + (view2.home.reds ? " · " + view2.home.reds + "V" : ""), (view2.away.yellows || 0) + (view2.away.reds ? " · " + view2.away.reds + "V" : "")) + "</div>";
+    return '<div class="mm-poss"><b>' + view2.home.possession + '%</b><span><i style="width:' + view2.home.possession + '%"></i></span><b>' + view2.away.possession + '%</b></div><div class="mm-rows">' + row2("Gols esperados (xG)", (view2.home.xg || 0).toFixed(1), (view2.away.xg || 0).toFixed(1)) + row2("Finalizações", view2.home.shots, view2.away.shots) + row2("No gol", view2.home.onTarget, view2.away.onTarget) + row2("Escanteios", view2.home.corners ?? 0, view2.away.corners ?? 0) + row2("Faltas", view2.home.fouls ?? 0, view2.away.fouls ?? 0) + row2("Cartões", (view2.home.yellows || 0) + (view2.home.reds ? " · " + view2.home.reds + "V" : ""), (view2.away.yellows || 0) + (view2.away.reds ? " · " + view2.away.reds + "V" : "")) + "</div>";
   }
   function mobilePaint() {
     for (const mm of (live == null ? void 0 : live.mms) || []) mobilePaintOne(mm);
   }
   function mobilePaintOne(mm) {
+    var _a2, _b2;
     if (!mm || !mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, view2 = V2.liveView(match), clock = view2.clock;
     const shown = (key2) => Math.max(0, view2[key2].goals - (mm.dir.hidden[key2] || 0));
@@ -27858,15 +28253,16 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const label = live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : clock.label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
     mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
-    if (!mm.el.stats.hidden) {
+    if (!((_a2 = mm.el.stats.closest(".upx-float")) == null ? void 0 : _a2.hidden)) {
       const stats2 = mobileStats(view2);
       if (stats2 !== mm.stats) {
         mm.el.stats.innerHTML = stats2;
         mm.stats = stats2;
       }
     }
+    upXiPaint(mm);
     const feed = live.mmFeed[mm.index];
-    if (!mm.el.feed.hidden && (feed.length !== mm.feedLen || feed.version !== mm.feedVersion)) {
+    if (!((_b2 = mm.el.feed.closest(".upx-float")) == null ? void 0 : _b2.hidden) && !mm.el.feed.hidden && (feed.length !== mm.feedLen || feed.version !== mm.feedVersion)) {
       mm.feedLen = feed.length;
       mm.feedVersion = feed.version;
       mm.el.feed.innerHTML = feed.length ? feed.slice(0, 4).map((item) => '<li class="t-' + item.type + (item.side ? " " + item.side : "") + '"><em>' + esc(item.min) + (/^\d/.test(item.min) ? "′" : "") + "</em><span>" + (eventIcon[item.type] || mobileIcon[item.type] || "•") + " " + esc(item.text) + "</span></li>").join("") : '<li class="t-none"><span>A bola vai rolar.</span></li>';
@@ -27990,11 +28386,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       case "goal":
         dir.hidden[side] = (dir.hidden[side] || 0) + 1;
         push(() => {
-          var _a2, _b2, _c2, _d2, _e, _f;
+          var _a2, _b2, _c2, _d2, _e2, _f;
           dir.hidden[side] = Math.max(0, dir.hidden[side] - 1);
           say("goal", "GOL! " + name(event.player) + (((_a2 = event.data) == null ? void 0 : _a2.assist) ? " (" + name(event.data.assist) + ")" : "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : "") + (((_c2 = event.data) == null ? void 0 : _c2.penalty) ? " (pênalti)" : "") + " · " + team(side));
           const current = ((_d2 = live.mms) == null ? void 0 : _d2.find((item) => item.index === mm.index)) || mm;
-          mobileGoal(current, side, ((_e = event.data) == null ? void 0 : _e.ownGoal) ? null : event.player, ((_f = event.data) == null ? void 0 : _f.assist) || event.other);
+          mobileGoal(current, side, ((_e2 = event.data) == null ? void 0 : _e2.ownGoal) ? null : event.player, ((_f = event.data) == null ? void 0 : _f.assist) || event.other);
           current.view.react("goal", side);
         });
         break;
@@ -28114,6 +28510,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     var _a2;
     return ((_a2 = live == null ? void 0 : live.mm) == null ? void 0 : _a2.dir) || null;
   };
+  window.__brasfcTest = { live: () => {
+    var _a2, _b2;
+    return live && { tick: live.tick, introWait: live.introWait, intro: (_a2 = live.mms) == null ? void 0 : _a2.map((mm) => mm.dir.intro), paused: live.paused, mms: (_b2 = live.mms) == null ? void 0 : _b2.length };
+  }, draft: () => draft, catalog: () => activeCatalog(), results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || [] };
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
     if (!live) return;
@@ -28147,8 +28547,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (live === current && current.mm) mobileFrame(elapsed);
   }
   function liveTick(paint = true) {
-    var _a2;
+    var _a2, _b2;
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
+    if (live.introWait || ((_a2 = live.mms) == null ? void 0 : _a2.some((mm) => mm.root.isConnected && mm.dir.intro))) return;
     const step = TICKS_PER_FRAME * live.speed, sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => {
@@ -28156,7 +28557,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     });
     for (const entry of live.entries) {
       if (!entry.match || sequential && entry.panel !== live.stage) continue;
-      const until = ((_a2 = live.panels[entry.panel]) == null ? void 0 : _a2.tick) ?? live.tick;
+      const until = ((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick;
       const stopAtBreak = () => entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
       const needsCoach = (event) => !entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === "red" || event.type === "injury" && !entry.match.teams[event.side].ai);
       while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
@@ -28232,7 +28633,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       await remember(true);
     }
   }
-  (_d = (_c = window.chrome) == null ? void 0 : _c.webview) == null ? void 0 : _d.addEventListener("message", async (event) => {
+  (_e = (_d = window.chrome) == null ? void 0 : _d.webview) == null ? void 0 : _e.addEventListener("message", async (event) => {
     if (event.data !== "fechar") return;
     try {
       await flushForExit();
@@ -28264,6 +28665,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       live.filter = ((_b2 = liveGroups()[0]) == null ? void 0 : _b2.comp) || "todos";
     }
     if (!entries.length) live.done = true;
+    live.introWait = resumeAt === null && upLive() && window.UltraPitch.get().entrance && !window.UltraPitch.reduced();
     for (const entry of entries) if (entry.match) entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
     if (resumeAt !== null) {
       live.tick = resumeAt;
@@ -28728,7 +29130,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B;
     switch (action) {
       case "route":
         modal = null;
@@ -28826,6 +29228,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         render();
         break;
       case "add-coach":
+        if (draft.coaches.length >= V2.MAX_COACHES) break;
         draft.coaches.push({ name: "", country: draft.countries[0], clubId: "" });
         draft.coachIndex = draft.coaches.length - 1;
         render();
@@ -28915,7 +29318,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           await remember(true);
         }
         selected = { club, id: player };
-        if (((_e = window.BRASFCMobile) == null ? void 0 : _e.layout) && findPlayer(club, player)) modal = { type: "player", club, id: player };
+        if (((_e2 = window.BRASFCMobile) == null ? void 0 : _e2.layout) && findPlayer(club, player)) modal = { type: "player", club, id: player };
         render();
         break;
       }
@@ -29265,6 +29668,45 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         }
         return;
       // MultiView: destaca um jogo (maior) sem esconder os outros; clicar de novo volta à grade igual.
+      case "up-float":
+        if (live) {
+          const [index, name, state] = value.split("|"), i = Number(index), floats = upFloats(i), now = floats[name];
+          const on = state === "0" ? false : !now.on;
+          upFloatSet(i, name, { on });
+          if (name === "xi" && floats.xiB && state !== "0") upFloatSet(i, "xiB", { on });
+          upFloatApply(i);
+        }
+        return;
+      case "up-xi":
+        if (live) {
+          const [index, , side] = value.split("|");
+          live.upXi = { ...live.upXi, [index]: side };
+          const panel = document.querySelector('#live .upx[data-mm="' + index + '"]');
+          panel == null ? void 0 : panel.querySelectorAll(".upx-xi .upx-ftabs button").forEach((button) => button.classList.toggle("on", button.dataset.value.endsWith("|" + side)));
+          const mm = (_n = live.mms) == null ? void 0 : _n.find((item) => item.index === Number(index));
+          if (mm) {
+            mm.xiKey = "";
+            upXiPaint(mm);
+          }
+        }
+        return;
+      case "up-mute": {
+        const audio = UltraPitch.get().audio;
+        if (audio.master > 0) {
+          live && (live.upVolume = audio.master);
+          UltraPitch.set({ audio: { master: 0 } });
+          UltraPitch.Audio.setEnabled(false);
+        } else {
+          UltraPitch.set({ audio: { master: (live == null ? void 0 : live.upVolume) || 0.6 } });
+          UltraPitch.Audio.setEnabled(Boolean(live && !live.done));
+        }
+        const muted = UltraPitch.get().audio.master <= 0;
+        document.querySelectorAll('#live [data-action="up-mute"]').forEach((button) => {
+          button.textContent = muted ? "🔇" : "🔊";
+          button.title = muted ? "Ligar o som" : "Desligar o som";
+        });
+        return;
+      }
       case "up-feature":
         if (live) {
           const index = Number(value);
@@ -29532,9 +29974,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         modal.bid = modal.counter.money;
         modal.counter = null;
         modal.message = "";
-        const salary = digits((_n = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _n.value);
+        const salary = digits((_o = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _o.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_o = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _o.value) || modal.years || 3);
+        modal.years = Number(((_p = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _p.value) || modal.years || 3);
         render();
         break;
       }
@@ -29548,20 +29990,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         modal.counter = null;
         const target = findPlayer(modal.from, modal.id);
         if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
-        const salary = digits((_p = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _p.value);
+        const salary = digits((_q = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _q.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_q = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _q.value) || modal.years || 3);
+        modal.years = Number(((_r = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _r.value) || modal.years || 3);
         render();
         break;
       }
       case "bid": {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
-        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_r = document.querySelector('[data-input="bid"]')) == null ? void 0 : _r.value);
+        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_s = document.querySelector('[data-input="bid"]')) == null ? void 0 : _s.value);
         if (!player) throw Error("O jogador já saiu desse clube.");
         modal.bid = amount;
-        modal.salary = Math.round(digits((_s = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _s.value) / 4);
-        modal.years = Number(((_t = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _t.value) || 3);
+        modal.salary = Math.round(digits((_t = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _t.value) / 4);
+        modal.years = Number(((_u = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _u.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
         const terms = dealTerms(player, modal.from);
         if (!terms.appeal) {
@@ -29576,7 +30018,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           break;
         }
         const asking = terms.asking;
-        const swapping = !isHuman(modal.from) && value !== "clause" && ((_u = modal.swap) == null ? void 0 : _u.length);
+        const swapping = !isHuman(modal.from) && value !== "clause" && ((_v = modal.swap) == null ? void 0 : _v.length);
         if (!Number.isSafeInteger(amount) || amount < 0 || amount === 0 && !swapping) throw Error("Informe um valor válido.");
         if (amount + modal.terms.bonus > club.budget) {
           modal.message = "Saldo insuficiente para essa oferta.";
@@ -29829,6 +30271,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           arenaPreview = key2 === "style" ? { style: level } : { key: key2, level: Number(level) };
         }
         render();
+        motionEnter(document.querySelector(".std-hero canvas"), "smooth", { scale: 1.03, opacity: 0.4 });
         break;
       }
       case "arena-upgrade": {
@@ -29836,6 +30279,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         arenaPreview = null;
         await remember(true);
         render();
+        workStarted();
         announce("Obra iniciada: " + V2.ARENA_UPGRADES[value].name.toLowerCase() + " (" + V2.ARENA_UPGRADES[value].levels[job.level].toLowerCase() + ") em " + count(job.left, "rodada", "rodadas") + ".");
         break;
       }
@@ -29844,11 +30288,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         arenaPreview = null;
         await remember(true);
         render();
+        workStarted();
         announce("Reforma iniciada: " + V2.ARENA_STYLES[value].name.toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
         break;
       }
       case "stadium-rename": {
-        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_v = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _v.value);
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_w = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _w.value);
         await remember(true);
         render();
         announce("Estádio renomeado: " + name + ".");
@@ -29856,7 +30301,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_w = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _w.value);
+        const price = V2.setTicket(career, club.id, (_x = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _x.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -29867,6 +30312,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         const works = V2.expandStadium(career, club.id, value);
         await remember(true);
         render();
+        workStarted();
         announce("Obra iniciada: +" + works.seats.toLocaleString("pt-BR") + " lugares em " + count(works.left, "rodada", "rodadas") + ".");
         break;
       }
@@ -29902,7 +30348,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_x = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _x.value), Number((_y = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _y.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_y = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _y.value), Number((_z = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _z.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
@@ -29996,7 +30442,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "negotiation-counter": {
         const deal = career.offers.find((entry) => entry.id === career.negotiation.offerId);
-        const amount = Math.round(Number(((_z = document.querySelector('[data-input="counter"]')) == null ? void 0 : _z.value) || 0));
+        const amount = Math.round(Number(((_A = document.querySelector('[data-input="counter"]')) == null ? void 0 : _A.value) || 0));
         if (!Number.isSafeInteger(amount) || amount <= deal.price) throw Error("A contraproposta precisa ser maior que a oferta recebida.");
         deal.counter = amount;
         career.negotiation = { offerId: deal.id, step: "buyer" };
@@ -30011,7 +30457,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         const club = selectedClub(), offer = V2.marketOffers(career, club.id).find((entry) => entry.id === value);
         if (!offer) throw Error("Esta proposta já foi encerrada.");
         const decision = action === "accept-offer" ? "accept" : action === "reject-offer" ? "reject" : "counter";
-        const amount = Number((_A = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _A.value);
+        const amount = Number((_B = document.querySelector('[data-input="market-counter"]')) == null ? void 0 : _B.value);
         const deal = V2.actMarketOffer(career, club.id, offer.id, decision, amount);
         if (decision !== "counter" || deal.withdrawn) modal = { type: "market-inbox", playerId: offer.playerId };
         if (deal == null ? void 0 : deal.player) selected = null;
@@ -30251,7 +30697,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   });
   let marketTimer = 0;
   app.addEventListener("change", async (event) => {
-    var _a2, _b2, _c2, _d2, _e;
+    var _a2, _b2, _c2, _d2, _e2;
     const field = event.target, value = field.value, index = Number(field.dataset.index);
     if (pending) return;
     pending = true;
@@ -30355,7 +30801,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
             (_c2 = team.tactic.roles)[_d2 = team.tactic.formation] || (_c2[_d2] = Array(11).fill(null));
             team.tactic.roles[team.tactic.formation][Number(slot)] = value || null;
           } else {
-            (_e = team.tactic).orders || (_e.orders = {});
+            (_e2 = team.tactic).orders || (_e2.orders = {});
             if (value) team.tactic.orders[player] = value;
             else delete team.tactic.orders[player];
           }
