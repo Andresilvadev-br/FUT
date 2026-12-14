@@ -1149,3 +1149,9 @@ html[data-mob] .office-opts { grid-template-columns: 1fr; }
 .mk-acts > button { width: 100%; margin: 0; justify-content: center; text-align: center; }
 .mk-acts > .mk-gap { display: block; }
 html[data-mob] .mk-acts { grid-template-columns: 78px 66px 96px; gap: 4px; }
+
+/* Escudos: imagem sempre legível (contorno claro + sombra), e fundo claro para clubes de cor escura. */
+.crest img { filter: drop-shadow(0 0 .6px rgba(255,255,255,.9)) drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.crest.lite { background: linear-gradient(160deg, #f4f6f9 0%, #d9dfe6 60%, #b8c1cb 100%); border-color: color-mix(in srgb, var(--club) 60%, #9aa4b0); }
+/* Total da rosca das finanças sempre dentro do anel. */
+.fin-center b { max-width: 100%; font-size: clamp(.95rem, 1.2vw + .4rem, 1.3rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

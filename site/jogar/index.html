@@ -2696,6 +2696,12 @@ html[data-mob] .office-opts { grid-template-columns: 1fr; }
 .mk-acts > button { width: 100%; margin: 0; justify-content: center; text-align: center; }
 .mk-acts > .mk-gap { display: block; }
 html[data-mob] .mk-acts { grid-template-columns: 78px 66px 96px; gap: 4px; }
+
+/* Escudos: imagem sempre legível (contorno claro + sombra), e fundo claro para clubes de cor escura. */
+.crest img { filter: drop-shadow(0 0 .6px rgba(255,255,255,.9)) drop-shadow(0 1px 1px rgba(0,0,0,.45)); }
+.crest.lite { background: linear-gradient(160deg, #f4f6f9 0%, #d9dfe6 60%, #b8c1cb 100%); border-color: color-mix(in srgb, var(--club) 60%, #9aa4b0); }
+/* Total da rosca das finanças sempre dentro do anel. */
+.fin-center b { max-width: 100%; font-size: clamp(.95rem, 1.2vw + .4rem, 1.3rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -24054,6 +24060,89 @@ globalThis.SponsorArt = (() => {
         }
       }
     }
+    function drawParking(b, plaza, acc, night) {
+      var _a;
+      const k = ((_a = v.plan) == null ? void 0 : _a.k) ?? 1, G = (x, y) => v.cam.p(x / 1.05, y / 0.68, 0);
+      const quad = (pts) => {
+        b.beginPath();
+        pts.forEach((pt, i) => i ? b.lineTo(pt[0], pt[1]) : b.moveTo(pt[0], pt[1]));
+        b.closePath();
+      };
+      const colors = ["#c8352f", "#f1f1ee", "#2f63c0", "#1d2024", "#a7adb4", "#e0b53a", "#3a7d4a", "#7a2f3a", "#f1f1ee", "#a7adb4"];
+      const rows = acc >= 2 ? 3 : 2, stall = 2.7 * k, carL = 4.4 * k, carW = 1.85 * k;
+      for (const dir of [1, -1]) {
+        const x0 = dir > 0 ? 105 + (plaza + 1.5) * k : -(plaza + 1.5) * k;
+        const depth = (rows * 2 * 5.2 + (rows - 1) * 6.5 + 3) * k, y0 = 2, y1 = 66;
+        const X = (u2) => x0 + dir * u2;
+        b.fillStyle = night ? "#171b21" : "#4a4e53";
+        quad([G(X(0), y0), G(X(depth), y0), G(X(depth), y1), G(X(0), y1)]);
+        b.fill();
+        b.strokeStyle = night ? "#2c323a" : "#b9b6ac";
+        b.lineWidth = 1.5;
+        b.stroke();
+        const rc = rng((v.model.seed || 1) + (dir > 0 ? 71 : 73));
+        let u = 1.5 * k;
+        for (let row = 0; row < rows; row++) {
+          for (const half of [0, 1]) {
+            const a = u + half * 5.2 * k, z = a + 5.2 * k;
+            b.strokeStyle = night ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.62)";
+            b.lineWidth = 1;
+            for (let y = y0 + 1; y <= y1 - 1 + 0.01; y += stall) {
+              const p1 = G(X(a), y), p2 = G(X(z), y);
+              b.beginPath();
+              b.moveTo(p1[0], p1[1]);
+              b.lineTo(p2[0], p2[1]);
+              b.stroke();
+            }
+            for (let y = y0 + 1; y + stall <= y1 - 1 + 0.01; y += stall) {
+              if (rc() > (acc >= 2 ? 0.86 : 0.8)) continue;
+              const cy = y + stall / 2, c0 = a + (5.2 * k - carL) / 2, c1 = c0 + carL;
+              const body = colors[Math.floor(rc() * colors.length)];
+              const car = [G(X(c0), cy - carW / 2), G(X(c1), cy - carW / 2), G(X(c1), cy + carW / 2), G(X(c0), cy + carW / 2)];
+              b.fillStyle = "rgba(0,0,0,.35)";
+              quad(car.map((pt) => [pt[0] + 1, pt[1] + 1.2]));
+              b.fill();
+              b.fillStyle = night ? shade(body, -0.65) : body;
+              quad(car);
+              b.fill();
+              const front = half ? c0 : c1, back = half ? c1 : c0, s = half ? -1 : 1;
+              const r0 = back + s * carL * 0.28, r1 = back + s * carL * 0.68, w2 = carW * 0.36;
+              b.fillStyle = night ? "rgba(0,0,0,.45)" : shade(body, -0.22);
+              quad([G(X(r0), cy - w2), G(X(r1), cy - w2), G(X(r1), cy + w2), G(X(r0), cy + w2)]);
+              b.fill();
+              const g0 = r1, g1 = front - s * carL * 0.16;
+              b.fillStyle = night ? "#0d1218" : "rgba(150,190,220,.85)";
+              quad([G(X(g0), cy - w2), G(X(g1), cy - w2 * 1.15), G(X(g1), cy + w2 * 1.15), G(X(g0), cy + w2)]);
+              b.fill();
+              if (night && rc() < 0.25) {
+                const fl = G(X(front), cy);
+                b.fillStyle = "rgba(255,240,200,.8)";
+                b.fillRect(fl[0] - 1, fl[1] - 1, 2, 2);
+              }
+            }
+          }
+          u += 10.4 * k + 6.5 * k;
+        }
+        const sp = G(X(-0.5 * k), 34), sz = Math.max(8, 2.6 * k * sp[2] * v.cam.m);
+        b.fillStyle = "#5d636b";
+        b.fillRect(sp[0] - 1, sp[1] - sz * 1.9, 2, sz * 1.9);
+        b.fillStyle = "#1f5fc4";
+        b.fillRect(sp[0] - sz / 2, sp[1] - sz * 2.6, sz, sz);
+        b.strokeStyle = "#fff";
+        b.lineWidth = 1;
+        b.strokeRect(sp[0] - sz / 2 + 1, sp[1] - sz * 2.6 + 1, sz - 2, sz - 2);
+        b.fillStyle = "#fff";
+        b.font = "900 " + Math.round(sz * 0.72) + "px system-ui, sans-serif";
+        b.textAlign = "center";
+        b.textBaseline = "middle";
+        b.fillText("P", sp[0], sp[1] - sz * 2.1);
+        if (night) {
+          b.fillStyle = "rgba(255,214,140,.1)";
+          quad([G(X(0), y0), G(X(depth), y0), G(X(depth), y1), G(X(0), y1)]);
+          b.fill();
+        }
+      }
+    }
     function drawGround(b) {
       var _a;
       const { W, H, model: m } = v, y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
@@ -24137,18 +24226,7 @@ globalThis.SponsorArt = (() => {
           b.stroke();
         }
       }
-      if (acc >= 1) for (const side of [6, 2]) {
-        const a0 = P(side, 0.05, plaza + 1, 0), a1 = P(side, 0.95, plaza + 1, 0), b1 = P(side, 0.95, plaza + 9, 0), b0 = P(side, 0.05, plaza + 9, 0);
-        b.fillStyle = night ? "#12161b" : "#55595d";
-        poly(b, [a0, a1, b1, b0]);
-        b.fill();
-        const rc = rng(m.seed + side);
-        for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) if (rc() < 0.75) {
-          const pt = P(side, 0.1 + i * 0.09, plaza + 2.5 + row * 2.4, 0), cs = 1.5 + 2.2 * pt[2];
-          b.fillStyle = night ? ["#2a2f36", "#40362a"][i % 2] : ["#c43b3b", "#e8e8e8", "#2e5aa8", "#222", "#9aa1a8"][Math.floor(rc() * 5)];
-          b.fillRect(pt[0] - cs, pt[1] - cs * 0.5, cs * 2, cs);
-        }
-      }
+      if (acc >= 1) drawParking(b, plaza, acc, night);
       if (acc >= 3) {
         const pt = P(1, 0.5, plaza + 4, 0), w2 = v.cam.wn * 0.05 * pt[2] / Math.max(0.4, v.plan.k), h2 = w2 * 0.35;
         b.fillStyle = night ? "#1c2430" : "#d9dde2";
@@ -26643,8 +26721,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function crest(club, size = "") {
     const code = club.name.split(/\s+/).filter((word) => word.length > 2 || /^[A-Z]{2,}$/.test(word)).slice(0, 3).map((word) => word[0]).join("").toUpperCase() || club.name.slice(0, 2).toUpperCase();
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
-    const image = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || "") ? '<img decoding="async" src="' + club.crest + '" alt="">' : esc(code);
-    return '<span class="crest ' + size + '" style="--club:' + color + '" aria-hidden="true">' + image + "</span>";
+    const hasImage = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || "");
+    const image = hasImage ? '<img decoding="async" src="' + club.crest + '" alt="">' : esc(code);
+    const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255), lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
+    return '<span class="crest ' + size + (hasImage && lum < 0.16 ? " lite" : "") + '" style="--club:' + color + '" aria-hidden="true">' + image + "</span>";
   }
   function coachFace(name, club, size = "") {
     const color = /^#[0-9a-f]{6}$/i.test(club == null ? void 0 : club.color) ? club.color : "#1c7f6c";
@@ -27878,7 +27958,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       offset += part * c;
       return seg;
     }).join("");
-    return '<section class="panel fin-card fin-donut-card"><h3>' + title + '</h3><div class="fin-donut" data-total="' + esc(money(sign * total)) + '" data-title="' + esc(title) + '"><div class="fin-ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="' + r + '"/><g transform="rotate(-90 60 60)">' + segs + '</g></svg><div class="fin-center"><small>Total</small><b class="' + (sign < 0 ? "negative" : "positive") + '">' + short(sign * total) + '</b><em></em></div></div><ul class="fin-legend">' + sorted.map((line) => '<li><button type="button" class="fin-leg' + (finKind === line.kind ? " on" : "") + '" data-k="' + line.kind + '" data-action="fin-kind" data-value="' + line.kind + '" style="--k:' + finColor(line.kind) + '"><i>' + finIcon(line.kind, 14) + "</i><span>" + esc(line.label) + "</span><b>" + short(line.amount) + "</b><small>" + Math.round(Math.abs(line.amount) / total * 100) + "%</small></button></li>").join("") + "</ul></div></section>";
+    return '<section class="panel fin-card fin-donut-card"><h3>' + title + '</h3><div class="fin-donut" data-total="' + esc(short(sign * total)) + '" data-title="' + esc(title) + '"><div class="fin-ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="' + r + '"/><g transform="rotate(-90 60 60)">' + segs + '</g></svg><div class="fin-center"><small>Total</small><b class="' + (sign < 0 ? "negative" : "positive") + '">' + short(sign * total) + '</b><em></em></div></div><ul class="fin-legend">' + sorted.map((line) => '<li><button type="button" class="fin-leg' + (finKind === line.kind ? " on" : "") + '" data-k="' + line.kind + '" data-action="fin-kind" data-value="' + line.kind + '" style="--k:' + finColor(line.kind) + '"><i>' + finIcon(line.kind, 14) + "</i><span>" + esc(line.label) + "</span><b>" + short(line.amount) + "</b><small>" + Math.round(Math.abs(line.amount) / total * 100) + "%</small></button></li>").join("") + "</ul></div></section>";
   }
   function finFeed(club) {
     const filters = { all: "Tudo", in: "Entradas", out: "Saídas" };

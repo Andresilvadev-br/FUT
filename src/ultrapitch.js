@@ -577,6 +577,56 @@ globalThis.UltraPitch = (() => {
         for (let i = 0; i < 40; i++) { const x = r() * W, s = 5 + r() * 9; b.fillStyle = night ? '#0b130f' : '#355e34'; b.beginPath(); b.arc(x, y0 - s * .4, s, 0, 7); b.fill(); }
       }
     }
+    // Estacionamento atrás das cabeceiras: pátio de asfalto com vagas pintadas, carros em perspectiva (capô, teto e
+    // para-brisa) e placa "P". Cresce com o nível de acesso: 1 pátio de cada lado, depois mais fileiras e os cantos.
+    function drawParking(b, plaza, acc, night) {
+      const k = v.plan?.k ?? 1, G = (x, y) => v.cam.p(x / 1.05, y / .68, 0);
+      const quad = pts => { b.beginPath(); pts.forEach((pt, i) => i ? b.lineTo(pt[0], pt[1]) : b.moveTo(pt[0], pt[1])); b.closePath(); };
+      const colors = ['#c8352f', '#f1f1ee', '#2f63c0', '#1d2024', '#a7adb4', '#e0b53a', '#3a7d4a', '#7a2f3a', '#f1f1ee', '#a7adb4'];
+      const rows = acc >= 2 ? 3 : 2, stall = 2.7 * k, carL = 4.4 * k, carW = 1.85 * k;
+      for (const dir of [1, -1]) {
+        const x0 = dir > 0 ? 105 + (plaza + 1.5) * k : -(plaza + 1.5) * k;
+        const depth = (rows * 2 * 5.2 + (rows - 1) * 6.5 + 3) * k, y0 = 2, y1 = 66;
+        const X = u => x0 + dir * u; // u: metros para fora a partir da borda do pátio
+        // asfalto + meio-fio
+        b.fillStyle = night ? '#171b21' : '#4a4e53'; quad([G(X(0), y0), G(X(depth), y0), G(X(depth), y1), G(X(0), y1)]); b.fill();
+        b.strokeStyle = night ? '#2c323a' : '#b9b6ac'; b.lineWidth = 1.5; b.stroke();
+        const rc = rng((v.model.seed || 1) + (dir > 0 ? 71 : 73));
+        let u = 1.5 * k;
+        for (let row = 0; row < rows; row++) {
+          for (const half of [0, 1]) { // fileiras de costas uma para a outra
+            const a = u + half * 5.2 * k, z = a + 5.2 * k;
+            // faixas brancas das vagas
+            b.strokeStyle = night ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.62)'; b.lineWidth = 1;
+            for (let y = y0 + 1; y <= y1 - 1 + .01; y += stall) { const p1 = G(X(a), y), p2 = G(X(z), y); b.beginPath(); b.moveTo(p1[0], p1[1]); b.lineTo(p2[0], p2[1]); b.stroke(); }
+            // carros (dia de jogo: quase cheio)
+            for (let y = y0 + 1; y + stall <= y1 - 1 + .01; y += stall) {
+              if (rc() > (acc >= 2 ? .86 : .8)) continue;
+              const cy = y + stall / 2, c0 = a + (5.2 * k - carL) / 2, c1 = c0 + carL;
+              const body = colors[Math.floor(rc() * colors.length)];
+              const car = [G(X(c0), cy - carW / 2), G(X(c1), cy - carW / 2), G(X(c1), cy + carW / 2), G(X(c0), cy + carW / 2)];
+              b.fillStyle = 'rgba(0,0,0,.35)'; quad(car.map(pt => [pt[0] + 1, pt[1] + 1.2])); b.fill(); // sombra
+              b.fillStyle = night ? shade(body, -.65) : body; quad(car); b.fill();
+              // teto e para-brisa (o carro de frente para o corredor)
+              const front = half ? c0 : c1, back = half ? c1 : c0, s = half ? -1 : 1;
+              const r0 = back + s * carL * .28, r1 = back + s * carL * .68, w2 = carW * .36;
+              b.fillStyle = night ? 'rgba(0,0,0,.45)' : shade(body, -.22); quad([G(X(r0), cy - w2), G(X(r1), cy - w2), G(X(r1), cy + w2), G(X(r0), cy + w2)]); b.fill();
+              const g0 = r1, g1 = front - s * carL * .16;
+              b.fillStyle = night ? '#0d1218' : 'rgba(150,190,220,.85)'; quad([G(X(g0), cy - w2), G(X(g1), cy - w2 * 1.15), G(X(g1), cy + w2 * 1.15), G(X(g0), cy + w2)]); b.fill();
+              if (night && rc() < .25) { const fl = G(X(front), cy); b.fillStyle = 'rgba(255,240,200,.8)'; b.fillRect(fl[0] - 1, fl[1] - 1, 2, 2); }
+            }
+          }
+          u += 10.4 * k + 6.5 * k; // duas fileiras + corredor
+        }
+        // placa azul "P" na entrada
+        const sp = G(X(-.5 * k), 34), sz = Math.max(8, 2.6 * k * sp[2] * v.cam.m);
+        b.fillStyle = '#5d636b'; b.fillRect(sp[0] - 1, sp[1] - sz * 1.9, 2, sz * 1.9);
+        b.fillStyle = '#1f5fc4'; b.fillRect(sp[0] - sz / 2, sp[1] - sz * 2.6, sz, sz);
+        b.strokeStyle = '#fff'; b.lineWidth = 1; b.strokeRect(sp[0] - sz / 2 + 1, sp[1] - sz * 2.6 + 1, sz - 2, sz - 2);
+        b.fillStyle = '#fff'; b.font = '900 ' + Math.round(sz * .72) + 'px system-ui, sans-serif'; b.textAlign = 'center'; b.textBaseline = 'middle'; b.fillText('P', sp[0], sp[1] - sz * 2.1);
+        if (night) { b.fillStyle = 'rgba(255,214,140,.1)'; quad([G(X(0), y0), G(X(depth), y0), G(X(depth), y1), G(X(0), y1)]); b.fill(); }
+      }
+    }
     // Entorno do estádio em perspectiva: quarteirões, telhados, ruas com postes, árvores e estacionamento.
     // Só aparece onde a arquibancada não cobre (vãos, cantos, estádios pequenos).
     function drawGround(b) {
@@ -623,15 +673,7 @@ globalThis.UltraPitch = (() => {
         b.strokeStyle = night ? 'rgba(255,255,255,.04)' : 'rgba(255,255,255,.18)'; b.lineWidth = 1;
         for (let d = outer + 2; d < plaza - 1; d += 2.5) { poly(b, ringPoly(d)); b.stroke(); }
       }
-      if (acc >= 1) for (const side of [6, 2]) { // estacionamentos dos lados
-        const a0 = P(side, .05, plaza + 1, 0), a1 = P(side, .95, plaza + 1, 0), b1 = P(side, .95, plaza + 9, 0), b0 = P(side, .05, plaza + 9, 0);
-        b.fillStyle = night ? '#12161b' : '#55595d'; poly(b, [a0, a1, b1, b0]); b.fill();
-        const rc = rng(m.seed + side);
-        for (let row = 0; row < 3; row++) for (let i = 0; i < 9; i++) if (rc() < .75) {
-          const pt = P(side, .1 + i * .09, plaza + 2.5 + row * 2.4, 0), cs = 1.5 + 2.2 * pt[2];
-          b.fillStyle = night ? ['#2a2f36', '#40362a'][i % 2] : ['#c43b3b', '#e8e8e8', '#2e5aa8', '#222', '#9aa1a8'][Math.floor(rc() * 5)]; b.fillRect(pt[0] - cs, pt[1] - cs * .5, cs * 2, cs);
-        }
-      }
+      if (acc >= 1) drawParking(b, plaza, acc, night);
       if (acc >= 3) { // estação de metrô
         const pt = P(1, .5, plaza + 4, 0), w2 = v.cam.wn * .05 * pt[2] / Math.max(.4, v.plan.k), h2 = w2 * .35;
         b.fillStyle = night ? '#1c2430' : '#d9dde2'; b.fillRect(pt[0] - w2 / 2, pt[1] - h2, w2, h2);

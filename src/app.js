@@ -213,8 +213,11 @@
   function crest(club, size = '') {
     const code = club.name.split(/\s+/).filter(word => word.length > 2 || /^[A-Z]{2,}$/.test(word)).slice(0, 3).map(word => word[0]).join('').toUpperCase() || club.name.slice(0, 2).toUpperCase();
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    const image = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || '') ? '<img decoding="async" src="' + club.crest + '" alt="">' : esc(code);
-    return '<span class="crest ' + size + '" style="--club:' + color + '" aria-hidden="true">' + image + '</span>';
+    const hasImage = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || '');
+    const image = hasImage ? '<img decoding="async" src="' + club.crest + '" alt="">' : esc(code);
+    // Escudo com imagem em clube de cor escura (preto, grafite, azul-marinho): fundo claro, senão o escudo some.
+    const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255), lum = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
+    return '<span class="crest ' + size + (hasImage && lum < .16 ? ' lite' : '') + '" style="--club:' + color + '" aria-hidden="true">' + image + '</span>';
   }
   // Personagem do treinador: rosto, cabelo (ou boné do clube), terno e gravata na cor do clube. A aparência sai do nome,
   // então cada treinador tem sempre a mesma cara.
@@ -1620,7 +1623,7 @@
       offset += part * c;
       return seg;
     }).join('');
-    return '<section class="panel fin-card fin-donut-card"><h3>' + title + '</h3><div class="fin-donut" data-total="' + esc(money(sign * total)) + '" data-title="' + esc(title) + '">' +
+    return '<section class="panel fin-card fin-donut-card"><h3>' + title + '</h3><div class="fin-donut" data-total="' + esc(short(sign * total)) + '" data-title="' + esc(title) + '">' +
       '<div class="fin-ring"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="' + r + '"/><g transform="rotate(-90 60 60)">' + segs + '</g></svg><div class="fin-center"><small>Total</small><b class="' + (sign < 0 ? 'negative' : 'positive') + '">' + short(sign * total) + '</b><em></em></div></div>' +
       '<ul class="fin-legend">' + sorted.map(line => '<li><button type="button" class="fin-leg' + (finKind === line.kind ? ' on' : '') + '" data-k="' + line.kind + '" data-action="fin-kind" data-value="' + line.kind + '" style="--k:' + finColor(line.kind) + '">' +
         '<i>' + finIcon(line.kind, 14) + '</i><span>' + esc(line.label) + '</span><b>' + short(line.amount) + '</b><small>' + Math.round(Math.abs(line.amount) / total * 100) + '%</small></button></li>').join('') + '</ul></div></section>';
