@@ -17,7 +17,7 @@ function serialLocks() {
 }
 
 const catalog = V2.defaultCatalog();
-const career = (coaches = [{ name: 'A', clubId: 'bra-1-1' }]) => V2.createCareer(catalog, ['BRA', 'ARG'], coaches, 'foundation');
+const career = (coaches = [{ name: 'A', clubId: 'bra-1-1' }]) => V2.createCareer(catalog, ['BRA', 'ARG'], coaches, 'foundation', { maxCoaches: 10 }); // até 10: saves antigos
 
 test('gravação atômica preserva o índice e a revisão anterior sob falta de espaço', async () => {
   const values = new Map();

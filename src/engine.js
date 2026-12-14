@@ -407,11 +407,15 @@ globalThis.V2 = (() => {
   const defaultOptions = () => ({ estaduais: true, regionais: Object.keys(REGIONAIS), selecoes: true });
   // Criação da carreira em etapas reais (a tela "O início" mostra cada uma quando termina de verdade).
   // Cada yield devolve { step, ...números da etapa }; o valor final é o estado pronto.
+  const MAX_COACHES = 5;
   function* careerSteps(catalog, selected, coaches, seed = Date.now(), options = {}) {
     const active = [...new Set(selected)].filter(code => catalog.leagues[code]);
     const activeCountries = new Set(active);
     const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => activeCountries.has(club.country) && !club.guest));
-    if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > 10) throw Error('Selecione os países e cadastre de um a dez treinadores.');
+    // Carreira nova: até 5 treinadores (MultiView mostra todas as partidas ao mesmo tempo). Saves antigos com mais seguem valendo;
+    // options.maxCoaches só existe para reproduzir esses saves nos testes.
+    const maxCoaches = Math.min(10, options.maxCoaches || MAX_COACHES);
+    if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > maxCoaches) throw Error('Selecione os países e cadastre de um a ' + (maxCoaches === 5 ? 'cinco' : maxCoaches) + ' treinadores.');
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
@@ -5411,6 +5415,6 @@ globalThis.V2 = (() => {
     acceptRetirement, boardConfidence, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
+    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

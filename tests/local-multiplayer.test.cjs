@@ -97,9 +97,16 @@ function checkPersisted(state, round, weekBefore) {
   assert.equal(state.activeCoach, 0);
 }
 
-test('rodadas completas com 1 a 10 treinadores em dez países, com intervalos e intervenções', () => {
+test('carreira nova aceita até 5 treinadores; saves antigos com até 10 continuam jogando', () => {
+  const people = n => COUNTRIES.slice(0, n).map((code, i) => ({ name: 'Técnico ' + (i + 1), clubId: firstClub(code) }));
+  assert.equal(V2.MAX_COACHES, 5);
+  assert.ok(V2.createCareer(catalog, COUNTRIES, people(5), 'f05-cinco').coaches.length === 5);
+  assert.throws(() => V2.createCareer(catalog, COUNTRIES, people(6), 'f05-seis'), /cinco treinadores/);
+});
+
+test('rodadas completas com 1 a 10 treinadores em dez países, com intervalos e intervenções (6 a 10: saves antigos)', () => {
   for (let count = 1; count <= 10; count++) {
-    let state = V2.createCareer(catalog, COUNTRIES, COUNTRIES.slice(0, count).map((code, i) => ({ name: 'Técnico ' + (i + 1), clubId: firstClub(code) })), 'f05-' + count);
+    let state = V2.createCareer(catalog, COUNTRIES, COUNTRIES.slice(0, count).map((code, i) => ({ name: 'Técnico ' + (i + 1), clubId: firstClub(code) })), 'f05-' + count, count > 5 ? { maxCoaches: 10 } : {});
     for (let r = 0; r < 2; r++) {
       const week = state.week;
       const played = playLiveRound(state);
