@@ -3,6 +3,28 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.1.1',
+    date: '2026-12-14',
+    title: 'Partida mais fluida e lances com sentido',
+    summary: 'A partida 2.5D ficou mais suave e os lances respeitam o futebol: escanteio nasce do ataque, ninguém recebe impedido à toa, o goleiro fica na área e a defesa disputa a bola longa.',
+    highlights: [
+      { demo: 'steps', title: 'Lance em 1x só no que importa', text: 'Gol, bola na trave e defesa do goleiro voltam sozinhos para 1x; o resto segue na velocidade que você escolheu.' },
+      { demo: 'steps', title: 'Defesa viva', text: 'Em lançamento longo o zagueiro corre para disputar a bola, e quem avança sem marcação é fechado pelo defensor mais próximo.' }
+    ],
+    novidades: ['Ícones desenhados no lugar dos emojis nos controles da partida.'],
+    melhorias: [
+      'Escanteio sempre nasce de um ataque de quem vai cobrar.',
+      'Atacantes acompanham a linha da defesa e os passes evitam quem está impedido.',
+      'O goleiro não sai da área; bola fora dela fica com um jogador de linha.',
+      'Botões do Mercado alinhados em colunas.'
+    ],
+    otimizacoes: ['Ritmo da animação suavizado, placas de publicidade em cache e prévia do estádio pausada durante a partida.'],
+    correcoes: [
+      'A partida não mostra mais "Fim" com lances ainda acontecendo; os jogadores saem de campo no apito final.',
+      'Atacante cortado no topo da Escalação.'
+    ]
+  },
+  {
     version: '2.1.0',
     date: '2026-12-14',
     title: 'Imersão no futebol',
