@@ -22781,8 +22781,10 @@ globalThis.SponsorArt = (() => {
       const W = Math.max(120, Math.round(box.width)), H = Math.max(80, Math.round(box.height));
       v.cfg = get();
       v.q = QUALITY[quality()] || QUALITY.media;
-      v.lowDetail = W * H < 17e4;
-      const dpr = Math.min(globalThis.devicePixelRatio || 1, v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
+      const phone = isMobile() && !opts.multi;
+      v.lowDetail = !phone && W * H < 17e4;
+      const phoneDpr = { baixa: 1.5, media: 2.25, alta: 2.75, ultra: 3 }[quality()] || 2.25;
+      const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
       if (W === v.W && H === v.H && dpr === v.dpr && !v.dirtyStatic) return;
       v.W = W;
       v.H = H;
@@ -28119,7 +28121,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         fresh = true;
       }
       const el = Object.fromEntries([...root.querySelectorAll("[data-mm]")].map((node) => [node.dataset.mm, node]));
-      const view2 = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry) });
+      const view2 = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry), multi: roots.length > 1 });
       view2.setup(upModel(index));
       live.upViews[index] = view2;
       const mm = { index, root, dir, view: view2, el, key: "", labels: /* @__PURE__ */ new Map(), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };

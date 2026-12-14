@@ -3338,7 +3338,7 @@
       if (!dir) { dir = live.mmDir[index] = window.BrasfcPitch.create(); dir.seen = entry.match.events.length; fresh = true; }
       const el = Object.fromEntries([...root.querySelectorAll('[data-mm]')].map(node => [node.dataset.mm, node]));
       // O desenho (camadas do estádio em cache) é refeito no canvas novo; a emoção da torcida recomeça calma.
-      const view = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry) });
+      const view = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry), multi: roots.length > 1 });
       view.setup(upModel(index));
       live.upViews[index] = view;
       const mm = { index, root, dir, view, el, key: '', labels: new Map(), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
