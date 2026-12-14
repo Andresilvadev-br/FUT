@@ -5061,6 +5061,7 @@
     const ready = load();
     await cinema.opening({ ready, status: () => loadingStep });
     await ready;
+    await celebrateUpdate();
     if (cinema.pendingNews()) await cinema.whatsNew();
   }
   async function load() {
@@ -5086,7 +5087,25 @@
     }
     render();
     const updated = /^atualizado=\d+\.\d+\.\d+$/.test(hash) ? hash.slice(11) : '';
-    if (!window.BrasfcUpdate?.welcome(updated, APP_VERSION) && updated) announce('Jogo atualizado para a versão ' + updated + '.');
+    // Quem acabou de ver o pop-up completo (baixar → reiniciar) ganha só a vinheta curta; nos outros casos
+    // (o app se atualizou sozinho ao abrir) a comemoração inteira toca em init(), depois da abertura.
+    let full = '';
+    try { full = localStorage.getItem('brasfc-v2:recem-atualizado') || ''; } catch { /* sem armazenamento */ }
+    if (full && full === APP_VERSION) { window.BrasfcUpdate?.welcome(updated, APP_VERSION); rememberVersion(); }
+    else try { localStorage.removeItem('brasfc-v2:recem-atualizado'); } catch { /* sem armazenamento */ }
+  }
+  /* ---------- versão nova: comemoração na primeira abertura ---------- */
+  const OPENED = 'brasfc-v2:versao-aberta';
+  function rememberVersion() { try { localStorage.setItem(OPENED, APP_VERSION); } catch { /* sem armazenamento */ } }
+  async function celebrateUpdate() {
+    let last = '';
+    try { last = localStorage.getItem(OPENED) || localStorage.getItem('brasfc-v2:novidades-vistas') || ''; } catch { return; }
+    rememberVersion();
+    // Instalação nova (nunca abriu) não comemora; só quem veio de uma versão anterior.
+    if (!last || !newerVersion(APP_VERSION, last) || !window.BrasfcUpdate?.celebrate) return;
+    const entry = (window.BRASFC_CHANGELOG || []).find(item => item.version === APP_VERSION);
+    const items = entry ? [...(entry.novidades || []), ...(entry.correcoes || []), ...(entry.melhorias || [])].map(text => text.split(/(?<=\.)\s|:\s/)[0].replace(/[.:]$/, '')) : [];
+    await window.BrasfcUpdate.celebrate({ from: last, to: APP_VERSION, name: entry?.title || '', items });
   }
   init();
 })();

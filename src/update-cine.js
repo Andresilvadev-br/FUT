@@ -176,16 +176,18 @@ globalThis.BrasfcUpdate = (() => {
     root.querySelector('.upd-wait').textContent = 'Reiniciando sozinho em instantes para você entrar em campo com a versão nova.';
     setState('ready'); burst = 1;
     // Contagem regressiva no botão: reinicia sozinho.
-    countdown = 8;
+    countdown = opts.celebrate ? 6 : 8;
     const ring = root.querySelector('.upd-count circle');
     if (ring) { ring.style.animation = 'none'; ring.getBoundingClientRect(); ring.style.animation = 'updCount ' + countdown + 's linear forwards'; }
     const label = root.querySelector('[data-upd="restart"] span');
     clearInterval(timer);
-    const tick = () => { label.textContent = 'Reiniciar agora (' + countdown + ')'; if (countdown-- <= 0) { clearInterval(timer); restart(); } };
+    const word = opts.celebrate ? 'Entrar em campo' : 'Reiniciar agora';
+    const tick = () => { label.textContent = word + ' (' + countdown + ')'; if (countdown-- <= 0) { clearInterval(timer); restart(); } };
     tick(); timer = setInterval(tick, 1000);
   }
   async function restart() {
     clearInterval(timer);
+    if (opts.celebrate) { close(); return; }
     if (state === 'restarting') return;
     setState('restarting');
     try { await opts.beforeRestart?.(); } catch { /* o save já foi gravado no último passo */ }
@@ -198,6 +200,7 @@ globalThis.BrasfcUpdate = (() => {
     node.querySelector('.upd').classList.add('out');
     setTimeout(() => { node.remove(); if (root === node) { root = null; cancelAnimationFrame(raf); raf = 0; sparks = []; } }, calm() ? 0 : 420);
     opts.onClose?.();
+    const done = finished; finished = null; done?.();
   }
   function click(event) {
     const action = event.target.closest('[data-upd]')?.dataset.upd;
@@ -217,7 +220,7 @@ globalThis.BrasfcUpdate = (() => {
       else if (!event.shiftKey && document.activeElement === last) { event.preventDefault(); first.focus(); }
     }
   }
-  let wired = false;
+  let wired = false, finished = null;
   // options: { current, latest, name, body, date, bytes, page, launcher, beforeRestart, onClose }
   function open(options) {
     if (root) return;
@@ -230,6 +233,45 @@ globalThis.BrasfcUpdate = (() => {
     if (!wired) { wired = true; document.addEventListener('keydown', key, true); host()?.addEventListener('message', onHost); }
     startFx();
     setTimeout(() => root?.querySelector('.upd-go')?.focus({ preventScroll: true }), calm() ? 0 : 900);
+  }
+
+  /* ---------- comemoração: o jogo abriu numa versão nova ----------
+   * O app (exe, APK ou site) já se atualiza sozinho ao abrir, sem passar pelo pop-up. Na primeira abertura de cada
+   * versão nova a mesma sequência toca do mesmo jeito: anel enchendo pelas etapas, explosão, "Versão X instalada!",
+   * o que há de novo e um botão "Entrar em campo" com contagem regressiva. Devolve uma promessa que resolve ao fechar. */
+  function celebrate({ from, to, name = '', items = [] }) {
+    if (root) return Promise.resolve();
+    open({ current: from || to, latest: to, name, body: '', page: '#', launcher: false, celebrate: true });
+    return new Promise(resolve => {
+      finished = resolve;
+      const card = root.querySelector('.upd-busy');
+      card.querySelector('.upd-error-actions')?.remove();
+      card.querySelector('.upd-ready-actions .upd-later')?.remove();
+      card.querySelector('.upd-ready-actions [data-upd="restart"] span').textContent = 'Entrar em campo';
+      card.querySelector('.upd-busy-title').textContent = 'Atualizando para a versão ' + to;
+      card.querySelector('.upd-wait').textContent = from && from !== to ? 'Da ' + from + ' para a ' + to + '. Seus jogos salvos continuam intactos.' : 'Seus jogos salvos continuam intactos.';
+      if (items.length) card.querySelector('.upd-wait').insertAdjacentHTML('afterend', '<ul class="upd-notes upd-cele-notes">' + items.slice(0, 3).map((item, i) => '<li style="--i:' + i + '">' + esc(item) + '</li>').join('') + '</ul>');
+      target = 0; shown = 0; paintRing(); setState('busy');
+      // Download simulado em três atos (baixar, conferir, instalar), no ritmo do pop-up de verdade.
+      const total = calm() || lowFx() ? 0 : 2600, start = performance.now();
+      const step = () => {
+        if (!root || !opts.celebrate) return;
+        const t = total ? Math.min(1, (performance.now() - start) / total) : 1;
+        target = Math.round(1000 * (1 - Math.pow(1 - t, 2.2)));
+        if (calm() || lowFx()) { shown = target; paintRing(); }
+        const stages = root.querySelectorAll('.upd-stages li'), at = t < .45 ? 0 : t < .8 ? 1 : 2;
+        stages.forEach((li, i) => { li.classList.toggle('done', at > i || t >= 1); li.classList.toggle('now', at === i && t < 1); });
+        if (t < 1) { requestAnimationFrame(step); return; }
+        setTimeout(() => {
+          if (!root) return;
+          ready(to);
+          try { localStorage.removeItem(FLAG); } catch { /* sem armazenamento */ }
+          root.querySelector('.upd-busy-title').textContent = 'Versão ' + to + ' instalada!';
+          root.querySelector('.upd-wait').textContent = 'Tudo pronto. Bora para o campo com as novidades.';
+        }, total ? 350 : 0);
+      };
+      requestAnimationFrame(step);
+    });
   }
 
   /* ---------- vinheta depois do reinício ---------- */
@@ -249,5 +291,5 @@ globalThis.BrasfcUpdate = (() => {
     setTimeout(() => node.remove(), calm() ? 1700 : 3600);
     return true;
   }
-  return { open, welcome, get open_() { return !!root; } };
+  return { open, welcome, celebrate, get open_() { return !!root; } };
 })();

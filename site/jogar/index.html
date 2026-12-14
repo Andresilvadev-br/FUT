@@ -2458,6 +2458,8 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 .upd-notes { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
 .upd-notes li { position: relative; padding: 10px 14px 10px 38px; border-radius: 12px; background: #ffffff08; border: 1px solid #ffffff10; color: #d5dee8; font-size: .92rem; line-height: 1.4;
   animation: updLine .6s calc(1.2s + var(--i) * 110ms) cubic-bezier(.16,1,.3,1) both; }
+.upd-cele-notes li { text-align: left; }
+.upd-card { max-height: calc(100vh - 24px); overflow-y: auto; }
 .upd-notes li::before { content: '✦'; position: absolute; left: 14px; top: 10px; color: var(--accent); }
 .upd-chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .upd-chips span { padding: 6px 12px; border-radius: 99px; background: #ffffff0c; border: 1px solid #ffffff14; font-size: .78rem; color: #b8c6d4; font-weight: 700; }
@@ -17587,6 +17589,20 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.9.1",
+    date: "2026-12-14",
+    title: "Celular afinado",
+    summary: "A tela de atualização volta a aparecer sempre que o jogo muda de versão, e várias telas ficaram melhores no celular.",
+    highlights: [],
+    novidades: ["A animação de atualização aparece toda vez que o jogo abre numa versão nova, mesmo quando ele já se atualizou sozinho."],
+    melhorias: [
+      "Ranking de clubes e de treinadores cabe na tela do celular, com pódio mais compacto.",
+      "Jogos salvos, peneira e juniores reorganizados no celular: nada sai do painel e os nomes não quebram mais letra por letra."
+    ],
+    otimizacoes: [],
+    correcoes: ["O botão de fechar as histórias não fica mais escondido embaixo da barra do celular."]
+  },
+  {
     version: "1.9.0",
     date: "2026-12-14",
     title: "Mundo completo",
@@ -18931,7 +18947,7 @@ globalThis.SponsorArt = (() => {
     root.querySelector(".upd-wait").textContent = "Reiniciando sozinho em instantes para você entrar em campo com a versão nova.";
     setState("ready");
     burst = 1;
-    countdown = 8;
+    countdown = opts.celebrate ? 6 : 8;
     const ring = root.querySelector(".upd-count circle");
     if (ring) {
       ring.style.animation = "none";
@@ -18940,8 +18956,9 @@ globalThis.SponsorArt = (() => {
     }
     const label = root.querySelector('[data-upd="restart"] span');
     clearInterval(timer);
+    const word = opts.celebrate ? "Entrar em campo" : "Reiniciar agora";
     const tick = () => {
-      label.textContent = "Reiniciar agora (" + countdown + ")";
+      label.textContent = word + " (" + countdown + ")";
       if (countdown-- <= 0) {
         clearInterval(timer);
         restart();
@@ -18953,6 +18970,10 @@ globalThis.SponsorArt = (() => {
   async function restart() {
     var _a;
     clearInterval(timer);
+    if (opts.celebrate) {
+      close();
+      return;
+    }
     if (state === "restarting") return;
     setState("restarting");
     try {
@@ -18980,6 +19001,9 @@ globalThis.SponsorArt = (() => {
       }
     }, calm() ? 0 : 420);
     (_a = opts.onClose) == null ? void 0 : _a.call(opts);
+    const done = finished;
+    finished = null;
+    done == null ? void 0 : done();
   }
   function click(event) {
     var _a;
@@ -19008,7 +19032,7 @@ globalThis.SponsorArt = (() => {
       }
     }
   }
-  let wired = false;
+  let wired = false, finished = null;
   function open(options) {
     var _a;
     if (root) return;
@@ -19033,6 +19057,55 @@ globalThis.SponsorArt = (() => {
       return (_a2 = root == null ? void 0 : root.querySelector(".upd-go")) == null ? void 0 : _a2.focus({ preventScroll: true });
     }, calm() ? 0 : 900);
   }
+  function celebrate({ from, to, name = "", items = [] }) {
+    if (root) return Promise.resolve();
+    open({ current: from || to, latest: to, name, body: "", page: "#", launcher: false, celebrate: true });
+    return new Promise((resolve) => {
+      var _a, _b;
+      finished = resolve;
+      const card = root.querySelector(".upd-busy");
+      (_a = card.querySelector(".upd-error-actions")) == null ? void 0 : _a.remove();
+      (_b = card.querySelector(".upd-ready-actions .upd-later")) == null ? void 0 : _b.remove();
+      card.querySelector('.upd-ready-actions [data-upd="restart"] span').textContent = "Entrar em campo";
+      card.querySelector(".upd-busy-title").textContent = "Atualizando para a versão " + to;
+      card.querySelector(".upd-wait").textContent = from && from !== to ? "Da " + from + " para a " + to + ". Seus jogos salvos continuam intactos." : "Seus jogos salvos continuam intactos.";
+      if (items.length) card.querySelector(".upd-wait").insertAdjacentHTML("afterend", '<ul class="upd-notes upd-cele-notes">' + items.slice(0, 3).map((item, i) => '<li style="--i:' + i + '">' + esc(item) + "</li>").join("") + "</ul>");
+      target = 0;
+      shown = 0;
+      paintRing();
+      setState("busy");
+      const total = calm() || lowFx() ? 0 : 2600, start = performance.now();
+      const step = () => {
+        if (!root || !opts.celebrate) return;
+        const t = total ? Math.min(1, (performance.now() - start) / total) : 1;
+        target = Math.round(1e3 * (1 - Math.pow(1 - t, 2.2)));
+        if (calm() || lowFx()) {
+          shown = target;
+          paintRing();
+        }
+        const stages = root.querySelectorAll(".upd-stages li"), at = t < 0.45 ? 0 : t < 0.8 ? 1 : 2;
+        stages.forEach((li, i) => {
+          li.classList.toggle("done", at > i || t >= 1);
+          li.classList.toggle("now", at === i && t < 1);
+        });
+        if (t < 1) {
+          requestAnimationFrame(step);
+          return;
+        }
+        setTimeout(() => {
+          if (!root) return;
+          ready(to);
+          try {
+            localStorage.removeItem(FLAG);
+          } catch {
+          }
+          root.querySelector(".upd-busy-title").textContent = "Versão " + to + " instalada!";
+          root.querySelector(".upd-wait").textContent = "Tudo pronto. Bora para o campo com as novidades.";
+        }, total ? 350 : 0);
+      };
+      requestAnimationFrame(step);
+    });
+  }
   function welcome(version, current) {
     let flagged = "";
     try {
@@ -19054,7 +19127,7 @@ globalThis.SponsorArt = (() => {
     setTimeout(() => node.remove(), calm() ? 1700 : 3600);
     return true;
   }
-  return { open, welcome, get open_() {
+  return { open, welcome, celebrate, get open_() {
     return !!root;
   } };
 })();
@@ -22015,7 +22088,7 @@ globalThis.SponsorArt = (() => {
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.9.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.9.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -27447,6 +27520,7 @@ globalThis.SponsorArt = (() => {
     const ready = load();
     await cinema.opening({ ready, status: () => loadingStep });
     await ready;
+    await celebrateUpdate();
     if (cinema.pendingNews()) await cinema.whatsNew();
   }
   async function load() {
@@ -27475,7 +27549,39 @@ globalThis.SponsorArt = (() => {
     }
     render();
     const updated = /^atualizado=\d+\.\d+\.\d+$/.test(hash) ? hash.slice(11) : "";
-    if (!((_a2 = window.BrasfcUpdate) == null ? void 0 : _a2.welcome(updated, APP_VERSION)) && updated) announce("Jogo atualizado para a versão " + updated + ".");
+    let full = "";
+    try {
+      full = localStorage.getItem("brasfc-v2:recem-atualizado") || "";
+    } catch {
+    }
+    if (full && full === APP_VERSION) {
+      (_a2 = window.BrasfcUpdate) == null ? void 0 : _a2.welcome(updated, APP_VERSION);
+      rememberVersion();
+    } else try {
+      localStorage.removeItem("brasfc-v2:recem-atualizado");
+    } catch {
+    }
+  }
+  const OPENED = "brasfc-v2:versao-aberta";
+  function rememberVersion() {
+    try {
+      localStorage.setItem(OPENED, APP_VERSION);
+    } catch {
+    }
+  }
+  async function celebrateUpdate() {
+    var _a2;
+    let last = "";
+    try {
+      last = localStorage.getItem(OPENED) || localStorage.getItem("brasfc-v2:novidades-vistas") || "";
+    } catch {
+      return;
+    }
+    rememberVersion();
+    if (!last || !newerVersion(APP_VERSION, last) || !((_a2 = window.BrasfcUpdate) == null ? void 0 : _a2.celebrate)) return;
+    const entry = (window.BRASFC_CHANGELOG || []).find((item) => item.version === APP_VERSION);
+    const items = entry ? [...entry.novidades || [], ...entry.correcoes || [], ...entry.melhorias || []].map((text) => text.split(new RegExp("(?<=\\.)\\s|:\\s"))[0].replace(/[.:]$/, "")) : [];
+    await window.BrasfcUpdate.celebrate({ from: last, to: APP_VERSION, name: (entry == null ? void 0 : entry.title) || "", items });
   }
   init();
 })();

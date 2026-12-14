@@ -3,6 +3,20 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.9.1',
+    date: '2026-12-14',
+    title: 'Celular afinado',
+    summary: 'A tela de atualização volta a aparecer sempre que o jogo muda de versão, e várias telas ficaram melhores no celular.',
+    highlights: [],
+    novidades: ['A animação de atualização aparece toda vez que o jogo abre numa versão nova, mesmo quando ele já se atualizou sozinho.'],
+    melhorias: [
+      'Ranking de clubes e de treinadores cabe na tela do celular, com pódio mais compacto.',
+      'Jogos salvos, peneira e juniores reorganizados no celular: nada sai do painel e os nomes não quebram mais letra por letra.'
+    ],
+    otimizacoes: [],
+    correcoes: ['O botão de fechar as histórias não fica mais escondido embaixo da barra do celular.']
+  },
+  {
     version: '1.9.0',
     date: '2026-12-14',
     title: 'Mundo completo',
