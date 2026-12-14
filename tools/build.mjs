@@ -39,6 +39,7 @@ for (const [placeholder, name] of Object.entries({
   APP_CINEMA: 'cinema.js',
   APP_PITCH: 'pitch2d.js',
   APP_ULTRAPITCH: 'ultrapitch.js',
+  APP_SCREENUI: 'screen-ui.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');

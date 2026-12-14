@@ -320,7 +320,9 @@
         text: fmt(countries) + ' países, ' + fmt(clubs) + ' clubes e ' + fmt(players) + ' jogadores. Atualize o banco ou importe patches.' },
       { id: 'news', label: 'Novidades', action: 'news', value: '', kicker: 'Versão ' + APP_VERSION, title: news?.title || 'Novidades', text: news?.summary || '' },
       { id: 'graphics', label: 'Gráficos', action: 'graphics', value: '', kicker: 'Gráficos e animações', title: 'Do Econômico ao Ultra Cinematic',
-        text: 'Ajuste partículas, efeitos e a cena do estádio para o seu computador.' }
+        text: 'Ajuste partículas, efeitos e a cena do estádio para o seu computador.' },
+      { id: 'screen', label: 'Tela de jogo', action: 'screen-ui', value: '', kicker: 'Stadium Experience', title: window.UltraPitch?.active() ? 'UltraPitch 2D' : 'Modo Clássico',
+        text: 'Escolha entre o modo Clássico e a UltraPitch 2D, com estádios vivos, torcida reativa e vários jogos lado a lado. Personalize interface, campo, estádio, torcida e áudio.' }
     ];
   }
   let menuFocus = '';
@@ -676,6 +678,7 @@
         '<button type="button" class="tool' + (MAIN_TABS.includes(id) ? '' : ' tool-extra') + '" data-umx-press data-action="view" data-value="' + id + '"' + (view === id ? ' aria-current="page"' : '') + '>' +
         icon(ico, 22) + '<span' + (SHORT_TABS[id] ? ' data-short="' + SHORT_TABS[id] + '"' : '') + '>' + title + '</span></button>').join('') +
       '<button type="button" class="tool tool-extra" data-action="options">' + icon('options', 22) + '<span>Opções</span></button>' +
+      '<button type="button" class="tool tool-extra" data-action="screen-ui">' + icon('play', 22) + '<span>Tela de jogo</span></button>' +
       // Celular: o menu principal fica no painel "Mais" (a marca some da barra).
       '<button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon('home', 22) + '<span>Menu principal</span></button>' +
       // No celular, as abas menos usadas ficam no "Mais" (src/mobile.js abre a grade com todas).
@@ -2434,7 +2437,7 @@
     } else if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
-        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + screenOptions() + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Tela de jogo', 'screen-ui', '', 'big') + '</div><div class="menu-pair">' + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + screenOptions() + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
     } else if (modal.type === 'fired') {
       const coach = career.coaches[modal.coach];
       const offers = V2.jobsOf(career, modal.coach);
@@ -3194,6 +3197,37 @@
     upRelayout();
   }
   // Troca a disposição da grade animando cada painel da posição antiga para a nova (FLIP).
+  /* Tela de jogo (src/screen-ui.js): só muda o desenho. Durante a rodada ao vivo, os painéis são refeitos sem mexer na simulação. */
+  function screenTeams() {
+    if (!career) return null;
+    let home, away;
+    const focus = live ? mobileFocus() : -1;
+    if (focus >= 0) { const fixture = live.entries[focus].fixture; home = teamOf(fixture.home); away = teamOf(fixture.away); }
+    else {
+      const id = career.coaches[actingIndex()]?.clubId; home = id && teamOf(id);
+      if (!home) return null;
+      away = Object.values(career.clubs || {}).find(other => other.id !== home.id && other.division === home.division && other.country === home.country);
+    }
+    if (!home || !away) return null;
+    const capacity = home.capacity || V2.capacityOf(home);
+    return { home, away, capacity, crowd: Math.round(capacity * .85), homeLook: kitColors(home), awayLook: kitColors(away) };
+  }
+  function openScreenUI() {
+    if (!window.UltraPitchUI) return;
+    const wasActive = window.UltraPitch.active();
+    UltraPitchUI.open({
+      umx: reduceMotion() ? null : umx,
+      teams: () => { try { return screenTeams(); } catch { return null; } },
+      onChange(cfg, full) {
+        if (!live) return;
+        if (full) upRelayout(); else for (const view of Object.values(live.upViews || {})) view.refresh();
+      },
+      onClose() {
+        if (live) upRelayout();
+        else if (wasActive !== window.UltraPitch.active() || route === 'home') render();
+      },
+    });
+  }
   function upRelayout() {
     const before = new Map([...document.querySelectorAll('#live .upx')].map(node => [node.dataset.mm, node.getBoundingClientRect()]));
     const node = document.querySelector('#live');
@@ -3378,7 +3412,7 @@
     const upcoming = live.waiting ? live.panels[nextStage()] : null;
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
-      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('');
+      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') + btn('Tela de jogo', 'screen-ui', '', 'small');
     const mode = live.subs !== null ? ' subs-mode' : upLive() && mobileFocus() >= 0 ? ' mm-mode up-mode' : splitView() ? ' split-mode' : '';
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
@@ -4116,6 +4150,7 @@
       case 'fullscreen': await window.BRASFCMobile?.fullscreen(); render(); break;
       case 'news': await cinema.whatsNew({ history: true }); break;
       case 'graphics': await cinema.openSettings(); break;
+      case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
@@ -4687,7 +4722,7 @@
     }
   }
   const instant = ['postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'live-speed', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'screen-ui', 'live-speed', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
     if (!target || pending) return;
