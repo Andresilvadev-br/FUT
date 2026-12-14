@@ -1142,3 +1142,10 @@ html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-ca
 .office-meters div { display: grid; grid-template-columns: 70px 1fr 28px; align-items: center; gap: 6px; }
 .om-bar { height: 6px; border-radius: 6px; background: #ffffff14; overflow: hidden; } .om-bar i { display: block; height: 100%; border-radius: 6px; }
 html[data-mob] .office-opts { grid-template-columns: 1fr; }
+
+/* Mercado: ações em colunas fixas (Observar | Oferta | Pré-contrato), alinhadas em todas as linhas */
+.market-table td.mk-acts-cell { text-align: right; white-space: nowrap; width: 1%; }
+.mk-acts { display: inline-grid; grid-template-columns: 92px 76px 108px; gap: 6px; align-items: center; justify-content: end; }
+.mk-acts > button { width: 100%; margin: 0; justify-content: center; text-align: center; }
+.mk-acts > .mk-gap { display: block; }
+html[data-mob] .mk-acts { grid-template-columns: 78px 66px 96px; gap: 4px; }

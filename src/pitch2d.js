@@ -83,7 +83,18 @@
         }
       }
       u += Math.sin(d.t * .9 + p.seed) * 1.1; v += Math.cos(d.t * .7 + p.seed * 1.7) * 1.4;
+      // Sem impedimento à toa: com a bola, ninguém fica além do último defensor (impedimento só quando o motor manda).
+      if (attacking && !p.keeper) u = Math.min(u, onsideLine(side) - .8);
       return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
+    }
+    // Linha de impedimento de quem ataca (no referencial dele): o último defensor de linha ou a bola, nunca antes do meio.
+    function onsideLine(side) {
+      if (d.lineAt?.t === d.t && d.lineAt.side === side) return d.lineAt.u;
+      let last = 50;
+      for (const q of d.players.values()) if (q.side !== side && !q.keeper) last = Math.max(last, U(side, q.x));
+      const u = Math.max(last, ballU(side));
+      d.lineAt = { t: d.t, side, u };
+      return u;
     }
     // Saída de bola: cada um na sua metade.
     function kickoffSpot(p, side) {
@@ -129,9 +140,12 @@
       d.owner = null; d.drib = null;
       return d.flight.dur;
     }
-    function place(x, y) { d.ball.x = x; d.ball.y = y; d.ball.z = 0; d.flight = null; }
+    // Bola recolocada (bola parada, saída): ninguém fica "grudado" nela de onde estava.
+    function place(x, y) { d.ball.x = x; d.ball.y = y; d.ball.z = 0; d.flight = null; d.owner = null; d.drib = null; }
     function giveTo(p) {
       if (!p) return;
+      // Goleiro só fica com a bola dentro da área dele; fora dela quem pega é o jogador de linha mais perto.
+      if (p.keeper && (U(p.side, d.ball.x) > 17 || d.ball.y < 20 || d.ball.y > 80)) p = nearest(field(p.side), d.ball.x, d.ball.y) || p;
       if (d.poss !== p.side) { d.lost = { side: d.poss, t: d.t }; d.won = { side: p.side, t: d.t }; }
       d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null; d.ball.z = 0;
     }
@@ -222,7 +236,9 @@
         let w = back ? (gain < 0 ? 1.4 : .25) : Math.exp(clamp(gain, -25, 30) / forward);
         w *= Math.exp(-Math.pow((m - ideal) / (ideal * .55), 2));
         if (m < 5) w *= .1;
-        if (t.corredor === 3 && wideMan(p)) w *= 3.2; else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
+        // Quem ficou adiantado (voltando depois de perder a bola) não recebe: seria impedimento.
+        if (U(p.side, p.x) > onsideLine(own.side) + .5) w *= .001;
+        if (t.corredor === 3 && wideMan(p)) w *= 4.6; else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
         // marcado de perto: passe arriscado
         const foe = nearest(field(other(own.side)), p.x, p.y);
         if (foe && meters(foe.x, foe.y, p.x, p.y) < 3) w *= .35;
@@ -281,7 +297,7 @@
         const mate = weighted(ahead, p => {
           const m = meters(own.x, own.y, p.x, p.y);
           let w = (1 + p.f) * Math.exp(-Math.pow((m - ideal) / (ideal * .8), 2));
-          if (t.corredor === 3 && wideMan(p)) w *= 3.2; else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
+          if (t.corredor === 3 && wideMan(p)) w *= 4.6; else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
           return w;
         });
         return [passTo(mate), progress(side, until, left - 1)];
@@ -335,7 +351,8 @@
             plan = { u1: blocker ? U(side, blocker.x) : u0 + 4, v1: blocker ? V(side, blocker.y) : v0, z0, z1: .4, loft: 0, speed: SHOT * .8, blocker, rebound: data.rebound };
           } else {
             // Para fora: por cima (bola alta) ou rente à trave (por fora), às vezes no poste.
-            const post = !penalty && !header && Math.random() < (Number(data.xg) > .15 ? .16 : .07);
+            // Trave: a tela da partida decide antes (para a câmera lenta saber); sem isso, sorteio local.
+            const post = data.post != null ? Boolean(data.post) && !penalty : !penalty && !header && Math.random() < (Number(data.xg) > .15 ? .16 : .07);
             const high = !post && (header ? Math.random() < .55 : Math.random() < .4);
             const u1 = rand(103.5, 106);
             if (post) {
@@ -664,7 +681,43 @@
     }
 
     // ---------- bolas paradas ----------
+    // Escanteio só nasce de um lance de ataque de quem vai cobrar: se a bola não está lá, o time chega ao último terço
+    // e um defensor desvia (cruzamento ou chute travado) pela própria linha de fundo. Nunca o próprio time "chuta para trás".
     function cornerPlay(ev, next) {
+      const side = ev.side, def = other(side);
+      const lead = lazy(() => {
+        const near = U(side, d.ball.x) > 97 || (d.flight && U(side, d.flight.tx) > 99);
+        if (near) return [];
+        return [
+          winBall(side),
+          progress(side, 78, 3),
+          lazy(() => {
+            const own = ownerP();
+            if (!own || own.side !== side) return [];
+            const top = V(side, own.y) < 50;
+            const flank = top ? rand(18, 34) : rand(66, 82);
+            return [
+              dribble(own, rand(4, 8), (flank - V(side, own.y)) * .25, .55),
+              lazy(() => {
+                const blocker = nearest(field(def), d.ball.x + (side === 'home' ? 3 : -3), d.ball.y);
+                return [
+                  S(.25, null, { pace: 1, over: p => p === blocker ? [d.ball.x + (side === 'home' ? 1.4 : -1.4), d.ball.y] : null }),
+                  S(0, () => {
+                    const shooter = ownerP();
+                    if (shooter) pose(shooter, 'kick', .3);
+                    if (blocker) pose(blocker, Math.random() < .5 ? 'block' : 'slide', .6);
+                    kick(X(side, rand(101.5, 103.5)), Y(side, top ? rand(4, 22) : rand(78, 96)), { speed: 20, loft: rand(0, 2), side });
+                  }, { flight: true }),
+                  S(.3, null, { pace: .5 }),
+                ];
+              }),
+            ];
+          }),
+        ];
+      });
+      return [lead, lazy(() => cornerCore(ev, next))];
+    }
+    function cornerCore(ev, next) {
       const side = ev.side, def = other(side);
       const header = next && next.type === 'shot' && next.side === side && !next.data?.penalty ? P(next.player) : null;
       const taker = P(ev.player) && P(ev.player) !== header ? P(ev.player) : field(side).sort((a, b) => a.f - b.f)[Math.floor(field(side).length / 2)];
@@ -903,15 +956,35 @@
       }
       const loose = !owner && !d.flight && d.ended == null;
       const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
+      // Defesa viva: no lançamento, o defensor mais perto de onde a bola vai cair corre para disputar (entre a bola e o
+      // próprio gol); com a bola dominada no ataque, alguém sempre vem fechar o portador.
+      let contester = null, contestAt = null, jockey = null;
+      if (d.ended == null && !d.intro) {
+        const f = d.flight;
+        if (f && f.to && !f.shot && meters(f.fx, f.fy, f.tx, f.ty) > 12) {
+          const def = other(f.side), free = field(def).filter(p => !pressers.has(p) && !d.over?.(p));
+          contester = nearest(free, f.tx, f.ty);
+          if (contester) contestAt = [X(def, clamp(U(def, f.tx) - 1.8, 2, 98)), clamp(f.ty + (50 - f.ty) * .06, 3, 97)];
+        } else if (owner && !d.flight && !pressers.size && U(owner.side, ball.x) > 40) {
+          const def = other(owner.side), free = field(def).filter(p => !d.over?.(p));
+          jockey = nearest(free, ball.x, ball.y);
+        }
+      }
       let k = 0;
       for (const p of d.players.values()) {
         let tx, ty;
         if (pressers.has(p)) { const off = k++ * 2.2; [tx, ty] = [ball.x + (owner.side === 'home' ? 2.4 + off : -2.4 - off), ball.y + (k > 1 ? (k % 2 ? 3 : -3) : 0)]; }
         else if (p === chaser) [tx, ty] = [ball.x, ball.y];
+        else if (p === contester) [tx, ty] = contestAt;
+        else if (p === jockey) [tx, ty] = [X(p.side, clamp(U(p.side, ball.x) - 3.5, 2, 98)), ball.y + (50 - ball.y) * .08];
         else [tx, ty] = target(p);
+        // Goleiro não abandona o gol: fica dentro da área (só sai dela na entrada, no fim do jogo ou na invasão).
+        if (p.keeper && d.ended == null && !d.intro) { tx = X(p.side, clamp(U(p.side, tx), 0, 16.5)); ty = clamp(ty, 21, 79); }
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
+        const sprint = p === contester || (p.keeper && U(p.side, p.x) > 17); // disputa de bola e goleiro voltando: em velocidade máxima
+        const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) *
+          (sprint ? Math.max(1, d.pace) : d.pace) * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
         const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : 1; // protesto: saem correndo
         const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > .01 ? dxm / dist * want : 0, wy = dist > .01 ? dym / dist * want : 0;
@@ -977,6 +1050,13 @@
         }
       },
       update,
+      // O motor já terminou: lances menores da fila viram só texto; gol, pênalti e o apito final ainda são mostrados.
+      hurry() {
+        for (let i = 0; i < d.queue.length; i++) {
+          if (['goal', 'penalty_miss', 'full_time'].includes(d.queue[i].type)) continue;
+          fire(d.queue[i]); d.queue.splice(i--, 1);
+        }
+      },
       // Mostra tudo o que ainda está na fila (fim do jogo, troca de tela).
       flush() { for (const ev of d.queue) fire(ev); d.queue.length = 0; },
       // Coloca todos direto nas posições (ao abrir a tela).

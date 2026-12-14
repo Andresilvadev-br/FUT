@@ -169,3 +169,51 @@ test('construção da jogada: cada tipo do motor termina em finalização coeren
     assert.ok(saved.cross.every(c => !inGoal(c)) && saved.keeperGap != null && saved.keeperGap < 2.6, build.kind + ': defesa termina no goleiro ' + saved.keeperGap);
   }
 });
+
+test('lances sem sentido: escanteio nasce do ataque de quem cobra e ninguém fica impedido à toa', t => {
+  let seed = 4242; const real = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  t.after(() => { Math.random = real; });
+  for (let round = 0; round < 6; round++) {
+    const dir = window.BrasfcPitch.create();
+    dir.sync(squad());
+    dir.start('home');
+    run(dir, 6 + round, { running: true });
+    // Escanteio para o visitante (ataca para x = 0): a bola tem de sair pela linha de fundo do lado esquerdo antes da cobrança.
+    let revealed = false, minX = 100, wrongWay = false, lastX = null;
+    dir.push({ type: 'corner', side: 'away', player: 'away9', tick: 600, reveal: () => { revealed = true; } });
+    for (let s = 0; s < 40 && !revealed; s += .05) {
+      const before = dir.ball.x;
+      dir.update(.05, { running: true });
+      if (!revealed) minX = Math.min(minX, dir.ball.x);
+      // bola saindo pela linha de fundo do mandante (x > 100) nunca vira escanteio do visitante
+      if (dir.ball.x > 100.5) wrongWay = true;
+      lastX = before;
+    }
+    assert.ok(revealed, 'escanteio cobrado');
+    assert.ok(minX < 1, 'a bola saiu pela linha de fundo de quem defende (x mínimo ' + minX.toFixed(1) + ')');
+    assert.ok(!wrongWay, 'nada de bola saindo pela linha errada');
+  }
+  // Impedimento: em jogo corrido, quem recebe o passe estava atrás do último defensor (ou da bola) no instante do passe.
+  const dir = window.BrasfcPitch.create(); dir.sync(squad()); dir.start('home');
+  let passes = 0, offside = 0, prev = null, keeperOut = 0, longs = 0, contested = 0;
+  for (let s = 0; s < 180; s += .05) {
+    dir.update(.05, { running: true });
+    const f = dir.flight;
+    for (const k of ['home0', 'away0']) { const g = dir.players.get(k), gu = k === 'home0' ? g.x : 100 - g.x; if (gu > 19 || g.y < 18 || g.y > 82) keeperOut++; }
+    // lançamento que acabou de cair: tinha defensor perto (até 6 m) do ponto de chegada?
+    if (prev && prev !== f && prev.to && !prev.shot && Math.hypot((prev.tx - prev.fx) * 1.05, (prev.ty - prev.fy) * .68) > 22) {
+      const r = dir.players.get(prev.to); longs++;
+      if ([...dir.players.values()].some(q => q.side !== r.side && !q.keeper && Math.hypot((q.x - prev.tx) * 1.05, (q.y - prev.ty) * .68) < 6)) contested++;
+    }
+    if (f && f !== prev && f.to) {
+      const p = dir.players.get(f.to), side = p.side, u = x => side === 'home' ? x : 100 - x;
+      const line = Math.max(50, u(f.fx), ...[...dir.players.values()].filter(q => q.side !== side && !q.keeper).map(q => u(q.x)));
+      passes++; if (u(p.x) > line + 1.5) offside++;
+    }
+    prev = f;
+  }
+  assert.ok(passes > 60, 'passes: ' + passes);
+  assert.ok(keeperOut === 0, 'goleiro fora da área ' + keeperOut + ' vezes');
+  assert.ok(longs >= 3 && contested / longs > .6, 'lançamentos disputados pela defesa: ' + contested + '/' + longs);
+  assert.ok(offside / passes < .03, 'passes para impedido sem o motor mandar: ' + offside + '/' + passes);
+});

@@ -1021,10 +1021,11 @@
           '<td><span class="club-label">' + crest(owner, 'tiny') + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + F(player.skill) + '</b></td>' +
           '<td class="num">' + player.age + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td>' +
           '<td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + t + '</span>').join('') + '</td>' +
-          '<td class="num">' + btn(club.watch?.includes(player.id) ? 'Remover' : 'Observar', 'watch-player', player.id, 'small') +
+          // Ações em colunas fixas: Observar | Oferta | Pré-contrato (vaga vazia quando não cabe), tudo alinhado linha a linha.
+          '<td class="mk-acts-cell"><div class="mk-acts">' + btn(club.watch?.includes(player.id) ? 'Remover' : 'Observar', 'watch-player', player.id, 'small') +
           btn(human ? 'Propor' : 'Oferta', 'offer', owner.id + '|' + player.id, 'small primary', !V2.marketWindow(career, club) || !!player.precontract || !!player.retiring) +
           (player.contract <= 1 && career.week >= Math.ceil(career.lastWeek / 2) && !career.complete && !player.precontract && !player.retiring ?
-            btn('Pré-contrato', 'precontract-open', owner.id + '|' + player.id, 'small') : '') + '</td></tr>';
+            btn('Pré-contrato', 'precontract-open', owner.id + '|' + player.id, 'small') : '<span class="mk-gap" aria-hidden="true"></span>') + '</div></td></tr>';
       }).join('') + '</tbody></table></div>' + pager;
   }
   function marketContent(club) {
@@ -1149,7 +1150,7 @@
     const slots = V2.GRID.map(base => {
       const on = base.key in grid, slot = effective[base.key] || base;
       const player = on && grid[base.key] && byId(grid[base.key]);
-      const style = ' style="' + spotStyle(slot.x, 3 + (pitchY(slot.y) - 10) * 1.07) + '"';
+      const style = ' style="' + spotStyle(slot.x, 9 + (pitchY(slot.y) - 10) * 1.0) + '"';
       if (player) return '<div class="slot on' + (base.key === 'gol' ? ' gk' : '') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + '>' + playerChip(club, player, coming, 'slot', slot) + '</div>';
       return '<div class="slot ' + (on ? 'on empty' : 'off') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: '#f4f4f4' }) : '') + '<span>' + slot.label + '</span></div>';
     }).join('');
@@ -3209,7 +3210,7 @@
         return '<section class="sp-panel' + (panelOver(panel) ? ' over' : '') + (enter ? ' enter' : '') + '" style="grid-column:span ' + grid.spans[k] + ';--i:' + k + '">' +
           '<div class="sp-cards" data-part="cards-' + n + '">' + parts['cards-' + n] + '</div>' +
           '<div class="sp-comp"><b>' + esc(compTitle(first.fixture)) + '</b>' +
-            (count > 1 ? '<button type="button" class="sp-expand" data-action="live-expand" data-value="' + (live.expanded === n ? '' : n) + '" title="' + (live.expanded === n ? 'Voltar a todos' : 'Ver em tela cheia') + '">' + (live.expanded === n ? '◂ Todos' : '⤢') + '</button>' : '') + '</div>' +
+            (count > 1 ? '<button type="button" class="sp-expand" data-action="live-expand" data-value="' + (live.expanded === n ? '' : n) + '" title="' + (live.expanded === n ? 'Voltar a todos' : 'Ver em tela cheia') + '">' + (live.expanded === n ? '◂ Todos' : UI_ICON.expand) + '</button>' : '') + '</div>' +
           '<div class="sp-rows" data-part="rows-' + n + '">' + parts['rows-' + n] + '</div></section>';
       }).join('') + '</div>';
   }
@@ -3381,8 +3382,8 @@
         box('feed', 'Lances', '', '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') +
         '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div>' +
         '<div class="upx-bar"><small class="upx-comp">' + (model.label ? '<em>' + model.label + '</em> ' : '') + esc(compTitle(entry.fixture)) + ' · ' + venue + '</small>' +
-          '<span class="upx-ctl"><span class="upx-tools">' + tool('xi', '👥', 'Titulares ao vivo: energia e nota') + tool('stats', '📊', 'Estatísticas da partida') + tool('feed', '📝', 'Lances') +
-            '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? 'Ligar o som' : 'Desligar o som') + '">' + (muted ? '🔇' : '🔊') + '</button></span>' + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? '▣' : '⤢') + '</button>' : '') + controls + '</span></div>' +
+          '<span class="upx-ctl"><span class="upx-tools">' + tool('xi', UI_ICON.xi, 'Titulares ao vivo: energia e nota') + tool('stats', UI_ICON.stats, 'Estatísticas da partida') + tool('feed', UI_ICON.feed, 'Lances') +
+            '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? 'Ligar o som' : 'Desligar o som') + '">' + (muted ? UI_ICON.mute : UI_ICON.sound) + '</button></span>' + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? UI_ICON.shrink : UI_ICON.expand) + '</button>' : '') + controls + '</span></div>' +
       '</div></section>';
   }
   function mobileMatchMarkup() {
@@ -3513,6 +3514,14 @@
       row('Faltas', view.home.fouls ?? 0, view.away.fouls ?? 0) + row('Cartões', (view.home.yellows || 0) + (view.home.reds ? ' · ' + view.home.reds + 'V' : ''), (view.away.yellows || 0) + (view.away.reds ? ' · ' + view.away.reds + 'V' : '')) + '</div>';
   }
   function mobilePaint() { for (const mm of live?.mms || []) mobilePaintOne(mm); }
+  // "Fim" só quando o apito final aparece no campo; até lá, o minuto do lance que está sendo mostrado.
+  function upClock(mm, match, clock) {
+    const behind = (live.done || match.finished) && !mm.dir.ended && mm.dir.lagTick != null;
+    const shownMin = behind ? Math.floor(mm.dir.lagTick / 60) : 0;
+    const label = behind ? (shownMin >= 90 ? '90+' + Math.max(1, shownMin - 89) : String(shownMin + 1)) + "'" :
+      live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : (clock || V2.liveClock(match)).label;
+    if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
+  }
   function mobilePaintOne(mm) {
     if (!mm || !mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, view = V2.liveView(match), clock = view.clock;
@@ -3525,8 +3534,7 @@
       mm.el.score.innerHTML = score;
       if (changed && umx && !reduceMotion()) { try { umx.animate(mm.el.score, { scale: 1 }, { spring: 'wobble', from: { scale: 1.45 } }); } catch { /* sem animação */ } }
     }
-    const label = live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : clock.label;
-    if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
+    upClock(mm, match, clock);
     mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + '%';
     if (!mm.el.stats.closest('.upx-float')?.hidden) {
       const stats = mobileStats(view);
@@ -3655,19 +3663,48 @@
     return { kind, passes: chain, crosser: cross?.player, low: cross ? !(aerial || shot.data?.header) : undefined, dribbled: solo?.other, span: shot.tick - start,
       at: shot.x == null ? null : [shot.x / 105 * 100, shot.y / 68 * 100] };
   }
-  /* Câmera lenta inteligente: só em perigo real (pênalti, chance clara, contra-ataque perigoso, lance decisivo no fim),
+  /* Lance em 1x: só gol, bola na trave e defesa do goleiro (o resto segue na velocidade que o usuário escolheu);
      o lance passa em 1x — relógio do motor e animação de todos os painéis juntos (multiplayer segue sincronizado) — e
      depois volta à velocidade escolhida. Pode ser desligada. */
+  // Ícones da partida (traço, herdam a cor do botão): nada de emoji nos controles.
+  const UI_ICON = (() => {
+    const svg = body => '<svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + '</svg>';
+    return {
+      xi: svg('<path d="M8 4l-4 2.5 1.6 3.2L7 9v11h10V9l1.4.7L20 6.5 16 4c-.6 1.4-2.1 2.3-4 2.3S8.6 5.4 8 4z"/>'),
+      stats: svg('<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx=".6"/><rect x="10.5" y="6" width="3" height="11" rx=".6"/><rect x="15.5" y="13" width="3" height="4" rx=".6"/>'),
+      feed: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
+      sound: svg('<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
+      mute: svg('<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M17 9.5l4.5 5M21.5 9.5l-4.5 5"/>'),
+      expand: svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'),
+      shrink: svg('<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6"/>'),
+      slow: svg('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>'),
+    };
+  })();
   const SLOWMO_KEY = 'brasfc-v2:camera-lenta';
   const slowmoOn = () => { try { return localStorage.getItem(SLOWMO_KEY) !== '0'; } catch { return true; } };
-  function dangerOf(info, entry, side) {
-    if (info.penalty) return 'Pênalti';
-    const xg = Number(info.xg) || 0, kind = info.buildup?.kind, match = entry.match;
-    const minute = match.tick / 60, diff = Math.abs((match.score?.home || 0) - (match.score?.away || 0));
-    if (xg >= .3) return kind === 'through' || kind === 'counter' ? 'Cara a cara' : 'Chance clara';
-    if (kind === 'counter' && xg >= .14) return 'Contra-ataque';
-    if (xg >= .22) return 'Finalização perigosa';
-    if (minute >= 80 && diff <= 1 && xg >= .1) return 'Lance decisivo';
+  // Só gol, bola na trave e defesa do goleiro (o desfecho já está no motor quando o chute chega na tela).
+  function outcomeOf(entry, event) {
+    const list = entry.match.events, i = list.lastIndexOf(event);
+    for (let k = i + 1; k < list.length && k < i + 6; k++) {
+      const next = list[k];
+      if (['goal', 'shot_saved', 'shot_off', 'shot_blocked', 'goal_disallowed', 'penalty_miss'].includes(next.type)) return { event: next, index: k };
+      if (next.type === 'shot') return null;
+    }
+    return null;
+  }
+  // Trave decidida de forma determinística no chute para fora (a animação e a câmera lenta usam a mesma decisão).
+  function postOf(event, index, info) {
+    if (info.penalty || info.header) return false;
+    const roll = (Math.abs(Math.sin(event.tick * 7.123 + index * 3.917)) * 24634.6345) % 1;
+    return roll < (Number(info.xg) > .15 ? .16 : .07);
+  }
+  function dangerOf(info, entry, event) {
+    const out = outcomeOf(entry, event);
+    if (!out) return null;
+    const type = out.event.type;
+    if (type === 'goal') return info.penalty ? 'Pênalti' : 'Gol';
+    if (type === 'shot_saved') return 'Defesa do goleiro';
+    if (type === 'shot_off' && postOf(out.event, out.index, info)) return 'Na trave';
     return null;
   }
   function slowmoStart(label) {
@@ -3710,6 +3747,10 @@
       info.save = xg >= .15 && roll < .45 ? 'rebound' : 'hold';
     }
     if (event.type === 'shot' && !info.penalty) { try { info.buildup = buildupOf(entry.match, event); } catch { /* sem construção: o diretor monta uma */ } }
+    if (event.type === 'shot_off') {
+      const list = entry.match.events, i = list.lastIndexOf(event), shot = i > 0 && list[i - 1].type === 'shot' ? list[i - 1] : null;
+      info.post = postOf(event, i, { ...(shot?.data || {}), ...(shot?.visual || {}), ...info });
+    }
     const OUTCOME = ['goal', 'shot_saved', 'shot_off', 'shot_blocked', 'goal_disallowed', 'penalty_miss'].includes(event.type);
     const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
       show?.(this); if (OUTCOME) slowmoEnd(event.type === 'goal' ? 2600 : 1400); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
@@ -3717,7 +3758,7 @@
     const bubble = (text, kind) => mobileBubble(live.mms?.find(item => item.index === mm.index) || mm, text, kind);
     switch (event.type) {
       case 'shot': {
-        const danger = dangerOf(info, entry, side);
+        const danger = dangerOf(info, entry, event);
         push(() => { view.react(event.data?.penalty ? 'penalty' : 'chance', side); if (danger) slowmoStart(danger); });
         break;
       }
@@ -3791,7 +3832,7 @@
     const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
-    if ((match.finished || live.done) && !dir.ended) scale *= 2.5;
+    if ((match.finished || live.done) && !dir.ended) { dir.hurry?.(); scale *= 2.5; upClock(mm, match); }
     else if (dir.ended) scale = Math.min(scale, 1.6);
     const dt = frozen || snap ? 0 : Math.min(.1, elapsed / 1000) * scale;
     dir.update(dt, { running, share: mm.share });
@@ -3805,7 +3846,7 @@
     const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
       btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') +
-        '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Câmera lenta nos lances de perigo (volta sozinha à velocidade escolhida)">🎬<span class="sl-txt"> Lance em 1x</span></button>' + btn('Tela de jogo', 'screen-ui', '', 'small');
+        '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn('Tela de jogo', 'screen-ui', '', 'small');
     const mode = live.subs !== null ? ' subs-mode' : upLive() && mobileFocus() >= 0 ? ' mm-mode up-mode' : splitView() ? ' split-mode' : '';
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
   }
@@ -4693,7 +4734,7 @@
         if (audio.master > 0) { live && (live.upVolume = audio.master); UltraPitch.set({ audio: { master: 0 } }); UltraPitch.Audio.setEnabled(false); }
         else { UltraPitch.set({ audio: { master: live?.upVolume || .6 } }); UltraPitch.Audio.setEnabled(Boolean(live && !live.done)); }
         const muted = UltraPitch.get().audio.master <= 0;
-        document.querySelectorAll('#live [data-action="up-mute"]').forEach(button => { button.textContent = muted ? '🔇' : '🔊'; button.title = muted ? 'Ligar o som' : 'Desligar o som'; });
+        document.querySelectorAll('#live [data-action="up-mute"]').forEach(button => { button.innerHTML = muted ? UI_ICON.mute : UI_ICON.sound; button.title = muted ? 'Ligar o som' : 'Desligar o som'; });
         return;
       }
       case 'up-feature': if (live) { const index = Number(value); live.upFeature = live.upFeature === index ? null : index; upRelayout(); } return;
