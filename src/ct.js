@@ -1,22 +1,23 @@
 /* BRASFC V2 · Centro de Treinamento (CT): telas e simulação da semana.
  * As regras ficam em engine.js; aqui só se lê o estado da carreira e se pedem ações pelos mesmos data-action do jogo.
- * As fotos (src/ct-art/*.webp, geradas por IA) entram como classes de CSS .ct-art-<nome> montadas pelo tools/build.mjs:
- * cada uma existe uma vez só na página e o navegador só decodifica as que aparecem. */
+ * Retratos e cenários são ilustrações SVG geradas por ct-arte.js (window.BrasfcCTArt): nenhum rosto se repete. */
 window.BrasfcCT = (() => {
   'use strict';
 
   const TABS = { geral: 'Visão geral', calendario: 'Calendário', comissao: 'Comissão técnica', mercado: 'Mercado de profissionais', medico: 'Departamento médico' };
   const WEEKDAYS = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
-  const PREF = 'brasfc-v2:ct-animacao';
+  const PREF = 'brasfc-v2:ct-animacao', GUIDE = 'brasfc-v2:ct-guia';
   const WEEKS_PER_PAGE = 4;
 
   function create({ V2, esc, btn, money, short, count, F, icon, crest, compName, umx = null }) {
-    let tab = 'geral', page = 0, picked = '', role = 'medico', confirming = '';
+    let tab = 'geral', page = 0, picked = '', role = 'medico', confirming = '', shownKey = '';
     const decimals = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 });
     const signed = value => (value > 0 ? '+' : value < 0 ? '−' : '') + decimals.format(Math.abs(value));
     const percent = value => Math.round(value * 100) + '%';
-    const art = (name, label, cls = '') => '<div class="ct-art ct-art-' + name + ' ' + cls + '"' + (label ? ' role="img" aria-label="' + esc(label) + '"' : ' aria-hidden="true"') + '></div>';
-    const portrait = (member, cls = '') => art(member.role + '-' + (member.sex === 'f' ? 'f' : 'm') + (member.look || (member.age < 46 ? 1 : 2)), V2.staffRoles[member.role] + ' ' + member.name, 'ct-face ' + cls);
+    const Art = window.BrasfcCTArt;
+    const frame = (inner, label, cls, bg = '') => '<div class="ct-art ' + cls + '"' + (bg ? ' style="background:' + bg + '"' : '') + (label ? ' role="img" aria-label="' + esc(label) + '"' : ' aria-hidden="true"') + '>' + inner + '</div>';
+    const art = (name, label, cls = '') => frame(Art ? Art.scene(name) : '', label, 'ct-art-' + name + ' ' + cls);
+    const portrait = (member, cls = '') => frame(Art ? Art.portrait(member) : '', V2.staffRoles[member.role] + ' ' + member.name, 'ct-face ' + cls, Art?.portraitBg(member));
     const stars = value => '<span class="ct-stars" role="img" aria-label="' + count(value, 'estrela', 'estrelas') + '">' + '★'.repeat(value) + '<i>' + '★'.repeat(5 - value) + '</i></span>';
     const meter = (value, kind = '') => '<span class="ct-meter ' + kind + '"><i style="width:' + Math.max(0, Math.min(100, Math.round(value))) + '%"></i></span>';
     const dateOf = (career, week, day) => new Date(V2.dayDate(career, week, day) + 'T00:00:00Z');
@@ -87,13 +88,15 @@ window.BrasfcCT = (() => {
         btn('▶', 'ct-page', '1', 'small', page >= pages - 1, ' aria-label="Próximas semanas"') + '</div><div class="actions">' +
         '<label class="ct-check"><input type="checkbox" data-input="ct-animation"' + (animated() ? ' checked' : '') + '> Mostrar a semana antes do jogo</label>' +
         btn('Tudo automático', 'ct-auto', '', 'small', career.complete || !Object.keys(club.ct.plan).length) + '</div></div>' +
+        '<ul class="ct-legend" aria-label="Legenda"><li><i class="ct-pin"></i>Escolhido por você</li><li><i class="auto"></i>Plano automático</li><li><i class="done"></i>Treino já feito</li><li><i class="match"></i>Dia de jogo</li></ul>' +
         '<div class="ct-calendar"><div class="ct-weeks">' + shown.map(week => weekRow(career, club, week, matches) + (narrow && Number(picked.split('|')[0]) === week ? picker(career, club) : '')).join('') + '</div>' +
         (narrow && picked ? '' : picker(career, club)) + '</div>';
     }
 
     /* ---------- comissão e mercado ---------- */
+    const ROLE_HELP = { medico: 'Acelera a volta dos lesionados e encurta a readaptação.', fisico: 'Mais energia, menos desgaste e menos lesões.', auxiliar: 'Os treinos rendem mais e o time se entrosa mais rápido.' };
     function staffCard(club, key, closed) {
-      const member = club.staff[key], title = V2.staffRoles[key];
+      const member = club.staff[key], title = V2.staffRoles[key] + '<small class="ct-role-help">' + ROLE_HELP[key] + '</small>';
       if (!member) return '<article class="panel ct-staff vacant">' + art({ medico: 'clinica', fisico: 'academia', auxiliar: 'comissao' }[key], '', 'ct-face') + '<div><h3>' + title + '</h3><b class="ct-name">Cargo vago</b><p class="muted">Sem profissional, o clube não recebe os benefícios desta função.</p>' +
         '<div class="actions">' + btn('Procurar no mercado', 'ct-role', key, 'primary') + '</div></div></article>';
       const asking = confirming === 'fire|' + key;
@@ -109,7 +112,7 @@ window.BrasfcCT = (() => {
       const list = career.staffMarket.list.filter(member => member.role === role).sort((a, b) => b.stars - a.stars || a.salary - b.salary), current = club.staff[role];
       return '<div class="ct-bar"><div class="tabs">' + Object.entries(V2.staffRoles).map(([key, name]) => btn(name, 'ct-role', key, 'small' + (role === key ? ' on' : ''))).join('') + '</div><span>' +
         (current ? 'Hoje: <b>' + esc(current.name) + '</b> ' + stars(current.stars) + ' ' + money(current.salary) + '/mês' : 'Hoje: <b>cargo vago</b>') + '</span></div>' +
-        '<div class="ct-market">' + list.map(member => {
+        '<p class="ct-help ct-role-line">' + esc(V2.staffRoles[role]) + ': ' + ROLE_HELP[role] + ' Mais estrelas, efeito maior e salário maior.</p><div class="ct-market">' + list.map(member => {
           const need = (current?.salary || 0) + member.salary * 2, blocked = career.complete || club.budget < need, asking = confirming === 'hire|' + member.id;
           return '<article class="panel ct-pro">' + portrait(member) + '<div><b class="ct-name">' + esc(member.name) + '</b>' + stars(member.stars) + '<small>' + about(member) + '</small>' + benefitList(member) +
             '<p class="ct-pay"><b>' + money(member.salary) + '</b> por mês</p>' + btn(asking ? 'Confirmar' + (current ? ': rescisão de ' + money(current.salary) : '') : current ? 'Contratar no lugar' : 'Contratar', 'ct-hire', member.id, asking ? 'primary small' : 'small', blocked,
@@ -145,19 +148,32 @@ window.BrasfcCT = (() => {
       const trained = V2.weekTrained(career, club), matches = matchesOf(career, club), next = [...matches.keys()].sort((a, b) => a - b)[0], match = next && matches.get(next)[0];
       const rival = match && V2.team(career, match.home === club.id ? match.away : match.home), last = club.ct.last;
       const rising = club.players.filter(player => player.tp > 0 && player.tp < 100).sort((a, b) => b.tp - a.tp).slice(0, 6);
-      const fact = (label, value, max, kind) => '<div class="panel ct-fact"><small>' + label + '</small><b>' + Math.round(value) + (max === 100 ? '%' : '<i>/' + max + '</i>') + '</b>' + meter(value / max * 100, kind) + '</div>';
+      const fact = (label, value, max, kind, help) => '<div class="panel ct-fact" title="' + esc(help) + '"><small>' + label + '</small><b><span data-ct-count="' + Math.round(value) + '">' + Math.round(value) + '</span>' + (max === 100 ? '%' : '<i>/' + max + '</i>') + '</b>' + meter(value / max * 100, kind) + '<p class="ct-help">' + esc(help) + '</p></div>';
       const injured = club.players.filter(player => player.injury > 0).length;
       const place = (key, name, text, target) => '<button type="button" class="ct-place" data-action="ct-tab" data-value="' + target + '">' + art(key, '') + '<span><b>' + name + '</b><small>' + text + '</small></span></button>';
-      return '<section class="ct-hero">' + art('ct', 'Centro de treinamento com campos iluminados', 'ct-hero-art') + '<div><small>' + (match ? 'Próxima partida · ' + dayLabel(dateOf(career, next, V2.roundDays(career) - 1)) : 'Temporada ' + career.year) + '</small><h2>' +
+      return guide() + '<section class="ct-hero">' + art('hero', 'Centro de treinamento com campos iluminados', 'ct-hero-art') + '<div><small>' + (match ? 'Próxima partida · ' + dayLabel(dateOf(career, next, V2.roundDays(career) - 1)) : 'Temporada ' + career.year) + '</small><h2>' +
         (rival ? esc(rival.name) + ' <span>' + (match.home === club.id ? 'em casa' : 'fora') + '</span>' : 'Sem partidas marcadas') + '</h2><p>' + (trained ? 'Os treinos até a partida já foram feitos.' : 'Os treinos acontecem quando você joga a rodada. Para rever a escalação depois deles, treine antes.') + '</p>' +
         btn(trained ? 'Treinos feitos' : 'Treinar agora', 'train', '', 'primary', trained || career.complete) + '</div></section>' +
-        '<div class="ct-facts">' + fact('Energia média', average(club), 100, 'good') + fact('Condicionamento', club.ct.cond, 100, '') + fact('Entrosamento', club.cohesion || 0, 48, 'info') +
-        '<div class="panel ct-fact"><small>Lesionados</small><b>' + injured + '</b>' + btn('Ver departamento médico', 'ct-tab', 'medico', 'small') + '</div></div>' +
+        '<div class="ct-facts">' + fact('Energia média', average(club), 100, 'good', 'Abaixo de 70% o jogador rende menos e se machuca mais. Descanso e recuperação devolvem energia.') +
+        fact('Condicionamento', club.ct.cond, 100, '', 'Sobe com o treino físico e faz o elenco se cansar menos nos jogos.') +
+        fact('Entrosamento', club.cohesion || 0, 48, 'info', 'Cresce com treinos coletivos e jogando junto. Time entrosado executa melhor.') +
+        '<div class="panel ct-fact"><small>Lesionados</small><b><span data-ct-count="' + injured + '">' + injured + '</span></b>' + btn('Ver departamento médico', 'ct-tab', 'medico', 'small') + '<p class="ct-help">Um bom médico encurta a recuperação.</p></div></div>' +
         weekRow(career, club, career.week, matches) +
         '<div class="ct-cols"><section class="panel"><h3>Última semana de treinos</h3>' + (last ? summary(last) : '<p class="muted">O primeiro resultado aparece depois da próxima rodada.</p>') + '</section>' +
         '<section class="panel"><h3>Mais perto de evoluir</h3>' + (rising.length ? '<ul class="ct-rising">' + rising.map(player => '<li><b>' + esc(player.name) + '</b><small>' + esc(player.pos || player.position) + ' · ' + F(player.skill) + '</small>' + meter(player.tp, 'good') + '</li>').join('') + '</ul>' : '<p class="muted">Os treinos de posição enchem a barra de cada jogador. Cheia, ela vale +1 de força.</p>') + '</section></div>' +
         '<div class="ct-places">' + place('campo', 'Campos de treinamento', 'Planeje cada dia', 'calendario') + place('academia', 'Academia', 'Condicionamento em ' + Math.round(club.ct.cond) + '%', 'calendario') +
         place('comissao', 'Comissão técnica', money(V2.staffCost(club)) + ' por rodada', 'comissao') + place('clinica', 'Departamento médico', count(injured, 'lesionado', 'lesionados'), 'medico') + '</div>';
+    }
+    // Guia de primeiros passos na visão geral: pode ser escondido e reaberto pelo botão "Como funciona?".
+    function guideOn() { try { return localStorage.getItem(GUIDE) !== 'off'; } catch { return true; } }
+    function guide() {
+      if (!guideOn()) return '';
+      const step = (n, title, text, target) => '<li><span class="ct-step">' + n + '</span><div><b>' + title + '</b><small>' + text + '</small>' + (target ? btn(target[0], 'ct-tab', target[1], 'small') : '') + '</div></li>';
+      return '<section class="panel ct-guide"><header><h3>Como o CT funciona</h3>' + btn('Entendi, esconder', 'ct-guide', 'off', 'small') + '</header><ol>' +
+        step(1, 'Planeje os treinos', 'Cada dia até a partida tem um treino. O plano automático já cuida disso; toque num dia para escolher outro.', ['Abrir calendário', 'calendario']) +
+        step(2, 'Monte a comissão', 'Médico, preparador físico e auxiliar técnico multiplicam o efeito dos treinos e cuidam do elenco.', ['Ver comissão', 'comissao']) +
+        step(3, 'Jogue a rodada', 'Os treinos acontecem antes do jogo. Para rever a escalação depois deles, use "Treinar agora".', null) +
+        step(4, 'Acompanhe a evolução', 'Treino de posição enche a barra de cada jogador. Barra cheia vale +1 de força.', null) + '</ol></section>';
     }
     function view(career, club) {
       // Nas telas estreitas a faixa de abas rola: a aba aberta fica sempre à vista.
@@ -166,7 +182,7 @@ window.BrasfcCT = (() => {
         if (strip && strip.scrollWidth > strip.clientWidth) strip.scrollLeft = open.offsetLeft - strip.offsetLeft - (strip.clientWidth - open.offsetWidth) / 2;
       });
       const pages = { geral: overview, calendario: calendar, comissao: staffView, mercado: marketView, medico: medical };
-      return '<div class="ct-page"><div class="board-head"><h1>CT <small>Centro de Treinamento</small></h1><div class="tabs">' + Object.entries(TABS).map(([id, name]) => btn(name, 'ct-tab', id, 'small' + (tab === id ? ' on' : ''), false, tab === id ? ' aria-current="page"' : '')).join('') + '</div></div>' +
+      return '<div class="ct-page"><div class="board-head"><h1>CT <small>Centro de Treinamento</small>' + (guideOn() ? '' : btn('Como funciona?', 'ct-guide', 'on', 'small ct-howto')) + '</h1><div class="tabs">' + Object.entries(TABS).map(([id, name]) => btn(name, 'ct-tab', id, 'small' + (tab === id ? ' on' : ''), false, tab === id ? ' aria-current="page"' : '')).join('') + '</div></div>' +
         '<div class="ct-body" data-ct="' + tab + '">' + pages[tab](career, club) + '</div></div>';
     }
 
@@ -257,6 +273,7 @@ window.BrasfcCT = (() => {
       if (action === 'ct-tab' && TABS[value]) { tab = value; picked = ''; }
       else if (action === 'ct-role' && V2.staffRoles[value]) { role = value; tab = 'mercado'; }
       else if (action === 'ct-page') { page += Number(value); picked = ''; }
+      else if (action === 'ct-guide') { try { if (value === 'off') localStorage.setItem(GUIDE, 'off'); else localStorage.removeItem(GUIDE); } catch { /* só nesta sessão */ } tab = 'geral'; shownKey = ''; }
       else if (action === 'ct-day') { picked = picked === value ? '' : value; if (tab === 'geral') { tab = 'calendario'; page = 0; } }
     }
     // Contratar e demitir pedem um segundo clique no mesmo botão.
@@ -267,7 +284,28 @@ window.BrasfcCT = (() => {
       return false;
     }
     function reset() { picked = ''; page = 0; confirming = ''; }
-    return { view, play, local, confirm, reset, setAnimated, open(id) { if (TABS[id]) tab = id; } };
+    // Depois de desenhar: na troca de aba os cartões entram em cascata, os números contam e as barras enchem.
+    // Redesenhos na mesma aba (escolher um dia, contratar) não repetem a animação.
+    function afterRender() {
+      const body = document.querySelector('.ct-body');
+      if (!body) { shownKey = ''; return; }
+      const key = tab + '|' + (tab === 'mercado' ? role : '') + '|' + page;
+      if (key === shownKey) return;
+      shownKey = key;
+      if (!umx || calm()) return;
+      const cards = [...body.querySelectorAll('.ct-guide, .ct-guide li, .ct-hero, .ct-fact, .ct-week, .ct-cols > *, .ct-place, .ct-staff, .ct-pro, .ct-clinic, .ct-cases > *, .ct-picker, .ct-legend')].slice(0, 36);
+      cards.forEach((el, i) => { try { umx.animate(el, { y: 0, opacity: 1 }, { spring: 'gentle', from: { y: 12, opacity: .35 }, delay: Math.min(i, 14) * 40 }); } catch { /* sem animação */ } });
+      body.querySelectorAll('.ct-meter i').forEach((el, i) => el.animate?.([{ transform: 'scaleX(0)' }, { transform: 'scaleX(1)' }], { duration: 900, delay: 120 + i * 30, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'backwards' }));
+      const counters = [...body.querySelectorAll('[data-ct-count]')], start = performance.now() + 150;
+      if (!counters.length) return;
+      const tick = now => {
+        const t = Math.max(0, Math.min(1, (now - start) / 900)), e = 1 - Math.pow(1 - t, 3);
+        for (const el of counters) if (el.isConnected) el.textContent = Math.round(Number(el.dataset.ctCount) * e);
+        if (t < 1 && counters[0].isConnected) requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    }
+    return { view, play, local, confirm, reset, setAnimated, afterRender, open(id) { if (TABS[id]) tab = id; } };
   }
   return { create };
 })();

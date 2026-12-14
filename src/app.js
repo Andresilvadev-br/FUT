@@ -3620,6 +3620,7 @@
     app.classList.toggle('over-stadium', route === 'home');
     storyAfterRender();
     finAfterRender();
+    centre.afterRender();
     if (focus) document.querySelector('[data-input="bid"]')?.focus();
   }
 
@@ -4181,7 +4182,7 @@
         moments(before);
         break;
       }
-      case 'ct-tab': case 'ct-role': case 'ct-page': case 'ct-day': centre.local(action, value); render(); return;
+      case 'ct-tab': case 'ct-role': case 'ct-page': case 'ct-day': case 'ct-guide': centre.local(action, value); render(); return;
       case 'ct-hire': {
         if (!centre.confirm('hire', value)) { render(); return; }
         const { member, replaced } = V2.hireStaff(career, selectedClub().id, value);

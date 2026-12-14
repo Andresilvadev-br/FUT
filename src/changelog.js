@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.9.0',
+    date: '2026-12-14',
+    title: 'Mundo completo',
+    summary: 'Todos os clubes do banco existem na carreira, votação dos melhores do Brasileirão, trocas com jogadores e um CT todo ilustrado.',
+    highlights: [],
+    novidades: [
+      'Todos os clubes do banco existem na carreira, mesmo das ligas que você não escolheu: não dá para treiná-los, mas todos os jogadores estão no mercado. Os convidados das copas continentais mudam a cada temporada.',
+      'Votação de fim de campeonato: craque, artilheiro, revelação, goleiro, técnico e seleção do campeonato, guardadas na História.',
+      'Ranking separado por liga, também para treinadores. Clicar num técnico mostra a animação de aproveitamento.',
+      'Proposta com jogadores + dinheiro: o clube recusa quem não serve, destaca os seus jogadores que ele quer e faz contraproposta.',
+      'CT ilustrado: comissão técnica com rostos desenhados, sem repetição, e cenários animados para cada treino. Guia "Como o CT funciona" e explicações em cada número.'
+    ],
+    melhorias: [
+      'Evolução dos jogadores mais variada e sem saltos fora da curva: cada jogador tem um auge próprio e o declínio vem com a idade.',
+      'Todos os clubes começam a carreira com juniores na base.'
+    ],
+    otimizacoes: ['As fotos do CT foram trocadas por desenhos gerados pelo jogo, e o arquivo ficou menor.'],
+    correcoes: [
+      'Jogador emprestado não some mais ao fim do empréstimo: volta ao clube de origem ou fica livre no mercado.',
+      'Os reservas não mudam mais sozinhos, e um não relacionado sempre pode entrar no banco.'
+    ]
+  },
+  {
     version: '1.8.1',
     date: '2026-12-11',
     title: 'Distribuição Android',

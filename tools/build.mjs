@@ -14,6 +14,8 @@ for (const [placeholder, name] of Object.entries({
   APP_MOBILE_STYLES: 'mobile.css',
   // Centro de Treinamento: telas e simulação da semana.
   APP_CT_STYLES: 'ct.css',
+  // Arte do CT (retratos e cenários em SVG desenhados pelo jogo).
+  APP_CT_ART: 'ct-arte.js',
   APP_CT: 'ct.js',
   // Funções que faltam em WebViews e Safaris mais antigos (vem antes de todos os scripts).
   APP_COMPAT: 'compat.js',
@@ -39,11 +41,6 @@ for (const [placeholder, name] of Object.entries({
   const source = await readFile(root + 'src/' + name, 'utf8');
   html = html.replace('/* ' + placeholder + ' */', () => source.replace(/<\/script/gi, '<\\/script'));
 }
-// Fotos do CT (src/ct-art, geradas por IA): uma regra de CSS por imagem, embutida para funcionar sem internet.
-const art = (await readdir(root + 'src/ct-art')).filter(name => name.endsWith('.webp')).sort();
-const artRules = await Promise.all(art.map(async name =>
-  '.ct-art-' + name.slice(0, -5) + '{background-image:url(data:image/webp;base64,' + (await readFile(root + 'src/ct-art/' + name)).toString('base64') + ')}'));
-html = html.replace('/* APP_CT_ART */', () => artRules.join('\n'));
 // Versão do jogo e repositório de onde vêm as atualizações (o mesmo usado pelo BRASFC-V2.exe).
 const { version } = JSON.parse(await readFile(root + 'package.json', 'utf8'));
 const repo = process.env.BRASFC_UPDATE_REPO || 'Andresilvadev-br/FUT';
