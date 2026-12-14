@@ -3,6 +3,26 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '1.9.2',
+    date: '2026-12-14',
+    title: 'Fim de jogo',
+    summary: 'Tela pós-jogo com placar e tabela, acréscimos na medida certa e o Elenco do celular com o painel do clube ao lado.',
+    highlights: [],
+    novidades: [
+      'Tela de fim de jogo: placar com os gols de cada time, a tabela do campeonato e o botão "Mais detalhes" para cartões, substituições e estatísticas. "Continuar" leva para a Escalação.',
+      'No celular, os jogadores saem de campo depois do apito final.'
+    ],
+    melhorias: [
+      'Elenco no celular com o painel do clube fixo à esquerda, como no PC.',
+      'Na escalação, dá para soltar o jogador em qualquer ponto do campo: ele vai para a vaga mais próxima.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Acréscimos realistas: não são mais 5 a 8 minutos em todo jogo.',
+      'Com um volante expulso, o que sobrou vai de verdade para o centro quando você o coloca lá.'
+    ]
+  },
+  {
     version: '1.9.1',
     date: '2026-12-14',
     title: 'Celular afinado',

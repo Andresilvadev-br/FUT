@@ -17741,6 +17741,26 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "1.9.2",
+    date: "2026-12-14",
+    title: "Fim de jogo",
+    summary: "Tela pós-jogo com placar e tabela, acréscimos na medida certa e o Elenco do celular com o painel do clube ao lado.",
+    highlights: [],
+    novidades: [
+      'Tela de fim de jogo: placar com os gols de cada time, a tabela do campeonato e o botão "Mais detalhes" para cartões, substituições e estatísticas. "Continuar" leva para a Escalação.',
+      "No celular, os jogadores saem de campo depois do apito final."
+    ],
+    melhorias: [
+      "Elenco no celular com o painel do clube fixo à esquerda, como no PC.",
+      "Na escalação, dá para soltar o jogador em qualquer ponto do campo: ele vai para a vaga mais próxima."
+    ],
+    otimizacoes: [],
+    correcoes: [
+      "Acréscimos realistas: não são mais 5 a 8 minutos em todo jogo.",
+      "Com um volante expulso, o que sobrou vai de verdade para o centro quando você o coloca lá."
+    ]
+  },
+  {
     version: "1.9.1",
     date: "2026-12-14",
     title: "Celular afinado",
@@ -22257,7 +22277,7 @@ globalThis.SponsorArt = (() => {
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "1.9.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "1.9.2", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
