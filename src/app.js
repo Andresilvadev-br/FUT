@@ -3471,9 +3471,12 @@
   // Jogadores em campo: a posição da grade de cada um vira a "casa" dele no campo (mandante ataca para a direita).
   function mobileRoster(mm) {
     const match = live.entries[mm.index].match;
-    const key = ['home', 'away'].map(side => match.onPitch(side).filter(state => !state.sentOff).map(state => state.id + ':' + state.slot).join(',') + match.teams[side].tactic.formation).join('|');
+    const planOf = side => match.pending?.(side)?.findLast(item => item.type === 'instructions')?.value || match.teams[side].instructions;
+    const plans = { home: planOf('home'), away: planOf('away') };
+    const key = ['home', 'away'].map(side => match.onPitch(side).filter(state => !state.sentOff).map(state => state.id + ':' + state.slot).join(',') + match.teams[side].tactic.formation + JSON.stringify(plans[side] || '')).join('|');
     if (key === mm.key) return;
     mm.key = key;
+    mm.dir.tactics?.(plans); // o campinho joga do jeito que a tática manda (posse, laterais, pressão, bloco...)
     const list = [];
     mm.labels.clear();
     for (const side of ['home', 'away']) {

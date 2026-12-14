@@ -36,6 +36,7 @@
       queue: [], steps: [], step: null, stepT: 0, over: null, pace: 1, drib: null, press: true,
       mark: null, net: null, t: 0, share: .5, running: true, hidden: { home: 0, away: 0 }, seen: -1, started: false,
       kickSide: 'home', pendingShot: null, ended: null,
+      tac: { home: null, away: null }, lost: null, won: null,
     };
     const P = id => id != null ? d.players.get(id) : undefined;
     const team = side => [...d.players.values()].filter(p => p.side === side);
@@ -49,13 +50,38 @@
     const mark = (x, y, icon, dur = 1.4) => { d.mark = { x, y, icon, until: d.t + dur, id: (d.mark?.id || 0) + 1 }; };
     const pose = (p, name, dur) => { if (p) { p.pose = name; p.poseUntil = d.t + dur; } };
 
+    // ---------- tática ----------
+    // Instruções do motor (as mesmas da tela de tática) viram comportamento no campo. Sem instruções: tudo neutro.
+    const NEUTRAL = { construcao: 2, ritmo: 3, distancia: 3, amplitude: 3, corredor: 2, laterais: 2, passe: 2, abordagem: 2, profundidade: 3, presencaArea: 3,
+      linha: 3, pressao: 3, bloco: 2, compactacao: 3, marcacao: 'zona', agressividade: 3, aoRecuperar: 'equilibrado', aposPerder: 'equilibrado' };
+    const T = side => d.tac[side] || NEUTRAL;
+    const wideMan = p => Math.abs(p.bv - 50) > 26; // joga aberto (lateral ou ponta)
+    const fullback = p => !p.keeper && wideMan(p) && p.f < .34;
+
     // ---------- forma dos times ----------
     function shape(p) {
-      const side = p.side, attacking = d.poss === side, bu = ballU(side), bv = V(side, d.ball.y);
+      const side = p.side, attacking = d.poss === side, bu = ballU(side), bv = V(side, d.ball.y), t = T(side);
       let u, v;
-      if (p.keeper) { u = clamp(2.5 + Math.max(0, bu) * .085, 2.5, 12); v = 50 + (bv - 50) * .22; }
-      else if (attacking) { u = p.bu + clamp(bu - 32, -10, 52) * (.42 + .42 * p.f) + 3; v = 50 + (p.bv - 50) * 1.18 + (bv - 50) * .14; }
-      else { u = p.bu * .92 + clamp(bu - 28, -12, 50) * (.3 + .26 * p.f); v = 50 + (p.bv - 50) * .78 + (bv - 50) * .3; }
+      if (p.keeper) { u = clamp(2.5 + Math.max(0, bu) * .085 + (t.linha - 3) * 1.5, 2.5, 16); v = 50 + (bv - 50) * .22; }
+      else if (attacking) {
+        // amplitude abre o time; corredor pelos lados joga mais aberto; laterais apoiando sobem; profundidade estica os da frente.
+        const spread = 1 + (t.amplitude - 1) * .085 + (t.corredor - 2) * .06 - (t.distancia - 3) * .03;
+        u = p.bu + clamp(bu - 32, -10, 52) * (.42 + .42 * p.f) + 3 + (t.linha - 3) * 2;
+        if (fullback(p)) u += (t.laterais - 2) * 11;
+        if (p.f > .7) u += (t.profundidade - 3) * 3.2;
+        // jogo curto: todo mundo perto de quem tem a bola; longo: time espaçado
+        u += (bu - u) * (t.distancia < 3 ? (3 - t.distancia) * .09 : 0);
+        v = 50 + (p.bv - 50) * spread + (bv - 50) * (.14 + (3 - t.distancia) * .05);
+      } else {
+        // bloco/linha: altura sem a bola; compactação fecha espaços; recompor recua; pressão sobe junto da bola.
+        const lift = (t.bloco - 2) * 7 + (t.linha - 3) * 3.5 + (t.aposPerder === 'recompor' && d.lost?.side === side && d.t - d.lost.t < 3 ? -6 : 0);
+        u = p.bu * .92 + clamp(bu - 28, -12, 50) * (.3 + .26 * p.f) + lift;
+        v = 50 + (p.bv - 50) * (.78 - (t.compactacao - 3) * .08) + (bv - 50) * (.3 + (t.compactacao - 3) * .05);
+        if (t.marcacao === 'individual' && !p.keeper) {
+          const foe = nearest(field(other(side)), X(side, u), Y(side, v));
+          if (foe) { const fu = U(side, foe.x), fv = V(side, foe.y); if (fu < u + 14) { u = u + (fu - 2.5 - u) * .55; v = v + (fv - v) * .55; } }
+        }
+      }
       u += Math.sin(d.t * .9 + p.seed) * 1.1; v += Math.cos(d.t * .7 + p.seed * 1.7) * 1.4;
       return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
     }
@@ -78,6 +104,7 @@
       const forced = d.over?.(p);
       if (forced) return forced;
       if (p.id === d.owner) {
+        if (meters(p.x, p.y, d.ball.x, d.ball.y) > 2.2) return [d.ball.x, d.ball.y];
         if (d.drib) return [d.drib.x, d.drib.y];
         return [p.x, p.y];
       }
@@ -89,12 +116,19 @@
     function kick(tx, ty, opts = {}) {
       const dist = meters(d.ball.x, d.ball.y, tx, ty), loft = opts.loft || 0;
       const speed = opts.speed || (loft ? LOFT : PASS);
-      d.flight = { fx: d.ball.x, fy: d.ball.y, tx, ty, t: 0, dur: Math.max(.18, dist / speed), loft, to: opts.to ?? null, side: opts.side || d.poss };
+      d.flight = { fx: d.ball.x, fy: d.ball.y, tx, ty, t: 0, dur: Math.max(.18, dist / speed, opts.minDur || 0), loft, to: opts.to ?? null, side: opts.side || d.poss };
       d.owner = null; d.drib = null;
       return d.flight.dur;
     }
     function place(x, y) { d.ball.x = x; d.ball.y = y; d.ball.z = 0; d.flight = null; }
-    function giveTo(p) { if (!p) return; d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null; }
+    function giveTo(p) {
+      if (!p) return;
+      if (d.poss !== p.side) { d.lost = { side: d.poss, t: d.t }; d.won = { side: p.side, t: d.t }; }
+      d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null;
+    }
+    // Quem tem a bola precisa estar com ela no pé antes de tocar: senão corre até ela primeiro.
+    const atBall = p => p && meters(p.x, p.y, d.ball.x, d.ball.y) < 2.2;
+    const reach = (p, max = 1.6) => S(max, null, { pace: 1, over: q => q === p ? [d.ball.x, d.ball.y] : null, done: () => atBall(p) });
 
     // ---------- passos ----------
     // Um passo dura `dur` segundos (de animação); begin() prepara bola e alvos; over(p) força o alvo de alguém.
@@ -129,49 +163,108 @@
         d.drib = { x: X(p.side, clamp(U(p.side, p.x) + du, 3, 88)), y: Y(p.side, clamp(V(p.side, p.y) + dv, 5, 95)) };
       }, { pace: .8, end: () => { d.drib = null; } });
     }
-    // Passe para `to` (ou para um ponto); o recebedor corre para encontrar a bola.
+    // Passe para `to` (ou para um ponto). A bola vai para onde o recebedor consegue chegar e leva o tempo que ele
+    // precisa para chegar lá: o recebedor corre e domina, a bola nunca "procura" o jogador sozinha.
     function passTo(to, point, opts = {}) {
       return lazy(() => {
         const from = ownerP();
         if (!to || !d.players.has(to.id)) return [];
-        const [tx, ty] = point ? point() : [to.x + (to.vx || 0) * .35, to.y + (to.vy || 0) * .35];
+        if (from && !atBall(from)) return [reach(from), passTo(to, point, opts)];
+        // Domina antes de tocar (um toque de primeira de vez em quando, mais com ritmo alto).
+        if (from && d.ctrl > d.t && !opts.first && Math.random() > .12 + (T(from.side).ritmo - 3) * .06) return [S(d.ctrl - d.t, null, { pace: .6 }), passTo(to, point, { ...opts, first: true })];
+        const t = T(to.side);
+        let tx, ty;
+        if (point) [tx, ty] = point();
+        else {
+          // Bola nas costas: atacante que corre ganha o passe na frente dele (mais com profundidade alta).
+          const through = opts.through ?? (to.f > .6 && U(to.side, to.x) > 55 && Math.random() < .15 + (t.profundidade - 3) * .08);
+          const lead = through ? 7 + t.profundidade * 1.5 : 1.2;
+          tx = X(to.side, clamp(U(to.side, to.x) + lead, 2, 94)); ty = to.y + (to.vy || 0) * .2;
+        }
+        tx = clamp(tx, 1, 99); ty = clamp(ty, 3, 97);
         const dist = meters(d.ball.x, d.ball.y, tx, ty);
-        const loft = opts.loft ?? (dist > 32 ? 5 + dist / 10 : 0);
-        return [S(0, () => { kick(clamp(tx, 1, 99), clamp(ty, 2, 98), { loft, to: to.id, side: to.side, speed: opts.speed }); if (from) pose(from, 'kick', .25); }, { flight: true, over: opts.over })];
+        const loft = opts.loft ?? (dist > 30 || (T(d.poss).passe === 3 && dist > 22) ? 4 + dist / 10 : 0);
+        // Ritmo: passe mais forte com ritmo alto, mais calmo com ritmo baixo.
+        const speed = opts.speed || (loft ? LOFT : PASS * (.82 + T(to.side).ritmo * .06));
+        const run = meters(to.x, to.y, tx, ty) / (RUN * .95);
+        return [S(0, () => { kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur: run }); if (from) pose(from, 'kick', .25); }, { flight: true, over: opts.over })];
       });
     }
-    // Escolhe o companheiro do passe: para frente quando dá, para trás/lado quando já está no fim do campo.
+    // Escolhe o companheiro do passe pela tática: curto/longo, centro/lados, para frente ou para trás.
     function choosePass(own, back) {
-      const ou = U(own.side, own.x);
+      const ou = U(own.side, own.x), t = T(own.side);
       const mates = field(own.side).filter(p => p !== own);
       if (!mates.length) return null;
+      const ideal = (t.passe === 1 ? 11 : t.passe === 3 ? 33 : 19) + (t.distancia - 3) * 2;
       return weighted(mates, p => {
         const gain = U(p.side, p.x) - ou, m = meters(own.x, own.y, p.x, p.y);
-        let w = back ? (gain < 0 ? 1.4 : .25) : Math.exp(clamp(gain, -25, 30) / 16);
-        if (m < 7) w *= .15; else if (m > 42) w *= .15; else if (m > 30) w *= .55;
+        // posse (abordagem 1) aceita tocar de lado/para trás; transição rápida só quer frente
+        const forward = (t.abordagem === 1 ? 26 : t.abordagem === 3 ? 11 : 16);
+        let w = back ? (gain < 0 ? 1.4 : .25) : Math.exp(clamp(gain, -25, 30) / forward);
+        w *= Math.exp(-Math.pow((m - ideal) / (ideal * .55), 2));
+        if (m < 5) w *= .1;
+        if (t.corredor === 3 && wideMan(p)) w *= 3.2; else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
+        // marcado de perto: passe arriscado
+        const foe = nearest(field(other(own.side)), p.x, p.y);
+        if (foe && meters(foe.x, foe.y, p.x, p.y) < 3) w *= .35;
         return w;
       });
     }
     function openPlay() {
       const own = ownerP();
       if (!own || own.side !== d.poss) return [collect(d.poss)];
-      const u = U(own.side, own.x);
-      const theirShare = d.poss === 'home' ? 1 - d.share : d.share;
-      if (Math.random() < .17 * theirShare / .5) return [winBall(other(d.poss))];
-      if (Math.random() < .34 && u < 78) return [dribble(own)];
+      if (!atBall(own)) return [reach(own)];
+      const side = own.side, t = T(side), opp = T(other(side));
+      const u = U(side, own.x);
+      const theirShare = side === 'home' ? 1 - d.share : d.share;
+      // Acabou de recuperar: contra-ataque lança logo para a frente; "reter" segura e toca de lado.
+      if (d.won?.side === side && d.t - d.won.t < 1.2) {
+        d.won = null;
+        if (t.aoRecuperar === 'contra-ataque' || t.abordagem === 3) {
+          const runner = forwardMost(side);
+          if (runner && runner !== own) return [passTo(runner, null, { through: true })];
+        }
+        if (t.aoRecuperar === 'reter') { const safe = choosePass(own, true); if (safe) return [passTo(safe)]; }
+      }
+      // Pressão do adversário rouba mais bolas.
+      if (Math.random() < .17 * theirShare / .5 * (.7 + opp.pressao * .1)) return [winBall(other(side))];
+      // Saída direta (construção 3) ou bola longa: do campo de defesa direto para os da frente.
+      if (u < 30 && (t.construcao === 3 || (t.passe === 3 && Math.random() < .5))) {
+        const target = weighted(field(side).filter(p => U(side, p.x) > 55), p => p.f + .2);
+        if (target) return [passTo(target, null, { loft: 9 })];
+      }
+      const steps = [];
+      // Ritmo cadenciado: segura a bola, olha, e só então toca.
+      if (t.ritmo <= 2 && Math.random() < .55) steps.push(S((3 - t.ritmo) * .35 + .25, null, { pace: .45 }));
+      const dribbleChance = .3 + (t.corredor === 3 && wideMan(own) ? .14 : 0) - (t.passe === 1 ? .1 : 0) + (t.ritmo - 3) * .03;
+      if (Math.random() < dribbleChance && u < 78) {
+        const wing = t.corredor === 3 && wideMan(own) ? Math.sign(V(side, own.y) - 50) * rand(2, 8) : rand(-9, 9);
+        steps.push(dribble(own, rand(5, 11), wing));
+        return steps;
+      }
       const mate = choosePass(own, u > 74);
-      return mate ? [passTo(mate)] : [dribble(own)];
+      steps.push(mate ? passTo(mate) : dribble(own));
+      return steps;
     }
-    // Leva a bola até o último terço com passes (no máximo `left` passes).
+    // Leva a bola até o último terço com passes (no máximo `left` passes), do jeito que a tática manda.
     function progress(side, until, left) {
       return lazy(() => {
         const own = ownerP();
         if (!own || own.side !== side) return [winBall(side), progress(side, until, left)];
+        if (!atBall(own)) return [reach(own), progress(side, until, left)];
         if (ballU(side) >= until || left <= 0) return [];
-        const ou = U(side, own.x);
+        const t = T(side), ou = U(side, own.x);
+        // posse: às vezes roda a bola de lado antes de avançar
+        if (t.abordagem === 1 && Math.random() < .3) { const side2 = choosePass(own, true); if (side2) return [passTo(side2), progress(side, until, left - 1)]; }
         const ahead = field(side).filter(p => p !== own && U(side, p.x) > ou + 6);
-        if (!ahead.length || Math.random() < .25) return [dribble(own, rand(8, 14), rand(-6, 6), rand(.6, .9)), progress(side, until, left - 1)];
-        const mate = weighted(ahead, p => { const m = meters(own.x, own.y, p.x, p.y); return m > 45 ? .2 : 1 + p.f; });
+        if (!ahead.length || Math.random() < .22 + (t.passe === 1 ? -.07 : 0)) return [dribble(own, rand(8, 14), rand(-6, 6), rand(.6, .9)), progress(side, until, left - 1)];
+        const ideal = t.passe === 1 ? 12 : t.passe === 3 ? 34 : 21;
+        const mate = weighted(ahead, p => {
+          const m = meters(own.x, own.y, p.x, p.y);
+          let w = (1 + p.f) * Math.exp(-Math.pow((m - ideal) / (ideal * .8), 2));
+          if (t.corredor === 3 && wideMan(p)) w *= 3.2; else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
+          return w;
+        });
         return [passTo(mate), progress(side, until, left - 1)];
       });
     }
@@ -200,7 +293,8 @@
           tx = X(side, 103); ty = 50 + rand(7, 13) * (Math.random() < .5 ? 1 : -1);
           if (Math.random() < .35) { ty = 50 + rand(-4, 4); loft = 7; }
         }
-        steps.push(S(.28, () => { const own = ownerP(); if (own !== shooter) giveTo(shooter); d.drib = null; }, { pace: .5, over: opts.over }));
+        // O finalizador chega na bola antes de chutar (nada de bola indo sozinha até ele).
+        steps.push(S(1.4, () => { d.drib = null; }, { pace: .9, over: p => p === shooter ? [d.ball.x, d.ball.y] : opts.over?.(p), done: () => d.stepT > .2 && atBall(shooter), end: () => giveTo(shooter) }));
         steps.push(S(0, () => {
           kick(tx, ty, { loft, speed, side });
           pose(shooter, 'kick', .3);
@@ -344,17 +438,20 @@
           if (own === shooter) return [];
           return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34 })];
         }
-        const out = [winBall(side), progress(side, 62, 3)];
+        const t = T(side);
+        const out = [winBall(side), progress(side, 62, 3 + (t.abordagem === 1 ? 2 : 0) - (t.abordagem === 3 ? 1 : 0))];
         out.push(lazy(() => {
           const own = ownerP();
-          const giver = assist && assist !== shooter ? assist : null;
+          // Jogo pelos lados: a jogada passa por quem está aberto e termina em cruzamento.
+          const wing = !assist && t.corredor === 3 && Math.random() < .65 ? weighted(field(side).filter(p => p !== shooter && wideMan(p) && p.f > .35), p => p.f + .3) : null;
+          const giver = assist && assist !== shooter ? assist : wing;
           const first = giver && own !== giver ? [passTo(giver)] : [];
           shootFrom = spot();
           const runIn = p => p === shooter && shootFrom ? shootFrom : null;
           return [...first, lazy(() => {
             const now = ownerP();
             if (now === shooter) return [dribble(shooter, 6, 0, .5)];
-            return [passTo(shooter, () => shootFrom, { over: runIn, loft: Math.random() < .3 ? 4 : 0 })];
+            return [passTo(shooter, () => shootFrom, { over: runIn, loft: wing && now === wing ? 6 : Math.random() < .3 ? 4 : 0 })];
           })];
         }));
         return out;
@@ -595,19 +692,36 @@
         if (f.t >= f.dur) {
           d.flight = null; ball.z = 0;
           const to = P(f.to);
-          if (to) giveTo(to);
+          // Só domina quem chegou na bola; senão ela fica solta e o mais perto vai buscar.
+          if (to && meters(to.x, to.y, ball.x, ball.y) < 2.6) { giveTo(to); d.ctrl = d.t + rand(.22, .42) + (3 - T(to.side).ritmo) * .08; }
+          else if (to) { d.owner = null; d.drib = null; d.poss = to.side; }
           if (d.step?.flight) { finishStep(); nextStep(); }
         }
       }
       // Jogadores: correm até o alvo com aceleração (nada de teletransporte).
       const owner = ownerP();
-      let presser = null;
-      if (d.press && owner && !d.over && d.ended == null) presser = nearest(field(other(owner.side)), ball.x, ball.y);
+      // Pressão: quantos vão na bola depende da tática de quem defende (e da altura da bola no campo);
+      // logo depois de perder a bola, quem "pressiona após perder" fecha em três.
+      const pressers = new Set();
+      if (d.press && owner && !d.over && d.ended == null) {
+        const def = other(owner.side), t = T(def), deep = U(def, ball.x);
+        let n = t.pressao >= 5 ? 3 : t.pressao >= 4 ? 2 : 1;
+        if (t.pressao <= 2 && deep > 55) n = 0; // bloco baixo não sai para pressionar lá na frente
+        if (t.aposPerder === 'pressionar' && d.lost?.side === def && d.t - d.lost.t < 2.5) n = Math.max(n, 3);
+        const order = field(def).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
+        for (const p of order.slice(0, n)) pressers.add(p);
+      }
+      const loose = !owner && !d.flight && d.ended == null;
+      const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
+      let k = 0;
       for (const p of d.players.values()) {
-        let [tx, ty] = p === presser ? [ball.x + (owner.side === 'home' ? 2.4 : -2.4), ball.y] : target(p);
+        let tx, ty;
+        if (pressers.has(p)) { const off = k++ * 2.2; [tx, ty] = [ball.x + (owner.side === 'home' ? 2.4 + off : -2.4 - off), ball.y + (k > 1 ? (k % 2 ? 3 : -3) : 0)]; }
+        else if (p === chaser) [tx, ty] = [ball.x, ball.y];
+        else [tx, ty] = target(p);
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || p === presser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
+        const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
         const want = Math.min(top, dist * 2.6);
         const wx = dist > .01 ? dxm / dist * want : 0, wy = dist > .01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
@@ -616,7 +730,11 @@
         if (p.pose && p.poseUntil <= d.t) p.pose = '';
         if (p.card && p.cardUntil <= d.t) p.card = '';
       }
-      if (owner && !d.flight) {
+      // Bola solta: rola devagar até parar; o mais perto domina quando chega.
+      if (loose && chaser && meters(chaser.x, chaser.y, ball.x, ball.y) < 1.5) giveTo(chaser);
+      if (owner && !d.flight && meters(owner.x, owner.y, ball.x, ball.y) > 3) {
+        // dono ainda longe (lance que trocou a posse): ele vai até a bola, que não se mexe sozinha
+      } else if (owner && !d.flight) {
         const dir = owner.side === 'home' ? 1 : -1;
         const lead = Math.hypot(owner.vx, owner.vy) > .5 ? 1.2 : .9;
         const vx = owner.vx / MX, vy = owner.vy / MY, sp = Math.hypot(vx, vy) || 1;
@@ -678,6 +796,9 @@
       },
       // opts.entrance: os times entram pelo túnel antes da saída de bola.
       start(side = 'home', opts = {}) { d.kickSide = side; d.steps = opts.entrance ? entrance(side) : kickoff(side, .01); d.step = null; d.intro = !!opts.entrance; if (d.intro) nextStep(); },
+      // Instruções táticas de cada time (as do motor): { home, away }.
+      tactics(tac) { d.tac = { home: tac?.home ? { ...NEUTRAL, ...tac.home } : null, away: tac?.away ? { ...NEUTRAL, ...tac.away } : null }; },
+      get flight() { return d.flight; },
       get intro() { return !!d.intro; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;
