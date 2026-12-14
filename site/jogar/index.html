@@ -25991,11 +25991,43 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function careerTools(club) {
     return '<nav class="tools" aria-label="Carreira">' + Object.entries(club ? { ...views, ...myNation() ? { nation: ["Seleção", "teams"] } : {} } : freeViews).map(([id2, [title, ico]]) => '<button type="button" class="tool' + (MAIN_TABS.includes(id2) ? "" : " tool-extra") + '" data-umx-press data-action="view" data-value="' + id2 + '"' + (view === id2 ? ' aria-current="page"' : "") + ">" + icon(ico, 22) + "<span" + (SHORT_TABS[id2] ? ' data-short="' + SHORT_TABS[id2] + '"' : "") + ">" + title + "</span></button>").join("") + (club ? '<span class="tool-sep" aria-hidden="true"></span><button type="button" class="tool tool-extra tool-stadium" data-umx-press data-action="view" data-value="stadium"' + (view === "stadium" ? ' aria-current="page"' : "") + ">" + icon("stadium", 22) + "<span>Estádio</span></button>" : "") + '<button type="button" class="tool tool-extra" data-action="options">' + icon("options", 22) + '<span>Opções</span></button><button type="button" class="tool tool-extra" data-action="screen-ui">' + icon("play", 22) + '<span>Tela de jogo</span></button><button type="button" class="tool tool-extra tool-mob" data-action="menu">' + icon("home", 22) + '<span>Menu principal</span></button><button type="button" class="tool tool-more" data-mobile="more" aria-expanded="false" aria-haspopup="dialog"' + (MAIN_TABS.includes(view) ? "" : ' data-on="1"') + ' aria-label="Mais telas">' + icon("more", 22) + "<span>Mais</span></button></nav>";
   }
+  const roundMemo = /* @__PURE__ */ new Map();
+  function leagueRound(leagueId, week) {
+    var _a2;
+    if (!leagueId || !((_a2 = career.leagues) == null ? void 0 : _a2[leagueId])) return null;
+    const key2 = career.year + "|" + leagueId + "|" + career.fixtures.length;
+    let weeks = roundMemo.get(key2);
+    if (!weeks) {
+      weeks = [...new Set(career.fixtures.filter((fixture) => fixture.comp === leagueId).map((fixture) => fixture.week))].sort((a, b) => a - b);
+      roundMemo.clear();
+      roundMemo.set(key2, weeks);
+    }
+    if (!weeks.length) return null;
+    const done = weeks.filter((item) => item <= week).length;
+    return { n: Math.max(1, done), total: weeks.length, over: week > weeks.at(-1) };
+  }
+  function dateOf(week) {
+    try {
+      return (/* @__PURE__ */ new Date(V2.dayDate(career, week, 0) + "T12:00:00Z")).toLocaleDateString("pt-BR", { day: "numeric", month: "short", timeZone: "UTC" }).replace(".", "");
+    } catch {
+      return "data " + week;
+    }
+  }
+  function calendarLine(week, { club = null, comp = null } = {}) {
+    var _a2, _b2;
+    const date = dateOf(week);
+    const leagueId = comp && ((_a2 = career.leagues) == null ? void 0 : _a2[comp]) ? comp : club ? (_b2 = Object.values(career.leagues || {}).find((league) => {
+      var _a3;
+      return (_a3 = league.table) == null ? void 0 : _a3[club.id];
+    })) == null ? void 0 : _b2.id : null;
+    const round = leagueRound(leagueId, week);
+    return date + (round ? round.over ? " · campeonato encerrado" : " · Rodada " + round.n + " de " + round.total : "");
+  }
   function toolbar(club, navigation) {
     const ready = career.ready.length;
     const label = career.complete ? "Nova temporada" : ready + 1 < career.coaches.length ? "Passar a vez" : club ? "Jogar rodada" : "Simular rodada";
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' + // Celular: o painel do clube vira uma gaveta aberta por este botão.
-    (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + short(club.budget) + "</small></span></button>" : '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do treinador">' + icon("lineup", 24) + "<span><b>" + esc(career.coaches[career.activeCoach].name) + "</b><small>Sem clube</small></span></button>") + navigation + '<div class="tool-status"><span class="date"><b>' + career.year + "</b> · " + (career.complete ? "Temporada encerrada" : "Semana " + career.week + " de " + career.lastWeek) + '</span><span class="market-chip' + (career.complete ? " closed" : "") + '">' + (career.complete ? "Mercado fechado" : "Mercado aberto") + "</span></div>" + themeToggle() + btn(icon("play", 16) + " " + label, career.complete ? "next-season" : "advance", "", "primary play") + "</header>";
+    (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + short(club.budget) + "</small></span></button>" : '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do treinador">' + icon("lineup", 24) + "<span><b>" + esc(career.coaches[career.activeCoach].name) + "</b><small>Sem clube</small></span></button>") + navigation + '<div class="tool-status"><span class="date"><b>' + career.year + "</b> · " + (career.complete ? "Temporada encerrada" : calendarLine(career.week, { club })) + '</span><span class="market-chip' + (career.complete ? " closed" : "") + '">' + (career.complete ? "Mercado fechado" : "Mercado aberto") + "</span></div>" + themeToggle() + btn(icon("play", 16) + " " + label, career.complete ? "next-season" : "advance", "", "primary play") + "</header>";
   }
   function careerFrame(club, content) {
     var _a2;
@@ -26357,7 +26389,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const [cls, tag] = compTag(match);
       const result = done ? outcome(match, club.id) : "";
       const next = !done && match.week === career.week;
-      return '<div class="ag-row' + (done ? " done" : "") + (next ? " next" : "") + '" title="' + esc(compName(match) + (fixtureRound(match) ? " · " + fixtureRound(match) : "") + " · semana " + match.week) + '"><span class="ag-week">' + match.week + '</span><span class="ag-comp ' + cls + '">' + tag + '</span><span class="ag-where">' + (home2 ? "C" : "F") + '</span><span class="ag-club">' + crest(rival, "tiny") + esc(rival.name) + "</span>" + (done ? '<b class="ag-score">' + match.hg + "–" + match.ag + (match.forfeit ? "<small>WO</small>" : match.penaltyWinner ? "<small>p</small>" : "") + '</b><span class="res res-' + result + '">' + result + "</span>" : '<span class="ag-score muted">' + (next ? "próximo" : "–") + "</span><span></span>") + "</div>";
+      return '<div class="ag-row' + (done ? " done" : "") + (next ? " next" : "") + '" title="' + esc(compName(match) + (fixtureRound(match) ? " · " + fixtureRound(match) : "") + " · " + dateOf(match.week)) + '"><span class="ag-week">' + match.week + '</span><span class="ag-comp ' + cls + '">' + tag + '</span><span class="ag-where">' + (home2 ? "C" : "F") + '</span><span class="ag-club">' + crest(rival, "tiny") + esc(rival.name) + "</span>" + (done ? '<b class="ag-score">' + match.hg + "–" + match.ag + (match.forfeit ? "<small>WO</small>" : match.penaltyWinner ? "<small>p</small>" : "") + '</b><span class="res res-' + result + '">' + result + "</span>" : '<span class="ag-score muted">' + (next ? "próximo" : "–") + "</span><span></span>") + "</div>";
     });
     const per = Math.max(10, Math.ceil(rows.length / 2));
     const wins = played.filter(({ match }) => outcome(match, club.id) === "V").length, draws = played.filter(({ match }) => outcome(match, club.id) === "E").length;
@@ -26439,7 +26471,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     const phases = cup.phases.map((phase, p) => {
       var _a2;
-      const range = phase.dates.length ? phase.dates.length > 1 ? "Semanas " + phase.dates[0] + "–" + phase.dates.at(-1) : "Semana " + phase.dates[0] : "";
+      const range = phase.dates.length ? phase.dates.length > 1 ? dateOf(phase.dates[0]) + " a " + dateOf(phase.dates.at(-1)) : dateOf(phase.dates[0]) : "";
       const title = phase.name || (phase.kind === "groups" ? phase.G > 1 ? "Fase de grupos" : "Fase de classificação" : "Mata-mata");
       let body;
       if (!phase.started) body = '<p class="muted">' + (p === 0 && ((_a2 = cup.entrants) == null ? void 0 : _a2.length) ? count(cup.entrants.length, "participante", "participantes") + " · " : "") + "Sorteio na rodada " + (phase.dates[0] || "—") + ".</p>";
@@ -27563,7 +27595,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         const rival = next && career.clubs[next.home === team.id ? next.away : next.home];
         return "<li>" + crest(team, "tiny") + "<b>" + esc(team.name) + "</b><small>" + rank + "º na " + esc(league.name) + (next && rival ? " · próximo jogo: R" + next.week + " contra " + esc(rival.name) : "") + "</small></li>";
       }).join("");
-      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? "Semanas " + weeks[0] + " a " + weeks.at(-1) : "Semana " + weeks[0]) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p><ul class="skip-list">' + lines + '</ul><p class="muted">' + (career.complete ? "A temporada terminou." : "Os resultados estão em Competições e na Agenda.") + '</p><div class="actions spaced">' + btn("Ver competições", "skip-tables", "", "") + btn("Continuar", "skip-close", "", "primary") + "</div></div>";
+      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? "De " + dateOf(weeks[0]) + " a " + dateOf(weeks.at(-1)) : "Dia " + dateOf(weeks[0])) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p><ul class="skip-list">' + lines + '</ul><p class="muted">' + (career.complete ? "A temporada terminou." : "Os resultados estão em Competições e na Agenda.") + '</p><div class="actions spaced">' + btn("Ver competições", "skip-tables", "", "") + btn("Continuar", "skip-close", "", "primary") + "</div></div>";
     } else if (modal.type === "turn") {
       const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
       title = "Próximo treinador";
@@ -27902,7 +27934,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
   }
   function liveMain() {
-    var _a2, _b2;
+    var _a2, _b2, _c2;
     if (live.subs !== null) return subsMarkup();
     if (upLive() && mobileFocus() >= 0) return mobileMatchMarkup();
     if (splitView()) return splitMarkup();
@@ -27916,7 +27948,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const options = [["pais", "Meu país"], ["todos", "Todas as competições"], ...groups.map((group) => [group.comp, group.title])];
     const lead = live.entries[live.focus] || ((_b2 = shown[0]) == null ? void 0 : _b2.entries[0]);
     const heading = live.entries.some((entry) => entry.match) ? lead ? compTitle(lead.fixture) : "Rodada" : "Jogos importantes";
-    return '<header class="bf-top"><div><small>Semana ' + live.week + " de " + career.lastWeek + " · " + career.year + "</small><h2>" + esc(heading) + "</h2></div>" + modeSwitch() + (filterable ? '<label class="bf-filter">Ver<select data-input="live-filter">' + options.map(([value, label]) => option(value, label, live.filter)).join("") + "</select></label>" : "") + '<div class="bf-clockbar"><span class="bar"><i style="width:' + Math.round((live.done ? 1 : clock.progress) * 100) + '%"></i></span><b>' + (live.done ? "Fim de jogo" : clock.label + (clock.period ? " - " + clock.period : "")) + "</b></div></header>" + (sequential ? stagesMarkup() : "") + featuredMarkup() + '<div class="bf-list">' + (shown.length ? liveRows(shown) : '<p class="muted">Nenhum jogo desta competição na rodada.</p>') + "</div>";
+    return '<header class="bf-top"><div><small>' + calendarLine(live.week, { comp: (_c2 = lead == null ? void 0 : lead.fixture) == null ? void 0 : _c2.comp }) + " · " + career.year + "</small><h2>" + esc(heading) + "</h2></div>" + modeSwitch() + (filterable ? '<label class="bf-filter">Ver<select data-input="live-filter">' + options.map(([value, label]) => option(value, label, live.filter)).join("") + "</select></label>" : "") + '<div class="bf-clockbar"><span class="bar"><i style="width:' + Math.round((live.done ? 1 : clock.progress) * 100) + '%"></i></span><b>' + (live.done ? "Fim de jogo" : clock.label + (clock.period ? " - " + clock.period : "")) + "</b></div></header>" + (sequential ? stagesMarkup() : "") + featuredMarkup() + '<div class="bf-list">' + (shown.length ? liveRows(shown) : '<p class="muted">Nenhum jogo desta competição na rodada.</p>') + "</div>";
   }
   function stageName(panel) {
     var _a2, _b2;
@@ -28048,7 +28080,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const count2 = live.panels.length;
     const enter = !live.splitShown && !reduceMotion();
     live.splitShown = true;
-    return '<header class="bf-top sp-top"><div><small>Semana ' + live.week + " de " + career.lastWeek + " · " + career.year + "</small><h2>Rodada ao vivo <span>· " + count2 + " ligas com treinador</span></h2></div>" + modeSwitch() + '<div class="bf-clockbar" data-part="clock">' + parts.clock + '</div></header><div class="sp-grid' + (count2 >= 7 && live.expanded == null ? " dense" : "") + (shown.length > 3 ? " two" : "") + '" style="--cols:' + grid.cols + ";--rows:" + (grid.cols === 1 || shown.length <= 3 ? 1 : 2) + '">' + shown.map((n, k) => {
+    return '<header class="bf-top sp-top"><div><small>' + calendarLine(live.week) + " · " + career.year + "</small><h2>Rodada ao vivo <span>· " + count2 + " ligas com treinador</span></h2></div>" + modeSwitch() + '<div class="bf-clockbar" data-part="clock">' + parts.clock + '</div></header><div class="sp-grid' + (count2 >= 7 && live.expanded == null ? " dense" : "") + (shown.length > 3 ? " two" : "") + '" style="--cols:' + grid.cols + ";--rows:" + (grid.cols === 1 || shown.length <= 3 ? 1 : 2) + '">' + shown.map((n, k) => {
       const panel = live.panels[n], first = live.entries[panel.matches[0]];
       return '<section class="sp-panel' + (panelOver(panel) ? " over" : "") + (enter ? " enter" : "") + '" style="grid-column:span ' + grid.spans[k] + ";--i:" + k + '"><div class="sp-cards" data-part="cards-' + n + '">' + parts["cards-" + n] + '</div><div class="sp-comp"><b>' + esc(compTitle(first.fixture)) + "</b>" + (count2 > 1 ? '<button type="button" class="sp-expand" data-action="live-expand" data-value="' + (live.expanded === n ? "" : n) + '" title="' + (live.expanded === n ? "Voltar a todos" : "Ver em tela cheia") + '">' + (live.expanded === n ? "◂ Todos" : "⤢") + "</button>" : "") + '</div><div class="sp-rows" data-part="rows-' + n + '">' + parts["rows-" + n] + "</div></section>";
     }).join("") + "</div>";
@@ -29174,7 +29206,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     setCareer(target, value, record);
     enterCareer();
     const coach = career.coaches[0], club = coach && career.clubs[coach.clubId];
-    if (!career.liveLog) cinema.moment("load", { club, label: ((_c2 = saves.find((save) => save.id === target)) == null ? void 0 : _c2.label) || (club == null ? void 0 : club.name) || "", when: "Temporada " + career.year + " · semana " + career.week });
+    if (!career.liveLog) cinema.moment("load", { club, label: ((_c2 = saves.find((save) => save.id === target)) == null ? void 0 : _c2.label) || (club == null ? void 0 : club.name) || "", when: "Temporada " + career.year + " · " + dateOf(career.week) });
     if (round) {
       startLive(round, career.liveLog.tick);
       render();

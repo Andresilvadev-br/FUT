@@ -698,6 +698,32 @@
       // No celular, as abas menos usadas ficam no "Mais" (src/mobile.js abre a grade com todas).
       '<button type="button" class="tool tool-more" data-mobile="more" aria-expanded="false" aria-haspopup="dialog"' + (MAIN_TABS.includes(view) ? '' : ' data-on="1"') + ' aria-label="Mais telas">' + icon('more', 22) + '<span>Mais</span></button></nav>';
   }
+  // Calendário: a temporada do mundo tem uma data a cada poucos dias (ligas, copas e a Copa do Mundo de todos os
+  // países). Para o treinador mostramos a data e a rodada do campeonato dele, não "semana 40 de 99".
+  const roundMemo = new Map();
+  function leagueRound(leagueId, week) {
+    if (!leagueId || !career.leagues?.[leagueId]) return null;
+    const key = career.year + '|' + leagueId + '|' + career.fixtures.length;
+    let weeks = roundMemo.get(key);
+    if (!weeks) {
+      weeks = [...new Set(career.fixtures.filter(fixture => fixture.comp === leagueId).map(fixture => fixture.week))].sort((a, b) => a - b);
+      roundMemo.clear(); roundMemo.set(key, weeks);
+    }
+    if (!weeks.length) return null;
+    const done = weeks.filter(item => item <= week).length;
+    return { n: Math.max(1, done), total: weeks.length, over: week > weeks.at(-1) };
+  }
+  function dateOf(week) {
+    try {
+      return new Date(V2.dayDate(career, week, 0) + 'T12:00:00Z').toLocaleDateString('pt-BR', { day: 'numeric', month: 'short', timeZone: 'UTC' }).replace('.', '');
+    } catch { return 'data ' + week; }
+  }
+  function calendarLine(week, { club = null, comp = null } = {}) {
+    const date = dateOf(week);
+    const leagueId = comp && career.leagues?.[comp] ? comp : club ? Object.values(career.leagues || {}).find(league => league.table?.[club.id])?.id : null;
+    const round = leagueRound(leagueId, week);
+    return date + (round ? round.over ? ' · campeonato encerrado' : ' · Rodada ' + round.n + ' de ' + round.total : '');
+  }
   function toolbar(club, navigation) {
     const ready = career.ready.length;
     const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
@@ -707,7 +733,7 @@
         '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do treinador">' + icon('lineup', 24) +
         '<span><b>' + esc(career.coaches[career.activeCoach].name) + '</b><small>Sem clube</small></span></button>') +
       navigation +
-      '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : 'Semana ' + career.week + ' de ' + career.lastWeek) + '</span>' +
+      '<div class="tool-status"><span class="date"><b>' + career.year + '</b> · ' + (career.complete ? 'Temporada encerrada' : calendarLine(career.week, { club })) + '</span>' +
       '<span class="market-chip' + (career.complete ? ' closed' : '') + '">' + (career.complete ? 'Mercado fechado' : 'Mercado aberto') + '</span></div>' +
       themeToggle() + btn(icon('play', 16) + ' ' + label, career.complete ? 'next-season' : 'advance', '', 'primary play') + '</header>';
   }
@@ -1170,7 +1196,7 @@
       const [cls, tag] = compTag(match);
       const result = done ? outcome(match, club.id) : '';
       const next = !done && match.week === career.week;
-      return '<div class="ag-row' + (done ? ' done' : '') + (next ? ' next' : '') + '" title="' + esc(compName(match) + (fixtureRound(match) ? ' · ' + fixtureRound(match) : '') + ' · semana ' + match.week) + '">' +
+      return '<div class="ag-row' + (done ? ' done' : '') + (next ? ' next' : '') + '" title="' + esc(compName(match) + (fixtureRound(match) ? ' · ' + fixtureRound(match) : '') + ' · ' + dateOf(match.week)) + '">' +
         '<span class="ag-week">' + match.week + '</span><span class="ag-comp ' + cls + '">' + tag + '</span><span class="ag-where">' + (home ? 'C' : 'F') + '</span>' +
         '<span class="ag-club">' + crest(rival, 'tiny') + esc(rival.name) + '</span>' +
         (done ? '<b class="ag-score">' + match.hg + '–' + match.ag + (match.forfeit ? '<small>WO</small>' : match.penaltyWinner ? '<small>p</small>' : '') + '</b><span class="res res-' + result + '">' + result + '</span>' :
@@ -1248,7 +1274,7 @@
       return '<section class="panel"><h3>' + esc(cup.name) + '</h3><p class="muted">' + (cup.champion ? '🏆 ' + esc(teamOf(cup.champion).name) : count(cup.teams.length, 'clube vivo', 'clubes vivos')) + '</p></section>';
     }
     const phases = cup.phases.map((phase, p) => {
-      const range = phase.dates.length ? (phase.dates.length > 1 ? 'Semanas ' + phase.dates[0] + '–' + phase.dates.at(-1) : 'Semana ' + phase.dates[0]) : '';
+      const range = phase.dates.length ? (phase.dates.length > 1 ? dateOf(phase.dates[0]) + ' a ' + dateOf(phase.dates.at(-1)) : dateOf(phase.dates[0])) : '';
       const title = phase.name || (phase.kind === 'groups' ? (phase.G > 1 ? 'Fase de grupos' : 'Fase de classificação') : 'Mata-mata');
       let body;
       if (!phase.started) body = '<p class="muted">' + (p === 0 && cup.entrants?.length ? count(cup.entrants.length, 'participante', 'participantes') + ' · ' : '') + 'Sorteio na rodada ' + (phase.dates[0] || '—') + '.</p>';
@@ -2585,7 +2611,7 @@
         const rival = next && career.clubs[next.home === team.id ? next.away : next.home];
         return '<li>' + crest(team, 'tiny') + '<b>' + esc(team.name) + '</b><small>' + rank + 'º na ' + esc(league.name) + (next && rival ? ' · próximo jogo: R' + next.week + ' contra ' + esc(rival.name) : '') + '</small></li>';
       }).join('');
-      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? 'Semanas ' + weeks[0] + ' a ' + weeks.at(-1) : 'Semana ' + weeks[0]) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p>' +
+      body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? 'De ' + dateOf(weeks[0]) + ' a ' + dateOf(weeks.at(-1)) : 'Dia ' + dateOf(weeks[0])) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p>' +
         '<ul class="skip-list">' + lines + '</ul><p class="muted">' + (career.complete ? 'A temporada terminou.' : 'Os resultados estão em Competições e na Agenda.') + '</p>' +
         '<div class="actions spaced">' + btn('Ver competições', 'skip-tables', '', '') + btn('Continuar', 'skip-close', '', 'primary') + '</div></div>';
     } else if (modal.type === 'turn') {
@@ -2989,7 +3015,7 @@
     const options = [['pais', 'Meu país'], ['todos', 'Todas as competições'], ...groups.map(group => [group.comp, group.title])];
     const lead = live.entries[live.focus] || shown[0]?.entries[0];
     const heading = live.entries.some(entry => entry.match) ? (lead ? compTitle(lead.fixture) : 'Rodada') : 'Jogos importantes';
-    return '<header class="bf-top"><div><small>Semana ' + live.week + ' de ' + career.lastWeek + ' · ' + career.year + '</small><h2>' + esc(heading) + '</h2></div>' + modeSwitch() +
+    return '<header class="bf-top"><div><small>' + calendarLine(live.week, { comp: lead?.fixture?.comp }) + ' · ' + career.year + '</small><h2>' + esc(heading) + '</h2></div>' + modeSwitch() +
       (filterable ? '<label class="bf-filter">Ver<select data-input="live-filter">' + options.map(([value, label]) => option(value, label, live.filter)).join('') + '</select></label>' : '') +
       '<div class="bf-clockbar"><span class="bar"><i style="width:' + Math.round((live.done ? 1 : clock.progress) * 100) + '%"></i></span><b>' + (live.done ? 'Fim de jogo' : clock.label + (clock.period ? ' - ' + clock.period : '')) + '</b></div></header>' +
       (sequential ? stagesMarkup() : '') + featuredMarkup() + '<div class="bf-list">' + (shown.length ? liveRows(shown) : '<p class="muted">Nenhum jogo desta competição na rodada.</p>') + '</div>';
@@ -3132,7 +3158,7 @@
     // Os painéis entram em cascata só na primeira vez (pausar ou mudar a velocidade redesenha a tela).
     const enter = !live.splitShown && !reduceMotion();
     live.splitShown = true;
-    return '<header class="bf-top sp-top"><div><small>Semana ' + live.week + ' de ' + career.lastWeek + ' · ' + career.year + '</small><h2>Rodada ao vivo <span>· ' + count + ' ligas com treinador</span></h2></div>' + modeSwitch() +
+    return '<header class="bf-top sp-top"><div><small>' + calendarLine(live.week) + ' · ' + career.year + '</small><h2>Rodada ao vivo <span>· ' + count + ' ligas com treinador</span></h2></div>' + modeSwitch() +
       '<div class="bf-clockbar" data-part="clock">' + parts.clock + '</div></header>' +
       '<div class="sp-grid' + (count >= 7 && live.expanded == null ? ' dense' : '') + (shown.length > 3 ? ' two' : '') + '" style="--cols:' + grid.cols + ';--rows:' + (grid.cols === 1 || shown.length <= 3 ? 1 : 2) + '">' + shown.map((n, k) => {
         const panel = live.panels[n], first = live.entries[panel.matches[0]];
@@ -4045,7 +4071,7 @@
     setCareer(target, value, record);
     enterCareer();
     const coach = career.coaches[0], club = coach && career.clubs[coach.clubId];
-    if (!career.liveLog) cinema.moment('load', { club, label: saves.find(save => save.id === target)?.label || club?.name || '', when: 'Temporada ' + career.year + ' · semana ' + career.week });
+    if (!career.liveLog) cinema.moment('load', { club, label: saves.find(save => save.id === target)?.label || club?.name || '', when: 'Temporada ' + career.year + ' · ' + dateOf(career.week) });
     if (round) {
       startLive(round, career.liveLog.tick);
       render();
