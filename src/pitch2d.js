@@ -918,6 +918,8 @@
       if (dt <= 0) return;
       d.t += dt;
       if (!d.step) nextStep();
+      // Ritmo dos jogadores muda suave entre as etapas do lance (sem todo mundo frear ou arrancar no mesmo quadro).
+      d.paceS = d.paceS == null ? d.pace : d.paceS + (d.pace - d.paceS) * Math.min(1, dt * 5);
       const step = d.step;
       if (step) {
         d.stepT += dt;
@@ -984,7 +986,7 @@
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
         const sprint = p === contester || (p.keeper && U(p.side, p.x) > 17); // disputa de bola e goleiro voltando: em velocidade máxima
         const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) *
-          (sprint ? Math.max(1, d.pace) : d.pace) * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
+          (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
         const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : 1; // protesto: saem correndo
         const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > .01 ? dxm / dist * want : 0, wy = dist > .01 ? dym / dist * want : 0;

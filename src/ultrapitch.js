@@ -922,7 +922,7 @@ globalThis.UltraPitch = (() => {
       // placas de LED no lado de lá e atrás dos gols; bancos e túnel no lado de cá
       if (v.cfg.ads) {
         const a = P(0, -.01, 2.2, 0), z = P(0, 1.01, 2.2, 0), h = Math.max(4, cam.wn / 110) * a[2];
-        v.ads = { x0: a[0], x1: z[0], y: a[1], h, texts: adTexts(m) };
+        v.ads = { x0: a[0], x1: z[0], y: a[1], h, texts: adTexts(m) }; v.adsCache = null;
         for (const side of [2, 6]) {
           const p0 = P(side, .22, 2.5, 0), p1 = P(side, .78, 2.5, 0), hh = h * 1.1;
           b.fillStyle = '#0b0e13'; poly(b, [p0, p1, [p1[0], p1[1] - hh * p1[2]], [p0[0], p0[1] - hh * p0[2]]]); b.fill();
@@ -1233,6 +1233,18 @@ globalThis.UltraPitch = (() => {
       c.fillStyle = '#0b0e13'; c.fillRect(a.x0, a.y - a.h, w, a.h);
       if (a.texts.image) { c.drawImage(a.texts.image, a.x0, a.y - a.h, w, a.h); return; }
       const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
+      // Placas: o texto só muda a cada 5 s, então fica desenhado num quadro guardado (nada de fillText a cada quadro).
+      const key = shift + '|' + a.x0 + '|' + a.y + '|' + w + '|' + a.h + '|' + v.dpr + '|' + night + '|' + v.model.seed + '|' + v.cfg.accent;
+      if (v.adsCache?.key !== key) {
+        const off = document.createElement('canvas');
+        off.width = Math.max(1, Math.ceil(w * v.dpr)); off.height = Math.max(1, Math.ceil(a.h * v.dpr));
+        const oc = off.getContext('2d'); oc.setTransform(v.dpr, 0, 0, v.dpr, -a.x0 * v.dpr, -(a.y - a.h) * v.dpr);
+        drawAdsInto(oc, a, w, segs, shift, painted, night);
+        v.adsCache = { key, canvas: off };
+      }
+      c.drawImage(v.adsCache.canvas, a.x0, a.y - a.h, w, a.h);
+    }
+    function drawAdsInto(c, a, w, segs, shift, painted, night) {
       c.font = '800 ' + Math.max(5, Math.round(a.h * .72)) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
       for (let i = 0; i < segs; i++) {
         const x = a.x0 + w * i / segs, pal = (i + shift) % 2 ? v.model.home : { primary: '#11151b', secondary: v.cfg.accent };
@@ -1283,7 +1295,10 @@ globalThis.UltraPitch = (() => {
     // Jogadores, bola, redes e marcas (ordenados pela profundidade para quem está mais perto ficar na frente).
     function drawMatch(c, state, dt, calm) {
       const { cam, model: m, cfg } = v, dir = state.dir, kits = state.kits || m.kits;
-      const players = [...dir.players.values()].sort((a, b) => a.y - b.y);
+      // Lista reaproveitada (sem criar array novo a cada quadro) e ordenada pela profundidade.
+      const players = v.plist || (v.plist = []);
+      players.length = 0; for (const p of dir.players.values()) players.push(p);
+      players.sort((a, b) => a.y - b.y);
       const base = clamp(cam.wn / 105 * 1.25, 3.2, 13) * cfg.playerSize;
       // redes atrás de tudo
       const net = dir.net;

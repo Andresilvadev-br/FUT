@@ -1759,7 +1759,7 @@
     const capacity = V2.capacityOf(club), rival = Object.values(career.clubs).find(other => other.id !== club.id && other.country === club.country && other.division === club.division) || club;
     view.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * .82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), custom: Boolean(club.arena || arenaPreview) }, time: 'tarde', weather: 'limpo' }));
     const hero = stadiumHero = { view, canvas };
-    const loop = now => { if (stadiumHero !== hero || !canvas.isConnected) { view.destroy?.(); return; } view.draw({ running: false }, now); requestAnimationFrame(loop); };
+    const loop = now => { if (stadiumHero !== hero || !canvas.isConnected) { view.destroy?.(); return; } if (!live && !document.hidden) view.draw({ running: false }, now); requestAnimationFrame(loop); }; // pausa com a partida aberta por cima
     requestAnimationFrame(loop);
   }
   // Marca de cada patrocinador: ícone do ramo e cor própria (empresas fictícias do jogo).
@@ -3834,7 +3834,10 @@
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) { dir.hurry?.(); scale *= 2.5; upClock(mm, match); }
     else if (dir.ended) scale = Math.min(scale, 1.6);
-    const dt = frozen || snap ? 0 : Math.min(.1, elapsed / 1000) * scale;
+    // Fluidez: o ritmo muda suave (aceleração e câmera lenta entram e saem em ~0,4 s), nunca aos trancos.
+    const real = Math.min(.1, elapsed / 1000);
+    mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * Math.min(1, real * 2.6);
+    const dt = frozen || snap ? 0 : real * mm.scale;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;

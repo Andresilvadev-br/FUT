@@ -2689,6 +2689,13 @@ html[data-calm="1"] .pg-score, html[data-calm="1"] .pg-timeline li, html[data-ca
 .office-meters div { display: grid; grid-template-columns: 70px 1fr 28px; align-items: center; gap: 6px; }
 .om-bar { height: 6px; border-radius: 6px; background: #ffffff14; overflow: hidden; } .om-bar i { display: block; height: 100%; border-radius: 6px; }
 html[data-mob] .office-opts { grid-template-columns: 1fr; }
+
+/* Mercado: ações em colunas fixas (Observar | Oferta | Pré-contrato), alinhadas em todas as linhas */
+.market-table td.mk-acts-cell { text-align: right; white-space: nowrap; width: 1%; }
+.mk-acts { display: inline-grid; grid-template-columns: 92px 76px 108px; gap: 6px; align-items: center; justify-content: end; }
+.mk-acts > button { width: 100%; margin: 0; justify-content: center; text-align: center; }
+.mk-acts > .mk-gap { display: block; }
+html[data-mob] .mk-acts { grid-template-columns: 78px 66px 96px; gap: 4px; }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -4307,7 +4314,13 @@ html[data-mob] .upx-team .crest.tiny { display: inline-grid; width: 14px; height
 .slowmo .upx-stage[data-slow]::after { content: attr(data-slow); position: absolute; left: 50%; translate: -50% 0; bottom: 12px; z-index: 6; padding: 3px 9px; border-radius: 999px; background: #000b;
   color: var(--up-accent, #c5fb79); font: 800 .72rem/1.4 system-ui, sans-serif; letter-spacing: .04em; pointer-events: none; animation: slowmo-in .35s ease-out; }
 @keyframes slowmo-in { from { opacity: 0; } }
-[data-action="live-slowmo"].on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 22%, transparent); }
+/* Ícones SVG dos controles (no lugar dos emojis) */
+.ui-ico { display: block; flex: none; }
+.upx-icon, .sp-expand { display: inline-grid; place-items: center; padding: 0; line-height: 0; color: #e8eef7; }
+.upx-icon.on { color: var(--up-accent, #c5fb79); }
+[data-action="live-slowmo"] { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; }
+[data-action="live-slowmo"] .ui-ico { width: 16px; height: 16px; }
+[data-action="live-slowmo"].on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 22%, transparent); border-color: color-mix(in srgb, var(--up-accent, #c5fb79) 70%, transparent); color: var(--up-accent, #c5fb79); }
 html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
 </style>
 </head>
@@ -21819,7 +21832,17 @@ globalThis.SponsorArt = (() => {
       }
       u += Math.sin(d.t * 0.9 + p.seed) * 1.1;
       v += Math.cos(d.t * 0.7 + p.seed * 1.7) * 1.4;
+      if (attacking && !p.keeper) u = Math.min(u, onsideLine(side) - 0.8);
       return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
+    }
+    function onsideLine(side) {
+      var _a;
+      if (((_a = d.lineAt) == null ? void 0 : _a.t) === d.t && d.lineAt.side === side) return d.lineAt.u;
+      let last = 50;
+      for (const q of d.players.values()) if (q.side !== side && !q.keeper) last = Math.max(last, U(side, q.x));
+      const u = Math.max(last, ballU(side));
+      d.lineAt = { t: d.t, side, u };
+      return u;
     }
     function kickoffSpot(p, side) {
       if (p.keeper) return [X(p.side, 3), 50];
@@ -21886,9 +21909,12 @@ globalThis.SponsorArt = (() => {
       d.ball.y = y;
       d.ball.z = 0;
       d.flight = null;
+      d.owner = null;
+      d.drib = null;
     }
     function giveTo(p) {
       if (!p) return;
+      if (p.keeper && (U(p.side, d.ball.x) > 17 || d.ball.y < 20 || d.ball.y > 80)) p = nearest(field(p.side), d.ball.x, d.ball.y) || p;
       if (d.poss !== p.side) {
         d.lost = { side: d.poss, t: d.t };
         d.won = { side: p.side, t: d.t };
@@ -21998,7 +22024,8 @@ globalThis.SponsorArt = (() => {
         let w = back ? gain < 0 ? 1.4 : 0.25 : Math.exp(clamp(gain, -25, 30) / forward);
         w *= Math.exp(-Math.pow((m - ideal) / (ideal * 0.55), 2));
         if (m < 5) w *= 0.1;
-        if (t.corredor === 3 && wideMan(p)) w *= 3.2;
+        if (U(p.side, p.x) > onsideLine(own.side) + 0.5) w *= 1e-3;
+        if (t.corredor === 3 && wideMan(p)) w *= 4.6;
         else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
         const foe = nearest(field(other(own.side)), p.x, p.y);
         if (foe && meters(foe.x, foe.y, p.x, p.y) < 3) w *= 0.35;
@@ -22058,7 +22085,7 @@ globalThis.SponsorArt = (() => {
         const mate = weighted(ahead, (p) => {
           const m = meters(own.x, own.y, p.x, p.y);
           let w = (1 + p.f) * Math.exp(-Math.pow((m - ideal) / (ideal * 0.8), 2));
-          if (t.corredor === 3 && wideMan(p)) w *= 3.2;
+          if (t.corredor === 3 && wideMan(p)) w *= 4.6;
           else if (t.corredor === 1 && !wideMan(p)) w *= 2.2;
           return w;
         });
@@ -22124,7 +22151,7 @@ globalThis.SponsorArt = (() => {
             const blocker = P(ev.player) || nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
             plan = { u1: blocker ? U(side, blocker.x) : u0 + 4, v1: blocker ? V(side, blocker.y) : v0, z0, z1: 0.4, loft: 0, speed: SHOT * 0.8, blocker, rebound: data.rebound };
           } else {
-            const post = !penalty && !header && Math.random() < (Number(data.xg) > 0.15 ? 0.16 : 0.07);
+            const post = data.post != null ? Boolean(data.post) && !penalty : !penalty && !header && Math.random() < (Number(data.xg) > 0.15 ? 0.16 : 0.07);
             const high = !post && (header ? Math.random() < 0.55 : Math.random() < 0.4);
             const u1 = rand(103.5, 106);
             if (post) {
@@ -22528,6 +22555,40 @@ globalThis.SponsorArt = (() => {
       ];
     }
     function cornerPlay(ev, next) {
+      const side = ev.side, def = other(side);
+      const lead = lazy(() => {
+        const near = U(side, d.ball.x) > 97 || d.flight && U(side, d.flight.tx) > 99;
+        if (near) return [];
+        return [
+          winBall(side),
+          progress(side, 78, 3),
+          lazy(() => {
+            const own = ownerP();
+            if (!own || own.side !== side) return [];
+            const top = V(side, own.y) < 50;
+            const flank = top ? rand(18, 34) : rand(66, 82);
+            return [
+              dribble(own, rand(4, 8), (flank - V(side, own.y)) * 0.25, 0.55),
+              lazy(() => {
+                const blocker = nearest(field(def), d.ball.x + (side === "home" ? 3 : -3), d.ball.y);
+                return [
+                  S(0.25, null, { pace: 1, over: (p) => p === blocker ? [d.ball.x + (side === "home" ? 1.4 : -1.4), d.ball.y] : null }),
+                  S(0, () => {
+                    const shooter = ownerP();
+                    if (shooter) pose(shooter, "kick", 0.3);
+                    if (blocker) pose(blocker, Math.random() < 0.5 ? "block" : "slide", 0.6);
+                    kick(X(side, rand(101.5, 103.5)), Y(side, top ? rand(4, 22) : rand(78, 96)), { speed: 20, loft: rand(0, 2), side });
+                  }, { flight: true }),
+                  S(0.3, null, { pace: 0.5 })
+                ];
+              })
+            ];
+          })
+        ];
+      });
+      return [lead, lazy(() => cornerCore(ev, next))];
+    }
+    function cornerCore(ev, next) {
       var _a;
       const side = ev.side, def = other(side);
       const header = next && next.type === "shot" && next.side === side && !((_a = next.data) == null ? void 0 : _a.penalty) ? P(next.player) : null;
@@ -22823,6 +22884,7 @@ globalThis.SponsorArt = (() => {
       if (dt <= 0) return;
       d.t += dt;
       if (!d.step) nextStep();
+      d.paceS = d.paceS == null ? d.pace : d.paceS + (d.pace - d.paceS) * Math.min(1, dt * 5);
       const step = d.step;
       if (step) {
         d.stepT += dt;
@@ -22870,6 +22932,24 @@ globalThis.SponsorArt = (() => {
       }
       const loose = !owner && !d.flight && d.ended == null;
       const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
+      let contester = null, contestAt = null, jockey = null;
+      if (d.ended == null && !d.intro) {
+        const f = d.flight;
+        if (f && f.to && !f.shot && meters(f.fx, f.fy, f.tx, f.ty) > 12) {
+          const def = other(f.side), free = field(def).filter((p) => {
+            var _a2;
+            return !pressers.has(p) && !((_a2 = d.over) == null ? void 0 : _a2.call(d, p));
+          });
+          contester = nearest(free, f.tx, f.ty);
+          if (contester) contestAt = [X(def, clamp(U(def, f.tx) - 1.8, 2, 98)), clamp(f.ty + (50 - f.ty) * 0.06, 3, 97)];
+        } else if (owner && !d.flight && !pressers.size && U(owner.side, ball.x) > 40) {
+          const def = other(owner.side), free = field(def).filter((p) => {
+            var _a2;
+            return !((_a2 = d.over) == null ? void 0 : _a2.call(d, p));
+          });
+          jockey = nearest(free, ball.x, ball.y);
+        }
+      }
       let k = 0;
       for (const p of d.players.values()) {
         let tx, ty;
@@ -22877,13 +22957,20 @@ globalThis.SponsorArt = (() => {
           const off = k++ * 2.2;
           [tx, ty] = [ball.x + (owner.side === "home" ? 2.4 + off : -2.4 - off), ball.y + (k > 1 ? k % 2 ? 3 : -3 : 0)];
         } else if (p === chaser) [tx, ty] = [ball.x, ball.y];
+        else if (p === contester) [tx, ty] = contestAt;
+        else if (p === jockey) [tx, ty] = [X(p.side, clamp(U(p.side, ball.x) - 3.5, 2, 98)), ball.y + (50 - ball.y) * 0.08];
         else [tx, ty] = target(p);
+        if (p.keeper && d.ended == null && !d.intro) {
+          tx = X(p.side, clamp(U(p.side, tx), 0, 16.5));
+          ty = clamp(ty, 21, 79);
+        }
         if (p.pose === "down" && p.poseUntil > d.t) {
           tx = p.x;
           ty = p.y;
         }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const top = (p.id === d.owner ? RUN * 0.82 : ((_d = d.flight) == null ? void 0 : _d.to) === p.id || pressers.has(p) || p === chaser ? RUN : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * d.pace * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
+        const sprint = p === contester || p.keeper && U(p.side, p.x) > 17;
+        const top = (p.id === d.owner ? RUN * 0.82 : ((_d = d.flight) == null ? void 0 : _d.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
         const hurry = ((_e = d.invasion) == null ? void 0 : _e.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
         const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
@@ -22988,6 +23075,14 @@ globalThis.SponsorArt = (() => {
         }
       },
       update,
+      // O motor já terminou: lances menores da fila viram só texto; gol, pênalti e o apito final ainda são mostrados.
+      hurry() {
+        for (let i = 0; i < d.queue.length; i++) {
+          if (["goal", "penalty_miss", "full_time"].includes(d.queue[i].type)) continue;
+          fire(d.queue[i]);
+          d.queue.splice(i--, 1);
+        }
+      },
       // Mostra tudo o que ainda está na fila (fim do jogo, troca de tela).
       flush() {
         for (const ev of d.queue) fire(ev);
@@ -24469,6 +24564,7 @@ globalThis.SponsorArt = (() => {
       if (v.cfg.ads) {
         const a = P(0, -0.01, 2.2, 0), z = P(0, 1.01, 2.2, 0), h = Math.max(4, cam.wn / 110) * a[2];
         v.ads = { x0: a[0], x1: z[0], y: a[1], h, texts: adTexts(m) };
+        v.adsCache = null;
         for (const side of [2, 6]) {
           const p0 = P(side, 0.22, 2.5, 0), p1 = P(side, 0.78, 2.5, 0), hh = h * 1.1;
           b.fillStyle = "#0b0e13";
@@ -24959,6 +25055,7 @@ globalThis.SponsorArt = (() => {
       }
     }
     function drawAds(c) {
+      var _a;
       const a = v.ads;
       if (!a) return;
       const w = a.x1 - a.x0, segs = a.texts.list.length, night = v.model.time === "noite";
@@ -24969,6 +25066,19 @@ globalThis.SponsorArt = (() => {
         return;
       }
       const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
+      const key = shift + "|" + a.x0 + "|" + a.y + "|" + w + "|" + a.h + "|" + v.dpr + "|" + night + "|" + v.model.seed + "|" + v.cfg.accent;
+      if (((_a = v.adsCache) == null ? void 0 : _a.key) !== key) {
+        const off2 = document.createElement("canvas");
+        off2.width = Math.max(1, Math.ceil(w * v.dpr));
+        off2.height = Math.max(1, Math.ceil(a.h * v.dpr));
+        const oc = off2.getContext("2d");
+        oc.setTransform(v.dpr, 0, 0, v.dpr, -a.x0 * v.dpr, -(a.y - a.h) * v.dpr);
+        drawAdsInto(oc, a, w, segs, shift, painted, night);
+        v.adsCache = { key, canvas: off2 };
+      }
+      c.drawImage(v.adsCache.canvas, a.x0, a.y - a.h, w, a.h);
+    }
+    function drawAdsInto(c, a, w, segs, shift, painted, night) {
       c.font = "800 " + Math.max(5, Math.round(a.h * 0.72)) + "px system-ui, sans-serif";
       c.textAlign = "center";
       c.textBaseline = "middle";
@@ -25067,7 +25177,10 @@ globalThis.SponsorArt = (() => {
     function drawMatch(c, state, dt, calm) {
       var _a, _b;
       const { cam, model: m, cfg } = v, dir = state.dir, kits = state.kits || m.kits;
-      const players = [...dir.players.values()].sort((a, b) => a.y - b.y);
+      const players = v.plist || (v.plist = []);
+      players.length = 0;
+      for (const p of dir.players.values()) players.push(p);
+      players.sort((a, b) => a.y - b.y);
       const base = clamp(cam.wn / 105 * 1.25, 3.2, 13) * cfg.playerSize;
       const net = dir.net;
       for (const goal of v.goals) {
@@ -27252,7 +27365,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return '<div class="table-wrap market-wrap"><table class="squad-table market-table"><thead><tr><th class="num">Pos</th><th>Nome</th><th>Clube</th><th class="num">Overall</th><th class="num">Idade</th><th class="num">Valor</th><th class="col-traits">Caract.</th><th></th></tr></thead><tbody>' + shown.map(([player, owner]) => {
       var _a2;
       const a = attrs(player), pick = (selected == null ? void 0 : selected.club) === owner.id && (selected == null ? void 0 : selected.id) === player.id, human = isHuman(owner.id);
-      return '<tr class="pos-' + player.position + (pick ? " picked" : "") + '" data-action="pick" data-value="' + esc(owner.id + "|" + player.id) + '" tabindex="0"><td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + esc(player.name) + '</td><td><span class="club-label">' + crest(owner, "tiny") + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + F(player.skill) + '</b></td><td class="num">' + player.age + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(" / ")) + '">' + a.traitsShort.map((t) => '<span class="trait">' + t + "</span>").join("") + '</td><td class="num">' + btn(((_a2 = club.watch) == null ? void 0 : _a2.includes(player.id)) ? "Remover" : "Observar", "watch-player", player.id, "small") + btn(human ? "Propor" : "Oferta", "offer", owner.id + "|" + player.id, "small primary", !V2.marketWindow(career, club) || !!player.precontract || !!player.retiring) + (player.contract <= 1 && career.week >= Math.ceil(career.lastWeek / 2) && !career.complete && !player.precontract && !player.retiring ? btn("Pré-contrato", "precontract-open", owner.id + "|" + player.id, "small") : "") + "</td></tr>";
+      return '<tr class="pos-' + player.position + (pick ? " picked" : "") + '" data-action="pick" data-value="' + esc(owner.id + "|" + player.id) + '" tabindex="0"><td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + esc(player.name) + '</td><td><span class="club-label">' + crest(owner, "tiny") + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + F(player.skill) + '</b></td><td class="num">' + player.age + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(" / ")) + '">' + a.traitsShort.map((t) => '<span class="trait">' + t + "</span>").join("") + '</td><td class="mk-acts-cell"><div class="mk-acts">' + btn(((_a2 = club.watch) == null ? void 0 : _a2.includes(player.id)) ? "Remover" : "Observar", "watch-player", player.id, "small") + btn(human ? "Propor" : "Oferta", "offer", owner.id + "|" + player.id, "small primary", !V2.marketWindow(career, club) || !!player.precontract || !!player.retiring) + (player.contract <= 1 && career.week >= Math.ceil(career.lastWeek / 2) && !career.complete && !player.precontract && !player.retiring ? btn("Pré-contrato", "precontract-open", owner.id + "|" + player.id, "small") : '<span class="mk-gap" aria-hidden="true"></span>') + "</div></td></tr>";
     }).join("") + "</tbody></table></div>" + pager;
   }
   function marketContent(club) {
@@ -27345,7 +27458,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const slots = V2.GRID.map((base) => {
       const on = base.key in grid, slot = effective[base.key] || base;
       const player = on && grid[base.key] && byId(grid[base.key]);
-      const style = ' style="' + spotStyle(slot.x, 3 + (pitchY(slot.y) - 10) * 1.07) + '"';
+      const style = ' style="' + spotStyle(slot.x, 9 + (pitchY(slot.y) - 10) * 1) + '"';
       if (player) return '<div class="slot on' + (base.key === "gol" ? " gk" : "") + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ">" + playerChip(club, player, coming, "slot", slot) + "</div>";
       return '<div class="slot ' + (on ? "on empty" : "off") + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: "#f4f4f4" }) : "") + "<span>" + slot.label + "</span></div>";
     }).join("");
@@ -27841,7 +27954,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         (_a3 = view2.destroy) == null ? void 0 : _a3.call(view2);
         return;
       }
-      view2.draw({ running: false }, now);
+      if (!live && !document.hidden) view2.draw({ running: false }, now);
       requestAnimationFrame(loop);
     };
     requestAnimationFrame(loop);
@@ -29101,7 +29214,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.splitShown = true;
     return '<header class="bf-top sp-top"><div><small>' + calendarLine(live.week) + " · " + career.year + "</small><h2>Rodada ao vivo <span>· " + count2 + " ligas com treinador</span></h2></div>" + modeSwitch() + '<div class="bf-clockbar" data-part="clock">' + parts.clock + '</div></header><div class="sp-grid' + (count2 >= 7 && live.expanded == null ? " dense" : "") + (shown.length > 3 ? " two" : "") + '" style="--cols:' + grid.cols + ";--rows:" + (grid.cols === 1 || shown.length <= 3 ? 1 : 2) + '">' + shown.map((n, k) => {
       const panel = live.panels[n], first = live.entries[panel.matches[0]];
-      return '<section class="sp-panel' + (panelOver(panel) ? " over" : "") + (enter ? " enter" : "") + '" style="grid-column:span ' + grid.spans[k] + ";--i:" + k + '"><div class="sp-cards" data-part="cards-' + n + '">' + parts["cards-" + n] + '</div><div class="sp-comp"><b>' + esc(compTitle(first.fixture)) + "</b>" + (count2 > 1 ? '<button type="button" class="sp-expand" data-action="live-expand" data-value="' + (live.expanded === n ? "" : n) + '" title="' + (live.expanded === n ? "Voltar a todos" : "Ver em tela cheia") + '">' + (live.expanded === n ? "◂ Todos" : "⤢") + "</button>" : "") + '</div><div class="sp-rows" data-part="rows-' + n + '">' + parts["rows-" + n] + "</div></section>";
+      return '<section class="sp-panel' + (panelOver(panel) ? " over" : "") + (enter ? " enter" : "") + '" style="grid-column:span ' + grid.spans[k] + ";--i:" + k + '"><div class="sp-cards" data-part="cards-' + n + '">' + parts["cards-" + n] + '</div><div class="sp-comp"><b>' + esc(compTitle(first.fixture)) + "</b>" + (count2 > 1 ? '<button type="button" class="sp-expand" data-action="live-expand" data-value="' + (live.expanded === n ? "" : n) + '" title="' + (live.expanded === n ? "Voltar a todos" : "Ver em tela cheia") + '">' + (live.expanded === n ? "◂ Todos" : UI_ICON.expand) + "</button>" : "") + '</div><div class="sp-rows" data-part="rows-' + n + '">' + parts["rows-" + n] + "</div></section>";
     }).join("") + "</div>";
   }
   function centerPanels() {
@@ -29297,7 +29410,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         '<i class="upx-chip" style="background:' + (key2 === "home" ? homeColor : visitor) + '"></i>',
         '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="' + (key2 === "home" ? "xi" : "xiB") + '"></ol>'
       );
-    }).join("") : box("xi", "Titulares ao vivo", xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) + box("stats", "Estatísticas", "", '<div class="upx-stats-body" data-mm="stats"></div>') + box("feed", "Lances", "", '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') + '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="upx-bar"><small class="upx-comp">' + (model.label ? "<em>" + model.label + "</em> " : "") + esc(compTitle(entry.fixture)) + " · " + venue + '</small><span class="upx-ctl"><span class="upx-tools">' + tool("xi", "👥", "Titulares ao vivo: energia e nota") + tool("stats", "📊", "Estatísticas da partida") + tool("feed", "📝", "Lances") + '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? "Ligar o som" : "Desligar o som") + '">' + (muted ? "🔇" : "🔊") + "</button></span>" + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? "▣" : "⤢") + "</button>" : "") + controls + "</span></div></div></section>";
+    }).join("") : box("xi", "Titulares ao vivo", xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) + box("stats", "Estatísticas", "", '<div class="upx-stats-body" data-mm="stats"></div>') + box("feed", "Lances", "", '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') + '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="upx-bar"><small class="upx-comp">' + (model.label ? "<em>" + model.label + "</em> " : "") + esc(compTitle(entry.fixture)) + " · " + venue + '</small><span class="upx-ctl"><span class="upx-tools">' + tool("xi", UI_ICON.xi, "Titulares ao vivo: energia e nota") + tool("stats", UI_ICON.stats, "Estatísticas da partida") + tool("feed", UI_ICON.feed, "Lances") + '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? "Ligar o som" : "Desligar o som") + '">' + (muted ? UI_ICON.mute : UI_ICON.sound) + "</button></span>" + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? UI_ICON.shrink : UI_ICON.expand) + "</button>" : "") + controls + "</span></div></div></section>";
   }
   function mobileMatchMarkup() {
     const list = upMatches(), portrait = document.documentElement.dataset.mob === "port" || !mobileLive() && innerHeight > innerWidth * 1.1;
@@ -29463,6 +29576,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function mobilePaint() {
     for (const mm of (live == null ? void 0 : live.mms) || []) mobilePaintOne(mm);
   }
+  function upClock(mm, match, clock) {
+    const behind = (live.done || match.finished) && !mm.dir.ended && mm.dir.lagTick != null;
+    const shownMin = behind ? Math.floor(mm.dir.lagTick / 60) : 0;
+    const label = behind ? (shownMin >= 90 ? "90+" + Math.max(1, shownMin - 89) : String(shownMin + 1)) + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
+    if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
+  }
   function mobilePaintOne(mm) {
     var _a2, _b2;
     if (!mm || !mm.root.isConnected) return;
@@ -29480,8 +29599,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         }
       }
     }
-    const label = live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : clock.label;
-    if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
+    upClock(mm, match, clock);
     mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
     if (!((_a2 = mm.el.stats.closest(".upx-float")) == null ? void 0 : _a2.hidden)) {
       const stats2 = mobileStats(view2);
@@ -29651,6 +29769,19 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       at: shot.x == null ? null : [shot.x / 105 * 100, shot.y / 68 * 100]
     };
   }
+  const UI_ICON = (() => {
+    const svg = (body) => '<svg class="ui-ico" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+    return {
+      xi: svg('<path d="M8 4l-4 2.5 1.6 3.2L7 9v11h10V9l1.4.7L20 6.5 16 4c-.6 1.4-2.1 2.3-4 2.3S8.6 5.4 8 4z"/>'),
+      stats: svg('<path d="M4 20h16"/><rect x="5.5" y="11" width="3" height="6" rx=".6"/><rect x="10.5" y="6" width="3" height="11" rx=".6"/><rect x="15.5" y="13" width="3" height="4" rx=".6"/>'),
+      feed: svg('<path d="M9 6h11M9 12h11M9 18h11"/><circle cx="4.5" cy="6" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="18" r="1"/>'),
+      sound: svg('<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M16.5 9a4 4 0 0 1 0 6M19 6.5a7.5 7.5 0 0 1 0 11"/>'),
+      mute: svg('<path d="M4 10v4h4l5 4V6L8 10H4z"/><path d="M17 9.5l4.5 5M21.5 9.5l-4.5 5"/>'),
+      expand: svg('<path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/>'),
+      shrink: svg('<path d="M10 4v6H4M14 20v-6h6M4 4l6 6M20 20l-6-6"/>'),
+      slow: svg('<circle cx="12" cy="13" r="7.5"/><path d="M12 9v4l2.5 2.5M9.5 2.5h5"/>')
+    };
+  })();
   const SLOWMO_KEY = "brasfc-v2:camera-lenta";
   const slowmoOn = () => {
     try {
@@ -29659,15 +29790,27 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       return true;
     }
   };
-  function dangerOf(info, entry, side) {
-    var _a2, _b2, _c2;
-    if (info.penalty) return "Pênalti";
-    const xg = Number(info.xg) || 0, kind = (_a2 = info.buildup) == null ? void 0 : _a2.kind, match = entry.match;
-    const minute = match.tick / 60, diff = Math.abs((((_b2 = match.score) == null ? void 0 : _b2.home) || 0) - (((_c2 = match.score) == null ? void 0 : _c2.away) || 0));
-    if (xg >= 0.3) return kind === "through" || kind === "counter" ? "Cara a cara" : "Chance clara";
-    if (kind === "counter" && xg >= 0.14) return "Contra-ataque";
-    if (xg >= 0.22) return "Finalização perigosa";
-    if (minute >= 80 && diff <= 1 && xg >= 0.1) return "Lance decisivo";
+  function outcomeOf(entry, event) {
+    const list = entry.match.events, i = list.lastIndexOf(event);
+    for (let k = i + 1; k < list.length && k < i + 6; k++) {
+      const next = list[k];
+      if (["goal", "shot_saved", "shot_off", "shot_blocked", "goal_disallowed", "penalty_miss"].includes(next.type)) return { event: next, index: k };
+      if (next.type === "shot") return null;
+    }
+    return null;
+  }
+  function postOf(event, index, info) {
+    if (info.penalty || info.header) return false;
+    const roll = Math.abs(Math.sin(event.tick * 7.123 + index * 3.917)) * 24634.6345 % 1;
+    return roll < (Number(info.xg) > 0.15 ? 0.16 : 0.07);
+  }
+  function dangerOf(info, entry, event) {
+    const out = outcomeOf(entry, event);
+    if (!out) return null;
+    const type = out.event.type;
+    if (type === "goal") return info.penalty ? "Pênalti" : "Gol";
+    if (type === "shot_saved") return "Defesa do goleiro";
+    if (type === "shot_off" && postOf(out.event, out.index, info)) return "Na trave";
     return null;
   }
   function slowmoStart(label) {
@@ -29727,6 +29870,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       } catch {
       }
     }
+    if (event.type === "shot_off") {
+      const list = entry.match.events, i = list.lastIndexOf(event), shot = i > 0 && list[i - 1].type === "shot" ? list[i - 1] : null;
+      info.post = postOf(event, i, { ...(shot == null ? void 0 : shot.data) || {}, ...(shot == null ? void 0 : shot.visual) || {}, ...info });
+    }
     const OUTCOME = ["goal", "shot_saved", "shot_off", "shot_blocked", "goal_disallowed", "penalty_miss"].includes(event.type);
     const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
       show == null ? void 0 : show(this);
@@ -29740,7 +29887,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     };
     switch (event.type) {
       case "shot": {
-        const danger = dangerOf(info, entry, side);
+        const danger = dangerOf(info, entry, event);
         push(() => {
           var _a3;
           view2.react(((_a3 = event.data) == null ? void 0 : _a3.penalty) ? "penalty" : "chance", side);
@@ -29878,6 +30025,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const mm of live.mms) upFrameOne(mm, elapsed, snap);
   }
   function upFrameOne(mm, elapsed, snap) {
+    var _a2;
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
     if (match.events.length > dir.seen) {
@@ -29889,9 +30037,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, 0.9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
-    if ((match.finished || live.done) && !dir.ended) scale *= 2.5;
-    else if (dir.ended) scale = Math.min(scale, 1.6);
-    const dt = frozen || snap ? 0 : Math.min(0.1, elapsed / 1e3) * scale;
+    if ((match.finished || live.done) && !dir.ended) {
+      (_a2 = dir.hurry) == null ? void 0 : _a2.call(dir);
+      scale *= 2.5;
+      upClock(mm, match);
+    } else if (dir.ended) scale = Math.min(scale, 1.6);
+    const real = Math.min(0.1, elapsed / 1e3);
+    mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * Math.min(1, real * 2.6);
+    const dt = frozen || snap ? 0 : real * mm.scale;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
@@ -29900,7 +30053,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function liveMarkup() {
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
-    const controls = live.subs !== null ? "" : live.done ? btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Câmera lenta nos lances de perigo (volta sozinha à velocidade escolhida)">🎬<span class="sl-txt"> Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
+    const controls = live.subs !== null ? "" : live.done ? btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
     const mode = live.subs !== null ? " subs-mode" : upLive() && mobileFocus() >= 0 ? " mm-mode up-mode" : splitView() ? " split-mode" : "";
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
   }
@@ -31121,7 +31274,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         }
         const muted = UltraPitch.get().audio.master <= 0;
         document.querySelectorAll('#live [data-action="up-mute"]').forEach((button) => {
-          button.textContent = muted ? "🔇" : "🔊";
+          button.innerHTML = muted ? UI_ICON.mute : UI_ICON.sound;
           button.title = muted ? "Ligar o som" : "Desligar o som";
         });
         return;
