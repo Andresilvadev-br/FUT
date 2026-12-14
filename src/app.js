@@ -4622,7 +4622,7 @@
     const shape = V2.formationName(Object.keys(V2.gridOf(club)));
     pending = true;
     try {
-      V2.moveInGrid(career, club.id, id, target);
+      V2.moveInGrid(career, club.id, id, target, upcoming(club, 1)[0] || null);
       await remember(true);
     } catch (error) {
       gridPick = '';

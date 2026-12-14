@@ -692,6 +692,43 @@ test('escalação em grade: arrastar muda formação e vagas, o motor joga com a
   assert.ok(Object.keys(mine.players).filter(id => id.startsWith('bra-1-1')).includes(club.tactic.grid.le));
 });
 
+test('fim do empréstimo: quem volta com contrato vencendo é reintegrado, não dispensado', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'emprestimo-volta');
+  const owner = state.clubs['bra-1-4'], me = state.clubs['bra-1-1'];
+  const starters = new Set(V2.lineUp(owner).map(p => p.id));
+  const guys = owner.players.filter(p => !starters.has(p.id) && p.position !== 'GOL').slice(0, 2);
+  for (const p of guys) { V2.lendPlayer(state, owner.id, me.id, p.id, 1, 0); Object.assign(p, { contract: 1, age: 29, potential: 3, skill: 40, salary: 900000 }); }
+  // Elenco cheio no dono: antes, ele dispensava quem voltava com o contrato no fim.
+  while (owner.players.length < 30) owner.players.push({ ...structuredClone(guys[0]), id: owner.id + ':x' + owner.players.length, contract: 3, skill: 80, salary: 1000 });
+  state.complete = true;
+  V2.nextSeason(state);
+  for (const p of guys) assert.ok(owner.players.includes(p) && !p.loan && p.contract >= 1, p.name + ' voltou ao clube');
+});
+
+test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'banco');
+  const club = state.clubs['bra-1-1'];
+  const shown = V2.benchList(club);
+  assert.equal(shown.length, 9);
+  const onPitch = new Set(Object.values(V2.gridOf(club)));
+  const outsider = club.players.find(p => !onPitch.has(p.id) && !shown.includes(p.id) && p.position !== 'GOL');
+  // Banco automático (nunca editado): soltar o não relacionado sobre um reserva troca os dois.
+  V2.moveInGrid(state, club.id, outsider.id, 'p:' + shown[3]);
+  assert.ok(club.tactic.bench.includes(outsider.id) && !club.tactic.bench.includes(shown[3]));
+  assert.equal(club.tactic.bench.length, 9);
+  // Tirar do banco não traz outro de volta sozinho, e a escolha não muda com a rodada.
+  V2.moveInGrid(state, club.id, outsider.id, 'fora');
+  assert.equal(V2.benchList(club).length, 8);
+  assert.ok(!V2.benchList(club).includes(outsider.id));
+  V2.moveInGrid(state, club.id, outsider.id, 'banco');
+  assert.deepEqual(V2.benchList(club), club.tactic.bench);
+  // Lesionado no banco ganha substituto automático só para a vaga dele.
+  const hurt = club.players.find(p => p.id === club.tactic.bench[0]);
+  hurt.injury = 3;
+  const now = V2.benchList(club);
+  assert.ok(!now.includes(hurt.id) && now.length === 9 && club.tactic.bench.slice(1).every(id => now.includes(id)));
+});
+
 test('competições do patch: sem estaduais e regionais, grupos + mata-mata, Copa do Mundo e seleção', () => {
   const c = V2.defaultCatalog();
   const ufs = ['SP', 'SP', 'SP', 'RJ', 'RJ', 'RJ', 'PE', 'CE'];

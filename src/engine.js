@@ -797,17 +797,21 @@ globalThis.V2 = (() => {
     if (!Array.isArray(club.tactic.bench)) return auto;
     const usable = new Set(squad.map(player => player.id));
     const mine = club.tactic.bench.filter(id => usable.has(id) && !starters.has(id));
-    return [...mine, ...auto.filter(id => !mine.includes(id))].slice(0, M.MATCH_BENCH_SIZE);
+    // O banco escolhido não muda sozinho: só quem ficou indisponível (lesão, suspensão, venda ou virou titular)
+    // ganha substituto automático. Quem o treinador tirou do banco não volta por conta própria.
+    const lost = club.tactic.bench.filter(id => !usable.has(id) || starters.has(id)).length;
+    return [...mine, ...auto.filter(id => !mine.includes(id)).slice(0, lost)].slice(0, M.MATCH_BENCH_SIZE);
   }
   // Arrastar e soltar. Destinos: uma vaga da grade, 'banco', 'fora' (não relacionados) ou 'p:<id>' (sobre outro jogador).
   // Sempre encaixa: titular sobre titular troca os dois; titular numa vaga livre muda a formação; reserva sobre titular
   // entra no lugar dele e o titular vai para onde o reserva estava.
-  function moveInGrid(state, clubId, playerId, target) {
+  function moveInGrid(state, clubId, playerId, target, fixture = null) {
     const club = teamOf(state, clubId);
     const player = club?.players.find(entry => entry.id === playerId);
     if (!player) throw Error('Jogador não encontrado.');
-    const grid = { ...gridOf(club) };
-    const bench = [...(Array.isArray(club.tactic.bench) ? club.tactic.bench : benchList(club))].filter(id => !Object.values(grid).includes(id));
+    const grid = { ...gridOf(club, fixture) };
+    // Parte do banco que a tela mostra (inclusive o completado automaticamente): mexer nele grava exatamente isso.
+    const bench = benchList(club, fixture).filter(id => !Object.values(grid).includes(id));
     const where = id => { const key = Object.keys(grid).find(k => grid[k] === id); return key ? { slot: key } : bench.includes(id) ? { bench: bench.indexOf(id) } : { out: true }; };
     const place = (id, at) => {
       if (at.slot) grid[at.slot] = id;
@@ -847,7 +851,7 @@ globalThis.V2 = (() => {
     usable(playerId);
     if (target in grid) {
       const occupant = grid[target];
-      if (occupant) return moveInGrid(state, clubId, playerId, 'p:' + occupant);
+      if (occupant) return moveInGrid(state, clubId, playerId, 'p:' + occupant, fixture);
       lift(playerId); grid[target] = playerId;
       return finish();
     }
@@ -4920,11 +4924,15 @@ globalThis.V2 = (() => {
     for (const club of Object.values(state.clubs)) {
       for (const player of club.players.filter(entry => entry.loan)) {
         const home = state.clubs[player.loan.from];
+        delete player.loan;
+        // Sem o clube dono (save antigo ou clube removido do banco), ele vira jogador livre em vez de sumir.
+        if (!home) { addFreeAgent(state, club, player); continue; }
         club.players.splice(club.players.indexOf(player), 1);
         club.tactic.starters = club.tactic.starters.filter(id => id !== player.id);
-        delete player.loan;
-        if (!home) continue;
         home.players.push(player);
+        // Quem volta de empréstimo é reintegrado: o contrato cobre ao menos a próxima temporada, para o dono não
+        // dispensá-lo no mesmo dia (antes ele ia direto para a lista de livres e parecia sumir).
+        player.contract = Math.max(player.contract || 1, 2);
         if (humans.has(home.id) || humans.has(club.id)) state.news.unshift({ week: 1, text: player.name + ' voltou do empréstimo ao ' + home.name + '.' });
       }
     }
