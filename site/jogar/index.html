@@ -17010,6 +17010,7 @@ globalThis.V2Saves = (() => {
   const indexKey = "saves";
   const keyFor = (id) => "save:" + id;
   const backupKey = (id) => "save-backup:" + id;
+  const journalKey = (id) => "save-live:" + id;
   const format = 2;
   function checkData(value, depth = 0, seen = /* @__PURE__ */ new Set()) {
     if (typeof value === "number") return Number.isFinite(value);
@@ -17072,11 +17073,13 @@ globalThis.V2Saves = (() => {
         invalid("histórico de temporadas");
       }
     }
-    const log = value.liveLog;
-    const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
-    if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
-    log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) invalid("rodada ao vivo");
+    validateLiveLog(value.liveLog, value.year, value.week);
     return value;
+  }
+  function validateLiveLog(log, year, week) {
+    const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
+    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
+    log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) throw Error("Carreira inválida: rodada ao vivo.");
   }
   function revision(record) {
     if (!record) return null;
@@ -17124,6 +17127,13 @@ globalThis.V2Saves = (() => {
     }
     return { records, revision: next, saves: records[1][1] };
   }
+  function applyJournal(current, journal) {
+    if (!current || !journal || current.format !== format || revision(current) !== journal.baseRevision) return current;
+    const state = current.state, log = journal.log;
+    if (!(state == null ? void 0 : state.liveLog) || !log || state.liveLog.engine !== log.engine || !integer(journal.revision, journal.baseRevision + 1)) throw Error("Registro de progresso incompatível.");
+    validateLiveLog(log, state.year, state.week);
+    return { ...current, revision: journal.revision, state: { ...state, liveLog: log } };
+  }
   function indexed(db) {
     function run(mode, keys, apply) {
       return new Promise((resolve, reject) => {
@@ -17147,22 +17157,59 @@ globalThis.V2Saves = (() => {
       list: () => run("readonly", [indexKey], (_, index) => Array.isArray(index) ? index : []),
       load: async (id) => {
         try {
-          return await run("readonly", [keyFor(id)], (_, current) => recover(current));
+          return await run("readonly", [keyFor(id), journalKey(id)], (_, current, journal) => recover(applyJournal(current, journal)));
         } catch {
-          return run("readonly", [keyFor(id), backupKey(id)], (_, current, backup) => recover(current, backup));
+          return run("readonly", [keyFor(id), journalKey(id), backupKey(id)], (_, current, journal, backup) => {
+            try {
+              return recover(applyJournal(current, journal), backup);
+            } catch (error) {
+              if (!journal || revision(current) !== journal.baseRevision) throw error;
+              const recovered = recover(current, backup);
+              return { ...recovered, revision: journal.revision, recovered: true };
+            }
+          });
         }
       },
-      save: (id, state, summary, expected) => run("readwrite", [keyFor(id), indexKey], (store, current, index) => {
-        const result = updatedRecords(id, state, summary, expected, current, index);
+      checkpoint: (id, log, summary, expected) => run("readwrite", [indexKey, journalKey(id)], (store, index, previous) => {
+        const entries = Array.isArray(index) ? index : [];
+        const record = entries.find((item) => item.id === id);
+        if (!record || record.revision !== expected || !integer(expected, 1)) throw Error("Esta carreira mudou em outra janela. Abra-a novamente.");
+        if (!log || record.year !== log.year || record.week !== log.week) throw Error("Registro de progresso incompatível.");
+        validateLiveLog(log, record.year, record.week);
+        const next = expected + 1;
+        const baseRevision = (previous == null ? void 0 : previous.revision) === expected ? previous.baseRevision : expected;
+        const saves = [{ ...summary, revision: next }, ...entries.filter((item) => item.id !== id)];
+        store.put({ baseRevision, revision: next, log }, journalKey(id));
+        store.put(saves, indexKey);
+        return { revision: next, saves };
+      }),
+      save: (id, state, summary, expected) => run("readwrite", [keyFor(id), journalKey(id), indexKey], (store, current, journal, index) => {
+        let effective;
+        try {
+          effective = applyJournal(current, journal);
+        } catch (error) {
+          if (!journal || revision(current) !== journal.baseRevision || expected !== journal.revision) throw error;
+          effective = { ...current, revision: expected };
+        }
+        const result = updatedRecords(id, state, summary, expected, effective, index);
         for (const [key, value] of result.records) store.put(value, key);
+        store.delete(journalKey(id));
         return result;
       }),
-      remove: (id, expected) => run("readwrite", [keyFor(id), indexKey], (store, current, index) => {
-        requireRevision(current, expected);
+      remove: (id, expected) => run("readwrite", [keyFor(id), journalKey(id), indexKey], (store, current, journal, index) => {
+        let effective;
+        try {
+          effective = applyJournal(current, journal);
+        } catch (error) {
+          if (!journal || revision(current) !== journal.baseRevision || expected !== journal.revision) throw error;
+          effective = { ...current, revision: expected };
+        }
+        requireRevision(effective, expected);
         const saves = (Array.isArray(index) ? index : []).filter((entry) => entry.id !== id);
         store.put(saves, indexKey);
         store.delete(keyFor(id));
         store.delete(backupKey(id));
+        store.delete(journalKey(id));
         return saves;
       })
     };
@@ -19327,6 +19374,23 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    "version": "2.15.6",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Lightweight Checkpoint",
+    "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
+    ],
+    "otimizacoes": [
+      "Remove a leitura, validação e gravação repetidas da carreira inteira durante o jogo corrido."
+    ],
+    "correcoes": [
+      "Gravação completa nas paradas e na saída; elimina fallback pesado durante a animação. Fluidez ainda em homologação."
+    ]
+  },
   {
     "version": "2.15.5",
     "date": "2026-12-15",
@@ -32926,7 +32990,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.5", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.6", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -36610,7 +36674,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     },
     results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || []
   };
-  window.__brasfcLive = () => ({ ...liveStats, saveWorkerReady: !!(saveWorker == null ? void 0 : saveWorker.ready), workerSaves, workerFallbacks, tickCredit: (live == null ? void 0 : live.tickCredit) || 0, pacePressure: (live == null ? void 0 : live.pacePressure) ?? 1, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
+  window.__brasfcLive = () => ({ ...liveStats, saveWorkerReady: !!(saveStore == null ? void 0 : saveStore.checkpoint), workerSaves, workerFallbacks, tickCredit: (live == null ? void 0 : live.tickCredit) || 0, pacePressure: (live == null ? void 0 : live.pacePressure) ?? 1, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
     var _a2;
     if (!live) return;
@@ -36816,17 +36880,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   async function writeLiveCheckpoint() {
     const target = saveId, base = savedState, log = structuredClone(career.liveLog);
-    if (!(saveWorker == null ? void 0 : saveWorker.ready) || !(base == null ? void 0 : base.liveLog) || base.year !== log.year || base.week !== log.week || base.liveLog.engine !== log.engine) return remember(true);
+    if (!saveStore.checkpoint || !(base == null ? void 0 : base.liveLog) || base.year !== log.year || base.week !== log.week || base.liveLog.engine !== log.engine) {
+      workerFallbacks++;
+      return;
+    }
     const summary = saveSummary(target, career);
     const writing = writeTail.then(async () => {
       const started = performance.now();
-      const result = await saveWorker.checkpoint(target, log, summary, saveRevision);
+      const result = await saveStore.checkpoint(target, log, summary, saveRevision);
       if (target !== saveId) throw Error("A carreira ativa mudou durante o salvamento.");
       saves = result.saves;
       savedState = { ...savedState, liveLog: log };
       saveRevision = result.revision;
       workerSaves++;
-      if (perfAudit) perfSample("saveWorkerWall", performance.now() - started);
+      if (perfAudit) perfSample("liveCheckpoint", performance.now() - started);
     });
     writeTail = writing.catch(() => {
     });
@@ -36834,10 +36901,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       await writing;
     } catch (error) {
       workerFallbacks++;
-      saveWorker == null ? void 0 : saveWorker.close();
-      saveWorker = null;
-      if (target === saveId) await remember(true);
-      else throw error;
+      if (live && target === saveId && !live.checkpointWarning) {
+        live.checkpointWarning = true;
+        announce("Não foi possível salvar o progresso automático. Pause para salvar.", true);
+      }
     }
   }
   function saveLiveProgress(force = false) {
@@ -37164,7 +37231,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }).join(" / ")
     };
   }
-  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve(), saveWorker = null;
+  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve();
   let workerSaves = 0, workerFallbacks = 0;
   function remember(quiet = false) {
     const writing = write();
@@ -39687,9 +39754,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if ((_a2 = window.BrasfcNextGen) == null ? void 0 : _a2.pending()) await window.BrasfcNextGen.show();
   }
   async function load() {
-    var _a2, _b2;
+    var _a2;
     db = await connectStorage();
-    saveWorker = db ? (_a2 = V2Saves.background) == null ? void 0 : _a2.call(V2Saves) : null;
     saveStore = db ? V2Saves.indexed(db) : V2Saves.local({
       getItem: (name) => localStorage.getItem(name),
       setItem: (name, value) => localStorage.setItem(name, value)
@@ -39719,7 +39785,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     } catch {
     }
     if (full && full === APP_VERSION) {
-      (_b2 = window.BrasfcUpdate) == null ? void 0 : _b2.welcome(updated, APP_VERSION);
+      (_a2 = window.BrasfcUpdate) == null ? void 0 : _a2.welcome(updated, APP_VERSION);
       rememberVersion();
     } else try {
       localStorage.removeItem("brasfc-v2:recem-atualizado");

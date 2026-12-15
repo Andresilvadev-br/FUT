@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.6",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Lightweight Checkpoint",
+    "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
+    ],
+    "otimizacoes": [
+      "Remove a leitura, validação e gravação repetidas da carreira inteira durante o jogo corrido."
+    ],
+    "correcoes": [
+      "Gravação completa nas paradas e na saída; elimina fallback pesado durante a animação. Fluidez ainda em homologação."
+    ]
+  },
+  {
     "version": "2.15.5",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · Background Save",

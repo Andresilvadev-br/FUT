@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.6",
+  "date": "2026-12-15",
+  "title": "UltraPitch 2D · Lightweight Checkpoint",
+  "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
+  "items": [
+   "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
+  ]
+ },
+ {
   "version": "2.15.5",
   "date": "2026-12-15",
   "title": "UltraPitch 2D · Background Save",
@@ -24,15 +33,6 @@
   "summary": "Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.",
   "items": [
    "Movimentação com passos visuais limitados e controle gradual de atraso."
-  ]
- },
- {
-  "version": "2.15.2",
-  "date": "2026-12-15",
-  "title": "UltraPitch 2D · Match Loop Hotfix",
-  "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
-  "items": [
-   "Preserva o estádio e os canvases ao alterar controles da partida."
   ]
  }
 ]
