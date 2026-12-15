@@ -25842,7 +25842,7 @@ globalThis.SponsorArt = (() => {
         const sw = sub ? c.measureText(sub).width : 0;
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         const tw = Math.max(c.measureText(label).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
-        const x = W / 2 - bw / 2, y = H - bar - bh - size * 0.7;
+        const x = W - bw - size * 0.8, y = H - bar - bh - size * 0.7;
         c.globalAlpha = k;
         c.fillStyle = "rgba(8,12,18,.88)";
         roundRect(c, x, y, bw, bh, size * 0.45);

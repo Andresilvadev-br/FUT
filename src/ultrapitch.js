@@ -1336,8 +1336,8 @@ globalThis.UltraPitch = (() => {
         c.font = '700 ' + Math.round(size * .78) + 'px system-ui, sans-serif'; const sw = sub ? c.measureText(sub).width : 0;
         c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif';
         const tw = Math.max(c.measureText(label).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
-        // embaixo, no meio: em cima ficam o placar e os painéis
-        const x = W / 2 - bw / 2, y = H - bar - bh - size * .7;
+        // embaixo, à direita: em cima ficam o placar e os painéis; à esquerda, os lances
+        const x = W - bw - size * .8, y = H - bar - bh - size * .7;
         c.globalAlpha = k;
         c.fillStyle = 'rgba(8,12,18,.88)'; roundRect(c, x, y, bw, bh, size * .45); c.fill();
         c.fillStyle = pal.primary; c.fillRect(x, y, size * .5, bh);
