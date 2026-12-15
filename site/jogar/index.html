@@ -19191,6 +19191,33 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.11.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 5 de 15: Football Intelligence, o jogo sem bola",
+    summary: "Na partida 2.5D, quem está sem a bola agora joga: os mais perto de quem tem a bola oferecem apoio em diagonal com a linha de passe limpa, os atacantes infiltram no buraco entre os defensores, o lateral passa por fora do ponta e a defesa cobre, acompanha quem infiltra e mexe a última linha junta. O motor continua mandando no resultado: isso é só o que acontece entre os lances.",
+    highlights: [
+      { demo: "steps", title: "Infiltração e ultrapassagem", text: "Atacante procura o espaço entre o zagueiro e o lateral, sempre na linha (sem impedimento à toa). Com o ponta avançando pelo lado, o lateral passa por fora em velocidade." },
+      { demo: "steps", title: "Defesa que pensa", text: "Um pressiona, outro cobre entre a bola e o gol, os do meio acompanham quem chega na zona deles e a última linha recua quando alguém infiltra." }
+    ],
+    novidades: [
+      "Intenção sem bola para cada jogador em jogo corrido: apoio, infiltração, ultrapassagem, amplitude, cobertura, acompanhamento e linha.",
+      "Apoio em diagonal: o melhor ponto em volta de quem tem a bola, longe dos adversários e com a linha de passe limpa.",
+      "A amplitude, os laterais, a profundidade e a marcação da tática mudam quanto cada intenção aparece.",
+      "Auditoria da partida (tools/audit-ultrapitch.cjs) mede agora jogadores parados, linhas de passe abertas, distância da pressão, infiltrações, alinhamento da última linha e jogadores além da linha."
+    ],
+    melhorias: [
+      "Infiltrações por posse quatro vezes mais frequentes (3,6 para 14,8 na auditoria com o motor real).",
+      "Jogadores além da linha de impedimento sem o motor mandar: de 0,07% para 0,01% das amostras.",
+      "Adversários se afastam um pouco mais (1,1 m) para os botões não se atravessarem quando um marca o outro."
+    ],
+    otimizacoes: [
+      "A intenção de cada jogador é revista a cada segundo, mais ou menos; no quadro só o ponto é recalculado."
+    ],
+    correcoes: [
+      "Quem recebe a bola deixa de seguir a intenção que tinha sem a bola."
+    ]
+  },
+  {
     version: "2.10.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis",
@@ -20188,7 +20215,7 @@ var UltraMotionX = (() => {
     { title: "Ultra Stadium", text: "20 arquiteturas modulares em 5 estilos: bairro, interior, em obras, setores, ferradura, inglês, caldeirão, olímpico, alçapão sul-americano, anel duplo, teto retrátil e mais, com centenas de combinações.", done: "2.8.0" },
     { title: "Living World", text: "Entorno vivo em 15 cenários: estacionamentos que enchem e esvaziam, carros sem colisão, bilheterias, catracas com fila, lanchonetes, ônibus das delegações, metrô, ambulantes e policiamento.", done: "2.9.0" },
     { title: "Melhorias do estádio", text: "20 categorias de melhoria em 4 grupos (estrutura, torcedor, negócios e sustentabilidade), com níveis, custo, manutenção e efeito; a obra aparece no estádio com guindaste, andaimes, tapume e setor interditado; e a escolha da arquitetura dentro do estilo.", done: "2.10.0" },
-    { title: "Football Intelligence", text: "Movimentação sem bola de verdade: infiltrações, ultrapassagens, coberturas, compactação, recomposição e marcação conforme a tática." },
+    { title: "Football Intelligence", text: "Movimentação sem bola de verdade: apoio em diagonal, infiltração no buraco da última linha, ultrapassagem do lateral, cobertura, marcação de quem infiltra e linha defensiva que sobe e recua junta.", done: "2.11.0" },
     { title: "Football Motion", text: "Mais de 25 famílias de jogadas: tabelas, triangulações, inversões, cruzamentos no segundo pau, voleios, bicicletas, canetas e jogadas ensaiadas." },
     { title: "Ultra Celebration", text: "Biblioteca de comemorações e reações: carrinho de joelhos, abraço coletivo, festa com o banco, volta olímpica, troféu e frustração de quem sofreu." },
     { title: "Ultra Crowd", text: "Torcida viva: entrada aos poucos, avalanches, ondas, bandeirões, mosaicos em etapas, sinalizadores, vaias, abandono e saída no fim." },
@@ -22689,10 +22716,159 @@ globalThis.SponsorArt = (() => {
           }
         }
       }
+      const fi = d.ended == null && !d.intro && !p.keeper ? intent(p, attacking) : null;
+      if (fi) {
+        u += (fi.u - u) * fi.w;
+        v += (fi.v - v) * fi.w;
+      }
       u += Math.sin(d.t * 0.9 + p.seed) * 1.1;
       v += Math.cos(d.t * 0.7 + p.seed * 1.7) * 1.4;
       if (attacking && !p.keeper && !d.offsideOk) u = Math.min(u, onsideLine(side) - 0.8);
       return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
+    }
+    const KM = 1 / MX, KV = 1 / MY;
+    function intent(p, attacking) {
+      const own = ownerP(), side = p.side;
+      if (!own || d.flight || p.id === d.owner) {
+        p.fi = null;
+        return null;
+      }
+      const ou = U(side, own.x), ov = V(side, own.y), foes = field(other(side));
+      const now = p.fi;
+      if (now && now.until > d.t && now.owner === d.owner) return refresh(p, now, ou, ov);
+      const t = T(side), r = (p.seed * 7.3 + Math.floor(d.t * 1.3)) % 1;
+      let fi = null;
+      if (attacking) {
+        const mates = field(side).filter((q) => q !== own).sort((a, b) => meters(a.x, a.y, own.x, own.y) - meters(b.x, b.y, own.x, own.y));
+        const rank = mates.indexOf(p);
+        const flankOwn = Math.sign(ov - 50), flankP = Math.sign(p.bv - 50);
+        if (fullback(p) && t.laterais >= 2 && wideMan(own) && flankOwn === flankP && ou > 52 && own.f > 0.45 && r < 0.35 + (t.laterais - 2) * 0.25)
+          fi = { kind: "overlap", w: 0.85, dur: 2.6 };
+        else if (p.f > 0.62 && ou > 28 && rank > 0 && r < 0.2 + (t.profundidade - 3) * 0.07 + (ou > 55 ? 0.12 : 0))
+          fi = { kind: "run", w: 0.9, dur: 2.2, lane: (p.bv < 50 ? -1 : 1) * (8 + p.seed % 1 * 10) };
+        else if (rank >= 0 && rank < 2) fi = { kind: "support", w: 0.85, dur: 1.2, slot: rank };
+        else if (wideMan(p) && flankP !== flankOwn && flankOwn) fi = { kind: "width", w: 0.5, dur: 1.6 };
+      } else {
+        const order = field(side).sort((a, b) => meters(a.x, a.y, own.x, own.y) - meters(b.x, b.y, own.x, own.y));
+        const pressN = d.pressCount || 1, rank = order.indexOf(p);
+        if (rank === pressN) fi = { kind: "cover", w: 0.8, dur: 0.9 };
+        else if (p.f >= 0.3) fi = { kind: "track", w: t.marcacao === "individual" ? 0.6 : 0.4, dur: 1.1 };
+        else fi = { kind: "line", w: 0.7, dur: 0.8 };
+      }
+      if (!fi) {
+        p.fi = null;
+        return null;
+      }
+      fi.owner = d.owner;
+      fi.until = d.t + fi.dur * (0.8 + p.seed % 1 * 0.4);
+      p.fi = fi;
+      return refresh(p, fi, ou, ov, foes);
+    }
+    function refresh(p, fi, ou, ov, foes = field(other(p.side))) {
+      var _a, _b;
+      const side = p.side, own = ownerP();
+      switch (fi.kind) {
+        case "support": {
+          const spots = fi.slot === 0 ? [[9, 11], [9, -11], [13, 4], [13, -4], [5, 14], [5, -14]] : [[-7, 12], [-7, -12], [-11, 0], [2, 16], [2, -16]];
+          let best = null, score = -Infinity;
+          for (const [du, dv] of spots) {
+            const su = clamp(ou + du * KM, 3, 94), sv = clamp(ov + dv * KV, 5, 95);
+            const sx = X(side, su), sy = Y(side, sv);
+            let free = 30, lane = 30;
+            for (const o of foes) {
+              free = Math.min(free, meters(o.x, o.y, sx, sy));
+              const ax = (sx - own.x) * MX, ay = (sy - own.y) * MY, bx = (o.x - own.x) * MX, by = (o.y - own.y) * MY, tt = clamp((ax * bx + ay * by) / (ax * ax + ay * ay || 1), 0, 1);
+              lane = Math.min(lane, Math.hypot(bx - ax * tt, by - ay * tt));
+            }
+            const sc = Math.min(free, 9) + Math.min(lane, 5) * 1.6 - meters(p.x, p.y, sx, sy) * 0.12 + (fi.v != null && Math.abs(sv - fi.v) < 4 ? 1.5 : 0);
+            if (sc > score) {
+              score = sc;
+              best = [su, sv];
+            }
+          }
+          fi.u = best[0];
+          fi.v = best[1];
+          break;
+        }
+        case "run": {
+          const want = clamp(50 + fi.lane * KV * 0.9 + (ov - 50) * 0.2, 8, 92), line = onsideLine(side);
+          const backs = foes.filter((o) => U(side, o.x) > line - 12).map((o) => V(side, o.y)).sort((a, b) => a - b);
+          let gv = want;
+          if (backs.length) {
+            const edges = [4, ...backs, 96];
+            let bestGap = Infinity;
+            for (let i = 0; i < edges.length - 1; i++) {
+              if (edges[i + 1] - edges[i] < 7 * KV) continue;
+              const mid = (edges[i] + edges[i + 1]) / 2, dd = Math.abs(mid - want);
+              if (dd < bestGap) {
+                bestGap = dd;
+                gv = mid;
+              }
+            }
+          }
+          fi.u = Math.max(ou + 6, line - 1.2);
+          fi.v = gv;
+          break;
+        }
+        case "overlap": {
+          const fl = Math.sign(ov - 50) || 1;
+          fi.u = clamp(ou + 7 * KM, 3, 92);
+          fi.v = clamp(ov + fl * 7 * KV, 4, 96);
+          break;
+        }
+        case "width": {
+          const fl = Math.sign(p.bv - 50);
+          fi.u = clamp(ou - 4, 10, 88);
+          fi.v = 50 + fl * 42;
+          break;
+        }
+        case "cover": {
+          const ownU = U(side, own.x), ownV = V(side, own.y), gu = 0, gv = 50, len = Math.hypot((ownU - gu) * MX, (ownV - gv) * MY) || 1;
+          fi.u = clamp(ownU - (ownU - gu) * MX / len * 7 * KM, 3, 95);
+          fi.v = clamp(ownV - (ownV - gv) * MY / len * 7 * KV, 5, 95);
+          break;
+        }
+        case "track": {
+          let best = null, dist = 14;
+          for (const o of field(other(side))) {
+            if (o.id === d.owner) continue;
+            const m = meters(o.x, o.y, p.x, p.y);
+            if (m < dist) {
+              dist = m;
+              best = o;
+            }
+          }
+          if (!best) {
+            fi.w = 0;
+            fi.u = 0;
+            fi.v = 0;
+            break;
+          }
+          fi.w = ((_a = best.fi) == null ? void 0 : _a.kind) === "run" ? 0.75 : fi.kind === "track" && T(side).marcacao === "individual" ? 0.6 : 0.4;
+          const bu = U(side, best.x), bv = V(side, best.y), toBall = Math.sign(V(side, own.y) - bv) || 1;
+          fi.u = clamp(bu - 3 * KM, 3, 95);
+          fi.v = clamp(bv + toBall * 1.6 * KV + (50 - bv) * 0.08, 4, 96);
+          break;
+        }
+        case "line": {
+          const att = other(side), runner = field(att).find((o) => {
+            var _a2;
+            return ((_a2 = o.fi) == null ? void 0 : _a2.kind) === "run";
+          });
+          const base = ((_b = d.lineU) == null ? void 0 : _b[side]) ?? null;
+          if (base == null) {
+            fi.w = 0;
+            fi.u = 0;
+            fi.v = 0;
+            break;
+          }
+          fi.u = base - (runner ? 3.5 : 0) + (ou < 40 ? 4 : 0) * 0;
+          fi.v = V(side, p.y);
+          fi.w = 0.55;
+          break;
+        }
+      }
+      return fi;
     }
     function inArea(side, x, y) {
       return U(side, x) > 100 - 17.5 / MX && Math.abs(V(side, y) - 50) < 21.2 / MY;
@@ -22780,6 +22956,7 @@ globalThis.SponsorArt = (() => {
     function giveTo(p) {
       if (!p) return;
       if (p.keeper && (U(p.side, d.ball.x) > 17 || d.ball.y < 20 || d.ball.y > 80)) p = nearest(field(p.side), d.ball.x, d.ball.y) || p;
+      p.fi = null;
       if (d.poss !== p.side) {
         d.lost = { side: d.poss, t: d.t };
         d.won = { side: p.side, t: d.t };
@@ -24009,7 +24186,7 @@ globalThis.SponsorArt = (() => {
       (_a = step == null ? void 0 : step.end) == null ? void 0 : _a.call(step);
     }
     function update(dt, ctx = {}) {
-      var _a, _b, _c, _d, _e, _f, _g, _h;
+      var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j;
       d.running = ctx.running !== false;
       if (ctx.share != null) d.share = ctx.share;
       if (dt <= 0) return;
@@ -24063,6 +24240,15 @@ globalThis.SponsorArt = (() => {
           return !((_a2 = d.over) == null ? void 0 : _a2.call(d, p));
         }).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
         for (const p of order.slice(0, n)) pressers.add(p);
+        d.pressCount = n;
+      }
+      d.lineU = { home: null, away: null };
+      if (owner) {
+        const def = other(owner.side), backs = field(def).filter((p) => {
+          var _a2;
+          return p.f < 0.3 && !((_a2 = d.over) == null ? void 0 : _a2.call(d, p));
+        });
+        if (backs.length >= 2) d.lineU[def] = backs.reduce((sum, p) => sum + U(def, p.x), 0) / backs.length;
       }
       const loose = !owner && !d.flight && d.ended == null;
       const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
@@ -24142,9 +24328,9 @@ globalThis.SponsorArt = (() => {
           ty = p.y;
         }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const sprint = p === contester || marks.has(p) || ((_f = d.flight) == null ? void 0 : _f.to) === p.id && !d.flight.shot || p === d.runner || p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper;
-        const top = (p.id === d.owner ? RUN * 0.82 : ((_g = d.flight) == null ? void 0 : _g.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
-        const hurry = ((_h = d.invasion) == null ? void 0 : _h.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
+        const sprint = p === contester || marks.has(p) || ((_f = d.flight) == null ? void 0 : _f.to) === p.id && !d.flight.shot || p === d.runner || p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper || (((_g = p.fi) == null ? void 0 : _g.kind) === "run" || ((_h = p.fi) == null ? void 0 : _h.kind) === "overlap") && !d.over;
+        const top = (p.id === d.owner ? RUN * 0.82 : ((_i = d.flight) == null ? void 0 : _i.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
+        const hurry = ((_j = d.invasion) == null ? void 0 : _j.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
         const want = Math.min(Math.min(top * Math.max(1, hurry), p.pose === "dive" && p.poseUntil > d.t ? TOP * 2 : TOP), dist * 2.6);
         const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
@@ -24181,7 +24367,7 @@ globalThis.SponsorArt = (() => {
       highlightsUpdate();
       record();
     }
-    const SEP_MATE = 1.5, SEP_RIVAL = 0.9;
+    const SEP_MATE = 1.5, SEP_RIVAL = 1.1;
     function separate(dt) {
       var _a;
       if (d.intro || d.ended != null) return;
@@ -24490,6 +24676,12 @@ globalThis.SponsorArt = (() => {
       },
       get flight() {
         return d.flight;
+      },
+      get openPlay() {
+        return !d.over && !d.intro && d.ended == null && !d.replay;
+      },
+      get possession() {
+        return d.poss;
       },
       // Invasão de campo decidida pelo motor da carreira ('festa' | 'protesto'): muda a saída dos jogadores.
       invasion(kind) {
@@ -31406,7 +31598,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.10.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.11.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

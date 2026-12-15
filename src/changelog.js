@@ -3,6 +3,33 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.11.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 5 de 15: Football Intelligence, o jogo sem bola',
+    summary: 'Na partida 2.5D, quem está sem a bola agora joga: os mais perto de quem tem a bola oferecem apoio em diagonal com a linha de passe limpa, os atacantes infiltram no buraco entre os defensores, o lateral passa por fora do ponta e a defesa cobre, acompanha quem infiltra e mexe a última linha junta. O motor continua mandando no resultado: isso é só o que acontece entre os lances.',
+    highlights: [
+      { demo: 'steps', title: 'Infiltração e ultrapassagem', text: 'Atacante procura o espaço entre o zagueiro e o lateral, sempre na linha (sem impedimento à toa). Com o ponta avançando pelo lado, o lateral passa por fora em velocidade.' },
+      { demo: 'steps', title: 'Defesa que pensa', text: 'Um pressiona, outro cobre entre a bola e o gol, os do meio acompanham quem chega na zona deles e a última linha recua quando alguém infiltra.' }
+    ],
+    novidades: [
+      'Intenção sem bola para cada jogador em jogo corrido: apoio, infiltração, ultrapassagem, amplitude, cobertura, acompanhamento e linha.',
+      'Apoio em diagonal: o melhor ponto em volta de quem tem a bola, longe dos adversários e com a linha de passe limpa.',
+      'A amplitude, os laterais, a profundidade e a marcação da tática mudam quanto cada intenção aparece.',
+      'Auditoria da partida (tools/audit-ultrapitch.cjs) mede agora jogadores parados, linhas de passe abertas, distância da pressão, infiltrações, alinhamento da última linha e jogadores além da linha.'
+    ],
+    melhorias: [
+      'Infiltrações por posse quatro vezes mais frequentes (3,6 para 14,8 na auditoria com o motor real).',
+      'Jogadores além da linha de impedimento sem o motor mandar: de 0,07% para 0,01% das amostras.',
+      'Adversários se afastam um pouco mais (1,1 m) para os botões não se atravessarem quando um marca o outro.'
+    ],
+    otimizacoes: [
+      'A intenção de cada jogador é revista a cada segundo, mais ou menos; no quadro só o ponto é recalculado.'
+    ],
+    correcoes: [
+      'Quem recebe a bola deixa de seguir a intenção que tinha sem a bola.'
+    ]
+  },
+  {
     version: '2.10.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis',

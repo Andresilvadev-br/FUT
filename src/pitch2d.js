@@ -86,10 +86,109 @@
           if (foe) { const fu = U(side, foe.x), fv = V(side, foe.y); if (fu < u + 14) { u = u + (fu - 2.5 - u) * .55; v = v + (fv - v) * .55; } }
         }
       }
+      // Inteligência sem bola: em jogo corrido cada um tem uma intenção (apoio, infiltração, ultrapassagem, cobertura,
+      // acompanhar quem infiltra) que puxa a posição da forma do time. Lance coreografado do motor manda (d.over).
+      const fi = d.ended == null && !d.intro && !p.keeper ? intent(p, attacking) : null;
+      if (fi) { u += (fi.u - u) * fi.w; v += (fi.v - v) * fi.w; }
       u += Math.sin(d.t * .9 + p.seed) * 1.1; v += Math.cos(d.t * .7 + p.seed * 1.7) * 1.4;
       // Sem impedimento à toa: com a bola, ninguém fica além do último defensor (impedimento só quando o motor manda).
       if (attacking && !p.keeper && !d.offsideOk) u = Math.min(u, onsideLine(side) - .8);
       return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
+    }
+    // ---------- Football Intelligence ----------
+    // Intenção de cada jogador sem bola, revista a cada ~1 s (ou quando a bola muda de dono). Tudo no referencial do time
+    // (u = profundidade 0–100 rumo ao gol adversário, v = largura 0–100). Devolve { u, v, w } (w = quanto puxa da forma).
+    const KM = 1 / MX, KV = 1 / MY; // metros → unidades do campo
+    function intent(p, attacking) {
+      const own = ownerP(), side = p.side;
+      if (!own || d.flight || p.id === d.owner) { p.fi = null; return null; }
+      const ou = U(side, own.x), ov = V(side, own.y), foes = field(other(side));
+      const now = p.fi;
+      if (now && now.until > d.t && now.owner === d.owner) return refresh(p, now, ou, ov);
+      const t = T(side), r = (p.seed * 7.3 + Math.floor(d.t * 1.3)) % 1; // sorteio estável no segundo
+      let fi = null;
+      if (attacking) {
+        const mates = field(side).filter(q => q !== own).sort((a, b) => meters(a.x, a.y, own.x, own.y) - meters(b.x, b.y, own.x, own.y));
+        const rank = mates.indexOf(p);
+        const flankOwn = Math.sign(ov - 50), flankP = Math.sign(p.bv - 50);
+        if (fullback(p) && t.laterais >= 2 && wideMan(own) && flankOwn === flankP && ou > 52 && own.f > .45 && r < .35 + (t.laterais - 2) * .25)
+          fi = { kind: 'overlap', w: .85, dur: 2.6 };
+        else if (p.f > .62 && ou > 28 && rank > 0 && r < .2 + (t.profundidade - 3) * .07 + (ou > 55 ? .12 : 0))
+          fi = { kind: 'run', w: .9, dur: 2.2, lane: (p.bv < 50 ? -1 : 1) * (8 + (p.seed % 1) * 10) };
+        else if (rank >= 0 && rank < 2) fi = { kind: 'support', w: .85, dur: 1.2, slot: rank };
+        else if (wideMan(p) && flankP !== flankOwn && flankOwn) fi = { kind: 'width', w: .5, dur: 1.6 };
+      } else {
+        const order = field(side).sort((a, b) => meters(a.x, a.y, own.x, own.y) - meters(b.x, b.y, own.x, own.y));
+        const pressN = d.pressCount || 1, rank = order.indexOf(p);
+        if (rank === pressN) fi = { kind: 'cover', w: .8, dur: .9 };
+        else if (p.f >= .3) fi = { kind: 'track', w: t.marcacao === 'individual' ? .6 : .4, dur: 1.1 };
+        else fi = { kind: 'line', w: .7, dur: .8 };
+      }
+      if (!fi) { p.fi = null; return null; }
+      fi.owner = d.owner; fi.until = d.t + fi.dur * (.8 + (p.seed % 1) * .4);
+      p.fi = fi;
+      return refresh(p, fi, ou, ov, foes);
+    }
+    // Ponto da intenção (recalculado todo quadro: acompanha a bola e os adversários).
+    function refresh(p, fi, ou, ov, foes = field(other(p.side))) {
+      const side = p.side, own = ownerP();
+      switch (fi.kind) {
+        case 'support': {
+          // Apoio em diagonal: o melhor de alguns pontos em volta de quem tem a bola (longe dos adversários e com a
+          // linha de passe limpa). O primeiro oferece na frente, o segundo por trás ou do lado.
+          const spots = fi.slot === 0 ? [[9, 11], [9, -11], [13, 4], [13, -4], [5, 14], [5, -14]] : [[-7, 12], [-7, -12], [-11, 0], [2, 16], [2, -16]];
+          let best = null, score = -Infinity;
+          for (const [du, dv] of spots) {
+            const su = clamp(ou + du * KM, 3, 94), sv = clamp(ov + dv * KV, 5, 95);
+            const sx = X(side, su), sy = Y(side, sv);
+            let free = 30, lane = 30;
+            for (const o of foes) {
+              free = Math.min(free, meters(o.x, o.y, sx, sy));
+              const ax = (sx - own.x) * MX, ay = (sy - own.y) * MY, bx = (o.x - own.x) * MX, by = (o.y - own.y) * MY, tt = clamp((ax * bx + ay * by) / (ax * ax + ay * ay || 1), 0, 1);
+              lane = Math.min(lane, Math.hypot(bx - ax * tt, by - ay * tt));
+            }
+            const sc = Math.min(free, 9) + Math.min(lane, 5) * 1.6 - meters(p.x, p.y, sx, sy) * .12 + (fi.v != null && Math.abs(sv - fi.v) < 4 ? 1.5 : 0);
+            if (sc > score) { score = sc; best = [su, sv]; }
+          }
+          fi.u = best[0]; fi.v = best[1];
+          break;
+        }
+        case 'run': { // infiltração: na última linha (sem passar dela), entre o zagueiro e o lateral
+          // procura o buraco entre dois defensores da última linha mais perto do corredor escolhido
+          const want = clamp(50 + fi.lane * KV * .9 + (ov - 50) * .2, 8, 92), line = onsideLine(side);
+          const backs = foes.filter(o => U(side, o.x) > line - 12).map(o => V(side, o.y)).sort((a, b) => a - b);
+          let gv = want;
+          if (backs.length) {
+            const edges = [4, ...backs, 96]; let bestGap = Infinity;
+            for (let i = 0; i < edges.length - 1; i++) { if (edges[i + 1] - edges[i] < 7 * KV) continue; const mid = (edges[i] + edges[i + 1]) / 2, dd = Math.abs(mid - want); if (dd < bestGap) { bestGap = dd; gv = mid; } }
+          }
+          fi.u = Math.max(ou + 6, line - 1.2); fi.v = gv; break;
+        }
+        case 'overlap': { // ultrapassagem: o lateral passa por fora de quem tem a bola, colado na linha
+          const fl = Math.sign(ov - 50) || 1; fi.u = clamp(ou + 7 * KM, 3, 92); fi.v = clamp(ov + fl * 7 * KV, 4, 96); break;
+        }
+        case 'width': { const fl = Math.sign(p.bv - 50); fi.u = clamp(ou - 4, 10, 88); fi.v = 50 + fl * 42; break; }
+        case 'cover': { // cobertura: entre a bola e o próprio gol, uns 7 m atrás de quem pressiona
+          const ownU = U(side, own.x), ownV = V(side, own.y), gu = 0, gv = 50, len = Math.hypot((ownU - gu) * MX, (ownV - gv) * MY) || 1;
+          fi.u = clamp(ownU - (ownU - gu) * MX / len * 7 * KM, 3, 95); fi.v = clamp(ownV - (ownV - gv) * MY / len * 7 * KV, 5, 95); break;
+        }
+        case 'track': { // acompanha o atacante mais perto da sua zona pelo lado do gol (sem largar a zona)
+          let best = null, dist = 14;
+          for (const o of field(other(side))) { if (o.id === d.owner) continue; const m = meters(o.x, o.y, p.x, p.y); if (m < dist) { dist = m; best = o; } }
+          if (!best) { fi.w = 0; fi.u = 0; fi.v = 0; break; }
+          fi.w = (best.fi?.kind === 'run' ? .75 : fi.kind === 'track' && T(side).marcacao === 'individual' ? .6 : .4);
+          // fica a uns 2,5–3 m, pelo lado do gol e um pouco para o lado da bola (fecha a linha de passe sem colar)
+          const bu = U(side, best.x), bv = V(side, best.y), toBall = Math.sign(V(side, own.y) - bv) || 1;
+          fi.u = clamp(bu - 3 * KM, 3, 95); fi.v = clamp(bv + toBall * 1.6 * KV + (50 - bv) * .08, 4, 96); break;
+        }
+        case 'line': { // última linha: recua quando alguém infiltra, sobe quando a bola volta
+          const att = other(side), runner = field(att).find(o => o.fi?.kind === 'run');
+          const base = d.lineU?.[side] ?? null;
+          if (base == null) { fi.w = 0; fi.u = 0; fi.v = 0; break; }
+          fi.u = base - (runner ? 3.5 : 0) + (ou < 40 ? 4 : 0) * 0; fi.v = V(side, p.y); fi.w = .55; break;
+        }
+      }
+      return fi;
     }
     // Linha de impedimento de quem ataca (no referencial dele): o último defensor de linha ou a bola, nunca antes do meio.
     // Grande área de quem ataca (16,5 m de fundo × 40,3 m de largura), com folga para o tamanho do botão.
@@ -159,6 +258,7 @@
       if (!p) return;
       // Goleiro só fica com a bola dentro da área dele; fora dela quem pega é o jogador de linha mais perto.
       if (p.keeper && (U(p.side, d.ball.x) > 17 || d.ball.y < 20 || d.ball.y > 80)) p = nearest(field(p.side), d.ball.x, d.ball.y) || p;
+      p.fi = null; // quem recebe deixa a intenção sem bola
       if (d.poss !== p.side) { d.lost = { side: d.poss, t: d.t }; d.won = { side: p.side, t: d.t }; d.offsideOk = false; }
       d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null; d.ball.z = 0;
     }
@@ -1170,7 +1270,11 @@
         if (t.aposPerder === 'pressionar' && d.lost?.side === def && d.t - d.lost.t < 2.5) n = Math.max(n, 3);
         const order = field(def).filter(p => !d.over?.(p)).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
         for (const p of order.slice(0, n)) pressers.add(p);
+        d.pressCount = n;
       }
+      // altura da última linha de quem defende: média dos zagueiros e laterais (para a linha subir e descer junta)
+      d.lineU = { home: null, away: null };
+      if (owner) { const def = other(owner.side), backs = field(def).filter(p => p.f < .3 && !d.over?.(p)); if (backs.length >= 2) d.lineU[def] = backs.reduce((sum, p) => sum + U(def, p.x), 0) / backs.length; }
       const loose = !owner && !d.flight && d.ended == null;
       const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
       // Defesa viva: no lançamento, o defensor mais perto de onde a bola vai cair corre para disputar (entre a bola e o
@@ -1237,7 +1341,7 @@
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
         // Disputa de bola, quem vai receber o passe e goleiro voltando: em velocidade máxima (sem frear no meio do lance).
-        const sprint = p === contester || marks.has(p) || (d.flight?.to === p.id && !d.flight.shot) || p === d.runner || (p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper);
+        const sprint = p === contester || marks.has(p) || (d.flight?.to === p.id && !d.flight.shot) || p === d.runner || (p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper) || ((p.fi?.kind === 'run' || p.fi?.kind === 'overlap') && !d.over);
         const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) *
           (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
         const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : 1; // protesto: saem correndo
@@ -1278,7 +1382,7 @@
     }
     // Botões não se empilham: companheiros que mirariam o mesmo lugar se afastam (até ~1,5 m) e adversários não se
     // atravessam (até ~0,9 m). Comemoração, abraço, fila do túnel, maca e quem disputa a bola ficam de fora.
-    const SEP_MATE = 1.5, SEP_RIVAL = .9;
+    const SEP_MATE = 1.5, SEP_RIVAL = 1.1;
     function separate(dt) {
       if (d.intro || d.ended != null) return;
       const list = [];
@@ -1468,6 +1572,7 @@
       // Instruções táticas de cada time (as do motor): { home, away }.
       tactics(tac) { d.tac = { home: tac?.home ? { ...NEUTRAL, ...tac.home } : null, away: tac?.away ? { ...NEUTRAL, ...tac.away } : null }; },
       get flight() { return d.flight; },
+      get openPlay() { return !d.over && !d.intro && d.ended == null && !d.replay; }, get possession() { return d.poss; },
       // Invasão de campo decidida pelo motor da carreira ('festa' | 'protesto'): muda a saída dos jogadores.
       invasion(kind) { d.invasion = { kind, t: d.t }; if (d.ended == null) d.ended = d.t; },
       get intro() { return !!d.intro; },

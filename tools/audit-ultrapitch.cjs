@@ -118,12 +118,41 @@ function playMatch(entry, speed, report) {
         if (u > 22 || p.y < 14 || p.y > 86) { M.gkOut += step; if (M.gkOutSamples.length < 6) M.gkOutSamples.push({ id: p.id, u: +u.toFixed(1), y: +p.y.toFixed(1), owner: dir.owner === p.id }); }
       }
     }
+    // Football Intelligence (etapa 5): jogo corrido, sem bola parada coreografada.
+    if (live && dir.openPlay && step > 0) {
+      const own = dir.owner && dir.players.get(dir.owner);
+      for (const p of dir.players.values()) {
+        if (p.keeper || p.pose) continue;
+        const sp = Math.hypot(p.vx || 0, p.vy || 0), k = 'idle|' + p.id;
+        const t0 = (near.get(k) || 0) + (sp < .35 ? step : -near.get(k) || 0);
+        near.set(k, sp < .35 ? t0 : 0);
+        M.fiSamples++; if (sp < .35 && t0 > 1.5) { M.fiIdle++; if (own && p.side !== own.side) M.fiDefIdle++; }
+        if (own && p.side !== own.side) M.fiDefSamples++;
+      }
+      if (own && !f && frames % 6 === 0) {
+        const side = own.side, U = x => side === 'home' ? x : 100 - x, ou = U(own.x);
+        const mates = [...dir.players.values()].filter(q => q.side === side && q !== own && !q.keeper);
+        const foes = [...dir.players.values()].filter(q => q.side !== side);
+        let open = 0;
+        for (const q of mates) {
+          const len = meters(own, q); if (len < 7 || len > 30) continue;
+          const blocked = foes.some(o => { const ax = (q.x - own.x) * MX, ay = (q.y - own.y) * MY, bx = (o.x - own.x) * MX, by = (o.y - own.y) * MY, t = Math.max(0, Math.min(1, (ax * bx + ay * by) / (ax * ax + ay * ay))); return Math.hypot(bx - ax * t, by - ay * t) < 2.2; });
+          if (!blocked) open++;
+        }
+        const lastU = Math.max(50, ou, ...foes.filter(o => !o.keeper).map(o => U(o.x)));
+        if (!dir.offsideOk) for (const q of mates) { M.fiOffChk++; if (U(q.x) > lastU + 2.5) M.fiOff++; }
+        M.fiOwn++; M.fiOpen += open; M.fiPress += Math.min(...foes.filter(o => !o.keeper).map(o => meters(o, own)));
+        if (ou > 30) for (const q of mates) if (U(q.x) > ou + 10 && (side === 'home' ? q.vx : -q.vx) > 4) { M.fiRuns++; break; }
+        const backs = foes.filter(o => !o.keeper && o.f < .3).map(o => 100 - U(o.x));
+        if (backs.length >= 3) { const mean = backs.reduce((a, b) => a + b, 0) / backs.length; M.fiLine += Math.sqrt(backs.reduce((a, b) => a + (b - mean) ** 2, 0) / backs.length) * MX; M.fiLineN++; }
+      }
+    }
     // Botões sobrepostos (mais de meio segundo colados, fora de bola parada/comemoração).
     if (live && frames % 6 === 0) {
       const list = [...dir.players.values()];
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], k = a.id + '|' + b.id;
-        if (meters(a, b) < .7 && !a.pose && !b.pose) { const n = (near.get(k) || 0) + 6 * step; near.set(k, n); if (n > .5 && n - 6 * step <= .5) { M.overlap++; if (M.overlapSamples.length < 10) M.overlapSamples.push({ a: a.id, b: b.id, x: +a.x.toFixed(1), y: +a.y.toFixed(1), own: dir.owner === a.id || dir.owner === b.id, kA: !!a.keeper, kB: !!b.keeper }); } }
+        if (meters(a, b) < .7 && !a.pose && !b.pose) { const n = (near.get(k) || 0) + 6 * step; near.set(k, n); if (n > .5 && n - 6 * step <= .5) { M.overlap++; if (M.overlapSamples.length < 10) M.overlapSamples.push({ a: a.id, b: b.id, x: +a.x.toFixed(1), y: +a.y.toFixed(1), own: dir.owner === a.id || dir.owner === b.id, kA: !!a.keeper, kB: !!b.keeper, same: a.side === b.side, fa: a.fi?.kind || "", fb: b.fi?.kind || "", open: dir.openPlay, fl: !!dir.flight }); } }
         else near.delete(k);
       }
     }
@@ -137,7 +166,7 @@ function playMatch(entry, speed, report) {
   M.frames += frames;
 }
 
-const report = { metrics: { frames: 0, samples: 0, nan: 0, jump: 0, jumpSamples: [], teleport: 0, teleportWorst: 0, teleportSamples: [], outField: 0, outSamples: [], gkSamples: 0, gkOut: 0, gkOutSamples: [], defChecks: 0, defFrozen: 0, passes: 0, slowPass: 0, hugePass: 0, overlap: 0, slide: 0, crosses: 0, crossCentral: 0, crossDeep: 0, crossSamples: [], slideBig: 0, slideSamples: [], overlapSamples: [], goalOutside: 0, outcomes: 0, unrevealed: 0 }, games: 0 };
+const report = { metrics: { fiOffChk: 0, fiOff: 0, fiSamples: 0, fiIdle: 0, fiDefIdle: 0, fiDefSamples: 0, fiOwn: 0, fiOpen: 0, fiPress: 0, fiRuns: 0, fiLine: 0, fiLineN: 0, frames: 0, samples: 0, nan: 0, jump: 0, jumpSamples: [], teleport: 0, teleportWorst: 0, teleportSamples: [], outField: 0, outSamples: [], gkSamples: 0, gkOut: 0, gkOutSamples: [], defChecks: 0, defFrozen: 0, passes: 0, slowPass: 0, hugePass: 0, overlap: 0, slide: 0, crosses: 0, crossCentral: 0, crossDeep: 0, crossSamples: [], slideBig: 0, slideSamples: [], overlapSamples: [], goalOutside: 0, outcomes: 0, unrevealed: 0 }, games: 0 };
 const catalog = V2.defaultCatalog();
 const clubs = Object.keys(catalog.clubs).filter(id => id.startsWith('bra-1-'));
 const realRandom = Math.random;
@@ -160,7 +189,8 @@ const summary = {
   defesaParadaEmCruzamento: m.defChecks ? +(m.defFrozen / m.defChecks).toFixed(3) : 0,
   passesLentos: m.passes ? +(m.slowPass / m.passes).toFixed(3) : 0, passesGigantes: m.hugePass, bolasAlcadasNaArea: m.crosses, alcadaDoMeio: m.crossCentral, alcadaDeLonge: m.crossDeep,
   bolaDeslizando: m.slide, bolaTeleporte: m.slideBig, sobreposicoes: m.overlap, golRevelado_foraDoGol: m.goalOutside,
+  alemDaLinha: +(m.fiOff / Math.max(1, m.fiOffChk)).toFixed(4), parados: +(m.fiIdle / Math.max(1, m.fiSamples)).toFixed(3), defesaParada: +(m.fiDefIdle / Math.max(1, m.fiDefSamples)).toFixed(3), linhasDePasse: +(m.fiOpen / Math.max(1, m.fiOwn)).toFixed(2), pressao_m: +(m.fiPress / Math.max(1, m.fiOwn)).toFixed(1), infiltracoes: +(m.fiRuns / Math.max(1, m.fiOwn) * 100).toFixed(1), linhaDefensiva_m: +(m.fiLine / Math.max(1, m.fiLineN)).toFixed(1),
   desfechosNaoMostrados: m.unrevealed + '/' + m.outcomes, invalidos: m.nan
 };
-if (JSON_OUT) console.log(JSON.stringify({ summary, samples: { teleport: m.teleportSamples, out: m.outSamples, gk: m.gkOutSamples } }, null, 1));
+if (JSON_OUT) console.log(JSON.stringify({ summary, samples: { teleport: m.teleportSamples, out: m.outSamples, gk: m.gkOutSamples, overlap: m.overlapSamples } }, null, 1));
 else { console.table(summary); if (m.jumpSamples.length) console.log('saltos:', m.jumpSamples); if (m.teleportSamples.length) console.log('corrida irreal:', m.teleportSamples.slice(0, 3)); if (process.argv.includes('--v')) console.log('cruz:', m.crossSamples, 'bola:', m.slideSamples, 'sobreposicao:', m.overlapSamples); if (m.outSamples.length) console.log('fora:', m.outSamples); if (m.gkOutSamples.length) console.log('goleiro:', m.gkOutSamples); }

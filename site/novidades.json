@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.11.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 5 de 15: Football Intelligence, o jogo sem bola",
+  "summary": "Na partida 2.5D, quem está sem a bola agora joga: os mais perto de quem tem a bola oferecem apoio em diagonal com a linha de passe limpa, os atacantes infiltram no buraco entre os defensores, o lateral passa por fora do ponta e a defesa cobre, acompanha quem infiltra e mexe a última linha junta. O motor continua mandando no resultado: isso é só o que acontece entre os lances.",
+  "items": [
+   "Intenção sem bola para cada jogador em jogo corrido: apoio, infiltração, ultrapassagem, amplitude, cobertura, acompanhamento e linha.",
+   "Apoio em diagonal: o melhor ponto em volta de quem tem a bola, longe dos adversários e com a linha de passe limpa.",
+   "A amplitude, os laterais, a profundidade e a marcação da tática mudam quanto cada intenção aparece."
+  ]
+ },
+ {
   "version": "2.10.0",
   "date": "2026-12-15",
   "title": "Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis",
@@ -30,17 +41,6 @@
    "Ultra Stadium: 20 arquiteturas modulares em 5 famílias (modesto, popular, europeu, clássico e arena), montadas por módulos: anéis por lado, cantos, ferradura, barranco, setor em obras, pista, camarotes, alambrado e pilares.",
    "Seis tipos de cobertura: chapa, duas águas, balanço com faixa translúcida, anel de membrana, teto retrátil com painéis recolhidos e ETFE translúcido.",
    "Fachadas de tijolo com janelas em arco, de vidro e iluminadas, além dos brises."
-  ]
- },
- {
-  "version": "2.7.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 1 de 15: auditoria e correções da partida 2.5D",
-  "summary": "Começa a maior atualização do Ultra Pitch 2D, entregue em 15 etapas. Nesta primeira, uma auditoria automática jogou partidas completas com o motor real em 1x, 2x, 4x e 8x e corrigiu o que estava fora: bola sumindo e reaparecendo nas bolas paradas, lançamentos longos quase rentes ao chão, jogadores correndo mais rápido que um arranque real e botões empilhados.",
-  "items": [
-   "Aviso de grande atualização com o progresso das 15 etapas do Ultra Pitch 2D: Next Generation.",
-   "Auditoria automática da partida 2.5D com o motor real (tools/audit-ultrapitch.cjs) e galeria de estádios com medição de desempenho (tools/gallery-ultrapitch.cjs).",
-   "Ninguém corre mais que um arranque real: a arrumação das bolas paradas deixou de fazer jogadores voarem pelo campo."
   ]
  }
 ]

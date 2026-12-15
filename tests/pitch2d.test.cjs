@@ -321,3 +321,29 @@ test('auditoria com o motor real: sem teleporte, goleiro na área, defesa viva, 
   assert.equal(r.golRevelado_foraDoGol, 0);
   assert.equal(r.desfechosNaoMostrados.split('/')[0], '0', 'finalização sem desfecho na tela');
 });
+
+test('Football Intelligence: sem bola cada um tem intenção (apoio, infiltração, cobertura, marcação, linha) e ninguém passa da linha', t => {
+  let seed = 7; const real = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  t.after(() => { Math.random = real; });
+  // 4-4-2 de verdade: goleiro, quatro na última linha, quatro no meio e dois na frente
+  const formation = [];
+  for (const side of ['home', 'away']) [[0, 50], [.15, 12], [.15, 38], [.15, 62], [.15, 88], [.5, 15], [.5, 40], [.5, 60], [.5, 85], [.85, 40], [.85, 60]].forEach(([f, bv], i) =>
+    formation.push({ id: side + i, side, keeper: i === 0, f: i ? f : 0, bu: i ? 8 + f * 38 : 3, bv, seed: i * 1.3 + (side === 'home' ? 0 : .7) }));
+  const dir = window.BrasfcPitch.create();
+  dir.sync(formation);
+  dir.start('home');
+  const kinds = new Set();
+  let offside = 0, checks = 0;
+  for (let i = 0; i < 1200; i++) {
+    dir.update(1 / 30, { running: true, share: .5 });
+    for (const p of dir.players.values()) { if (p.fi?.kind) kinds.add(p.fi.kind); assert.ok(Number.isFinite(p.x) && Number.isFinite(p.y)); }
+    const own = dir.owner && dir.players.get(dir.owner);
+    if (own && dir.openPlay && !dir.flight && !dir.offsideOk) {
+      const side = own.side, U = x => side === 'home' ? x : 100 - x;
+      const last = Math.max(50, U(dir.ball.x), ...[...dir.players.values()].filter(q => q.side !== side && !q.keeper).map(q => U(q.x)));
+      for (const q of dir.players.values()) if (q.side === side && q !== own && !q.keeper) { checks++; if (U(q.x) > last + 2.5) offside++; }
+    }
+  }
+  for (const k of ['support', 'cover', 'run', 'track', 'line']) assert.ok(kinds.has(k), 'intenção ' + k + ' (vistas: ' + [...kinds] + ')');
+  assert.ok(checks > 100 && offside / checks < .01, 'impedimento falso ' + offside + '/' + checks);
+});
