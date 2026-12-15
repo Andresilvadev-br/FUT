@@ -22286,6 +22286,11 @@ globalThis.SponsorArt = (() => {
       }
       const steps = [];
       if (t.ritmo <= 2 && Math.random() < 0.55) steps.push(S((3 - t.ritmo) * 0.35 + 0.25, null, { pace: 0.45 }));
+      const variety = special(own, side, t, u);
+      if (variety) {
+        steps.push(...variety);
+        return steps;
+      }
       const dribbleChance = 0.3 + (t.corredor === 3 && wideMan(own) ? 0.14 : 0) - (t.passe === 1 ? 0.1 : 0) + (t.ritmo - 3) * 0.03;
       if (Math.random() < dribbleChance && u < 78) {
         const wing = t.corredor === 3 && wideMan(own) ? Math.sign(V(side, own.y) - 50) * rand(2, 8) : rand(-9, 9);
@@ -22295,6 +22300,35 @@ globalThis.SponsorArt = (() => {
       const mate = choosePass(own, u > 74);
       steps.push(mate ? passTo(mate) : dribble(own));
       return steps;
+    }
+    function special(own, side, t, u) {
+      const mates = field(side).filter((p) => p !== own), list = [];
+      const near = mates.filter((p) => {
+        const m = meters(own.x, own.y, p.x, p.y);
+        return m > 6 && m < 18 && U(side, p.x) > U(side, own.x) - 4;
+      });
+      if (near.length && u > 25 && u < 80) list.push(["tabela", 0.16 + (t.passe === 1 ? 0.1 : 0) + (t.abordagem === 1 ? 0.05 : 0)]);
+      const flank = Math.sign(V(side, own.y) - 50);
+      const far = Math.abs(V(side, own.y) - 50) > 18 ? mates.filter((p) => wideMan(p) && Math.sign(V(side, p.y) - 50) === -flank && Math.abs(U(side, p.x) - u) < 20) : [];
+      if (far.length && u > 30 && u < 85) list.push(["inversao", 0.12 + (t.amplitude >= 4 ? 0.1 : 0) + (t.corredor === 3 ? 0.05 : 0)]);
+      const gk = keeper(side), pressed = field(other(side)).some((p) => meters(p.x, p.y, own.x, own.y) < 6);
+      if (gk && gk !== own && u < 30 && u > 8 && pressed) list.push(["recuo", 0.22 + (t.construcao === 1 ? 0.15 : 0)]);
+      let roll = Math.random();
+      for (const [kind, chance] of list) {
+        if (kind === d.lastPlay) continue;
+        if ((roll -= chance) >= 0) continue;
+        d.lastPlay = kind;
+        (d.plays || (d.plays = {}))[kind] = (d.plays[kind] || 0) + 1;
+        if (kind === "tabela") {
+          const mate = near[Math.floor(Math.random() * near.length)];
+          const runTo = [X(side, clamp(u + rand(9, 14), 5, 90)), clamp(own.y + rand(-5, 5), 6, 94)], run = (p) => p === own ? runTo : null;
+          return [passTo(mate, null, { over: run }), passTo(own, () => runTo, { over: run, first: true })];
+        }
+        if (kind === "inversao") return [passTo(far[Math.floor(Math.random() * far.length)], null, { loft: 8 })];
+        return [passTo(gk)];
+      }
+      d.lastPlay = null;
+      return null;
     }
     function progress(side, until, left) {
       return lazy(() => {
@@ -22306,6 +22340,10 @@ globalThis.SponsorArt = (() => {
         if (t.abordagem === 1 && Math.random() < 0.3) {
           const side2 = choosePass(own, true);
           if (side2) return [passTo(side2), progress(side, until, left - 1)];
+        }
+        if (left > 1) {
+          const v = special(own, side, t, ou);
+          if (v) return [...v, progress(side, until, left - 2)];
         }
         const ahead = field(side).filter((p) => p !== own && U(side, p.x) > ou + 6);
         if (!ahead.length || Math.random() < 0.22 + (t.passe === 1 ? -0.07 : 0)) return [dribble(own, rand(8, 14), rand(-6, 6), rand(0.6, 0.9)), progress(side, until, left - 1)];
@@ -23406,6 +23444,9 @@ globalThis.SponsorArt = (() => {
       },
       get score() {
         return d.score || null;
+      },
+      get plays() {
+        return d.plays || null;
       },
       get spray() {
         return d.spray;

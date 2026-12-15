@@ -94,6 +94,29 @@ Consequências:
 
 Pacotes gráficos têm prioridade. Clubes fictícios, criados ou de patches sem entrada na tabela usam faixas genéricas, sem inventar alcunhas.
 
+### Arbitragem em campo
+- **Árbitro**: botão preto com aro amarelo (mesma identidade dos jogadores), corre na diagonal um pouco atrás do lance, vai até a falta, aponta e ergue o cartão. No fim do jogo sai pelo túnel.
+- **Spray**: nas faltas perigosas o árbitro marca a barreira a 9,15 m e o lugar da bola; a linha some depois da cobrança.
+- **Atendimento**: na lesão, dois médicos saem do banco do time, atendem e voltam. Se a substituição desse jogador já está na fila (a CPU troca o lesionado na hora), ele sai de maca até a lateral; senão levanta e continua (o motor mantém o lesionado em campo com rendimento menor até ser trocado).
+
+### Torcida viva
+- **Fumaça**: cada sinalizador solta plumas contínuas nas cores do clube, levadas pelo vento da partida.
+- **Estádio esvaziando**: com goleada sofrida em casa a partir dos 65 minutos (ou derrota por 2 a partir dos 80), cadeiras vão ficando vazias em grupos; depois do apito todo mundo sai aos poucos. Usa o placar e o minuto que a tela está mostrando, nunca adianta o resultado.
+
+### Gramado e clima
+- **Desgaste**: aumenta ao longo da temporada (rodada) e é menor num gramado melhor: pequena área, marca do pênalti, círculo central e corredores dos laterais.
+- **Chuva**: o desgaste vira lama, aparecem poças com reflexo e as marcas ficam maiores e mais escuras.
+- **Marcas do jogo**: carrinhos, quedas e mergulhos do goleiro deixam marcas que ficam até o fim (guardadas no diretor da partida).
+
+### Transmissão
+Tarjas de TV na cor do clube, mostradas quando a animação chega no lance: substituição (quem sai e quem entra), cartão, atendimento médico, público e estádio no início, estatísticas no intervalo e no fim. Os balões do lance não usam emojis.
+
+### Áudio
+Tudo sintetizado na hora (sem arquivos, offline): bateria da torcida (surdo de marcação, resposta e caixa) com ritmo e volume seguindo a empolgação da casa e parando quando a torcida está abatida; chute e passe quando a bola ganha velocidade; trave (som metálico); rede; apito curto em falta e impedimento.
+
+### Variedade de jogadas
+Entre os lances do motor a animação usa tabela, inversão de lado e recuo ao goleiro sob pressão, com chance conforme a tática (passe curto e posse favorecem a tabela; amplitude e jogo pelos lados, a inversão; saída curta, o recuo). A mesma jogada não se repete em seguida. Quando o motor registra a construção de um chute, a animação segue essa construção.
+
 ## Carreira
 
 ### Relações
