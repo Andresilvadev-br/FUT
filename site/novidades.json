@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.6.1",
+  "date": "2026-12-15",
+  "title": "Filtros do mercado reorganizados",
+  "summary": "O painel de busca do mercado foi redesenhado: posições e nacionalidade em botões, filtros agrupados em Origem e Perfil e os filtros ativos à vista, com remoção em um toque.",
+  "items": [
+   "Botão Filtros com contador e etiquetas dos filtros ativos, com Limpar tudo.",
+   "Posições e nacionalidade em botões tocáveis, com a cor de cada posição.",
+   "Filtros agrupados em Origem (liga e clube) e Perfil (overall, idade, valor e característica)."
+  ]
+ },
+ {
   "version": "2.6.0",
   "date": "2026-12-15",
   "title": "Banco de 12, nacionalidade no mercado e celular deitado sem cortes",
@@ -30,17 +41,6 @@
    "Replay dos gols: completo em 1x e 2x, curto em 4x e com vários jogos; em 8x os gols ficam para os melhores momentos.",
    "Melhores momentos no fim de cada jogo: os gols da partida em sequência, com autor e minuto.",
    "Plantão da rodada: tarja com placar, minuto e autor do gol nos outros jogos."
-  ]
- },
- {
-  "version": "2.3.0",
-  "date": "2026-12-15",
-  "title": "Arbitragem em campo, torcida viva e transmissão",
-  "summary": "O árbitro, os médicos e a maca entram em campo, a torcida solta fumaça e vai embora quando o jogo está perdido, o gramado se desgasta com a temporada e a partida ganha faixas de transmissão e sons próprios.",
-  "items": [
-   "Novas jogadas na animação: tabela, inversão de jogo com bola longa e recuo para o goleiro quando o time é pressionado.",
-   "Faixas de transmissão nas cores do clube: ao vivo, substituição, cartões, lesão e estatísticas no intervalo e no fim.",
-   "Bateria da torcida, som de chute, trave e rede, e apito curto nas faltas e impedimentos."
   ]
  }
 ]

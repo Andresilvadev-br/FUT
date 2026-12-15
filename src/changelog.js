@@ -3,6 +3,27 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.6.1',
+    date: '2026-12-15',
+    title: 'Filtros do mercado reorganizados',
+    summary: 'O painel de busca do mercado foi redesenhado: posições e nacionalidade em botões, filtros agrupados em Origem e Perfil e os filtros ativos à vista, com remoção em um toque.',
+    highlights: [
+      { demo: 'steps', title: 'Painel de filtros novo', text: 'Toque nas posições e na nacionalidade, ajuste liga, clube, overall, idade, valor e característica, e veja os filtros ativos como etiquetas que saem com um toque.' }
+    ],
+    novidades: [
+      'Botão Filtros com contador e etiquetas dos filtros ativos, com Limpar tudo.'
+    ],
+    melhorias: [
+      'Posições e nacionalidade em botões tocáveis, com a cor de cada posição.',
+      'Filtros agrupados em Origem (liga e clube) e Perfil (overall, idade, valor e característica).',
+      'No celular o painel abre recolhido e tem o botão Ver resultados.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Campos de liga e clube cortados no celular deitado.'
+    ]
+  },
+  {
     version: '2.6.0',
     date: '2026-12-15',
     title: 'Banco de 12, nacionalidade no mercado e celular deitado sem cortes',
