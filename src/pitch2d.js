@@ -431,24 +431,36 @@
       let flag = null;
       // Comemoração: o autor corre para a bandeirinha e desliza de joelhos (ou vai para a torcida, ou abre os braços);
       // os companheiros chegam cada um no seu tempo e fazem o montinho; quem levou o gol fica cabisbaixo.
-      const style = weighted(['slide', 'crowd', 'arms', 'bench'], s => ({ slide: 3, crowd: 2, arms: 2, bench: 1 })[s]);
+      // O placar (dos gols já mostrados) decide o tom: quem ainda perde busca a bola no gol e volta correndo; quem
+      // empata ou vira explode; goleada é comemoração contida.
+      const sc = d.score ||= { home: 0, away: 0 }, mine = sc[side] + 1, theirs = sc[def];
+      const tone = ev.data?.ownGoal ? 'normal' : mine < theirs ? 'fetch' : mine - theirs >= 3 ? 'calm' : mine - theirs <= 1 ? 'intense' : 'normal';
+      const style = tone === 'fetch' ? 'fetch' : tone === 'calm' ? weighted(['arms', 'badge'], () => 1)
+        : weighted(['slide', 'crowd', 'arms', 'bench', 'badge'], s => (tone === 'intense' ? { slide: 4, crowd: 3, arms: 1, bench: 2, badge: 1 } : { slide: 3, crowd: 2, arms: 2, bench: 1, badge: 2 })[s]);
+      const party = tone === 'intense' ? 3.2 : tone === 'fetch' ? 1.9 : tone === 'calm' ? 1.8 : 2.6;
       return [
         inNet(side),
-        S(.35, () => { fire(ev); }, { pace: .5 }),
-        S(2.6, () => {
+        S(.35, () => { sc[side]++; fire(ev); }, { pace: .5 }),
+        S(party, () => {
           const corner = scorer && scorer.y < 50 ? 6 : 94;
-          flag = style === 'crowd' ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === 'bench' ? [50 + (side === 'home' ? -8 : 8), 99] :
-            style === 'arms' ? [X(side, 86), 50 + rand(-12, 12)] : [X(side, 97), corner];
-          if (scorer) pose(scorer, 'celebrate', 1.5);
+          flag = style === 'crowd' ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === 'bench' ? [50 + (side === 'home' ? 17 : -17), 99] :
+            style === 'arms' || style === 'badge' ? [X(side, 86), 50 + rand(-12, 12)] : style === 'fetch' ? [X(side, 99.4), 50] : [X(side, 97), corner];
+          if (scorer && style !== 'fetch') pose(scorer, style === 'badge' ? 'badge' : 'celebrate', style === 'badge' ? party : 1.5);
           const assist = P(ev.data?.assist || ev.other); if (assist) pose(assist, 'celebrate', 2.6);
           const gk = keeper(side); if (gk) pose(gk, 'celebrate', 2.6);
           const beaten = keeper(def); if (beaten) pose(beaten, 'down', 1.2);
           for (const p of field(def)) pose(p, 'sad', 3.4);
-          d.party = { side, until: d.t + 2.6 };
+          d.party = { side, until: d.t + party };
         }, {
           pace: 1.9,
           over: p => {
             if (p.side === def) return p.keeper ? [X(def, 2), 50] : [p.x, p.y];
+            if (style === 'fetch') {
+              // Busca a bola dentro do gol e volta correndo com ela para o meio; os outros já voltam para as posições.
+              if (p !== scorer) return p.keeper ? [X(side, 3), 50] : null;
+              if (d.owner !== p.id && Math.abs(p.x - flag[0]) < 1.6 && Math.abs(p.y - 50) < 3) { d.owner = p.id; d.ball.z = 0; }
+              return d.owner === p.id ? [50, 50] : flag;
+            }
             if (p === scorer) {
               if (style === 'slide' && d.stepT > 1.5 && p.pose !== 'slide') pose(p, 'slide', 1.1);
               if (style === 'arms' && d.stepT > 1) pose(p, 'wave', 1);

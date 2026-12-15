@@ -258,6 +258,17 @@ globalThis.UltraPitch = (() => {
     const words = String(name || 'Time').replace(/\b(Esporte|Sport|Futebol|Football|Clube|Club|Associação|Atlético|Athletic|Sociedade|Esportiva|FC|EC|SC|AC|CF|CA)\b\.?/gi, ' ').trim().split(/\s+/).filter(Boolean);
     return (words[0] || String(name || 'Time').split(/\s+/)[0]).slice(0, 14);
   }
+  // Alcunhas e torcida conferidas (Wikipédia) dos clubes do banco oficial, pela pasta do clube (ex.: bra/sport).
+  function fanIdentity(club) {
+    const table = globalThis.BRASFC_FAN_IDENTITY, key = String(club?.id || '').split(':')[0];
+    const raw = table && Object.hasOwn(table, key) ? table[key] : null;
+    if (!raw) return null;
+    const names = (raw.apelidos || []).map(t => String(t).toUpperCase());
+    const faixas = [...names, ...(raw.torcida ? [String(raw.torcida).toUpperCase()] : [])].filter(Boolean);
+    if (!faixas.length) return null;
+    const mosaico = names.find(t => t.length <= 6 && /^[A-ZÀ-Ü ]+$/.test(t)) || null;
+    return { faixas, mosaico, apelidos: raw.apelidos || [], torcida: raw.torcida || '', fonte: raw.fonte || '' };
+  }
   function stadiumFor(home, away, info = {}) {
     const cfg = get(), look = packLook(home) || {}, seed = hash(home?.id || home?.name || 'x');
     const capacity = Math.max(1500, info.capacity || 15000), crowd = clamp(info.crowd ?? capacity * .6, 0, capacity);
@@ -276,7 +287,10 @@ globalThis.UltraPitch = (() => {
     const band = capacity < 9000 ? 0 : capacity < 22000 ? 1 : capacity < 45000 ? 2 : 3;
     const scenery = look.scenery || (capacity >= 50000 ? ['metropole', 'cidade', 'litoral'][variant] : capacity >= 16000 ? ['cidade', 'litoral', 'serra'][(seed >> 3) % 3] : ['campo', 'serra', 'cidade'][(seed >> 3) % 3]);
     const hp = palette(home, info.homeLook), ap = palette(away, info.awayLook);
-    const chants = (look.banners?.length ? look.banners : NICK_CHANTS.slice().sort((a, b) => hash(a + seed) - hash(b + seed)).slice(0, 4)).map(t => t.replace('{c}', shortName(home?.name)));
+    // Identidade da torcida: pacote gráfico > alcunhas conferidas do clube (src/torcidas.js) > frases genéricas com o nome.
+    const fan = fanIdentity(home);
+    const shuffled = list => list.slice().sort((a, b) => hash(a + seed) - hash(b + seed));
+    const chants = (look.banners?.length ? look.banners : fan ? shuffled(fan.faixas).slice(0, 4) : shuffled(NICK_CHANTS).slice(0, 4)).map(t => t.replace('{c}', shortName(home?.name)));
     const big = Boolean(info.big);
     const r = rng(seed ^ (info.week || 1) * 2654435761);
     const night = info.time ? info.time === 'noite' : r() < .45;
@@ -293,7 +307,7 @@ globalThis.UltraPitch = (() => {
       seats: look.stadium?.seats || hp.primary,
       structure: look.stadium?.structure || (architecture === 'modesto' ? '#7c7468' : architecture === 'arena' ? '#2a2f37' : '#59595f'),
       chants: cfg.bannerText ? [cfg.bannerText, ...chants.slice(1)] : chants,
-      mosaic: look.mosaic || shortName(home?.name).slice(0, 4).toUpperCase(),
+      mosaic: look.mosaic || fan?.mosaico || shortName(home?.name).slice(0, 4).toUpperCase(), fan: fan || null,
       grass: look.grass || cfg.grass,
       look, homeName: home?.name || '', awayName: away?.name || '',
     };
@@ -1390,6 +1404,7 @@ globalThis.UltraPitch = (() => {
         else if (p.pose === 'block') c.scale(1.28, .95);
         else if (p.pose === 'slide') { c.rotate((p.vx >= 0 ? 1 : -1) * .45); c.scale(1.3, .78); }
         else if (p.pose === 'sad') { c.scale(.9, .9); c.globalAlpha = fade * .82; }
+        else if (p.pose === 'badge' && !calm) { const k = 1 + Math.abs(Math.sin(v.t * 7 + p.seed)) * .16; c.scale(k, k); } // bate no escudo
         // aro de quem está com a bola / meu time
         const mineTeam = v.mine.has(p.side);
         if (cfg.playerStyle === 'camisa') {
@@ -1400,6 +1415,7 @@ globalThis.UltraPitch = (() => {
           c.fillStyle = color; c.beginPath(); c.arc(0, 0, r, 0, 7); c.fill();
           c.lineWidth = Math.max(1, r * .2); c.strokeStyle = mineTeam ? v.cfg.accent : 'rgba(0,0,0,.5)'; c.stroke();
         }
+        if (p.pose === 'badge' && !calm) { c.lineWidth = Math.max(1, r * .16); c.strokeStyle = 'rgba(255,255,255,' + (.45 + Math.abs(Math.sin(v.t * 7 + p.seed)) * .5) + ')'; c.beginPath(); c.arc(0, 0, r * .55, 0, 7); c.stroke(); }
         if (cfg.showPossession && p.id === owner) { c.lineWidth = Math.max(1, r * .22); c.strokeStyle = '#fff'; c.beginPath(); c.arc(0, 0, r * 1.38, 0, 7); c.stroke(); }
         const fl = flash?.get(p.id);
         if (fl) { c.lineWidth = Math.max(1.5, r * .3); c.strokeStyle = fl === 'scorer' ? '#ffd84a' : '#9fe7ff'; c.beginPath(); c.arc(0, 0, r * 1.7 + Math.sin(v.t * 10) * r * .2, 0, 7); c.stroke(); }
