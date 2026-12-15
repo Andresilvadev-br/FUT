@@ -12988,11 +12988,29 @@ globalThis.V2 = (() => {
     return { label, half: match.half, period, progress: match.finished ? 1 : Math.min(1, match.elapsedMinute / end) };
   }
   const matchViews = /* @__PURE__ */ new WeakMap();
+  function liveEventStats(match, cached) {
+    var _a;
+    const events = match.events;
+    if (!cached || cached.source !== events || cached.count > events.length || cached.count && cached.last !== events[cached.count - 1]) {
+      cached = { source: events, count: 0, last: null, stats: M.teamStatsFromEvents([]), xg: { home: 0, away: 0 } };
+    }
+    if (cached.count === events.length) return cached;
+    const delta = events.slice(cached.count);
+    const stats = M.teamStatsFromEvents(delta);
+    for (const e of delta) if (e.type === "shot" && (e.side === "home" || e.side === "away")) cached.xg[e.side] += Number(((_a = e.data) == null ? void 0 : _a.xg) ?? 0);
+    for (const side of ["home", "away"]) {
+      for (const key of Object.keys(stats[side])) if (key !== "xg") cached.stats[side][key] += stats[side][key];
+      cached.stats[side].xg = Math.round(cached.xg[side] * 100) / 100;
+    }
+    cached.count = events.length;
+    cached.last = events.at(-1);
+    return cached;
+  }
   function liveView(match) {
     var _a, _b;
     const cached = matchViews.get(match);
-    if ((cached == null ? void 0 : cached.tick) === match.tick && cached.events === match.events.length) return cached.view;
-    const stats = M.teamStatsFromEvents(match.events);
+    if ((cached == null ? void 0 : cached.tick) === match.tick && cached.source === match.events && cached.events === match.events.length && cached.last === match.events.at(-1)) return cached.view;
+    const aggregates = liveEventStats(match, cached == null ? void 0 : cached.aggregates), stats = aggregates.stats;
     const total = match.possession.home + match.possession.away;
     const halfEnd = ((_a = match.periodStarts) == null ? void 0 : _a[1]) || 0;
     const extra = ((_b = match.periodStarts) == null ? void 0 : _b.slice(2)) || [];
@@ -13010,11 +13028,15 @@ globalThis.V2 = (() => {
       yellows: stats[key].yellows,
       reds: stats[key].reds
     });
-    const highlights = match.events.filter((event) => highlightTypes.has(event.type) && event.side).map((event) => {
+    const periodKey = [halfEnd, ...extra].join("|");
+    const reusable = (cached == null ? void 0 : cached.source) === match.events && cached.events <= match.events.length && (!cached.events || cached.last === match.events[cached.events - 1]) && cached.periodKey === periodKey;
+    const previous = reusable ? cached.view.highlights : [];
+    const additions = match.events.slice(reusable ? cached.events : 0).filter((event) => highlightTypes.has(event.type) && event.side).map((event) => {
       var _a2, _b2, _c;
       const when = clockOf(event.tick, halfEnd, extra);
       return { type: event.type, side: event.side, minute: when.minute, label: when.label, half: when.half || (!halfEnd || event.tick < halfEnd ? 1 : 2), name: (((_a2 = match.player(event.player)) == null ? void 0 : _a2.name) || "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : ""), other: event.other ? ((_c = match.player(event.other)) == null ? void 0 : _c.name) || "" : "" };
     });
+    const highlights = additions.length ? previous.concat(additions) : previous;
     const view = {
       clock: liveClock(match),
       home: side("home"),
@@ -13022,7 +13044,7 @@ globalThis.V2 = (() => {
       possession: total ? Math.round(match.possession.home / total * 100) : 50,
       highlights
     };
-    matchViews.set(match, { tick: match.tick, events: match.events.length, view });
+    matchViews.set(match, { tick: match.tick, events: match.events.length, source: match.events, last: match.events.at(-1), periodKey, aggregates, view });
     return view;
   }
   const liveRatings = /* @__PURE__ */ new WeakMap();
@@ -19191,6 +19213,23 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.4",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Anti-Stutter Audit",
+    "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Estatísticas incrementais e reaproveitamento dos quadros de replay."
+    ],
+    "otimizacoes": [
+      "Colisões do entorno mais eficientes, cache de cores e descarte de faixas da torcida fora da câmera."
+    ],
+    "correcoes": [
+      "Evita reconstruções desnecessárias do canvas e instrumenta picos de processamento; fluidez ainda em homologação."
+    ]
+  },
+  {
     "version": "2.15.3",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · High Speed Optimization",
@@ -24923,8 +24962,13 @@ globalThis.SponsorArt = (() => {
       const r = d.replay, rec = (r == null ? void 0 : r.frames) || d.rec;
       if (!r || !(rec == null ? void 0 : rec.length)) return null;
       const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
-      let i = rec.findIndex((f) => f.t > at);
-      if (i < 0) i = rec.length - 1;
+      let lo = 0, hi = rec.length;
+      while (lo < hi) {
+        const mid = lo + hi >>> 1;
+        if (rec[mid].t > at) hi = mid;
+        else lo = mid + 1;
+      }
+      const i = Math.min(lo, rec.length - 1);
       const b = rec[i], a = rec[Math.max(0, i - 1)], k = b.t > a.t ? clamp((at - a.t) / (b.t - a.t), 0, 1) : 1;
       const lerp = (u, w) => u + (w - u) * k, players = /* @__PURE__ */ new Map(), before = new Map(a.players.map((p) => [p.id, p]));
       for (const q of b.players) {
@@ -25163,10 +25207,13 @@ globalThis.SponsorArt = (() => {
       push(ev) {
         d.queue.push(ev);
         if (ev.type === "sub" || ev.type === "red") (d.roster || (d.roster = /* @__PURE__ */ new Set())).add(ev);
-        while (d.queue.filter((item) => !item.textOnly).length > 7) {
-          const i = d.queue.findIndex((item) => !item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
-          if (i < 0) break;
-          d.queue[i].textOnly = true;
+        let animated = 0;
+        for (const item of d.queue) if (!item.textOnly) animated++;
+        if (animated > 7) for (const item of d.queue) {
+          if (!item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
+            item.textOnly = true;
+            if (--animated <= 7) break;
+          }
         }
       },
       update,
@@ -25236,7 +25283,15 @@ globalThis.SponsorArt = (() => {
         return ((_a = d.replay) == null ? void 0 : _a.hl) != null;
       },
       get replay() {
-        return d.replay ? replayFrame() : null;
+        var _a;
+        if (!d.replay) {
+          d.replayCache = null;
+          return null;
+        }
+        if (((_a = d.replayCache) == null ? void 0 : _a.replay) !== d.replay || d.replayCache.time !== d.t) {
+          d.replayCache = { replay: d.replay, time: d.t, frame: replayFrame() };
+        }
+        return d.replayCache.frame;
       },
       get replayCount() {
         return d.replayN || 0;
@@ -25780,10 +25835,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
       const hx = Math.cos(c.heading), hy = Math.sin(c.heading);
       return [[c.x - hx * carHalf, c.y - hy * carHalf], [c.x + hx * carHalf, c.y + hy * carHalf]];
     }
-    function segDist(p, a, b) {
+    function segDist2(p, a, b) {
       const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9;
       const t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2, 0, 1);
-      return Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t);
+      const dx = p[0] - a[0] - vx * t, dy = p[1] - a[1] - vy * t;
+      return dx * dx + dy * dy;
     }
     function along(c, from, to, rear = true) {
       const pts = [];
@@ -25837,7 +25893,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
           const s = order.find((x) => x.state === 0);
           if (s) spawnCar(s, false);
         } else if (parked() > want && r() < dt * (ended ? 4 : 1.2)) {
-          const s = [...order].reverse().find((x) => x.state === 2);
+          const s = order.findLast((x) => x.state === 2);
           if (s) spawnCar(s, true);
         }
       }
@@ -25848,17 +25904,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         for (let i = 0; i < cars.length; i++) {
           if (cars[i] === skip) continue;
           const [a0, a1] = bodies[i];
-          for (const p of pts) if (segDist(p, a0, a1) < clear) return cars[i];
+          for (const p of pts) if (segDist2(p, a0, a1) < clear * clear) return cars[i];
         }
         if (bodiesOnly) return null;
         for (const o of cars) {
           if (o === skip) continue;
           const cl = claims.get(o) || o.claim || [];
-          for (const p of pts) for (const q of cl) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < CLEAR) return o;
+          for (const p of pts) for (const q of cl) {
+            const dx = p[0] - q[0], dy = p[1] - q[1];
+            if (dx * dx + dy * dy < CLEAR * CLEAR) return o;
+          }
         }
         return null;
       };
-      for (const c of [...cars].sort((x, y) => x.id - y.id)) {
+      for (const c of cars) {
         const man = c.out ? c.seg === 0 : c.seg === c.path.length - 2, onRoad = c.out ? c.seg === c.path.length - 2 : c.seg === 0;
         const speed = DRIVE * (man ? 0.45 : onRoad ? 1.6 : 1), look = HALF + 1.2 * k + speed * dt * 2;
         const ahead = along(c, HALF * 0.6, look);
@@ -25870,7 +25929,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         c.blocker = blocker;
         c.yield = false;
         if (!blocker && (c.walkWait || 0) < 2) for (const w of walkers) {
-          if (ahead.some((p) => Math.hypot(w.x - p[0], w.y - p[1]) < 0.9 * k)) {
+          if (ahead.some((p) => {
+            const dx = w.x - p[0], dy = w.y - p[1];
+            return dx * dx + dy * dy < 0.81 * k * k;
+          })) {
             c.yield = true;
             break;
           }
@@ -26097,6 +26159,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
 </script>
   <script>globalThis.UltraPitch = (() => {
   "use strict";
+  var _a;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const LIMBS = { airplane: 1, knees: 1, trophy: 1, point: 1, shush: 2, heart: 1, cradle: 2, dance: 1, head: 1, clap: 1 };
   const mix = (a, b, t) => a + (b - a) * t;
@@ -26113,7 +26176,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return h >>> 0;
   }
   const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const rgbCache = /* @__PURE__ */ new Map();
+  const rgb = (hex) => {
+    let color = rgbCache.get(hex);
+    if (!color) {
+      color = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      if (rgbCache.size >= 512) rgbCache.clear();
+      rgbCache.set(hex, color);
+    }
+    return color;
+  };
   const toHex = (c) => "#" + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0")).join("");
   const shade = (hex, f) => toHex(rgb(hex).map((v) => f < 0 ? v * (1 + f) : v + (255 - v) * f));
   const blend = (a, b, t) => {
@@ -26296,8 +26368,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     }
   }
   const isMobile = () => {
-    var _a, _b;
-    return Boolean((_b = (_a = globalThis.document) == null ? void 0 : _a.documentElement) == null ? void 0 : _b.dataset.mob);
+    var _a2, _b;
+    return Boolean((_b = (_a2 = globalThis.document) == null ? void 0 : _a2.documentElement) == null ? void 0 : _b.dataset.mob);
   };
   const active = () => isMobile() || get().mode === "ultrapitch";
   function quality() {
@@ -26310,9 +26382,10 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return "media";
     }
   }
+  const motionQuery = (_a = globalThis.matchMedia) == null ? void 0 : _a.call(globalThis, "(prefers-reduced-motion: reduce)");
   const reduced = () => {
-    var _a, _b, _c;
-    return ((_b = (_a = globalThis.document) == null ? void 0 : _a.documentElement) == null ? void 0 : _b.dataset.calm) === "1" || !!((_c = globalThis.matchMedia) == null ? void 0 : _c.call(globalThis, "(prefers-reduced-motion: reduce)").matches);
+    var _a2, _b;
+    return ((_b = (_a2 = globalThis.document) == null ? void 0 : _a2.documentElement) == null ? void 0 : _b.dataset.calm) === "1" || !!(motionQuery == null ? void 0 : motionQuery.matches);
   };
   const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"], SCENERIES = LW.SURROUNDINGS;
   const PACK_DB = "brasfc-v2-graficos", PACK_STORE = "pacotes";
@@ -26348,7 +26421,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return Object.keys(look).length ? look : null;
   }
   function validatePack(data, size = 0) {
-    var _a;
+    var _a2;
     if (size > MAX_PACK) throw Error("Pacote grande demais (máximo 24 MB).");
     if (!data || data.format !== "brasfc-pacote-grafico") throw Error('Arquivo não é um pacote gráfico do BRASFC (format: "brasfc-pacote-grafico").');
     if (data.version !== 1) throw Error("Versão de pacote não suportada (use version: 1).");
@@ -26376,7 +26449,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       else problems.push('clube "' + key + '": nada aproveitável');
     }
     const sounds = {};
-    for (const key of ["goal", "crowd", "whistle", "boo"]) if (typeof ((_a = data.sounds) == null ? void 0 : _a[key]) === "string" && assetRe.test(data.sounds[key]) && /^data:audio/.test(data.sounds[key])) sounds[key] = data.sounds[key];
+    for (const key of ["goal", "crowd", "whistle", "boo"]) if (typeof ((_a2 = data.sounds) == null ? void 0 : _a2[key]) === "string" && assetRe.test(data.sounds[key]) && /^data:audio/.test(data.sounds[key])) sounds[key] = data.sounds[key];
     const theme = data.theme && typeof data.theme === "object" && isHex(data.theme.accent) ? { accent: data.theme.accent.toLowerCase() } : null;
     return { pack: {
       format: data.format,
@@ -26474,8 +26547,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return img.complete && img.naturalWidth ? img : null;
   }
   function palette(club, look) {
-    var _a;
-    const fromPack = (_a = packLook(club)) == null ? void 0 : _a.colors;
+    var _a2;
+    const fromPack = (_a2 = packLook(club)) == null ? void 0 : _a2.colors;
     if (fromPack == null ? void 0 : fromPack.length) {
       const [a, b = luma(fromPack[0]) > 0.55 ? "#151515" : "#f2f2f2", c = luma(b) > 0.5 ? "#111111" : "#f5f5f5"] = fromPack;
       return { primary: a, secondary: b, tertiary: c };
@@ -26513,7 +26586,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return { key, stand: key === "estrutura" || STAND_WORKS.includes(key), progress: 1 - left / total };
   }
   function stadiumFor(home, away, info = {}) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a2, _b, _c, _d, _e, _f, _g, _h;
     const cfg = get(), look = packLook(home) || {}, seed = hash((home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const capacity = Math.max(1500, info.capacity || 15e3), crowd = clamp(info.crowd ?? capacity * 0.6, 0, capacity);
     const variant = seed % 3;
@@ -26521,7 +26594,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const known = (style) => MODEL_STYLES.includes(style) || US.ARCHITECTURES.includes(style);
     const arena = info.arena && known(info.arena.style) ? info.arena : null;
     const own = (arena == null ? void 0 : arena.architecture) && US.ARCHITECTURES.includes(arena.architecture) && (!MODEL_STYLES.includes(arena.style) || US.spec(arena.architecture).family === arena.style) ? arena.architecture : null;
-    const named = [(_a = look.stadium) == null ? void 0 : _a.architecture, own, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
+    const named = [(_a2 = look.stadium) == null ? void 0 : _a2.architecture, own, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
     const family = named ? US.spec(named).family : arena ? arena.style : auto;
     const architecture = named || US.pick(family, (home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const spec = US.spec(architecture);
@@ -26680,8 +26753,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const packBuffers = /* @__PURE__ */ new Map();
     function packSound(kind) {
       const pack = packs.find((item) => {
-        var _a;
-        return item.enabled && ((_a = item.sounds) == null ? void 0 : _a[kind]);
+        var _a2;
+        return item.enabled && ((_a2 = item.sounds) == null ? void 0 : _a2[kind]);
       });
       if (!pack || !ac) return null;
       const id = pack.id + "|" + kind;
@@ -26913,8 +26986,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       glowSprites: /* @__PURE__ */ new Map()
     };
     function setup(model) {
-      var _a;
-      if (((_a = v.model) == null ? void 0 : _a.seed) !== (model == null ? void 0 : model.seed)) {
+      var _a2;
+      if (((_a2 = v.model) == null ? void 0 : _a2.seed) !== (model == null ? void 0 : model.seed)) {
         v.kickoffs = 0;
         v.mosT = null;
         v.arrived = false;
@@ -26942,6 +27015,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.H = H;
       v.dpr = dpr;
       v.ldpr = ldpr;
+      v.deviceDpr = globalThis.devicePixelRatio || 1;
       resizeOutput();
       v.dirtyStatic = true;
     }
@@ -27019,8 +27093,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function P(side, f, d, h) {
-      var _a;
-      const k = ((_a = v.plan) == null ? void 0 : _a.k) ?? 1, [x, y] = ringPt(side, f, d * k);
+      var _a2;
+      const k = ((_a2 = v.plan) == null ? void 0 : _a2.k) ?? 1, [x, y] = ringPt(side, f, d * k);
       return v.cam.p(x / 1.05, y / 0.68, h * k);
     }
     const MODELS = {
@@ -27036,10 +27110,10 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       modesto: { ring: false, tiers: [[4, 15, 0.6, 6.5]], roof: [6, 16, 9.5], roofOnly: [0], endTiers: [[5, 11, 0.4, 3.5]], structure: "#8a8174", masts: true, track: false, small: true }
     };
     function designStadium(m, cam, H) {
-      var _a, _b;
+      var _a2, _b;
       const spec = US.spec(m.architecture), base = MODELS[m.architecture];
       const mat = US.MATERIALS[m.material] || null;
-      const structure = m.structure || (base == null ? void 0 : base.structure) || (m.material === "pintado" || !mat ? shade(blend(((_a = m.home) == null ? void 0 : _a.primary) || "#59595f", "#3a3d42", 0.55), -0.15) : mat);
+      const structure = m.structure || (base == null ? void 0 : base.structure) || (m.material === "pintado" || !mat ? shade(blend(((_a2 = m.home) == null ? void 0 : _a2.primary) || "#59595f", "#3a3d42", 0.55), -0.15) : mat);
       const arch = { ...spec, ...base || {}, structure, masts: base ? base.masts : !!spec.masts, track: base ? base.track : !!spec.track };
       const sv = m.services || {};
       if (sv.vip >= 2) arch.cabins = true;
@@ -27058,13 +27132,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       const mainTiers = chain(arch.tiers), endTiers = arch.endTiers ? chain(arch.endTiers) : mainTiers;
       const pieces = [], omit = arch.omit || [], grass = arch.grass || [], building = arch.building || [];
       const tiersFor = (side) => {
-        var _a2;
-        return ((_a2 = arch.sideTiers) == null ? void 0 : _a2[side]) ? chain(arch.sideTiers[side]) : side % 2 ? arch.cornerTiers ? chain(arch.cornerTiers) : mainTiers : side % 4 === 0 ? mainTiers : endTiers;
+        var _a3;
+        return ((_a3 = arch.sideTiers) == null ? void 0 : _a3[side]) ? chain(arch.sideTiers[side]) : side % 2 ? arch.cornerTiers ? chain(arch.cornerTiers) : mainTiers : side % 4 === 0 ? mainTiers : endTiers;
       };
       const add = (side, f0, f1, tiers) => {
-        var _a2;
+        var _a3;
         if (omit.includes(side)) return;
-        const span = (_a2 = arch.span) == null ? void 0 : _a2[side];
+        const span = (_a3 = arch.span) == null ? void 0 : _a3[side];
         pieces.push({ side, f0: span ? span[0] : f0, f1: span ? span[1] : f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers, grass: grass.includes(side), building: building.includes(side) });
       };
       if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, tiersFor(side));
@@ -27491,7 +27565,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawGround(b) {
-      var _a, _b, _c;
+      var _a2, _b, _c;
       const { W, H, model: m } = v, y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
       const sp = LW.spec(m.scenery), rural = !!sp.rural, roofPal = LW.ROOFS[sp.roofs] || LW.ROOFS.misto, red = sp.ground === "terra";
       const g = b.createLinearGradient(0, y0, 0, H);
@@ -27551,7 +27625,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         b.fillStyle = "rgba(255,150,70,.07)";
         b.fillRect(0, y0, W, H - y0);
       }
-      const plan = v.plan, outer = Math.max(...plan.pieces.flatMap((pc) => pc.tiers.map((t) => t[1])), ((_a = plan.roof) == null ? void 0 : _a.d1) || 0) + 8;
+      const plan = v.plan, outer = Math.max(...plan.pieces.flatMap((pc) => pc.tiers.map((t) => t[1])), ((_a2 = plan.roof) == null ? void 0 : _a2.d1) || 0) + 8;
       const ringPoly = (d) => {
         const pts = [];
         for (let side = 0; side < 8; side++) for (let i = 0; i <= (side % 2 ? 6 : 1); i++) pts.push(P(side, i / (side % 2 ? 6 : 1), d, 0));
@@ -27957,8 +28031,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.sprites = { frames, cols };
     }
     function seatColor(tier, i, side = 0) {
-      var _a, _b;
-      const m = v.model, look = (_a = m.look.stadium) == null ? void 0 : _a.seats;
+      var _a2, _b;
+      const m = v.model, look = (_a2 = m.look.stadium) == null ? void 0 : _a2.seats;
       if (look) return look;
       if (m.standColors === "concreto") return i % 3 ? "#8e8a82" : "#86827a";
       if (((_b = v.plan) == null ? void 0 : _b.arch.sectorColors) && side % 2 === 0) return side === 0 ? m.home.primary : side === 2 ? luma(m.home.secondary) > 0.85 ? "#4a515c" : m.home.secondary : side === 6 ? "#3a4048" : m.home.primary;
@@ -27967,7 +28041,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return tier % 2 ? m.home.secondary === "#f6f6f6" || m.home.secondary === "#f1f1f1" ? shade(m.home.primary, -0.35) : m.home.secondary : m.home.primary;
     }
     function drawRoofs(c) {
-      var _a;
+      var _a2;
       const roof0 = v.plan.roof, m = v.model, night = m.time === "noite";
       if (!roof0) return;
       const type = roof0.type || "flat", membrane = type === "ring" || type === "translucent" || type === "retractable";
@@ -28054,7 +28128,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
               }
             }
           }
-          const solar = ((_a = m.services) == null ? void 0 : _a.solar) || 0;
+          const solar = ((_a2 = m.services) == null ? void 0 : _a2.solar) || 0;
           if (solar && type !== "retractable" && (solar >= 2 || i % 2 === 0)) {
             const u = (a, z, t) => lerp2(a, z, t), q0 = u(top[0], top[3], 0.18), q1 = u(top[1], top[2], 0.18), q2 = u(top[1], top[2], 0.78), q3 = u(top[0], top[3], 0.78);
             const pan = [u(q0, q1, 0.08), u(q0, q1, 0.92), u(q3, q2, 0.92), u(q3, q2, 0.08)];
@@ -28317,7 +28391,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return list;
     }
     function react(type, side) {
-      var _a, _b;
+      var _a2, _b;
       const m = v.model;
       if (!m) return;
       const fan = side || "home", rival = fan === "home" ? "away" : "home";
@@ -28340,7 +28414,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             fx("avalanche");
           }
           bigFlags(fan);
-          ((_a = touch()).photo || (_a.photo = {}))[fan === "home" ? "r" : "l"] = v.t + 2.2;
+          ((_a2 = touch()).photo || (_a2.photo = {}))[fan === "home" ? "r" : "l"] = v.t + 2.2;
           if (fan === "away" && type !== "goal-mine") {
             Audio.burst("groan");
             Audio.burst("chance");
@@ -28634,8 +28708,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       fx("mosaico");
     }
     function bigFlags(side) {
-      var _a, _b;
-      if (!v.cfg.flags || !((_a = v.sectors) == null ? void 0 : _a.length)) return;
+      var _a2, _b;
+      if (!v.cfg.flags || !((_a2 = v.sectors) == null ? void 0 : _a2.length)) return;
       const runs = [], sorted = v.sectors.filter((s) => side === "away" === Boolean(s.away) && s.kind !== "near").sort((a, b) => a.side - b.side || a.tier - b.tier || a.seg - b.seg);
       for (const s of sorted) {
         const last = (_b = runs.at(-1)) == null ? void 0 : _b.at(-1);
@@ -28651,7 +28725,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       fx("bandeirao");
     }
     function draw(state, now = performance.now()) {
-      var _a, _b;
+      var _a2, _b;
       if (!canvas.isConnected) return false;
       const stats = v.frameStats;
       const callGap = stats.lastCall == null ? 0 : now - stats.lastCall;
@@ -28691,7 +28765,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       const rf = (liveDir == null ? void 0 : liveDir.replay) || null;
       if (Boolean(rf) !== Boolean(v.replay)) {
         v.ballTrail.length = 0;
-        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_a = v.replay) == null ? void 0 : _a.side) };
+        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_a2 = v.replay) == null ? void 0 : _a2.side) };
         v.tvCut = true;
       }
       v.replay = rf;
@@ -28799,16 +28873,25 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.stroke();
       }
       const items = w.props || (w.props = worldProps(w.lay, m));
-      const list = w.drawList || (w.drawList = []);
+      const list = w.drawList || (w.drawList = []), pool = w.walkerPool || (w.walkerPool = []);
       list.length = 0;
       for (const it of items) {
         const pt = G3(it.cx, it.cy);
         if (seen(pt)) list.push(it);
       }
+      let count = 0;
       for (const p of sim.walkers) {
         const pt = G3(p.x, p.y);
-        if (seen(pt)) list.push({ y: p.y, walker: p, pt });
+        if (seen(pt)) {
+          const item = pool[count] || (pool[count] = {});
+          count++;
+          item.y = p.y;
+          item.walker = p;
+          item.pt = pt;
+          list.push(item);
+        }
       }
+      pool.length = count;
       list.sort((a, b2) => a.y - b2.y);
       for (const it of list) {
         if (it.walker) {
@@ -28893,7 +28976,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         } });
         const ya = L[0].y - 0.9 * k, yb = L[L.length - 1].y + 0.9 * k, px = g.x + o * 0.2 * k;
         out2.push({ y: yb, cx: px, cy: g.y, draw(c, night) {
-          var _a;
+          var _a2;
           const col = night ? shade(home, -0.45) : home;
           for (const y of [ya, yb]) {
             const b0 = G3(px, y, 0), b1 = G3(px, y, 3.2 * k);
@@ -28905,7 +28988,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           poly(c, [t0, t1, t2, t3]);
           c.fill();
           label(c, "PORTÃO " + (Math.floor(gi / 2) + (g.side === 2 ? 4 : 1)), px, g.y, 3.55 * k, 0.62 * k, night ? "#f4e9c8" : "#ffffff");
-          if ((((_a = m.services) == null ? void 0 : _a.security) || 0) >= 1) for (const y of [ya, yb]) {
+          if ((((_a2 = m.services) == null ? void 0 : _a2.security) || 0) >= 1) for (const y of [ya, yb]) {
             const cm = G3(px, y, 3.25 * k), sz = Math.max(1.5, 0.35 * k * v.cam.wn / 105 * cm[2]);
             c.fillStyle = night ? "#9aa1a8" : "#2b2f35";
             c.beginPath();
@@ -29144,9 +29227,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function buildPark(w, sim, night) {
-      var _a;
+      var _a2;
       const { W, H, ldpr: dpr, model: m } = v, k = w.lay.k;
-      const cv = ((_a = w.park) == null ? void 0 : _a.canvas) && w.park.canvas.width === Math.round(W * dpr) && w.park.canvas.height === Math.round(H * dpr) ? w.park.canvas : off(W * dpr, H * dpr);
+      const cv = ((_a2 = w.park) == null ? void 0 : _a2.canvas) && w.park.canvas.width === Math.round(W * dpr) && w.park.canvas.height === Math.round(H * dpr) ? w.park.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext("2d");
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, W, H);
@@ -29287,7 +29370,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return [(x - tv.x) * tv.z + v.W / 2, (y - tv.y) * tv.z + v.H / 2];
     };
     function drawReplay(c) {
-      var _a, _b;
+      var _a2, _b;
       const { W, H } = v, m = v.model, w = v.wipe, rf = v.replay;
       if (rf) {
         const k = clamp((v.t - ((w == null ? void 0 : w.into) ? w.t : 0)) / 0.35, 0, 1), bar = H * 0.055 * k;
@@ -29303,7 +29386,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.save();
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         c.textBaseline = "middle";
-        const hl = rf.hl != null, who = rf.scorer && ((_b = (_a = v.rlabels) == null ? void 0 : _a.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
+        const hl = rf.hl != null, who = rf.scorer && ((_b = (_a2 = v.rlabels) == null ? void 0 : _a2.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
         const label2 = hl ? "MELHORES MOMENTOS" : "REPLAY", sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
         c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
         const sw = sub ? c.measureText(sub).width : 0;
@@ -29364,8 +29447,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawIntro(c, state) {
-      var _a, _b;
-      const intro = !!((_a = state == null ? void 0 : state.dir) == null ? void 0 : _a.intro);
+      var _a2, _b;
+      const intro = !!((_a2 = state == null ? void 0 : state.dir) == null ? void 0 : _a2.intro);
       if (intro && !v.intro) {
         v.excite.home = Math.max(v.excite.home, 1.1);
         v.excite.away = Math.max(v.excite.away, 0.8);
@@ -29400,9 +29483,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return (h >>> 0) % 1e3 / 1e3;
     }
     function emptyLayer() {
-      var _a, _b;
+      var _a2, _b;
       const e = v.empty;
-      if (!e || e.home < 0.03 && e.away < 0.03 || !((_a = v.sectors) == null ? void 0 : _a.length)) return null;
+      if (!e || e.home < 0.03 && e.away < 0.03 || !((_a2 = v.sectors) == null ? void 0 : _a2.length)) return null;
       const key = Math.round(e.home * 20) + ":" + Math.round(e.away * 20) + ":" + v.W + "x" + v.H;
       if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
       const { W, H, ldpr: dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) && v.gaps.canvas.height === Math.round(H * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
@@ -29437,6 +29520,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
       const aval = v.aval && motion > 0 && v.t - v.aval.t0 < 2.4 ? v.aval : null, ola = v.ola && motion > 0 ? v.ola : null;
       const front = ola ? ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120) : 0;
+      const tv = v.tvNow || { x: W / 2, z: 1 }, left = tv.x - W / (2 * tv.z) - 4, right = tv.x + W / (2 * tv.z) + 4;
       let runX = 0, runW = 0, runFrame = 0, runDy = 0;
       const flushRun = () => {
         if (!runW) return;
@@ -29444,6 +29528,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         runW = 0;
       };
       for (const col of sp.cols) {
+        if (col.x + col.w < left || col.x > right) continue;
         const e = v.excite[col.side];
         let up = motion > 0 && Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion;
         if (ola && Math.abs(col.x + col.w / 2 - front) < 34) up = true;
@@ -29605,14 +29690,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawShow(c, dt) {
-      var _a, _b;
+      var _a2, _b;
       if (!(v.show > 0)) return;
       v.show -= dt;
       const m = v.model, a = Math.min(1, v.show / 1.2) * (m.time === "noite" ? 0.5 : 0.22), cols = [m.home.primary, m.home.secondary, "#ffffff"];
       c.save();
       c.globalCompositeOperation = "lighter";
       for (let i = 0; i < 6; i++) {
-        const [x, y] = P(0, (i + 0.5) / 6, (((_a = v.plan.roof) == null ? void 0 : _a.d1) || 30) - 2, ((_b = v.plan.roof) == null ? void 0 : _b.h) || 20), ang = Math.PI / 2 + Math.sin(v.t * 2.2 + i * 1.3) * 0.7, len = v.H * 0.9;
+        const [x, y] = P(0, (i + 0.5) / 6, (((_a2 = v.plan.roof) == null ? void 0 : _a2.d1) || 30) - 2, ((_b = v.plan.roof) == null ? void 0 : _b.h) || 20), ang = Math.PI / 2 + Math.sin(v.t * 2.2 + i * 1.3) * 0.7, len = v.H * 0.9;
         const g = c.createLinearGradient(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
         g.addColorStop(0, alpha(cols[i % 3], a));
         g.addColorStop(1, alpha(cols[i % 3], 0));
@@ -29658,7 +29743,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawAds(c) {
-      var _a;
+      var _a2;
       const a = v.ads;
       if (!a) return;
       const w = a.x1 - a.x0, segs = a.texts.list.length, night = v.model.time === "noite";
@@ -29670,7 +29755,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
       const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
       const key = shift + "|" + a.x0 + "|" + a.y + "|" + w + "|" + a.h + "|" + v.ldpr + "|" + night + "|" + v.model.seed + "|" + v.cfg.accent;
-      if (((_a = v.adsCache) == null ? void 0 : _a.key) !== key) {
+      if (((_a2 = v.adsCache) == null ? void 0 : _a2.key) !== key) {
         const off2 = document.createElement("canvas");
         off2.width = Math.max(1, Math.ceil(w * v.ldpr));
         off2.height = Math.max(1, Math.ceil(a.h * v.ldpr));
@@ -29715,9 +29800,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return !tv || Math.abs(x - tv.x) <= v.W / (2 * tv.z) + radius && Math.abs(y - tv.y) <= v.H / (2 * tv.z) + radius;
     }
     function drawSmoke(c, dt) {
-      var _a;
+      var _a2;
       for (let i = v.smoke.length - 1; i >= 0; i--) {
-        const s = v.smoke[i], wind = v.wind ?? (v.wind = ((((_a = v.model) == null ? void 0 : _a.seed) || 1) % 7 - 3) * 2.2);
+        const s = v.smoke[i], wind = v.wind ?? (v.wind = ((((_a2 = v.model) == null ? void 0 : _a2.seed) || 1) % 7 - 3) * 2.2);
         s.age += dt;
         s.r += dt * (8 + s.age * 2);
         s.y -= dt * (7 - s.age * 0.6);
@@ -29806,7 +29891,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawMatch(c, state, dt, calm) {
-      var _a, _b;
+      var _a2, _b;
       const { cam, model: m, cfg } = v, dir = state.dir, kits = state.kits || m.kits;
       const players = v.plist || (v.plist = []);
       players.length = 0;
@@ -29986,7 +30071,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           c.stroke();
         }
         if (cfg.showNumbers && r >= 4.2) {
-          const label2 = (_a = state.labels) == null ? void 0 : _a.get(p.id);
+          const label2 = (_a2 = state.labels) == null ? void 0 : _a2.get(p.id);
           c.fillStyle = ink;
           c.font = "800 " + Math.round(r * 1.05) + "px system-ui, sans-serif";
           c.textAlign = "center";
@@ -30374,8 +30459,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const BENCH_X = { home: 67, away: 33 }, AREA_Y = 101.7, SEAT_Y = 104.3;
     const out = (side) => side === "home" ? 1 : -1;
     function temper(side) {
-      var _a, _b;
-      const h = hash(String(((_b = (_a = v.model) == null ? void 0 : _a.coaches) == null ? void 0 : _b[side]) || side));
+      var _a2, _b;
+      const h = hash(String(((_b = (_a2 = v.model) == null ? void 0 : _a2.coaches) == null ? void 0 : _b[side]) || side));
       return { heat: h % 100 / 100, flair: (h >>> 8) % 100 / 100 };
     }
     function touch() {
@@ -30411,12 +30496,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return b;
     }
     const coolerAt = (side) => {
-      var _a, _b;
-      return [(((_b = (_a = v.coaches) == null ? void 0 : _a[side]) == null ? void 0 : _b.bx) ?? BENCH_X[side]) + 4.7 * out(side), SEAT_Y - 0.2];
+      var _a2, _b;
+      return [(((_b = (_a2 = v.coaches) == null ? void 0 : _a2[side]) == null ? void 0 : _b.bx) ?? BENCH_X[side]) + 4.7 * out(side), SEAT_Y - 0.2];
     };
     function coachPose(side, pose, dur, chance = 1, force = false) {
-      var _a;
-      if (!((_a = v.model) == null ? void 0 : _a.coaches)) return;
+      var _a2;
+      if (!((_a2 = v.model) == null ? void 0 : _a2.coaches)) return;
       const co = coachState(side);
       if (!force && v.t < co.cool || Math.random() > chance) return;
       if (co.task && !force) return;
@@ -30463,8 +30548,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       co.ty = SEAT_Y - 0.15;
     }
     function coachReact(type, fan, rival) {
-      var _a;
-      if (!((_a = v.model) == null ? void 0 : _a.coaches)) return;
+      var _a2;
+      if (!((_a2 = v.model) == null ? void 0 : _a2.coaches)) return;
       const t = touch(), me = temper(fan);
       switch (type) {
         case "goal":
@@ -30561,7 +30646,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawTouchline(c, dir, base, dt, calm, kits) {
-      var _a, _b, _c, _d;
+      var _a2, _b, _c, _d;
       const m = v.model, names = m == null ? void 0 : m.coaches;
       if (!names) return;
       v.coachHit = [];
@@ -30692,7 +30777,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             }
           }
         }
-        const moving = walkTo(co, dir.ended || dir.intro ? 4.5 : co.pose === "celebrate" || ((_a = co.task) == null ? void 0 : _a.kind) === "kick" ? 5 : 1.6, dt) > 0.15 && !calm;
+        const moving = walkTo(co, dir.ended || dir.intro ? 4.5 : co.pose === "celebrate" || ((_a2 = co.task) == null ? void 0 : _a2.kind) === "kick" ? 5 : 1.6, dt) > 0.15 && !calm;
         if (calm) {
           co.x = co.tx;
           co.y = co.ty;
@@ -30746,9 +30831,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         st.ph += dt * (stMoving ? 9 : 0);
         const stFade = st.y > 105.5 ? clamp(1 - (st.y - 105.5) / 4, 0, 1) : 1;
         if (stFade > 0 && !dir.intro) items.push({ y: st.y, draw: () => {
-          var _a2, _b2;
+          var _a3, _b2;
           const [x, y0, sc] = v.cam.p(st.x, Math.min(st.y, 109)), r = base * sc * 0.88;
-          const carry = ((_a2 = st.task) == null ? void 0 : _a2.kind) === "fetch" && st.task.has;
+          const carry = ((_a3 = st.task) == null ? void 0 : _a3.kind) === "fetch" && st.task.has;
           drawFigure(c, x, y0, r, { jacket: shade((side === "home" ? m.home : m.away).secondary || "#ddd", -0.05), trim: (side === "home" ? m.home : m.away).primary, pants: "#2a3038", seed: hash(side + "aux"), pose: ((_b2 = st.task) == null ? void 0 : _b2.kind) === "hug" ? "celebrate" : st.pose || (carry ? "carry" : ""), moving: stMoving, ph: st.ph, calm, fade: stFade, side });
         } });
         const boy = boyState(side, dir.intro);
@@ -30932,9 +31017,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       drawTouchline(c, dir, base, dt, calm, kits);
     }
     function crew(c, dir, t, items, base, dt, calm) {
-      var _a, _b, _c, _d, _e;
+      var _a2, _b, _c, _d, _e;
       const ball = dir.ball, list = [...dir.players.values()].filter((p) => !p.medic && !p.ref && p.y < 100.5 && p.y > -0.5);
-      const n = t.crewN = { bandeirinhas: 2, fotografos: 8, segurancas: 8, cinegrafista: 1, medicos: dir.medics ? 0 : 2, bandeira: ((_a = t.crewN) == null ? void 0 : _a.bandeira) || 0, flashes: ((_b = t.crewN) == null ? void 0 : _b.flashes) || 0 };
+      const n = t.crewN = { bandeirinhas: 2, fotografos: 8, segurancas: 8, cinegrafista: 1, medicos: dir.medics ? 0 : 2, bandeira: ((_a2 = t.crewN) == null ? void 0 : _a2.bandeira) || 0, flashes: ((_b = t.crewN) == null ? void 0 : _b.flashes) || 0 };
       if (t.flag && v.t < t.flag.until && t.flag.seen !== t.flag.until) {
         t.flag.seen = t.flag.until;
         n.bandeira++;
@@ -30972,9 +31057,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
       for (const [i, [sx, sy]] of [[8, 106], [22, 106.2], [78, 106.2], [92, 106], [-6, 14], [-6, 86], [106, 14], [106, 86]].entries()) {
         items.push({ y: sy, draw: () => {
-          var _a2, _b2;
+          var _a3, _b2;
           const [x, y0, sc] = v.cam.p(sx, sy), r = base * sc * 0.82;
-          drawFigure(c, x, y0, r, { jacket: "#ff7a1a", trim: "#e8eef5", pants: "#1b1f27", seed: 500 + i * 11, pose: ((_a2 = t.cheer) == null ? void 0 : _a2.home) > v.t || ((_b2 = t.cheer) == null ? void 0 : _b2.away) > v.t ? "calm" : "hips", moving: false, ph: i, calm, fade: 1, side: sx < 50 ? "home" : "away", vest: true });
+          drawFigure(c, x, y0, r, { jacket: "#ff7a1a", trim: "#e8eef5", pants: "#1b1f27", seed: 500 + i * 11, pose: ((_a3 = t.cheer) == null ? void 0 : _a3.home) > v.t || ((_b2 = t.cheer) == null ? void 0 : _b2.away) > v.t ? "calm" : "hips", moving: false, ph: i, calm, fade: 1, side: sx < 50 ? "home" : "away", vest: true });
         } });
       }
       const cam = t.tvcam || (t.tvcam = { x: 50, y: -2.6, tx: 50, ty: -2.6, ph: 0 });
@@ -31273,8 +31358,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       drawFigure(c, x, y0, r, { jacket: pal.primary, trim: tracksuit ? "#ffffff" : pal.secondary || "#fff", pants: tracksuit ? shade(pal.primary, -0.45) : "#1d222b", seed, pose: co.pose, moving, ph: co.ph, calm, fade, side });
     }
     function coachAt(ev) {
-      var _a, _b;
-      const box = canvas.getBoundingClientRect(), [px, py] = toWorld(ev.clientX - box.left, ev.clientY - box.top), z = ((_a = v.tv) == null ? void 0 : _a.z) || 1;
+      var _a2, _b;
+      const box = canvas.getBoundingClientRect(), [px, py] = toWorld(ev.clientX - box.left, ev.clientY - box.top), z = ((_a2 = v.tv) == null ? void 0 : _a2.z) || 1;
       return ((_b = (v.coachHit || []).find((h) => Math.hypot(px - h.x, py - h.y) < Math.max(14 / z, h.r))) == null ? void 0 : _b.side) || null;
     }
     if (canvas.addEventListener) {
@@ -31288,9 +31373,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         if (v.tip && v.tip.until == null) v.tip = null;
       });
       canvas.addEventListener("pointerdown", (ev) => {
-        var _a, _b;
+        var _a2, _b;
         if (v.replay) {
-          (_b = (_a = v.liveDir) == null ? void 0 : _a.skipReplay) == null ? void 0 : _b.call(_a);
+          (_b = (_a2 = v.liveDir) == null ? void 0 : _a2.skipReplay) == null ? void 0 : _b.call(_a2);
           return;
         }
         const side = coachAt(ev);
@@ -31364,7 +31449,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return {
       setup,
       resize() {
-        v.dirtyStatic = true;
+        const box = canvas.getBoundingClientRect();
+        if (Math.max(120, Math.round(box.width)) !== v.W || Math.max(80, Math.round(box.height)) !== v.H || (globalThis.devicePixelRatio || 1) !== v.deviceDpr) v.dirtyStatic = true;
       },
       draw,
       react,
@@ -31396,9 +31482,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       },
       get coachHit() {
         return (v.coachHit || []).map((h) => {
-          var _a;
+          var _a2;
           const [x, y] = toScreen(h.x, h.y);
-          return { ...h, x, y, r: h.r * (((_a = v.tv) == null ? void 0 : _a.z) || 1) };
+          return { ...h, x, y, r: h.r * (((_a2 = v.tv) == null ? void 0 : _a2.z) || 1) };
         });
       },
       get tv() {
@@ -31437,6 +31523,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         v.smoke.length = 0;
         v.layers = null;
         v.sprites = null;
+        v.world = null;
+        v.gaps = null;
         v.glowSprites.clear();
       }
     };
@@ -32697,7 +32785,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.3", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.4", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -35419,6 +35507,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       mm.xiKey = "";
       mm.stats = "";
       mm.feedLen = -1;
+      mm.avoidAt = 0;
       mobilePaintOne(mm);
     }
   }
@@ -35689,8 +35778,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function upClock(mm, match, clock) {
     const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
-    mm.minute = lagTick != null ? V2.eventClock(match, lagTick).minute : live.done || match.finished ? 90 : (clock || V2.liveClock(match)).minute ?? mm.minute;
-    const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
+    const visualClock = lagTick != null ? V2.eventClock(match, lagTick) : null;
+    mm.minute = visualClock ? visualClock.minute : live.done || match.finished ? 90 : Math.floor((clock || V2.liveClock(match)).progress * (match.period > 2 ? 120 : 90));
+    const label = visualClock ? visualClock.label + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
   }
   function mobilePaintOne(mm) {
@@ -36233,11 +36323,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     var _a2;
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
+    const auditStart = perfAudit ? performance.now() : 0;
     if (match.events.length > dir.seen) {
       const end = match.events.length;
       for (let i = Math.max(0, dir.seen); i < end; i++) mobileEvent(match.events[i], entry, mm);
       dir.seen = end;
     }
+    if (perfAudit) perfSample("eventIntake", performance.now() - auditStart);
+    const visualStart = perfAudit ? performance.now() : 0;
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
     const behindTick = dir.paceTick ?? dir.lagTick;
@@ -36272,6 +36365,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       dir.update(dt / 2, ctx);
     } else dir.update(dt, ctx);
     mm.t += dt;
+    if (perfAudit) perfSample("director", performance.now() - visualStart);
     if (dir.ended && !mm.endSeen) {
       mm.endSeen = true;
       live.dirty = true;
@@ -36285,7 +36379,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     renderState.flash = flash;
     renderState.running = running && !frozen;
     renderState.minute = mm.minute;
-    mm.view.draw(renderState, live.last ?? performance.now());
+    const drawStart = perfAudit ? performance.now() : 0;
+    const drawn = mm.view.draw(renderState, live.last ?? performance.now());
+    if (perfAudit && drawn) perfSample("canvas", performance.now() - drawStart);
   }
   function screensRunning() {
     if (!(live == null ? void 0 : live.done) || !upLive() || document.hidden) return 0;
@@ -36307,6 +36403,39 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   const SIM_STEP = 100;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
+  let perfAudit = null;
+  function perfSample(key2, ms) {
+    if (!perfAudit) return;
+    const series = perfAudit[key2] || (perfAudit[key2] = { count: 0, sum: 0, max: 0, over8: 0, over16: 0, samples: [] });
+    series.sum += ms;
+    series.max = Math.max(series.max, ms);
+    if (ms > 8) series.over8++;
+    if (ms > 16.67) series.over16++;
+    series.samples[series.count++ % 2048] = ms;
+  }
+  window.__brasfcPerf = (command) => {
+    if (command === "start") {
+      perfAudit = {};
+      return true;
+    }
+    if (command === "stop") {
+      perfAudit = null;
+      return true;
+    }
+    if (!perfAudit) return null;
+    return Object.fromEntries(Object.entries(perfAudit).map(([key2, s]) => {
+      const values = s.samples.slice().sort((a, b) => a - b);
+      return [key2, {
+        count: s.count,
+        avg: s.sum / s.count,
+        max: s.max,
+        over8: s.over8,
+        over16: s.over16,
+        p95: values[Math.floor((values.length - 1) * 0.95)],
+        p99: values[Math.floor((values.length - 1) * 0.99)]
+      }];
+    }));
+  };
   window.__brasfcPitch = () => {
     var _a2;
     return ((_a2 = live == null ? void 0 : live.mm) == null ? void 0 : _a2.dir) || null;
@@ -36388,6 +36517,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           liveStats.steps++;
           liveStats.simMs += spent;
           liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
+          if (perfAudit) perfSample("simulation", spent);
           if (current.paused || current.waiting || current.done || current.subs !== null) break;
         }
       } else {
@@ -36402,6 +36532,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         paintLive();
         liveStats.paints++;
         liveStats.paintMs += performance.now() - at;
+        if (perfAudit) perfSample("hud", performance.now() - at);
       }
       return;
     }
@@ -36866,8 +36997,15 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return quiet ? writing : cinema.saving(writing);
   }
   function commit(target, state, expected) {
+    const cloneAt = perfAudit ? performance.now() : 0;
     const copy = structuredClone(state);
-    const writing = writeTail.then(() => saveStore.save(target, copy, saveSummary(target, copy), expected()));
+    if (perfAudit) perfSample("saveClone", performance.now() - cloneAt);
+    const writing = writeTail.then(() => {
+      const at = perfAudit ? performance.now() : 0;
+      const saving = saveStore.save(target, copy, saveSummary(target, copy), expected());
+      if (perfAudit) perfSample("saveSubmit", performance.now() - at);
+      return saving;
+    });
     writeTail = writing.catch(() => {
     });
     return writing.then((result) => {

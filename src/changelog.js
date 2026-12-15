@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.4",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Anti-Stutter Audit",
+    "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Estatísticas incrementais e reaproveitamento dos quadros de replay."
+    ],
+    "otimizacoes": [
+      "Colisões do entorno mais eficientes, cache de cores e descarte de faixas da torcida fora da câmera."
+    ],
+    "correcoes": [
+      "Evita reconstruções desnecessárias do canvas e instrumenta picos de processamento; fluidez ainda em homologação."
+    ]
+  },
+  {
     "version": "2.15.3",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · High Speed Optimization",

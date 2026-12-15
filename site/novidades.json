@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.4",
+  "date": "2026-12-15",
+  "title": "UltraPitch 2D · Anti-Stutter Audit",
+  "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
+  "items": [
+   "Estatísticas incrementais e reaproveitamento dos quadros de replay."
+  ]
+ },
+ {
   "version": "2.15.3",
   "date": "2026-12-15",
   "title": "UltraPitch 2D · High Speed Optimization",
@@ -24,17 +33,6 @@
   "summary": "Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.",
   "items": [
    "Cadência de quadros mais regular em diferentes frequências de monitor."
-  ]
- },
- {
-  "version": "2.15.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva",
-  "summary": "Em volta do gramado agora tem gente trabalhando o jogo inteiro: os dois bandeirinhas correm pela lateral na altura do penúltimo defensor e levantam a bandeira no impedimento, fotógrafos agachados atrás dos gols disparam flashes nas chances e nos gols, seguranças de colete laranja vigiam a torcida, um cinegrafista acompanha a bola num trilho e a equipe médica fica de plantão perto do banco. Técnicos, auxiliares, reservas aquecendo e gandulas continuam lá.",
-  "items": [
-   "Bandeirinhas nas duas laterais acompanhando a linha de impedimento e levantando a bandeira quando o impedimento é marcado.",
-   "Fotógrafos agachados com câmera atrás dos dois gols, disparando flashes no gol e nas chances do lado deles.",
-   "Seguranças de colete laranja de costas para o campo, na frente da arquibancada e nas cabeceiras."
   ]
  }
 ]
