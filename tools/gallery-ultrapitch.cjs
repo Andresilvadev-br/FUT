@@ -11,6 +11,9 @@ const root = resolve(__dirname, '..');
 const out = resolve(process.argv[2] || 'galeria-ultrapitch');
 const filter = process.argv[3] && !process.argv[3].startsWith('--') ? JSON.parse(process.argv[3]) : {};
 const sizeArg = (process.argv.find(a => a.startsWith('--size=')) || '--size=960x540').slice(7).split('x').map(Number);
+const strict = process.argv.includes('--strict'), stress = process.argv.includes('--stress');
+const target = Number((process.argv.find(a => a.startsWith('--target-fps=')) || '--target-fps=60').split('=')[1]);
+if (!Number.isFinite(target) || target < 30 || target > 500) throw Error('target-fps deve estar entre 30 e 500');
 mkdirSync(out, { recursive: true });
 
 (async () => {
@@ -35,10 +38,11 @@ mkdirSync(out, { recursive: true });
   const shots = [];
   for (const combo of combos) {
     const name = [combo.architecture, combo.capacity, combo.time, combo.weather, combo.scenery].filter(Boolean).join('-');
-    await page.evaluate(combo => {
+    await page.evaluate(({ combo, target, stress }) => {
       const UP = window.UltraPitch, canvas = document.getElementById('c');
       window.__view?.destroy?.();
       if (combo.wide) UP.set({ tvCamera: false, zoom: combo.zoom || .85 });
+      UP.set({ quality: target > 120 ? 'ultra' : target > 60 ? 'alta' : 'media' });
       const view = window.__view = UP.createView(canvas, { mine: ['home'] });
       const home = { id: 'galeria-' + combo.architecture, name: 'Atlético Rubro', color: '#c4161c' }, away = { id: 'galeria-fora', name: 'Esporte Celeste', color: '#2f6fd6' };
       const arena = { style: UltraStadium.spec(combo.architecture).family, architecture: combo.architecture, custom: true, roof: 2, seats: 2, lights: 2, screen: 1, access: combo.access ?? 2, pitch: 1, ...(combo.extra || {}) };
@@ -50,28 +54,49 @@ mkdirSync(out, { recursive: true });
       const spots = [[50, 95], [15, 75], [38, 78], [62, 78], [85, 75], [30, 55], [50, 58], [70, 55], [20, 30], [50, 25], [80, 30]];
       for (const side of ['home', 'away']) spots.forEach(([x, y], i) => { const keeper = !i, f = keeper ? 0 : Math.max(.08, (100 - y) / 90); list.push({ id: side + i, side, keeper, f, bu: keeper ? 3 : 8 + f * 38, bv: 10 + x * .8, seed: i * 1.7 }); });
       dir.sync(list); dir.start('home'); dir.snap();
-      let t = performance.now();
-      for (let i = 0; i < 40; i++) { dir.update(1 / 30, { running: true, share: .5 }); t += 34; view.draw({ dir, labels: new Map(), running: true }, t); }
-      // Medição: 3 s de quadros reais (requestAnimationFrame, como no jogo): tempo de cada quadro e quadros perdidos.
+      // Mede quadros realmente desenhados, incluindo picos de efeitos, não apenas callbacks do navegador.
+      const labels = new Map(), state = { dir, labels, running: true };
       return new Promise(done => {
-        const gaps = [], work = []; let last = 0, start = 0;
+        const gaps = [], work = [], stamps = []; let last = null, start = null, lastDraw = null, minScale = 1, fired = 0;
         const loop = now => {
-          if (!start) start = now; else gaps.push(now - last);
-          last = now;
-          dir.update(1 / 60, { running: true, share: .5 });
-          const a = performance.now(); view.draw({ dir, labels: new Map(), running: true }, now); work.push(performance.now() - a);
-          if (now - start < 3000) requestAnimationFrame(loop);
-          else { work.sort((x, y) => x - y); const avg = work.reduce((x, y) => x + y, 0) / work.length; done({ avg, p95: work[Math.floor(work.length * .95)], max: Math.max(...gaps), slow: gaps.filter(g => g > 34).length, fps: 1000 * gaps.length / gaps.reduce((x, y) => x + y, 0) }); }
+          if (start === null) start = now;
+          const dt = last === null ? 1 / 60 : Math.min(.1, (now - last) / 1000); last = now;
+          dir.update(dt, { running: true, share: .5 });
+          const elapsed = now - start - 2000;
+          if (stress && elapsed >= 1000 + fired * 3000 && fired < 5) {
+            view.touchTest.flares('home'); view.touchTest.flares('away');
+            view.touchTest.ola(); view.touchTest.mosaic(); view.touchTest.bandeirao('home'); view.touchTest.kick('home');
+            fired++;
+          }
+          const a = performance.now(), drawn = view.draw(state, now), cost = performance.now() - a;
+          if (elapsed >= 0 && drawn) {
+            if (lastDraw !== null) gaps.push(now - lastDraw);
+            lastDraw = now; stamps.push(now); work.push(cost);
+            minScale = Math.min(minScale, view.performance.scale);
+          }
+          if (elapsed < (stress ? 20000 : 5000)) requestAnimationFrame(loop);
+          else {
+            const q = (arr, p) => arr.slice().sort((x, y) => x - y)[Math.min(arr.length - 1, Math.floor(arr.length * p))] || 0;
+            let left = 0, minFps = Infinity, violations = 0;
+            for (let i = 0; i < stamps.length; i++) {
+              while (stamps[i] - stamps[left] >= 1000) left++;
+              if (stamps[i] - stamps[0] >= 1000) { const fps = i - left + 1; minFps = Math.min(minFps, fps); if (fps < target - 10) violations++; }
+            }
+            const avg = work.reduce((x, y) => x + y, 0) / Math.max(1, work.length);
+            const fps = stamps.length > 1 ? 1000 * (stamps.length - 1) / (stamps.at(-1) - stamps[0]) : 0;
+            done({ avg, p95: q(work, .95), p99Gap: q(gaps, .99), max: Math.max(0, ...gaps), slow: gaps.filter(g => g > 1000 / (target - 10) + 1).length, fps, minFps: Number.isFinite(minFps) ? minFps : 0, violations, minScale, target });
+          }
         };
         requestAnimationFrame(loop);
       });
-    }, combo).then(r => { combo.ms = r; });
+    }, { combo, target, stress }).then(r => { combo.ms = r; });
     const file = out + '/' + name + '.png';
     await page.screenshot({ path: file });
     shots.push({ name, file, ms: combo.ms });
   }
   writeFileSync(out + '/index.json', JSON.stringify({ shots, errors }, null, 1));
-  for (const s of shots) console.log(s.name.padEnd(34), 'média', s.ms.avg.toFixed(2), 'ms  p95', s.ms.p95.toFixed(2), 'fps', s.ms.fps.toFixed(0), 'pior intervalo', s.ms.max.toFixed(0), 'ms  quedas', s.ms.slow);
+  for (const s of shots) console.log(s.name.padEnd(34), 'média', s.ms.avg.toFixed(2), 'ms  p95', s.ms.p95.toFixed(2), 'fps', s.ms.fps.toFixed(0), 'pior intervalo', s.ms.max.toFixed(0), 'ms  quedas', s.ms.slow, 'mínimo 1s', s.ms.minFps, 'violações', s.ms.violations, 'escala mínima', s.ms.minScale);
   console.log(shots.length + ' imagens em ' + out + (errors.length ? '\nerros:\n' + errors.slice(0, 10).join('\n') : ''));
   await browser.close();
+  if (strict && (errors.length || !shots.length || shots.some(s => s.ms.minFps < target - 10 || s.ms.violations > 0))) process.exitCode = 1;
 })();
