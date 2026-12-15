@@ -3842,6 +3842,10 @@ html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
 .mm-lower .lt-medic { width: 14px; height: 14px; margin-right: 8px; background: linear-gradient(#d8262b, #d8262b) center / 4px 100% no-repeat, linear-gradient(#d8262b, #d8262b) center / 100% 4px no-repeat, #fff; border-radius: 3px; }
 .mm-lower .lt-out em, .mm-lower .lt-in em { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; }
 .mm-lower .lt-out em { border-top: 7px solid #ff5a5a; } .mm-lower .lt-in em { border-bottom: 7px solid #59e38a; }
+.mm-lower .lt-plantao { gap: 10px; font-size: .92rem; }
+.mm-lower .lt-plantao span { color: #aab4c3; font-weight: 800; letter-spacing: .04em; }
+.mm-lower .lt-plantao span.lt-scorer { color: #fff; }
+.mm-lower .lt-plantao strong { font-weight: 900; font-variant-numeric: tabular-nums; }
 .mm-lower .mm-lt-stats { display: grid; gap: 1px; width: 100%; }
 .mm-lower .mm-lt-stats em { font-style: normal; font-weight: 850; }
 .mm-lower .mm-lt-stats p { display: grid; grid-template-columns: 3em 1fr 3em; text-align: center; font-size: .72rem; }
@@ -22553,7 +22557,7 @@ globalThis.SponsorArt = (() => {
         S(0.01, () => {
           d.party = null;
         }),
-        replayStep(side, scorer, goalT, def),
+        replayStep(side, scorer, goalT, def, ev),
         ...kickoff(def, 1.3)
       ];
     }
@@ -23414,7 +23418,21 @@ globalThis.SponsorArt = (() => {
       if (d.spray && d.spray.until <= d.t) d.spray = null;
       refUpdate(dt);
       medicsUpdate(dt);
+      highlightsUpdate();
       record();
+    }
+    function highlightsUpdate() {
+      var _a;
+      const clips = d.clips;
+      if (!d.hlOn || d.ended == null || !(clips == null ? void 0 : clips.length) || d.t - d.ended < 6.5) {
+        if (((_a = d.replay) == null ? void 0 : _a.hl) != null) d.replay = null;
+        return;
+      }
+      const r = d.replay;
+      if (r && !d.replaySkip && d.t - r.start < (r.t1 - r.t0) / r.rate + 1.3) return;
+      const i = (r == null ? void 0 : r.hl) != null ? (r.hl + 1) % clips.length : 0, c = clips[i];
+      d.replaySkip = false;
+      d.replay = { t0: c.t0, t1: c.t1, start: d.t, rate: 0.8, side: c.side, scorer: c.scorer, frames: c.frames, hl: i, total: clips.length, tick: c.tick };
     }
     function record() {
       if (d.replay || d.intro || d.ended != null || d.t - (d.recT || 0) < 0.05) return;
@@ -23426,7 +23444,7 @@ globalThis.SponsorArt = (() => {
       while (rec.length && rec[0].t < d.t - 10) rec.shift();
     }
     function replayFrame() {
-      const r = d.replay, rec = d.rec;
+      const r = d.replay, rec = (r == null ? void 0 : r.frames) || d.rec;
       if (!r || !(rec == null ? void 0 : rec.length)) return null;
       const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
       let i = rec.findIndex((f) => f.t > at);
@@ -23446,12 +23464,22 @@ globalThis.SponsorArt = (() => {
         players,
         ref: { ...b.ref, x: lerp(a.ref.x, b.ref.x), y: lerp(a.ref.y, b.ref.y) },
         owner: b.owner,
-        net: b.net
+        net: b.net,
+        hl: r.hl ?? null,
+        total: r.total || 0,
+        tick: r.tick ?? null
       };
     }
-    function replayStep(side, scorer, goalT, def) {
+    function replayStep(side, scorer, goalT, def, ev) {
       return lazy(() => {
         const rec = d.rec || [];
+        if (rec.length) {
+          const c0 = Math.max(rec[0].t, goalT - 5.2), c1 = Math.min(rec[rec.length - 1].t, goalT + 0.9);
+          if (c1 - c0 > 1.5) {
+            (d.clips || (d.clips = [])).push({ frames: rec.filter((f) => f.t >= c0 - 0.1 && f.t <= c1 + 0.1), t0: c0, t1: c1, side, scorer: (scorer == null ? void 0 : scorer.id) || null, tick: (ev == null ? void 0 : ev.tick) ?? null });
+            if (d.clips.length > 12) d.clips.shift();
+          }
+        }
         const mode = d.replays === false ? "off" : d.replayMode || "full";
         const behind = d.queue.filter((q) => !q.textOnly).length >= 3;
         const breakNext = d.queue.some((q) => ["half_time", "full_time", "extra_half", "second_half"].includes(q.type));
@@ -23704,6 +23732,13 @@ globalThis.SponsorArt = (() => {
       },
       set replayMode(m) {
         d.replayMode = m;
+      },
+      set highlights(on) {
+        d.hlOn = Boolean(on);
+      },
+      get clips() {
+        var _a;
+        return ((_a = d.clips) == null ? void 0 : _a.length) || 0;
       },
       get party() {
         return d.party && d.party.until > d.t ? d.party : null;
@@ -25681,7 +25716,11 @@ globalThis.SponsorArt = (() => {
         v.tvCut = true;
       }
       v.replay = rf;
-      if (rf) state = { ...state, dir: replayDir(liveDir, rf) };
+      if (rf) {
+        v.rlabels = state == null ? void 0 : state.labels;
+        v.clockOf = state == null ? void 0 : state.clockOf;
+        state = { ...state, dir: replayDir(liveDir, rf) };
+      }
       emptying(state, dt);
       const tv = tvCamera(state, dt);
       c.setTransform(dpr * tv.z, 0, 0, dpr * tv.z, dpr * (W / 2 - tv.x * tv.z), dpr * (H / 2 - tv.y * tv.z));
@@ -25781,6 +25820,7 @@ globalThis.SponsorArt = (() => {
       return [(x - tv.x) * tv.z + v.W / 2, (y - tv.y) * tv.z + v.H / 2];
     };
     function drawReplay(c) {
+      var _a, _b;
       const { W, H } = v, m = v.model, w = v.wipe, rf = v.replay;
       if (rf) {
         const k = clamp((v.t - ((w == null ? void 0 : w.into) ? w.t : 0)) / 0.35, 0, 1), bar = H * 0.055 * k;
@@ -25796,7 +25836,12 @@ globalThis.SponsorArt = (() => {
         c.save();
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         c.textBaseline = "middle";
-        const label = "REPLAY", tw = c.measureText(label).width, bw = tw + size * 2.6, bh = size * 2;
+        const hl = rf.hl != null, who = rf.scorer && ((_b = (_a = v.rlabels) == null ? void 0 : _a.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
+        const label = hl ? "MELHORES MOMENTOS" : "REPLAY", sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
+        c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
+        const sw = sub ? c.measureText(sub).width : 0;
+        c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
+        const tw = Math.max(c.measureText(label).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
         const x = W / 2 - bw / 2, y = H - bar - bh - size * 0.7;
         c.globalAlpha = k;
         c.fillStyle = "rgba(8,12,18,.88)";
@@ -25805,11 +25850,17 @@ globalThis.SponsorArt = (() => {
         c.fillStyle = pal.primary;
         c.fillRect(x, y, size * 0.5, bh);
         c.fillStyle = "#fff";
-        c.fillText(label, x + size * 1.15, y + bh * 0.52);
+        c.fillText(label, x + size * 1.15, y + (sub ? size * 1.05 : bh * 0.52));
+        if (sub) {
+          c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
+          c.fillStyle = "rgba(255,255,255,.78)";
+          c.fillText(sub, x + size * 1.15, y + size * 2.1);
+          c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
+        }
         if (Math.sin(v.t * 6) > -0.2) {
           c.fillStyle = "#ff4a4a";
           c.beginPath();
-          c.arc(x + bw - size * 0.75, y + bh / 2, size * 0.26, 0, 7);
+          c.arc(x + bw - size * 0.75, y + (sub ? size * 1.05 : bh / 2), size * 0.26, 0, 7);
           c.fill();
         }
         c.fillStyle = "rgba(255,255,255,.18)";
@@ -25819,7 +25870,7 @@ globalThis.SponsorArt = (() => {
         c.font = "700 " + Math.round(size * 0.72) + "px system-ui, sans-serif";
         c.fillStyle = "rgba(255,255,255,.7)";
         c.textAlign = "center";
-        if (bar > 6) c.fillText("Toque para pular", W / 2, H - bar / 2);
+        if (bar > 6) c.fillText(hl ? rf.total > 1 ? "Toque para o próximo gol" : "Fim de jogo" : "Toque para pular", W / 2, H - bar / 2);
         c.restore();
       }
       if (w && v.t - w.t < 0.45) {
@@ -31804,6 +31855,24 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     clearTimeout(mm.lowerTimer);
     mm.lowerTimer = setTimeout(() => el.classList.remove("show"), ms / Math.sqrt((live == null ? void 0 : live.speed) || 1));
   }
+  function mobilePlantao(from, entry, side, event) {
+    var _a2, _b2;
+    const others = ((live == null ? void 0 : live.mms) || []).filter((item) => item.index !== from.index && item.root.isConnected && item.el.lower);
+    if (!others.length) return;
+    const home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sc = from.dir.score || { home: 0, away: 0 };
+    const scorer = teamOf(entry.fixture[side]), kit = kitColors(scorer), who = ((_a2 = event.data) == null ? void 0 : _a2.ownGoal) ? "contra" : shortName(((_b2 = entry.match.player(event.player)) == null ? void 0 : _b2.name) || "");
+    const minute = event.tick != null ? V2.eventClock(entry.match, event.tick).label + "'" : "";
+    const tag = (team, key2) => '<span class="' + (key2 === side ? "lt-scorer" : "") + '">' + esc(teamAbbr(team)) + "</span>";
+    const body = '<p class="lt-plantao">' + tag(home2, "home") + "<strong>" + sc.home + " × " + sc.away + "</strong>" + tag(away, "away") + "</p><p>" + [minute, who].filter(Boolean).map(esc).join(" · ") + "</p>";
+    for (const mm of others) {
+      const el = mm.el.lower;
+      el.style.setProperty("--lc", (kit == null ? void 0 : kit.primary) || "#c5fb79");
+      el.innerHTML = '<b>Plantão · Gol</b><span class="mm-lt-team">' + esc(shortName(scorer.name)) + '</span><div class="mm-lt-body">' + body + "</div>";
+      el.className = "mm-lower show plantao";
+      clearTimeout(mm.lowerTimer);
+      mm.lowerTimer = setTimeout(() => el.classList.remove("show"), 4200 / Math.sqrt((live == null ? void 0 : live.speed) || 1));
+    }
+  }
   const ltPlayer = (match, id2) => {
     const p = id2 && match.player(id2);
     return p ? "<i>" + esc(p.number ?? "") + "</i>" + esc(p.name) : "";
@@ -32072,6 +32141,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           const current = ((_c2 = live.mms) == null ? void 0 : _c2.find((item) => item.index === mm.index)) || mm;
           const mine = mobileGoal(current, side, ((_d2 = event.data) == null ? void 0 : _d2.ownGoal) ? null : event.player, ((_e2 = event.data) == null ? void 0 : _e2.assist) || event.other);
           current.view.react(mine ? "goal-mine" : "goal", side);
+          mobilePlantao(current, entry, side, event);
         });
         break;
       case "penalty_miss":
@@ -32213,6 +32283,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     let replayMode = slowmoOn() || sp <= 2 ? "full" : sp <= 4 ? "short" : "off";
     if (replayMode === "full" && live.mms.length > 1) replayMode = "short";
     dir.replayMode = replayMode;
+    dir.highlights = true;
     if (dir.replay) {
       if (match.finished || live.done) dir.skipReplay();
       else scale = Math.min(scale, 1.8);
@@ -32223,7 +32294,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute });
+    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf || (mm.clockOf = (tick) => V2.eventClock(match, tick).label) });
   }
   function liveMarkup() {
     if (!live) return "";

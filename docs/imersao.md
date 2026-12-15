@@ -116,6 +116,13 @@ A câmera de TV (padrão, desligável em Tela de jogo > Campo) segue a bola com 
 
 Replay dos gols (também desligável): a animação guarda os últimos ~10 s (20 quadros por segundo) e, depois da comemoração, reprisa a jogada mais devagar e mais de perto, com faixa de transição na cor do clube, tarjas de cinema e selo REPLAY com o andamento. Um toque na tela pula. Durante o replay os times voltam para o meio por baixo; o motor não espera e nada do resultado muda (o campinho alcança depois). Gol no fim do jogo não tem replay.
 
+### Ritmo do replay e vários jogos na tela
+O replay se adapta: completo em 1x/2x (ou com "Lance em 1x" ligado), curto em 4x e com vários jogos na tela, nenhum em 8x. Também não há replay quando a animação já está atrasada (lances esperando na fila) ou quando o intervalo ou o fim de jogo vem logo depois, para não segurar a parada dos treinadores.
+
+Melhores momentos: todo gol fica gravado, mesmo sem replay. Quando o jogo termina na tela e os times saem, o campinho passa os gols da partida em sequência (qual gol, autor e minuto), até a tela fechar. No MultiView isso preenche o painel do jogo que acabou antes enquanto os outros ainda rolam. Um toque passa para o próximo gol.
+
+Plantão da rodada: com vários jogos na tela, um gol num deles aparece como tarja nos outros painéis, na cor de quem marcou, com o placar daquele jogo, o minuto e o autor.
+
 ### Impedimento na animação
 Impedimento só aparece quando o motor marca. Com a bola no pé de um companheiro, ninguém do time que ataca passa da linha do último defensor, nem quem vai receber o lançamento: ele espera na linha e arranca quando a bola sai. No lançamento em profundidade a última linha da defesa vira e corre junto com o atacante, então ele não recebe metros à frente da zaga. No impedimento de verdade o atacante fica adiantado no passe e o bandeirinha levanta a bandeira.
 

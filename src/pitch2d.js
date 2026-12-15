@@ -511,7 +511,7 @@
           },
         }),
         S(.01, () => { d.party = null; }),
-        replayStep(side, scorer, goalT, def),
+        replayStep(side, scorer, goalT, def, ev),
         ...kickoff(def, 1.3),
       ];
     }
@@ -1164,7 +1164,19 @@
       if (d.spray && d.spray.until <= d.t) d.spray = null;
       refUpdate(dt);
       medicsUpdate(dt);
+      highlightsUpdate();
       record();
+    }
+    // Melhores momentos: jogo encerrado na tela (e os times já saindo), os gols gravados passam em sequência até a
+    // tela fechar — no MultiView, enquanto os outros jogos ainda rolam. Um toque passa para o próximo.
+    function highlightsUpdate() {
+      const clips = d.clips;
+      if (!d.hlOn || d.ended == null || !clips?.length || d.t - d.ended < 6.5) { if (d.replay?.hl != null) d.replay = null; return; }
+      const r = d.replay;
+      if (r && !d.replaySkip && d.t - r.start < (r.t1 - r.t0) / r.rate + 1.3) return;
+      const i = r?.hl != null ? (r.hl + 1) % clips.length : 0, c = clips[i];
+      d.replaySkip = false;
+      d.replay = { t0: c.t0, t1: c.t1, start: d.t, rate: .8, side: c.side, scorer: c.scorer, frames: c.frames, hl: i, total: clips.length, tick: c.tick };
     }
     // ---------- replay ----------
     // Os últimos ~10 s da animação ficam gravados (20 quadros por segundo). Depois do gol, a reprise mostra a jogada de
@@ -1179,7 +1191,7 @@
       while (rec.length && rec[0].t < d.t - 10) rec.shift();
     }
     function replayFrame() {
-      const r = d.replay, rec = d.rec;
+      const r = d.replay, rec = r?.frames || d.rec;
       if (!r || !rec?.length) return null;
       const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
       let i = rec.findIndex(f => f.t > at); if (i < 0) i = rec.length - 1;
@@ -1188,11 +1200,16 @@
       for (const q of b.players) { const o = before.get(q.id) || q; players.set(q.id, { ...q, x: lerp(o.x, q.x), y: lerp(o.y, q.y) }); }
       return { t: lerp(a.t, b.t), progress: clamp((at - r.t0) / Math.max(.1, r.t1 - r.t0), 0, 1), side: r.side, scorer: r.scorer,
         ball: { x: lerp(a.ball.x, b.ball.x), y: lerp(a.ball.y, b.ball.y), z: lerp(a.ball.z, b.ball.z) }, players,
-        ref: { ...b.ref, x: lerp(a.ref.x, b.ref.x), y: lerp(a.ref.y, b.ref.y) }, owner: b.owner, net: b.net };
+        ref: { ...b.ref, x: lerp(a.ref.x, b.ref.x), y: lerp(a.ref.y, b.ref.y) }, owner: b.owner, net: b.net, hl: r.hl ?? null, total: r.total || 0, tick: r.tick ?? null };
     }
-    function replayStep(side, scorer, goalT, def) {
+    function replayStep(side, scorer, goalT, def, ev) {
       return lazy(() => {
         const rec = d.rec || [];
+        // Cada gol fica guardado (mesmo sem replay, em 8x) para os melhores momentos do fim de jogo.
+        if (rec.length) {
+          const c0 = Math.max(rec[0].t, goalT - 5.2), c1 = Math.min(rec[rec.length - 1].t, goalT + .9);
+          if (c1 - c0 > 1.5) { (d.clips ||= []).push({ frames: rec.filter(f => f.t >= c0 - .1 && f.t <= c1 + .1), t0: c0, t1: c1, side, scorer: scorer?.id || null, tick: ev?.tick ?? null }); if (d.clips.length > 12) d.clips.shift(); }
+        }
         // Sem replay quando atrapalharia o ritmo: desligado nas opções, velocidade alta (8x), animação já atrasada
         // (lances esperando na fila) ou intervalo/fim de jogo chegando. Em 4x e com vários jogos na tela, replay curto.
         const mode = d.replays === false ? 'off' : d.replayMode || 'full';
@@ -1329,7 +1346,7 @@
       get intro() { return !!d.intro; },
       // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
       get replay() { return d.replay ? replayFrame() : null; }, get replayCount() { return d.replayN || 0; },
-      skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, set replayMode(m) { d.replayMode = m; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
+      skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, set replayMode(m) { d.replayMode = m; }, set highlights(on) { d.hlOn = Boolean(on); }, get clips() { return d.clips?.length || 0; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;
   }

@@ -1246,7 +1246,7 @@ globalThis.UltraPitch = (() => {
       const rf = liveDir?.replay || null;
       if (Boolean(rf) !== Boolean(v.replay)) { v.ballTrail.length = 0; v.wipe = { t: v.t, into: Boolean(rf), side: rf?.side || v.replay?.side }; v.tvCut = true; }
       v.replay = rf;
-      if (rf) state = { ...state, dir: replayDir(liveDir, rf) };
+      if (rf) { v.rlabels = state?.labels; v.clockOf = state?.clockOf; state = { ...state, dir: replayDir(liveDir, rf) }; }
       emptying(state, dt);
       const tv = tvCamera(state, dt);
       c.setTransform(dpr * tv.z, 0, 0, dpr * tv.z, dpr * (W / 2 - tv.x * tv.z), dpr * (H / 2 - tv.y * tv.z));
@@ -1330,19 +1330,25 @@ globalThis.UltraPitch = (() => {
         g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
         const size = clamp(W / 52, 10, 17), pal = rf.side === 'away' ? m.away : m.home;
         c.save(); c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textBaseline = 'middle';
-        const label = 'REPLAY', tw = c.measureText(label).width, bw = tw + size * 2.6, bh = size * 2;
+        // Melhores momentos (fim de jogo): qual gol, de quem e em que minuto.
+        const hl = rf.hl != null, who = rf.scorer && v.rlabels?.get(rf.scorer)?.name, when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : '';
+        const label = hl ? 'MELHORES MOMENTOS' : 'REPLAY', sub = hl ? ['Gol ' + (rf.hl + 1) + ' de ' + rf.total, who, when && when + "'"].filter(Boolean).join(' · ') : '';
+        c.font = '700 ' + Math.round(size * .78) + 'px system-ui, sans-serif'; const sw = sub ? c.measureText(sub).width : 0;
+        c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif';
+        const tw = Math.max(c.measureText(label).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
         // embaixo, no meio: em cima ficam o placar e os painéis
         const x = W / 2 - bw / 2, y = H - bar - bh - size * .7;
         c.globalAlpha = k;
         c.fillStyle = 'rgba(8,12,18,.88)'; roundRect(c, x, y, bw, bh, size * .45); c.fill();
         c.fillStyle = pal.primary; c.fillRect(x, y, size * .5, bh);
-        c.fillStyle = '#fff'; c.fillText(label, x + size * 1.15, y + bh * .52);
+        c.fillStyle = '#fff'; c.fillText(label, x + size * 1.15, y + (sub ? size * 1.05 : bh * .52));
+        if (sub) { c.font = '700 ' + Math.round(size * .78) + 'px system-ui, sans-serif'; c.fillStyle = 'rgba(255,255,255,.78)'; c.fillText(sub, x + size * 1.15, y + size * 2.1); c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif'; }
         // ponto "gravando" piscando + barra do andamento
-        if (Math.sin(v.t * 6) > -.2) { c.fillStyle = '#ff4a4a'; c.beginPath(); c.arc(x + bw - size * .75, y + bh / 2, size * .26, 0, 7); c.fill(); }
+        if (Math.sin(v.t * 6) > -.2) { c.fillStyle = '#ff4a4a'; c.beginPath(); c.arc(x + bw - size * .75, y + (sub ? size * 1.05 : bh / 2), size * .26, 0, 7); c.fill(); }
         c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + size * .5, y + bh - 3, bw - size * .5, 3);
         c.fillStyle = v.cfg.accent; c.fillRect(x + size * .5, y + bh - 3, (bw - size * .5) * rf.progress, 3);
         c.font = '700 ' + Math.round(size * .72) + 'px system-ui, sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.textAlign = 'center';
-        if (bar > 6) c.fillText('Toque para pular', W / 2, H - bar / 2);
+        if (bar > 6) c.fillText(hl ? (rf.total > 1 ? 'Toque para o próximo gol' : 'Fim de jogo') : 'Toque para pular', W / 2, H - bar / 2);
         c.restore();
       }
       // faixa de transição (entra e sai do replay): passa pela tela na cor do clube

@@ -3652,6 +3652,25 @@
     clearTimeout(mm.lowerTimer);
     mm.lowerTimer = setTimeout(() => el.classList.remove('show'), ms / Math.sqrt(live?.speed || 1));
   }
+  // Plantão da rodada (vários jogos na tela): gol num jogo aparece como tarja nos outros, com o placar mostrado no
+  // campinho de onde saiu, o minuto e o autor, na cor de quem marcou.
+  function mobilePlantao(from, entry, side, event) {
+    const others = (live?.mms || []).filter(item => item.index !== from.index && item.root.isConnected && item.el.lower);
+    if (!others.length) return;
+    const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sc = from.dir.score || { home: 0, away: 0 };
+    const scorer = teamOf(entry.fixture[side]), kit = kitColors(scorer), who = event.data?.ownGoal ? 'contra' : shortName(entry.match.player(event.player)?.name || '');
+    const minute = event.tick != null ? V2.eventClock(entry.match, event.tick).label + "'" : '';
+    const tag = (team, key) => '<span class="' + (key === side ? 'lt-scorer' : '') + '">' + esc(teamAbbr(team)) + '</span>';
+    const body = '<p class="lt-plantao">' + tag(home, 'home') + '<strong>' + sc.home + ' × ' + sc.away + '</strong>' + tag(away, 'away') + '</p><p>' + [minute, who].filter(Boolean).map(esc).join(' · ') + '</p>';
+    for (const mm of others) {
+      const el = mm.el.lower;
+      el.style.setProperty('--lc', kit?.primary || '#c5fb79');
+      el.innerHTML = '<b>Plantão · Gol</b><span class="mm-lt-team">' + esc(shortName(scorer.name)) + '</span><div class="mm-lt-body">' + body + '</div>';
+      el.className = 'mm-lower show plantao';
+      clearTimeout(mm.lowerTimer);
+      mm.lowerTimer = setTimeout(() => el.classList.remove('show'), 4200 / Math.sqrt(live?.speed || 1));
+    }
+  }
   const ltPlayer = (match, id) => { const p = id && match.player(id); return p ? '<i>' + esc(p.number ?? '') + '</i>' + esc(p.name) : ''; };
   function ltStats(match) {
     const v = V2.liveView(match), row = (label, a, b) => '<p><em>' + a + '</em><span>' + label + '</span><em>' + b + '</em></p>';
@@ -3855,6 +3874,7 @@
           const current = live.mms?.find(item => item.index === mm.index) || mm;
           const mine = mobileGoal(current, side, event.data?.ownGoal ? null : event.player, event.data?.assist || event.other);
           current.view.react(mine ? 'goal-mine' : 'goal', side);
+          mobilePlantao(current, entry, side, event);
         });
         break;
       case 'penalty_miss': push(() => { say('penalty_miss', name(event.player) + ' perde o pênalti'); bubble('Pênalti perdido!'); view.react('miss', side); }); break;
@@ -3922,6 +3942,7 @@
     let replayMode = slowmoOn() || sp <= 2 ? 'full' : sp <= 4 ? 'short' : 'off';
     if (replayMode === 'full' && live.mms.length > 1) replayMode = 'short';
     dir.replayMode = replayMode;
+    dir.highlights = true; // fim de jogo na tela: melhores momentos até fechar (no MultiView, enquanto os outros jogos rolam)
     if (dir.replay) { if (match.finished || live.done) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
     // Fluidez: o ritmo muda suave (aceleração e câmera lenta entram e saem em ~0,4 s), nunca aos trancos.
     const real = Math.min(.1, elapsed / 1000);
@@ -3930,7 +3951,7 @@
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute });
+    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf ||= tick => V2.eventClock(match, tick).label });
   }
   function liveMarkup() {
     if (!live) return '';

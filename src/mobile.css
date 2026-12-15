@@ -1137,6 +1137,10 @@ html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
 .mm-lower .lt-medic { width: 14px; height: 14px; margin-right: 8px; background: linear-gradient(#d8262b, #d8262b) center / 4px 100% no-repeat, linear-gradient(#d8262b, #d8262b) center / 100% 4px no-repeat, #fff; border-radius: 3px; }
 .mm-lower .lt-out em, .mm-lower .lt-in em { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; }
 .mm-lower .lt-out em { border-top: 7px solid #ff5a5a; } .mm-lower .lt-in em { border-bottom: 7px solid #59e38a; }
+.mm-lower .lt-plantao { gap: 10px; font-size: .92rem; }
+.mm-lower .lt-plantao span { color: #aab4c3; font-weight: 800; letter-spacing: .04em; }
+.mm-lower .lt-plantao span.lt-scorer { color: #fff; }
+.mm-lower .lt-plantao strong { font-weight: 900; font-variant-numeric: tabular-nums; }
 .mm-lower .mm-lt-stats { display: grid; gap: 1px; width: 100%; }
 .mm-lower .mm-lt-stats em { font-style: normal; font-weight: 850; }
 .mm-lower .mm-lt-stats p { display: grid; grid-template-columns: 3em 1fr 3em; text-align: center; font-size: .72rem; }
