@@ -206,3 +206,15 @@ test('render budget does not mistake normal non-divisible refresh cadence for st
   for (let i = 0; i < 1000; i++) UP.renderBudget(b, i * 10, 2, i % 5 === 0 ? 1000 / 72 : 1000 / 144, 120, 1000 / 72);
   assert.equal(b.scale, 1);
 });
+
+test('cadência próxima ao VSync não descarta frames de 59,94 Hz nem oscila em divisores estáveis', () => {
+  assert.equal(UP.presentationCap(60,60),0);
+  assert.equal(UP.presentationCap(60,59.94),0);
+  assert.equal(UP.presentationCap(120,120),0);
+  assert.equal(UP.presentationCap(120,240),120);
+  assert.equal(UP.presentationCap(120,500),125);
+  assert.equal(UP.presentationCap(60,120),60);
+  const clock = {}; let frames = 0;
+  for(let i=0;i<36000;i++) if(UP.frameDue(clock, i*1000/59.94, UP.presentationCap(60,60))) frames++;
+  assert.equal(frames,36000);
+});
