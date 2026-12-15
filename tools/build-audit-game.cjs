@@ -10,6 +10,7 @@ const old = readFileSync(path,'utf8');
 const marker='  window.__brasfcLive = () =>';
 if (!old.includes(marker)) throw Error('Gancho de auditoria incompatível');
 const hook = `  window.__brasfcTest.auditStart = async (speed, count = 1) => {
+    UltraPitch.set({ mode: 'ultrapitch', quality: 'media', entrance: false, audio: { master: 0 } });
     const teams = ['bra-1-1','bra-2-1','arg-1-1','arg-2-1'];
     const state = V2.createCareer(activeCatalog(), ['BRA','ARG'], teams.slice(0,count).map((clubId,i)=>({ name:'Auditoria '+i,clubId })), 'stutter-repro');
     let outcome;
@@ -20,6 +21,7 @@ const hook = `  window.__brasfcTest.auditStart = async (speed, count = 1) => {
     enterCareer(); modal=null;
     startLive(outcome.round,0); live.speed=speed; live.paused=false;
     render();
+    paintLive();
     return live.mms?.length || 0;
   };
 `;
