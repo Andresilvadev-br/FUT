@@ -124,7 +124,7 @@ test('calibração territorial reduz gols de fora sem suprimir gols na área ou 
   const teams = setups(career());
   const measure = realisticShots => {
     const total = { shots: 0, outsideShots: 0, goals: 0, outsideGoals: 0, insideGoals: 0, penalties: 0 };
-    for (let seed=1;seed<=400;seed++) {
+    for (let seed=1;seed<=1000;seed++) {
       const match=new M.FastMatch({...teams, seed, context:{positionAware:true,calmCards:true,shortStoppage:true,realisticShots}});
       match.runToEnd();
       let shot=null;
@@ -146,10 +146,11 @@ test('calibração territorial reduz gols de fora sem suprimir gols na área ou 
     return total;
   };
   const before=measure(false), after=measure(true);
-  console.log('SHOT_REALISM '+JSON.stringify({matches:400,before,after}));
+  console.log('SHOT_REALISM '+JSON.stringify({matches:1000,before,after,goalsPerOutsideGoal:after.goals/after.outsideGoals}));
   assert.ok(after.outsideShots/after.shots < before.outsideShots/before.shots);
   assert.ok(after.outsideGoals/after.goals < before.outsideGoals/before.goals);
   assert.ok(after.outsideGoals > 0, 'gols de fora continuam possíveis');
+  assert.ok(after.outsideGoals/after.goals >= .023 && after.outsideGoals/after.goals <= .043, 'meta de aproximadamente 1 a cada 30 gols: '+after.outsideGoals+'/'+after.goals);
   assert.ok(after.insideGoals >= before.insideGoals*.85, 'preserva chances na área');
   assert.ok(after.goals >= before.goals*.80 && after.goals <= before.goals*1.25, 'não desequilibra o total');
   assert.ok(after.penalties>0);
