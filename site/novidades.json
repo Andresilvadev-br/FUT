@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.10.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis",
+  "summary": "O menu Estádio passa de 6 para 20 categorias de melhoria, separadas em Estrutura, Torcedor, Negócios e Sustentabilidade. Cada uma tem níveis, custo, prazo, manutenção e efeito próprio, e aparece no estádio da partida. Enquanto a obra anda, o estádio mostra guindaste, andaimes, tapume e o setor interditado. A economia de quem nunca mexeu (e da CPU) continua igual.",
+  "items": [
+   "14 categorias novas de melhoria do estádio, cada uma com 3 ou 4 níveis, custo pelo tamanho do estádio, prazo em rodadas e manutenção.",
+   "Efeitos novos: renda por torcedor em jogos em casa (lanchonetes, camarotes, museu e loja, imprensa, Wi-Fi) e manutenção menor com energia solar e água de reúso.",
+   "Escolha da arquitetura dentro do estilo do estádio (as 4 do estilo), com prévia ao vivo: reforma só de aparência em 10 rodadas."
+  ]
+ },
+ {
   "version": "2.9.0",
   "date": "2026-12-15",
   "title": "Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio",
@@ -30,17 +41,6 @@
    "Aviso de grande atualização com o progresso das 15 etapas do Ultra Pitch 2D: Next Generation.",
    "Auditoria automática da partida 2.5D com o motor real (tools/audit-ultrapitch.cjs) e galeria de estádios com medição de desempenho (tools/gallery-ultrapitch.cjs).",
    "Ninguém corre mais que um arranque real: a arrumação das bolas paradas deixou de fazer jogadores voarem pelo campo."
-  ]
- },
- {
-  "version": "2.6.1",
-  "date": "2026-12-15",
-  "title": "Filtros do mercado reorganizados",
-  "summary": "O painel de busca do mercado foi redesenhado: posições e nacionalidade em botões, filtros agrupados em Origem e Perfil e os filtros ativos à vista, com remoção em um toque.",
-  "items": [
-   "Botão Filtros com contador e etiquetas dos filtros ativos, com Limpar tudo.",
-   "Posições e nacionalidade em botões tocáveis, com a cor de cada posição.",
-   "Filtros agrupados em Origem (liga e clube) e Perfil (overall, idade, valor e característica)."
   ]
  }
 ]

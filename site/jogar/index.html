@@ -4298,6 +4298,11 @@ html[data-mob="land"] .upx-feed li { font-size: .68em; }
 .std-cols { display: grid; grid-template-columns: minmax(0, 2fr) minmax(260px, 1fr); gap: 14px; align-items: start; }
 .std-side { display: grid; gap: 14px; }
 .std-panel h3 { margin-top: 0; }
+.std-tabs { margin: 4px 0 12px; }
+.std-tabs .fin-tab span { font-size: 13px; }
+.std-count { font-size: 12px; font-weight: 600; opacity: .6; margin-left: 6px; }
+.std-bonus { margin: 0 0 10px; font-size: 13px; color: #7ad07a; }
+@media (max-width: 560px) { .std-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .std-tabs .fin-tab-glider { display: none; } .std-tabs .fin-tab.on { background: var(--accent); } }
 .std-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .std-card, .std-style { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .std-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -10724,8 +10729,169 @@ globalThis.V2 = (() => {
       fixed: 35e4,
       rounds: 4,
       text: "Gramado bonito e sem poças em dia de chuva."
+    },
+    // Next Generation (etapa 4): mais 14 categorias. Só quem melhora sente o efeito (a CPU continua nas seis de cima),
+    // então a economia de quem nunca mexeu não muda. Efeitos: pull (público), price (ingresso de referência),
+    // income (renda por torcedor em casa), save (corta parte da manutenção).
+    tickets: {
+      group: "torcedor",
+      name: "Bilheterias e catracas",
+      levels: ["Guichês simples", "Bilheteria com catracas", "Catracas eletrônicas", "Ingresso digital e biometria"],
+      pull: 0.012,
+      upkeep: 6e-3,
+      seat: 18,
+      fixed: 16e4,
+      rounds: 4,
+      text: "Fila menor no portão: mais gente chega a tempo. Mais catracas e guichês na esplanada."
+    },
+    food: {
+      group: "negocios",
+      name: "Bares e lanchonetes",
+      levels: ["Ambulantes", "Lanchonetes", "Bares em todos os setores", "Praça de alimentação"],
+      income: 0.35,
+      upkeep: 0.01,
+      seat: 22,
+      fixed: 18e4,
+      rounds: 5,
+      text: "Renda extra de lanches em cada jogo em casa. Lanchonetes aparecem na esplanada."
+    },
+    toilets: {
+      group: "torcedor",
+      name: "Banheiros",
+      levels: ["Banheiros químicos", "Banheiros de alvenaria", "Banheiros em todos os setores"],
+      pull: 0.012,
+      upkeep: 6e-3,
+      seat: 14,
+      fixed: 12e4,
+      rounds: 4,
+      text: "Conforto básico que a torcida nota: o público cresce um pouco."
+    },
+    vip: {
+      group: "negocios",
+      name: "Camarotes e área VIP",
+      levels: ["Sem camarotes", "Camarotes simples", "Camarotes com buffet", "Lounge VIP"],
+      income: 0.6,
+      upkeep: 0.012,
+      seat: 30,
+      fixed: 45e4,
+      rounds: 7,
+      text: "Camarotes vendidos a empresas: renda em cada jogo em casa. Aparecem entre os anéis."
+    },
+    press: {
+      group: "negocios",
+      name: "Tribuna de imprensa",
+      levels: ["Mesa improvisada", "Tribuna de imprensa", "Cabines de transmissão"],
+      income: 0.15,
+      upkeep: 4e-3,
+      seat: 8,
+      fixed: 2e5,
+      rounds: 4,
+      text: "Transmissões melhores rendem um pouco mais por jogo."
+    },
+    accessibility: {
+      group: "torcedor",
+      name: "Acessibilidade",
+      levels: ["Sem adaptação", "Rampas e lugares reservados", "Acessível em todo o estádio"],
+      pull: 0.01,
+      upkeep: 4e-3,
+      seat: 12,
+      fixed: 14e4,
+      rounds: 4,
+      text: "Rampas, elevadores e lugares reservados: mais famílias no estádio."
+    },
+    security: {
+      group: "torcedor",
+      name: "Segurança e monitoramento",
+      levels: ["Policiamento", "Câmeras nos portões", "Central de monitoramento"],
+      pull: 0.01,
+      upkeep: 6e-3,
+      seat: 10,
+      fixed: 22e4,
+      rounds: 4,
+      text: "Estádio mais seguro atrai famílias. Câmeras aparecem nos portões."
+    },
+    medical: {
+      group: "torcedor",
+      name: "Posto médico",
+      levels: ["Ambulância", "Posto médico", "Ambulatório completo"],
+      pull: 6e-3,
+      upkeep: 4e-3,
+      seat: 6,
+      fixed: 15e4,
+      rounds: 3,
+      text: "Atendimento rápido para torcedores e jogadores."
+    },
+    museum: {
+      group: "negocios",
+      name: "Museu e loja oficial",
+      levels: ["Sem museu", "Loja oficial", "Museu e loja", "Tour do estádio"],
+      income: 0.3,
+      upkeep: 8e-3,
+      seat: 16,
+      fixed: 38e4,
+      rounds: 6,
+      text: "Camisas, história e visitas guiadas: renda em cada jogo em casa. O prédio aparece na esplanada."
+    },
+    facade: {
+      group: "estrutura",
+      name: "Fachada",
+      levels: ["Concreto aparente", "Pintada nas cores do clube", "Fachada iluminada", "Fachada de LED"],
+      pull: 8e-3,
+      upkeep: 6e-3,
+      seat: 14,
+      fixed: 26e4,
+      rounds: 5,
+      text: "O estádio vira cartão-postal da cidade, aceso à noite."
+    },
+    sound: {
+      group: "estrutura",
+      name: "Som e animação",
+      levels: ["Alto-falantes", "Sistema de som", "Som de show e DJ"],
+      pull: 6e-3,
+      upkeep: 4e-3,
+      seat: 8,
+      fixed: 18e4,
+      rounds: 3,
+      text: "Hino, gols e intervalo com som de verdade."
+    },
+    solar: {
+      group: "sustentavel",
+      name: "Energia solar",
+      levels: ["Rede elétrica", "Painéis na cobertura", "Usina solar completa"],
+      save: 0.06,
+      upkeep: 0,
+      seat: 20,
+      fixed: 4e5,
+      rounds: 5,
+      text: "Painéis na cobertura: a manutenção do estádio fica mais barata."
+    },
+    water: {
+      group: "sustentavel",
+      name: "Água de reúso",
+      levels: ["Sem reúso", "Captação de chuva", "Reúso completo"],
+      save: 0.035,
+      upkeep: 0,
+      seat: 9,
+      fixed: 18e4,
+      rounds: 4,
+      text: "Chuva e reúso irrigam o gramado e abastecem os banheiros: manutenção menor."
+    },
+    wifi: {
+      group: "negocios",
+      name: "Wi-Fi e conectividade",
+      levels: ["Sem sinal", "Wi-Fi na social", "Wi-Fi em todo o estádio"],
+      pull: 4e-3,
+      income: 0.12,
+      upkeep: 4e-3,
+      seat: 7,
+      fixed: 16e4,
+      rounds: 3,
+      text: "Torcedor conectado compra pelo celular: um pouco mais de renda e de público."
     }
   };
+  const ARENA_CORE = ["roof", "seats", "lights", "screen", "access", "pitch"];
+  const ARENA_GROUPS = { estrutura: "Estrutura", torcedor: "Torcedor", negocios: "Negócios", sustentavel: "Sustentabilidade" };
+  for (const key of ARENA_CORE) ARENA_UPGRADES[key].group = ["roof", "lights", "screen", "pitch"].includes(key) ? "estrutura" : "torcedor";
   const ARENA_KEYS = Object.keys(ARENA_UPGRADES);
   function arenaDefaults(club) {
     const cap = club.capacity || baseCapacity(club), h = hash(club.id || club.name || ""), pick = (list) => list[h % list.length];
@@ -10739,7 +10905,22 @@ globalThis.V2 = (() => {
       lights: Math.min(3, band),
       screen: Math.min(2, band ? band - 1 : 0),
       access: Math.min(3, Math.max(0, band - 1)),
-      pitch: club.division === 1 ? 1 : 0
+      pitch: club.division === 1 ? 1 : 0,
+      // novas categorias: o estádio de fábrica já tem o que é comum no seu porte
+      tickets: Math.min(3, band),
+      food: Math.min(3, band),
+      toilets: Math.min(2, band ? band - (band > 1 ? 1 : 0) : 0),
+      vip: Math.max(0, Math.min(3, band - 1)),
+      press: Math.min(2, band ? band - (band > 2 ? 1 : 0) : 0),
+      accessibility: Math.min(2, Math.max(0, band - 1)),
+      security: Math.min(2, Math.max(0, band - 1)),
+      medical: Math.min(2, band ? 1 + (band > 2) : 0),
+      museum: Math.max(0, Math.min(3, band - 1)),
+      facade: style === "arena" ? Math.min(3, band) : Math.max(0, Math.min(3, band - 1)),
+      sound: Math.min(2, band ? band - (band > 1 ? 1 : 0) : 0),
+      solar: 0,
+      water: 0,
+      wifi: Math.max(0, Math.min(2, band - 1))
     };
   }
   function arenaOf(club) {
@@ -10756,12 +10937,18 @@ globalThis.V2 = (() => {
     return now[key] - Math.min(now[key], ((_a = club.arena.start) == null ? void 0 : _a[key]) ?? now.base[key]);
   }
   function arenaPull(club) {
-    return 1 + ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].pull, 0);
+    return 1 + ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * (ARENA_UPGRADES[key].pull || 0), 0);
+  }
+  function arenaIncome(club) {
+    return ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * (ARENA_UPGRADES[key].income || 0), 0);
+  }
+  function arenaSaving(club) {
+    return Math.min(0.3, ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * (ARENA_UPGRADES[key].save || 0), 0));
   }
   function arenaRating(club) {
     const now = arenaOf(club), cap = capacityOf(club);
     const size = cap >= 6e4 ? 2 : cap >= 35e3 ? 1.5 : cap >= 18e3 ? 1 : cap >= 8e3 ? 0.5 : 0;
-    const levels = ARENA_KEYS.reduce((sum, key) => sum + now[key] / (ARENA_UPGRADES[key].levels.length - 1), 0) / ARENA_KEYS.length;
+    const levels = ARENA_CORE.reduce((sum, key) => sum + now[key] / (ARENA_UPGRADES[key].levels.length - 1), 0) / ARENA_CORE.length;
     return Math.max(1, Math.min(5, Math.round((1 + size + levels * 2 + (now.style === "arena" ? 0.5 : 0)) * 2) / 2));
   }
   function upgradeCost(club, key, level) {
@@ -10773,7 +10960,7 @@ globalThis.V2 = (() => {
     return {
       upgrades: ARENA_KEYS.map((key) => {
         const def = ARENA_UPGRADES[key], next = now[key] + 1, max = def.levels.length - 1;
-        return { key, name: def.name, text: def.text, levels: def.levels, level: now[key], max, next: next <= max ? { level: next, cost: upgradeCost(club, key, next), rounds: def.rounds + next * 2 } : null };
+        return { key, group: def.group, name: def.name, text: def.text, levels: def.levels, level: now[key], max, next: next <= max ? { level: next, cost: upgradeCost(club, key, next), rounds: def.rounds + next * 2 } : null };
       }),
       styles: Object.entries(ARENA_STYLES).map(([id, def]) => ({
         id,
@@ -10814,6 +11001,23 @@ globalThis.V2 = (() => {
     club.works = { kind: "style", style, seats: 0, left: option.rounds, total: option.rounds };
     return club.works;
   }
+  function architectureCost(club) {
+    return Math.round((9e5 + capacityOf(club) * 70) / 1e4) * 1e4;
+  }
+  function rebuildArchitecture(state, clubId, architecture, family2) {
+    const club = state.clubs[clubId];
+    if (!club) throw Error("Clube não encontrado.");
+    if (typeof architecture !== "string" || !/^[a-z-]{3,24}$/.test(architecture)) throw Error("Arquitetura inválida.");
+    if (family2 && family2 !== arenaOf(club).style) throw Error("Essa arquitetura é de outro estilo de estádio.");
+    if (arenaOf(club).architecture === architecture) throw Error("O estádio já tem essa arquitetura.");
+    if (club.works) throw Error("Já existe uma obra estrutural em andamento.");
+    const cost = architectureCost(club);
+    if (club.budget < cost) throw Error("Saldo insuficiente para a reforma.");
+    ensureArena(club);
+    cash(club, state.week, "Reforma · nova arquitetura", -cost, "estadio");
+    club.works = { kind: "arch", architecture, seats: 0, left: 10, total: 10 };
+    return club.works;
+  }
   function renameStadium(state, clubId, name) {
     const club = state.clubs[clubId], clean = String(name || "").replace(/<[^>]*>/g, "").replace(/[<>]/g, "").replace(/\s+/g, " ").trim().slice(0, 48);
     if (!club || clean.length < 3) throw Error("O nome do estádio precisa ter pelo menos 3 letras.");
@@ -10822,7 +11026,7 @@ globalThis.V2 = (() => {
   }
   function maintenanceOf(club, payroll = wagesOf(club)) {
     const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club);
-    return Math.round((Math.min(capacityOf(club) * 1.2, Math.max(2e3, payroll * 0.1)) + extra) / 100) * 100;
+    return Math.round((Math.min(capacityOf(club) * 1.2, Math.max(2e3, payroll * 0.1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
   }
   function wagesOf(club) {
     return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0);
@@ -11193,8 +11397,12 @@ globalThis.V2 = (() => {
       if (club.loans) club.loans = club.loans.filter((loan) => loan.left > 0 && loan.principal + loan.interest > 0);
       if (club.works && --club.works.left <= 0) {
         const done = club.works;
-        if (done.kind === "style") {
+        if (done.kind === "arch") {
+          ensureArena(club).architecture = done.architecture;
+          if (humans.has(club.id)) state.news.unshift({ week: state.week, text: "Reforma concluída: o " + (club.stadium || "estádio") + " ganhou uma nova arquitetura." });
+        } else if (done.kind === "style") {
           ensureArena(club).style = done.style;
+          delete club.arena.architecture;
           if (humans.has(club.id)) state.news.unshift({ week: state.week, text: "Reforma concluída: o " + (club.stadium || "estádio") + " agora é " + ARENA_STYLES[done.style].article + "." });
         } else {
           club.capacity = capacityOf(club) + done.seats;
@@ -12688,6 +12896,8 @@ globalThis.V2 = (() => {
       if (club.sanction && --club.sanction.games <= 0) delete club.sanction;
       const screens = arenaGain(club, "screen");
       if (screens > 0) cash(club, state.week, "Telão e placas de LED", Math.round(result.crowd * 0.9 * screens), "bilheteria");
+      const extras = arenaIncome(club);
+      if (extras > 0) cash(club, state.week, "Lanchonetes, camarotes e loja", Math.round(result.crowd * extras), "bilheteria");
     }
     for (const result of results) if (result.invasion) applyInvasion(state, result);
     roundEconomy(state, results);
@@ -15911,6 +16121,12 @@ globalThis.V2 = (() => {
     arenaOptions,
     arenaRating,
     arenaPull,
+    arenaIncome,
+    arenaSaving,
+    ARENA_CORE,
+    ARENA_GROUPS,
+    rebuildArchitecture,
+    architectureCost,
     upgradeArena,
     restyleArena,
     renameStadium,
@@ -18975,6 +19191,34 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.10.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis",
+    summary: "O menu Estádio passa de 6 para 20 categorias de melhoria, separadas em Estrutura, Torcedor, Negócios e Sustentabilidade. Cada uma tem níveis, custo, prazo, manutenção e efeito próprio, e aparece no estádio da partida. Enquanto a obra anda, o estádio mostra guindaste, andaimes, tapume e o setor interditado. A economia de quem nunca mexeu (e da CPU) continua igual.",
+    highlights: [
+      { demo: "steps", title: "20 categorias de melhoria", text: "Além de cobertura, assentos, iluminação, telão, acesso e gramado: bilheterias e catracas, bares e lanchonetes, banheiros, camarotes, tribuna de imprensa, acessibilidade, segurança, posto médico, museu e loja, fachada, som, energia solar, água de reúso e Wi-Fi." },
+      { demo: "steps", title: "A obra aparece", text: "Obra na arquibancada fecha uma cabeceira, sem torcida, com guindaste de torre e faixa zebrada. Obra na esplanada vira canteiro com tapume, guindaste, betoneira e operários de colete." }
+    ],
+    novidades: [
+      "14 categorias novas de melhoria do estádio, cada uma com 3 ou 4 níveis, custo pelo tamanho do estádio, prazo em rodadas e manutenção.",
+      "Efeitos novos: renda por torcedor em jogos em casa (lanchonetes, camarotes, museu e loja, imprensa, Wi-Fi) e manutenção menor com energia solar e água de reúso.",
+      "Escolha da arquitetura dentro do estilo do estádio (as 4 do estilo), com prévia ao vivo: reforma só de aparência em 10 rodadas.",
+      "No estádio da partida: catracas e bilheterias conforme o nível, lanchonetes e food trucks da praça de alimentação, museu de vidro com a faixa do clube, câmeras com luz de gravação nos portões, camarotes entre os anéis, fachada iluminada e painéis solares na cobertura.",
+      "Obras em andamento aparecem no estádio: setor interditado com guindaste ou canteiro na esplanada, que cresce conforme a obra avança."
+    ],
+    melhorias: [
+      "Melhorias separadas em abas (Estrutura, Torcedor, Negócios e Sustentabilidade), com a renda extra por torcedor e o corte de manutenção mostrados no topo.",
+      "A obra fica do lado oposto ao da torcida visitante, que nunca perde o seu setor.",
+      "Depois de trocar o estilo do estádio, a arquitetura volta a ser a automática do novo estilo."
+    ],
+    otimizacoes: [
+      "As peças novas da esplanada entram na mesma camada em profundidade do entorno vivo: nenhum custo extra perceptível por quadro."
+    ],
+    correcoes: [
+      "A nota de estrelas do estádio continua calculada pelas seis categorias de sempre, então nenhum estádio muda de nota com a atualização."
+    ]
+  },
+  {
     version: "2.9.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio",
@@ -19943,7 +20187,7 @@ var UltraMotionX = (() => {
     { title: "Auditoria e correções", text: "Auditoria automática com o motor real: bola que não some nas bolas paradas, lançamentos com altura de verdade, ninguém correndo mais que um arranque e botões que não se empilham.", done: "2.7.0" },
     { title: "Ultra Stadium", text: "20 arquiteturas modulares em 5 estilos: bairro, interior, em obras, setores, ferradura, inglês, caldeirão, olímpico, alçapão sul-americano, anel duplo, teto retrátil e mais, com centenas de combinações.", done: "2.8.0" },
     { title: "Living World", text: "Entorno vivo em 15 cenários: estacionamentos que enchem e esvaziam, carros sem colisão, bilheterias, catracas com fila, lanchonetes, ônibus das delegações, metrô, ambulantes e policiamento.", done: "2.9.0" },
-    { title: "Melhorias do estádio", text: "Cerca de 20 categorias de obras com níveis, custos e manutenção, e a obra aparecendo no estádio: guindastes, andaimes e setores interditados." },
+    { title: "Melhorias do estádio", text: "20 categorias de melhoria em 4 grupos (estrutura, torcedor, negócios e sustentabilidade), com níveis, custo, manutenção e efeito; a obra aparece no estádio com guindaste, andaimes, tapume e setor interditado; e a escolha da arquitetura dentro do estilo.", done: "2.10.0" },
     { title: "Football Intelligence", text: "Movimentação sem bola de verdade: infiltrações, ultrapassagens, coberturas, compactação, recomposição e marcação conforme a tática." },
     { title: "Football Motion", text: "Mais de 25 famílias de jogadas: tabelas, triangulações, inversões, cruzamentos no segundo pau, voleios, bicicletas, canetas e jogadas ensaiadas." },
     { title: "Ultra Celebration", text: "Biblioteca de comemorações e reações: carrinho de joelhos, abraço coletivo, festa com o banco, volta olímpica, troféu e frustração de quem sofreu." },
@@ -24638,7 +24882,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
     const list = capacity >= 5e4 ? ["metropole", "cidade", "litoral", "avenida", "beira-rio", "parque"] : capacity >= 16e3 ? ["cidade", "litoral", "serra", "historico", "residencial", "morro", "porto", "industrial", "universitario", "beira-rio"] : ["campo", "serra", "cidade", "residencial", "cerrado", "historico", "industrial"];
     return list[(seed >>> 3) % list.length];
   }
-  function layout({ plaza, outer, k = 1, acc = 1 }) {
+  function layout({ plaza, outer, k = 1, acc = 1, tickets = 1, food = 1, museum = 0, works = null }) {
     const lots = [], rows = acc >= 2 ? 3 : 2, stall = 2.7 * k, carL = 4.4 * k, carW = 1.85 * k, y0 = 2, y1 = 66;
     if (acc >= 1) for (const dir of [1, -1]) {
       const x0 = dir > 0 ? 105 + (plaza + 1.5) * k : -(plaza + 1.5) * k, X = (u2) => x0 + dir * u2;
@@ -24670,24 +24914,27 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
     const ambulance = { x: 105 + (outer + (plaza - outer) * 0.5) * k, y: 63 };
     const metro = acc >= 3 && lots[0] ? { x: lots[0].road + 8 * k, y0: -60, y1: 140, stop: 20 } : null;
     const pw = Math.max(3, plaza - outer) * k, edge = (side) => side === 2 ? 105 + outer * k : -outer * k, sgn = (side) => side === 2 ? 1 : -1;
-    const nL = acc >= 2 ? 4 : 3, blocks = [];
+    const nL = 2 + clamp(tickets | 0, 0, 3), blocks = [];
     for (const g of gates) {
       const o = sgn(g.side);
       g.out = o;
       g.lanes = [];
       for (let j = 0; j < nL; j++) g.lanes.push({ x: g.x + o * 1.4 * k, y: g.y + (j - (nL - 1) / 2) * 1.15 * k, out: o, q: [], svc: 3.4, timer: 0, spin: 0, kind: "catraca", gate: g });
     }
-    const booths = [], snacks = [];
+    const booths = [], snacks = [], trucks = [];
+    const site = works ? { x: edge(6) - (Math.min(pw * 0.42, 4.2 * k) + 1.6 * k), y: 45, half: 3.2 * k, d: 2 * k, key: works } : null;
+    if (site) blocks.push({ x0: site.x - site.d, x1: site.x + site.d, y0: site.y - site.half, y1: site.y + site.half });
     for (const side of [2, 6]) {
       const o = sgn(side);
-      for (const y of [23, 45]) {
+      for (const y of (tickets | 0) >= 1 ? [23, 45] : [23]) {
+        if (site && side === 6 && y === 45) continue;
         const x = edge(side) + o * (Math.min(pw * 0.42, 4.2 * k) + 1.1 * k), half = 2.6 * k;
         const b = { x, y, side, out: o, d: 1.1 * k, half, windows: [] };
         for (const dy of [-1.6, 0, 1.6]) b.windows.push({ x: x + o * 1.6 * k, y: y + dy * k, out: o, q: [], svc: 5, timer: 0, kind: "guiche", booth: b });
         booths.push(b);
         blocks.push({ x0: x - 1.2 * k, x1: x + 1.2 * k, y0: y - half - 0.2 * k, y1: y + half + 0.2 * k });
       }
-      for (const y of [2.5, 65.5]) {
+      for (const y of (food | 0) >= 2 ? [2.5, 65.5] : (food | 0) === 1 ? [65.5] : []) {
         const x = edge(side) + o * (Math.min(pw * 0.45, 5 * k) + 1.4 * k), half = 1.5 * k;
         const sn = { x, y, side, out: o, d: 1.3 * k, half, counters: [], tables: [] };
         for (const dy of [-0.7, 0.7]) sn.counters.push({ x: x + o * 1.9 * k, y: y + dy * k, out: o, q: [], svc: 6, timer: 0, kind: "balcao", snack: sn });
@@ -24697,9 +24944,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         blocks.push({ x0: x - 1.5 * k, x1: x + 1.5 * k, y0: y - half - 0.2 * k, y1: y + half + 0.2 * k });
       }
     }
+    if ((food | 0) >= 3) for (const sn of snacks) trucks.push({ x: sn.x + sn.out * Math.min(pw * 0.3, 3.5 * k), y: sn.y + (sn.y < 34 ? 7 : -7) * k * 0.8, out: sn.out });
+    const mus = (museum | 0) >= 1 ? { x: edge(2) + Math.min(pw * 0.45, 5 * k) + 1.6 * k, y: 72, d: 1.6 * k, half: 2.6 * k, level: museum | 0, out: 1 } : null;
+    if (mus) blocks.push({ x0: mus.x - mus.d - 0.2 * k, x1: mus.x + mus.d + 0.2 * k, y0: mus.y - mus.half - 0.2 * k, y1: mus.y + mus.half + 0.2 * k });
     const vendors = [];
-    for (const side of [2, 6]) for (const y of [17, 51]) vendors.push({ x: edge(side) + sgn(side) * Math.min(pw * 0.55, 5 * k), y });
-    return { lots, roadY, gates, busBay, ambulance, metro, vendors, booths, snacks, blocks, plaza, outer, k };
+    for (const side of [2, 6]) for (const y of food | 0 ? [17, 51] : [17, 34 - 6, 51, 62]) vendors.push({ x: edge(side) + sgn(side) * Math.min(pw * 0.55, 5 * k), y });
+    return { lots, roadY, gates, busBay, ambulance, metro, vendors, booths, snacks, trucks, museum: mus, site, blocks, plaza, outer, k };
   }
   function insideStadium(lay, x, y) {
     const dx = x < 0 ? -x : x > 105 ? x - 105 : 0, dy = y < 0 ? -y : y > 68 ? y - 68 : 0;
@@ -25491,6 +25741,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const mosaico = raw.mosaico ? String(raw.mosaico).toUpperCase().slice(0, 6) : null;
     return { faixas, mosaico, apelidos: raw.apelidos || [], fonte: raw.fonte || "" };
   }
+  const STAND_WORKS = ["roof", "seats", "lights", "screen", "facade", "vip", "solar", "sound", "press"];
+  function worksOf(w) {
+    if (!w || typeof w !== "object") return null;
+    const total = Math.max(1, Number(w.total) || 1), left = clamp(Number(w.left) || 0, 0, total);
+    const key = typeof w.key === "string" ? w.key : w.kind === "expand" || w.kind === "style" || w.kind === "arch" || !w.kind ? "estrutura" : "obra";
+    return { key, stand: key === "estrutura" || STAND_WORKS.includes(key), progress: 1 - left / total };
+  }
   function stadiumFor(home, away, info = {}) {
     var _a, _b, _c, _d, _e, _f, _g, _h;
     const cfg = get(), look = packLook(home) || {}, seed = hash((home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
@@ -25499,7 +25756,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const auto = capacity >= 58e3 ? ["arena", "classico", "arena"][variant] : capacity >= 38e3 ? ["classico", "europeu", "arena"][variant] : capacity >= 16e3 ? ["europeu", "popular", "popular"][variant] : ["modesto", "popular", "modesto"][variant];
     const known = (style) => MODEL_STYLES.includes(style) || US.ARCHITECTURES.includes(style);
     const arena = info.arena && known(info.arena.style) ? info.arena : null;
-    const named = [(_a = look.stadium) == null ? void 0 : _a.architecture, arena == null ? void 0 : arena.architecture, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
+    const own = (arena == null ? void 0 : arena.architecture) && US.ARCHITECTURES.includes(arena.architecture) && (!MODEL_STYLES.includes(arena.style) || US.spec(arena.architecture).family === arena.style) ? arena.architecture : null;
+    const named = [(_a = look.stadium) == null ? void 0 : _a.architecture, own, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
     const family = named ? US.spec(named).family : arena ? arena.style : auto;
     const architecture = named || US.pick(family, (home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const spec = US.spec(architecture);
@@ -25511,6 +25769,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const size = clamp(Math.sqrt(capacity / spec.cap), 0.62, spec.sizeMax || 1.18);
     const material = US.material(architecture, seed);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
+    const extra = (key, fallback, max) => arena && Number.isInteger(arena[key]) ? clamp(arena[key], 0, max) : fallback;
     const band = capacity < 9e3 ? 0 : capacity < 22e3 ? 1 : capacity < 45e3 ? 2 : 3;
     const scenery = look.scenery || LW.pick(capacity, seed);
     const hp = palette(home, info.homeLook), ap = palette(away, info.awayLook);
@@ -25539,6 +25798,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       screen: level("screen", band >= 2 ? 1 : 0, 2),
       access: level("access", Math.max(0, band - 1), 3),
       pitch: level("pitch", 1, 2),
+      services: {
+        tickets: extra("tickets", Math.min(3, band), 3),
+        food: extra("food", Math.min(3, band), 3),
+        vip: extra("vip", Math.max(0, band - 1), 3),
+        museum: extra("museum", Math.max(0, band - 1), 3),
+        security: extra("security", Math.max(0, Math.min(2, band - 1)), 2),
+        facade: extra("facade", family === "arena" ? Math.min(3, band) : Math.max(0, band - 1), 3),
+        solar: extra("solar", 0, 2)
+      },
+      works: worksOf(arena == null ? void 0 : arena.works),
       stadiumName: info.stadiumName || "",
       crowd,
       occupancy,
@@ -25935,11 +26204,15 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       modesto: { ring: false, tiers: [[4, 15, 0.6, 6.5]], roof: [6, 16, 9.5], roofOnly: [0], endTiers: [[5, 11, 0.4, 3.5]], structure: "#8a8174", masts: true, track: false, small: true }
     };
     function designStadium(m, cam, H) {
-      var _a;
+      var _a, _b;
       const spec = US.spec(m.architecture), base = MODELS[m.architecture];
       const mat = US.MATERIALS[m.material] || null;
       const structure = m.structure || (base == null ? void 0 : base.structure) || (m.material === "pintado" || !mat ? shade(blend(((_a = m.home) == null ? void 0 : _a.primary) || "#59595f", "#3a3d42", 0.55), -0.15) : mat);
       const arch = { ...spec, ...base || {}, structure, masts: base ? base.masts : !!spec.masts, track: base ? base.track : !!spec.track };
+      const sv = m.services || {};
+      if (sv.vip >= 2) arch.cabins = true;
+      if (sv.facade >= 2 && (!arch.facade || arch.facade === "brises")) arch.facade = "lit";
+      if ((_b = m.works) == null ? void 0 : _b.stand) arch.building = [...arch.building || [], m.seed % 2 ? 2 : 6];
       const sz = m.size || 1, scaleTier = (t) => [t[0], t[0] + (t[1] - t[0]) * sz, t[2] * sz, t[3] * sz];
       const fit = (list) => list.slice(0, Math.max(1, m.tiers || list.length)).map(scaleTier);
       const chain = (list) => {
@@ -26386,7 +26659,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawGround(b) {
-      var _a, _b;
+      var _a, _b, _c;
       const { W, H, model: m } = v, y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
       const sp = LW.spec(m.scenery), rural = !!sp.rural, roofPal = LW.ROOFS[sp.roofs] || LW.ROOFS.misto, red = sp.ground === "terra";
       const g = b.createLinearGradient(0, y0, 0, H);
@@ -26468,10 +26741,10 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           b.stroke();
         }
       }
-      const lay = LW.layout({ plaza, outer, k: v.plan.k, acc }), wkey = [plaza, outer, v.plan.k.toFixed(3), acc, m.seed].join(":");
+      const sv = m.services || {}, lay = LW.layout({ plaza, outer, k: v.plan.k, acc, tickets: sv.tickets, food: sv.food, museum: sv.museum, works: m.works && !m.works.stand ? m.works.key : null }), wkey = [plaza, outer, v.plan.k.toFixed(3), acc, m.seed, sv.tickets, sv.food, sv.museum, (_b = m.works) == null ? void 0 : _b.key].join(":");
       if (!v.world || v.world.key !== wkey) v.world = { key: wkey, lay, sim: null, park: null };
       else v.world.lay = lay;
-      if (acc >= 1) drawParking(b, ((_b = v.world.sim) == null ? void 0 : _b.lay) || lay, night);
+      if (acc >= 1) drawParking(b, ((_c = v.world.sim) == null ? void 0 : _c.lay) || lay, night);
       const rt = rng(m.seed + 51);
       for (let i = 0; i < 10 + acc * 8; i++) {
         const side = [0, 1, 7, 2, 6][i % 5], pt = P(side, rt(), plaza - 3 + rt() * 3, 0), s2 = 3 + 4 * pt[2];
@@ -26842,6 +27115,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return tier % 2 ? m.home.secondary === "#f6f6f6" || m.home.secondary === "#f1f1f1" ? shade(m.home.primary, -0.35) : m.home.secondary : m.home.primary;
     }
     function drawRoofs(c) {
+      var _a;
       const roof0 = v.plan.roof, m = v.model, night = m.time === "noite";
       if (!roof0) return;
       const type = roof0.type || "flat", membrane = type === "ring" || type === "translucent" || type === "retractable";
@@ -26927,6 +27201,28 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
                 c.stroke();
               }
             }
+          }
+          const solar = ((_a = m.services) == null ? void 0 : _a.solar) || 0;
+          if (solar && type !== "retractable" && (solar >= 2 || i % 2 === 0)) {
+            const u = (a, z, t) => lerp2(a, z, t), q0 = u(top[0], top[3], 0.18), q1 = u(top[1], top[2], 0.18), q2 = u(top[1], top[2], 0.78), q3 = u(top[0], top[3], 0.78);
+            const pan = [u(q0, q1, 0.08), u(q0, q1, 0.92), u(q3, q2, 0.92), u(q3, q2, 0.08)];
+            c.fillStyle = night ? "rgba(18,30,56,.9)" : "rgba(34,64,118,.92)";
+            poly(c, pan);
+            c.fill();
+            c.strokeStyle = night ? "rgba(120,150,200,.18)" : "rgba(190,215,240,.5)";
+            c.lineWidth = 0.7;
+            c.beginPath();
+            for (let g = 1; g < 3; g++) {
+              const a = u(pan[0], pan[3], g / 3), z = u(pan[1], pan[2], g / 3);
+              c.moveTo(a[0], a[1]);
+              c.lineTo(z[0], z[1]);
+            }
+            for (let g = 1; g < 4; g++) {
+              const a = u(pan[0], pan[1], g / 4), z = u(pan[3], pan[2], g / 4);
+              c.moveTo(a[0], a[1]);
+              c.lineTo(z[0], z[1]);
+            }
+            c.stroke();
           }
           const thick = type === "cantilever" ? 1.6 : type === "gable" ? 1.8 : 2.6;
           const edge = [P(side, fa, roof.d0, roof.h), P(side, fb, roof.d0, roof.h), P(side, fb, roof.d0, roof.h - thick), P(side, fa, roof.d0, roof.h - thick)];
@@ -27656,6 +27952,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         } });
         const ya = L[0].y - 0.9 * k, yb = L[L.length - 1].y + 0.9 * k, px = g.x + o * 0.2 * k;
         out2.push({ y: yb, cx: px, cy: g.y, draw(c, night) {
+          var _a;
           const col = night ? shade(home, -0.45) : home;
           for (const y of [ya, yb]) {
             const b0 = G3(px, y, 0), b1 = G3(px, y, 3.2 * k);
@@ -27667,6 +27964,17 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           poly(c, [t0, t1, t2, t3]);
           c.fill();
           label(c, "PORTÃO " + (Math.floor(gi / 2) + (g.side === 2 ? 4 : 1)), px, g.y, 3.55 * k, 0.62 * k, night ? "#f4e9c8" : "#ffffff");
+          if ((((_a = m.services) == null ? void 0 : _a.security) || 0) >= 1) for (const y of [ya, yb]) {
+            const cm = G3(px, y, 3.25 * k), sz = Math.max(1.5, 0.35 * k * v.cam.wn / 105 * cm[2]);
+            c.fillStyle = night ? "#9aa1a8" : "#2b2f35";
+            c.beginPath();
+            c.arc(cm[0] + o * sz, cm[1] + sz, sz, 0, 7);
+            c.fill();
+            if (Math.floor(v.t * 1.5 + gi) % 2) {
+              c.fillStyle = "#ff3b30";
+              c.fillRect(cm[0] + o * sz - 0.8, cm[1] + sz - 0.8, 1.6, 1.6);
+            }
+          }
         } });
       });
       for (const b of lay.booths || []) {
@@ -27738,6 +28046,104 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           c.beginPath();
           c.ellipse(p1[0], p1[1], r0, r0 * 0.45, 0, 0, 7);
           c.fill();
+        } });
+      }
+      for (const tr of lay.trucks || []) out2.push({ y: tr.y + 1.2 * k, cx: tr.x, cy: tr.y, draw(c, night) {
+        const x0 = tr.x - 2.6 * k, x1 = tr.x + 2.6 * k, y0 = tr.y - 1.1 * k, y1 = tr.y + 1.1 * k;
+        box3(c, x0, x1, y0, y1, 0.5 * k, 2.7 * k, night ? "#3b3f46" : "#f1eee7", night ? "#4a4038" : shade(m.home.primary, 0.1), night ? "#3a3530" : "#e7e2d8");
+        const win = [G3(x0 + 1 * k, y1, 1.3 * k), G3(x1 - 1.4 * k, y1, 1.3 * k), G3(x1 - 1.4 * k, y1, 2.1 * k), G3(x0 + 1 * k, y1, 2.1 * k)];
+        c.fillStyle = night ? "rgba(255,205,130,.9)" : "#2c3540";
+        poly(c, win);
+        c.fill();
+        const aw = [G3(x0 + 0.8 * k, y1, 2.3 * k), G3(x1 - 1.2 * k, y1, 2.3 * k), G3(x1 - 1.2 * k, y1 + 0.9 * k, 2 * k), G3(x0 + 0.8 * k, y1 + 0.9 * k, 2 * k)];
+        c.fillStyle = night ? "#5a2020" : "#e0b53a";
+        poly(c, aw);
+        c.fill();
+        for (const wx of [x0 + 1.1 * k, x1 - 1.1 * k]) {
+          const wp = G3(wx, y1, 0.35 * k), r0 = Math.max(1.5, 0.35 * k * v.cam.wn / 105 * wp[2]);
+          c.fillStyle = "#16181b";
+          c.beginPath();
+          c.arc(wp[0], wp[1], r0, 0, 7);
+          c.fill();
+        }
+      } });
+      if (lay.museum) {
+        const mu = lay.museum;
+        out2.push({ y: mu.y + mu.half, cx: mu.x, cy: mu.y, draw(c, night) {
+          const x0 = mu.x - mu.d, x1 = mu.x + mu.d, y0 = mu.y - mu.half, y1 = mu.y + mu.half, hh = (3.2 + mu.level * 0.6) * k;
+          box3(c, x0, x1, y0, y1, 0, hh, night ? "#1c2129" : "#d9dde2", night ? "#22303e" : "#8fb2cc", night ? "#1d2834" : "#7c9db6");
+          for (let i = 1; i < 4; i++) {
+            const a = G3(x0 + (x1 - x0) * i / 4, y1, 0), z = G3(x0 + (x1 - x0) * i / 4, y1, hh);
+            c.strokeStyle = night ? "rgba(255,214,150,.35)" : "rgba(255,255,255,.45)";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(a[0], a[1]);
+            c.lineTo(z[0], z[1]);
+            c.stroke();
+          }
+          const band = [G3(x0, y1, hh - 0.9 * k), G3(x1, y1, hh - 0.9 * k), G3(x1, y1, hh - 0.2 * k), G3(x0, y1, hh - 0.2 * k)];
+          c.fillStyle = night ? shade(m.home.primary, -0.2) : m.home.primary;
+          poly(c, band);
+          c.fill();
+          label(c, mu.level >= 2 ? "MUSEU" : "LOJA", mu.x, y1, hh - 0.55 * k, 0.55 * k, "#ffffff");
+          if (night) {
+            c.fillStyle = "rgba(160,200,255,.1)";
+            const g0 = G3(mu.x, y1 + 1.5 * k, 0);
+            c.beginPath();
+            c.ellipse(g0[0], g0[1], 30, 10, 0, 0, 7);
+            c.fill();
+          }
+        } });
+      }
+      if (lay.site) {
+        const st = lay.site;
+        out2.push({ y: st.y + st.half, cx: st.x, cy: st.y, draw(c, night) {
+          const x0 = st.x - st.d, x1 = st.x + st.d, y0 = st.y - st.half, y1 = st.y + st.half, wk = v.model.works;
+          const hh = (1 + 2.4 * ((wk == null ? void 0 : wk.progress) ?? 0.5)) * k;
+          box3(c, x0 + 0.4 * k, x1 - 0.4 * k, y0 + 0.4 * k, y1 - 0.4 * k, 0, hh, night ? "#2a2d31" : "#b9b4aa", night ? "#33363b" : "#cfcac0", night ? "#2d3034" : "#c3beb4");
+          for (let i = 1; i < 4; i++) {
+            const a = G3(x0 + 0.4 * k, y0 + (y1 - y0) * i / 4, hh), z = G3(x1 - 0.4 * k, y0 + (y1 - y0) * i / 4, hh);
+            c.strokeStyle = "rgba(90,60,20,.6)";
+            c.lineWidth = 1;
+            c.beginPath();
+            c.moveTo(a[0], a[1]);
+            c.lineTo(z[0], z[1]);
+            c.stroke();
+          }
+          for (let i = 0; i < 8; i++) {
+            const xa = x0 + (x1 - x0) * i / 8, xb = x0 + (x1 - x0) * (i + 1) / 8;
+            c.fillStyle = i % 2 ? night ? "#5a4a1a" : "#f0c419" : night ? "#2a2a2a" : "#2b2b2b";
+            poly(c, [G3(xa, y1, 0), G3(xb, y1, 0), G3(xb, y1, 1.1 * k), G3(xa, y1, 1.1 * k)]);
+            c.fill();
+          }
+          const base = G3(st.x + st.d * 0.6 * (st.x < 0 ? -1 : 1), y0 + 0.8 * k, 0), top = G3(st.x + st.d * 0.6 * (st.x < 0 ? -1 : 1), y0 + 0.8 * k, 11 * k), jib = G3(st.x - st.d * 2.2 * (st.x < 0 ? -1 : 1), y0 + 0.8 * k, 11 * k);
+          c.strokeStyle = night ? "#6b5a20" : "#e2b021";
+          c.lineWidth = 2;
+          c.beginPath();
+          c.moveTo(base[0], base[1]);
+          c.lineTo(top[0], top[1]);
+          c.lineTo(jib[0], jib[1]);
+          c.stroke();
+          const sw = Math.sin(v.t * 0.6) * 0.25, hook = lerp2(top, jib, 0.55 + sw * 0.3);
+          c.strokeStyle = "rgba(30,30,30,.7)";
+          c.lineWidth = 0.8;
+          c.beginPath();
+          c.moveTo(hook[0], hook[1]);
+          c.lineTo(hook[0], hook[1] + (base[1] - top[1]) * 0.5);
+          c.stroke();
+          if (night) {
+            c.fillStyle = "#ff3b30";
+            c.fillRect(top[0] - 1.5, top[1] - 3, 3, 3);
+          }
+          for (let i = 0; i < 3; i++) {
+            const wx = x0 + (x1 - x0) * (0.2 + i * 0.3), wy = y1 + 0.8 * k + Math.sin(v.t * 0.8 + i * 2) * 0.3 * k, pt = G3(wx, wy), ppm = v.cam.wn / 105 * pt[2] * k, h = Math.max(2, 1.7 * ppm), bw = Math.max(1, 0.55 * ppm);
+            c.fillStyle = "#ff7a1a";
+            c.fillRect(pt[0] - bw / 2, pt[1] - h * 0.82, bw, h * 0.55);
+            c.fillStyle = "#f1f1ee";
+            c.fillRect(pt[0] - bw * 0.4, pt[1] - h * 1.02, bw * 0.8, h * 0.18);
+            c.fillStyle = "#2b2e33";
+            c.fillRect(pt[0] - bw / 2, pt[1] - h * 0.28, bw, h * 0.28);
+          }
         } });
       }
       return out2;
@@ -31000,7 +31406,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.9.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.10.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -32279,27 +32685,28 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     queueMicrotask(ticketReadout);
     return '<div class="fin-stadium"><section class="panel fin-card fin-ticket"><h3>Ingresso</h3>' + stadiumArc(crowd / capacity) + '<div class="tk-slider"><div class="tk-head"><span>Preço do ingresso</span><b id="tk-price">' + money(price) + '</b></div><input type="range" min="5" max="300" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ((price - 5) / 295 * 100).toFixed(1) + "%;--base:" + ((base - 5) / 295 * 100).toFixed(1) + '%"><div class="tk-scale"><span>R$ 5</span><span class="ref">referência ' + money(base) + '</span><span>R$ 300</span></div></div><div class="tk-stats"><div><small>Público estimado</small><b id="tk-crowd">' + crowd.toLocaleString("pt-BR") + '</b></div><div><small>Renda por jogo</small><b id="tk-income" class="positive">' + money(crowd * price) + '</b></div><div><small>Torcida</small><b id="tk-mood">—</b></div></div><div class="actions">' + btn("Definir preço", "set-ticket", "", "primary", true) + '</div><p class="hint">Estimativa para um jogo comum: clássicos e decisões lotam mais. Ingresso barato enche o estádio e agrada a torcida.</p></section><section class="panel fin-card fin-arena-card"><h3>Estádio</h3><div class="fin-arena-head">' + finIcon("estadio", 30) + "<div><b>" + esc(club.stadium || "Estádio") + "</b><small>" + capacity.toLocaleString("pt-BR") + ' lugares</small></div></div><div class="fin-mini-grid"><div><small>Público médio</small><b>' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>" + (avg ? bar(avg, capacity) : "") + '</div><div><small>Manutenção</small><b class="negative">' + short(-V2.maintenanceOf(club)) + "<i>/rodada</i></b></div><div><small>Jogos em casa</small><b>" + homeGames.length + "</b></div><div><small>Melhor público</small><b>" + (homeGames.length ? Math.max(...homeGames.map((result) => result.crowd)).toLocaleString("pt-BR") : "—") + "</b></div></div>" + (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString("pt-BR") + " lugares</b>" + bar(works.total - works.left, works.total, "good") + "<small>Faltam " + count(works.left, "rodada", "rodadas") + ".</small></div>" : '<h3>Ampliação</h3><div class="fin-works">' + V2.worksOptions(club).map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || career.complete) + "</div>").join("") + '</div><p class="hint">A obra é paga na hora; a capacidade nova vale quando termina.</p>') + "</section></div>";
   }
-  let arenaPreview = null, stadiumHero = null;
+  let arenaPreview = null, stadiumHero = null, arenaGroup = "estrutura";
   const pips = (level, max) => '<span class="std-pips">' + Array.from({ length: max }, (_, i) => "<i" + (i < level ? ' class="on"' : "") + "></i>").join("") + "</span>";
   const stdStars = (value) => '<span class="std-stars" aria-label="' + value + ' de 5 estrelas">' + Array.from({ length: 5 }, (_, i) => '<i class="' + (value >= i + 1 ? "on" : value >= i + 0.5 ? "half" : "") + '">★</i>').join("") + "</span>";
   function stadiumArena(club) {
     const arena = V2.arenaOf(club);
     if (!arenaPreview) return arena;
-    return arenaPreview.style ? { ...arena, style: arenaPreview.style } : { ...arena, [arenaPreview.key]: arenaPreview.level };
+    return arenaPreview.style ? { ...arena, style: arenaPreview.style, architecture: void 0 } : arenaPreview.architecture ? { ...arena, architecture: arenaPreview.architecture } : { ...arena, [arenaPreview.key]: arenaPreview.level };
   }
   function stadiumArchLabel(club, arena) {
     const US = window.UltraStadium;
     if (!US) return "";
-    const fam = (arenaPreview == null ? void 0 : arenaPreview.style) || arena.style, own = arena.architecture && US.spec(arena.architecture).family === fam ? arena.architecture : null;
+    const fam = (arenaPreview == null ? void 0 : arenaPreview.style) || arena.style, pick = (arenaPreview == null ? void 0 : arenaPreview.architecture) || arena.architecture, own = pick && US.ARCHITECTURES.includes(pick) && US.spec(pick).family === fam ? pick : null;
     return US.spec(own || US.pick(fam, club.id || club.name || "x")).label;
   }
   function stadiumView(club) {
+    var _a2, _b2;
     if (!club) return "";
     const arena = V2.arenaOf(club), options = V2.arenaOptions(club), capacity = V2.capacityOf(club), styleDef = V2.ARENA_STYLES[arena.style];
     const homeGames = career.results.filter((result) => result.home === club.id && result.crowd);
     const avg = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
     const works = club.works, upgrade = club.upgrade, locked = career.complete;
-    const previewLabel = arenaPreview ? arenaPreview.style ? V2.ARENA_STYLES[arenaPreview.style].name : V2.ARENA_UPGRADES[arenaPreview.key].name + ": " + V2.ARENA_UPGRADES[arenaPreview.key].levels[arenaPreview.level] : "";
+    const previewLabel = arenaPreview ? arenaPreview.style ? V2.ARENA_STYLES[arenaPreview.style].name : arenaPreview.architecture ? ((_a2 = window.UltraStadium) == null ? void 0 : _a2.spec(arenaPreview.architecture).label) || "" : V2.ARENA_UPGRADES[arenaPreview.key].name + ": " + V2.ARENA_UPGRADES[arenaPreview.key].levels[arenaPreview.level] : "";
     queueMicrotask(mountStadiumHero);
     queueMicrotask(ticketReadout);
     const job = (title, done, total, left) => '<div class="std-job"><b>' + title + "</b>" + bar(done, total, "good") + "<small>Faltam " + count(left, "rodada", "rodadas") + ".</small></div>";
@@ -32312,7 +32719,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       return '<article class="std-style' + (item.current ? " current" : "") + (item.allowed ? "" : " off") + '"><b>' + esc(item.name) + "</b><small>" + esc(item.text) + '</small><span class="std-range">' + (item.min ? item.min.toLocaleString("pt-BR") + " a " : "até ") + item.max.toLocaleString("pt-BR") + " lugares</span>" + (item.current ? "<em>Seu estádio</em>" : '<div class="std-btns">' + btn(previewing ? "Ver atual" : "Prévia", "arena-preview", previewing ? "" : "style:" + item.id, "small" + (previewing ? " primary" : "")) + btn("Reformar · " + short(item.cost), "arena-style", item.id, "small", !item.allowed || Boolean(works) || club.budget < item.cost || locked) + "</div>") + "</article>";
     };
     const expandOptions = V2.worksOptions(club);
-    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc(styleDef.name) + " · " + esc(stadiumArchLabel(club, arena)) + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias</h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina. Melhorias aumentam o público e a renda, e também a manutenção.</p><div class="std-grid">' + options.upgrades.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + '</div></section></div></div><section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
+    const US = window.UltraStadium, currentArch = US ? arena.architecture && US.ARCHITECTURES.includes(arena.architecture) && US.spec(arena.architecture).family === arena.style ? arena.architecture : US.pick(arena.style, club.id || club.name || "x") : "";
+    const archCost = V2.architectureCost(club);
+    const archCard = (id2) => {
+      const sp = US.spec(id2), cur = id2 === currentArch, previewing = (arenaPreview == null ? void 0 : arenaPreview.architecture) === id2;
+      return '<article class="std-style' + (cur ? " current" : "") + '"><b>' + esc(sp.label) + "</b>" + (cur ? "<em>Seu estádio</em>" : '<div class="std-btns">' + btn(previewing ? "Ver atual" : "Prévia", "arena-preview", previewing ? "" : "arch:" + id2, "small" + (previewing ? " primary" : "")) + btn("Reformar · " + short(archCost), "arena-arch", id2, "small", Boolean(works) || club.budget < archCost || locked) + "</div>") + "</article>";
+    };
+    const archList = US ? US.ARCHITECTURES.filter((id2) => US.spec(id2).family === arena.style) : [];
+    const groups = V2.ARENA_GROUPS, groupIds = Object.keys(groups), tabGroup = groupIds.includes(arenaGroup) ? arenaGroup : groupIds[0];
+    const inGroup = options.upgrades.filter((item) => item.group === tabGroup);
+    const income = V2.arenaIncome(club), saving = V2.arenaSaving(club);
+    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc(styleDef.name) + " · " + esc(stadiumArchLabel(club, arena)) + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : works.kind === "arch" ? "Reforma: nova arquitetura (" + esc(((_b2 = window.UltraStadium) == null ? void 0 : _b2.spec(works.architecture).label) || "") + ")" : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias <small class="std-count">' + options.upgrades.length + ' categorias</small></h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina e aparecem no estádio durante a partida (com guindaste e tapume enquanto a obra anda). Aumentam o público e a renda, e também a manutenção; a sustentabilidade corta a manutenção.</p>' + (income || saving ? '<p class="std-bonus">' + (income ? "Renda extra por torcedor em casa: <b>R$ " + income.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b>" : "") + (income && saving ? " · " : "") + (saving ? "Manutenção <b>" + Math.round(saving * 100) + "% menor</b>" : "") + "</p>" : "") + '<nav class="fin-tabs std-tabs" style="--n:' + groupIds.length + ";--at:" + groupIds.indexOf(tabGroup) + '"><span class="fin-tab-glider"></span>' + groupIds.map((id2) => '<button type="button" class="fin-tab' + (id2 === tabGroup ? " on" : "") + '" data-action="arena-group" data-value="' + id2 + '"><span>' + esc(groups[id2]) + " · " + options.upgrades.filter((item) => item.group === id2).length + "</span></button>").join("") + '</nav><div class="std-grid">' + inGroup.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + "</div></section></div></div>" + (archList.length ? '<section class="panel std-panel"><h3>Arquitetura</h3><p class="hint">Dentro do mesmo estilo, o estádio pode ter outra arquitetura. Só a aparência muda; a obra leva ' + count(10, "rodada", "rodadas") + '.</p><div class="std-styles">' + archList.map(archCard).join("") + "</div></section>" : "") + '<section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
   }
   function mountStadiumHero() {
     var _a2, _b2;
@@ -32321,7 +32738,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     (_b2 = stadiumHero == null ? void 0 : (_a2 = stadiumHero.view).destroy) == null ? void 0 : _b2.call(_a2);
     const view2 = UltraPitch.createView(canvas, { mine: ["home"] });
     const capacity = V2.capacityOf(club), rival = Object.values(career.clubs).find((other) => other.id !== club.id && other.country === club.country && other.division === club.division) || club;
-    view2.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * 0.82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), custom: Boolean(club.arena || arenaPreview) }, time: "tarde", weather: "limpo" }));
+    view2.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * 0.82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), works: arenaPreview ? null : club.upgrade || club.works || null, custom: Boolean(club.arena || arenaPreview) }, time: "tarde", weather: "limpo" }));
     const hero = stadiumHero = { view: view2, canvas };
     const loop = (now) => {
       var _a3;
@@ -33651,7 +34068,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const derby = home2.country === away.country && (home2.city && home2.city === away.city || home2.state && home2.state === away.state && home2.division === 1 && away.division === 1);
     const final = entry.fixture.cup && /final/i.test(entry.fixture.stage || "") && !/oitavas|quartas|semi/i.test(entry.fixture.stage || "");
     const capacity = home2.capacity || (V2.capacityOf ? V2.capacityOf(home2) : 2e4);
-    const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : { ...V2.arenaOf(home2), custom: Boolean(home2.arena) }, stadiumName: home2.stadium });
+    const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : { ...V2.arenaOf(home2), works: home2.upgrade || home2.works || null, custom: Boolean(home2.arena) }, stadiumName: home2.stadium });
     model.label = final ? "Final" : derby ? "Clássico" : "";
     const coachName = (team) => {
       var _a3;
@@ -35246,7 +35663,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D;
     switch (action) {
       case "route":
         modal = null;
@@ -36438,7 +36855,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         if (!value) arenaPreview = null;
         else {
           const [key2, level] = value.split(":");
-          arenaPreview = key2 === "style" ? { style: level } : { key: key2, level: Number(level) };
+          arenaPreview = key2 === "style" ? { style: level } : key2 === "arch" ? { architecture: level } : { key: key2, level: Number(level) };
         }
         render();
         motionEnter(document.querySelector(".std-hero canvas"), "smooth", { scale: 1.03, opacity: 0.4 });
@@ -36453,6 +36870,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         announce("Obra iniciada: " + V2.ARENA_UPGRADES[value].name.toLowerCase() + " (" + V2.ARENA_UPGRADES[value].levels[job.level].toLowerCase() + ") em " + count(job.left, "rodada", "rodadas") + ".");
         break;
       }
+      case "arena-group": {
+        arenaGroup = value;
+        render();
+        break;
+      }
+      case "arena-arch": {
+        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_y = window.UltraStadium) == null ? void 0 : _y.spec(value).family);
+        arenaPreview = null;
+        await remember(true);
+        render();
+        workStarted();
+        announce("Reforma iniciada: " + (((_z = window.UltraStadium) == null ? void 0 : _z.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
+        break;
+      }
       case "arena-style": {
         const club = selectedClub(), job = V2.restyleArena(career, club.id, value);
         arenaPreview = null;
@@ -36463,7 +36894,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "stadium-rename": {
-        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_y = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _y.value);
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_A = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _A.value);
         await remember(true);
         render();
         announce("Estádio renomeado: " + name + ".");
@@ -36471,7 +36902,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_z = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _z.value);
+        const price = V2.setTicket(career, club.id, (_B = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _B.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -36518,7 +36949,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_A = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _A.value), Number((_B = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _B.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_C = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _C.value), Number((_D = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _D.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");

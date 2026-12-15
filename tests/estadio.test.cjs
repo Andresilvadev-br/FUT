@@ -94,3 +94,46 @@ test('CPU rica investe no estádio aos poucos (determinístico pela semente)', (
   assert.deepEqual(a, run());
   assert.ok(a.some(item => !item.startsWith('[null')), 'algum clube rico fez obra');
 });
+
+test('Next Generation etapa 4: 20 categorias, só quem melhora sente; CPU e saves antigos iguais', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'arena-ng4');
+  assert.equal(Object.keys(V2.ARENA_UPGRADES).length, 20);
+  for (const def of Object.values(V2.ARENA_UPGRADES)) { assert.ok(def.levels.length >= 3 && def.group in V2.ARENA_GROUPS, def.name); }
+  // estádio de fábrica e save antigo (arena só com as seis categorias de antes): nenhum efeito novo
+  for (const club of Object.values(state.clubs).slice(0, 40)) { assert.equal(V2.arenaPull(club), 1); assert.equal(V2.arenaIncome(club), 0); assert.equal(V2.arenaSaving(club), 0); }
+  const old = state.clubs['bra-1-2'];
+  old.arena = { style: V2.arenaOf(old).style, roof: 1, seats: 1, lights: 1, screen: 0, access: 0, pitch: 0, start: { roof: 1, seats: 1, lights: 1, screen: 0, access: 0, pitch: 0 } };
+  assert.equal(V2.arenaPull(old), 1); assert.equal(V2.arenaIncome(old), 0);
+  // lanchonetes: renda por torcedor depois da obra; energia solar: manutenção menor
+  const club = state.clubs['bra-1-1'];
+  club.budget = 300e6;
+  const upkeep = V2.maintenanceOf(club);
+  for (const key of ['food', 'solar']) {
+    if (!V2.arenaOptions(club).upgrades.find(item => item.key === key).next) continue;
+    const job = V2.upgradeArena(state, club.id, key);
+    for (let i = 0; i < job.total; i++) round(state);
+    assert.equal(club.upgrade, undefined);
+  }
+  assert.ok(V2.arenaIncome(club) > 0);
+  assert.ok(V2.arenaSaving(club) > 0);
+  assert.ok(V2.maintenanceOf(club) < upkeep * 1.05);
+});
+
+test('Next Generation etapa 4: arquitetura dentro do estilo e reforma de estilo limpa a arquitetura', () => {
+  const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'arena-arch');
+  const club = state.clubs['bra-1-1'];
+  club.budget = 300e6;
+  const style = V2.arenaOf(club).style;
+  assert.throws(() => V2.rebuildArchitecture(state, club.id, 'arena-x', style === 'arena' ? 'modesto' : 'arena'), /outro estilo/);
+  const job = V2.rebuildArchitecture(state, club.id, 'caldeirao', style);
+  assert.equal(job.kind, 'arch');
+  assert.throws(() => V2.rebuildArchitecture(state, club.id, 'ingles', style), /andamento/);
+  for (let i = 0; i < job.total; i++) round(state);
+  assert.equal(V2.arenaOf(club).architecture, 'caldeirao');
+  const other = V2.arenaOptions(club).styles.find(item => item.allowed && !item.current);
+  if (other) {
+    const j2 = V2.restyleArena(state, club.id, other.id);
+    for (let i = 0; i < j2.total; i++) round(state);
+    assert.equal(V2.arenaOf(club).architecture, undefined);
+  }
+});

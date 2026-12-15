@@ -58,7 +58,9 @@ globalThis.LivingWorld = (() => {
 
   /* ---------------- planta do dia de jogo ----------------
      plaza: raio da esplanada (m, já com a escala k do estádio) · outer: fim da arquibancada · acc: nível de acesso (0–3). */
-  function layout({ plaza, outer, k = 1, acc = 1 }) {
+  // tickets/food/museum: níveis das melhorias do estádio (bilheterias e catracas, bares e lanchonetes, museu e loja);
+  // works: melhoria da esplanada em obra (vira canteiro com tapume no lugar de uma bilheteria).
+  function layout({ plaza, outer, k = 1, acc = 1, tickets = 1, food = 1, museum = 0, works = null }) {
     const lots = [], rows = acc >= 2 ? 3 : 2, stall = 2.7 * k, carL = 4.4 * k, carW = 1.85 * k, y0 = 2, y1 = 66;
     if (acc >= 1) for (const dir of [1, -1]) {
       const x0 = dir > 0 ? 105 + (plaza + 1.5) * k : -(plaza + 1.5) * k, X = u => x0 + dir * u;
@@ -95,22 +97,26 @@ globalThis.LivingWorld = (() => {
     // Entrada de verdade: cada portão tem uma bateria de catracas (uma fila por catraca, com grade de contenção);
     // bilheterias com guichês entre os portões e lanchonetes perto dos cantos. Tudo na esplanada, fora da arquibancada.
     const pw = Math.max(3, plaza - outer) * k, edge = side => side === 2 ? 105 + outer * k : -outer * k, sgn = side => side === 2 ? 1 : -1;
-    const nL = acc >= 2 ? 4 : 3, blocks = [];
+    const nL = 2 + clamp(tickets | 0, 0, 3), blocks = [];
     for (const g of gates) {
       const o = sgn(g.side);
       g.out = o; g.lanes = [];
       for (let j = 0; j < nL; j++) g.lanes.push({ x: g.x + o * 1.4 * k, y: g.y + (j - (nL - 1) / 2) * 1.15 * k, out: o, q: [], svc: 3.4, timer: 0, spin: 0, kind: 'catraca', gate: g });
     }
-    const booths = [], snacks = [];
+    const booths = [], snacks = [], trucks = [];
+    // canteiro de obras da esplanada: lado esquerdo, no lugar da segunda bilheteria
+    const site = works ? { x: edge(6) - (Math.min(pw * .42, 4.2 * k) + 1.6 * k), y: 45, half: 3.2 * k, d: 2 * k, key: works } : null;
+    if (site) blocks.push({ x0: site.x - site.d, x1: site.x + site.d, y0: site.y - site.half, y1: site.y + site.half });
     for (const side of [2, 6]) {
       const o = sgn(side);
-      for (const y of [23, 45]) {
+      for (const y of (tickets | 0) >= 1 ? [23, 45] : [23]) {
+        if (site && side === 6 && y === 45) continue;
         const x = edge(side) + o * (Math.min(pw * .42, 4.2 * k) + 1.1 * k), half = 2.6 * k;
         const b = { x, y, side, out: o, d: 1.1 * k, half, windows: [] };
         for (const dy of [-1.6, 0, 1.6]) b.windows.push({ x: x + o * 1.6 * k, y: y + dy * k, out: o, q: [], svc: 5, timer: 0, kind: 'guiche', booth: b });
         booths.push(b); blocks.push({ x0: x - 1.2 * k, x1: x + 1.2 * k, y0: y - half - .2 * k, y1: y + half + .2 * k });
       }
-      for (const y of [2.5, 65.5]) {
+      for (const y of (food | 0) >= 2 ? [2.5, 65.5] : (food | 0) === 1 ? [65.5] : []) {
         const x = edge(side) + o * (Math.min(pw * .45, 5 * k) + 1.4 * k), half = 1.5 * k;
         const sn = { x, y, side, out: o, d: 1.3 * k, half, counters: [], tables: [] };
         for (const dy of [-.7, .7]) sn.counters.push({ x: x + o * 1.9 * k, y: y + dy * k, out: o, q: [], svc: 6, timer: 0, kind: 'balcao', snack: sn });
@@ -119,9 +125,14 @@ globalThis.LivingWorld = (() => {
         snacks.push(sn); blocks.push({ x0: x - 1.5 * k, x1: x + 1.5 * k, y0: y - half - .2 * k, y1: y + half + .2 * k });
       }
     }
+    // praça de alimentação: food trucks perto das lanchonetes
+    if ((food | 0) >= 3) for (const sn of snacks) trucks.push({ x: sn.x + sn.out * Math.min(pw * .3, 3.5 * k), y: sn.y + (sn.y < 34 ? 7 : -7) * k * .8, out: sn.out });
+    // museu e loja oficial: prédio de vidro no canto de cá, do lado direito
+    const mus = (museum | 0) >= 1 ? { x: edge(2) + Math.min(pw * .45, 5 * k) + 1.6 * k, y: 72, d: 1.6 * k, half: 2.6 * k, level: museum | 0, out: 1 } : null;
+    if (mus) blocks.push({ x0: mus.x - mus.d - .2 * k, x1: mus.x + mus.d + .2 * k, y0: mus.y - mus.half - .2 * k, y1: mus.y + mus.half + .2 * k });
     const vendors = [];
-    for (const side of [2, 6]) for (const y of [17, 51]) vendors.push({ x: edge(side) + sgn(side) * Math.min(pw * .55, 5 * k), y });
-    return { lots, roadY, gates, busBay, ambulance, metro, vendors, booths, snacks, blocks, plaza, outer, k };
+    for (const side of [2, 6]) for (const y of (food | 0) ? [17, 51] : [17, 34 - 6, 51, 62]) vendors.push({ x: edge(side) + sgn(side) * Math.min(pw * .55, 5 * k), y });
+    return { lots, roadY, gates, busBay, ambulance, metro, vendors, booths, snacks, trucks, museum: mus, site, blocks, plaza, outer, k };
   }
   // dentro do estádio (arquibancada/campo)? Pedestre e carro nunca entram ali.
   function insideStadium(lay, x, y) {

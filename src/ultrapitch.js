@@ -273,6 +273,14 @@ globalThis.UltraPitch = (() => {
     const mosaico = raw.mosaico ? String(raw.mosaico).toUpperCase().slice(0, 6) : null;
     return { faixas, mosaico, apelidos: raw.apelidos || [], fonte: raw.fonte || '' };
   }
+  // Obra em andamento no estádio (menu Estádio): o que é, onde aparece e quanto falta. Só aparência.
+  const STAND_WORKS = ['roof', 'seats', 'lights', 'screen', 'facade', 'vip', 'solar', 'sound', 'press'];
+  function worksOf(w) {
+    if (!w || typeof w !== 'object') return null;
+    const total = Math.max(1, Number(w.total) || 1), left = clamp(Number(w.left) || 0, 0, total);
+    const key = typeof w.key === 'string' ? w.key : w.kind === 'expand' || w.kind === 'style' || w.kind === 'arch' || !w.kind ? 'estrutura' : 'obra';
+    return { key, stand: key === 'estrutura' || STAND_WORKS.includes(key), progress: 1 - left / total };
+  }
   function stadiumFor(home, away, info = {}) {
     const cfg = get(), look = packLook(home) || {}, seed = hash(home?.id || home?.name || 'x');
     const capacity = Math.max(1500, info.capacity || 15000), crowd = clamp(info.crowd ?? capacity * .6, 0, capacity);
@@ -285,7 +293,9 @@ globalThis.UltraPitch = (() => {
     const known = style => MODEL_STYLES.includes(style) || US.ARCHITECTURES.includes(style);
     const arena = info.arena && known(info.arena.style) ? info.arena : null;
     // Fixa a arquitetura: pacote gráfico > arena.architecture (galeria, testes, obras) > estilo que já é uma arquitetura.
-    const named = [look.stadium?.architecture, arena?.architecture, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find(a => US.ARCHITECTURES.includes(a));
+    // (a arquitetura salva só vale se for do estilo atual: depois de uma reforma de estilo volta a automática)
+    const own = arena?.architecture && US.ARCHITECTURES.includes(arena.architecture) && (!MODEL_STYLES.includes(arena.style) || US.spec(arena.architecture).family === arena.style) ? arena.architecture : null;
+    const named = [look.stadium?.architecture, own, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find(a => US.ARCHITECTURES.includes(a));
     const family = named ? US.spec(named).family : arena ? arena.style : auto;
     const architecture = named || US.pick(family, home?.id || home?.name || 'x');
     const spec = US.spec(architecture);
@@ -297,6 +307,8 @@ globalThis.UltraPitch = (() => {
     const size = clamp(Math.sqrt(capacity / spec.cap), .62, spec.sizeMax || 1.18);
     const material = US.material(architecture, seed);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
+    // categorias novas (etapa 4): estádio antigo ou de outro país sem o dado usa o comum para o porte
+    const extra = (key, fallback, max) => arena && Number.isInteger(arena[key]) ? clamp(arena[key], 0, max) : fallback;
     const band = capacity < 9000 ? 0 : capacity < 22000 ? 1 : capacity < 45000 ? 2 : 3;
     const scenery = look.scenery || LW.pick(capacity, seed);
     const hp = palette(home, info.homeLook), ap = palette(away, info.awayLook);
@@ -314,6 +326,9 @@ globalThis.UltraPitch = (() => {
       architecture, family, material, variant, tiers, roof: roofLevel > 0, roofLevel, size, scenery, capacity,
       standColors: ['concreto', 'neutro', 'clube', 'listras'][level('seats', Math.min(2, band + 1), 3)],
       lights: level('lights', Math.min(3, band), 3), screen: level('screen', band >= 2 ? 1 : 0, 2), access: level('access', Math.max(0, band - 1), 3), pitch: level('pitch', 1, 2),
+      services: { tickets: extra('tickets', Math.min(3, band), 3), food: extra('food', Math.min(3, band), 3), vip: extra('vip', Math.max(0, band - 1), 3), museum: extra('museum', Math.max(0, band - 1), 3),
+        security: extra('security', Math.max(0, Math.min(2, band - 1)), 2), facade: extra('facade', family === 'arena' ? Math.min(3, band) : Math.max(0, band - 1), 3), solar: extra('solar', 0, 2) },
+      works: worksOf(arena?.works),
       stadiumName: info.stadiumName || '', crowd, occupancy, time, weather, big, seed, week: info.week || 1,
       home: hp, away: ap, kits: kitPair(hp, ap),
       awayShare: clamp(info.awayShare ?? (big ? .12 : .07), .03, .2),
@@ -554,6 +569,12 @@ globalThis.UltraPitch = (() => {
       const mat = US.MATERIALS[m.material] || null;
       const structure = m.structure || base?.structure || (m.material === 'pintado' || !mat ? shade(blend(m.home?.primary || '#59595f', '#3a3d42', .55), -.15) : mat);
       const arch = { ...spec, ...(base || {}), structure, masts: base ? base.masts : !!spec.masts, track: base ? base.track : !!spec.track };
+      // melhorias compradas que aparecem na estrutura: camarotes entre os anéis e fachada iluminada
+      const sv = m.services || {};
+      if (sv.vip >= 2) arch.cabins = true;
+      if (sv.facade >= 2 && (!arch.facade || arch.facade === 'brises')) arch.facade = 'lit';
+      // obra na arquibancada: uma cabeceira (ou o lado de cá do canto) vira canteiro, sem torcida, com guindaste
+      if (m.works?.stand) arch.building = [...(arch.building || []), (m.seed % 2 ? 2 : 6)]; // do lado oposto ao da torcida visitante
       const sz = m.size || 1, scaleTier = t => [t[0], t[0] + (t[1] - t[0]) * sz, t[2] * sz, t[3] * sz];
       const fit = list => list.slice(0, Math.max(1, m.tiers || list.length)).map(scaleTier);
       // anéis seguintes começam onde o anterior termina (depois da escala)
@@ -837,7 +858,7 @@ globalThis.UltraPitch = (() => {
         for (let d = outer + 2; d < plaza - 1; d += 2.5) { poly(b, ringPoly(d)); b.stroke(); }
       }
       // dia de jogo: planta do entorno (ruas, vagas, portões) e a simulação; a mesma enquanto a geometria não muda
-      const lay = LW.layout({ plaza, outer, k: v.plan.k, acc }), wkey = [plaza, outer, v.plan.k.toFixed(3), acc, m.seed].join(':');
+      const sv = m.services || {}, lay = LW.layout({ plaza, outer, k: v.plan.k, acc, tickets: sv.tickets, food: sv.food, museum: sv.museum, works: m.works && !m.works.stand ? m.works.key : null }), wkey = [plaza, outer, v.plan.k.toFixed(3), acc, m.seed, sv.tickets, sv.food, sv.museum, m.works?.key].join(':');
       if (!v.world || v.world.key !== wkey) v.world = { key: wkey, lay, sim: null, park: null };
       else v.world.lay = lay;
       if (acc >= 1) drawParking(b, v.world.sim?.lay || lay, night);
@@ -1150,6 +1171,17 @@ globalThis.UltraPitch = (() => {
                 c.fillStyle = night ? '#1a2029' : '#c9cfd6'; poly(c, pan); c.fill(); c.strokeStyle = 'rgba(0,0,0,.25)'; c.stroke();
               }
             }
+          }
+          // energia solar: painéis sobre a cobertura (um trecho sim, outro não no primeiro nível; tudo no segundo)
+          const solar = m.services?.solar || 0;
+          if (solar && type !== 'retractable' && (solar >= 2 || i % 2 === 0)) {
+            const u = (a, z, t) => lerp2(a, z, t), q0 = u(top[0], top[3], .18), q1 = u(top[1], top[2], .18), q2 = u(top[1], top[2], .78), q3 = u(top[0], top[3], .78);
+            const pan = [u(q0, q1, .08), u(q0, q1, .92), u(q3, q2, .92), u(q3, q2, .08)];
+            c.fillStyle = night ? 'rgba(18,30,56,.9)' : 'rgba(34,64,118,.92)'; poly(c, pan); c.fill();
+            c.strokeStyle = night ? 'rgba(120,150,200,.18)' : 'rgba(190,215,240,.5)'; c.lineWidth = .7; c.beginPath();
+            for (let g = 1; g < 3; g++) { const a = u(pan[0], pan[3], g / 3), z = u(pan[1], pan[2], g / 3); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); }
+            for (let g = 1; g < 4; g++) { const a = u(pan[0], pan[1], g / 4), z = u(pan[3], pan[2], g / 4); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); }
+            c.stroke();
           }
           const thick = type === 'cantilever' ? 1.6 : type === 'gable' ? 1.8 : 2.6;
           const edge = [P(side, fa, roof.d0, roof.h), P(side, fb, roof.d0, roof.h), P(side, fb, roof.d0, roof.h - thick), P(side, fa, roof.d0, roof.h - thick)];
@@ -1588,6 +1620,12 @@ globalThis.UltraPitch = (() => {
           const t0 = G3(px, ya, 3.2 * k), t1 = G3(px, yb, 3.2 * k), t2 = G3(px, yb, 3.9 * k), t3 = G3(px, ya, 3.9 * k);
           c.fillStyle = col; poly(c, [t0, t1, t2, t3]); c.fill();
           label(c, 'PORTÃO ' + (Math.floor(gi / 2) + (g.side === 2 ? 4 : 1)), px, g.y, 3.55 * k, .62 * k, night ? '#f4e9c8' : '#ffffff');
+          // segurança: câmeras no pórtico (e LED vermelho de gravação)
+          if ((m.services?.security || 0) >= 1) for (const y of [ya, yb]) {
+            const cm = G3(px, y, 3.25 * k), sz = Math.max(1.5, .35 * k * v.cam.wn / 105 * cm[2]);
+            c.fillStyle = night ? '#9aa1a8' : '#2b2f35'; c.beginPath(); c.arc(cm[0] + o * sz, cm[1] + sz, sz, 0, 7); c.fill();
+            if (Math.floor(v.t * 1.5 + gi) % 2) { c.fillStyle = '#ff3b30'; c.fillRect(cm[0] + o * sz - .8, cm[1] + sz - .8, 1.6, 1.6); }
+          }
         } });
       });
       // bilheterias: guichês com vidro, toldo e letreiro; à noite, luz acesa
@@ -1633,6 +1671,45 @@ globalThis.UltraPitch = (() => {
           c.fillStyle = night ? '#4a4f56' : '#e9e6df'; c.beginPath(); c.ellipse(p1[0], p1[1], r0, r0 * .45, 0, 0, 7); c.fill();
         } });
       }
+      // food trucks da praça de alimentação
+      for (const tr of lay.trucks || []) out.push({ y: tr.y + 1.2 * k, cx: tr.x, cy: tr.y, draw(c, night) {
+        const x0 = tr.x - 2.6 * k, x1 = tr.x + 2.6 * k, y0 = tr.y - 1.1 * k, y1 = tr.y + 1.1 * k;
+        box3(c, x0, x1, y0, y1, .5 * k, 2.7 * k, night ? '#3b3f46' : '#f1eee7', night ? '#4a4038' : shade(m.home.primary, .1), night ? '#3a3530' : '#e7e2d8');
+        const win = [G3(x0 + 1 * k, y1, 1.3 * k), G3(x1 - 1.4 * k, y1, 1.3 * k), G3(x1 - 1.4 * k, y1, 2.1 * k), G3(x0 + 1 * k, y1, 2.1 * k)];
+        c.fillStyle = night ? 'rgba(255,205,130,.9)' : '#2c3540'; poly(c, win); c.fill();
+        const aw = [G3(x0 + .8 * k, y1, 2.3 * k), G3(x1 - 1.2 * k, y1, 2.3 * k), G3(x1 - 1.2 * k, y1 + .9 * k, 2 * k), G3(x0 + .8 * k, y1 + .9 * k, 2 * k)];
+        c.fillStyle = night ? '#5a2020' : '#e0b53a'; poly(c, aw); c.fill();
+        for (const wx of [x0 + 1.1 * k, x1 - 1.1 * k]) { const wp = G3(wx, y1, .35 * k), r0 = Math.max(1.5, .35 * k * v.cam.wn / 105 * wp[2]); c.fillStyle = '#16181b'; c.beginPath(); c.arc(wp[0], wp[1], r0, 0, 7); c.fill(); }
+      } });
+      // museu e loja oficial: caixa de vidro com faixa na cor do clube; no nível do tour, letreiro aceso
+      if (lay.museum) { const mu = lay.museum; out.push({ y: mu.y + mu.half, cx: mu.x, cy: mu.y, draw(c, night) {
+        const x0 = mu.x - mu.d, x1 = mu.x + mu.d, y0 = mu.y - mu.half, y1 = mu.y + mu.half, hh = (3.2 + mu.level * .6) * k;
+        box3(c, x0, x1, y0, y1, 0, hh, night ? '#1c2129' : '#d9dde2', night ? '#22303e' : '#8fb2cc', night ? '#1d2834' : '#7c9db6');
+        for (let i = 1; i < 4; i++) { const a = G3(x0 + (x1 - x0) * i / 4, y1, 0), z = G3(x0 + (x1 - x0) * i / 4, y1, hh); c.strokeStyle = night ? 'rgba(255,214,150,.35)' : 'rgba(255,255,255,.45)'; c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke(); }
+        const band = [G3(x0, y1, hh - .9 * k), G3(x1, y1, hh - .9 * k), G3(x1, y1, hh - .2 * k), G3(x0, y1, hh - .2 * k)];
+        c.fillStyle = night ? shade(m.home.primary, -.2) : m.home.primary; poly(c, band); c.fill();
+        label(c, mu.level >= 2 ? 'MUSEU' : 'LOJA', mu.x, y1, hh - .55 * k, .55 * k, '#ffffff');
+        if (night) { c.fillStyle = 'rgba(160,200,255,.1)'; const g0 = G3(mu.x, y1 + 1.5 * k, 0); c.beginPath(); c.ellipse(g0[0], g0[1], 30, 10, 0, 0, 7); c.fill(); }
+      } }); }
+      // canteiro de obras na esplanada: tapume, betoneira, operários de colete e guindaste
+      if (lay.site) { const st = lay.site; out.push({ y: st.y + st.half, cx: st.x, cy: st.y, draw(c, night) {
+        const x0 = st.x - st.d, x1 = st.x + st.d, y0 = st.y - st.half, y1 = st.y + st.half, wk = v.model.works;
+        // esqueleto subindo com o andamento da obra
+        const hh = (1 + 2.4 * (wk?.progress ?? .5)) * k;
+        box3(c, x0 + .4 * k, x1 - .4 * k, y0 + .4 * k, y1 - .4 * k, 0, hh, night ? '#2a2d31' : '#b9b4aa', night ? '#33363b' : '#cfcac0', night ? '#2d3034' : '#c3beb4');
+        for (let i = 1; i < 4; i++) { const a = G3(x0 + .4 * k, y0 + (y1 - y0) * i / 4, hh), z = G3(x1 - .4 * k, y0 + (y1 - y0) * i / 4, hh); c.strokeStyle = 'rgba(90,60,20,.6)'; c.lineWidth = 1; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke(); }
+        // tapume listrado (frente)
+        for (let i = 0; i < 8; i++) { const xa = x0 + (x1 - x0) * i / 8, xb = x0 + (x1 - x0) * (i + 1) / 8; c.fillStyle = i % 2 ? (night ? '#5a4a1a' : '#f0c419') : (night ? '#2a2a2a' : '#2b2b2b'); poly(c, [G3(xa, y1, 0), G3(xb, y1, 0), G3(xb, y1, 1.1 * k), G3(xa, y1, 1.1 * k)]); c.fill(); }
+        // guindaste
+        const base = G3(st.x + st.d * .6 * (st.x < 0 ? -1 : 1), y0 + .8 * k, 0), top = G3(st.x + st.d * .6 * (st.x < 0 ? -1 : 1), y0 + .8 * k, 11 * k), jib = G3(st.x - st.d * 2.2 * (st.x < 0 ? -1 : 1), y0 + .8 * k, 11 * k);
+        c.strokeStyle = night ? '#6b5a20' : '#e2b021'; c.lineWidth = 2; c.beginPath(); c.moveTo(base[0], base[1]); c.lineTo(top[0], top[1]); c.lineTo(jib[0], jib[1]); c.stroke();
+        const sw = Math.sin(v.t * .6) * .25, hook = lerp2(top, jib, .55 + sw * .3);
+        c.strokeStyle = 'rgba(30,30,30,.7)'; c.lineWidth = .8; c.beginPath(); c.moveTo(hook[0], hook[1]); c.lineTo(hook[0], hook[1] + (base[1] - top[1]) * .5); c.stroke();
+        if (night) { c.fillStyle = '#ff3b30'; c.fillRect(top[0] - 1.5, top[1] - 3, 3, 3); }
+        // operários
+        for (let i = 0; i < 3; i++) { const wx = x0 + (x1 - x0) * (.2 + i * .3), wy = y1 + .8 * k + Math.sin(v.t * .8 + i * 2) * .3 * k, pt = G3(wx, wy), ppm = v.cam.wn / 105 * pt[2] * k, h = Math.max(2, 1.7 * ppm), bw = Math.max(1, .55 * ppm);
+          c.fillStyle = '#ff7a1a'; c.fillRect(pt[0] - bw / 2, pt[1] - h * .82, bw, h * .55); c.fillStyle = '#f1f1ee'; c.fillRect(pt[0] - bw * .4, pt[1] - h * 1.02, bw * .8, h * .18); c.fillStyle = '#2b2e33'; c.fillRect(pt[0] - bw / 2, pt[1] - h * .28, bw, h * .28); }
+      } }); }
       return out;
     }
     function G3(x, y, h = 0) { return v.cam.p(x / 1.05, y / .68, h); }

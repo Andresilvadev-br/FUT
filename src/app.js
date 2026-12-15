@@ -1744,18 +1744,18 @@
   }
   /* ---------- Estádio: menu próprio (obras, melhorias, reforma de estilo, nome e ingresso) ----------
      O visual do estádio na partida vem daqui: tamanho pela capacidade, o resto pelas obras feitas (V2.arenaOf). */
-  let arenaPreview = null, stadiumHero = null;
+  let arenaPreview = null, stadiumHero = null, arenaGroup = 'estrutura';
   const pips = (level, max) => '<span class="std-pips">' + Array.from({ length: max }, (_, i) => '<i' + (i < level ? ' class="on"' : '') + '></i>').join('') + '</span>';
   const stdStars = value => '<span class="std-stars" aria-label="' + value + ' de 5 estrelas">' + Array.from({ length: 5 }, (_, i) => '<i class="' + (value >= i + 1 ? 'on' : value >= i + .5 ? 'half' : '') + '">★</i>').join('') + '</span>';
   function stadiumArena(club) {
     const arena = V2.arenaOf(club);
     if (!arenaPreview) return arena;
-    return arenaPreview.style ? { ...arena, style: arenaPreview.style } : { ...arena, [arenaPreview.key]: arenaPreview.level };
+    return arenaPreview.style ? { ...arena, style: arenaPreview.style, architecture: undefined } : arenaPreview.architecture ? { ...arena, architecture: arenaPreview.architecture } : { ...arena, [arenaPreview.key]: arenaPreview.level };
   }
   // Arquitetura visual do estádio dentro do estilo (Ultra Stadium: 4 por estilo, sempre a mesma para o clube).
   function stadiumArchLabel(club, arena) {
     const US = window.UltraStadium; if (!US) return '';
-    const fam = arenaPreview?.style || arena.style, own = arena.architecture && US.spec(arena.architecture).family === fam ? arena.architecture : null;
+    const fam = arenaPreview?.style || arena.style, pick = arenaPreview?.architecture || arena.architecture, own = pick && US.ARCHITECTURES.includes(pick) && US.spec(pick).family === fam ? pick : null;
     return US.spec(own || US.pick(fam, club.id || club.name || 'x')).label;
   }
   function stadiumView(club) {
@@ -1764,7 +1764,7 @@
     const homeGames = career.results.filter(result => result.home === club.id && result.crowd);
     const avg = homeGames.length ? Math.round(homeGames.reduce((sum, result) => sum + result.crowd, 0) / homeGames.length) : 0;
     const works = club.works, upgrade = club.upgrade, locked = career.complete;
-    const previewLabel = arenaPreview ? (arenaPreview.style ? V2.ARENA_STYLES[arenaPreview.style].name : V2.ARENA_UPGRADES[arenaPreview.key].name + ': ' + V2.ARENA_UPGRADES[arenaPreview.key].levels[arenaPreview.level]) : '';
+    const previewLabel = arenaPreview ? (arenaPreview.style ? V2.ARENA_STYLES[arenaPreview.style].name : arenaPreview.architecture ? window.UltraStadium?.spec(arenaPreview.architecture).label || '' : V2.ARENA_UPGRADES[arenaPreview.key].name + ': ' + V2.ARENA_UPGRADES[arenaPreview.key].levels[arenaPreview.level]) : '';
     queueMicrotask(mountStadiumHero);
     queueMicrotask(ticketReadout);
     const job = (title, done, total, left) => '<div class="std-job"><b>' + title + '</b>' + bar(done, total, 'good') + '<small>Faltam ' + count(left, 'rodada', 'rodadas') + '.</small></div>';
@@ -1784,22 +1784,39 @@
           btn('Reformar · ' + short(item.cost), 'arena-style', item.id, 'small', !item.allowed || Boolean(works) || club.budget < item.cost || locked) + '</div>') + '</article>';
     };
     const expandOptions = V2.worksOptions(club);
+    // Arquitetura dentro do estilo atual (Ultra Stadium): 4 opções, reforma só de aparência
+    const US = window.UltraStadium, currentArch = US ? (arena.architecture && US.ARCHITECTURES.includes(arena.architecture) && US.spec(arena.architecture).family === arena.style ? arena.architecture : US.pick(arena.style, club.id || club.name || 'x')) : '';
+    const archCost = V2.architectureCost(club);
+    const archCard = id => {
+      const sp = US.spec(id), cur = id === currentArch, previewing = arenaPreview?.architecture === id;
+      return '<article class="std-style' + (cur ? ' current' : '') + '"><b>' + esc(sp.label) + '</b>' +
+        (cur ? '<em>Seu estádio</em>' : '<div class="std-btns">' + btn(previewing ? 'Ver atual' : 'Prévia', 'arena-preview', previewing ? '' : 'arch:' + id, 'small' + (previewing ? ' primary' : '')) +
+          btn('Reformar · ' + short(archCost), 'arena-arch', id, 'small', Boolean(works) || club.budget < archCost || locked) + '</div>') + '</article>';
+    };
+    const archList = US ? US.ARCHITECTURES.filter(id => US.spec(id).family === arena.style) : [];
+    const groups = V2.ARENA_GROUPS, groupIds = Object.keys(groups), tabGroup = groupIds.includes(arenaGroup) ? arenaGroup : groupIds[0];
+    const inGroup = options.upgrades.filter(item => item.group === tabGroup);
+    const income = V2.arenaIncome(club), saving = V2.arenaSaving(club);
     return '<section class="std">' +
       '<div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas>' +
         '<div class="std-hero-info"><small>' + esc(styleDef.name) + ' · ' + esc(stadiumArchLabel(club, arena)) + '</small><h2>' + esc(club.stadium || 'Estádio') + '</h2>' + stdStars(V2.arenaRating(club)) +
         '<div class="std-facts"><span><b>' + capacity.toLocaleString('pt-BR') + '</b> lugares</span><span><b>' + (avg ? avg.toLocaleString('pt-BR') : '—') + '</b> de público médio</span>' +
         '<span><b class="negative">' + short(-V2.maintenanceOf(club)) + '</b> por rodada</span></div></div>' +
         (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + ' ' + btn('Ver atual', 'arena-preview', '', 'small') + '</div>' : '') + '</div>' +
-      (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === 'style' ? 'Reforma: virando ' + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : 'Ampliação: +' + works.seats.toLocaleString('pt-BR') + ' lugares', works.total - works.left, works.total, works.left) : '') +
+      (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === 'style' ? 'Reforma: virando ' + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : works.kind === 'arch' ? 'Reforma: nova arquitetura (' + esc(window.UltraStadium?.spec(works.architecture).label || '') + ')' : 'Ampliação: +' + works.seats.toLocaleString('pt-BR') + ' lugares', works.total - works.left, works.total, works.left) : '') +
         (upgrade ? job('Melhoria: ' + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + ' · ' + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : '') +
         (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : '') + '</div>' : '') +
-      '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias</h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina. Melhorias aumentam o público e a renda, e também a manutenção.</p>' +
-        '<div class="std-grid">' + options.upgrades.map(upgradeCard).join('') + '</div></section>' +
+      '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias <small class="std-count">' + options.upgrades.length + ' categorias</small></h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina e aparecem no estádio durante a partida (com guindaste e tapume enquanto a obra anda). Aumentam o público e a renda, e também a manutenção; a sustentabilidade corta a manutenção.</p>' +
+        ((income || saving) ? '<p class="std-bonus">' + (income ? 'Renda extra por torcedor em casa: <b>R$ ' + income.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + '</b>' : '') + (income && saving ? ' · ' : '') + (saving ? 'Manutenção <b>' + Math.round(saving * 100) + '% menor</b>' : '') + '</p>' : '') +
+        '<nav class="fin-tabs std-tabs" style="--n:' + groupIds.length + ';--at:' + groupIds.indexOf(tabGroup) + '"><span class="fin-tab-glider"></span>' + groupIds.map(id =>
+          '<button type="button" class="fin-tab' + (id === tabGroup ? ' on' : '') + '" data-action="arena-group" data-value="' + id + '"><span>' + esc(groups[id]) + ' · ' + options.upgrades.filter(item => item.group === id).length + '</span></button>').join('') + '</nav>' +
+        '<div class="std-grid">' + inGroup.map(upgradeCard).join('') + '</div></section>' +
       '<div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' +
         (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map(option => '<div class="fin-work"><b>+' + option.seats.toLocaleString('pt-BR') + '</b><small>lugares</small><span>' + short(option.cost) + ' · ' + count(option.rounds, 'rodada', 'rodadas') + '</span>' +
           btn('Construir', 'expand-stadium', String(option.seats), 'small', club.budget < option.cost || locked) + '</div>').join('') + '</div>' :
           '<p class="hint">' + esc(styleDef.name) + ' comporta até ' + styleDef.max.toLocaleString('pt-BR') + ' lugares. Para crescer, reforme o estádio para outro estilo.</p>') + '</section>' +
       '<section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || '') + '" aria-label="Nome do estádio">' + btn('Renomear', 'stadium-rename', '', 'small') + '</div></section></div></div>' +
+      (archList.length ? '<section class="panel std-panel"><h3>Arquitetura</h3><p class="hint">Dentro do mesmo estilo, o estádio pode ter outra arquitetura. Só a aparência muda; a obra leva ' + count(10, 'rodada', 'rodadas') + '.</p><div class="std-styles">' + archList.map(archCard).join('') + '</div></section>' : '') +
       '<section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, 'rodada', 'rodadas') + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join('') + '</div></section>' +
       financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, '</div>') +
       '</section>';
@@ -1811,7 +1828,7 @@
     stadiumHero?.view.destroy?.();
     const view = UltraPitch.createView(canvas, { mine: ['home'] });
     const capacity = V2.capacityOf(club), rival = Object.values(career.clubs).find(other => other.id !== club.id && other.country === club.country && other.division === club.division) || club;
-    view.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * .82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), custom: Boolean(club.arena || arenaPreview) }, time: 'tarde', weather: 'limpo' }));
+    view.setup(UltraPitch.stadiumFor(club, rival, { capacity, crowd: Math.round(capacity * .82), week: career.week, homeLook: kitColors(club), awayLook: kitColors(rival), arena: { ...stadiumArena(club), works: arenaPreview ? null : club.upgrade || club.works || null, custom: Boolean(club.arena || arenaPreview) }, time: 'tarde', weather: 'limpo' }));
     const hero = stadiumHero = { view, canvas };
     const loop = now => { if (stadiumHero !== hero || !canvas.isConnected) { view.destroy?.(); return; } if (!live && !document.hidden) view.draw({ running: false }, now); requestAnimationFrame(loop); }; // pausa com a partida aberta por cima
     requestAnimationFrame(loop);
@@ -3325,7 +3342,7 @@
     const derby = home.country === away.country && ((home.city && home.city === away.city) || (home.state && home.state === away.state && home.division === 1 && away.division === 1));
     const final = entry.fixture.cup && /final/i.test(entry.fixture.stage || '') && !/oitavas|quartas|semi/i.test(entry.fixture.stage || '');
     const capacity = home.capacity || (V2.capacityOf ? V2.capacityOf(home) : 20000);
-    const model = UltraPitch.stadiumFor(home, away, { capacity, crowd: entry.crowd ?? capacity * .6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home), awayLook: kitColors(away), arena: home.guest || String(home.id).startsWith('sel:') ? null : { ...V2.arenaOf(home), custom: Boolean(home.arena) }, stadiumName: home.stadium });
+    const model = UltraPitch.stadiumFor(home, away, { capacity, crowd: entry.crowd ?? capacity * .6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home), awayLook: kitColors(away), arena: home.guest || String(home.id).startsWith('sel:') ? null : { ...V2.arenaOf(home), works: home.upgrade || home.works || null, custom: Boolean(home.arena) }, stadiumName: home.stadium });
     model.label = final ? 'Final' : derby ? 'Clássico' : '';
     // Técnicos na área técnica: o treinador atual de cada time (o do jogador na carreira, ou o da CPU).
     const coachName = team => {
@@ -5288,13 +5305,19 @@
       }
       case 'arena-preview': {
         if (!value) arenaPreview = null;
-        else { const [key, level] = value.split(':'); arenaPreview = key === 'style' ? { style: level } : { key, level: Number(level) }; }
+        else { const [key, level] = value.split(':'); arenaPreview = key === 'style' ? { style: level } : key === 'arch' ? { architecture: level } : { key, level: Number(level) }; }
         render(); motionEnter(document.querySelector('.std-hero canvas'), 'smooth', { scale: 1.03, opacity: .4 }); break;
       }
       case 'arena-upgrade': {
         const club = selectedClub(), job = V2.upgradeArena(career, club.id, value);
         arenaPreview = null; await remember(true); render(); workStarted();
         announce('Obra iniciada: ' + V2.ARENA_UPGRADES[value].name.toLowerCase() + ' (' + V2.ARENA_UPGRADES[value].levels[job.level].toLowerCase() + ') em ' + count(job.left, 'rodada', 'rodadas') + '.'); break;
+      }
+      case 'arena-group': { arenaGroup = value; render(); break; }
+      case 'arena-arch': {
+        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, window.UltraStadium?.spec(value).family);
+        arenaPreview = null; await remember(true); render(); workStarted();
+        announce('Reforma iniciada: ' + (window.UltraStadium?.spec(value).label || 'nova arquitetura').toLowerCase() + ' em ' + count(job.left, 'rodada', 'rodadas') + '.'); break;
       }
       case 'arena-style': {
         const club = selectedClub(), job = V2.restyleArena(career, club.id, value);

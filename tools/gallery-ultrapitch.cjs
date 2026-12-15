@@ -29,7 +29,7 @@ mkdirSync(out, { recursive: true });
     const archs = pick('architecture', UP.ARCHITECTURES || ['modesto', 'popular', 'classico', 'europeu', 'arena']);
     const out = [];
     for (const architecture of archs) for (const cap of filter.capacity || [6000, 22000, 48000, 75000]) for (const capacity of [cap === 'cap' ? window.UltraStadium.spec(architecture).cap : cap]) for (const time of pick('time', ['dia', 'noite'])) for (const weather of pick('weather', ['limpo']))
-      for (const scenery of filter.scenery || [undefined]) out.push({ architecture, capacity, time, weather, scenery, wide: !!filter.wide, access: filter.access, zoom: filter.zoom });
+      for (const scenery of filter.scenery || [undefined]) out.push({ architecture, capacity, time, weather, scenery, wide: !!filter.wide, access: filter.access, zoom: filter.zoom, extra: filter.arena });
     return out;
   }, filter);
   const shots = [];
@@ -41,7 +41,7 @@ mkdirSync(out, { recursive: true });
       if (combo.wide) UP.set({ tvCamera: false, zoom: combo.zoom || .85 });
       const view = window.__view = UP.createView(canvas, { mine: ['home'] });
       const home = { id: 'galeria-' + combo.architecture, name: 'Atlético Rubro', color: '#c4161c' }, away = { id: 'galeria-fora', name: 'Esporte Celeste', color: '#2f6fd6' };
-      const arena = { style: UltraStadium.spec(combo.architecture).family, architecture: combo.architecture, custom: true, roof: 2, seats: 2, lights: 2, screen: 1, access: combo.access ?? 2, pitch: 1 };
+      const arena = { style: UltraStadium.spec(combo.architecture).family, architecture: combo.architecture, custom: true, roof: 2, seats: 2, lights: 2, screen: 1, access: combo.access ?? 2, pitch: 1, ...(combo.extra || {}) };
       const model = UP.stadiumFor(home, away, { capacity: combo.capacity, crowd: combo.capacity * .8, week: 3, time: combo.time, weather: combo.weather, arena, homeLook: { a: '#c4161c', b: '#111' }, awayLook: { a: '#2f6fd6', b: '#fff' } });
       if (combo.scenery) model.scenery = combo.scenery;
       if (combo.zoom) UP.set({ tvCamera: false, zoom: combo.zoom });

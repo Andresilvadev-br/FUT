@@ -138,3 +138,23 @@ test('torcidas: os 64 clubes brasileiros do banco oficial têm alcunhas conferid
   assert.equal(own.fan, null);
   assert.ok(own.chants.every(text => !Object.values(table).some(fan => fan.apelidos.map(t => t.toUpperCase()).includes(text))));
 });
+
+test('Next Generation etapa 4: melhorias e obras aparecem no modelo do estádio', () => {
+  const home = { id: 'obra-fc', name: 'Obra FC' }, away = { id: 'b', name: 'B' };
+  const base = { style: 'popular', roof: 2, seats: 2, lights: 2, screen: 1, access: 2, pitch: 1, custom: true };
+  const plain = UP.stadiumFor(home, away, { capacity: 20000, arena: base });
+  assert.equal(plain.works, null);
+  assert.ok(plain.services.tickets >= 0 && plain.services.food >= 0);
+  const full = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, tickets: 3, food: 3, museum: 2, vip: 3, solar: 2, works: { key: 'roof', level: 3, left: 2, total: 8 } } });
+  assert.deepEqual([full.services.tickets, full.services.food, full.services.museum, full.services.vip, full.services.solar], [3, 3, 2, 3, 2]);
+  assert.equal(full.works.stand, true); assert.ok(Math.abs(full.works.progress - .75) < 1e-9);
+  const plaza = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, works: { key: 'food', level: 2, left: 4, total: 8 } } });
+  assert.equal(plaza.works.stand, false);
+  const expand = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, works: { kind: 'expand', seats: 2000, left: 1, total: 6 } } });
+  assert.equal(expand.works.key, 'estrutura');
+  // arquitetura salva de outro estilo é ignorada (volta a automática do estilo)
+  const mismatch = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, architecture: 'retratil' } });
+  assert.equal(mismatch.family, 'popular');
+  const own = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, architecture: 'ferradura' } });
+  assert.equal(own.architecture, 'ferradura');
+});

@@ -3,6 +3,34 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.10.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis',
+    summary: 'O menu Estádio passa de 6 para 20 categorias de melhoria, separadas em Estrutura, Torcedor, Negócios e Sustentabilidade. Cada uma tem níveis, custo, prazo, manutenção e efeito próprio, e aparece no estádio da partida. Enquanto a obra anda, o estádio mostra guindaste, andaimes, tapume e o setor interditado. A economia de quem nunca mexeu (e da CPU) continua igual.',
+    highlights: [
+      { demo: 'steps', title: '20 categorias de melhoria', text: 'Além de cobertura, assentos, iluminação, telão, acesso e gramado: bilheterias e catracas, bares e lanchonetes, banheiros, camarotes, tribuna de imprensa, acessibilidade, segurança, posto médico, museu e loja, fachada, som, energia solar, água de reúso e Wi-Fi.' },
+      { demo: 'steps', title: 'A obra aparece', text: 'Obra na arquibancada fecha uma cabeceira, sem torcida, com guindaste de torre e faixa zebrada. Obra na esplanada vira canteiro com tapume, guindaste, betoneira e operários de colete.' }
+    ],
+    novidades: [
+      '14 categorias novas de melhoria do estádio, cada uma com 3 ou 4 níveis, custo pelo tamanho do estádio, prazo em rodadas e manutenção.',
+      'Efeitos novos: renda por torcedor em jogos em casa (lanchonetes, camarotes, museu e loja, imprensa, Wi-Fi) e manutenção menor com energia solar e água de reúso.',
+      'Escolha da arquitetura dentro do estilo do estádio (as 4 do estilo), com prévia ao vivo: reforma só de aparência em 10 rodadas.',
+      'No estádio da partida: catracas e bilheterias conforme o nível, lanchonetes e food trucks da praça de alimentação, museu de vidro com a faixa do clube, câmeras com luz de gravação nos portões, camarotes entre os anéis, fachada iluminada e painéis solares na cobertura.',
+      'Obras em andamento aparecem no estádio: setor interditado com guindaste ou canteiro na esplanada, que cresce conforme a obra avança.'
+    ],
+    melhorias: [
+      'Melhorias separadas em abas (Estrutura, Torcedor, Negócios e Sustentabilidade), com a renda extra por torcedor e o corte de manutenção mostrados no topo.',
+      'A obra fica do lado oposto ao da torcida visitante, que nunca perde o seu setor.',
+      'Depois de trocar o estilo do estádio, a arquitetura volta a ser a automática do novo estilo.'
+    ],
+    otimizacoes: [
+      'As peças novas da esplanada entram na mesma camada em profundidade do entorno vivo: nenhum custo extra perceptível por quadro.'
+    ],
+    correcoes: [
+      'A nota de estrelas do estádio continua calculada pelas seis categorias de sempre, então nenhum estádio muda de nota com a atualização.'
+    ]
+  },
+  {
     version: '2.9.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio',
