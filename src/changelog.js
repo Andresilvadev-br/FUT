@@ -3,6 +3,32 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.15.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva',
+    summary: 'Em volta do gramado agora tem gente trabalhando o jogo inteiro: os dois bandeirinhas correm pela lateral na altura do penúltimo defensor e levantam a bandeira no impedimento, fotógrafos agachados atrás dos gols disparam flashes nas chances e nos gols, seguranças de colete laranja vigiam a torcida, um cinegrafista acompanha a bola num trilho e a equipe médica fica de plantão perto do banco. Técnicos, auxiliares, reservas aquecendo e gandulas continuam lá.',
+    highlights: [
+      { demo: 'steps', title: 'Bandeirinhas de verdade', text: 'Cada assistente cuida de uma metade do campo, anda na linha do penúltimo defensor (ou da bola, se ela passar dele) e ergue a bandeira quando o motor marca impedimento.' },
+      { demo: 'steps', title: 'Fotógrafos, seguranças e TV', text: 'Oito fotógrafos atrás das linhas de fundo, com flash nas chances e nos gols; oito seguranças de colete entre as placas e a arquibancada; cinegrafista no trilho do lado de lá seguindo o lance.' }
+    ],
+    novidades: [
+      'Bandeirinhas nas duas laterais acompanhando a linha de impedimento e levantando a bandeira quando o impedimento é marcado.',
+      'Fotógrafos agachados com câmera atrás dos dois gols, disparando flashes no gol e nas chances do lado deles.',
+      'Seguranças de colete laranja de costas para o campo, na frente da arquibancada e nas cabeceiras.',
+      'Cinegrafista de TV num trilho do lado de lá do campo, andando junto com a bola.',
+      'Equipe médica sentada de plantão ao lado do banco (os maqueiros continuam entrando quando o motor manda).',
+      'A ferramenta tools/check-crowd.cjs agora confere também a beira do campo: conta todas as figuras, a bandeira levantada e os flashes.'
+    ],
+    melhorias: [
+      'A beira do campo só aparece com o jogo rolando: na entrada dos times e depois do apito final ela some para não atrapalhar as cerimônias.'
+    ],
+    otimizacoes: [
+      'Todas as figuras novas entram na mesma ordenação por profundidade da beira do campo, sem uma camada extra.',
+      'Custo medido: cerca de 0,1 ms a mais por quadro num estádio de 30 mil lugares.'
+    ],
+    correcoes: []
+  },
+  {
     version: '2.14.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva',

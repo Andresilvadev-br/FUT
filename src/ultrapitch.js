@@ -1365,14 +1365,17 @@ globalThis.UltraPitch = (() => {
           // Avalanche na arquibancada de quem comemora (desce em onda a partir de um ponto) e bandeirões.
           if (!reduced()) { v.aval = { t0: v.t, side: fan, x: (v.W || 800) * (.2 + Math.random() * .6) }; fx('avalanche'); }
           bigFlags(fan);
+          (touch().photo ||= {})[fan === 'home' ? 'r' : 'l'] = v.t + 2.2; // fotógrafos daquele gol disparam
           // Gol do visitante: o grosso da torcida (da casa) lamenta; a festa é só do setor visitante.
           // Gol do treinador humano é sempre festa no som.
           if (fan === 'away' && type !== 'goal-mine') { Audio.burst('groan'); Audio.burst('chance'); } else Audio.burst('goal');
           break;
-        case 'chance': bump(fan, .85); bump(rival, .5); Audio.burst('chance'); break;
+        case 'chance': bump(fan, .85); bump(rival, .5); Audio.burst('chance'); (touch().photo ||= {})[fan === 'home' ? 'r' : 'l'] = v.t + .9; break;
         case 'penalty': bump('home', .9); bump('away', .9); break;
         case 'save': case 'miss': bump(fan, .6); v.mood[fan] = -.3; break;
-        case 'foul': case 'card': case 'offside': v.mood[rival] = -.5; bump(rival, .55); if (type === 'card') Audio.burst('boo'); else Audio.whistle(false); break;
+        case 'foul': case 'card': case 'offside': v.mood[rival] = -.5; bump(rival, .55); if (type === 'card') Audio.burst('boo'); else Audio.whistle(false);
+          if (type === 'offside') { const tt = touch(); tt.flag = { key: fan === 'home' ? 'r' : 'l', until: v.t + 2.4 }; } // o bandeirinha do lado do ataque ergue a bandeira
+          break;
         case 'boo': v.mood[fan] = -.7; Audio.burst('boo'); break;
         case 'kickoff': bump('home', .7); bump('away', .6); Audio.whistle(false); if (m.big && v.cfg.flares && v.q.particles) flares('home', .5);
           if (!v.kickoffs++) bigFlags('home'); else if (v.mosaic && v.cfg.mosaics && v.t - (v.mosT ?? -99) > 60) startMosaic(); // volta do intervalo: mosaico de novo
@@ -2747,6 +2750,7 @@ globalThis.UltraPitch = (() => {
           drawFigure(c, x, y0, r, { jacket: '#15181d', trim: '#e9ff6a', pants: '#15181d', seed: 77, pose: look ? 'calm' : '', moving: fm, ph: f.ph, calm, fade: 1, side: look || 'home' });
         } });
       }
+      if (!dir.intro && !dir.ended) crew(c, dir, t, items, base, dt, calm);
       // Garrafas fora do cooler (no pé, voando, no chão, na mão).
       stepBottles(calm ? 0 : dt);
       for (const b of t.bottles) {
@@ -2777,6 +2781,57 @@ globalThis.UltraPitch = (() => {
     }
     // compatibilidade com o nome antigo
     function drawCoaches(c, dir, base, dt, calm, kits) { drawTouchline(c, dir, base, dt, calm, kits); }
+    // Living Touchline: bandeirinhas na linha do penúltimo defensor (erguem a bandeira no impedimento), fotógrafos atrás
+    // dos gols (flash no gol e nas chances daquele lado), seguranças virados para a torcida, cinegrafista no trilho do lado
+    // de lá seguindo a bola e a equipe médica de plantão no canto. Tudo é cena: nada muda o jogo.
+    function crew(c, dir, t, items, base, dt, calm) {
+      const ball = dir.ball, list = [...dir.players.values()].filter(p => !p.medic && !p.ref && p.y < 100.5 && p.y > -.5);
+      const n = t.crewN = { bandeirinhas: 2, fotografos: 8, segurancas: 8, cinegrafista: 1, medicos: dir.medics ? 0 : 2, bandeira: t.crewN?.bandeira || 0, flashes: t.crewN?.flashes || 0 };
+      if (t.flag && v.t < t.flag.until && t.flag.seen !== t.flag.until) { t.flag.seen = t.flag.until; n.bandeira++; }
+      if (!calm && (t.photo?.l > v.t || t.photo?.r > v.t)) n.flashes++;
+      const second = (side, far) => { const xs = list.filter(p => p.side === side).map(p => p.x).sort((a, b) => far ? b - a : a - b); return xs[1] ?? (far ? 99 : 1); };
+      // Bandeirinhas: o de cá cuida da metade direita (quem defende ali é o visitante), o de lá da esquerda.
+      t.lines ||= { r: { x: 75, y: 100.9, tx: 75, ty: 100.9, ph: 0 }, l: { x: 25, y: -1.1, tx: 25, ty: -1.1, ph: 1 } };
+      for (const [key, lo, hi, side, far] of [['r', 50, 99.5, 'away', true], ['l', .5, 50, 'home', false]]) {
+        const a = t.lines[key], line = second(side, far);
+        a.tx = clamp(far ? Math.max(line, ball.x) : Math.min(line, ball.x), lo, hi);
+        const moving = walkTo(a, 7.5, dt) > .12 && !calm; a.ph += dt * (moving ? 11 : 0);
+        const up = t.flag && t.flag.key === key && v.t < t.flag.until;
+        items.push({ y: a.y, draw: () => {
+          const [x, y0, sc] = v.cam.p(a.x, a.y), r = base * sc * .9;
+          drawFigure(c, x, y0, r, { jacket: '#15181d', trim: '#e9ff6a', pants: '#15181d', seed: key === 'r' ? 91 : 133, pose: up ? 'flag' : '', moving, ph: a.ph, calm, fade: 1, side: key === 'r' ? 'home' : 'away', flag: true });
+        } });
+      }
+      // Fotógrafos agachados atrás das linhas de fundo (fora do gol), com a lente para o campo.
+      for (const [end, gx] of [['l', -3.4], ['r', 103.4]]) for (const [i, gy] of [24, 33, 67, 76].entries()) {
+        const flash = !calm && t.photo?.[end] > v.t && Math.sin(v.t * 37 + i * 2.1 + gx) > .55;
+        items.push({ y: gy, draw: () => {
+          const [x, y0, sc] = v.cam.p(gx, gy), r = base * sc * .78, face = end === 'l' ? 'home' : 'away';
+          drawFigure(c, x, y0, r, { jacket: i % 2 ? '#3b4250' : '#20242c', trim: '#c9ced6', pants: '#2a2f38', seed: 300 + i * 7 + (end === 'l' ? 0 : 50), pose: 'sit', moving: false, ph: i, calm, fade: 1, side: face, camera: true });
+          if (flash) { const g = c.createRadialGradient(x, y0 - r * 2, 0, x, y0 - r * 2, r * 3.2); g.addColorStop(0, 'rgba(255,255,255,.95)'); g.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = g; c.fillRect(x - r * 3.2, y0 - r * 5.2, r * 6.4, r * 6.4); }
+        } });
+      }
+      // Seguranças de colete, de costas para o campo, entre as placas e a arquibancada de cá e nas cabeceiras.
+      for (const [i, [sx, sy]] of [[8, 106], [22, 106.2], [78, 106.2], [92, 106], [-6, 14], [-6, 86], [106, 14], [106, 86]].entries()) {
+        items.push({ y: sy, draw: () => {
+          const [x, y0, sc] = v.cam.p(sx, sy), r = base * sc * .82;
+          drawFigure(c, x, y0, r, { jacket: '#ff7a1a', trim: '#e8eef5', pants: '#1b1f27', seed: 500 + i * 11, pose: t.cheer?.home > v.t || t.cheer?.away > v.t ? 'calm' : 'hips', moving: false, ph: i, calm, fade: 1, side: sx < 50 ? 'home' : 'away', vest: true });
+        } });
+      }
+      // Cinegrafista no trilho do lado de lá: acompanha a bola devagar.
+      const cam = t.tvcam ||= { x: 50, y: -2.6, tx: 50, ty: -2.6, ph: 0 };
+      cam.tx = clamp(ball.x, 14, 86); const cm = walkTo(cam, 4.2, dt) > .1 && !calm; cam.ph += dt * (cm ? 6 : 0);
+      items.push({ y: cam.y, draw: () => {
+        const [x, y0, sc] = v.cam.p(cam.x, cam.y), r = base * sc * .86, [x1] = v.cam.p(14, cam.y), [x2] = v.cam.p(86, cam.y);
+        c.strokeStyle = 'rgba(60,64,72,.75)'; c.lineWidth = Math.max(1, r * .14); c.beginPath(); c.moveTo(x1, y0 + r * .1); c.lineTo(x2, y0 + r * .1); c.stroke(); // trilho
+        drawFigure(c, x, y0, r, { jacket: '#2b3038', trim: '#8a93a0', pants: '#1b1f27', seed: 777, pose: '', moving: cm, ph: cam.ph, calm, fade: 1, side: 'home', camera: 'tv' });
+      } });
+      // Equipe médica de plantão no canto do banco de cá (os maqueiros entram quando o motor manda).
+      if (!dir.medics) for (const [i, mx] of [[0, 9], [1, 11.2]]) items.push({ y: 104.6, draw: () => {
+        const [x, y0, sc] = v.cam.p(mx, 104.6), r = base * sc * .8;
+        drawFigure(c, x, y0, r, { jacket: '#f4f6f8', trim: '#d8262b', pants: '#f4f6f8', seed: 900 + i * 13, pose: 'sit', moving: false, ph: i, calm, fade: 1, side: 'home', cross: true });
+      } });
+    }
     function drawBottle(c, x, y, r, ang, a) {
       c.save(); c.translate(x, y); c.rotate(ang); c.globalAlpha *= a;
       const w = Math.max(1.6, r * .26), h = Math.max(3.4, r * .62);
@@ -2787,7 +2842,7 @@ globalThis.UltraPitch = (() => {
     }
     // Figura humana da beira do campo (técnico, auxiliar, quarto árbitro): pernas, corpo, braços conforme a pose e cabeça.
     function drawFigure(c, x, y0, r, o) {
-      const { jacket, trim, pants, seed, pose, moving, ph, calm, fade, side } = o;
+      const { jacket, trim, pants, seed, pose, moving, ph, calm, fade, side, flag, camera, vest, cross } = o;
       const skin = ['#f2c9a0', '#d9a273', '#b07a4f', '#7d5536'][seed % 4], hair = ['#2a1d14', '#5a3a22', '#9a9a9a', '#1b1b1b', '#c9b08a'][(seed >> 3) % 5];
       const dirX = side === 'home' ? 1 : -1, wave = calm ? 0 : Math.sin(v.t * 8 + ph) * r * .25;
       let jump = 0, lean = 0, shake = 0, sitting = pose === 'sit';
@@ -2839,6 +2894,7 @@ globalThis.UltraPitch = (() => {
         case 'talk': arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55 * dirX, r * 1.0 * dirX, sh + r * .3 + wave * .5); break;
         case 'board': arm(-r * .55, -r * .35, sh + r * .55, -r * .75, sh + r * .35); arm(r * .55, r * .35, sh + r * .55, r * .75, sh + r * .35); break;
         case 'drink': arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55 * dirX, r * .25 * dirX, sh - r * .75, r * .8 * dirX, sh - r * .1); break;
+        case 'flag': arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55, r * .75, sh - r * 1.45); break; // bandeira erguida
         case 'carry': arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55 * dirX, r * .7 * dirX, sh + r * .6); break;
         case 'crate': arm(-r * .55 * dirX, r * .45 * dirX, sh + r * .5, r * .1 * dirX, sh + r * .75); arm(r * .55 * dirX, r * 1.05 * dirX, sh + r * .5, r * .9 * dirX, sh + r * .75); break; // segura o engradado
         case 'place': arm(-r * .55 * dirX, r * .5 * dirX, sh + r * .95, r * .2 * dirX, sh + r * 1.1); arm(r * .55 * dirX, r * 1.1 * dirX, sh + r * .95, r * 1.0 * dirX, sh + r * 1.05); break; // abaixa e põe no cooler
@@ -2846,6 +2902,19 @@ globalThis.UltraPitch = (() => {
         default: arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55, r * .65, sh + r * 1.05);
       }
       c.shadowBlur = 0;
+      if (vest) { c.fillStyle = trim; c.fillRect(cx - r * .62, top + (hip - top) * .45, r * 1.24, Math.max(1, r * .2)); } // faixa refletiva
+      if (cross) { c.fillStyle = trim; c.fillRect(cx - r * .09, top + r * .3, r * .18, r * .55); c.fillRect(cx - r * .28, top + r * .48, r * .56, r * .18); }
+      if (flag) { // bandeira quadriculada do assistente: erguida no impedimento, baixa no resto
+        const fx = pose === 'flag' ? cx + r * .75 : cx + r * .7, fy = pose === 'flag' ? sh - r * 1.45 : sh + r * 1.05, s2 = r * .55, up = pose === 'flag' ? -1 : 1;
+        c.strokeStyle = '#d9d9d9'; c.lineWidth = Math.max(1, r * .08); c.beginPath(); c.moveTo(fx, fy); c.lineTo(fx, fy + up * r * .9); c.stroke();
+        const wv = calm ? 0 : Math.sin(v.t * 12 + ph) * r * .08, y1 = fy + up * r * .9 - (up < 0 ? 0 : s2);
+        c.fillStyle = '#f6cf1f'; c.fillRect(fx, y1 + wv, s2, s2 * .8); c.fillStyle = '#d8262b'; c.fillRect(fx, y1 + wv, s2 / 2, s2 * .4); c.fillRect(fx + s2 / 2, y1 + wv + s2 * .4, s2 / 2, s2 * .4);
+      }
+      if (camera) { // câmera de fotógrafo (lente para o campo) ou de TV no ombro
+        const fx = cx + dirX * r * (camera === 'tv' ? .45 : .55), fy = top + r * (camera === 'tv' ? -.15 : .25);
+        c.fillStyle = '#121418'; c.fillRect(fx - r * .32, fy - r * .26, r * (camera === 'tv' ? 1.1 : .64), r * .52);
+        c.fillStyle = '#3a3f48'; c.fillRect(fx + dirX * r * (camera === 'tv' ? .7 : .3) - r * .12, fy - r * .16, r * .5, r * .32);
+      }
       if (pose === 'board') { // prancheta
         c.fillStyle = '#e9e1cf'; roundRect(c, cx - r * .5, sh + r * .05, r * 1.0, r * .62, r * .08); c.fill();
         c.strokeStyle = '#6b5a3a'; c.lineWidth = Math.max(1, r * .08); c.stroke();
@@ -2917,6 +2986,7 @@ globalThis.UltraPitch = (() => {
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5), ola: () => { v.ola = { t0: v.t, dur: 9, dir: 1 }; fx('ola'); }, mosaic: () => startMosaic(), bandeirao: side => bigFlags(side || 'home') },
+      get crew() { return { ...(touch().crewN || {}) }; },
       get crowdFx() { return { ...(v.crowdFx || {}) }; }, get mosaicReady() { return Boolean(v.mosaic && v.mosaic.box[2] > v.mosaic.box[0]); },
       get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },

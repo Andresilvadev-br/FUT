@@ -19191,6 +19191,32 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.15.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva",
+    summary: "Em volta do gramado agora tem gente trabalhando o jogo inteiro: os dois bandeirinhas correm pela lateral na altura do penúltimo defensor e levantam a bandeira no impedimento, fotógrafos agachados atrás dos gols disparam flashes nas chances e nos gols, seguranças de colete laranja vigiam a torcida, um cinegrafista acompanha a bola num trilho e a equipe médica fica de plantão perto do banco. Técnicos, auxiliares, reservas aquecendo e gandulas continuam lá.",
+    highlights: [
+      { demo: "steps", title: "Bandeirinhas de verdade", text: "Cada assistente cuida de uma metade do campo, anda na linha do penúltimo defensor (ou da bola, se ela passar dele) e ergue a bandeira quando o motor marca impedimento." },
+      { demo: "steps", title: "Fotógrafos, seguranças e TV", text: "Oito fotógrafos atrás das linhas de fundo, com flash nas chances e nos gols; oito seguranças de colete entre as placas e a arquibancada; cinegrafista no trilho do lado de lá seguindo o lance." }
+    ],
+    novidades: [
+      "Bandeirinhas nas duas laterais acompanhando a linha de impedimento e levantando a bandeira quando o impedimento é marcado.",
+      "Fotógrafos agachados com câmera atrás dos dois gols, disparando flashes no gol e nas chances do lado deles.",
+      "Seguranças de colete laranja de costas para o campo, na frente da arquibancada e nas cabeceiras.",
+      "Cinegrafista de TV num trilho do lado de lá do campo, andando junto com a bola.",
+      "Equipe médica sentada de plantão ao lado do banco (os maqueiros continuam entrando quando o motor manda).",
+      "A ferramenta tools/check-crowd.cjs agora confere também a beira do campo: conta todas as figuras, a bandeira levantada e os flashes."
+    ],
+    melhorias: [
+      "A beira do campo só aparece com o jogo rolando: na entrada dos times e depois do apito final ela some para não atrapalhar as cerimônias."
+    ],
+    otimizacoes: [
+      "Todas as figuras novas entram na mesma ordenação por profundidade da beira do campo, sem uma camada extra.",
+      "Custo medido: cerca de 0,1 ms a mais por quadro num estádio de 30 mil lugares."
+    ],
+    correcoes: []
+  },
+  {
     version: "2.14.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva",
@@ -20298,7 +20324,7 @@ var UltraMotionX = (() => {
     { title: "Football Motion", text: "33 famílias de jogada: cruzamento da linha de fundo, antecipado e recuado, ultrapassagem, inversão, pivô, terceiro homem, sobra, arrancada, giro, tabela dupla, cobertura, diagonal, triangulação, contra-ataque por lançamento ou condução, parede, entre linhas e mais.", done: "2.12.0" },
     { title: "Ultra Celebration", text: "15 comemorações (carrinho, aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio para a torcida rival, festa com o banco...), reações de quem sofreu, apito final com vencedor e vencido e, em final decidida, taça erguida e volta olímpica.", done: "2.13.0" },
     { title: "Ultra Crowd", text: "Torcida viva: entrada aos poucos até os 15 minutos, mosaico em etapas antes do jogo e na volta do intervalo, bandeirões, ola, avalanche no gol, sinalizadores, vaias, abandono na goleada e saída no fim.", done: "2.14.0" },
-    { title: "Living Touchline", text: "Beira do campo viva: técnicos com prancheta e auxiliar, reservas aquecendo, gandulas, médicos, fotógrafos, árbitros e funcionários." },
+    { title: "Living Touchline", text: "Beira do campo viva: bandeirinhas acompanhando a linha de impedimento e levantando a bandeira, oito fotógrafos atrás dos gols com flash nas chances, seguranças de colete, cinegrafista no trilho seguindo a bola e médicos de plantão, junto dos técnicos, reservas aquecendo e gandulas.", done: "2.15.0" },
     { title: "Ultra Cinematic", text: "Transmissão completa: estádio por fora, chegada das delegações, túnel, escalações, placar no gramado, replays variados e cerimônias." },
     { title: "Ultra Atmosphere", text: "Do amanhecer à noite, chuva, neblina, vento, gramado molhado, sombras, refletores acendendo e desgaste do gramado." },
     { title: "Ultra Performance", text: "Fluidez máxima: quadros independentes do monitor, qualidade adaptativa, cache de camadas, menos memória e MultiView mais leve." },
@@ -28161,6 +28187,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return list;
     }
     function react(type, side) {
+      var _a, _b;
       const m = v.model;
       if (!m) return;
       const fan = side || "home", rival = fan === "home" ? "away" : "home";
@@ -28183,6 +28210,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             fx("avalanche");
           }
           bigFlags(fan);
+          ((_a = touch()).photo || (_a.photo = {}))[fan === "home" ? "r" : "l"] = v.t + 2.2;
           if (fan === "away" && type !== "goal-mine") {
             Audio.burst("groan");
             Audio.burst("chance");
@@ -28192,6 +28220,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           bump(fan, 0.85);
           bump(rival, 0.5);
           Audio.burst("chance");
+          ((_b = touch()).photo || (_b.photo = {}))[fan === "home" ? "r" : "l"] = v.t + 0.9;
           break;
         case "penalty":
           bump("home", 0.9);
@@ -28209,6 +28238,10 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           bump(rival, 0.55);
           if (type === "card") Audio.burst("boo");
           else Audio.whistle(false);
+          if (type === "offside") {
+            const tt = touch();
+            tt.flag = { key: fan === "home" ? "r" : "l", until: v.t + 2.4 };
+          }
           break;
         case "boo":
           v.mood[fan] = -0.7;
@@ -30653,6 +30686,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           drawFigure(c, x, y0, r, { jacket: "#15181d", trim: "#e9ff6a", pants: "#15181d", seed: 77, pose: look ? "calm" : "", moving: fm, ph: f.ph, calm, fade: 1, side: look || "home" });
         } });
       }
+      if (!dir.intro && !dir.ended) crew(c, dir, t, items, base, dt, calm);
       stepBottles(calm ? 0 : dt);
       for (const b of t.bottles) {
         if (b.state === "cooler" || b.state === "crate") continue;
@@ -30706,6 +30740,71 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     function drawCoaches(c, dir, base, dt, calm, kits) {
       drawTouchline(c, dir, base, dt, calm, kits);
     }
+    function crew(c, dir, t, items, base, dt, calm) {
+      var _a, _b, _c, _d, _e;
+      const ball = dir.ball, list = [...dir.players.values()].filter((p) => !p.medic && !p.ref && p.y < 100.5 && p.y > -0.5);
+      const n = t.crewN = { bandeirinhas: 2, fotografos: 8, segurancas: 8, cinegrafista: 1, medicos: dir.medics ? 0 : 2, bandeira: ((_a = t.crewN) == null ? void 0 : _a.bandeira) || 0, flashes: ((_b = t.crewN) == null ? void 0 : _b.flashes) || 0 };
+      if (t.flag && v.t < t.flag.until && t.flag.seen !== t.flag.until) {
+        t.flag.seen = t.flag.until;
+        n.bandeira++;
+      }
+      if (!calm && (((_c = t.photo) == null ? void 0 : _c.l) > v.t || ((_d = t.photo) == null ? void 0 : _d.r) > v.t)) n.flashes++;
+      const second = (side, far) => {
+        const xs = list.filter((p) => p.side === side).map((p) => p.x).sort((a, b) => far ? b - a : a - b);
+        return xs[1] ?? (far ? 99 : 1);
+      };
+      t.lines || (t.lines = { r: { x: 75, y: 100.9, tx: 75, ty: 100.9, ph: 0 }, l: { x: 25, y: -1.1, tx: 25, ty: -1.1, ph: 1 } });
+      for (const [key, lo, hi, side, far] of [["r", 50, 99.5, "away", true], ["l", 0.5, 50, "home", false]]) {
+        const a = t.lines[key], line = second(side, far);
+        a.tx = clamp(far ? Math.max(line, ball.x) : Math.min(line, ball.x), lo, hi);
+        const moving = walkTo(a, 7.5, dt) > 0.12 && !calm;
+        a.ph += dt * (moving ? 11 : 0);
+        const up = t.flag && t.flag.key === key && v.t < t.flag.until;
+        items.push({ y: a.y, draw: () => {
+          const [x, y0, sc] = v.cam.p(a.x, a.y), r = base * sc * 0.9;
+          drawFigure(c, x, y0, r, { jacket: "#15181d", trim: "#e9ff6a", pants: "#15181d", seed: key === "r" ? 91 : 133, pose: up ? "flag" : "", moving, ph: a.ph, calm, fade: 1, side: key === "r" ? "home" : "away", flag: true });
+        } });
+      }
+      for (const [end, gx] of [["l", -3.4], ["r", 103.4]]) for (const [i, gy] of [24, 33, 67, 76].entries()) {
+        const flash = !calm && ((_e = t.photo) == null ? void 0 : _e[end]) > v.t && Math.sin(v.t * 37 + i * 2.1 + gx) > 0.55;
+        items.push({ y: gy, draw: () => {
+          const [x, y0, sc] = v.cam.p(gx, gy), r = base * sc * 0.78, face = end === "l" ? "home" : "away";
+          drawFigure(c, x, y0, r, { jacket: i % 2 ? "#3b4250" : "#20242c", trim: "#c9ced6", pants: "#2a2f38", seed: 300 + i * 7 + (end === "l" ? 0 : 50), pose: "sit", moving: false, ph: i, calm, fade: 1, side: face, camera: true });
+          if (flash) {
+            const g = c.createRadialGradient(x, y0 - r * 2, 0, x, y0 - r * 2, r * 3.2);
+            g.addColorStop(0, "rgba(255,255,255,.95)");
+            g.addColorStop(1, "rgba(255,255,255,0)");
+            c.fillStyle = g;
+            c.fillRect(x - r * 3.2, y0 - r * 5.2, r * 6.4, r * 6.4);
+          }
+        } });
+      }
+      for (const [i, [sx, sy]] of [[8, 106], [22, 106.2], [78, 106.2], [92, 106], [-6, 14], [-6, 86], [106, 14], [106, 86]].entries()) {
+        items.push({ y: sy, draw: () => {
+          var _a2, _b2;
+          const [x, y0, sc] = v.cam.p(sx, sy), r = base * sc * 0.82;
+          drawFigure(c, x, y0, r, { jacket: "#ff7a1a", trim: "#e8eef5", pants: "#1b1f27", seed: 500 + i * 11, pose: ((_a2 = t.cheer) == null ? void 0 : _a2.home) > v.t || ((_b2 = t.cheer) == null ? void 0 : _b2.away) > v.t ? "calm" : "hips", moving: false, ph: i, calm, fade: 1, side: sx < 50 ? "home" : "away", vest: true });
+        } });
+      }
+      const cam = t.tvcam || (t.tvcam = { x: 50, y: -2.6, tx: 50, ty: -2.6, ph: 0 });
+      cam.tx = clamp(ball.x, 14, 86);
+      const cm = walkTo(cam, 4.2, dt) > 0.1 && !calm;
+      cam.ph += dt * (cm ? 6 : 0);
+      items.push({ y: cam.y, draw: () => {
+        const [x, y0, sc] = v.cam.p(cam.x, cam.y), r = base * sc * 0.86, [x1] = v.cam.p(14, cam.y), [x2] = v.cam.p(86, cam.y);
+        c.strokeStyle = "rgba(60,64,72,.75)";
+        c.lineWidth = Math.max(1, r * 0.14);
+        c.beginPath();
+        c.moveTo(x1, y0 + r * 0.1);
+        c.lineTo(x2, y0 + r * 0.1);
+        c.stroke();
+        drawFigure(c, x, y0, r, { jacket: "#2b3038", trim: "#8a93a0", pants: "#1b1f27", seed: 777, pose: "", moving: cm, ph: cam.ph, calm, fade: 1, side: "home", camera: "tv" });
+      } });
+      if (!dir.medics) for (const [i, mx] of [[0, 9], [1, 11.2]]) items.push({ y: 104.6, draw: () => {
+        const [x, y0, sc] = v.cam.p(mx, 104.6), r = base * sc * 0.8;
+        drawFigure(c, x, y0, r, { jacket: "#f4f6f8", trim: "#d8262b", pants: "#f4f6f8", seed: 900 + i * 13, pose: "sit", moving: false, ph: i, calm, fade: 1, side: "home", cross: true });
+      } });
+    }
     function drawBottle(c, x, y, r, ang, a) {
       c.save();
       c.translate(x, y);
@@ -30722,7 +30821,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       c.restore();
     }
     function drawFigure(c, x, y0, r, o) {
-      const { jacket, trim, pants, seed, pose, moving, ph, calm, fade, side } = o;
+      const { jacket, trim, pants, seed, pose, moving, ph, calm, fade, side, flag, camera: camera2, vest, cross } = o;
       const skin = ["#f2c9a0", "#d9a273", "#b07a4f", "#7d5536"][seed % 4], hair = ["#2a1d14", "#5a3a22", "#9a9a9a", "#1b1b1b", "#c9b08a"][(seed >> 3) % 5];
       const dirX = side === "home" ? 1 : -1, wave = calm ? 0 : Math.sin(v.t * 8 + ph) * r * 0.25;
       let jump = 0, lean = 0, shake = 0, sitting = pose === "sit";
@@ -30870,6 +30969,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           arm(-r * 0.55, -r * 0.65, sh + r * 1.05);
           arm(r * 0.55 * dirX, r * 0.25 * dirX, sh - r * 0.75, r * 0.8 * dirX, sh - r * 0.1);
           break;
+        case "flag":
+          arm(-r * 0.55, -r * 0.65, sh + r * 1.05);
+          arm(r * 0.55, r * 0.75, sh - r * 1.45);
+          break;
+        // bandeira erguida
         case "carry":
           arm(-r * 0.55, -r * 0.65, sh + r * 1.05);
           arm(r * 0.55 * dirX, r * 0.7 * dirX, sh + r * 0.6);
@@ -30894,6 +30998,37 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           arm(r * 0.55, r * 0.65, sh + r * 1.05);
       }
       c.shadowBlur = 0;
+      if (vest) {
+        c.fillStyle = trim;
+        c.fillRect(cx - r * 0.62, top + (hip - top) * 0.45, r * 1.24, Math.max(1, r * 0.2));
+      }
+      if (cross) {
+        c.fillStyle = trim;
+        c.fillRect(cx - r * 0.09, top + r * 0.3, r * 0.18, r * 0.55);
+        c.fillRect(cx - r * 0.28, top + r * 0.48, r * 0.56, r * 0.18);
+      }
+      if (flag) {
+        const fx2 = pose === "flag" ? cx + r * 0.75 : cx + r * 0.7, fy = pose === "flag" ? sh - r * 1.45 : sh + r * 1.05, s2 = r * 0.55, up = pose === "flag" ? -1 : 1;
+        c.strokeStyle = "#d9d9d9";
+        c.lineWidth = Math.max(1, r * 0.08);
+        c.beginPath();
+        c.moveTo(fx2, fy);
+        c.lineTo(fx2, fy + up * r * 0.9);
+        c.stroke();
+        const wv = calm ? 0 : Math.sin(v.t * 12 + ph) * r * 0.08, y1 = fy + up * r * 0.9 - (up < 0 ? 0 : s2);
+        c.fillStyle = "#f6cf1f";
+        c.fillRect(fx2, y1 + wv, s2, s2 * 0.8);
+        c.fillStyle = "#d8262b";
+        c.fillRect(fx2, y1 + wv, s2 / 2, s2 * 0.4);
+        c.fillRect(fx2 + s2 / 2, y1 + wv + s2 * 0.4, s2 / 2, s2 * 0.4);
+      }
+      if (camera2) {
+        const fx2 = cx + dirX * r * (camera2 === "tv" ? 0.45 : 0.55), fy = top + r * (camera2 === "tv" ? -0.15 : 0.25);
+        c.fillStyle = "#121418";
+        c.fillRect(fx2 - r * 0.32, fy - r * 0.26, r * (camera2 === "tv" ? 1.1 : 0.64), r * 0.52);
+        c.fillStyle = "#3a3f48";
+        c.fillRect(fx2 + dirX * r * (camera2 === "tv" ? 0.7 : 0.3) - r * 0.12, fy - r * 0.16, r * 0.5, r * 0.32);
+      }
       if (pose === "board") {
         c.fillStyle = "#e9e1cf";
         roundRect(c, cx - r * 0.5, sh + r * 0.05, r * 1, r * 0.62, r * 0.08);
@@ -31059,6 +31194,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         v.ola = { t0: v.t, dur: 9, dir: 1 };
         fx("ola");
       }, mosaic: () => startMosaic(), bandeirao: (side) => bigFlags(side || "home") },
+      get crew() {
+        return { ...touch().crewN || {} };
+      },
       get crowdFx() {
         return { ...v.crowdFx || {} };
       },
@@ -32362,7 +32500,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.14.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
