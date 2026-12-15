@@ -25632,6 +25632,18 @@ globalThis.SponsorArt = (() => {
       const m = v.model, names = m == null ? void 0 : m.coaches;
       if (!names) return;
       v.coachHit = [];
+      if (dir.coaches !== v.coaches) {
+        if (dir.coaches) {
+          for (const co of Object.values(dir.coaches)) {
+            co.pose = "";
+            co.until = 0;
+            co.cool = 0;
+            co.next = v.t + 2 + Math.random() * 3;
+            co.benchAt = 0;
+          }
+          v.coaches = dir.coaches;
+        } else dir.coaches = v.coaches || (v.coaches = {});
+      }
       for (const side of ["home", "away"]) {
         const co = coachState(side);
         if (!(v.t < co.benchAt)) {
@@ -25645,13 +25657,15 @@ globalThis.SponsorArt = (() => {
         }
         const bx = co.bx;
         if (dir.intro) {
-          if (co.y < 104) {
+          if (!co.entered) {
+            co.entered = true;
             co.x = 50 + (side === "home" ? 1 : -1);
             co.y = 109;
           }
           co.tx = bx + (side === "home" ? -3 : 3);
           co.ty = AREA_Y;
         } else if (dir.ended) {
+          co.entered = false;
           co.tx = 50 + (side === "home" ? 1.5 : -1.5);
           co.ty = 111;
           co.pose = "";

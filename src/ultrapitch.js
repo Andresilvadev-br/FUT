@@ -1482,13 +1482,21 @@ globalThis.UltraPitch = (() => {
       const m = v.model, names = m?.coaches;
       if (!names) return;
       v.coachHit = [];
+      // Posição dos técnicos fica no diretor do lance: tela remontada (troca de aba, intervalo) não os manda de volta ao túnel.
+      if (dir.coaches !== v.coaches) {
+        if (dir.coaches) {
+          for (const co of Object.values(dir.coaches)) { co.pose = ''; co.until = 0; co.cool = 0; co.next = v.t + 2 + Math.random() * 3; co.benchAt = 0; }
+          v.coaches = dir.coaches;
+        } else dir.coaches = v.coaches ||= {};
+      }
       for (const side of ['home', 'away']) {
         const co = coachState(side);
         if (!(v.t < co.benchAt)) { co.benchAt = v.t + .5; const nb = benchX(side, base * v.cam.p(BENCH_X[side], AREA_Y)[2]); if (co.bx != null && Math.abs(nb - co.bx) > .5) { co.tx = nb; co.next = v.t + 3; } co.bx = nb; }
         const bx = co.bx;
         // Entrada: saem do túnel junto com os times; fim de jogo: vão para o vestiário.
-        if (dir.intro) { if (co.y < 104) { co.x = 50 + (side === 'home' ? 1 : -1); co.y = 109; } co.tx = bx + (side === 'home' ? -3 : 3); co.ty = AREA_Y; }
-        else if (dir.ended) { co.tx = 50 + (side === 'home' ? 1.5 : -1.5); co.ty = 111; co.pose = ''; }
+        // (só uma vez por entrada: antes, ao pisar no gramado ele voltava para o túnel e ficava saindo e entrando)
+        if (dir.intro) { if (!co.entered) { co.entered = true; co.x = 50 + (side === 'home' ? 1 : -1); co.y = 109; } co.tx = bx + (side === 'home' ? -3 : 3); co.ty = AREA_Y; }
+        else if (dir.ended) { co.entered = false; co.tx = 50 + (side === 'home' ? 1.5 : -1.5); co.ty = 111; co.pose = ''; }
         else {
           if (co.pose && co.until <= v.t) { co.pose = ''; co.ty = AREA_Y; }
           if (!co.pose && v.t > co.next) {
