@@ -38,11 +38,23 @@ const output = process.argv[3] || 'highspeed.json';
       await page.locator('[data-input="coach-name"]').first().fill('Benchmark');
       await click('pick-open', 0); await click('pick-club', 1); await click('pick-confirm'); await click('start');
       await page.waitForSelector(action('advance'), { timeout: 120000 });
-      for (let i = 0; i < 12; i++) {
-        const close = page.locator('.modal-back button').filter({ hasText: /^(Depois|Começar|OK|Entendi|Fechar|Continuar)$/ }).first();
-        if (!(await close.isVisible())) break;
-        await close.click(); await page.waitForTimeout(100);
+      // A apresentação de criação pode terminar depois de o botão Jogar já existir.
+      // Só interagir com a carreira depois de fechar a cinemática e os avisos reais.
+      await page.locator('.cine-layer').waitFor({ state: 'hidden', timeout: 90000 });
+      for (let i = 0; i < 20; i++) {
+        const modal = page.locator('.modal-back').first();
+        if (!(await modal.isVisible())) { await page.waitForTimeout(350); if (!(await modal.isVisible())) break; }
+        const close = modal.locator('button').filter({ hasText: /^(Depois|Começar|OK|Entendi|Fechar|Continuar)$/ }).first();
+        if (await close.isVisible()) await close.click();
+        else {
+          const explicit = modal.locator('[data-action="close-modal"]').first();
+          if (await explicit.isVisible()) await explicit.click();
+          else await modal.click({ position: { x: 4, y: 4 } });
+        }
+        await page.waitForTimeout(350);
+        await page.locator('.cine-layer').waitFor({ state: 'hidden', timeout: 90000 });
       }
+      await page.locator('.modal-back').waitFor({ state: 'hidden', timeout: 15000 });
       await click('advance');
       await page.waitForSelector('#live .upx canvas', { timeout: 60000 });
       await click('live-speed', speed);
