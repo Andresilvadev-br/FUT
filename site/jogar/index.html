@@ -23452,8 +23452,12 @@ globalThis.SponsorArt = (() => {
     function replayStep(side, scorer, goalT, def) {
       return lazy(() => {
         const rec = d.rec || [];
-        if (d.replays === false || !rec.length || d.queue.some((q) => q.type === "full_time")) return [];
-        const t0 = Math.max(rec[0].t, goalT - 5.2), t1 = Math.min(rec[rec.length - 1].t, goalT + 0.9), rate = 0.72;
+        const mode = d.replays === false ? "off" : d.replayMode || "full";
+        const behind = d.queue.filter((q) => !q.textOnly).length >= 3;
+        const breakNext = d.queue.some((q) => ["half_time", "full_time", "extra_half", "second_half"].includes(q.type));
+        if (mode === "off" || behind || breakNext || !rec.length) return [];
+        const span = mode === "short" ? 2.8 : 5.2;
+        const t0 = Math.max(rec[0].t, goalT - span), t1 = Math.min(rec[rec.length - 1].t, goalT + 0.9), rate = 0.72;
         if (t1 - t0 < 1.5) return [];
         return [S(
           (t1 - t0) / rate + 0.5,
@@ -23697,6 +23701,9 @@ globalThis.SponsorArt = (() => {
       },
       set replays(on) {
         d.replays = on !== false;
+      },
+      set replayMode(m) {
+        d.replayMode = m;
       },
       get party() {
         return d.party && d.party.until > d.t ? d.party : null;
@@ -32202,6 +32209,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       scale *= 2.5;
       upClock(mm, match);
     } else if (dir.ended) scale = Math.min(scale, 1.6);
+    const sp = live.speed || 1;
+    let replayMode = slowmoOn() || sp <= 2 ? "full" : sp <= 4 ? "short" : "off";
+    if (replayMode === "full" && live.mms.length > 1) replayMode = "short";
+    dir.replayMode = replayMode;
     if (dir.replay) {
       if (match.finished || live.done) dir.skipReplay();
       else scale = Math.min(scale, 1.8);
@@ -32240,6 +32251,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       (_d2 = (_c2 = live == null ? void 0 : live.mms) == null ? void 0 : _c2[0]) == null ? void 0 : _d2.dir.invasion(kind);
     },
     catalog: () => activeCatalog(),
+    mms: () => ((live == null ? void 0 : live.mms) || []).map((mm) => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent })),
     mm: () => {
       var _a2;
       const mm = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0];

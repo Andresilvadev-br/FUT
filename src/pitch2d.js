@@ -1193,8 +1193,14 @@
     function replayStep(side, scorer, goalT, def) {
       return lazy(() => {
         const rec = d.rec || [];
-        if (d.replays === false || !rec.length || d.queue.some(q => q.type === 'full_time')) return [];
-        const t0 = Math.max(rec[0].t, goalT - 5.2), t1 = Math.min(rec[rec.length - 1].t, goalT + .9), rate = .72;
+        // Sem replay quando atrapalharia o ritmo: desligado nas opções, velocidade alta (8x), animação já atrasada
+        // (lances esperando na fila) ou intervalo/fim de jogo chegando. Em 4x e com vários jogos na tela, replay curto.
+        const mode = d.replays === false ? 'off' : d.replayMode || 'full';
+        const behind = d.queue.filter(q => !q.textOnly).length >= 3;
+        const breakNext = d.queue.some(q => ['half_time', 'full_time', 'extra_half', 'second_half'].includes(q.type));
+        if (mode === 'off' || behind || breakNext || !rec.length) return [];
+        const span = mode === 'short' ? 2.8 : 5.2;
+        const t0 = Math.max(rec[0].t, goalT - span), t1 = Math.min(rec[rec.length - 1].t, goalT + .9), rate = .72;
         if (t1 - t0 < 1.5) return [];
         return [S((t1 - t0) / rate + .5, () => { d.replay = { t0, t1, start: d.t, rate, side, scorer: scorer?.id || null }; d.replaySkip = false; d.owner = null; place(50, 50); },
           { pace: 1.4, over: p => kickoffSpot(p, def), done: () => d.replaySkip, end: () => { d.replay = null; d.replaySkip = false; d.replayN = (d.replayN || 0) + 1; } })];
@@ -1323,7 +1329,7 @@
       get intro() { return !!d.intro; },
       // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
       get replay() { return d.replay ? replayFrame() : null; }, get replayCount() { return d.replayN || 0; },
-      skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
+      skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, set replayMode(m) { d.replayMode = m; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;
   }

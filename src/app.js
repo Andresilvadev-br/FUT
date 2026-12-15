@@ -3916,7 +3916,12 @@
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) { dir.hurry?.(); scale *= 2.5; upClock(mm, match); }
     else if (dir.ended) scale = Math.min(scale, 1.6);
-    // Replay do gol: assistível mesmo em 4x/8x (o motor não espera; o campinho alcança depois). Jogo acabado: pula.
+    // Replay do gol: completo em 1x/2x (ou com "Lance em 1x" ligado), curto em 4x e com vários jogos na tela, nenhum
+    // em 8x. O motor não espera; o campinho alcança depois. Jogo acabado: pula.
+    const sp = live.speed || 1;
+    let replayMode = slowmoOn() || sp <= 2 ? 'full' : sp <= 4 ? 'short' : 'off';
+    if (replayMode === 'full' && live.mms.length > 1) replayMode = 'short';
+    dir.replayMode = replayMode;
     if (dir.replay) { if (match.finished || live.done) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
     // Fluidez: o ritmo muda suave (aceleração e câmera lenta entram e saem em ~0,4 s), nunca aos trancos.
     const real = Math.min(.1, elapsed / 1000);
@@ -3946,7 +3951,7 @@
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
   window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
-    mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
+    mms: () => (live?.mms || []).map(mm => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent })), mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
     sub: side => { const mm = live?.mms?.[0]; if (!mm) return null; const match = live.entries[mm.index].match, squad = V2.liveSquad(match, side), out = squad.onPitch.find(item => item.slotPos !== 'GOL'), inn = squad.bench[0]; if (!out || !inn) return null; V2.liveDecide(match, side, { sub: { out: out.id, in: inn.id } }); return { out: out.id, in: inn.id }; }, results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
