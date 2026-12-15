@@ -676,7 +676,7 @@ test('escalação em grade: arrastar muda formação e vagas, o motor joga com a
   assert.equal(setup.tactic.formation, club.tactic.formation);
   assert.equal(V2.motor.FORMATIONS[setup.tactic.formation].length, 11);
   assert.equal(setup.tactic.lineup[0], club.tactic.grid.gol);
-  assert.ok(setup.tactic.bench.length <= 9 && setup.tactic.bench.every(id => !setup.tactic.lineup.includes(id)));
+  assert.ok(setup.tactic.bench.length <= 12 && setup.tactic.bench.every(id => !setup.tactic.lineup.includes(id)));
   // Vaga sem lateral esquerdo: o ME vira ala (LE) para o motor.
   assert.equal(V2.gridSlots(V2.SHAPES['3-5-2']).find(s => s.key === 'me').position, 'LE');
   // Improvisação: goleiro no ataque rende muito menos que na posição.
@@ -833,17 +833,19 @@ test('troca: o vendedor recusa quem não serve, aponta quem quer e faz contrapro
 test('banco de reservas: o mostrado é o gravado e não relacionado entra trocando com reserva', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'banco');
   const club = state.clubs['bra-1-1'];
+  // Elenco fictício tem 22: reforça com três para sobrar um não relacionado além dos 12 do banco.
+  for (const i of [40, 41, 42]) club.players.push(V2.fictionalPlayer(club.id, i, 60, 'MEI'));
   const shown = V2.benchList(club);
-  assert.equal(shown.length, 9);
+  assert.equal(shown.length, 12);
   const onPitch = new Set(Object.values(V2.gridOf(club)));
   const outsider = club.players.find(p => !onPitch.has(p.id) && !shown.includes(p.id) && p.position !== 'GOL');
   // Banco automático (nunca editado): soltar o não relacionado sobre um reserva troca os dois.
   V2.moveInGrid(state, club.id, outsider.id, 'p:' + shown[3]);
   assert.ok(club.tactic.bench.includes(outsider.id) && !club.tactic.bench.includes(shown[3]));
-  assert.equal(club.tactic.bench.length, 9);
+  assert.equal(club.tactic.bench.length, 12);
   // Tirar do banco não traz outro de volta sozinho, e a escolha não muda com a rodada.
   V2.moveInGrid(state, club.id, outsider.id, 'fora');
-  assert.equal(V2.benchList(club).length, 8);
+  assert.equal(V2.benchList(club).length, 11);
   assert.ok(!V2.benchList(club).includes(outsider.id));
   V2.moveInGrid(state, club.id, outsider.id, 'banco');
   assert.deepEqual(V2.benchList(club), club.tactic.bench);
@@ -851,7 +853,7 @@ test('banco de reservas: o mostrado é o gravado e não relacionado entra trocan
   const hurt = club.players.find(p => p.id === club.tactic.bench[0]);
   hurt.injury = 3;
   const now = V2.benchList(club);
-  assert.ok(!now.includes(hurt.id) && now.length === 9 && club.tactic.bench.slice(1).every(id => now.includes(id)));
+  assert.ok(!now.includes(hurt.id) && now.length === 12 && club.tactic.bench.slice(1).every(id => now.includes(id)));
 });
 
 test('competições do patch: sem estaduais e regionais, grupos + mata-mata, Copa do Mundo e seleção', () => {

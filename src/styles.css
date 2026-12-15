@@ -1202,3 +1202,4 @@ img, svg { -webkit-user-drag: none; }
 [data-calm="1"] .turn-handoff .turn-who { animation: none; }
 @media (prefers-reduced-motion: reduce) { .turn-handoff .turn-who { animation: none; } }
 .bf-center > .button.primary { white-space: normal; line-height: 1.2; min-height: 38px; height: auto; padding: 6px 10px; }
+.mk-nat { margin-left: 4px; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: var(--faint); }

@@ -23,7 +23,7 @@
   const sideLabel = { D: 'Direito', E: 'Esquerdo', A: 'Ambos' };
   let route = 'home', view = 'squad', draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
-  let market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' };
+  let market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '' };
   let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', gridPick = '', presetName = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals', financeTab = 'resumo';
   let theme = 'dark';
   try { theme = localStorage.getItem(key + 'theme') === 'light' ? 'light' : 'dark'; } catch { /* preferências indisponíveis */ }
@@ -985,6 +985,17 @@
   const rowsThatFit = (reserved, row = 29) => Math.max(6, Math.floor((window.innerHeight - reserved) / row));
   // Faixas de overall do Mercado: de/até no número que o jogo mostra (o limite de cima fica na faixa seguinte).
   const OVR_BANDS = [['0-45', 'Overall até 45'], ['45-60', 'Overall 45 – 60'], ['60-75', 'Overall 60 – 75'], ['75-0', 'Overall 75+']];
+  // Países dos jogadores do banco (o banco fictício não tem nacionalidade: o filtro some).
+  let natCache = null;
+  function marketNations() {
+    const pool = [...Object.values(career.clubs), ...V2.worldClubs(career)];
+    if (natCache?.pool === pool.length) return natCache.list;
+    const seen = new Set();
+    for (const other of pool) for (const player of other.players) if (player.nat) seen.add(player.nat);
+    const list = [...seen].sort((a, b) => V2.countryName(a).localeCompare(V2.countryName(b), 'pt-BR'));
+    natCache = { pool: pool.length, list };
+    return list;
+  }
   function marketSearch(club) {
     const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split('-').map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [], watched = marketTab === 'observados' ? new Set(club.watch || []) : null;
@@ -996,6 +1007,8 @@
         if (player.loan || player.age > age || (watched && !watched.has(player.id))) continue;
         if (market.ovr) { const shown = F(player.skill); if (shown < ovrMin || (ovrMax && shown >= ovrMax)) continue; }
         if (market.pos && posCode(player) !== market.pos) continue;
+        // Nacionalidade (regra de estrangeiros): do país do clube, estrangeiros ou um país.
+        if (market.nat && (market.nat === 'nac' ? (player.nat || other.country) !== club.country : market.nat === 'estr' ? (player.nat || other.country) === club.country : player.nat !== market.nat)) continue;
         if (q && !plain(player.name).includes(q)) continue;
         if (price < Infinity && V2.playerPrice(player) > price) continue;
         found.push([player, other]);
@@ -1020,7 +1033,7 @@
       '<th class="num">Valor</th><th class="col-traits">Caract.</th><th></th></tr></thead><tbody>' + shown.map(([player, owner]) => {
         const a = attrs(player), pick = selected?.club === owner.id && selected?.id === player.id, human = isHuman(owner.id);
         return '<tr class="pos-' + player.position + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(owner.id + '|' + player.id) + '" tabindex="0">' +
-          '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + esc(player.name) + '</td>' +
+          '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + esc(player.name) + (player.nat ? ' <small class="mk-nat" title="' + esc(V2.countryName(player.nat)) + '">' + esc(player.nat) + '</small>' : '') + '</td>' +
           '<td><span class="club-label">' + crest(owner, 'tiny') + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + F(player.skill) + '</b></td>' +
           '<td class="num">' + player.age + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td>' +
           '<td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + t + '</span>').join('') + '</td>' +
@@ -1072,11 +1085,13 @@
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) : [];
     const select = (name, label, first, items) => '<select data-input="mk-' + name + '" aria-label="' + label + '" class="' + (market[name] ? 'on' : '') + '"><option value="">' + first + '</option>' +
       items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select>';
+    const nats = marketNations();
     const filters = '<div class="market-filters">' +
       '<input type="search" class="mk-name" data-input="mk-q" placeholder="Nome do jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off">' +
       select('pos', 'Posição', 'Posição: todas', marketPositions) +
       select('league', 'Liga', 'Liga: todas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
       select('club', 'Clube', market.league ? 'Clube: todos' : 'Clube: escolha a liga', clubs.map(entry => [entry.id, entry.name])) +
+      (nats.length ? select('nat', 'Nacionalidade', 'Nacionalidade: todas', [['nac', 'Só de ' + V2.countryName(club.country)], ['estr', 'Só estrangeiros'], ...nats.map(code => [code, V2.countryName(code)])]) : '') +
       select('trait', 'Característica', 'Característica', marketTraits) +
       select('ovr', 'Faixa de overall', 'Overall: qualquer', OVR_BANDS) +
       select('age', 'Idade máxima', 'Idade: qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
@@ -1170,8 +1185,8 @@
       
       '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + (pick ? ' picking' : '') + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? ' horiz' : '') + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
       '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
-      '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/9</small></h3></div><div class="drop-list" data-drop="banco">' +
-      bench.map(player => playerChip(club, player, coming, 'banco')).join('') + Array.from({ length: Math.max(0, 9 - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: '#f4f4f4' }) + '</div>').join('') + '</div>' +
+      '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/' + V2.BENCH_SIZE + '</small></h3></div><div class="drop-list" data-drop="banco">' +
+      bench.map(player => playerChip(club, player, coming, 'banco')).join('') + Array.from({ length: Math.max(0, V2.BENCH_SIZE - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: '#f4f4f4' }) + '</div>').join('') + '</div>' +
       '<div class="list-head"><h3>Jogadores disponíveis <small>' + rest.length + '</small></h3></div><div class="drop-list rest" data-drop="fora">' + rest.map(player => playerChip(club, player, coming, 'fora')).join('') + '</div></section>' +
       '<section class="tactic-box"><div class="tactic-fields">' +
       '<label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? '' : '<option value="" selected>Personalizada (' + esc(name) + ')</option>') +
@@ -4697,7 +4712,7 @@
       }
       case 'skip-close': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; render(); break;
       case 'skip-tables': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; view = 'tables'; render(); break;
-      case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '' }; marketPage = 0; render(); break;
+      case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '' }; marketPage = 0; render(); break;
       case 'market-tab': marketTab = value; marketPage = 0; market.q = ''; render(); break;
       case 'watch-player': {
         const watching = V2.toggleWatch(career, selectedClub().id, value);
@@ -5509,7 +5524,7 @@
         case 'screen-pref': window.BRASFCMobile?.setPref(value); announce(value === 'deitada' ? 'Tela deitada.' : value === 'em-pe' ? 'Tela em pé.' : 'A tela gira com o celular.'); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
-        case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price':
+        case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price': case 'mk-nat':
           market[field.dataset.input.slice(3)] = value; marketPage = 0;
           if (field.dataset.input === 'mk-league') market.club = '';
           render(); return;
@@ -5644,7 +5659,7 @@
         if (el.classList.contains('off')) return from ? from !== 'gol' : holes;
         return true;
       }
-      if (target === 'banco') return !onBench && benchCount < 9;
+      if (target === 'banco') return !onBench && benchCount < V2.BENCH_SIZE;
       return !el.closest('[data-drop="fora"]') || Boolean(from) || onBench;
     });
   }

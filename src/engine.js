@@ -595,6 +595,17 @@ globalThis.V2 = (() => {
         if (!(player.contract >= 1)) player.contract = 1 + hash(player.id + '|contrato') % 4;
       }
     }
+    // Banco de 12 (antes 9): o banco escolhido pelo treinador humano em saves antigos ganha os 3 melhores restantes.
+    if ((state.benchSize || 9) < BENCH_SIZE) {
+      for (const id of humans) {
+        const club = state.clubs[id];
+        if (!club || !Array.isArray(club.tactic.bench)) continue;
+        const lineup = lineUp(club);
+        const extra = benchOf(club, lineup, null, BENCH_SIZE).filter(pid => !club.tactic.bench.includes(pid));
+        club.tactic.bench = [...club.tactic.bench, ...extra].slice(0, Math.max(club.tactic.bench.length, BENCH_SIZE));
+      }
+      state.benchSize = BENCH_SIZE;
+    }
     // Economia 2 (curva exponencial do Brasfoot): saves antigos recebem salários e cota de TV na escala nova.
     if ((state.economy || 1) < 2 && state.leagues) {
       for (const club of Object.values(state.clubs)) for (const player of club.players) if (!player.youth) player.salary = salaryDemand(player);
@@ -803,19 +814,21 @@ globalThis.V2 = (() => {
     club.tactic.starters = ids;
     return club.tactic.grid;
   }
-  // Banco de reservas escolhido pelo treinador (até 9, o banco do motor). Sem escolha, o motor monta o melhor banco.
+  // O motor aceita até 12 reservas na partida (o banco automático do BRASFC original tem 9).
+  const BENCH_SIZE = 12;
+  // Banco de reservas escolhido pelo treinador (até 12, o banco do motor). Sem escolha, o motor monta o melhor banco.
   function benchList(club, fixture = null) {
     const lineup = lineUp(club, fixture);
     const starters = new Set(lineup.map(player => player.id));
     const squad = club.players.filter(player => available(player, fixture)).map(squadPlayer);
-    const auto = M.bestBench(squad, lineup.map(player => player.id));
+    const auto = M.bestBench(squad, lineup.map(player => player.id), { size: BENCH_SIZE });
     if (!Array.isArray(club.tactic.bench)) return auto;
     const usable = new Set(squad.map(player => player.id));
     const mine = club.tactic.bench.filter(id => usable.has(id) && !starters.has(id));
     // O banco escolhido não muda sozinho: só quem ficou indisponível (lesão, suspensão, venda ou virou titular)
     // ganha substituto automático. Quem o treinador tirou do banco não volta por conta própria.
     const lost = club.tactic.bench.filter(id => !usable.has(id) || starters.has(id)).length;
-    return [...mine, ...auto.filter(id => !mine.includes(id)).slice(0, lost)].slice(0, M.MATCH_BENCH_SIZE);
+    return [...mine, ...auto.filter(id => !mine.includes(id)).slice(0, lost)].slice(0, BENCH_SIZE);
   }
   // Arrastar e soltar. Destinos: uma vaga da grade, 'banco', 'fora' (não relacionados) ou 'p:<id>' (sobre outro jogador).
   // Sempre encaixa: titular sobre titular troca os dois; titular numa vaga livre muda a formação; reserva sobre titular
@@ -836,7 +849,7 @@ globalThis.V2 = (() => {
     const usable = id => { const entry = club.players.find(p => p.id === id); if (entry?.injury > 0) throw Error(entry.name + ' está lesionado.'); };
     const finish = () => {
       saveGrid(club, grid);
-      club.tactic.bench = bench.filter(id => club.players.some(p => p.id === id)).slice(0, M.MATCH_BENCH_SIZE);
+      club.tactic.bench = bench.filter(id => club.players.some(p => p.id === id)).slice(0, BENCH_SIZE);
       return { grid: club.tactic.grid, bench: club.tactic.bench };
     };
     const from = where(playerId);
@@ -856,7 +869,7 @@ globalThis.V2 = (() => {
     if (target === 'banco') {
       if (from.bench !== undefined) return finish();
       usable(playerId);
-      if (bench.length >= M.MATCH_BENCH_SIZE) throw Error('O banco já tem ' + M.MATCH_BENCH_SIZE + ' reservas: solte sobre um deles para trocar.');
+      if (bench.length >= BENCH_SIZE) throw Error('O banco já tem ' + BENCH_SIZE + ' reservas: solte sobre um deles para trocar.');
       lift(playerId); bench.push(playerId);
       return finish();
     }
@@ -942,9 +955,11 @@ globalThis.V2 = (() => {
     if (!club.tactic.presets?.[index]) throw Error('Escalação salva não encontrada.');
     club.tactic.presets.splice(index, 1);
   }
-  function benchOf(club, lineup, fixture = null) {
+  // Banco automático: 12 para o treinador humano (o que a tela mostra); 9, como no BRASFC original, para a CPU,
+  // assim as partidas de referência e os saves antigos continuam idênticos.
+  function benchOf(club, lineup, fixture = null, size = M.MATCH_BENCH_SIZE) {
     const squad = club.players.filter(player => available(player, fixture)).map(squadPlayer);
-    return M.bestBench(squad, lineup.map(player => player.id));
+    return M.bestBench(squad, lineup.map(player => player.id), { size });
   }
   function strength(lineup, shortRest = false) {
     return lineup.reduce((total, player) => total + player.skill * (0.8 + (player.fitness - (shortRest ? 12 : 0)) / 500), 0) / Math.max(1, lineup.length);
@@ -963,7 +978,7 @@ globalThis.V2 = (() => {
   // Tática avançada desativada: instruções finas, funções, ordens individuais e liberdade guardadas em saves antigos
   // deixam de valer; o time joga com formação, mentalidade, estilo, marcação e corredor de ataque.
   const ADVANCED_TACTICS = globalThis.BRASFC_ADVANCED_TACTICS === true;
-  function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false) {
+  function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false, human = false) {
     const all = eligible || club.players.filter(player => available(player, fixture));
     const squad = all.map((player, index) => squadPlayer(player, index, positionAware));
     const base = instructionsFor(club.tactic);
@@ -995,7 +1010,7 @@ globalThis.V2 = (() => {
           attributes, age: player.age, ...(player.secondary?.length ? { secondary: player.secondary } : {}), ...(retained ? { matchReadiness: retained } : {}),
           condition: clamp(player.condition - (shortRest ? 12 : 0) - (retained ? (retained.returning ? 6 : 0) + retained.load * .06 : 0), 30, 100) };
       }),
-      tactic: { formation: club.tactic.formation, lineup: lineup.map(player => player.id), bench: Array.isArray(club.tactic.bench) ? benchList(club, fixture) : benchOf(club, lineup, fixture), mentality: club.tactic.mentality, style: club.tactic.style, ...(instructions ? { instructions } : {}),
+      tactic: { formation: club.tactic.formation, lineup: lineup.map(player => player.id), bench: Array.isArray(club.tactic.bench) ? benchList(club, fixture) : benchOf(club, lineup, fixture, human ? BENCH_SIZE : undefined), mentality: club.tactic.mentality, style: club.tactic.style, ...(instructions ? { instructions } : {}),
         ...(custom && club.tactic.orders ? { playerOrders: club.tactic.orders } : {}), ...(Array.isArray(roles) ? { roles } : {}),
         ...(custom && [1, 2, 3].includes(club.tactic.freedom) ? { freedom: club.tactic.freedom } : {}) },
       ...(familiarity ? { familiarity } : {}),
@@ -1057,7 +1072,7 @@ globalThis.V2 = (() => {
     const alternate = context.equilibrium !== false;
     if (human) {
       const lineup = lineUp(club, fixture, alternate);
-      return { lineup, setup: lineup.length === 11 ? teamSetup(club, fixture, lineup, shortRest, true, undefined, context.positionAware) : null };
+      return { lineup, setup: lineup.length === 11 ? teamSetup(club, fixture, lineup, shortRest, true, undefined, context.positionAware, true) : null };
     }
     const profile = M.COACH_PROFILES[club.tactic.coach] || clubProfile(club);
     const players = club.players.filter(player => available(player, fixture));
@@ -5792,7 +5807,7 @@ globalThis.V2 = (() => {
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
-    rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
+    BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

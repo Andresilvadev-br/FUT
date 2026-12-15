@@ -1149,3 +1149,31 @@ html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
 .mm-bubble.card.r::before { background: #d8262b; }
 .mm-bubble.medic::before { width: 12px; height: 12px; background: linear-gradient(#d8262b, #d8262b) center / 3px 100% no-repeat, linear-gradient(#d8262b, #d8262b) center / 100% 3px no-repeat, #fff; }
 @media (prefers-reduced-motion: reduce) { .mm-lower { transition: none; } }
+
+/* Celular deitado: nada cortado. Filtros do mercado quebram em linhas com largura suficiente para o texto,
+   a tabela perde a coluna de características e as ações ficam em duas colunas; finanças em 3 cartões por linha;
+   estádio em uma coluna. */
+html[data-mob="land"] .market-filters { grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)); gap: 5px; padding: 6px; }
+html[data-mob="land"] .market-filters input, html[data-mob="land"] .market-filters select { font-size: 13px; min-height: 28px; }
+html[data-mob="land"] .market-filters select { padding-left: 7px; padding-right: 20px; text-overflow: ellipsis; }
+html[data-mob="land"] .market-table .col-traits { display: none; }
+html[data-mob="land"] .market-table td.name { white-space: normal; max-width: 140px; line-height: 1.15; }
+html[data-mob="land"] .market-table .club-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; }
+html[data-mob="land"] .mk-acts { grid-template-columns: auto auto; gap: 4px; }
+html[data-mob="land"] .mk-acts > button { padding-left: 8px; padding-right: 8px; }
+html[data-mob="land"] .market-table :is(th, td) { padding-left: 5px; padding-right: 5px; }
+html[data-mob="land"] .mk-acts > .mk-gap { display: none; }
+html[data-mob="land"] .mk-acts > :nth-child(3) { grid-column: 1 / -1; }
+html[data-mob="land"] .fin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+html[data-mob="land"] .std-cols { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="land"] .std-rename { flex-wrap: wrap; }
+html[data-mob="land"] .std-rename input { flex-basis: 160px; }
+@media (max-width: 820px) {
+  html[data-mob="land"] .mk-acts { grid-template-columns: 1fr; gap: 3px; }
+  html[data-mob="land"] .mk-acts > button { min-height: 24px; padding-top: 2px; padding-bottom: 2px; }
+  html[data-mob="land"] .market-table td.name { max-width: 118px; }
+  html[data-mob="land"] .squad-table:not(.market-table) :is(th, td):nth-child(3) { display: none; }
+}
+html[data-mob="land"] .bf-lineup .tactic-fields { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
+html[data-mob="land"] .bf-lineup .tactic-fields select { padding-left: 6px; padding-right: 18px; text-overflow: ellipsis; }
+html[data-mob="land"] .fin-kpi small, html[data-mob="land"] .fin-kpi em { white-space: normal; }
