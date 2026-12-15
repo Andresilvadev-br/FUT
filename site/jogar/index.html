@@ -23979,6 +23979,7 @@ globalThis.SponsorArt = (() => {
       weather,
       big,
       seed,
+      week: info.week || 1,
       home: hp,
       away: ap,
       kits: kitPair(hp, ap),
@@ -24963,14 +24964,26 @@ globalThis.SponsorArt = (() => {
           poly(b, [P2(x0, y0), P2(x1, y0), P2(x1, y1), P2(x0, y1)]);
           b.fill();
         }
-        if (pl === 0) {
+        const wet = m.weather === "chuva", wear = clamp((0.25 + (m.week || 1) / 38 * 0.75) * [1, 0.6, 0.3][pl] + (wet ? 0.2 : 0), 0, 1);
+        if (wear > 0.08) {
           b.save();
           poly(b, corners);
           b.clip();
-          for (const [x, y, r2] of [[5, 50, 6], [95, 50, 6], [50, 50, 7], [11, 50, 4], [89, 50, 4]]) {
-            b.fillStyle = "rgba(132,112,70,.28)";
-            ellipseOnPitch(b, cam, x, y, r2);
-            b.fill();
+          const r = rng(m.seed + 41), mud = wet ? [92, 70, 44] : [150, 128, 84];
+          const spots = [[4.5, 50, 4, 7, 1], [95.5, 50, 4, 7, 1], [10.5, 50, 2.2, 2, 0.8], [89.5, 50, 2.2, 2, 0.8], [50, 50, 6, 5, 0.7], [30, 12, 9, 2.4, 0.35], [70, 88, 9, 2.4, 0.35], [30, 88, 9, 2.4, 0.35], [70, 12, 9, 2.4, 0.35]];
+          for (const [x, y, rx, ry, k] of spots) {
+            const n = 3 + Math.round(wear * 6 * k);
+            for (let i = 0; i < n; i++) {
+              const ox = x + (r() - 0.5) * rx * 1.2, oy = y + (r() - 0.5) * ry * 1.6, sz = (0.6 + r() * 0.8) * Math.min(rx, ry) * (0.45 + wear * 0.55);
+              b.fillStyle = "rgba(" + mud.join(",") + "," + (0.1 + wear * 0.26 * k + r() * 0.06).toFixed(3) + ")";
+              blotch(b, cam, ox, oy, sz, r);
+            }
+          }
+          if (wet) {
+            for (const [x, y] of [[6, 46], [94, 54], [48, 52]]) {
+              b.fillStyle = night ? "rgba(220,230,255,.16)" : "rgba(200,215,235,.14)";
+              blotch(b, cam, x + (r() - 0.5) * 3, y + (r() - 0.5) * 4, 2 + r() * 1.5, r);
+            }
           }
           b.restore();
         }
@@ -25785,6 +25798,7 @@ globalThis.SponsorArt = (() => {
           c.restore();
         }
       }
+      drawScuffs(c, dir, players, base);
       const ball = dir.ball;
       const [bx, by, bs] = cam.p(ball.x, ball.y);
       if (cfg.shadows > 0) {
@@ -26086,6 +26100,32 @@ globalThis.SponsorArt = (() => {
         c.lineWidth = u * 0.6;
         c.beginPath();
         c.arc(0, 0, u * 4, 0, 7);
+        c.stroke();
+      }
+      c.restore();
+    }
+    function drawScuffs(c, dir, players, base) {
+      const list = dir.scuffs || (dir.scuffs = []), wet = v.model.weather === "chuva";
+      for (const p of players) {
+        if (!p.pose || p.ref || p.medic || p.y > 100) continue;
+        const kind = p.pose === "slide" ? "slide" : p.pose === "dive" ? "dive" : p.pose === "down" ? "down" : null;
+        if (!kind) continue;
+        const key = p.id + ":" + kind + ":" + Math.round((p.poseUntil || 0) * 10);
+        if (list.some((s) => s.key === key)) continue;
+        const ang = Math.atan2((p.vy || 0) * 0.68, (p.vx || 0) * 1.05);
+        list.push({ key, x: p.x, y: p.y, ang, len: kind === "slide" ? 3.2 : kind === "dive" ? 2.4 : 1.2, wet });
+        if (list.length > 140) list.shift();
+      }
+      if (!list.length) return;
+      c.save();
+      for (const s of list) {
+        const [x0, y0, sc] = v.cam.p(s.x - Math.cos(s.ang) * s.len * 0.5, s.y - Math.sin(s.ang) * s.len * 0.5), [x1, y1] = v.cam.p(s.x + Math.cos(s.ang) * s.len * 0.5, s.y + Math.sin(s.ang) * s.len * 0.5);
+        c.strokeStyle = s.wet ? "rgba(78,58,36,.5)" : "rgba(140,118,76,.32)";
+        c.lineCap = "round";
+        c.lineWidth = Math.max(1.2, base * sc * (s.wet ? 0.55 : 0.38));
+        c.beginPath();
+        c.moveTo(x0, y0);
+        c.lineTo(x1, y1);
         c.stroke();
       }
       c.restore();
@@ -27036,6 +27076,17 @@ globalThis.SponsorArt = (() => {
     c.arcTo(x, y + h, x, y, r);
     c.arcTo(x, y, x + w, y, r);
     c.closePath();
+  }
+  function blotch(c, cam, cx, cy, rad, r) {
+    const k1 = r() * 6.28, k2 = r() * 6.28, a1 = 0.18 + r() * 0.2, a2 = 0.1 + r() * 0.15;
+    c.beginPath();
+    for (let a = 0; a <= 6.3; a += 0.3) {
+      const rr = rad * (1 + Math.sin(a * 2 + k1) * a1 + Math.sin(a * 3 + k2) * a2);
+      const [x, y] = cam.p(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 105 / 68);
+      a ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.closePath();
+    c.fill();
   }
   function ellipseOnPitch(c, cam, cx, cy, r) {
     c.beginPath();

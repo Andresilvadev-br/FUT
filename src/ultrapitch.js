@@ -301,7 +301,7 @@ globalThis.UltraPitch = (() => {
       architecture, variant, tiers, roof: roofLevel > 0, roofLevel, size, scenery, capacity,
       standColors: ['concreto', 'neutro', 'clube', 'listras'][level('seats', Math.min(2, band + 1), 3)],
       lights: level('lights', Math.min(3, band), 3), screen: level('screen', band >= 2 ? 1 : 0, 2), access: level('access', Math.max(0, band - 1), 3), pitch: level('pitch', 1, 2),
-      stadiumName: info.stadiumName || '', crowd, occupancy, time, weather, big, seed,
+      stadiumName: info.stadiumName || '', crowd, occupancy, time, weather, big, seed, week: info.week || 1,
       home: hp, away: ap, kits: kitPair(hp, ap),
       awayShare: clamp(info.awayShare ?? (big ? .12 : .07), .03, .2),
       seats: look.stadium?.seats || hp.primary,
@@ -943,9 +943,23 @@ globalThis.UltraPitch = (() => {
           b.fillStyle = light ? shade(base, [.05, .08, .11][pl]) : shade(base, [-.02, -.04, -.06][pl]);
           poly(b, [P2(x0, y0), P2(x1, y0), P2(x1, y1), P2(x0, y1)]); b.fill();
         }
-        if (pl === 0) { // grama comum: falhas na pequena área e no meio-campo
+        // Desgaste: cresce ao longo da temporada (rodada) e é menor num gramado melhor; com chuva vira lama.
+        const wet = m.weather === 'chuva', wear = clamp((.25 + (m.week || 1) / 38 * .75) * [1, .6, .3][pl] + (wet ? .2 : 0), 0, 1);
+        if (wear > .08) {
           b.save(); poly(b, corners); b.clip();
-          for (const [x, y, r2] of [[5, 50, 6], [95, 50, 6], [50, 50, 7], [11, 50, 4], [89, 50, 4]]) { b.fillStyle = 'rgba(132,112,70,.28)'; ellipseOnPitch(b, cam, x, y, r2); b.fill(); }
+          const r = rng(m.seed + 41), mud = wet ? [92, 70, 44] : [150, 128, 84];
+          const spots = [[4.5, 50, 4, 7, 1], [95.5, 50, 4, 7, 1], [10.5, 50, 2.2, 2, .8], [89.5, 50, 2.2, 2, .8], [50, 50, 6, 5, .7], [30, 12, 9, 2.4, .35], [70, 88, 9, 2.4, .35], [30, 88, 9, 2.4, .35], [70, 12, 9, 2.4, .35]];
+          for (const [x, y, rx, ry, k] of spots) {
+            const n = 3 + Math.round(wear * 6 * k);
+            for (let i = 0; i < n; i++) {
+              const ox = x + (r() - .5) * rx * 1.2, oy = y + (r() - .5) * ry * 1.6, sz = (.6 + r() * .8) * Math.min(rx, ry) * (.45 + wear * .55);
+              b.fillStyle = 'rgba(' + mud.join(',') + ',' + (.1 + wear * .26 * k + r() * .06).toFixed(3) + ')';
+              blotch(b, cam, ox, oy, sz, r);
+            }
+          }
+          if (wet) { // poças: brilho do céu (ou dos refletores) nas áreas que mais encharcam
+            for (const [x, y] of [[6, 46], [94, 54], [48, 52]]) { b.fillStyle = night ? 'rgba(220,230,255,.16)' : 'rgba(200,215,235,.14)'; blotch(b, cam, x + (r() - .5) * 3, y + (r() - .5) * 4, 2 + r() * 1.5, r); }
+          }
           b.restore();
         }
         if (grass === 'circulos') { b.save(); poly(b, corners); b.clip(); b.strokeStyle = 'rgba(255,255,255,.06)'; for (let r = 8; r < 70; r += 8) { b.lineWidth = 4; ellipseOnPitch(b, cam, 50, 50, r); b.stroke(); } b.restore(); }
@@ -1447,6 +1461,7 @@ globalThis.UltraPitch = (() => {
           c.restore();
         }
       }
+      drawScuffs(c, dir, players, base);
       const ball = dir.ball;
       const [bx, by, bs] = cam.p(ball.x, ball.y);
       // sombras
@@ -1578,6 +1593,29 @@ globalThis.UltraPitch = (() => {
         c.fillStyle = '#1c2430'; c.beginPath(); c.arc(-u * .8, u * .8, u * 1.1, 0, 7); c.fill();
       } else if (kind === 'spot') {
         c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, u * 2.2, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = u * .6; c.beginPath(); c.arc(0, 0, u * 4, 0, 7); c.stroke();
+      }
+      c.restore();
+    }
+    // Marcas do jogo no gramado: carrinho, queda e mergulho do goleiro deixam marcas que ficam até o fim
+    // (guardadas no diretor, sobrevivem à troca de tela). Na chuva a marca é lama, maior e mais escura.
+    function drawScuffs(c, dir, players, base) {
+      const list = dir.scuffs || (dir.scuffs = []), wet = v.model.weather === 'chuva';
+      for (const p of players) {
+        if (!p.pose || p.ref || p.medic || p.y > 100) continue;
+        const kind = p.pose === 'slide' ? 'slide' : p.pose === 'dive' ? 'dive' : p.pose === 'down' ? 'down' : null;
+        if (!kind) continue;
+        const key = p.id + ':' + kind + ':' + Math.round((p.poseUntil || 0) * 10);
+        if (list.some(s => s.key === key)) continue;
+        const ang = Math.atan2((p.vy || 0) * .68, (p.vx || 0) * 1.05);
+        list.push({ key, x: p.x, y: p.y, ang, len: kind === 'slide' ? 3.2 : kind === 'dive' ? 2.4 : 1.2, wet });
+        if (list.length > 140) list.shift();
+      }
+      if (!list.length) return;
+      c.save();
+      for (const s of list) {
+        const [x0, y0, sc] = v.cam.p(s.x - Math.cos(s.ang) * s.len * .5, s.y - Math.sin(s.ang) * s.len * .5), [x1, y1] = v.cam.p(s.x + Math.cos(s.ang) * s.len * .5, s.y + Math.sin(s.ang) * s.len * .5);
+        c.strokeStyle = s.wet ? 'rgba(78,58,36,.5)' : 'rgba(140,118,76,.32)'; c.lineCap = 'round'; c.lineWidth = Math.max(1.2, base * sc * (s.wet ? .55 : .38));
+        c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
       }
       c.restore();
     }
@@ -2050,6 +2088,17 @@ globalThis.UltraPitch = (() => {
   function poly(c, pts) { c.beginPath(); pts.forEach(([x, y], i) => i ? c.lineTo(x, y) : c.moveTo(x, y)); c.closePath(); }
   function lerp2(a, b, t) { return [mix(a[0], b[0], t), mix(a[1], b[1], t)]; }
   function roundRect(c, x, y, w, h, r) { c.beginPath(); c.moveTo(x + r, y); c.arcTo(x + w, y, x + w, y + h, r); c.arcTo(x + w, y + h, x, y + h, r); c.arcTo(x, y + h, x, y, r); c.arcTo(x, y, x + w, y, r); c.closePath(); }
+  // Mancha irregular no gramado (raio variando com o ângulo), em coordenadas do campo.
+  function blotch(c, cam, cx, cy, rad, r) {
+    const k1 = r() * 6.28, k2 = r() * 6.28, a1 = .18 + r() * .2, a2 = .1 + r() * .15;
+    c.beginPath();
+    for (let a = 0; a <= 6.3; a += .3) {
+      const rr = rad * (1 + Math.sin(a * 2 + k1) * a1 + Math.sin(a * 3 + k2) * a2);
+      const [x, y] = cam.p(cx + Math.cos(a) * rr, cy + Math.sin(a) * rr * 105 / 68);
+      a ? c.lineTo(x, y) : c.moveTo(x, y);
+    }
+    c.closePath(); c.fill();
+  }
   function ellipseOnPitch(c, cam, cx, cy, r) {
     c.beginPath();
     for (let a = 0; a <= 6.3; a += .2) { const [x, y] = cam.p(cx + Math.cos(a) * r, cy + Math.sin(a) * r * 105 / 68); a ? c.lineTo(x, y) : c.moveTo(x, y); }
