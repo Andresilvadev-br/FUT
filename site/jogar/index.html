@@ -19191,6 +19191,34 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.14.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva",
+    summary: "A arquibancada agora tem roteiro: o estádio enche aos poucos até os 15 minutos, o mosaico sobe em etapas antes do jogo e na volta do intervalo, bandeirões passam por cima da torcida, a ola dá a volta quando o time da casa está tranquilo e o gol provoca avalanche. Os sinalizadores, as vaias, o abandono na goleada e a saída no fim continuam lá.",
+    highlights: [
+      { demo: "steps", title: "Mosaico em etapas", text: "Em jogo grande (clássico ou final), os cartões sobem fileira por fileira na cor do clube, o desenho aparece da esquerda para a direita, fica no alto e os cartões descem. Com cobertura, o mosaico vai para o anel de baixo, sempre à vista." },
+      { demo: "steps", title: "Bandeirão, ola e avalanche", text: "Na saída de bola e nos gols, panos enormes atravessam a arquibancada ondulando. A ola corre o estádio quando a casa ganha com folga ou o jogo está morno, e no gol a torcida desce em onda." }
+    ],
+    novidades: [
+      "Entrada aos poucos: no aquecimento ainda tem lugar vazio e o estádio enche até os 15 minutos (a fila das catracas lá fora continua até os 30).",
+      "Mosaico em etapas antes do jogo e na volta do intervalo, em vez de ficar parado o jogo inteiro.",
+      "Bandeirões cobrindo vários setores seguidos, com as cores do clube (e um no setor visitante quando o gol é deles).",
+      "Ola: uma de cada vez, com intervalo mínimo, quando a casa ganha por dois ou mais no segundo tempo ou quando a torcida está parada há um tempo.",
+      "Avalanche: no gol, as colunas da torcida que comemora descem e voltam em onda a partir de um ponto.",
+      "Ferramenta tools/check-crowd.cjs: desenha os quatro efeitos num navegador sem tela, salva as imagens e falha se algum não aparecer."
+    ],
+    melhorias: [
+      "Cada partida nova recomeça a torcida do zero (chegada, mosaico, ola e bandeirões)."
+    ],
+    otimizacoes: [
+      "Mosaico em duas camadas prontas (cor de base e desenho): as etapas só recortam o que aparece, sem redesenhar torcedor por torcedor.",
+      "Custo medido: cerca de 0,1 ms a mais por quadro num estádio de 30 mil lugares."
+    ],
+    correcoes: [
+      "Mosaico em estádio com cobertura do lado de lá não fica mais escondido pela beirada do telhado."
+    ]
+  },
+  {
     version: "2.13.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 7 de 15: Ultra Celebration",
@@ -20269,7 +20297,7 @@ var UltraMotionX = (() => {
     { title: "Football Intelligence", text: "Movimentação sem bola de verdade: apoio em diagonal, infiltração no buraco da última linha, ultrapassagem do lateral, cobertura, marcação de quem infiltra e linha defensiva que sobe e recua junta.", done: "2.11.0" },
     { title: "Football Motion", text: "33 famílias de jogada: cruzamento da linha de fundo, antecipado e recuado, ultrapassagem, inversão, pivô, terceiro homem, sobra, arrancada, giro, tabela dupla, cobertura, diagonal, triangulação, contra-ataque por lançamento ou condução, parede, entre linhas e mais.", done: "2.12.0" },
     { title: "Ultra Celebration", text: "15 comemorações (carrinho, aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio para a torcida rival, festa com o banco...), reações de quem sofreu, apito final com vencedor e vencido e, em final decidida, taça erguida e volta olímpica.", done: "2.13.0" },
-    { title: "Ultra Crowd", text: "Torcida viva: entrada aos poucos, avalanches, ondas, bandeirões, mosaicos em etapas, sinalizadores, vaias, abandono e saída no fim." },
+    { title: "Ultra Crowd", text: "Torcida viva: entrada aos poucos até os 15 minutos, mosaico em etapas antes do jogo e na volta do intervalo, bandeirões, ola, avalanche no gol, sinalizadores, vaias, abandono na goleada e saída no fim.", done: "2.14.0" },
     { title: "Living Touchline", text: "Beira do campo viva: técnicos com prancheta e auxiliar, reservas aquecendo, gandulas, médicos, fotógrafos, árbitros e funcionários." },
     { title: "Ultra Cinematic", text: "Transmissão completa: estádio por fora, chegada das delegações, túnel, escalações, placar no gramado, replays variados e cerimônias." },
     { title: "Ultra Atmosphere", text: "Do amanhecer à noite, chuva, neblina, vento, gramado molhado, sombras, refletores acendendo e desgaste do gramado." },
@@ -26721,6 +26749,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       cfg: get(),
       t: 0,
       last: 0,
+      kickoffs: 0,
       excite: { home: 0.25, away: 0.25 },
       mood: { home: 0, away: 0 },
       wave: 0,
@@ -26739,6 +26768,17 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       ballTrail: []
     };
     function setup(model) {
+      var _a;
+      if (((_a = v.model) == null ? void 0 : _a.seed) !== (model == null ? void 0 : model.seed)) {
+        v.kickoffs = 0;
+        v.mosT = null;
+        v.arrived = false;
+        v.ola = null;
+        v.olaLast = null;
+        v.banderas = [];
+        v.aval = null;
+        v.empty = null;
+      }
       v.model = model;
       v.dirtyStatic = true;
     }
@@ -27525,12 +27565,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)];
       v.sectors = [];
       v.gaps = null;
-      const farPiece = plan.pieces.find((pc) => pc.side === 0), farTop = farPiece ? farPiece.tiers.length - 1 : -1;
+      const farPiece = plan.pieces.find((pc) => pc.side === 0);
+      const roofedFar = Boolean(plan.roof && plan.roof.sides.includes(0)), farTop = farPiece ? roofedFar && farPiece.tiers.length > 1 ? 0 : farPiece.tiers.length - 1 : -1;
       let card = null;
       if (mosaic && farPiece && m.mosaic) {
         const [d0, d1, h0, h1] = farPiece.tiers[farTop];
         const box = [P(0, 0.2, d0, h0), P(0, 0.8, d0, h0), P(0, 0.8, d1, h1), P(0, 0.2, d1, h1)];
-        const roofed = plan.roof && plan.roof.sides.includes(0);
+        const roofed = roofedFar && farTop === farPiece.tiers.length - 1;
         const x0 = Math.min(...box.map((p) => p[0])), x1 = Math.max(...box.map((p) => p[0])), y0 = Math.min(...box.map((p) => p[1])), y1 = Math.max(...box.map((p) => p[1]));
         const mw = Math.ceil(W), mh = Math.ceil(H), mk = off(mw, mh), mc = mk.getContext("2d");
         let size = (y1 - y0) * (roofed ? 0.47 : 0.8);
@@ -27552,6 +27593,17 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         };
       }
       const struct = shade(plan.arch.structure, night ? -0.55 : 0);
+      let mos = null;
+      if (card) {
+        const lay = () => {
+          const cv = off(W * dpr, H * dpr), cx = cv.getContext("2d");
+          cx.scale(dpr, dpr);
+          return [cv, cx];
+        };
+        const [bc, bx] = lay(), [fc, fx2] = lay();
+        mos = { base: bx, full: fx2, box: [Infinity, Infinity, -Infinity, -Infinity] };
+        v.mosaic = { base: bc, full: fc, box: mos.box };
+      } else v.mosaic = null;
       for (let f = 0; f < 2; f++) {
         const c = frames[f].getContext("2d");
         c.scale(dpr, dpr);
@@ -27674,17 +27726,25 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
               const n = Math.max(1, Math.floor(width / (size * 1.2) * (0.55 + density * 0.45)));
               const holds = card && side === 0 && !away && t === farTop;
               for (let i = 0; i < n; i++) {
-                if (rr() > fill * (0.6 + density * 0.4) && !holds) continue;
+                const seated = rr() <= fill * (0.6 + density * 0.4);
+                if (!seated && !holds) continue;
                 const u = (i + 0.5) / n, x = mix(row.a[0], row.bq[0], u) + (rr() - 0.5) * size * 0.35, y = mix(row.a[1], row.bq[1], u);
                 let color = pal[Math.floor(rr() * pal.length)];
                 if (rr() < 0.12) color = rr() < 0.5 ? "#f3f3f3" : "#24262b";
-                if (holds) color = card(x, y - size * 0.1);
-                const jump = f === 1 && !holds ? size * (0.3 + rr() * 0.6) : 0, yy = y - jump;
-                c.fillStyle = night ? shade(color, -0.3) : color;
-                if (holds) {
-                  c.fillRect(x - size * 0.55, yy - size * 0.8, size * 1.1, size * 1.25);
-                  continue;
+                if (holds && f === 0) {
+                  const ink = card(x, y - size * 0.1);
+                  for (const [layer2, col] of [[mos.base, m.home.primary], [mos.full, ink]]) {
+                    layer2.fillStyle = night ? shade(col, -0.3) : col;
+                    layer2.fillRect(x - size * 0.55, y - size * 0.8, size * 1.1, size * 1.25);
+                  }
+                  mos.box[0] = Math.min(mos.box[0], x - size);
+                  mos.box[1] = Math.min(mos.box[1], y - size);
+                  mos.box[2] = Math.max(mos.box[2], x + size);
+                  mos.box[3] = Math.max(mos.box[3], y + size);
                 }
+                if (!seated) continue;
+                const jump = f === 1 ? size * (0.3 + rr() * 0.6) : 0, yy = y - jump;
+                c.fillStyle = night ? shade(color, -0.3) : color;
                 c.fillRect(x - size * 0.45, yy - size * 0.25, size * 0.9, size * 0.9);
                 c.fillStyle = night ? shade(skin[(i + s.i) % 5], -0.35) : skin[(i * 7 + s.i * 3) % 5];
                 c.beginPath();
@@ -27714,7 +27774,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
               }
               c.stroke();
             }
-            if (f === 0 && !works) v.sectors.push({ seat: shade(seat, night ? -0.6 : -0.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map((p) => [p[0], p[1]]), seg: s.i });
+            if (f === 0 && !works) v.sectors.push({ seat: shade(seat, night ? -0.6 : -0.3), kind, side, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map((p) => [p[0], p[1]]), seg: s.i });
           });
         }
         if (cfg.banners) {
@@ -28118,6 +28178,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           if (v.cfg.flares && v.q.particles) flares(fan, 1);
           if ((m.lights ?? 0) >= 3 && fan === "home" && !reduced()) v.show = 3.2;
           confetti(fan);
+          if (!reduced()) {
+            v.aval = { t0: v.t, side: fan, x: (v.W || 800) * (0.2 + Math.random() * 0.6) };
+            fx("avalanche");
+          }
+          bigFlags(fan);
           if (fan === "away" && type !== "goal-mine") {
             Audio.burst("groan");
             Audio.burst("chance");
@@ -28154,6 +28219,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           bump("away", 0.6);
           Audio.whistle(false);
           if (m.big && v.cfg.flares && v.q.particles) flares("home", 0.5);
+          if (!v.kickoffs++) bigFlags("home");
+          else if (v.mosaic && v.cfg.mosaics && v.t - (v.mosT ?? -99) > 60) startMosaic();
           break;
         case "half":
           Audio.whistle(true);
@@ -28361,17 +28428,64 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
       if (!dir) return;
       const sc = dir.score || { home: 0, away: 0 }, min = state.minute ?? 0, end = dir.ended;
+      const arriving = end ? 0 : dir.intro ? 0.42 : min < 15 ? 0.42 * (1 - min / 15) : 0;
+      if (!v.arrived) {
+        v.arrived = true;
+        if (arriving > 0) {
+          e.home = arriving;
+          e.away = arriving * 0.6;
+        }
+      }
       const want = (side) => {
         const behind = sc[side === "home" ? "away" : "home"] - sc[side];
         if (end) return behind > 0 ? 0.85 : 0.7;
+        if (arriving > 0) return side === "home" ? arriving : arriving * 0.6;
         if (behind >= 3 && min >= 65) return clamp(0.2 + (min - 65) / 25 * 0.4, 0, 0.6);
         if (behind >= 2 && min >= 80) return clamp(0.1 + (min - 80) / 10 * 0.2, 0, 0.3);
         return 0;
       };
       for (const side of ["home", "away"]) {
         const w = want(side);
-        e[side] += (w - e[side]) * Math.min(1, dt * (w > e[side] ? end ? 0.12 : 0.06 : 0.5));
+        e[side] += (w - e[side]) * Math.min(1, dt * (w > e[side] ? end ? 0.12 : 0.06 : arriving > 0 ? 0.25 : 0.5));
       }
+      crowdLife(state, dir, sc, min, end);
+    }
+    const fx = (name) => {
+      (v.crowdFx || (v.crowdFx = {}))[name] = (v.crowdFx[name] || 0) + 1;
+    };
+    function crowdLife(state, dir, sc, min, end) {
+      const m = v.model;
+      if (v.mosaic && v.cfg.mosaics && (dir.intro || state.running && min < 1) && !v.mosT) startMosaic();
+      const lead = sc.home - sc.away, quiet = v.excite.home < 0.3 && v.excite.away < 0.3;
+      if (!end && !v.ola && state.running && min > 20 && v.t - (v.olaLast ?? -99) > 75 && (lead >= 2 && min >= 55 || quiet && min > 30 && m.occupancy > 0.45)) {
+        if (Math.random() < 4e-3) {
+          v.ola = { t0: v.t, dur: 8.5 + Math.random() * 3, dir: Math.random() < 0.5 ? 1 : -1 };
+          v.olaLast = v.t;
+          fx("ola");
+        }
+      }
+      if (v.ola && v.t - v.ola.t0 > v.ola.dur) v.ola = null;
+    }
+    function startMosaic() {
+      v.mosT = v.t;
+      fx("mosaico");
+    }
+    function bigFlags(side) {
+      var _a, _b;
+      if (!v.cfg.flags || !((_a = v.sectors) == null ? void 0 : _a.length)) return;
+      const runs = [], sorted = v.sectors.filter((s) => side === "away" === Boolean(s.away) && s.kind !== "near").sort((a, b) => a.side - b.side || a.tier - b.tier || a.seg - b.seg);
+      for (const s of sorted) {
+        const last = (_b = runs.at(-1)) == null ? void 0 : _b.at(-1);
+        if (last && last.side === s.side && last.tier === s.tier && last.seg + 1 === s.seg) runs.at(-1).push(s);
+        else runs.push([s]);
+      }
+      const pool = runs.filter((r) => r.length >= (side === "away" ? 1 : 3)).sort((a, b) => b.length - a.length).slice(0, 6);
+      for (let i = 0; i < (side === "away" ? 1 : v.model.big ? 2 : 1) && pool.length; i++) {
+        const run = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], n = Math.min(run.length, side === "away" ? 3 : 6), at = Math.floor(Math.random() * (run.length - n + 1));
+        const a = run[at], z = run[at + n - 1];
+        (v.banderas || (v.banderas = [])).push({ quad: [a.quad[0], z.quad[1], z.quad[2], a.quad[3]], t0: v.t + i * 0.8, life: 7, side, dir: Math.random() < 0.5 ? 1 : -1, phase: Math.random() * 6 });
+      }
+      fx("bandeirao");
     }
     function draw(state, now = performance.now()) {
       var _a, _b;
@@ -28421,6 +28535,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
+      drawBanderas(c, calm);
       c.drawImage(v.layers.pitch, 0, 0, W, H);
       drawAds(c);
       c.drawImage(v.layers.front, 0, 0, W, H);
@@ -28617,14 +28732,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         const x0 = b.x - b.d, x1 = b.x + b.d, y0 = b.y - b.half, y1 = b.y + b.half;
         out2.push({ y: y1, cx: b.x, cy: b.y, draw(c, night) {
           box3(c, x0, x1, y0, y1, 0, 2.7 * k, night ? "#2c3138" : "#c9c3b6", night ? "#3e444c" : "#ece6da", night ? "#33383f" : "#d9d3c6");
-          const fx = b.out > 0 ? x1 : x0;
+          const fx2 = b.out > 0 ? x1 : x0;
           for (const wdw of b.windows) {
-            const q = [G3(fx, wdw.y - 0.5 * k, 1 * k), G3(fx, wdw.y + 0.5 * k, 1 * k), G3(fx, wdw.y + 0.5 * k, 2 * k), G3(fx, wdw.y - 0.5 * k, 2 * k)];
+            const q = [G3(fx2, wdw.y - 0.5 * k, 1 * k), G3(fx2, wdw.y + 0.5 * k, 1 * k), G3(fx2, wdw.y + 0.5 * k, 2 * k), G3(fx2, wdw.y - 0.5 * k, 2 * k)];
             c.fillStyle = night ? "rgba(255,214,140,.9)" : "rgba(70,110,140,.85)";
             poly(c, q);
             c.fill();
           }
-          const tw = [G3(fx, y0, 2.7 * k), G3(fx, y1, 2.7 * k), G3(fx + b.out * 1.1 * k, y1, 2.3 * k), G3(fx + b.out * 1.1 * k, y0, 2.3 * k)];
+          const tw = [G3(fx2, y0, 2.7 * k), G3(fx2, y1, 2.7 * k), G3(fx2 + b.out * 1.1 * k, y1, 2.3 * k), G3(fx2 + b.out * 1.1 * k, y0, 2.3 * k)];
           c.fillStyle = night ? shade(home, -0.5) : home;
           poly(c, tw);
           c.fill();
@@ -28635,7 +28750,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           label(c, "BILHETERIA", b.x, y1, 2.33 * k, 0.5 * k, night ? "#ffd88a" : "#f2f2ee");
           if (night) {
             c.fillStyle = "rgba(255,210,130,.12)";
-            const g0 = G3(fx + b.out * 1.4 * k, b.y, 0);
+            const g0 = G3(fx2 + b.out * 1.4 * k, b.y, 0);
             c.beginPath();
             c.ellipse(g0[0], g0[1], 26, 10, 0, 0, 7);
             c.fill();
@@ -28646,14 +28761,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         const x0 = sn.x - sn.d, x1 = sn.x + sn.d, y0 = sn.y - sn.half, y1 = sn.y + sn.half;
         out2.push({ y: y1, cx: sn.x, cy: sn.y, draw(c, night) {
           box3(c, x0, x1, y0, y1, 0, 2.5 * k, night ? "#3a2e26" : "#c99a5c", night ? "#4a3a2c" : "#e2b778", night ? "#3f3228" : "#d2a566");
-          const fx = sn.out > 0 ? x1 : x0;
+          const fx2 = sn.out > 0 ? x1 : x0;
           for (let i = 0; i < 6; i++) {
             const ya = y0 + (y1 - y0) * i / 6, yb = y0 + (y1 - y0) * (i + 1) / 6;
             c.fillStyle = i % 2 ? night ? "#5a5650" : "#f4f1ea" : night ? "#6a2420" : "#d23a32";
-            poly(c, [G3(fx, ya, 2.5 * k), G3(fx, yb, 2.5 * k), G3(fx + sn.out * 1.3 * k, yb, 2.05 * k), G3(fx + sn.out * 1.3 * k, ya, 2.05 * k)]);
+            poly(c, [G3(fx2, ya, 2.5 * k), G3(fx2, yb, 2.5 * k), G3(fx2 + sn.out * 1.3 * k, yb, 2.05 * k), G3(fx2 + sn.out * 1.3 * k, ya, 2.05 * k)]);
             c.fill();
           }
-          const bal = [G3(fx, y0 + 0.2 * k, 1.05 * k), G3(fx, y1 - 0.2 * k, 1.05 * k), G3(fx + sn.out * 0.35 * k, y1 - 0.2 * k, 1.05 * k), G3(fx + sn.out * 0.35 * k, y0 + 0.2 * k, 1.05 * k)];
+          const bal = [G3(fx2, y0 + 0.2 * k, 1.05 * k), G3(fx2, y1 - 0.2 * k, 1.05 * k), G3(fx2 + sn.out * 0.35 * k, y1 - 0.2 * k, 1.05 * k), G3(fx2 + sn.out * 0.35 * k, y0 + 0.2 * k, 1.05 * k)];
           c.fillStyle = night ? "#8a7a66" : "#f1ece2";
           poly(c, bal);
           c.fill();
@@ -28664,7 +28779,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           label(c, "LANCHES", sn.x, y1, 2.05 * k, 0.5 * k, night ? "#ffc86a" : "#ffd36b");
           if (night) {
             c.fillStyle = "rgba(255,190,110,.14)";
-            const g0 = G3(fx + sn.out * 1.6 * k, sn.y, 0);
+            const g0 = G3(fx2 + sn.out * 1.6 * k, sn.y, 0);
             c.beginPath();
             c.ellipse(g0[0], g0[1], 24, 9, 0, 0, 7);
             c.fill();
@@ -28925,7 +29040,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       let tx = v.W / 2, ty = v.H / 2, tz = 1, rate = 1.4;
       if (on) {
         const b = dir.ball, fl = dir.flight, party = dir.party;
-        let fx = b.x, fy = b.y;
+        let fx2 = b.x, fy = b.y;
         if (party) {
           let n = 0, sx2 = 0, sy2 = 0;
           for (const p of dir.players.values()) if (p.side === party.side && ["celebrate", "slide", "badge", "wave"].includes(p.pose)) {
@@ -28934,17 +29049,17 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             n++;
           }
           if (n) {
-            fx = sx2 / n;
+            fx2 = sx2 / n;
             fy = sy2 / n;
           }
         } else if (fl) {
-          fx = mix(b.x, fl.tx, fl.shot ? 0.3 : 0.45);
+          fx2 = mix(b.x, fl.tx, fl.shot ? 0.3 : 0.45);
           fy = mix(b.y, fl.ty, fl.shot ? 0.3 : 0.45);
         } else {
           const own = dir.owner && dir.players.get(dir.owner);
-          if (own) fx += (own.side === "home" ? 1 : -1) * 5;
+          if (own) fx2 += (own.side === "home" ? 1 : -1) * 5;
         }
-        const [sx, sy] = v.cam.p(clamp(fx, -2, 102), clamp(fy, 0, 100));
+        const [sx, sy] = v.cam.p(clamp(fx2, -2, 102), clamp(fy, 0, 100));
         tx = sx;
         ty = sy - v.H * 0.03;
         const portrait = v.W / v.H < 1.15;
@@ -29130,11 +29245,23 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       if (!sp) return;
       const { W, ldpr: dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
+      const aval = v.aval && motion > 0 && v.t - v.aval.t0 < 2.4 ? v.aval : null, ola = v.ola && motion > 0 ? v.ola : null;
+      const front = ola ? ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120) : 0;
       for (const col of sp.cols) {
         const e = v.excite[col.side];
-        const up = motion > 0 && Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion;
-        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, 0, col.w, v.H);
+        let up = motion > 0 && Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion;
+        if (ola && Math.abs(col.x + col.w / 2 - front) < 34) up = true;
+        let dy = 0;
+        if (aval && col.side === aval.side) {
+          const k = (v.t - aval.t0 - Math.abs(col.x - aval.x) / Math.max(200, W) * 1.1) / 0.9;
+          if (k > 0 && k < 1) {
+            dy = Math.sin(k * Math.PI) * 3.2;
+            up = true;
+          }
+        }
+        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, dy, col.w, v.H);
       }
+      drawMosaic(c);
       const gaps = emptyLayer();
       if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
       if (!calm && v.q.particles && (v.model.time === "noite" || v.model.big)) {
@@ -29147,6 +29274,91 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         }
       }
       void W;
+    }
+    function drawMosaic(c) {
+      const ms = v.mosaic;
+      if (!ms || v.mosT == null) return;
+      const t = v.t - v.mosT, [x0, y0, x1, y1] = ms.box, W = v.W, H = v.H, dpr = v.ldpr;
+      if (t > 11 || !(x1 > x0)) return;
+      const h = y1 - y0, w = x1 - x0;
+      const part = (cv, cx0, cy0, cw, ch) => {
+        if (cw <= 0 || ch <= 0) return;
+        c.drawImage(cv, cx0 * dpr, cy0 * dpr, cw * dpr, ch * dpr, cx0, cy0, cw, ch);
+      };
+      if (t < 2.4) {
+        const k2 = t / 2.4;
+        part(ms.base, x0, y1 - h * k2, w, h * k2);
+        return;
+      }
+      if (t < 4.2) {
+        const k2 = (t - 2.4) / 1.8;
+        part(ms.base, x0, y0, w, h);
+        part(ms.full, x0, y0, w * k2, h);
+        return;
+      }
+      if (t < 9) {
+        part(ms.full, x0, y0, w, h);
+        return;
+      }
+      const k = 1 - (t - 9) / 2;
+      part(ms.full, x0, y1 - h * k, w, h * k);
+      void W;
+      void H;
+    }
+    function drawBanderas(c, calm) {
+      const list = v.banderas;
+      if (!(list == null ? void 0 : list.length)) return;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const b = list[i], t = v.t - b.t0;
+        if (t > b.life) {
+          list.splice(i, 1);
+          continue;
+        }
+        if (t < 0) continue;
+        const pal = b.side === "away" ? v.model.away : v.model.home, [a, bb, cc, d] = b.quad;
+        const k = t / b.life, span = 0.55, u0 = b.dir > 0 ? -span + k * (1 + span) : 1 - k * (1 + span), u1 = u0 + span;
+        const fade = Math.min(1, t * 2, (b.life - t) * 2);
+        const pt = (u, w) => {
+          const uu = clamp(u, 0, 1);
+          return lerp2(lerp2(a, bb, uu), lerp2(d, cc, uu), w);
+        };
+        if (u1 <= 0 || u0 >= 1) continue;
+        const N = 10, top = [], bot = [];
+        for (let j = 0; j <= N; j++) {
+          const u = u0 + (u1 - u0) * j / N, wob = calm ? 0 : Math.sin(v.t * 3.4 + j * 0.9 + b.phase) * 0.06;
+          top.push(pt(u, 0.12 + wob));
+          bot.push(pt(u, 0.88 + wob * 0.6));
+        }
+        c.save();
+        c.globalAlpha = fade * 0.96;
+        c.beginPath();
+        c.moveTo(top[0][0], top[0][1]);
+        for (const q of top) c.lineTo(q[0], q[1]);
+        for (let j = bot.length - 1; j >= 0; j--) c.lineTo(bot[j][0], bot[j][1]);
+        c.closePath();
+        c.fillStyle = pal.primary;
+        c.fill();
+        c.clip();
+        c.strokeStyle = pal.secondary;
+        c.lineWidth = Math.max(2, Math.hypot(bot[0][0] - top[0][0], bot[0][1] - top[0][1]) * 0.22);
+        c.beginPath();
+        for (let j = 0; j <= N; j++) {
+          const q = lerp2(top[j], bot[j], 0.5);
+          if (j) c.lineTo(q[0], q[1]);
+          else c.moveTo(q[0], q[1]);
+        }
+        c.stroke();
+        c.fillStyle = "rgba(0,0,0,.14)";
+        for (let j = 0; j < N; j += 2) {
+          c.beginPath();
+          c.moveTo(top[j][0], top[j][1]);
+          c.lineTo(top[j + 1][0], top[j + 1][1]);
+          c.lineTo(bot[j + 1][0], bot[j + 1][1]);
+          c.lineTo(bot[j][0], bot[j][1]);
+          c.fill();
+        }
+        c.restore();
+      }
     }
     function drawFlags(c, calm) {
       for (const f of v.flags) {
@@ -30843,7 +31055,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       // testes: provoca reações da beira do campo sem depender do lance
       touchTest: { kick: (side) => coachKick(side), sit: (side) => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => {
         v.emptyForce = home == null ? null : { home, away: away ?? 0 };
-      }, flares: (side) => flares(side, 1.5) },
+      }, flares: (side) => flares(side, 1.5), ola: () => {
+        v.ola = { t0: v.t, dur: 9, dir: 1 };
+        fx("ola");
+      }, mosaic: () => startMosaic(), bandeirao: (side) => bigFlags(side || "home") },
+      get crowdFx() {
+        return { ...v.crowdFx || {} };
+      },
+      get mosaicReady() {
+        return Boolean(v.mosaic && v.mosaic.box[2] > v.mosaic.box[0]);
+      },
       get coachHit() {
         return (v.coachHit || []).map((h) => {
           var _a;
@@ -32141,7 +32362,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.13.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.14.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

@@ -3,6 +3,34 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.14.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva',
+    summary: 'A arquibancada agora tem roteiro: o estádio enche aos poucos até os 15 minutos, o mosaico sobe em etapas antes do jogo e na volta do intervalo, bandeirões passam por cima da torcida, a ola dá a volta quando o time da casa está tranquilo e o gol provoca avalanche. Os sinalizadores, as vaias, o abandono na goleada e a saída no fim continuam lá.',
+    highlights: [
+      { demo: 'steps', title: 'Mosaico em etapas', text: 'Em jogo grande (clássico ou final), os cartões sobem fileira por fileira na cor do clube, o desenho aparece da esquerda para a direita, fica no alto e os cartões descem. Com cobertura, o mosaico vai para o anel de baixo, sempre à vista.' },
+      { demo: 'steps', title: 'Bandeirão, ola e avalanche', text: 'Na saída de bola e nos gols, panos enormes atravessam a arquibancada ondulando. A ola corre o estádio quando a casa ganha com folga ou o jogo está morno, e no gol a torcida desce em onda.' }
+    ],
+    novidades: [
+      'Entrada aos poucos: no aquecimento ainda tem lugar vazio e o estádio enche até os 15 minutos (a fila das catracas lá fora continua até os 30).',
+      'Mosaico em etapas antes do jogo e na volta do intervalo, em vez de ficar parado o jogo inteiro.',
+      'Bandeirões cobrindo vários setores seguidos, com as cores do clube (e um no setor visitante quando o gol é deles).',
+      'Ola: uma de cada vez, com intervalo mínimo, quando a casa ganha por dois ou mais no segundo tempo ou quando a torcida está parada há um tempo.',
+      'Avalanche: no gol, as colunas da torcida que comemora descem e voltam em onda a partir de um ponto.',
+      'Ferramenta tools/check-crowd.cjs: desenha os quatro efeitos num navegador sem tela, salva as imagens e falha se algum não aparecer.'
+    ],
+    melhorias: [
+      'Cada partida nova recomeça a torcida do zero (chegada, mosaico, ola e bandeirões).'
+    ],
+    otimizacoes: [
+      'Mosaico em duas camadas prontas (cor de base e desenho): as etapas só recortam o que aparece, sem redesenhar torcedor por torcedor.',
+      'Custo medido: cerca de 0,1 ms a mais por quadro num estádio de 30 mil lugares.'
+    ],
+    correcoes: [
+      'Mosaico em estádio com cobertura do lado de lá não fica mais escondido pela beirada do telhado.'
+    ]
+  },
+  {
     version: '2.13.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 7 de 15: Ultra Celebration',

@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.14.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva",
+  "summary": "A arquibancada agora tem roteiro: o estádio enche aos poucos até os 15 minutos, o mosaico sobe em etapas antes do jogo e na volta do intervalo, bandeirões passam por cima da torcida, a ola dá a volta quando o time da casa está tranquilo e o gol provoca avalanche. Os sinalizadores, as vaias, o abandono na goleada e a saída no fim continuam lá.",
+  "items": [
+   "Entrada aos poucos: no aquecimento ainda tem lugar vazio e o estádio enche até os 15 minutos (a fila das catracas lá fora continua até os 30).",
+   "Mosaico em etapas antes do jogo e na volta do intervalo, em vez de ficar parado o jogo inteiro.",
+   "Bandeirões cobrindo vários setores seguidos, com as cores do clube (e um no setor visitante quando o gol é deles)."
+  ]
+ },
+ {
   "version": "2.13.0",
   "date": "2026-12-15",
   "title": "Next Generation · Etapa 7 de 15: Ultra Celebration",
@@ -30,17 +41,6 @@
    "Intenção sem bola para cada jogador em jogo corrido: apoio, infiltração, ultrapassagem, amplitude, cobertura, acompanhamento e linha.",
    "Apoio em diagonal: o melhor ponto em volta de quem tem a bola, longe dos adversários e com a linha de passe limpa.",
    "A amplitude, os laterais, a profundidade e a marcação da tática mudam quanto cada intenção aparece."
-  ]
- },
- {
-  "version": "2.10.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 4 de 15: melhorias do estádio e obras visíveis",
-  "summary": "O menu Estádio passa de 6 para 20 categorias de melhoria, separadas em Estrutura, Torcedor, Negócios e Sustentabilidade. Cada uma tem níveis, custo, prazo, manutenção e efeito próprio, e aparece no estádio da partida. Enquanto a obra anda, o estádio mostra guindaste, andaimes, tapume e o setor interditado. A economia de quem nunca mexeu (e da CPU) continua igual.",
-  "items": [
-   "14 categorias novas de melhoria do estádio, cada uma com 3 ou 4 níveis, custo pelo tamanho do estádio, prazo em rodadas e manutenção.",
-   "Efeitos novos: renda por torcedor em jogos em casa (lanchonetes, camarotes, museu e loja, imprensa, Wi-Fi) e manutenção menor com energia solar e água de reúso.",
-   "Escolha da arquitetura dentro do estilo do estádio (as 4 do estilo), com prévia ao vivo: reforma só de aparência em 10 rodadas."
   ]
  }
 ]

@@ -490,11 +490,15 @@ globalThis.UltraPitch = (() => {
     const ctx = canvas.getContext('2d');
     const v = {
       canvas, ctx, W: 0, H: 0, dpr: 1, cam: null, model: null, layers: null, crowd: [], sprites: null, q: QUALITY.media, cfg: get(),
-      t: 0, last: 0, excite: { home: .25, away: .25 }, mood: { home: 0, away: 0 }, wave: 0, particles: [], smoke: [], rain: [], flashes: [],
+      t: 0, last: 0, kickoffs: 0, excite: { home: .25, away: .25 }, mood: { home: 0, away: 0 }, wave: 0, particles: [], smoke: [], rain: [], flashes: [],
       flags: [], focus: { x: 50, y: 50, s: 1 }, names: new Map(), mine: new Set(opts.mine || []), lowDetail: false, dirtyStatic: true, frameGap: 0,
       title: opts.title || '', ballTrail: [],
     };
-    function setup(model) { v.model = model; v.dirtyStatic = true; }
+    function setup(model) {
+      // Partida nova (outro estádio/semente): a torcida recomeça do zero (chegada, mosaico, ola, bandeirões).
+      if (v.model?.seed !== model?.seed) { v.kickoffs = 0; v.mosT = null; v.arrived = false; v.ola = null; v.olaLast = null; v.banderas = []; v.aval = null; v.empty = null; }
+      v.model = model; v.dirtyStatic = true;
+    }
     function resize() {
       const box = canvas.getBoundingClientRect();
       const W = Math.max(120, Math.round(box.width)), H = Math.max(80, Math.round(box.height));
@@ -968,12 +972,14 @@ globalThis.UltraPitch = (() => {
       const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)]; // dpr aqui = resolução das camadas (v.ldpr)
       v.sectors = []; v.gaps = null;
       // mosaico: o texto vira uma máscara e cada torcedor do anel de cima levanta o cartão da cor certa
-      const farPiece = plan.pieces.find(pc => pc.side === 0), farTop = farPiece ? farPiece.tiers.length - 1 : -1;
+      const farPiece = plan.pieces.find(pc => pc.side === 0);
+      // Com cobertura do lado de lá, a beirada esconde o anel de cima: o mosaico vai para o anel de baixo (sempre à vista).
+      const roofedFar = Boolean(plan.roof && plan.roof.sides.includes(0)), farTop = farPiece ? (roofedFar && farPiece.tiers.length > 1 ? 0 : farPiece.tiers.length - 1) : -1;
       let card = null;
       if (mosaic && farPiece && m.mosaic) {
         const [d0, d1, h0, h1] = farPiece.tiers[farTop];
         const box = [P(0, .2, d0, h0), P(0, .8, d0, h0), P(0, .8, d1, h1), P(0, .2, d1, h1)];
-        const roofed = plan.roof && plan.roof.sides.includes(0); // a beirada da cobertura esconde o topo do anel
+        const roofed = roofedFar && farTop === farPiece.tiers.length - 1; // anel único coberto: a beirada esconde o topo
         const x0 = Math.min(...box.map(p => p[0])), x1 = Math.max(...box.map(p => p[0])), y0 = Math.min(...box.map(p => p[1])), y1 = Math.max(...box.map(p => p[1]));
         const mw = Math.ceil(W), mh = Math.ceil(H), mk = off(mw, mh), mc = mk.getContext('2d');
         let size = (y1 - y0) * (roofed ? .47 : .8); mc.font = '900 ' + size + 'px system-ui, sans-serif';
@@ -984,6 +990,13 @@ globalThis.UltraPitch = (() => {
         card = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi >= 0 && yi >= 0 && xi < mw && yi < mh && data[(yi * mw + xi) * 4 + 3] > 110 ? ink : base; };
       }
       const struct = shade(plan.arch.structure, night ? -.55 : 0);
+      let mos = null;
+      if (card) {
+        const lay = () => { const cv = off(W * dpr, H * dpr), cx = cv.getContext('2d'); cx.scale(dpr, dpr); return [cv, cx]; };
+        const [bc, bx] = lay(), [fc, fx] = lay();
+        mos = { base: bx, full: fx, box: [Infinity, Infinity, -Infinity, -Infinity] };
+        v.mosaic = { base: bc, full: fc, box: mos.box };
+      } else v.mosaic = null;
       for (let f = 0; f < 2; f++) {
         const c = frames[f].getContext('2d'); c.scale(dpr, dpr);
         const rr = rng(m.seed + 7);
@@ -1062,14 +1075,20 @@ globalThis.UltraPitch = (() => {
               const n = Math.max(1, Math.floor(width / (size * 1.2) * (.55 + density * .45)));
               const holds = card && side === 0 && !away && t === farTop;
               for (let i = 0; i < n; i++) {
-                if (rr() > fill * (.6 + density * .4) && !holds) continue;
+                const seated = rr() <= fill * (.6 + density * .4);
+                if (!seated && !holds) continue;
                 const u = (i + .5) / n, x = mix(row.a[0], row.bq[0], u) + (rr() - .5) * size * .35, y = mix(row.a[1], row.bq[1], u);
                 let color = pal[Math.floor(rr() * pal.length)];
                 if (rr() < .12) color = rr() < .5 ? '#f3f3f3' : '#24262b';
-                if (holds) color = card(x, y - size * .1);
-                const jump = f === 1 && !holds ? size * (.3 + rr() * .6) : 0, yy = y - jump;
+                // Mosaico: o cartão de cada um vai para camadas à parte (cor de base e desenho), mostradas em etapas.
+                if (holds && f === 0) {
+                  const ink = card(x, y - size * .1);
+                  for (const [layer, col] of [[mos.base, m.home.primary], [mos.full, ink]]) { layer.fillStyle = night ? shade(col, -.3) : col; layer.fillRect(x - size * .55, y - size * .8, size * 1.1, size * 1.25); }
+                  mos.box[0] = Math.min(mos.box[0], x - size); mos.box[1] = Math.min(mos.box[1], y - size); mos.box[2] = Math.max(mos.box[2], x + size); mos.box[3] = Math.max(mos.box[3], y + size);
+                }
+                if (!seated) continue;
+                const jump = f === 1 ? size * (.3 + rr() * .6) : 0, yy = y - jump;
                 c.fillStyle = night ? shade(color, -.3) : color;
-                if (holds) { c.fillRect(x - size * .55, yy - size * .8, size * 1.1, size * 1.25); continue; }
                 c.fillRect(x - size * .45, yy - size * .25, size * .9, size * .9);
                 c.fillStyle = night ? shade(skin[(i + s.i) % 5], -.35) : skin[(i * 7 + s.i * 3) % 5];
                 c.beginPath(); c.arc(x, yy - size * .5, size * .3, 0, 7); c.fill();
@@ -1084,7 +1103,7 @@ globalThis.UltraPitch = (() => {
               for (const q of [0, .5, 1]) { const p0 = lerp2(a0, b0, q), p1 = lerp2(a1, b1, q); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
               c.stroke();
             }
-            if (f === 0 && !works) v.sectors.push({ seat: shade(seat, night ? -.6 : -.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map(p => [p[0], p[1]]), seg: s.i });
+            if (f === 0 && !works) v.sectors.push({ seat: shade(seat, night ? -.6 : -.3), kind, side, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map(p => [p[0], p[1]]), seg: s.i });
           });
         }
         // faixas penduradas no muro do lado de lá
@@ -1343,6 +1362,9 @@ globalThis.UltraPitch = (() => {
           if (v.cfg.flares && v.q.particles) flares(fan, 1);
           if ((m.lights ?? 0) >= 3 && fan === 'home' && !reduced()) v.show = 3.2;
           confetti(fan);
+          // Avalanche na arquibancada de quem comemora (desce em onda a partir de um ponto) e bandeirões.
+          if (!reduced()) { v.aval = { t0: v.t, side: fan, x: (v.W || 800) * (.2 + Math.random() * .6) }; fx('avalanche'); }
+          bigFlags(fan);
           // Gol do visitante: o grosso da torcida (da casa) lamenta; a festa é só do setor visitante.
           // Gol do treinador humano é sempre festa no som.
           if (fan === 'away' && type !== 'goal-mine') { Audio.burst('groan'); Audio.burst('chance'); } else Audio.burst('goal');
@@ -1352,7 +1374,9 @@ globalThis.UltraPitch = (() => {
         case 'save': case 'miss': bump(fan, .6); v.mood[fan] = -.3; break;
         case 'foul': case 'card': case 'offside': v.mood[rival] = -.5; bump(rival, .55); if (type === 'card') Audio.burst('boo'); else Audio.whistle(false); break;
         case 'boo': v.mood[fan] = -.7; Audio.burst('boo'); break;
-        case 'kickoff': bump('home', .7); bump('away', .6); Audio.whistle(false); if (m.big && v.cfg.flares && v.q.particles) flares('home', .5); break;
+        case 'kickoff': bump('home', .7); bump('away', .6); Audio.whistle(false); if (m.big && v.cfg.flares && v.q.particles) flares('home', .5);
+          if (!v.kickoffs++) bigFlags('home'); else if (v.mosaic && v.cfg.mosaics && v.t - (v.mosT ?? -99) > 60) startMosaic(); // volta do intervalo: mosaico de novo
+          break;
         case 'half': Audio.whistle(true); v.excite.home = .3; v.excite.away = .3; break;
         case 'end': Audio.whistle(true); bump(fan, 1); if (side) confetti(side); break;
         default: break;
@@ -1465,14 +1489,51 @@ globalThis.UltraPitch = (() => {
       if (v.emptyForce) { e.home = v.emptyForce.home; e.away = v.emptyForce.away; return; }
       if (!dir) return;
       const sc = dir.score || { home: 0, away: 0 }, min = state.minute ?? 0, end = dir.ended;
+      // Entrada aos poucos: no aquecimento e nos primeiros minutos ainda tem gente chegando (some até os 15').
+      const arriving = end ? 0 : dir.intro ? .42 : min < 15 ? .42 * (1 - min / 15) : 0;
+      if (!v.arrived) { v.arrived = true; if (arriving > 0) { e.home = arriving; e.away = arriving * .6; } }
       const want = side => {
         const behind = sc[side === 'home' ? 'away' : 'home'] - sc[side];
         if (end) return behind > 0 ? .85 : .7;
+        if (arriving > 0) return side === 'home' ? arriving : arriving * .6;
         if (behind >= 3 && min >= 65) return clamp(.2 + (min - 65) / 25 * .4, 0, .6);
         if (behind >= 2 && min >= 80) return clamp(.1 + (min - 80) / 10 * .2, 0, .3);
         return 0;
       };
-      for (const side of ['home', 'away']) { const w = want(side); e[side] += (w - e[side]) * Math.min(1, dt * (w > e[side] ? (end ? .12 : .06) : .5)); }
+      for (const side of ['home', 'away']) { const w = want(side); e[side] += (w - e[side]) * Math.min(1, dt * (w > e[side] ? (end ? .12 : .06) : arriving > 0 ? .25 : .5)); }
+      crowdLife(state, dir, sc, min, end);
+    }
+    // Torcida viva (Ultra Crowd): ola quando o time da casa está tranquilo, mosaico em etapas antes do jogo e na volta do
+    // intervalo, avalanche e bandeirões nos gols. Tudo é desenho: nada muda o jogo.
+    const fx = name => { (v.crowdFx ||= {})[name] = (v.crowdFx[name] || 0) + 1; };
+    function crowdLife(state, dir, sc, min, end) {
+      const m = v.model;
+      if (v.mosaic && v.cfg.mosaics && (dir.intro || (state.running && min < 1)) && !v.mosT) startMosaic();
+      // Ola: casa ganhando com folga no segundo tempo, ou jogo morno (torcida parada há um tempo); uma de cada vez.
+      const lead = sc.home - sc.away, quiet = v.excite.home < .3 && v.excite.away < .3;
+      if (!end && !v.ola && state.running && min > 20 && v.t - (v.olaLast ?? -99) > 75 && ((lead >= 2 && min >= 55) || (quiet && min > 30 && m.occupancy > .45))) {
+        if (Math.random() < .004) { v.ola = { t0: v.t, dur: 8.5 + Math.random() * 3, dir: Math.random() < .5 ? 1 : -1 }; v.olaLast = v.t; fx('ola'); }
+      }
+      if (v.ola && v.t - v.ola.t0 > v.ola.dur) v.ola = null;
+    }
+    function startMosaic() { v.mosT = v.t; fx('mosaico'); }
+    function bigFlags(side) {
+      if (!v.cfg.flags || !v.sectors?.length) return;
+      // Faixa de setores vizinhos (mesmo anel, mesmo lado da arquibancada): o pano cobre vários de uma vez.
+      const runs = [], sorted = v.sectors.filter(s => (side === 'away') === Boolean(s.away) && s.kind !== 'near')
+        .sort((a, b) => a.side - b.side || a.tier - b.tier || a.seg - b.seg);
+      for (const s of sorted) {
+        const last = runs.at(-1)?.at(-1);
+        if (last && last.side === s.side && last.tier === s.tier && last.seg + 1 === s.seg) runs.at(-1).push(s);
+        else runs.push([s]);
+      }
+      const pool = runs.filter(r => r.length >= (side === 'away' ? 1 : 3)).sort((a, b) => b.length - a.length).slice(0, 6);
+      for (let i = 0; i < (side === 'away' ? 1 : v.model.big ? 2 : 1) && pool.length; i++) {
+        const run = pool.splice(Math.floor(Math.random() * pool.length), 1)[0], n = Math.min(run.length, side === 'away' ? 3 : 6), at = Math.floor(Math.random() * (run.length - n + 1));
+        const a = run[at], z = run[at + n - 1];
+        (v.banderas ||= []).push({ quad: [a.quad[0], z.quad[1], z.quad[2], a.quad[3]], t0: v.t + i * .8, life: 7, side, dir: Math.random() < .5 ? 1 : -1, phase: Math.random() * 6 });
+      }
+      fx('bandeirao');
     }
     function draw(state, now = performance.now()) {
       if (!canvas.isConnected) return false;
@@ -1512,6 +1573,7 @@ globalThis.UltraPitch = (() => {
       if (state?.running && v.mood.home > -.45 && !state?.dir?.ended) Audio.drums(v.excite.home * (1 + v.mood.home * .3)); else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
+      drawBanderas(c, calm);
       c.drawImage(v.layers.pitch, 0, 0, W, H);
       drawAds(c);
       c.drawImage(v.layers.front, 0, 0, W, H);
@@ -1904,12 +1966,20 @@ globalThis.UltraPitch = (() => {
       const sp = v.sprites; if (!sp) return;
       const { W, ldpr: dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
+      const aval = v.aval && motion > 0 && v.t - v.aval.t0 < 2.4 ? v.aval : null, ola = v.ola && motion > 0 ? v.ola : null;
+      const front = ola ? (ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120)) : 0;
       for (const col of sp.cols) {
         const e = v.excite[col.side];
         // pula quando está animada; parada quando está tensa/triste
-        const up = motion > 0 && (Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion);
-        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, 0, col.w, v.H);
+        let up = motion > 0 && (Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion);
+        // ola: a faixa de colunas perto da frente da onda levanta junto
+        if (ola && Math.abs(col.x + col.w / 2 - front) < 34) up = true;
+        // avalanche: as colunas de quem comemora descem e voltam, em onda a partir do ponto do estouro
+        let dy = 0;
+        if (aval && col.side === aval.side) { const k = (v.t - aval.t0 - Math.abs(col.x - aval.x) / Math.max(200, W) * 1.1) / .9; if (k > 0 && k < 1) { dy = Math.sin(k * Math.PI) * 3.2; up = true; } }
+        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, dy, col.w, v.H);
       }
+      drawMosaic(c);
       const gaps = emptyLayer();
       if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
       // flashes de celular à noite / em partidas grandes
@@ -1923,6 +1993,47 @@ globalThis.UltraPitch = (() => {
         }
       }
       void W;
+    }
+    // Mosaico em etapas: os cartões sobem fileira por fileira na cor do clube, o desenho aparece da esquerda para a
+    // direita, fica um tempo no alto e os cartões descem de cima para baixo.
+    function drawMosaic(c) {
+      const ms = v.mosaic; if (!ms || v.mosT == null) return;
+      const t = v.t - v.mosT, [x0, y0, x1, y1] = ms.box, W = v.W, H = v.H, dpr = v.ldpr;
+      if (t > 11 || !(x1 > x0)) return;
+      const h = y1 - y0, w = x1 - x0;
+      const part = (cv, cx0, cy0, cw, ch) => { if (cw <= 0 || ch <= 0) return; c.drawImage(cv, cx0 * dpr, cy0 * dpr, cw * dpr, ch * dpr, cx0, cy0, cw, ch); };
+      if (t < 2.4) { const k = t / 2.4; part(ms.base, x0, y1 - h * k, w, h * k); return; }
+      if (t < 4.2) { const k = (t - 2.4) / 1.8; part(ms.base, x0, y0, w, h); part(ms.full, x0, y0, w * k, h); return; }
+      if (t < 9) { part(ms.full, x0, y0, w, h); return; }
+      const k = 1 - (t - 9) / 2; part(ms.full, x0, y1 - h * k, w, h * k);
+      void W; void H;
+    }
+    // Bandeirão: um pano enorme passando por cima de um setor, de um lado para o outro, ondulando.
+    function drawBanderas(c, calm) {
+      const list = v.banderas; if (!list?.length) return;
+      for (let i = list.length - 1; i >= 0; i--) {
+        const b = list[i], t = v.t - b.t0;
+        if (t > b.life) { list.splice(i, 1); continue; }
+        if (t < 0) continue;
+        const pal = b.side === 'away' ? v.model.away : v.model.home, [a, bb, cc, d] = b.quad;
+        const k = t / b.life, span = .55, u0 = b.dir > 0 ? -span + k * (1 + span) : 1 - k * (1 + span), u1 = u0 + span;
+        const fade = Math.min(1, t * 2, (b.life - t) * 2);
+        const pt = (u, w) => { const uu = clamp(u, 0, 1); return lerp2(lerp2(a, bb, uu), lerp2(d, cc, uu), w); };
+        if (u1 <= 0 || u0 >= 1) continue;
+        const N = 10, top = [], bot = [];
+        for (let j = 0; j <= N; j++) {
+          const u = u0 + (u1 - u0) * j / N, wob = calm ? 0 : Math.sin(v.t * 3.4 + j * .9 + b.phase) * .06;
+          top.push(pt(u, .12 + wob)); bot.push(pt(u, .88 + wob * .6));
+        }
+        c.save(); c.globalAlpha = fade * .96;
+        c.beginPath(); c.moveTo(top[0][0], top[0][1]); for (const q of top) c.lineTo(q[0], q[1]); for (let j = bot.length - 1; j >= 0; j--) c.lineTo(bot[j][0], bot[j][1]); c.closePath();
+        c.fillStyle = pal.primary; c.fill();
+        c.clip();
+        c.strokeStyle = pal.secondary; c.lineWidth = Math.max(2, Math.hypot(bot[0][0] - top[0][0], bot[0][1] - top[0][1]) * .22);
+        c.beginPath(); for (let j = 0; j <= N; j++) { const q = lerp2(top[j], bot[j], .5); if (j) c.lineTo(q[0], q[1]); else c.moveTo(q[0], q[1]); } c.stroke();
+        c.fillStyle = 'rgba(0,0,0,.14)'; for (let j = 0; j < N; j += 2) { c.beginPath(); c.moveTo(top[j][0], top[j][1]); c.lineTo(top[j + 1][0], top[j + 1][1]); c.lineTo(bot[j + 1][0], bot[j + 1][1]); c.lineTo(bot[j][0], bot[j][1]); c.fill(); }
+        c.restore();
+      }
     }
     function drawFlags(c, calm) {
       for (const f of v.flags) {
@@ -2805,7 +2916,8 @@ globalThis.UltraPitch = (() => {
       setMine(list) { v.mine = new Set(list || []); },
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
-      touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5) },
+      touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5), ola: () => { v.ola = { t0: v.t, dur: 9, dir: 1 }; fx('ola'); }, mosaic: () => startMosaic(), bandeirao: side => bigFlags(side || 'home') },
+      get crowdFx() { return { ...(v.crowdFx || {}) }; }, get mosaicReady() { return Boolean(v.mosaic && v.mosaic.box[2] > v.mosaic.box[0]); },
       get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },
