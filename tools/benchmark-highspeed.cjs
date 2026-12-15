@@ -19,7 +19,7 @@ const output = process.argv[3] || 'highspeed.json';
         localStorage.setItem('brasfc-v2:novidades-vistas', version);
         localStorage.setItem('brasfc-v2:versao-aberta', version);
         localStorage.setItem('brasfc-v2:nextgen-etapas-vistas', '99');
-        localStorage.setItem('brasfc-v2:lance-1x', '0');
+        localStorage.setItem('brasfc-v2:camera-lenta', '0');
         let seed = 20261215; Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296);
         localStorage.setItem('brasfc-v2:ct-animacao', 'off');
         localStorage.setItem('brasfc-v2:tela-de-jogo', JSON.stringify({ mode: 'ultrapitch', quality: 'media', entrance: false, audio: { master: 0 } }));
@@ -50,6 +50,7 @@ const output = process.argv[3] || 'highspeed.json';
       await page.waitForTimeout(1200);
       const result = await page.evaluate(async speed => {
         const gaps = [], draws = [], tasks = [], step = window.__brasfcLive(), first = window.__brasfcTest.live().tick;
+        window.__brasfcPerf?.('start');
         const observer = typeof PerformanceObserver === 'function' && PerformanceObserver.supportedEntryTypes?.includes('longtask') ? new PerformanceObserver(list => { for (const e of list.getEntries()) tasks.push(e.duration); }) : null;
         observer?.observe({ entryTypes: ['longtask'] });
         const view = window.__brasfcTest.mm().view, original = view.draw;
