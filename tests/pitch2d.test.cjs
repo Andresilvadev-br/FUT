@@ -217,3 +217,73 @@ test('lances sem sentido: escanteio nasce do ataque de quem cobra e ninguém fic
   assert.ok(longs >= 3 && contested / longs > .6, 'lançamentos disputados pela defesa: ' + contested + '/' + longs);
   assert.ok(offside / passes < .03, 'passes para impedido sem o motor mandar: ' + offside + '/' + passes);
 });
+
+// Lances em sequência (como no jogo): cruzamento com chegada de trás, infiltração, defesa, trave, fora, bloqueio,
+// contra-ataque, jogada individual, pênalti (inclusive batido pelo goleiro) e tabelinha, em dois ritmos de quadro (1x e 4x).
+test('lances em sequência: a bola não se arrasta esperando o finalizador e a defesa não fica parada', t => {
+  const real = Math.random; t.after(() => { Math.random = real; });
+  for (const step of [1 / 60, .058]) for (const start of [777, 31, 4242]) {
+    let seed = start; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const f442 = [[3, 50, 0], [20, 12, .2], [18, 38, .15], [18, 62, .15], [20, 88, .2], [34, 15, .5], [32, 40, .45], [32, 60, .45], [34, 85, .5], [44, 40, .85], [44, 60, .85]];
+    const list = []; for (const side of ['home', 'away']) f442.forEach(([bu, bv, f], i) => list.push({ id: side + i, side, keeper: i === 0, f, bu, bv, seed: i * 1.37 + (side === 'away' ? .5 : 0) }));
+    const dir = window.BrasfcPitch.create(); dir.sync(list); dir.start('home');
+    const m = (a, b) => Math.hypot((a.x - b.x) * 1.05, (a.y - b.y) * .68);
+    for (let k = 0; k < 3; k += step) dir.update(step, { running: true, share: .5 });
+    const plays = [
+      ['cruzamento de cabeça', 'home', 'home10', 'goal', { header: true }, { kind: 'cross', crosser: 'home5', passes: ['home6'] }],
+      ['cruzamento, chegada de trás', 'away', 'away2', 'shot_off', {}, { kind: 'cross', crosser: 'away8', passes: ['away7'] }],
+      ['cruzamento, defesa do goleiro', 'home', 'home3', 'shot_saved', { header: true }, { kind: 'cross', crosser: 'home8' }],
+      ['infiltração de trás', 'away', 'away1', 'goal', {}, { kind: 'through', passes: ['away6'] }],
+      ['trave', 'home', 'home10', 'shot_off', { post: true }, { kind: 'build', passes: ['home7'] }],
+      ['corte da defesa', 'away', 'away9', 'shot_blocked', {}, { kind: 'build' }],
+      ['contra-ataque', 'home', 'home9', 'shot_saved', {}, { kind: 'counter', passes: ['home6'] }],
+      ['jogada individual', 'away', 'away10', 'shot_off', {}, { kind: 'solo' }],
+      ['pênalti', 'home', 'home10', 'goal', { penalty: true }, null],
+      ['pênalti do goleiro', 'away', 'away0', 'goal', { penalty: true }, null],
+      ['tabelinha', 'home', 'home9', 'goal', {}, { kind: 'onetwo' }],
+    ];
+    let tick = 300, lastTaker = null;
+    for (const [name, side, shooter, type, extra, build] of plays) {
+      tick += 120;
+      const def = side === 'home' ? 'away' : 'home';
+      let shown = false, revealBall = null;
+      const reveal = () => { shown = true; revealBall = { ...dir.ball }; };
+      dir.push({ type: 'shot', side, player: shooter, data: { xg: .3, ...extra, ...(build ? { buildup: build } : {}) }, tick, reveal() {} });
+      dir.push(type === 'shot_saved' ? { type, side: def, player: def + '0', other: shooter, data: {}, tick, reveal }
+        : { type, side, player: type === 'shot_blocked' ? def + '3' : shooter, data: { ...extra }, tick, reveal });
+      let slow = 0, wait = 0, gkOut = 0, took = 0, time = 0;
+      while (!shown && time < 40) {
+        dir.update(step, { running: true, share: .5 }); time += step;
+        const b = dir.ball, sh = dir.players.get(shooter), attU = side === 'home' ? b.x : 100 - b.x, f = dir.flight;
+        if (f && !f.shot && f.to && attU > 60 && Math.hypot((f.tx - f.fx) * 1.05, (f.ty - f.fy) * .68) / f.dur < 14) slow += step;
+        if (!dir.owner && !f && attU > 66 && m(sh, b) > 3 && !extra.penalty) wait += step;
+        for (const p of dir.players.values()) if (p.keeper && p.id !== shooter && p.id !== lastTaker) { const u = p.side === 'home' ? p.x : 100 - p.x; if (u > 19 || p.y < 18 || p.y > 82) gkOut += step; }
+        if (extra.penalty) took = Math.max(took, side === 'home' ? sh.x : 100 - sh.x);
+      }
+      const label = name + ' (passo ' + step.toFixed(3) + ', sorteio ' + start + ')';
+      assert.ok(shown, label + ': desfecho mostrado');
+      assert.ok(slow < .1, label + ': bola se arrastando por ' + slow.toFixed(2) + ' s');
+      assert.ok(wait < .3, label + ': bola parada esperando o finalizador por ' + wait.toFixed(2) + ' s');
+      assert.ok(gkOut < .1, label + ': goleiro fora da área por ' + gkOut.toFixed(2) + ' s');
+      if (extra.penalty) assert.ok(took > 85, label + ': o cobrador vai até a marca (' + took.toFixed(1) + ')');
+      // O desfecho aparece quando acontece: gol já dentro do gol, defesa com a bola no goleiro.
+      const u = side === 'home' ? revealBall.x : 100 - revealBall.x;
+      if (type === 'goal') assert.ok(u > 100 && Math.abs(revealBall.y - 50) < 5.4, label + ': gol revelado com a bola dentro (' + u.toFixed(1) + ', ' + revealBall.y.toFixed(1) + ')');
+      if (type === 'shot_saved') assert.ok(m(dir.players.get(def + '0'), revealBall) < 3, label + ': defesa revelada com a bola no goleiro');
+      lastTaker = extra.penalty && shooter.endsWith('0') ? shooter : null;
+      for (let k = 0; k < 2; k += step) dir.update(step, { running: true, share: .5 });
+    }
+  }
+});
+
+test('substituição e expulsão: o campo só troca de jogador quando a animação chega nelas', () => {
+  const dir = window.BrasfcPitch.create();
+  dir.sync(squad()); dir.start('home');
+  run(dir, 1);
+  const sub = { type: 'sub', side: 'home', player: 'home99', other: 'home9', tick: 900, reveal() {} };
+  dir.push({ type: 'foul', side: 'away', player: 'away3', tick: 880, reveal() {} });
+  dir.push(sub);
+  assert.equal(dir.rosterHold, true, 'segura o elenco enquanto a substituição não aparece');
+  run(dir, 20);
+  assert.equal(dir.rosterHold, false, 'liberado depois que a substituição foi mostrada');
+});

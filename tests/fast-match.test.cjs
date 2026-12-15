@@ -104,3 +104,18 @@ test('o núcleo rápido só entra na prorrogação prevista pelo regulamento de 
   assert.ok(extended.durationTicks > regulation.durationTicks);
   assert.deepEqual(extended.events.filter(event => event.type === 'goal' && event.tick < regulation.durationTicks), regEvents);
 });
+
+test('goleiro não finaliza em jogada e só bate pênalti se for batedor de verdade', () => {
+  const state = career();
+  const { home, away } = setups(state);
+  const keepers = new Set([home, away].flatMap(s => s.players.filter(p => p.position === 'GOL').map(p => p.id)));
+  let penalties = 0;
+  for (let seed = 1; seed <= 300; seed++) {
+    const result = new M.FastMatch({ home, away, seed, context: { positionAware: true } }).runToEnd();
+    for (const event of result.events) if (event.type === 'shot') {
+      if (event.data?.penalty) penalties++;
+      assert.ok(!keepers.has(event.player), 'goleiro finalizou no seed ' + seed);
+    }
+  }
+  assert.ok(penalties > 20, 'houve pênaltis: ' + penalties);
+});

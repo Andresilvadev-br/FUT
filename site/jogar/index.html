@@ -8470,7 +8470,12 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
       const { type, side } = event;
       if (type === "shot") {
         const slots = FORMATIONS[this.teams[side].tactic.formation];
-        this.shooter = this.pick(side, (player, state) => (event.penalty ? 1 : scoringRole[slots[state.slot].position]) * (player.attributes.finalizacao + player.attributes.compostura)) ?? this.onPitch(side)[0];
+        const keeper = (player, state) => slots[state.slot].position === "GOL" || player.position === "GOL";
+        this.shooter = this.pick(side, (player, state) => {
+          const skill = player.attributes.finalizacao + player.attributes.compostura;
+          if (event.penalty) return keeper(player, state) && player.attributes.finalizacao < 75 ? 0 : Math.pow(skill / 100, 4);
+          return keeper(player, state) ? 0 : scoringRole[slots[state.slot].position] * skill;
+        }) ?? this.onPitch(side)[0];
         this.emit(type, { side, player: (_a = this.shooter) == null ? void 0 : _a.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
         if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
       } else if (type === "goal") {
@@ -15773,6 +15778,10 @@ globalThis.V2 = (() => {
     liveSquad,
     liveDecide,
     liveClock,
+    eventClock: (match, tick) => {
+      var _a, _b;
+      return clockOf(tick, ((_a = match.periodStarts) == null ? void 0 : _a[1]) || 0, ((_b = match.periodStarts) == null ? void 0 : _b.slice(2)) || []);
+    },
     ticketPrice,
     ticketBase,
     priceEffect,
@@ -21909,6 +21918,7 @@ globalThis.SponsorArt = (() => {
         return [p.x, p.y];
       }
       if (((_b = d.flight) == null ? void 0 : _b.to) === p.id) return [d.flight.tx, d.flight.ty];
+      if (d.runTo && p === d.runner) return d.runTo;
       return shape(p);
     }
     function kick(tx, ty, opts = {}) {
@@ -22034,9 +22044,44 @@ globalThis.SponsorArt = (() => {
         const dist = meters(d.ball.x, d.ball.y, tx, ty);
         const loft = opts.loft ?? (dist > 30 || T(d.poss).passe === 3 && dist > 22 ? 4 + dist / 10 : 0);
         const speed = opts.speed || (loft ? LOFT : PASS * (0.82 + T(to.side).ritmo * 0.06));
-        const run = meters(to.x, to.y, tx, ty) / (RUN * 0.95);
+        const run = meters(to.x, to.y, tx, ty) / (RUN * 0.95) + (meters(to.x, to.y, tx, ty) > 3 ? 0.22 : 0), natural = dist / speed;
+        if (from && !opts.held && run > natural + 0.3) {
+          const goal = [tx, ty], hold = Math.min(2.2, run - natural - 0.15);
+          return [
+            S(hold, () => {
+              d.drib = null;
+            }, { pace: 1, over: (p) => {
+              var _a;
+              return p === to ? goal : (_a = opts.over) == null ? void 0 : _a.call(opts, p);
+            }, done: () => meters(to.x, to.y, tx, ty) / (RUN * 0.95) <= natural + 0.2 }),
+            passTo(to, () => goal, { ...opts, held: true, first: true })
+          ];
+        }
+        if (from && opts.held && run > natural * 1.4 + 0.1) {
+          let k = 1;
+          for (let i = 0; i < 8; i++) {
+            const px = to.x + (tx - to.x) * k, py = to.y + (ty - to.y) * k;
+            const r = meters(to.x, to.y, px, py) / (RUN * 0.95) + 0.22, n = meters(d.ball.x, d.ball.y, px, py) / speed;
+            if (r <= n * 1.4 + 0.05) break;
+            k *= 0.8;
+          }
+          tx = to.x + (tx - to.x) * k;
+          ty = to.y + (ty - to.y) * k;
+          return [S(
+            0,
+            () => {
+              kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur: Math.min(meters(to.x, to.y, tx, ty) / (RUN * 0.95) + 0.22, meters(d.ball.x, d.ball.y, tx, ty) / speed * 1.4) });
+              pose(from, "kick", 0.25);
+            },
+            { flight: true, over: (p) => {
+              var _a;
+              return p === to ? [tx, ty] : (_a = opts.over) == null ? void 0 : _a.call(opts, p);
+            } }
+          )];
+        }
+        const minDur = from ? Math.min(run, natural * 1.4) : run;
         return [S(0, () => {
-          kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur: run });
+          kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur });
           if (from) pose(from, "kick", 0.25);
         }, { flight: true, over: opts.over })];
       });
@@ -22138,12 +22183,24 @@ globalThis.SponsorArt = (() => {
         const header = Boolean(data.header), penalty = Boolean(opts.penalty || data.penalty);
         const steps = [];
         let plan = null;
+        let closer = null;
         steps.push(S(1.4, () => {
           d.drib = null;
+          d.runner = null;
+          d.runTo = null;
+          if (!penalty && !atBall(shooter)) closer = nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
         }, { pace: 0.9, over: (p) => {
           var _a2;
-          return p === shooter ? [d.ball.x, d.ball.y] : (_a2 = opts.over) == null ? void 0 : _a2.call(opts, p);
-        }, done: () => d.stepT > 0.2 && atBall(shooter), end: () => giveTo(shooter) }));
+          if (p === shooter) return [d.ball.x, d.ball.y];
+          if (p === closer) {
+            const k = 1.6 / Math.max(1, meters(d.ball.x, d.ball.y, goalMouth(side), 50));
+            return [d.ball.x + (goalMouth(side) - d.ball.x) * k, d.ball.y + (50 - d.ball.y) * k];
+          }
+          return (_a2 = opts.over) == null ? void 0 : _a2.call(opts, p);
+        }, done: () => d.stepT > 0.2 && atBall(shooter), end: () => {
+          giveTo(shooter);
+          if (closer && meters(closer.x, closer.y, d.ball.x, d.ball.y) < 3.5) pose(closer, "block", 0.4);
+        } }));
         steps.push(S(0, () => {
           const u0 = U(side, d.ball.x), v0 = V(side, d.ball.y), z0 = header ? rand(1.6, 2.2) : 0;
           const gkv = gk ? V(side, gk.y) : 50, gku = gk ? U(side, gk.x) : 99;
@@ -22500,6 +22557,10 @@ globalThis.SponsorArt = (() => {
         const spot2 = shotSpot(side, header, false, at);
         const runIn2 = (p) => p === shooter ? spot2 : null;
         out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(70, 78)), Y(side, flank)], { through: Math.random() < 0.5 })]));
+        out.push(S(0.01, () => {
+          d.runner = shooter;
+          d.runTo = spot2;
+        }));
         out.push(lazy(() => [dribble(crosser, rand(8, 14), 0, 0.7)]));
         out.push(lazy(() => [passTo(shooter, () => spot2, { loft: header ? rand(5.5, 8) : (build == null ? void 0 : build.low) === false ? 4 : rand(0, 1), speed: header ? LOFT : 33, over: runIn2 })]));
         return out;
@@ -22571,11 +22632,13 @@ globalThis.SponsorArt = (() => {
         return [X(side, 73 + i % 3 * 3.2 + p.seed % 1 * 1.5), 16 + i / n * 68];
       };
       return [
-        setPiece(3.2, () => {
+        // Goleiro cobrador (só quando o motor escolhe um goleiro batedor): ele sai da área dele para bater.
+        setPiece(shooter.keeper ? 6 : 3.2, () => {
           place(spotX, 50);
           d.poss = side;
           d.owner = null;
           mark(spotX, 50, "Pênalti", 1.2);
+          d.freeKeeper = shooter.keeper ? shooter.id : null;
         }, outside, 1.1),
         S(0.5, null, { pace: 0.4, over: outside }),
         S(0.55, null, { pace: 0.9, over: (p) => p === shooter ? [spotX - (side === "home" ? 1 : -1), 50] : outside(p) }),
@@ -22879,9 +22942,16 @@ globalThis.SponsorArt = (() => {
           if (d.queue.length) {
             const ev = d.queue.shift();
             d.playTick = ev.tick;
+            d.inPlay = true;
+            d.freeKeeper = null;
+            d.runner = null;
+            d.runTo = null;
             d.steps = playFor(ev, d.queue.find((item) => !CARDS.has(item.type)));
-          } else if (d.running && d.ended == null) d.steps = openPlay();
-          else d.steps = [S(0.4, null, { pace: d.ended != null ? 0.6 : 0.35 })];
+          } else if (d.running && d.ended == null) {
+            d.inPlay = false;
+            d.freeKeeper = null;
+            d.steps = openPlay();
+          } else d.steps = [S(0.4, null, { pace: d.ended != null ? 0.6 : 0.35 })];
         }
         const step = d.steps.shift();
         if (!step) continue;
@@ -22906,7 +22976,7 @@ globalThis.SponsorArt = (() => {
       (_a = step == null ? void 0 : step.end) == null ? void 0 : _a.call(step);
     }
     function update(dt, ctx = {}) {
-      var _a, _b, _c, _d, _e;
+      var _a, _b, _c, _d, _e, _f, _g;
       d.running = ctx.running !== false;
       if (ctx.share != null) d.share = ctx.share;
       if (dt <= 0) return;
@@ -22950,12 +23020,15 @@ globalThis.SponsorArt = (() => {
       }
       const owner = ownerP();
       const pressers = /* @__PURE__ */ new Set();
-      if (d.press && owner && !d.over && d.ended == null) {
+      if (d.press && owner && d.ended == null) {
         const def = other(owner.side), t = T(def), deep = U(def, ball.x);
         let n = t.pressao >= 5 ? 3 : t.pressao >= 4 ? 2 : 1;
         if (t.pressao <= 2 && deep > 55) n = 0;
         if (t.aposPerder === "pressionar" && ((_c = d.lost) == null ? void 0 : _c.side) === def && d.t - d.lost.t < 2.5) n = Math.max(n, 3);
-        const order = field(def).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
+        const order = field(def).filter((p) => {
+          var _a2;
+          return !((_a2 = d.over) == null ? void 0 : _a2.call(d, p));
+        }).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
         for (const p of order.slice(0, n)) pressers.add(p);
       }
       const loose = !owner && !d.flight && d.ended == null;
@@ -22978,6 +23051,29 @@ globalThis.SponsorArt = (() => {
           jockey = nearest(free, ball.x, ball.y);
         }
       }
+      const marks = /* @__PURE__ */ new Map();
+      if (d.ended == null && !d.intro && d.flight && !d.flight.shot && d.flight.to) {
+        const f = d.flight, att = f.side, def = other(att);
+        if (U(att, f.tx) > 74) {
+          const runners = field(att).filter((q) => U(att, q.x) > 66);
+          const used = /* @__PURE__ */ new Set();
+          for (const q of field(def)) {
+            if (q === contester || pressers.has(q) || ((_d = d.over) == null ? void 0 : _d.call(d, q)) || U(att, q.x) < 58) continue;
+            let best = null, dist = Infinity;
+            for (const r of runners) {
+              if (used.has(r)) continue;
+              const m = meters(q.x, q.y, r.x, r.y);
+              if (m < dist) {
+                dist = m;
+                best = r;
+              }
+            }
+            if (!best || dist > 22) continue;
+            used.add(best);
+            marks.set(q, [X(att, clamp(U(att, best.x) + 1.6, 2, 98.5)), best.y + (50 - best.y) * 0.06 + (best.vy || 0) * 0.05]);
+          }
+        }
+      }
       let k = 0;
       for (const p of d.players.values()) {
         let tx, ty;
@@ -22986,9 +23082,10 @@ globalThis.SponsorArt = (() => {
           [tx, ty] = [ball.x + (owner.side === "home" ? 2.4 + off : -2.4 - off), ball.y + (k > 1 ? k % 2 ? 3 : -3 : 0)];
         } else if (p === chaser) [tx, ty] = [ball.x, ball.y];
         else if (p === contester) [tx, ty] = contestAt;
+        else if (marks.has(p)) [tx, ty] = marks.get(p);
         else if (p === jockey) [tx, ty] = [X(p.side, clamp(U(p.side, ball.x) - 3.5, 2, 98)), ball.y + (50 - ball.y) * 0.08];
         else [tx, ty] = target(p);
-        if (p.keeper && d.ended == null && !d.intro) {
+        if (p.keeper && d.ended == null && !d.intro && p.id !== d.freeKeeper) {
           tx = X(p.side, clamp(U(p.side, tx), 0, 16.5));
           ty = clamp(ty, 21, 79);
         }
@@ -22997,9 +23094,9 @@ globalThis.SponsorArt = (() => {
           ty = p.y;
         }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const sprint = p === contester || p.keeper && U(p.side, p.x) > 17;
-        const top = (p.id === d.owner ? RUN * 0.82 : ((_d = d.flight) == null ? void 0 : _d.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
-        const hurry = ((_e = d.invasion) == null ? void 0 : _e.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
+        const sprint = p === contester || marks.has(p) || ((_e = d.flight) == null ? void 0 : _e.to) === p.id && !d.flight.shot || p === d.runner || p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper;
+        const top = (p.id === d.owner ? RUN * 0.82 : ((_f = d.flight) == null ? void 0 : _f.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
+        const hurry = ((_g = d.invasion) == null ? void 0 : _g.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
         const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
@@ -23050,7 +23147,16 @@ globalThis.SponsorArt = (() => {
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() {
         var _a;
+        return d.inPlay && (d.steps.length || d.step) ? d.playTick : ((_a = d.queue[0]) == null ? void 0 : _a.tick) ?? null;
+      },
+      // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.
+      // Instante usado para acelerar quando a animação fica para trás (o lance mais antigo ainda na fila).
+      get paceTick() {
+        var _a;
         return ((_a = d.queue[0]) == null ? void 0 : _a.tick) ?? (d.steps.length || d.step ? d.playTick : null);
+      },
+      get rosterHold() {
+        return d.queue.some((ev) => (ev.type === "sub" || ev.type === "red") && !ev.fired);
       },
       get net() {
         return d.net;
@@ -24728,6 +24834,7 @@ globalThis.SponsorArt = (() => {
       const bump = (s, val) => {
         v.excite[s] = clamp(Math.max(v.excite[s], val), 0, 1.4);
       };
+      coachReact(type, fan, rival);
       switch (type) {
         case "goal":
         case "goal-mine":
@@ -25420,6 +25527,7 @@ globalThis.SponsorArt = (() => {
         c.globalAlpha = 1;
       }
       if (!ballDrawn) drawBall(c, ball, bx, by, bs, base);
+      drawCoaches(c, dir, base, dt, calm);
       if (v.invasion) drawInvasion(c, base, calm);
       for (const goal of v.goals) {
         const inside = Math.abs(ball.y - 50) < 7 && (goal.x0 ? ball.x > 99.2 : ball.x < 0.8);
@@ -25436,6 +25544,220 @@ globalThis.SponsorArt = (() => {
         c.fillText(mk.icon, mx, my - base * ms * 2.3);
       }
       void dt;
+    }
+    const BENCH_X = { home: 67, away: 33 }, AREA_Y = 101.7;
+    function coachState(side) {
+      v.coaches || (v.coaches = {});
+      let co = v.coaches[side];
+      if (!co) {
+        const bx = BENCH_X[side];
+        co = v.coaches[side] = { side, x: bx + (side === "home" ? -3 : 3), y: AREA_Y, tx: bx + (side === "home" ? -3 : 3), ty: AREA_Y, pose: "", until: 0, next: v.t + 2 + Math.random() * 4, cool: 0, ph: Math.random() * 6, fade: 1 };
+      }
+      return co;
+    }
+    function coachPose(side, pose, dur, chance = 1) {
+      var _a;
+      if (!((_a = v.model) == null ? void 0 : _a.coaches)) return;
+      const co = coachState(side);
+      if (v.t < co.cool || Math.random() > chance) return;
+      co.pose = pose;
+      co.until = v.t + dur;
+      co.cool = v.t + dur + 1.2;
+      if (pose === "celebrate") {
+        co.ty = AREA_Y - 0.9;
+        co.tx = clamp(co.x + (side === "home" ? 2.5 : -2.5), BENCH_X[side] - 6, BENCH_X[side] + 6);
+      }
+    }
+    function coachReact(type, fan, rival) {
+      var _a;
+      switch (type) {
+        case "goal":
+        case "goal-mine":
+          coachPose(fan, "celebrate", 2.8);
+          if ((_a = v.coaches) == null ? void 0 : _a[rival]) v.coaches[rival].cool = 0;
+          coachPose(rival, "sad", 2.4);
+          break;
+        case "save":
+        case "miss":
+          coachPose(fan, "despair", 1.5, 0.6);
+          break;
+        case "card":
+          coachPose(fan, "protest", 1.3, 0.7);
+          break;
+        case "foul":
+          coachPose(fan, "protest", 1.1, 0.35);
+          break;
+        default:
+          break;
+      }
+    }
+    function drawCoaches(c, dir, base, dt, calm) {
+      var _a;
+      const m = v.model, names = m == null ? void 0 : m.coaches;
+      if (!names) return;
+      v.coachHit = [];
+      for (const side of ["home", "away"]) {
+        const co = coachState(side), bx = BENCH_X[side];
+        if (dir.intro) {
+          if (co.y < 104) {
+            co.x = 50 + (side === "home" ? 1 : -1);
+            co.y = 109;
+          }
+          co.tx = bx + (side === "home" ? -3 : 3);
+          co.ty = AREA_Y;
+        } else if (dir.ended) {
+          co.tx = 50 + (side === "home" ? 1.5 : -1.5);
+          co.ty = 111;
+          co.pose = "";
+        } else {
+          if (co.pose && co.until <= v.t) {
+            co.pose = "";
+            co.ty = AREA_Y;
+          }
+          if (!co.pose && v.t > co.next) {
+            if (Math.random() < 0.55) co.tx = bx + (Math.random() * 2 - 1) * 5.5;
+            else {
+              co.pose = "instruct";
+              co.until = v.t + 1.6;
+            }
+            co.next = v.t + 5 + Math.random() * 7;
+          }
+        }
+        const dx = co.tx - co.x, dy = co.ty - co.y, dist2 = Math.hypot(dx * 1.05, dy * 0.68), speed = (dir.ended || dir.intro ? 4.5 : co.pose === "celebrate" ? 5 : 1.6) / 1.05;
+        const moving = dist2 > 0.15 && !calm;
+        if (dist2 > 0.05) {
+          const k = Math.min(1, speed * dt / Math.max(0.01, dist2));
+          co.x += dx * k;
+          co.y += dy * k;
+        }
+        if (calm && dist2 > 0.05) {
+          co.x = co.tx;
+          co.y = co.ty;
+        }
+        co.ph += dt * (moving ? 9 : 0);
+        const fade = co.y > 104 ? clamp(1 - (co.y - 104) / 5, 0, 1) : 1;
+        if (fade <= 0) continue;
+        const [x, y0, sc] = v.cam.p(co.x, Math.min(co.y, 109)), r = base * sc;
+        drawCoach(c, x, y0, r, side, co, moving, calm, fade);
+        v.coachHit.push({ side, x, y: y0 - r * 1.6, r: r * 2.2 });
+        if (((_a = v.tip) == null ? void 0 : _a.side) === side && (v.tip.until == null || v.tip.until > performance.now())) {
+          const label = String(names[side] || "Técnico");
+          c.font = "700 " + Math.max(10, Math.round(r * 1.1)) + "px system-ui, sans-serif";
+          c.textAlign = "center";
+          c.textBaseline = "middle";
+          const tw = c.measureText(label).width + 12, ty = y0 - r * 4.4;
+          c.fillStyle = "rgba(8,12,18,.88)";
+          roundRect(c, x - tw / 2, ty - r * 0.9, tw, r * 1.8, r * 0.6);
+          c.fill();
+          c.fillStyle = side === "home" ? m.home.primary : m.away.primary;
+          c.fillRect(x - tw / 2 + 4, ty + r * 0.62, tw - 8, Math.max(1.5, r * 0.16));
+          c.fillStyle = "#fff";
+          c.fillText(label, x, ty);
+        }
+      }
+    }
+    function drawCoach(c, x, y0, r, side, co, moving, calm, fade) {
+      const pal = side === "home" ? v.model.home : v.model.away, jacket = pal.primary, trim = pal.secondary || "#fff";
+      const seed = hash(String(v.model.coaches[side] || side));
+      const skin = ["#f2c9a0", "#d9a273", "#b07a4f", "#7d5536"][seed % 4], hair = ["#2a1d14", "#5a3a22", "#9a9a9a", "#1b1b1b"][(seed >> 3) % 4];
+      let jump = 0;
+      if (co.pose === "celebrate" && !calm) jump = Math.abs(Math.sin(v.t * 9 + co.ph)) * r * 0.9;
+      const y = y0 - jump, step = moving ? Math.sin(co.ph) * r * 0.35 : 0;
+      c.save();
+      c.globalAlpha = fade;
+      c.fillStyle = "rgba(0,0,0,.3)";
+      c.beginPath();
+      c.ellipse(x, y0 + 1, r * 0.9, r * 0.32, 0, 0, 7);
+      c.fill();
+      c.lineCap = "round";
+      c.strokeStyle = "#1d222b";
+      c.lineWidth = Math.max(1.4, r * 0.42);
+      c.beginPath();
+      c.moveTo(x - r * 0.22, y - r * 1.05);
+      c.lineTo(x - r * 0.25 + step, y);
+      c.moveTo(x + r * 0.22, y - r * 1.05);
+      c.lineTo(x + r * 0.25 - step, y);
+      c.stroke();
+      c.shadowColor = "rgba(255,255,255,.55)";
+      c.shadowBlur = Math.max(2, r * 0.6);
+      c.fillStyle = jacket;
+      roundRect(c, x - r * 0.62, y - r * 2.45, r * 1.24, r * 1.55, r * 0.3);
+      c.fill();
+      c.shadowBlur = 0;
+      c.strokeStyle = "#0b0f14";
+      c.lineWidth = Math.max(1.2, r * 0.14);
+      c.stroke();
+      c.fillStyle = trim;
+      c.beginPath();
+      c.moveTo(x - r * 0.3, y - r * 2.45);
+      c.lineTo(x, y - r * 1.9);
+      c.lineTo(x + r * 0.3, y - r * 2.45);
+      c.closePath();
+      c.fill();
+      const sh = y - r * 2.25, armW = Math.max(1.3, r * 0.3);
+      c.strokeStyle = jacket;
+      c.lineWidth = armW;
+      c.shadowColor = "rgba(0,0,0,.55)";
+      c.shadowBlur = Math.max(1, r * 0.2);
+      const arm = (sx, ex, ey) => {
+        c.beginPath();
+        c.moveTo(x + sx, sh);
+        c.lineTo(x + ex, ey);
+        c.stroke();
+      };
+      const wave = calm ? 0 : Math.sin(v.t * 8 + co.ph) * r * 0.25, dirX = side === "home" ? 1 : -1;
+      if (co.pose === "celebrate") {
+        arm(-r * 0.55, -r * 1, sh - r * 1.2 + wave);
+        arm(r * 0.55, r * 1, sh - r * 1.2 - wave);
+      } else if (co.pose === "despair" || co.pose === "sad") {
+        if (co.pose === "despair") {
+          arm(-r * 0.55, -r * 0.35, sh - r * 1.05);
+          arm(r * 0.55, r * 0.35, sh - r * 1.05);
+        } else {
+          arm(-r * 0.55, -r * 0.6, sh + r * 1);
+          arm(r * 0.55, r * 0.6, sh + r * 1);
+        }
+      } else if (co.pose === "instruct") {
+        arm(-r * 0.55 * dirX, -r * 0.7 * dirX, sh + r * 1);
+        arm(r * 0.55 * dirX, r * 1.5 * dirX, sh - r * 0.55 + wave);
+      } else if (co.pose === "protest") {
+        arm(-r * 0.55, -r * 1.35, sh - r * 0.1 + wave);
+        arm(r * 0.55, r * 1.35, sh - r * 0.1 - wave);
+      } else {
+        arm(-r * 0.55, -r * 0.65, sh + r * 1.05);
+        arm(r * 0.55, r * 0.65, sh + r * 1.05);
+      }
+      c.shadowBlur = 0;
+      const hy = y - r * 2.85 + (co.pose === "sad" ? r * 0.25 : 0);
+      c.fillStyle = skin;
+      c.beginPath();
+      c.arc(x, hy, r * 0.48, 0, 7);
+      c.fill();
+      c.fillStyle = hair;
+      c.beginPath();
+      c.arc(x, hy - r * 0.12, r * 0.48, Math.PI * 1.05, Math.PI * 1.95);
+      c.fill();
+      c.restore();
+    }
+    function coachAt(ev) {
+      var _a;
+      const box = canvas.getBoundingClientRect(), px = ev.clientX - box.left, py = ev.clientY - box.top;
+      return ((_a = (v.coachHit || []).find((h) => Math.hypot(px - h.x, py - h.y) < Math.max(14, h.r))) == null ? void 0 : _a.side) || null;
+    }
+    if (canvas.addEventListener) {
+      canvas.addEventListener("pointermove", (ev) => {
+        if (ev.pointerType !== "mouse") return;
+        const side = coachAt(ev);
+        v.tip = side ? { side } : null;
+        canvas.style.cursor = side ? "help" : "";
+      });
+      canvas.addEventListener("pointerleave", () => {
+        if (v.tip && v.tip.until == null) v.tip = null;
+      });
+      canvas.addEventListener("pointerdown", (ev) => {
+        const side = coachAt(ev);
+        if (side) v.tip = { side, until: performance.now() + 2600 };
+      });
     }
     function drawBall(c, ball, bx, by, bs, base) {
       const lift = ball.z * v.cam.wn / 105 * bs * 0.9;
@@ -25514,6 +25836,12 @@ globalThis.SponsorArt = (() => {
       },
       setMine(list) {
         v.mine = new Set(list || []);
+      },
+      get coachHit() {
+        return v.coachHit || [];
+      },
+      get coaches() {
+        return v.coaches || {};
       },
       refresh() {
         v.cfg = get();
@@ -29365,6 +29693,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const capacity = home2.capacity || (V2.capacityOf ? V2.capacityOf(home2) : 2e4);
     const model = UltraPitch.stadiumFor(home2, away, { capacity, crowd: entry.crowd ?? capacity * 0.6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home2), awayLook: kitColors(away), arena: home2.guest || String(home2.id).startsWith("sel:") ? null : { ...V2.arenaOf(home2), custom: Boolean(home2.arena) }, stadiumName: home2.stadium });
     model.label = final ? "Final" : derby ? "Clássico" : "";
+    const coachName = (team) => {
+      var _a3;
+      const id2 = String(team.id || ""), human = career.coaches.find((coach) => id2.startsWith("sel:") ? coach.nation === id2.slice(4) : coach.clubId === team.id);
+      return (human == null ? void 0 : human.name) || ((_a3 = team.manager) == null ? void 0 : _a3.name) || "Técnico do " + UltraPitch.shortName(team.name);
+    };
+    model.coaches = { home: coachName(home2), away: coachName(away) };
     const office = (_a2 = career.coaches.find((coach) => coach.clubId === home2.id)) == null ? void 0 : _a2.office;
     model.fans = (office == null ? void 0 : office.clubId) === home2.id ? office.fans : null;
     return live.upModels[index] = model;
@@ -29679,9 +30013,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     for (const mm of (live == null ? void 0 : live.mms) || []) mobilePaintOne(mm);
   }
   function upClock(mm, match, clock) {
-    const behind = (live.done || match.finished) && !mm.dir.ended && mm.dir.lagTick != null;
-    const shownMin = behind ? Math.floor(mm.dir.lagTick / 60) : 0;
-    const label = behind ? (shownMin >= 90 ? "90+" + Math.max(1, shownMin - 89) : String(shownMin + 1)) + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
+    const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
+    const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
   }
   function mobilePaintOne(mm) {
@@ -29730,6 +30063,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const plans = { home: planOf("home"), away: planOf("away") };
     const key2 = ["home", "away"].map((side) => match.onPitch(side).filter((state) => !state.sentOff).map((state) => state.id + ":" + state.slot).join(",") + match.teams[side].tactic.formation + JSON.stringify(plans[side] || "")).join("|");
     if (key2 === mm.key) return;
+    if (mm.key && (mm.dir.rosterHold || match.events.slice(Math.max(0, mm.dir.seen)).some((event) => event.type === "sub" || event.type === "red"))) return;
     mm.key = key2;
     (_b2 = (_a2 = mm.dir).tactics) == null ? void 0 : _b2.call(_a2, plans);
     const list = [];
@@ -29953,7 +30287,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     };
     const team = (key2) => key2 ? teamOf(entry.fixture[key2]).name : "";
     const feed = live.mmFeed[mm.index];
-    const clock = V2.liveClock(entry.match);
+    const clock = event.tick != null && !["full_time", "half_time"].includes(event.type) ? { label: V2.eventClock(entry.match, event.tick).label } : V2.liveClock(entry.match);
     const raw = String(clock.label).replace(/'$/, "");
     const min = /^\d/.test(raw) ? raw : event.type === "full_time" || entry.match.finished ? "Fim" : /interv/i.test(raw) ? "Int" : raw.slice(0, 4);
     const say = (type, text, keySide = side) => {
@@ -29977,7 +30311,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       info.post = postOf(event, i, { ...(shot == null ? void 0 : shot.data) || {}, ...(shot == null ? void 0 : shot.visual) || {}, ...info });
     }
     const OUTCOME = ["goal", "shot_saved", "shot_off", "shot_blocked", "goal_disallowed", "penalty_miss"].includes(event.type);
-    const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
+    const push = (show) => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: event.tick ?? entry.match.tick, reveal() {
       show == null ? void 0 : show(this);
       if (OUTCOME) slowmoEnd(event.type === "goal" ? 2600 : 1400);
       feed.version = (feed.version || 0) + 1;
@@ -30087,7 +30421,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         });
         break;
       case "sub":
-        push(() => say("sub", "Entra " + name(event.player) + ", sai " + name(event.other)));
+        push(() => {
+          var _a3;
+          say("sub", "Entra " + name(event.player) + ", sai " + name(event.other));
+          mobileRoster(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm);
+        });
         break;
       case "kickoff":
       case "second_half":
@@ -30136,7 +30474,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
-    const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
+    const behindTick = dir.paceTick ?? dir.lagTick;
+    const lag = behindTick == null ? 0 : Math.max(0, match.tick - behindTick);
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, 0.9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) {
@@ -30166,14 +30505,34 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     var _a2;
     return ((_a2 = live == null ? void 0 : live.mm) == null ? void 0 : _a2.dir) || null;
   };
-  window.__brasfcTest = { live: () => {
-    var _a2, _b2;
-    return live && { tick: live.tick, introWait: live.introWait, intro: (_a2 = live.mms) == null ? void 0 : _a2.map((mm) => mm.dir.intro), paused: live.paused, mms: (_b2 = live.mms) == null ? void 0 : _b2.length };
-  }, draft: () => draft, invade: (kind) => {
-    var _a2, _b2, _c2, _d2;
-    (_b2 = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0]) == null ? void 0 : _b2.view.invade(kind);
-    (_d2 = (_c2 = live == null ? void 0 : live.mms) == null ? void 0 : _c2[0]) == null ? void 0 : _d2.dir.invasion(kind);
-  }, catalog: () => activeCatalog(), results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || [] };
+  window.__brasfcTest = {
+    live: () => {
+      var _a2, _b2;
+      return live && { tick: live.tick, introWait: live.introWait, intro: (_a2 = live.mms) == null ? void 0 : _a2.map((mm) => mm.dir.intro), paused: live.paused, mms: (_b2 = live.mms) == null ? void 0 : _b2.length };
+    },
+    draft: () => draft,
+    invade: (kind) => {
+      var _a2, _b2, _c2, _d2;
+      (_b2 = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0]) == null ? void 0 : _b2.view.invade(kind);
+      (_d2 = (_c2 = live == null ? void 0 : live.mms) == null ? void 0 : _c2[0]) == null ? void 0 : _d2.dir.invasion(kind);
+    },
+    catalog: () => activeCatalog(),
+    mm: () => {
+      var _a2;
+      const mm = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0];
+      return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) };
+    },
+    sub: (side) => {
+      var _a2;
+      const mm = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0];
+      if (!mm) return null;
+      const match = live.entries[mm.index].match, squad2 = V2.liveSquad(match, side), out = squad2.onPitch.find((item) => item.slotPos !== "GOL"), inn = squad2.bench[0];
+      if (!out || !inn) return null;
+      V2.liveDecide(match, side, { sub: { out: out.id, in: inn.id } });
+      return { out: out.id, in: inn.id };
+    },
+    results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || []
+  };
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
     if (!live) return;

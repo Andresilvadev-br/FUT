@@ -1012,6 +1012,7 @@ globalThis.UltraPitch = (() => {
       const m = v.model; if (!m) return;
       const fan = side || 'home', rival = fan === 'home' ? 'away' : 'home';
       const bump = (s, val) => { v.excite[s] = clamp(Math.max(v.excite[s], val), 0, 1.4); };
+      coachReact(type, fan, rival);
       switch (type) {
         case 'goal': case 'goal-mine':
           bump(fan, 1.4); v.mood[fan] = 1; v.mood[rival] = -.6; v.excite[rival] = .1;
@@ -1421,6 +1422,7 @@ globalThis.UltraPitch = (() => {
         c.globalAlpha = 1;
       }
       if (!ballDrawn) drawBall(c, ball, bx, by, bs, base);
+      drawCoaches(c, dir, base, dt, calm);
       if (v.invasion) drawInvasion(c, base, calm);
       // Bola dentro do gol (ou batendo nele): traves e travessão por cima dela, para ela ficar atrás da linha.
       for (const goal of v.goals) {
@@ -1436,6 +1438,122 @@ globalThis.UltraPitch = (() => {
         c.fillStyle = '#fff'; c.fillText(mk.icon, mx, my - base * ms * 2.3);
       }
       void dt;
+    }
+    /* ---------- técnicos na área técnica ----------
+       Um técnico por time, ao lado do banco dele (lado de cá), com o paletó na cor do clube. Só enfeitam a partida:
+       andam pela área técnica, orientam o time de vez em quando e reagem quando o lance aparece na tela (gol, chance
+       perdida, falta/cartão), sem mexer em nada da simulação. Nome ao passar o mouse ou tocar. */
+    const BENCH_X = { home: 67, away: 33 }, AREA_Y = 101.7;
+    function coachState(side) {
+      v.coaches ||= {};
+      let co = v.coaches[side];
+      if (!co) {
+        const bx = BENCH_X[side];
+        co = v.coaches[side] = { side, x: bx + (side === 'home' ? -3 : 3), y: AREA_Y, tx: bx + (side === 'home' ? -3 : 3), ty: AREA_Y, pose: '', until: 0, next: v.t + 2 + Math.random() * 4, cool: 0, ph: Math.random() * 6, fade: 1 };
+      }
+      return co;
+    }
+    function coachPose(side, pose, dur, chance = 1) {
+      if (!v.model?.coaches) return;
+      const co = coachState(side);
+      if (v.t < co.cool || Math.random() > chance) return;
+      co.pose = pose; co.until = v.t + dur; co.cool = v.t + dur + 1.2;
+      if (pose === 'celebrate') { co.ty = AREA_Y - .9; co.tx = clamp(co.x + (side === 'home' ? 2.5 : -2.5), BENCH_X[side] - 6, BENCH_X[side] + 6); }
+    }
+    function coachReact(type, fan, rival) {
+      switch (type) {
+        case 'goal': case 'goal-mine': coachPose(fan, 'celebrate', 2.8); if (v.coaches?.[rival]) v.coaches[rival].cool = 0; coachPose(rival, 'sad', 2.4); break;
+        case 'save': case 'miss': coachPose(fan, 'despair', 1.5, .6); break;
+        case 'card': coachPose(fan, 'protest', 1.3, .7); break;
+        case 'foul': coachPose(fan, 'protest', 1.1, .35); break;
+        default: break;
+      }
+    }
+    function drawCoaches(c, dir, base, dt, calm) {
+      const m = v.model, names = m?.coaches;
+      if (!names) return;
+      v.coachHit = [];
+      for (const side of ['home', 'away']) {
+        const co = coachState(side), bx = BENCH_X[side];
+        // Entrada: saem do túnel junto com os times; fim de jogo: vão para o vestiário.
+        if (dir.intro) { if (co.y < 104) { co.x = 50 + (side === 'home' ? 1 : -1); co.y = 109; } co.tx = bx + (side === 'home' ? -3 : 3); co.ty = AREA_Y; }
+        else if (dir.ended) { co.tx = 50 + (side === 'home' ? 1.5 : -1.5); co.ty = 111; co.pose = ''; }
+        else {
+          if (co.pose && co.until <= v.t) { co.pose = ''; co.ty = AREA_Y; }
+          if (!co.pose && v.t > co.next) {
+            // Moderação: anda um pouco pela área ou orienta o time; nada de ficar se mexendo o tempo todo.
+            if (Math.random() < .55) co.tx = bx + (Math.random() * 2 - 1) * 5.5; else { co.pose = 'instruct'; co.until = v.t + 1.6; }
+            co.next = v.t + 5 + Math.random() * 7;
+          }
+        }
+        const dx = co.tx - co.x, dy = co.ty - co.y, dist = Math.hypot(dx * 1.05, dy * .68), speed = (dir.ended || dir.intro ? 4.5 : co.pose === 'celebrate' ? 5 : 1.6) / 1.05;
+        const moving = dist > .15 && !calm;
+        if (dist > .05) { const k = Math.min(1, speed * dt / Math.max(.01, dist)); co.x += dx * k; co.y += dy * k; }
+        if (calm && dist > .05) { co.x = co.tx; co.y = co.ty; }
+        co.ph += dt * (moving ? 9 : 0);
+        const fade = co.y > 104 ? clamp(1 - (co.y - 104) / 5, 0, 1) : 1;
+        if (fade <= 0) continue;
+        const [x, y0, sc] = v.cam.p(co.x, Math.min(co.y, 109)), r = base * sc;
+        drawCoach(c, x, y0, r, side, co, moving, calm, fade);
+        v.coachHit.push({ side, x, y: y0 - r * 1.6, r: r * 2.2 });
+        if (v.tip?.side === side && (v.tip.until == null || v.tip.until > performance.now())) {
+          const label = String(names[side] || 'Técnico');
+          c.font = '700 ' + Math.max(10, Math.round(r * 1.1)) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+          const tw = c.measureText(label).width + 12, ty = y0 - r * 4.4;
+          c.fillStyle = 'rgba(8,12,18,.88)'; roundRect(c, x - tw / 2, ty - r * .9, tw, r * 1.8, r * .6); c.fill();
+          c.fillStyle = side === 'home' ? m.home.primary : m.away.primary; c.fillRect(x - tw / 2 + 4, ty + r * .62, tw - 8, Math.max(1.5, r * .16));
+          c.fillStyle = '#fff'; c.fillText(label, x, ty);
+        }
+      }
+    }
+    function drawCoach(c, x, y0, r, side, co, moving, calm, fade) {
+      const pal = side === 'home' ? v.model.home : v.model.away, jacket = pal.primary, trim = pal.secondary || '#fff';
+      const seed = hash(String(v.model.coaches[side] || side));
+      const skin = ['#f2c9a0', '#d9a273', '#b07a4f', '#7d5536'][seed % 4], hair = ['#2a1d14', '#5a3a22', '#9a9a9a', '#1b1b1b'][(seed >> 3) % 4];
+      let jump = 0;
+      if (co.pose === 'celebrate' && !calm) jump = Math.abs(Math.sin(v.t * 9 + co.ph)) * r * .9;
+      const y = y0 - jump, step = moving ? Math.sin(co.ph) * r * .35 : 0;
+      c.save(); c.globalAlpha = fade;
+      c.fillStyle = 'rgba(0,0,0,.3)'; c.beginPath(); c.ellipse(x, y0 + 1, r * .9, r * .32, 0, 0, 7); c.fill();
+      c.lineCap = 'round';
+      // pernas (calça escura)
+      c.strokeStyle = '#1d222b'; c.lineWidth = Math.max(1.4, r * .42);
+      c.beginPath(); c.moveTo(x - r * .22, y - r * 1.05); c.lineTo(x - r * .25 + step, y); c.moveTo(x + r * .22, y - r * 1.05); c.lineTo(x + r * .25 - step, y); c.stroke();
+      // paletó na cor do clube, com a gola na cor secundária
+      // contorno escuro + brilho claro: o técnico aparece mesmo com paletó da cor do gramado
+      c.shadowColor = 'rgba(255,255,255,.55)'; c.shadowBlur = Math.max(2, r * .6);
+      c.fillStyle = jacket; roundRect(c, x - r * .62, y - r * 2.45, r * 1.24, r * 1.55, r * .3); c.fill();
+      c.shadowBlur = 0;
+      c.strokeStyle = '#0b0f14'; c.lineWidth = Math.max(1.2, r * .14); c.stroke();
+      c.fillStyle = trim; c.beginPath(); c.moveTo(x - r * .3, y - r * 2.45); c.lineTo(x, y - r * 1.9); c.lineTo(x + r * .3, y - r * 2.45); c.closePath(); c.fill();
+      // braços conforme a reação
+      const sh = y - r * 2.25, armW = Math.max(1.3, r * .3);
+      c.strokeStyle = jacket; c.lineWidth = armW; c.shadowColor = 'rgba(0,0,0,.55)'; c.shadowBlur = Math.max(1, r * .2);
+      const arm = (sx, ex, ey) => { c.beginPath(); c.moveTo(x + sx, sh); c.lineTo(x + ex, ey); c.stroke(); };
+      const wave = calm ? 0 : Math.sin(v.t * 8 + co.ph) * r * .25, dirX = side === 'home' ? 1 : -1;
+      if (co.pose === 'celebrate') { arm(-r * .55, -r * 1.0, sh - r * 1.2 + wave); arm(r * .55, r * 1.0, sh - r * 1.2 - wave); }
+      else if (co.pose === 'despair' || co.pose === 'sad') {
+        if (co.pose === 'despair') { arm(-r * .55, -r * .35, sh - r * 1.05); arm(r * .55, r * .35, sh - r * 1.05); }
+        else { arm(-r * .55, -r * .6, sh + r * 1.0); arm(r * .55, r * .6, sh + r * 1.0); }
+      } else if (co.pose === 'instruct') { arm(-r * .55 * dirX, -r * .7 * dirX, sh + r * 1.0); arm(r * .55 * dirX, r * 1.5 * dirX, sh - r * .55 + wave); }
+      else if (co.pose === 'protest') { arm(-r * .55, -r * 1.35, sh - r * .1 + wave); arm(r * .55, r * 1.35, sh - r * .1 - wave); }
+      else { arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55, r * .65, sh + r * 1.05); }
+      // cabeça (cabisbaixo quando triste)
+      c.shadowBlur = 0;
+      const hy = y - r * 2.85 + (co.pose === 'sad' ? r * .25 : 0);
+      c.fillStyle = skin; c.beginPath(); c.arc(x, hy, r * .48, 0, 7); c.fill();
+      c.fillStyle = hair; c.beginPath(); c.arc(x, hy - r * .12, r * .48, Math.PI * 1.05, Math.PI * 1.95); c.fill();
+      c.restore();
+    }
+    // Nome do técnico: ao passar o mouse (PC) ou tocar (celular) perto dele.
+    function coachAt(ev) {
+      const box = canvas.getBoundingClientRect(), px = ev.clientX - box.left, py = ev.clientY - box.top;
+      return (v.coachHit || []).find(h => Math.hypot(px - h.x, py - h.y) < Math.max(14, h.r))?.side || null;
+    }
+    if (canvas.addEventListener) {
+      canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; const side = coachAt(ev); v.tip = side ? { side } : null; canvas.style.cursor = side ? 'help' : ''; });
+      canvas.addEventListener('pointerleave', () => { if (v.tip && v.tip.until == null) v.tip = null; });
+      canvas.addEventListener('pointerdown', ev => { const side = coachAt(ev); if (side) v.tip = { side, until: performance.now() + 2600 }; });
     }
     function drawBall(c, ball, bx, by, bs, base) {
       const lift = ball.z * v.cam.wn / 105 * bs * .9;
@@ -1470,6 +1588,7 @@ globalThis.UltraPitch = (() => {
     return {
       setup, resize() { v.dirtyStatic = true; }, draw, react, invade, get invading() { return Boolean(v.invasion); },
       setMine(list) { v.mine = new Set(list || []); },
+      get coachHit() { return v.coachHit || []; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },
       destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; },

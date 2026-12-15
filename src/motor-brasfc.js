@@ -3687,7 +3687,12 @@ var BRASFC_MOTOR = (() => {
       const { type, side } = event;
       if (type === "shot") {
         const slots = FORMATIONS[this.teams[side].tactic.formation];
-        this.shooter = this.pick(side, (player, state) => (event.penalty ? 1 : scoringRole[slots[state.slot].position]) * (player.attributes.finalizacao + player.attributes.compostura)) ?? this.onPitch(side)[0];
+        const keeper = (player, state) => slots[state.slot].position === "GOL" || player.position === "GOL";
+        this.shooter = this.pick(side, (player, state) => {
+          const skill = player.attributes.finalizacao + player.attributes.compostura;
+          if (event.penalty) return keeper(player, state) && player.attributes.finalizacao < 75 ? 0 : Math.pow(skill / 100, 4);
+          return keeper(player, state) ? 0 : scoringRole[slots[state.slot].position] * skill;
+        }) ?? this.onPitch(side)[0];
         this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
         if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
       } else if (type === "goal") {

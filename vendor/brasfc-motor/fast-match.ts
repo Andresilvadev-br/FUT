@@ -49,8 +49,14 @@ export class FastMatch extends Match {
     const { type, side } = event;
     if (type === 'shot') {
       const slots = FORMATIONS[this.teams[side].tactic.formation];
-      this.shooter = this.pick(side, (player, state) => (event.penalty ? 1 : scoringRole[slots[state.slot].position]) *
-        (player.attributes.finalizacao + player.attributes.compostura)) ?? this.onPitch(side)[0];
+      // Pênalti: cobra quem bate melhor (goleiro só se for um batedor de verdade). Jogada: o goleiro não finaliza.
+      // O sorteio consome o mesmo número do gerador, então placar e lances do motor não mudam.
+      const keeper = (player: EnginePlayer, state: PlayerState) => slots[state.slot].position === 'GOL' || player.position === 'GOL';
+      this.shooter = this.pick(side, (player, state) => {
+        const skill = player.attributes.finalizacao + player.attributes.compostura;
+        if (event.penalty) return keeper(player, state) && player.attributes.finalizacao < 75 ? 0 : Math.pow(skill / 100, 4);
+        return keeper(player, state) ? 0 : scoringRole[slots[state.slot].position] * skill;
+      }) ?? this.onPitch(side)[0];
       this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
       // Onde e como a chance nasceu, só para a animação (fora dos dados do evento).
       if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });

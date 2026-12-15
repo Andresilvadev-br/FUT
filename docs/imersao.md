@@ -17,6 +17,25 @@ A partir disso a tela escolhe uma das seis jogadas: contra-ataque, cruzamento, t
 ### Trajetória da bola
 O gol mira o ponto onde a bola cruza a linha, sempre dentro da rede, mesmo em ângulo fechado. Chute para fora passa fora, e bola na trave bate na trave.
 
+### Sequência do lance
+Os lances seguem os IDs dos jogadores que o motor mandou: quem cruza, quem recebe, quem finaliza e quem defende.
+
+- **Tempo da jogada:** quem tem a bola segura enquanto o companheiro ataca o espaço, e só toca quando ele está chegando. A bola nunca anda devagar "esperando" o recebedor. Se ele vem de muito longe, o encontro passa para o caminho dele.
+- **Cruzamento:** o finalizador começa a correr para a área enquanto o ponta leva a bola.
+- **Defesa:** enquanto a bola viaja, os zagueiros acompanham os atacantes da área, o mais perto disputa onde ela cai e alguém fecha a linha do chute. A pressão continua durante as jogadas.
+- **Goleiro:** não sai da área. Só bate pênalti se for um batedor de verdade, e aí vai até a marca.
+- **Substituição e expulsão:** o jogador só troca no campo quando a animação chega nela, então os lances anteriores ainda são de quem estava em campo.
+- **Relógio:** o relógio, o feed e o resumo do intervalo usam o minuto do próprio lance.
+
+### Técnicos na beira do campo
+Cada time tem o seu técnico na área técnica, ao lado do banco, com o paletó na cor do clube. É o treinador atual: o do jogador na carreira ou o da CPU. O nome aparece ao passar o mouse ou tocar nele.
+
+- **Rotina:** anda pela área e de vez em quando orienta o time.
+- **Reações:** comemora o gol, fica cabisbaixo no gol sofrido, põe as mãos na cabeça na chance perdida e reclama de falta ou cartão.
+- **Quando reage:** junto com o lance na tela, com intervalo entre uma reação e outra.
+- **Entrada e saída:** entra e sai pelo túnel junto com os times.
+- **Simulação:** o desenho não mexe em nada dela.
+
 ### Gol pela perspectiva do treinador
 O banner muda conforme quem marcou:
 
@@ -29,15 +48,9 @@ O banner muda conforme quem marcou:
 O time que marcou pisca no placar do gramado.
 
 ### Câmera lenta inteligente
-Botão **🎬 Lance em 1x**, ligado por padrão e salvo no aparelho. Só funciona acima de 1x.
+Botão **Lance em 1x**, ligado por padrão e salvo no aparelho. Só funciona acima de 1x.
 
-Nos lances de perigo real a partida volta sozinha para 1x até o desfecho (máximo de 9 s) e depois retoma a velocidade escolhida. São eles:
-
-- pênalti;
-- cara a cara;
-- contra-ataque;
-- finalização perigosa;
-- lance decisivo no fim.
+Só no gol, na bola na trave e na defesa do goleiro a partida volta sozinha para 1x até o desfecho (máximo de 9 s) e depois retoma a velocidade escolhida (2x, 4x ou 8x).
 
 O relógio do motor é o mesmo para todas as telas: no multiplayer local o jogo fica sincronizado.
 

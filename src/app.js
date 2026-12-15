@@ -3266,6 +3266,12 @@
     const capacity = home.capacity || (V2.capacityOf ? V2.capacityOf(home) : 20000);
     const model = UltraPitch.stadiumFor(home, away, { capacity, crowd: entry.crowd ?? capacity * .6, big: Boolean(final || derby), week: live.week, homeLook: kitColors(home), awayLook: kitColors(away), arena: home.guest || String(home.id).startsWith('sel:') ? null : { ...V2.arenaOf(home), custom: Boolean(home.arena) }, stadiumName: home.stadium });
     model.label = final ? 'Final' : derby ? 'Clássico' : '';
+    // Técnicos na área técnica: o treinador atual de cada time (o do jogador na carreira, ou o da CPU).
+    const coachName = team => {
+      const id = String(team.id || ''), human = career.coaches.find(coach => id.startsWith('sel:') ? coach.nation === id.slice(4) : coach.clubId === team.id);
+      return human?.name || team.manager?.name || 'Técnico do ' + UltraPitch.shortName(team.name);
+    };
+    model.coaches = { home: coachName(home), away: coachName(away) };
     // Clima da arquibancada: relação da torcida com o clube do treinador humano (carreira).
     const office = career.coaches.find(coach => coach.clubId === home.id)?.office;
     model.fans = office?.clubId === home.id ? office.fans : null;
@@ -3519,9 +3525,10 @@
   function mobilePaint() { for (const mm of live?.mms || []) mobilePaintOne(mm); }
   // "Fim" só quando o apito final aparece no campo; até lá, o minuto do lance que está sendo mostrado.
   function upClock(mm, match, clock) {
-    const behind = (live.done || match.finished) && !mm.dir.ended && mm.dir.lagTick != null;
-    const shownMin = behind ? Math.floor(mm.dir.lagTick / 60) : 0;
-    const label = behind ? (shownMin >= 90 ? '90+' + Math.max(1, shownMin - 89) : String(shownMin + 1)) + "'" :
+    // O relógio mostra o minuto do lance que está na tela (o mesmo do placar, da narração e do resumo do intervalo);
+    // sem lance em andamento, o relógio do motor.
+    const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
+    const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" :
       live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
   }
@@ -3560,6 +3567,9 @@
     const plans = { home: planOf('home'), away: planOf('away') };
     const key = ['home', 'away'].map(side => match.onPitch(side).filter(state => !state.sentOff).map(state => state.id + ':' + state.slot).join(',') + match.teams[side].tactic.formation + JSON.stringify(plans[side] || '')).join('|');
     if (key === mm.key) return;
+    // Substituição ou expulsão que a animação ainda não mostrou: o campo continua com quem estava (os lances anteriores
+    // são desses jogadores). Troca quando a animação chega na substituição.
+    if (mm.key && (mm.dir.rosterHold || match.events.slice(Math.max(0, mm.dir.seen)).some(event => event.type === 'sub' || event.type === 'red'))) return;
     mm.key = key;
     mm.dir.tactics?.(plans); // o campinho joga do jeito que a tática manda (posse, laterais, pressão, bloco...)
     const list = [];
@@ -3734,7 +3744,8 @@
     const name = id => id ? shortName(entry.match.player(id)?.name || '') : '';
     const team = key => key ? teamOf(entry.fixture[key]).name : '';
     const feed = live.mmFeed[mm.index];
-    const clock = V2.liveClock(entry.match);
+    // Minuto do próprio lance (o motor anota cada lance no minuto em que aconteceu), igual ao resumo do intervalo.
+    const clock = event.tick != null && !['full_time', 'half_time'].includes(event.type) ? { label: V2.eventClock(entry.match, event.tick).label } : V2.liveClock(entry.match);
     const raw = String(clock.label).replace(/'$/, '');
     // "Fim de jogo"/"Intervalo" não cabem na coluna do minuto.
     const min = /^\d/.test(raw) ? raw : event.type === 'full_time' || entry.match.finished ? 'Fim' : /interv/i.test(raw) ? 'Int' : raw.slice(0, 4);
@@ -3755,7 +3766,7 @@
       info.post = postOf(event, i, { ...(shot?.data || {}), ...(shot?.visual || {}), ...info });
     }
     const OUTCOME = ['goal', 'shot_saved', 'shot_off', 'shot_blocked', 'goal_disallowed', 'penalty_miss'].includes(event.type);
-    const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: entry.match.tick, reveal() {
+    const push = show => dir.push({ type: event.type, side, player: event.player, other: event.other, data: info, tick: event.tick ?? entry.match.tick, reveal() {
       show?.(this); if (OUTCOME) slowmoEnd(event.type === 'goal' ? 2600 : 1400); feed.version = (feed.version || 0) + 1; if (live) live.dirty = true;
     } });
     const bubble = (text, kind) => mobileBubble(live.mms?.find(item => item.index === mm.index) || mm, text, kind);
@@ -3797,7 +3808,7 @@
       case 'yellow': push(() => { say('yellow', 'Amarelo para ' + name(event.player)); bubble('🟨 ' + name(event.player), 'card'); view.react('card', side); }); break;
       case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); bubble('🟥 ' + name(event.player), 'card'); view.react('card', side); }); break;
       case 'injury': push(() => { say('injury', name(event.player) + ' se machucou'); bubble('✚ ' + name(event.player)); }); break;
-      case 'sub': push(() => say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other))); break;
+      case 'sub': push(() => { say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); mobileRoster(live.mms?.find(item => item.index === mm.index) || mm); }); break;
       case 'kickoff': case 'second_half': push(() => view.react('kickoff', side)); break;
       case 'half_time': push(() => { say('whistle', 'Fim do primeiro tempo', ''); view.react('half'); }); break;
       case 'full_time': push(() => {
@@ -3832,7 +3843,8 @@
     const running = !(live.waiting || live.done || match.finished || match.phase === 'half_time');
     // Ritmo: acompanha a velocidade escolhida e acelera um pouco quando os lances se acumulam.
     // Se o campinho ficar mais de ~1 minuto de jogo atrás do motor, acelera até alcançar.
-    const lag = dir.lagTick == null ? 0 : Math.max(0, match.tick - dir.lagTick);
+    const behindTick = dir.paceTick ?? dir.lagTick;
+    const lag = behindTick == null ? 0 : Math.max(0, match.tick - behindTick);
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) { dir.hurry?.(); scale *= 2.5; upClock(mm, match); }
@@ -3864,7 +3876,9 @@
   const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
-  window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(), results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
+  window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
+    mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
+    sub: side => { const mm = live?.mms?.[0]; if (!mm) return null; const match = live.entries[mm.index].match, squad = V2.liveSquad(match, side), out = squad.onPitch.find(item => item.slotPos !== 'GOL'), inn = squad.bench[0]; if (!out || !inn) return null; V2.liveDecide(match, side, { sub: { out: out.id, in: inn.id } }); return { out: out.id, in: inn.id }; }, results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;

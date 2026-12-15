@@ -128,6 +128,7 @@
         return [p.x, p.y];
       }
       if (d.flight?.to === p.id) return [d.flight.tx, d.flight.ty];
+      if (d.runTo && p === d.runner) return d.runTo;
       return shape(p);
     }
 
@@ -219,8 +220,31 @@
         const loft = opts.loft ?? (dist > 30 || (T(d.poss).passe === 3 && dist > 22) ? 4 + dist / 10 : 0);
         // Ritmo: passe mais forte com ritmo alto, mais calmo com ritmo baixo.
         const speed = opts.speed || (loft ? LOFT : PASS * (.82 + T(to.side).ritmo * .06));
-        const run = meters(to.x, to.y, tx, ty) / (RUN * .95);
-        return [S(0, () => { kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur: run }); if (from) pose(from, 'kick', .25); }, { flight: true, over: opts.over })];
+        // Tempo que o recebedor leva até o ponto (arrancada incluída).
+        const run = meters(to.x, to.y, tx, ty) / (RUN * .95) + (meters(to.x, to.y, tx, ty) > 3 ? .22 : 0), natural = dist / speed;
+        // Companheiro ainda longe: quem tem a bola segura (protege, olha) enquanto ele ataca o espaço, e só então toca
+        // na velocidade normal. Nada de bola rolando devagar com todo mundo esperando o recebedor chegar.
+        if (from && !opts.held && run > natural + .3) {
+          const goal = [tx, ty], hold = Math.min(2.2, run - natural - .15);
+          return [S(hold, () => { d.drib = null; }, { pace: 1, over: p => p === to ? goal : opts.over?.(p), done: () => meters(to.x, to.y, tx, ty) / (RUN * .95) <= natural + .2 }),
+            passTo(to, () => goal, { ...opts, held: true, first: true })];
+        }
+        // Ainda longe depois de segurar: o encontro vem para o caminho dele (onde ele chega junto com a bola).
+        if (from && opts.held && run > natural * 1.4 + .1) {
+          let k = 1;
+          for (let i = 0; i < 8; i++) {
+            const px = to.x + (tx - to.x) * k, py = to.y + (ty - to.y) * k;
+            const r = meters(to.x, to.y, px, py) / (RUN * .95) + .22, n = meters(d.ball.x, d.ball.y, px, py) / speed;
+            if (r <= n * 1.4 + .05) break;
+            k *= .8;
+          }
+          tx = to.x + (tx - to.x) * k; ty = to.y + (ty - to.y) * k;
+          return [S(0, () => { kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur: Math.min(meters(to.x, to.y, tx, ty) / (RUN * .95) + .22, meters(d.ball.x, d.ball.y, tx, ty) / speed * 1.4) }); pose(from, 'kick', .25); },
+            { flight: true, over: p => p === to ? [tx, ty] : opts.over?.(p) })];
+        }
+        // Se ainda faltar um pouco, a bola anda no máximo 40% mais devagar que o normal (nunca "se arrastando").
+        const minDur = from ? Math.min(run, natural * 1.4) : run;
+        return [S(0, () => { kick(tx, ty, { loft, to: to.id, side: to.side, speed, minDur }); if (from) pose(from, 'kick', .25); }, { flight: true, over: opts.over })];
       });
     }
     // Escolhe o companheiro do passe pela tática: curto/longo, centro/lados, para frente ou para trás.
@@ -323,7 +347,16 @@
         const steps = [];
         let plan = null;
         // O finalizador chega na bola antes de chutar (nada de bola indo sozinha até ele). Cabeceio: a bola vem do alto.
-        steps.push(S(1.4, () => { d.drib = null; }, { pace: .9, over: p => p === shooter ? [d.ball.x, d.ball.y] : opts.over?.(p), done: () => d.stepT > .2 && atBall(shooter), end: () => giveTo(shooter) }));
+        // Enquanto ele chega, a defesa não espera: o mais perto fecha a linha do chute e o goleiro diminui o ângulo.
+        let closer = null;
+        steps.push(S(1.4, () => {
+          d.drib = null; d.runner = null; d.runTo = null;
+          if (!penalty && !atBall(shooter)) closer = nearest(field(def), (d.ball.x + goalMouth(side)) / 2, d.ball.y);
+        }, { pace: .9, over: p => {
+          if (p === shooter) return [d.ball.x, d.ball.y];
+          if (p === closer) { const k = 1.6 / Math.max(1, meters(d.ball.x, d.ball.y, goalMouth(side), 50)); return [d.ball.x + (goalMouth(side) - d.ball.x) * k, d.ball.y + (50 - d.ball.y) * k]; }
+          return opts.over?.(p);
+        }, done: () => d.stepT > .2 && atBall(shooter), end: () => { giveTo(shooter); if (closer && meters(closer.x, closer.y, d.ball.x, d.ball.y) < 3.5) pose(closer, 'block', .4); } }));
         steps.push(S(0, () => {
           const u0 = U(side, d.ball.x), v0 = V(side, d.ball.y), z0 = header ? rand(1.6, 2.2) : 0;
           const gkv = gk ? V(side, gk.y) : 50, gku = gk ? U(side, gk.x) : 99;
@@ -606,6 +639,8 @@
         const spot = shotSpot(side, header, false, at);
         const runIn = p => p === shooter ? spot : null;
         out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(70, 78)), Y(side, flank)], { through: Math.random() < .5 })]));
+        // O finalizador começa a atacar o espaço enquanto o ponta leva a bola (vindo de trás, sai mais cedo).
+        out.push(S(.01, () => { d.runner = shooter; d.runTo = spot; }));
         out.push(lazy(() => [dribble(crosser, rand(8, 14), 0, .7)]));
         out.push(lazy(() => [passTo(shooter, () => spot, { loft: header ? rand(5.5, 8) : build?.low === false ? 4 : rand(0, 1), speed: header ? LOFT : 33, over: runIn })]));
         return out;
@@ -673,7 +708,8 @@
         return [X(side, 73 + (i % 3) * 3.2 + (p.seed % 1) * 1.5), 16 + i / n * 68];
       };
       return [
-        setPiece(3.2, () => { place(spotX, 50); d.poss = side; d.owner = null; mark(spotX, 50, 'Pênalti', 1.2); }, outside, 1.1),
+        // Goleiro cobrador (só quando o motor escolhe um goleiro batedor): ele sai da área dele para bater.
+        setPiece(shooter.keeper ? 6 : 3.2, () => { place(spotX, 50); d.poss = side; d.owner = null; mark(spotX, 50, 'Pênalti', 1.2); d.freeKeeper = shooter.keeper ? shooter.id : null; }, outside, 1.1),
         S(.5, null, { pace: .4, over: outside }),
         S(.55, null, { pace: .9, over: p => p === shooter ? [spotX - (side === 'home' ? 1 : -1), 50] : outside(p) }),
         strike(side, shooter, outcome, { penalty: true, shot: d.penaltyShot, over: p => p === shooter ? null : outside(p) }),
@@ -896,8 +932,8 @@
     function nextStep() {
       for (let guard = 0; guard < 40; guard++) {
         if (!d.steps.length) {
-          if (d.queue.length) { const ev = d.queue.shift(); d.playTick = ev.tick; d.steps = playFor(ev, d.queue.find(item => !CARDS.has(item.type))); }
-          else if (d.running && d.ended == null) d.steps = openPlay();
+          if (d.queue.length) { const ev = d.queue.shift(); d.playTick = ev.tick; d.inPlay = true; d.freeKeeper = null; d.runner = null; d.runTo = null; d.steps = playFor(ev, d.queue.find(item => !CARDS.has(item.type))); }
+          else if (d.running && d.ended == null) { d.inPlay = false; d.freeKeeper = null; d.steps = openPlay(); }
           else d.steps = [S(.4, null, { pace: d.ended != null ? .6 : .35 })];
         }
         const step = d.steps.shift();
@@ -948,12 +984,13 @@
       // Pressão: quantos vão na bola depende da tática de quem defende (e da altura da bola no campo);
       // logo depois de perder a bola, quem "pressiona após perder" fecha em três.
       const pressers = new Set();
-      if (d.press && owner && !d.over && d.ended == null) {
+      // Também durante uma jogada coreografada: quem não tem papel no lance continua marcando.
+      if (d.press && owner && d.ended == null) {
         const def = other(owner.side), t = T(def), deep = U(def, ball.x);
         let n = t.pressao >= 5 ? 3 : t.pressao >= 4 ? 2 : 1;
         if (t.pressao <= 2 && deep > 55) n = 0; // bloco baixo não sai para pressionar lá na frente
         if (t.aposPerder === 'pressionar' && d.lost?.side === def && d.t - d.lost.t < 2.5) n = Math.max(n, 3);
-        const order = field(def).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
+        const order = field(def).filter(p => !d.over?.(p)).sort((a, b) => meters(a.x, a.y, ball.x, ball.y) - meters(b.x, b.y, ball.x, ball.y));
         for (const p of order.slice(0, n)) pressers.add(p);
       }
       const loose = !owner && !d.flight && d.ended == null;
@@ -972,19 +1009,38 @@
           jockey = nearest(free, ball.x, ball.y);
         }
       }
+      // Bola cruzada para a área: cada defensor perto da área acompanha o atacante mais perto (fica entre ele e o gol).
+      const marks = new Map();
+      if (d.ended == null && !d.intro && d.flight && !d.flight.shot && d.flight.to) {
+        const f = d.flight, att = f.side, def = other(att);
+        if (U(att, f.tx) > 74) {
+          const runners = field(att).filter(q => U(att, q.x) > 66);
+          const used = new Set();
+          for (const q of field(def)) {
+            if (q === contester || pressers.has(q) || d.over?.(q) || U(att, q.x) < 58) continue;
+            let best = null, dist = Infinity;
+            for (const r of runners) { if (used.has(r)) continue; const m = meters(q.x, q.y, r.x, r.y); if (m < dist) { dist = m; best = r; } }
+            if (!best || dist > 22) continue;
+            used.add(best);
+            marks.set(q, [X(att, clamp(U(att, best.x) + 1.6, 2, 98.5)), best.y + (50 - best.y) * .06 + (best.vy || 0) * .05]);
+          }
+        }
+      }
       let k = 0;
       for (const p of d.players.values()) {
         let tx, ty;
         if (pressers.has(p)) { const off = k++ * 2.2; [tx, ty] = [ball.x + (owner.side === 'home' ? 2.4 + off : -2.4 - off), ball.y + (k > 1 ? (k % 2 ? 3 : -3) : 0)]; }
         else if (p === chaser) [tx, ty] = [ball.x, ball.y];
         else if (p === contester) [tx, ty] = contestAt;
+        else if (marks.has(p)) [tx, ty] = marks.get(p);
         else if (p === jockey) [tx, ty] = [X(p.side, clamp(U(p.side, ball.x) - 3.5, 2, 98)), ball.y + (50 - ball.y) * .08];
         else [tx, ty] = target(p);
         // Goleiro não abandona o gol: fica dentro da área (só sai dela na entrada, no fim do jogo ou na invasão).
-        if (p.keeper && d.ended == null && !d.intro) { tx = X(p.side, clamp(U(p.side, tx), 0, 16.5)); ty = clamp(ty, 21, 79); }
+        if (p.keeper && d.ended == null && !d.intro && p.id !== d.freeKeeper) { tx = X(p.side, clamp(U(p.side, tx), 0, 16.5)); ty = clamp(ty, 21, 79); }
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const sprint = p === contester || (p.keeper && U(p.side, p.x) > 17); // disputa de bola e goleiro voltando: em velocidade máxima
+        // Disputa de bola, quem vai receber o passe e goleiro voltando: em velocidade máxima (sem frear no meio do lance).
+        const sprint = p === contester || marks.has(p) || (d.flight?.to === p.id && !d.flight.shot) || p === d.runner || (p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper);
         const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) *
           (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
         const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : 1; // protesto: saem correndo
@@ -1017,7 +1073,11 @@
       get ball() { return d.ball; }, get players() { return d.players; }, get owner() { return d.owner; },
       get mark() { return d.mark; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
-      get lagTick() { return d.queue[0]?.tick ?? (d.steps.length || d.step ? d.playTick : null); }, get net() { return d.net; }, get backlog() { return d.queue.length; },
+      get lagTick() { return d.inPlay && (d.steps.length || d.step) ? d.playTick : d.queue[0]?.tick ?? null; },
+      // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.
+      // Instante usado para acelerar quando a animação fica para trás (o lance mais antigo ainda na fila).
+      get paceTick() { return d.queue[0]?.tick ?? (d.steps.length || d.step ? d.playTick : null); },
+      get rosterHold() { return d.queue.some(ev => (ev.type === 'sub' || ev.type === 'red') && !ev.fired); }, get net() { return d.net; }, get backlog() { return d.queue.length; },
       hidden: d.hidden,
       get seen() { return d.seen; }, set seen(value) { d.seen = value; },
       // Elenco em campo. list: [{ id, side, keeper, f, bu, bv, seed }] (bu/bv vistos pelo próprio time).
