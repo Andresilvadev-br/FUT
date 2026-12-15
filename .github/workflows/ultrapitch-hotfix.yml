@@ -1,4 +1,4 @@
-name: Preparar hotfix UltraPitch 2.15.2
+name: Preparar hotfix UltraPitch 2.15.3
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: ultrapitch-hotfix-2-15-2
+  group: ultrapitch-hotfix-2-15-3
   cancel-in-progress: false
 
 jobs:
@@ -30,26 +30,26 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          if [[ "$version" != "2.15.1" && "$version" != "2.15.2" ]]; then
+          if [[ "$version" != "2.15.2" && "$version" != "2.15.3" ]]; then
             echo "::error::Versão inesperada ($version); não sobrescrever outra atualização."
             exit 1
           fi
-          if [[ "$version" == "2.15.1" ]]; then
-            npm version 2.15.2 --no-git-tag-version --ignore-scripts
+          if [[ "$version" == "2.15.2" ]]; then
+            npm version 2.15.3 --no-git-tag-version --ignore-scripts
           fi
           node <<'NODE'
           const fs = require('node:fs');
           const path = 'src/changelog.js';
           let source = fs.readFileSync(path, 'utf8');
-          if (!/["']?version["']?\s*:\s*["']2\.15\.2["']/.test(source)) {
+          if (!/["']?version["']?\s*:\s*["']2\.15\.3["']/.test(source)) {
             const entry = {
-              version: '2.15.2', date: '2026-12-15',
-              title: 'UltraPitch 2D · Match Loop Hotfix',
-              summary: 'Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.',
+              version: '2.15.3', date: '2026-12-15',
+              title: 'UltraPitch 2D · High Speed Optimization',
+              summary: 'Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.',
               highlights: [], novidades: [],
-              melhorias: ['Preserva o estádio e os canvases ao alterar controles da partida.'],
-              otimizacoes: ['Menos trabalho repetitivo no histórico de eventos e salvamento periódico fora do callback gráfico.'],
-              correcoes: ['Limita lotes de recuperação de atraso no modo 2.5D e libera recursos de painéis desmontados.']
+              melhorias: ['Movimentação com passos visuais limitados e controle gradual de atraso.'],
+              otimizacoes: ['Microlotes de até dois ticks, colisões mais baratas e HUD com cadência independente.'],
+              correcoes: ['Evita rajadas de recuperação de atraso em 4x e 8x; sob sobrecarga o ritmo efetivo pode diminuir.']
             };
             const marker = 'window.BRASFC_CHANGELOG = [';
             if (!source.includes(marker)) throw Error('Manifesto de novidades inesperado');
@@ -69,7 +69,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src/changelog.js site/jogar/index.html site/novidades.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.2"
+            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.3"
             git push origin HEAD:main
           fi
           git fetch origin main

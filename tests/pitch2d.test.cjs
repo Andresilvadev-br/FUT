@@ -447,3 +447,27 @@ test('Ultra Celebration: comemorações variadas, reação de quem sofreu e volt
   assert.ok(lap > 20, 'volta olímpica perto da torcida: ' + lap);
   assert.ok(sitting > 20, 'vice cabisbaixo no gramado');
 });
+
+test('relógio 2.5D distribui 1x, 2x, 4x e 8x sem perder velocidade quando há orçamento', () => {
+  const { tickCredit } = window.BrasfcPitch;
+  for (const hz of [30, 60, 90, 120, 144, 165, 240, 500]) for (const speed of [1, 2, 4, 8]) {
+    let credit = 0, ticks = 0;
+    for (let frame = 0; frame < hz * 10; frame++) {
+      credit = tickCredit(credit, 1000 / hz, speed);
+      const n = Math.min(12, Math.floor(credit));
+      credit -= n; ticks += n;
+    }
+    assert.ok(Math.abs(ticks - 360 * speed) <= 1, hz + 'Hz, ' + speed + 'x: ' + ticks);
+  }
+});
+test('8x não recupera uma pausa longa com rajada de cálculos nem salto visual', () => {
+  const { tickCredit, visualDelta, visualPressure } = window.BrasfcPitch;
+  assert.ok(tickCredit(0, 10000, 8) <= 15);
+  assert.ok(tickCredit(9999, 10000, 8) <= 35);
+  assert.equal(visualDelta(1000, 32), .12);
+  assert.equal(visualDelta(-50, 8), 0);
+  assert.ok(visualDelta(1000 / 60, 8) <= .101);
+  assert.equal(visualPressure(0, 0), 1);
+  assert.ok(visualPressure(120, 10) < 1);
+  assert.ok(visualPressure(400, 50) >= .12);
+});
