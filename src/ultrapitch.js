@@ -118,8 +118,7 @@ globalThis.UltraPitch = (() => {
       return { economico: 'baixa', equilibrado: 'media', premium: 'alta', cinematic: 'ultra' }[profile] || (isMobile() ? 'media' : 'alta');
     } catch { return 'media'; }
   }
-  const motionPreference = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-  const reduced = () => globalThis.document?.documentElement?.dataset.calm === '1' || !!motionPreference?.matches;
+  const reduced = () => globalThis.document?.documentElement?.dataset.calm === '1' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
   /* ======================= Pacotes gráficos (patches locais) ======================= */
   /* Formato documentado em docs/patches-graficos.md. Um pacote é um JSON (ou .brasfc-grafico) com:
@@ -545,7 +544,7 @@ globalThis.UltraPitch = (() => {
       // não borrar (limitado a 4096 px e menos no celular, para não pesar na memória).
       const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : Math.max(1.45, opts.cineZoom || 0), 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
       if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
-      v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr; v.deviceDpr = globalThis.devicePixelRatio || 1;
+      v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr;
       resizeOutput();
       v.dirtyStatic = true;
     }
@@ -1012,7 +1011,7 @@ globalThis.UltraPitch = (() => {
       const awaySide = m.seed % 2 ? 6 : 2;
       const isAway = s => s.piece.side === awaySide && ((s.fa + s.fb) / 2 > (awaySide === 6 ? .58 : .08)) && ((s.fa + s.fb) / 2 < (awaySide === 6 ? .92 : .42));
       const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)]; // dpr aqui = resolução das camadas (v.ldpr)
-      v.sectors = []; v.gaps = null; v.gapJob = null; v.gapSpare = null;
+      v.sectors = []; v.gaps = null;
       // mosaico: o texto vira uma máscara e cada torcedor do anel de cima levanta o cartão da cor certa
       const farPiece = plan.pieces.find(pc => pc.side === 0);
       // Com cobertura do lado de lá, a beirada esconde o anel de cima: o mosaico vai para o anel de baixo (sempre à vista).
@@ -1632,12 +1631,9 @@ globalThis.UltraPitch = (() => {
         const rest = s === 'home' ? fans : 0;
         v.excite[s] = mix(v.excite[s], .22 + rest * .07 + (state?.running ? .06 : 0), Math.min(1, dt * .35)); v.mood[s] = mix(v.mood[s], rest * .35, Math.min(1, dt * .25));
       }
-      // Automação de ganho e agendamento de áudio não precisam rodar em 120/240/500 Hz.
-      if (v.audioAt == null || now < v.audioAt || now - v.audioAt >= 50) {
-        v.audioAt = now;
-        Audio.crowd(Math.max(v.excite.home, v.excite.away));
-        if (state?.running && v.mood.home > -.45 && !state?.dir?.ended) Audio.drums(v.excite.home * (1 + v.mood.home * .3)); else Audio.drums(0);
-      }
+      Audio.crowd(Math.max(v.excite.home, v.excite.away));
+      // bateria: só com a partida rolando e a torcida da casa não abatida
+      if (state?.running && v.mood.home > -.45 && !state?.dir?.ended) Audio.drums(v.excite.home * (1 + v.mood.home * .3)); else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
       drawBanderas(c, calm);
@@ -1697,14 +1693,10 @@ globalThis.UltraPitch = (() => {
       // Esplanada em profundidade: bilheterias, catracas com grades de fila, lanchonetes, mesas e torcedores
       // desenhados de trás para a frente (quem está atrás de uma bilheteria fica escondido por ela).
       const items = w.props || (w.props = worldProps(w.lay, m));
-      const list = w.drawList || (w.drawList = []), pool = w.walkerPool || (w.walkerPool = []);
+      const list = w.drawList || (w.drawList = []);
       list.length = 0;
       for (const it of items) { const pt = G3(it.cx, it.cy); if (seen(pt)) list.push(it); }
-      let n = 0;
-      for (const p of sim.walkers) { const pt = G3(p.x, p.y); if (seen(pt)) {
-        const item = pool[n] || (pool[n] = {}); n++;
-        item.y = p.y; item.walker = p; item.pt = pt; list.push(item);
-      } }
+      for (const p of sim.walkers) { const pt = G3(p.x, p.y); if (seen(pt)) list.push({ y: p.y, walker: p, pt }); }
       list.sort((a, b2) => a.y - b2.y);
       for (const it of list) {
         if (it.walker) { drawWalker(c, it.walker, it.pt, k, night); continue; }
@@ -2017,46 +2009,28 @@ globalThis.UltraPitch = (() => {
     // esvazia vem do placar e do minuto que a tela está mostrando (v.empty, ajustado em draw()).
     function ih(a, b, c, d) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x27d4eb2f, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f) ^ Math.imul(d + 0x61c88647, 0x85ebca6b); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) % 1000 / 1000; }
     function emptyLayer() {
-      const e = v.empty;
-      if (!e || (e.home < .03 && e.away < .03) || !v.sectors?.length) {
-        if (v.gapJob) { v.gapSpare = v.gapJob.canvas; v.gapJob = null; }
-        return null;
-      }
-      const home = Math.round(e.home * 20), away = Math.round(e.away * 20);
-      const key = home + ':' + away + ':' + v.W + 'x' + v.H;
-      if (!v.gapJob && v.gaps?.key === key) return v.gaps.canvas;
-      if (!v.gapJob) {
-        const { W, H, ldpr: dpr } = v;
-        const cv = v.gapSpare && v.gapSpare.width === Math.round(W * dpr) && v.gapSpare.height === Math.round(H * dpr) ? v.gapSpare : off(W * dpr, H * dpr);
-        v.gapSpare = null;
-        const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
-        v.gapJob = { key, canvas: cv, ctx: c, home: home / 20, away: away / 20, sector: 0, cell: 0 };
-      }
-      // A arquibancada pode ter milhares de assentos. Faz o trabalho aos poucos, mantendo
-      // a máscara anterior inteira até a próxima ficar pronta (sem piscar ou congelar a bola).
-      const job = v.gapJob, c = job.ctx, seed = v.model.seed, deadline = performance.now() + .9;
-      let visited = 0;
-      while (job.sector < v.sectors.length) {
-        const s = v.sectors[job.sector], level = s.away ? job.away : job.home;
-        if (level <= 0) { job.sector++; job.cell = 0; continue; }
+      const e = v.empty; if (!e || (e.home < .03 && e.away < .03) || !v.sectors?.length) return null;
+      const key = Math.round(e.home * 20) + ':' + Math.round(e.away * 20) + ':' + v.W + 'x' + v.H;
+      if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
+      const { W, H, ldpr: dpr } = v, cv = v.gaps?.canvas && v.gaps.canvas.width === Math.round(W * dpr) && v.gaps.canvas.height === Math.round(H * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+      const lvl = { home: Math.round(e.home * 20) / 20, away: Math.round(e.away * 20) / 20 }, seed = v.model.seed;
+      for (const s of v.sectors) {
+        const level = s.away ? lvl.away : lvl.home; if (level <= 0) continue;
         const [a, b, cc, d] = s.quad, top = Math.hypot(b[0] - a[0], b[1] - a[1]), hgt = Math.hypot(d[0] - a[0], d[1] - a[1]);
         const cs = clamp(hgt / 9, 1.6, 5.5), nu = Math.max(1, Math.ceil(top / cs)), nv = Math.max(1, Math.ceil(hgt / cs));
-        const seat = s.seat || '#555', back = shade(seat, -.35);
-        while (job.cell < nu * nv) {
-          const i = job.cell % nu, j = Math.floor(job.cell / nu); job.cell++;
+        c.fillStyle = s.seat || '#555'; const back = shade(s.seat || '#555', -.35);
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+          // ruído em blocos: fileiras inteiras esvaziam juntas, com alguns ainda sentados
           const block = ih(seed, s.seg * 7 + s.tier, Math.floor(i / 5), Math.floor(j / 3)), cell = ih(seed + 1, s.seg * 7 + s.tier, i, j);
-          if (block * .7 + cell * .3 < level) {
-            const u = (i + .5) / nu, w = (j + .5) / nv, p = lerp2(lerp2(a, b, u), lerp2(d, cc, u), w);
-            c.fillStyle = seat; c.fillRect(p[0] - cs * .5, p[1] - cs * .7, cs, cs * 1.05);
-            c.fillStyle = back; c.fillRect(p[0] - cs * .5, p[1] - cs * .7, cs, cs * .32);
-          }
-          if (++visited % 32 === 0 && (performance.now() >= deadline || visited >= 768)) return v.gaps?.canvas || null;
+          if (block * .7 + cell * .3 >= level) continue;
+          const u = (i + .5) / nu, w = (j + .5) / nv, p = lerp2(lerp2(a, b, u), lerp2(d, cc, u), w);
+          c.fillRect(p[0] - cs * .5, p[1] - cs * .7, cs, cs * 1.05);
+          c.fillStyle = back; c.fillRect(p[0] - cs * .5, p[1] - cs * .7, cs, cs * .32); c.fillStyle = s.seat || '#555'; // encosto
         }
-        job.sector++; job.cell = 0;
       }
-      v.gapSpare = v.gaps?.canvas || null;
-      v.gaps = { key: job.key, canvas: job.canvas }; v.gapJob = null;
-      return v.gaps.canvas;
+      v.gaps = { key, canvas: cv };
+      return cv;
     }
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites; if (!sp) return;
@@ -3108,11 +3082,7 @@ globalThis.UltraPitch = (() => {
       c.moveTo(pts[0][0], pts[0][1]); c.lineTo(top[0][0], top[0][1]); c.lineTo(top[1][0], top[1][1]); c.lineTo(pts[1][0], pts[1][1]); c.stroke();
     }
     return {
-      setup, resize() {
-        // Resize do navegador dispara repetidamente; só invalida se mudou a medida real.
-        const box = canvas.getBoundingClientRect();
-        if (Math.max(120, Math.round(box.width)) !== v.W || Math.max(80, Math.round(box.height)) !== v.H || (globalThis.devicePixelRatio || 1) !== v.deviceDpr) v.dirtyStatic = true;
-      }, draw, react, invade, get invading() { return Boolean(v.invasion); },
+      setup, resize() { v.dirtyStatic = true; }, draw, react, invade, get invading() { return Boolean(v.invasion); },
       setMine(list) { v.mine = new Set(list || []); },
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
@@ -3122,7 +3092,7 @@ globalThis.UltraPitch = (() => {
       get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; }, get performance() { return { target: v.frameStats.target, work: v.frameStats.work, gap: v.frameStats.gap, scale: v.budget.scale }; },
-      destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; v.gaps = null; v.gapJob = null; v.gapSpare = null; v.world = null; v.glowSprites.clear(); },
+      destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; v.glowSprites.clear(); },
     };
   }
   // ---------- geometria auxiliar ----------
