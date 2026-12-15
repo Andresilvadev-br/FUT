@@ -22946,7 +22946,7 @@ globalThis.SponsorArt = (() => {
             d.freeKeeper = null;
             d.runner = null;
             d.runTo = null;
-            d.steps = playFor(ev, d.queue.find((item) => !CARDS.has(item.type)));
+            d.steps = ev.textOnly ? [S(0.2, () => fire(ev))] : playFor(ev, d.queue.find((item) => !CARDS.has(item.type)));
           } else if (d.running && d.ended == null) {
             d.inPlay = false;
             d.freeKeeper = null;
@@ -23204,12 +23204,10 @@ globalThis.SponsorArt = (() => {
       push(ev) {
         d.queue.push(ev);
         if (ev.type === "sub" || ev.type === "red") (d.roster || (d.roster = /* @__PURE__ */ new Set())).add(ev);
-        while (d.queue.length > 7) {
-          const i = d.queue.findIndex((item) => !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
+        while (d.queue.filter((item) => !item.textOnly).length > 7) {
+          const i = d.queue.findIndex((item) => !item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
           if (i < 0) break;
           d.queue[i].textOnly = true;
-          fire(d.queue[i]);
-          d.queue.splice(i, 1);
         }
       },
       update,
@@ -25568,8 +25566,9 @@ globalThis.SponsorArt = (() => {
       co.until = v.t + dur;
       co.cool = v.t + dur + 1.2;
       if (pose === "celebrate") {
+        const bx = co.bx ?? BENCH_X[side];
         co.ty = AREA_Y - 0.9;
-        co.tx = clamp(co.x + (side === "home" ? 2.5 : -2.5), BENCH_X[side] - 6, BENCH_X[side] + 6);
+        co.tx = clamp(co.x + (side === "home" ? 2.5 : -2.5), bx - 6, bx + 6);
       }
     }
     function coachReact(type, fan, rival) {
@@ -25595,13 +25594,33 @@ globalThis.SponsorArt = (() => {
           break;
       }
     }
+    function benchX(side, r) {
+      const home = BENCH_X[side], rects = v.avoid || [], pad = r * 2;
+      const covered = (px) => {
+        const [x, y] = v.cam.p(px, AREA_Y);
+        return rects.some((b) => x > b.x - pad && x < b.x + b.w + pad && y > b.y - r * 5 && y < b.y + b.h + r);
+      };
+      const own = (px) => side === "home" ? px >= 54 && px <= 92 : px <= 46 && px >= 8;
+      for (let k = 0; k <= 26; k += 1.5) for (const dx of side === "home" ? [-k, k] : [k, -k]) if (own(home + dx) && !covered(home + dx)) return home + dx;
+      return home;
+    }
     function drawCoaches(c, dir, base, dt, calm) {
       var _a;
       const m = v.model, names = m == null ? void 0 : m.coaches;
       if (!names) return;
       v.coachHit = [];
       for (const side of ["home", "away"]) {
-        const co = coachState(side), bx = BENCH_X[side];
+        const co = coachState(side);
+        if (!(v.t < co.benchAt)) {
+          co.benchAt = v.t + 0.5;
+          const nb = benchX(side, base * v.cam.p(BENCH_X[side], AREA_Y)[2]);
+          if (co.bx != null && Math.abs(nb - co.bx) > 0.5) {
+            co.tx = nb;
+            co.next = v.t + 3;
+          }
+          co.bx = nb;
+        }
+        const bx = co.bx;
         if (dir.intro) {
           if (co.y < 104) {
             co.x = 50 + (side === "home" ? 1 : -1);
@@ -25619,7 +25638,7 @@ globalThis.SponsorArt = (() => {
             co.ty = AREA_Y;
           }
           if (!co.pose && v.t > co.next) {
-            if (Math.random() < 0.55) co.tx = bx + (Math.random() * 2 - 1) * 5.5;
+            if (Math.random() < 0.55) co.tx = bx + (Math.random() * 2 - 1) * (bx === BENCH_X[side] ? 5.5 : 1.5);
             else {
               co.pose = "instruct";
               co.until = v.t + 1.6;
@@ -25840,6 +25859,9 @@ globalThis.SponsorArt = (() => {
       },
       setMine(list) {
         v.mine = new Set(list || []);
+      },
+      setAvoid(rects) {
+        v.avoid = rects;
       },
       get coachHit() {
         return v.coachHit || [];
@@ -29890,7 +29912,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const view2 = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry), multi: roots.length > 1 });
       view2.setup(upModel(index));
       live.upViews[index] = view2;
-      const mm = { index, root, dir, view: view2, el, key: "", labels: /* @__PURE__ */ new Map(), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
+      const mm = { index, root, dir, view: view2, el, key: dir.rosterKey || "", list: dir.rosterList, labels: dir.rosterLabels || (dir.rosterLabels = /* @__PURE__ */ new Map()), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
       if (live.slow && performance.now() < live.slow.until) {
         root.classList.add("slowmo");
         (_a2 = root.querySelector(".upx-stage")) == null ? void 0 : _a2.setAttribute("data-slow", "1x · " + live.slow.label);
@@ -30024,6 +30046,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   function mobilePaintOne(mm) {
     var _a2, _b2;
     if (!mm || !mm.root.isConnected) return;
+    const now = performance.now();
+    if (mm.view.setAvoid && !(now < mm.avoidAt)) {
+      mm.avoidAt = now + 700;
+      const box = mm.el.canvas.getBoundingClientRect();
+      mm.view.setAvoid([...mm.root.querySelectorAll(".upx-ctl, .upx-score, .upx-float:not([hidden])")].map((el) => el.getBoundingClientRect()).filter((r) => r.width && r.height).map((r) => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height })));
+    }
     const entry = live.entries[mm.index], match = entry.match, view2 = V2.liveView(match), clock = view2.clock;
     const shown = (key2) => Math.max(0, view2[key2].goals - (mm.dir.hidden[key2] || 0));
     const score = "<span>" + shown("home") + "</span><i>-</i><span>" + shown("away") + "</span>";
@@ -30066,9 +30094,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     };
     const plans = { home: planOf("home"), away: planOf("away") };
     const key2 = ["home", "away"].map((side) => match.onPitch(side).filter((state) => !state.sentOff).map((state) => state.id + ":" + state.slot).join(",") + match.teams[side].tactic.formation + JSON.stringify(plans[side] || "")).join("|");
-    if (key2 === mm.key) return;
-    if (mm.key && (mm.dir.rosterHold || match.events.slice(Math.max(0, mm.dir.seen)).some((event) => event.type === "sub" || event.type === "red"))) return;
-    mm.key = key2;
+    if (key2 === mm.dir.rosterKey) return;
+    if (mm.dir.rosterKey && (mm.dir.rosterHold || match.events.slice(Math.max(0, mm.dir.seen)).some((event) => event.type === "sub" || event.type === "red"))) return;
+    mm.key = mm.dir.rosterKey = key2;
     (_b2 = (_a2 = mm.dir).tactics) == null ? void 0 : _b2.call(_a2, plans);
     const list = [];
     mm.labels.clear();
@@ -30079,6 +30107,26 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         mm.labels.set(item.id, { number: item.player.number || item.slot + 1, name: shortName(item.player.name) });
       }
     }
+    mm.list = mm.dir.rosterList = list;
+    mm.dir.sync(list);
+  }
+  function mobileRosterEvent(mm, event) {
+    var _a2;
+    if (!mm) return;
+    const before = mm.dir.rosterKey;
+    mobileRoster(mm);
+    if (mm.dir.rosterKey !== before || !mm.dir.rosterList) return;
+    const i = mm.dir.rosterList.findIndex((item) => item.id === (event.type === "sub" ? event.other : event.player));
+    if (i < 0) return;
+    const list = mm.dir.rosterList.slice();
+    if (event.type === "red") list.splice(i, 1);
+    else {
+      const match = live.entries[mm.index].match, side = list[i].side;
+      const item = V2.liveSquad(match, side).onPitch.find((entry) => entry.id === event.player);
+      list[i] = { ...list[i], id: event.player, seed: (String(event.player).split("").reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 628 / 100 };
+      mm.labels.set(event.player, { number: (item == null ? void 0 : item.player.number) || ((_a2 = mm.labels.get(event.other)) == null ? void 0 : _a2.number) || "", name: shortName((item == null ? void 0 : item.player.name) || "") });
+    }
+    mm.list = mm.dir.rosterList = list;
     mm.dir.sync(list);
   }
   function release(el) {
@@ -30413,9 +30461,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       case "red":
         push(() => {
+          var _a3;
           say("red", "Vermelho para " + name(event.player));
           bubble("🟥 " + name(event.player), "card");
           view2.react("card", side);
+          mobileRosterEvent(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm, event);
         });
         break;
       case "injury":
@@ -30428,7 +30478,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         push(() => {
           var _a3;
           say("sub", "Entra " + name(event.player) + ", sai " + name(event.other));
-          mobileRoster(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm);
+          mobileRosterEvent(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm, event);
         });
         break;
       case "kickoff":

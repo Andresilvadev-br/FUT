@@ -24,8 +24,9 @@ Os lances seguem os IDs dos jogadores que o motor mandou: quem cruza, quem receb
 - **Cruzamento:** o finalizador começa a correr para a área enquanto o ponta leva a bola.
 - **Defesa:** enquanto a bola viaja, os zagueiros acompanham os atacantes da área, o mais perto disputa onde ela cai e alguém fecha a linha do chute. A pressão continua durante as jogadas.
 - **Goleiro:** não sai da área. Só bate pênalti se for um batedor de verdade, e aí vai até a marca.
-- **Substituição e expulsão:** o jogador só troca no campo quando a animação chega nela, então os lances anteriores ainda são de quem estava em campo.
+- **Substituição e expulsão:** o jogador só troca no campo quando a animação chega nela, então os lances anteriores ainda são de quem estava em campo. Vale também quando a tela é remontada, por exemplo numa pausa de lesão: só entra a troca que já foi mostrada.
 - **Relógio:** o relógio, o feed e o resumo do intervalo usam o minuto do próprio lance.
+- **4× e 8×:** se a animação atrasa, lances menores viram só texto, mas na vez deles. O texto nunca aparece antes de um lance anterior que ainda está na tela. Finalizações e o desfecho delas, pênaltis, substituições e expulsões são sempre mostrados.
 
 ### Técnicos na beira do campo
 Cada time tem o seu técnico na área técnica, ao lado do banco, com o paletó na cor do clube. É o treinador atual: o do jogador na carreira ou o da CPU. O nome aparece ao passar o mouse ou tocar nele.
@@ -34,6 +35,7 @@ Cada time tem o seu técnico na área técnica, ao lado do banco, com o paletó 
 - **Reações:** comemora o gol, fica cabisbaixo no gol sofrido, põe as mãos na cabeça na chance perdida e reclama de falta ou cartão.
 - **Quando reage:** junto com o lance na tela, com intervalo entre uma reação e outra.
 - **Entrada e saída:** entra e sai pelo túnel junto com os times.
+- **Sem cobrir nada:** se o placar, os botões ou um painel aberto ficam sobre o banco (celular deitado), o técnico fica no ponto livre mais próximo, sempre do lado dele do túnel.
 - **Simulação:** o desenho não mexe em nada dela.
 
 ### Gol pela perspectiva do treinador

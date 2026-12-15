@@ -932,7 +932,8 @@
     function nextStep() {
       for (let guard = 0; guard < 40; guard++) {
         if (!d.steps.length) {
-          if (d.queue.length) { const ev = d.queue.shift(); d.playTick = ev.tick; d.inPlay = true; d.freeKeeper = null; d.runner = null; d.runTo = null; d.steps = playFor(ev, d.queue.find(item => !CARDS.has(item.type))); }
+          // Lance pulado (só texto): um instante com o relógio no minuto dele, sem animação.
+          if (d.queue.length) { const ev = d.queue.shift(); d.playTick = ev.tick; d.inPlay = true; d.freeKeeper = null; d.runner = null; d.runTo = null; d.steps = ev.textOnly ? [S(.2, () => fire(ev))] : playFor(ev, d.queue.find(item => !CARDS.has(item.type))); }
           else if (d.running && d.ended == null) { d.inPlay = false; d.freeKeeper = null; d.steps = openPlay(); }
           else d.steps = [S(.4, null, { pace: d.ended != null ? .6 : .35 })];
         }
@@ -1111,10 +1112,12 @@
         if (ev.type === 'sub' || ev.type === 'red') (d.roster ||= new Set()).add(ev);
         // Atrasou demais (velocidade alta): lances menores viram só texto. Finalizações e o desfecho delas (gol, defesa,
         // trave, fora), pênaltis, substituições e expulsões nunca são pulados: aparecem quando acontecem na tela.
-        while (d.queue.length > 7) {
-          const i = d.queue.findIndex(item => !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
+        // O lance pulado continua na fila na sua vez: o texto só aparece quando a tela chega nele, nunca antes de um
+        // lance anterior que ainda está sendo mostrado.
+        while (d.queue.filter(item => !item.textOnly).length > 7) {
+          const i = d.queue.findIndex(item => !item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
           if (i < 0) break;
-          d.queue[i].textOnly = true; fire(d.queue[i]); d.queue.splice(i, 1);
+          d.queue[i].textOnly = true;
         }
       },
       update,

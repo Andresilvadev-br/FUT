@@ -3424,7 +3424,8 @@
       const view = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry), multi: roots.length > 1 });
       view.setup(upModel(index));
       live.upViews[index] = view;
-      const mm = { index, root, dir, view, el, key: '', labels: new Map(), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
+      // Elenco mostrado fica no diretor: a tela remontada (pausa de lesão, troca de aba) não adianta troca ainda não mostrada.
+      const mm = { index, root, dir, view, el, key: dir.rosterKey || '', list: dir.rosterList, labels: (dir.rosterLabels ||= new Map()), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
       if (live.slow && performance.now() < live.slow.until) { root.classList.add('slowmo'); root.querySelector('.upx-stage')?.setAttribute('data-slow', '1x · ' + live.slow.label); }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
@@ -3534,6 +3535,14 @@
   }
   function mobilePaintOne(mm) {
     if (!mm || !mm.root.isConnected) return;
+    // Áreas da tela cobertas por placar, botões e painéis abertos: os técnicos ficam fora delas (celular deitado).
+    const now = performance.now();
+    if (mm.view.setAvoid && !(now < mm.avoidAt)) {
+      mm.avoidAt = now + 700;
+      const box = mm.el.canvas.getBoundingClientRect();
+      mm.view.setAvoid([...mm.root.querySelectorAll('.upx-ctl, .upx-score, .upx-float:not([hidden])')].map(el => el.getBoundingClientRect())
+        .filter(r => r.width && r.height).map(r => ({ x: r.left - box.left, y: r.top - box.top, w: r.width, h: r.height })));
+    }
     const entry = live.entries[mm.index], match = entry.match, view = V2.liveView(match), clock = view.clock;
     // O placar só muda quando a bola entra (o motor costuma estar um lance à frente da animação).
     const shown = key => Math.max(0, view[key].goals - (mm.dir.hidden[key] || 0));
@@ -3566,11 +3575,11 @@
     const planOf = side => match.pending?.(side)?.findLast(item => item.type === 'instructions')?.value || match.teams[side].instructions;
     const plans = { home: planOf('home'), away: planOf('away') };
     const key = ['home', 'away'].map(side => match.onPitch(side).filter(state => !state.sentOff).map(state => state.id + ':' + state.slot).join(',') + match.teams[side].tactic.formation + JSON.stringify(plans[side] || '')).join('|');
-    if (key === mm.key) return;
+    if (key === mm.dir.rosterKey) return;
     // Substituição ou expulsão que a animação ainda não mostrou: o campo continua com quem estava (os lances anteriores
     // são desses jogadores). Troca quando a animação chega na substituição.
-    if (mm.key && (mm.dir.rosterHold || match.events.slice(Math.max(0, mm.dir.seen)).some(event => event.type === 'sub' || event.type === 'red'))) return;
-    mm.key = key;
+    if (mm.dir.rosterKey && (mm.dir.rosterHold || match.events.slice(Math.max(0, mm.dir.seen)).some(event => event.type === 'sub' || event.type === 'red'))) return;
+    mm.key = mm.dir.rosterKey = key;
     mm.dir.tactics?.(plans); // o campinho joga do jeito que a tática manda (posse, laterais, pressão, bloco...)
     const list = [];
     mm.labels.clear();
@@ -3581,6 +3590,27 @@
         mm.labels.set(item.id, { number: item.player.number || item.slot + 1, name: shortName(item.player.name) });
       }
     }
+    mm.list = mm.dir.rosterList = list;
+    mm.dir.sync(list);
+  }
+  // A animação chegou numa substituição/expulsão mas ainda há outra na fila: troca só esse jogador (o reserva que entrou
+  // precisa estar em campo para os lances seguintes dele), sem adiantar as trocas que a tela ainda não mostrou.
+  function mobileRosterEvent(mm, event) {
+    if (!mm) return;
+    const before = mm.dir.rosterKey;
+    mobileRoster(mm);
+    if (mm.dir.rosterKey !== before || !mm.dir.rosterList) return;
+    const i = mm.dir.rosterList.findIndex(item => item.id === (event.type === 'sub' ? event.other : event.player));
+    if (i < 0) return;
+    const list = mm.dir.rosterList.slice();
+    if (event.type === 'red') list.splice(i, 1);
+    else {
+      const match = live.entries[mm.index].match, side = list[i].side;
+      const item = V2.liveSquad(match, side).onPitch.find(entry => entry.id === event.player);
+      list[i] = { ...list[i], id: event.player, seed: (String(event.player).split('').reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 628 / 100 };
+      mm.labels.set(event.player, { number: item?.player.number || mm.labels.get(event.other)?.number || '', name: shortName(item?.player.name || '') });
+    }
+    mm.list = mm.dir.rosterList = list;
     mm.dir.sync(list);
   }
   // A mola do UMX deixa opacidade/escala gravadas no elemento: ao esconder, solta tudo para o CSS voltar a mandar
@@ -3806,9 +3836,9 @@
         say('goal_disallowed', 'Gol anulado (' + why + ') · ' + team(side)); bubble('Gol anulado: ' + why); view.react('boo', side);
       }); break;
       case 'yellow': push(() => { say('yellow', 'Amarelo para ' + name(event.player)); bubble('🟨 ' + name(event.player), 'card'); view.react('card', side); }); break;
-      case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); bubble('🟥 ' + name(event.player), 'card'); view.react('card', side); }); break;
+      case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); bubble('🟥 ' + name(event.player), 'card'); view.react('card', side); mobileRosterEvent(live.mms?.find(item => item.index === mm.index) || mm, event); }); break;
       case 'injury': push(() => { say('injury', name(event.player) + ' se machucou'); bubble('✚ ' + name(event.player)); }); break;
-      case 'sub': push(() => { say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); mobileRoster(live.mms?.find(item => item.index === mm.index) || mm); }); break;
+      case 'sub': push(() => { say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); mobileRosterEvent(live.mms?.find(item => item.index === mm.index) || mm, event); }); break;
       case 'kickoff': case 'second_half': push(() => view.react('kickoff', side)); break;
       case 'half_time': push(() => { say('whistle', 'Fim do primeiro tempo', ''); view.react('half'); }); break;
       case 'full_time': push(() => {

@@ -1458,7 +1458,7 @@ globalThis.UltraPitch = (() => {
       const co = coachState(side);
       if (v.t < co.cool || Math.random() > chance) return;
       co.pose = pose; co.until = v.t + dur; co.cool = v.t + dur + 1.2;
-      if (pose === 'celebrate') { co.ty = AREA_Y - .9; co.tx = clamp(co.x + (side === 'home' ? 2.5 : -2.5), BENCH_X[side] - 6, BENCH_X[side] + 6); }
+      if (pose === 'celebrate') { const bx = co.bx ?? BENCH_X[side]; co.ty = AREA_Y - .9; co.tx = clamp(co.x + (side === 'home' ? 2.5 : -2.5), bx - 6, bx + 6); }
     }
     function coachReact(type, fan, rival) {
       switch (type) {
@@ -1469,12 +1469,23 @@ globalThis.UltraPitch = (() => {
         default: break;
       }
     }
+    // Centro da área técnica: o do banco, ou o ponto livre mais próximo dele se placar/botões/painéis cobrem o banco.
+    function benchX(side, r) {
+      const home = BENCH_X[side], rects = v.avoid || [], pad = r * 2;
+      const covered = px => { const [x, y] = v.cam.p(px, AREA_Y); return rects.some(b => x > b.x - pad && x < b.x + b.w + pad && y > b.y - r * 5 && y < b.y + b.h + r); };
+      // Sempre do próprio lado do túnel (que fica no meio).
+      const own = px => side === 'home' ? px >= 54 && px <= 92 : px <= 46 && px >= 8;
+      for (let k = 0; k <= 26; k += 1.5) for (const dx of side === 'home' ? [-k, k] : [k, -k]) if (own(home + dx) && !covered(home + dx)) return home + dx;
+      return home;
+    }
     function drawCoaches(c, dir, base, dt, calm) {
       const m = v.model, names = m?.coaches;
       if (!names) return;
       v.coachHit = [];
       for (const side of ['home', 'away']) {
-        const co = coachState(side), bx = BENCH_X[side];
+        const co = coachState(side);
+        if (!(v.t < co.benchAt)) { co.benchAt = v.t + .5; const nb = benchX(side, base * v.cam.p(BENCH_X[side], AREA_Y)[2]); if (co.bx != null && Math.abs(nb - co.bx) > .5) { co.tx = nb; co.next = v.t + 3; } co.bx = nb; }
+        const bx = co.bx;
         // Entrada: saem do túnel junto com os times; fim de jogo: vão para o vestiário.
         if (dir.intro) { if (co.y < 104) { co.x = 50 + (side === 'home' ? 1 : -1); co.y = 109; } co.tx = bx + (side === 'home' ? -3 : 3); co.ty = AREA_Y; }
         else if (dir.ended) { co.tx = 50 + (side === 'home' ? 1.5 : -1.5); co.ty = 111; co.pose = ''; }
@@ -1482,7 +1493,7 @@ globalThis.UltraPitch = (() => {
           if (co.pose && co.until <= v.t) { co.pose = ''; co.ty = AREA_Y; }
           if (!co.pose && v.t > co.next) {
             // Moderação: anda um pouco pela área ou orienta o time; nada de ficar se mexendo o tempo todo.
-            if (Math.random() < .55) co.tx = bx + (Math.random() * 2 - 1) * 5.5; else { co.pose = 'instruct'; co.until = v.t + 1.6; }
+            if (Math.random() < .55) co.tx = bx + (Math.random() * 2 - 1) * (bx === BENCH_X[side] ? 5.5 : 1.5); else { co.pose = 'instruct'; co.until = v.t + 1.6; }
             co.next = v.t + 5 + Math.random() * 7;
           }
         }
@@ -1588,6 +1599,7 @@ globalThis.UltraPitch = (() => {
     return {
       setup, resize() { v.dirtyStatic = true; }, draw, react, invade, get invading() { return Boolean(v.invasion); },
       setMine(list) { v.mine = new Set(list || []); },
+      setAvoid(rects) { v.avoid = rects; },
       get coachHit() { return v.coachHit || []; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },
