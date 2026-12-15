@@ -2874,7 +2874,7 @@
   // Minuto "global" da rodada para os jogos do modelo rápido (que só têm o minuto dos gols).
   const matchMinute = match => match.finished ? (match.period > 2 ? 120 : 90) : Math.min(match.period > 2 ? 120 : 90, match.elapsedMinute);
   function roundMinute() {
-    const featured = live.entries[live.focus]?.match || live.entries.find(entry => entry.match)?.match;
+    const featured = live.entries[live.focus]?.match || live.activeEntries[0]?.[1].match;
     return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
   }
   /* Painéis: cada competição com jogo de treinador humano vira um painel, com relógio próprio.
@@ -3322,7 +3322,7 @@
   // Celular: um treinador só (carreira nova) e uma tela só (saves antigos com mais treinadores mostram o jogo em destaque).
   function coachLimit() { return document.documentElement.dataset.mob ? 1 : V2.MAX_COACHES; }
   function upMatches() {
-    const list = UltraPitch.distinctMatches(live.entries.map(entry => entry.match ? entry : null), humanTeams());
+    const list = live.upDistinct ||= UltraPitch.distinctMatches(live.entries.map(entry => entry.match ? entry : null), humanTeams());
     if (document.documentElement.dataset.mob && list.length > 1) return [list.includes(live.focus) ? live.focus : list[0]];
     const order = live.upOrder?.filter(index => list.includes(index)) || [];
     return [...order, ...list.filter(index => !order.includes(index))];
@@ -4207,8 +4207,8 @@
     const step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
-    for (const [index, entry] of live.entries.entries()) {
-      if (!entry.match || (sequential && entry.panel !== live.stage)) continue;
+    for (const [index, entry] of live.activeEntries) {
+      if (sequential && entry.panel !== live.stage) continue;
       const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
       const stopAtBreak = () => entry.match.phase === 'half_time' && (entry.breakPeriod || 0) < entry.match.period && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
@@ -4249,7 +4249,7 @@
     if (live.subs === null && live.queue.length && interventionReady()) openIntervention();
     // Uma liga por vez: a da vez terminou, espera o clique para começar a próxima.
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
-    const running = live.entries.some(entry => entry.match && !entry.match.finished);
+    const running = live.activeEntries.some(([, entry]) => !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
     const forceSave = live.paused || live.waiting || live.done;
     if (forceSave || !live.mm) saveLiveProgress(forceSave);
@@ -4355,6 +4355,7 @@
     const focus = panels[0]?.matches[0] ?? -1;
     const anyHuman = entries.some(entry => entry.match);
     live = { round, week: round.week, entries, panels, stage: 0, waiting: false, expanded: null, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, actor: null, forced: false, queue: [], batch: [], pick: null, pickSide: null, filter: 'pais', acc: 0, dirty: true };
+    live.activeEntries = [...entries.entries()].filter(([, entry]) => !!entry.match);
     if (!anyHuman) {
       // Nenhum treinador humano joga: mostra os jogos mais importantes da semana, com seletor de competição.
       live.filter = liveGroups()[0]?.comp || 'todos';
