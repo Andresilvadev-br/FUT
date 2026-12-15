@@ -523,7 +523,7 @@ globalThis.UltraPitch = (() => {
       canvas, ctx, W: 0, H: 0, dpr: 1, cam: null, model: null, layers: null, crowd: [], sprites: null, q: QUALITY.media, cfg: get(),
       t: 0, last: 0, kickoffs: 0, excite: { home: .25, away: .25 }, mood: { home: 0, away: 0 }, wave: 0, particles: [], smoke: [], rain: [], flashes: [],
       flags: [], focus: { x: 50, y: 50, s: 1 }, names: new Map(), mine: new Set(opts.mine || []), lowDetail: false, dirtyStatic: true, frameClock: {},
-      title: opts.title || '', ballTrail: [], budget: { scale: 1 }, frameStats: { lastCall: null, fastest: Infinity, calls: 0, work: 0, gap: 0 }, glowSprites: new Map(),
+      title: opts.title || '', ballTrail: [], budget: { scale: 1 }, frameStats: { lastCall: null, samples: [], refresh: 60, work: 0, gap: 0 }, glowSprites: new Map(),
     };
     function setup(model) {
       // Partida nova (outro estádio/semente): a torcida recomeça do zero (chegada, mosaico, ola, bandeirões).
@@ -577,8 +577,7 @@ globalThis.UltraPitch = (() => {
       buildCrowdFrames();
       v.flags = buildFlags();
       // Os refletores não mudam durante a partida: rasteriza uma vez, em vez de gerar gradientes a cada frame.
-      const [lights, lc] = layer(); drawLights(lc, model);
-      v.layers.lights = lights;
+      if (model.time !== 'dia' && v.q.glow) { const [lights, lc] = layer(); drawLights(lc, model); v.layers.lights = lights; }
       v.glowSprites.clear();
     }
     // Ponto do anel em volta do campo (metros): lado 0 = lado de lá, 2 = direita, 4 = lado de cá, 6 = esquerda;
@@ -1586,7 +1585,19 @@ globalThis.UltraPitch = (() => {
       const callGap = stats.lastCall == null ? 0 : now - stats.lastCall;
       stats.lastCall = now;
       // Estima a frequência do monitor sem rebaixar a referência durante uma travada.
-      if (callGap >= 1.8 && callGap <= 40) { stats.fastest = Math.min(stats.fastest, callGap); stats.calls++; }
+      if (callGap < 0) { stats.samples.length = 0; stats.refresh = 60; }
+      if (callGap >= 1.8 && callGap <= 40) {
+        stats.samples.push(callGap);
+        if (stats.samples.length >= 24) {
+          stats.samples.sort((a, b) => a - b);
+          // Percentil 25 em vez do mínimo isolado, que pode ser ruído do relógio.
+          const hz = 1000 / stats.samples[5];
+          const known = [30, 50, 60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 300, 360, 480, 500];
+          const closest = known.reduce((a, b) => Math.abs(b - hz) < Math.abs(a - hz) ? b : a);
+          stats.refresh = Math.max(stats.refresh, closest);
+          stats.samples.length = 0;
+        }
+      }
       if (!frameDue(v.frameClock, now, v.q.fps)) return false;
       const started = performance.now();
       const dtMs = v.last ? Math.max(0, now - v.last) : 16;
@@ -1640,11 +1651,11 @@ globalThis.UltraPitch = (() => {
       drawReplay(c);
       drawIntro(c, state);
       // Mede custo real de CPU e cadência dos quadros; não confunde a montagem inicial com queda sustentada.
-      const refresh = stats.calls >= 8 ? Math.max(30, Math.min(500, Math.round(1000 / stats.fastest / 5) * 5)) : 60;
+      const refresh = stats.refresh;
       const target = Math.min(refresh, v.q.fps || refresh);
       const expectedGap = Math.ceil(refresh / target - .001) * 1000 / refresh;
       stats.work = performance.now() - started; stats.gap = dtMs; stats.target = target;
-      if (!rebuilding && dtMs < 250) renderBudget(v.budget, now, stats.work, dtMs, target, expectedGap);
+      if (!rebuilding && dtMs < 250 && callGap >= 0) renderBudget(v.budget, now, stats.work, dtMs, target, expectedGap);
       return true;
     }
     // ---------- entorno vivo (src/living-world.js) ----------
