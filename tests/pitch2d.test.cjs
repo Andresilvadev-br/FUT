@@ -32,7 +32,7 @@ test('entrada pelo túnel: saem do vestiário, fazem a fila no meio-campo e só 
   assert.equal(plain.intro, false);
 });
 
-test('gol: autor comemora (desliza), goleiro vibra e quem levou fica cabisbaixo', t => {
+test('gol: autor comemora (carrinho, braços, escudo...), goleiro vibra e quem levou fica cabisbaixo', t => {
   let seed = 99; const real = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
   t.after(() => { Math.random = real; });
   const dir = window.BrasfcPitch.create();
@@ -50,7 +50,8 @@ test('gol: autor comemora (desliza), goleiro vibra e quem levou fica cabisbaixo'
     if (dir.party) party = true;
   }
   assert.ok(revealed, 'gol revelado');
-  assert.ok(poses.has('celebrate') && poses.has('slide'), 'comemora e desliza: ' + [...poses]);
+  // O estilo da comemoração varia (carrinho, braços abertos, bater no escudo, ir até a torcida): basta ser uma delas.
+  assert.ok(poses.has('celebrate') && ['slide', 'wave', 'badge'].some(k => poses.has(k)), 'comemora: ' + [...poses]);
   assert.ok(sadAway, 'visitante cabisbaixo');
   assert.ok(party, 'festa sinalizada');
 });
