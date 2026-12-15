@@ -32337,7 +32337,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       (_d2 = (_c2 = live == null ? void 0 : live.mms) == null ? void 0 : _c2[0]) == null ? void 0 : _d2.dir.invasion(kind);
     },
     catalog: () => activeCatalog(),
-    mms: () => ((live == null ? void 0 : live.mms) || []).map((mm) => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent })),
+    mms: () => ((live == null ? void 0 : live.mms) || []).map((mm) => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, scale: mm.scale, connected: mm.root.isConnected })),
     mm: () => {
       var _a2;
       const mm = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0];
