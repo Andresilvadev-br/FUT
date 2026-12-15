@@ -863,10 +863,6 @@ button.cup-row:hover span { color: var(--accent); }
 .market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .market .board-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .market .board-head h1 { margin: 0; }
-.market-filters { display: grid; grid-template-columns: 2fr 1fr 1.6fr 1.6fr 1.2fr; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-.market-filters input, .market-filters select { width: 100%; min-width: 0; min-height: 30px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--bg-2); color: var(--dim); font-size: .82rem; }
-.market-filters select.on, .market-filters input:not(:placeholder-shown) { color: var(--ink); border-color: var(--accent); }
-.mk-clear { min-height: 30px; }
 .market-wrap { flex: none; overflow: hidden; }
 .squad-table.market-table tbody td { height: 34px; padding-top: 0; padding-bottom: 0; }
 .market-table .button.small { min-height: 24px; padding: 2px 12px; }
@@ -1203,3 +1199,43 @@ img, svg { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .turn-handoff .turn-who { animation: none; } }
 .bf-center > .button.primary { white-space: normal; line-height: 1.2; min-height: 38px; height: auto; padding: 6px 10px; }
 .mk-nat { margin-left: 4px; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: var(--faint); }
+
+/* Mercado: painel de filtros (busca, posições, nacionalidade, grupos Origem/Perfil e filtros ativos). */
+.mkf { flex: none; display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.mkf-top { display: flex; gap: 8px; padding: 10px; }
+.mkf-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.mkf-search .icon { position: absolute; left: 11px; color: var(--faint); pointer-events: none; }
+.mkf-search input { width: 100%; min-height: 38px; padding: 6px 12px 6px 38px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg-2); color: var(--ink); font: inherit; font-size: .9rem; }
+.mkf-search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.mkf-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg-2); color: var(--ink); font: 600 .86rem/1 inherit; font-family: inherit; cursor: pointer; }
+.mkf-toggle b { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #12160b; font-size: .72rem; }
+.mkf.open .mkf-toggle { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.mkf-body { display: none; gap: 12px; padding: 2px 12px 12px; }
+.mkf.open .mkf-body { display: grid; }
+.mkf-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; }
+.mkf-label { color: var(--faint); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.mkf-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mkf-chip { --pc: var(--dim); display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 99px; background: transparent; color: var(--dim); font: 600 .8rem/1 inherit; font-family: inherit; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.mkf-chip:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 30%, var(--line-2)); }
+.mkf-chip[class*="pos-"]::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
+.mkf-chip.pos-GOL { --pc: var(--gk); } .mkf-chip:is(.pos-ZAG, .pos-LD, .pos-LE) { --pc: var(--df); } .mkf-chip:is(.pos-VOL, .pos-MC, .pos-MEI) { --pc: var(--mf); } .mkf-chip:is(.pos-PD, .pos-PE, .pos-ATA) { --pc: var(--at); }
+.mkf-chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--ink); }
+.mkf-inline { display: inline-flex; }
+.mkf-inline select { min-height: 30px; padding: 0 26px 0 11px; border: 1px solid var(--line-2); border-radius: 99px; background-color: transparent; color: var(--dim); font: 600 .8rem/1 inherit; font-family: inherit; max-width: 190px; text-overflow: ellipsis; }
+.mkf-inline.on select { border-color: var(--accent); color: var(--ink); background-color: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mkf-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 12px; }
+.mkf-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 10px 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg-2) 55%, transparent); min-width: 0; }
+.mkf-group legend { padding: 0 6px; color: var(--faint); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.mkf-field { display: grid; gap: 4px; min-width: 0; }
+.mkf-field > span { color: var(--dim); font-size: .72rem; font-weight: 600; }
+.mkf-field select { width: 100%; min-width: 0; min-height: 34px; padding: 4px 26px 4px 10px; border: 1px solid var(--line-2); border-radius: 8px; background-color: var(--bg-2); color: var(--ink); font: inherit; font-size: .84rem; text-overflow: ellipsis; }
+.mkf-field select:disabled { opacity: .5; cursor: not-allowed; }
+.mkf-field.on select { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.mkf-active { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.mkf-active .mkf-label { margin-right: 4px; }
+.mkf-tag { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 6px 0 10px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--ink); font: 600 .76rem/1 inherit; font-family: inherit; cursor: pointer; max-width: 100%; }
+.mkf-tag .icon { opacity: .7; }
+.mkf-tag:hover .icon { opacity: 1; }
+.mkf-done { display: none; }
+.mkf-reset { margin-left: auto; border: 0; background: none; color: var(--accent); font: 600 .78rem/1 inherit; font-family: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1100px) { .mkf-groups { grid-template-columns: minmax(0, 1fr); } }

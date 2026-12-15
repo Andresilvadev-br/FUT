@@ -321,8 +321,6 @@ html[data-mob="port"] .tv-squad { grid-auto-flow: row; grid-template-columns: mi
 html[data-mob="port"] .tv-player { min-height: 34px; }
 html[data-mob="port"] .tv-lineup { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .tv-main .team-head { flex-wrap: wrap; }
-html[data-mob="port"] .market-filters { grid-template-columns: 1fr 1fr; }
-html[data-mob="port"] .market-filters input { grid-column: 1 / -1; }
 html[data-mob="port"] .prospects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-mob="port"] .fin-hero { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .fin-hero > div + div { border-left: 0; border-top: 1px solid var(--line); }
@@ -494,7 +492,6 @@ html[data-mob="port"] .market-table th:nth-child(6) { width: 62px; }
 html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: none; }
 html[data-mob="port"] .market-table :is(th, td) { font-size: .8rem; }
 html[data-mob="port"] .market-table th { white-space: nowrap; overflow: hidden; font-size: .64rem; letter-spacing: 0; }
-html[data-mob="port"] .market-filters select { font-size: 16px; padding-left: 8px; padding-right: 22px; text-overflow: ellipsis; }
 /* Telas estreitas (360 px): nomes longos no placar do destaque em até três linhas e lista um pouco menor. */
 html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) { -webkit-line-clamp: 3; line-clamp: 3; }
 @media (max-width: 380px) {
@@ -1153,9 +1150,6 @@ html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
 /* Celular deitado: nada cortado. Filtros do mercado quebram em linhas com largura suficiente para o texto,
    a tabela perde a coluna de características e as ações ficam em duas colunas; finanças em 3 cartões por linha;
    estádio em uma coluna. */
-html[data-mob="land"] .market-filters { grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)); gap: 5px; padding: 6px; }
-html[data-mob="land"] .market-filters input, html[data-mob="land"] .market-filters select { font-size: 13px; min-height: 28px; }
-html[data-mob="land"] .market-filters select { padding-left: 7px; padding-right: 20px; text-overflow: ellipsis; }
 html[data-mob="land"] .market-table .col-traits { display: none; }
 html[data-mob="land"] .market-table td.name { white-space: normal; max-width: 140px; line-height: 1.15; }
 html[data-mob="land"] .market-table .club-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; }
@@ -1177,3 +1171,16 @@ html[data-mob="land"] .std-rename input { flex-basis: 160px; }
 html[data-mob="land"] .bf-lineup .tactic-fields { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 html[data-mob="land"] .bf-lineup .tactic-fields select { padding-left: 6px; padding-right: 18px; text-overflow: ellipsis; }
 html[data-mob="land"] .fin-kpi small, html[data-mob="land"] .fin-kpi em { white-space: normal; }
+
+/* Mercado no celular: busca e botão de filtros sempre à vista; o painel abre por cima da lista, em coluna. */
+html[data-mob] .mkf-search input { font-size: 16px; min-height: 42px; }
+html[data-mob] .mkf-toggle { min-height: 42px; }
+html[data-mob="port"] .mkf-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html[data-mob="port"] .mkf-chip, html[data-mob="port"] .mkf-inline select { min-height: 34px; font-size: 14px; }
+html[data-mob="port"] .mkf-group { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="port"] .mkf-inline, html[data-mob="port"] .mkf-inline select { width: 100%; max-width: none; }
+html[data-mob] .mkf-done { display: block; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: #12160b; font: 700 15px/1 inherit; font-family: inherit; }
+html[data-mob] .mkf-field select { font-size: 15px; min-height: 40px; }
+html[data-mob="land"] .mkf-row { grid-template-columns: 96px minmax(0, 1fr); }
+html[data-mob="land"] .mkf-groups { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="land"] .mkf-group { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }

@@ -882,10 +882,6 @@ button.cup-row:hover span { color: var(--accent); }
 .market { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
 .market .board-head { display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap; }
 .market .board-head h1 { margin: 0; }
-.market-filters { display: grid; grid-template-columns: 2fr 1fr 1.6fr 1.6fr 1.2fr; gap: 6px; padding: 8px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); }
-.market-filters input, .market-filters select { width: 100%; min-width: 0; min-height: 30px; padding: 3px 8px; border: 1px solid var(--line-2); border-radius: 7px; background: var(--bg-2); color: var(--dim); font-size: .82rem; }
-.market-filters select.on, .market-filters input:not(:placeholder-shown) { color: var(--ink); border-color: var(--accent); }
-.mk-clear { min-height: 30px; }
 .market-wrap { flex: none; overflow: hidden; }
 .squad-table.market-table tbody td { height: 34px; padding-top: 0; padding-bottom: 0; }
 .market-table .button.small { min-height: 24px; padding: 2px 12px; }
@@ -1222,6 +1218,46 @@ img, svg { -webkit-user-drag: none; }
 @media (prefers-reduced-motion: reduce) { .turn-handoff .turn-who { animation: none; } }
 .bf-center > .button.primary { white-space: normal; line-height: 1.2; min-height: 38px; height: auto; padding: 6px 10px; }
 .mk-nat { margin-left: 4px; font-size: .68rem; font-weight: 700; letter-spacing: .04em; color: var(--faint); }
+
+/* Mercado: painel de filtros (busca, posições, nacionalidade, grupos Origem/Perfil e filtros ativos). */
+.mkf { flex: none; display: grid; gap: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--panel); overflow: hidden; }
+.mkf-top { display: flex; gap: 8px; padding: 10px; }
+.mkf-search { position: relative; flex: 1; min-width: 0; display: flex; align-items: center; }
+.mkf-search .icon { position: absolute; left: 11px; color: var(--faint); pointer-events: none; }
+.mkf-search input { width: 100%; min-height: 38px; padding: 6px 12px 6px 38px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg-2); color: var(--ink); font: inherit; font-size: .9rem; }
+.mkf-search input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent); }
+.mkf-toggle { display: inline-flex; align-items: center; gap: 7px; min-height: 38px; padding: 0 12px; border: 1px solid var(--line-2); border-radius: 9px; background: var(--bg-2); color: var(--ink); font: 600 .86rem/1 inherit; font-family: inherit; cursor: pointer; }
+.mkf-toggle b { display: grid; place-items: center; min-width: 20px; height: 20px; padding: 0 5px; border-radius: 99px; background: var(--accent); color: #12160b; font-size: .72rem; }
+.mkf.open .mkf-toggle { border-color: color-mix(in srgb, var(--accent) 55%, var(--line-2)); }
+.mkf-body { display: none; gap: 12px; padding: 2px 12px 12px; }
+.mkf.open .mkf-body { display: grid; }
+.mkf-row { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 10px; }
+.mkf-label { color: var(--faint); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.mkf-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.mkf-chip { --pc: var(--dim); display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 11px; border: 1px solid var(--line-2); border-radius: 99px; background: transparent; color: var(--dim); font: 600 .8rem/1 inherit; font-family: inherit; cursor: pointer; transition: background .15s, border-color .15s, color .15s; }
+.mkf-chip:hover { color: var(--ink); border-color: color-mix(in srgb, var(--ink) 30%, var(--line-2)); }
+.mkf-chip[class*="pos-"]::before { content: ''; width: 7px; height: 7px; border-radius: 50%; background: var(--pc); }
+.mkf-chip.pos-GOL { --pc: var(--gk); } .mkf-chip:is(.pos-ZAG, .pos-LD, .pos-LE) { --pc: var(--df); } .mkf-chip:is(.pos-VOL, .pos-MC, .pos-MEI) { --pc: var(--mf); } .mkf-chip:is(.pos-PD, .pos-PE, .pos-ATA) { --pc: var(--at); }
+.mkf-chip.on { background: color-mix(in srgb, var(--accent) 16%, transparent); border-color: var(--accent); color: var(--ink); }
+.mkf-inline { display: inline-flex; }
+.mkf-inline select { min-height: 30px; padding: 0 26px 0 11px; border: 1px solid var(--line-2); border-radius: 99px; background-color: transparent; color: var(--dim); font: 600 .8rem/1 inherit; font-family: inherit; max-width: 190px; text-overflow: ellipsis; }
+.mkf-inline.on select { border-color: var(--accent); color: var(--ink); background-color: color-mix(in srgb, var(--accent) 16%, transparent); }
+.mkf-groups { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 12px; }
+.mkf-group { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin: 0; padding: 10px 10px 11px; border: 1px solid var(--line); border-radius: 10px; background: color-mix(in srgb, var(--bg-2) 55%, transparent); min-width: 0; }
+.mkf-group legend { padding: 0 6px; color: var(--faint); font-size: .68rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.mkf-field { display: grid; gap: 4px; min-width: 0; }
+.mkf-field > span { color: var(--dim); font-size: .72rem; font-weight: 600; }
+.mkf-field select { width: 100%; min-width: 0; min-height: 34px; padding: 4px 26px 4px 10px; border: 1px solid var(--line-2); border-radius: 8px; background-color: var(--bg-2); color: var(--ink); font: inherit; font-size: .84rem; text-overflow: ellipsis; }
+.mkf-field select:disabled { opacity: .5; cursor: not-allowed; }
+.mkf-field.on select { border-color: var(--accent); box-shadow: inset 3px 0 0 var(--accent); }
+.mkf-active { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 9px 12px; border-top: 1px solid var(--line); background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.mkf-active .mkf-label { margin-right: 4px; }
+.mkf-tag { display: inline-flex; align-items: center; gap: 5px; min-height: 26px; padding: 0 6px 0 10px; border: 0; border-radius: 99px; background: color-mix(in srgb, var(--accent) 20%, transparent); color: var(--ink); font: 600 .76rem/1 inherit; font-family: inherit; cursor: pointer; max-width: 100%; }
+.mkf-tag .icon { opacity: .7; }
+.mkf-tag:hover .icon { opacity: 1; }
+.mkf-done { display: none; }
+.mkf-reset { margin-left: auto; border: 0; background: none; color: var(--accent); font: 600 .78rem/1 inherit; font-family: inherit; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+@media (max-width: 1100px) { .mkf-groups { grid-template-columns: minmax(0, 1fr); } }
 </style>
   <style>/* ---------- BRASFC V2 · Premium Motion ---------- */
 .cine-defs { position: absolute; width: 0; height: 0; }
@@ -3027,8 +3063,6 @@ html[data-mob="port"] .tv-squad { grid-auto-flow: row; grid-template-columns: mi
 html[data-mob="port"] .tv-player { min-height: 34px; }
 html[data-mob="port"] .tv-lineup { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .tv-main .team-head { flex-wrap: wrap; }
-html[data-mob="port"] .market-filters { grid-template-columns: 1fr 1fr; }
-html[data-mob="port"] .market-filters input { grid-column: 1 / -1; }
 html[data-mob="port"] .prospects { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 html[data-mob="port"] .fin-hero { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .fin-hero > div + div { border-left: 0; border-top: 1px solid var(--line); }
@@ -3200,7 +3234,6 @@ html[data-mob="port"] .market-table th:nth-child(6) { width: 62px; }
 html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: none; }
 html[data-mob="port"] .market-table :is(th, td) { font-size: .8rem; }
 html[data-mob="port"] .market-table th { white-space: nowrap; overflow: hidden; font-size: .64rem; letter-spacing: 0; }
-html[data-mob="port"] .market-filters select { font-size: 16px; padding-left: 8px; padding-right: 22px; text-overflow: ellipsis; }
 /* Telas estreitas (360 px): nomes longos no placar do destaque em até três linhas e lista um pouco menor. */
 html[data-mob="port"] .bf-score-line .bf-team.big > span:not(.crest) { -webkit-line-clamp: 3; line-clamp: 3; }
 @media (max-width: 380px) {
@@ -3859,9 +3892,6 @@ html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
 /* Celular deitado: nada cortado. Filtros do mercado quebram em linhas com largura suficiente para o texto,
    a tabela perde a coluna de características e as ações ficam em duas colunas; finanças em 3 cartões por linha;
    estádio em uma coluna. */
-html[data-mob="land"] .market-filters { grid-template-columns: repeat(auto-fill, minmax(162px, 1fr)); gap: 5px; padding: 6px; }
-html[data-mob="land"] .market-filters input, html[data-mob="land"] .market-filters select { font-size: 13px; min-height: 28px; }
-html[data-mob="land"] .market-filters select { padding-left: 7px; padding-right: 20px; text-overflow: ellipsis; }
 html[data-mob="land"] .market-table .col-traits { display: none; }
 html[data-mob="land"] .market-table td.name { white-space: normal; max-width: 140px; line-height: 1.15; }
 html[data-mob="land"] .market-table .club-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; }
@@ -3883,6 +3913,19 @@ html[data-mob="land"] .std-rename input { flex-basis: 160px; }
 html[data-mob="land"] .bf-lineup .tactic-fields { grid-template-columns: repeat(auto-fill, minmax(124px, 1fr)); }
 html[data-mob="land"] .bf-lineup .tactic-fields select { padding-left: 6px; padding-right: 18px; text-overflow: ellipsis; }
 html[data-mob="land"] .fin-kpi small, html[data-mob="land"] .fin-kpi em { white-space: normal; }
+
+/* Mercado no celular: busca e botão de filtros sempre à vista; o painel abre por cima da lista, em coluna. */
+html[data-mob] .mkf-search input { font-size: 16px; min-height: 42px; }
+html[data-mob] .mkf-toggle { min-height: 42px; }
+html[data-mob="port"] .mkf-row { grid-template-columns: minmax(0, 1fr); gap: 6px; }
+html[data-mob="port"] .mkf-chip, html[data-mob="port"] .mkf-inline select { min-height: 34px; font-size: 14px; }
+html[data-mob="port"] .mkf-group { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="port"] .mkf-inline, html[data-mob="port"] .mkf-inline select { width: 100%; max-width: none; }
+html[data-mob] .mkf-done { display: block; min-height: 46px; border: 0; border-radius: 10px; background: var(--accent); color: #12160b; font: 700 15px/1 inherit; font-family: inherit; }
+html[data-mob] .mkf-field select { font-size: 15px; min-height: 40px; }
+html[data-mob="land"] .mkf-row { grid-template-columns: 96px minmax(0, 1fr); }
+html[data-mob="land"] .mkf-groups { grid-template-columns: minmax(0, 1fr); }
+html[data-mob="land"] .mkf-group { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
 </style>
   <style>/* BRASFC V2 · Centro de Treinamento. Retratos e cenários são SVG desenhados por ct-arte.js. */
 .ct-page, .ct-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -28993,6 +29036,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     market: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     ranking: '<path d="M3 20h18M5 20v-5h4v5M10 20V10h4v10M15 20v-7h4v7M12 3.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
     base: '<path d="M12 21v-9M12 12c0-4 3-6.5 7.5-6.5 0 4-3 6.5-7.5 6.5zM12 14.5c0-3.2-2.4-5.5-6.5-5.5 0 3.2 2.4 5.5 6.5 5.5z"/>'
   };
@@ -29735,7 +29779,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const marketPrices = [5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8];
   const plain = (text) => String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const MARKET_LIMIT = 600, MARKET_ROW = 34;
-  let marketPage = 0, marketPer = 0, marketTab = "busca";
+  let marketPage = 0, marketPer = 0, marketTab = "busca", marketFiltersOpen = null;
   function fitMarket() {
     var _a2, _b2;
     const box = document.getElementById("market-results"), board = box == null ? void 0 : box.closest(".board");
@@ -29835,6 +29879,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }));
   }
   function marketView(club) {
+    var _a2, _b2, _c2, _d2;
     const leagues = Object.entries(career.leagues).filter(([id2]) => career.definitions[id2.split("-")[0]]).sort(([a, x], [b, y]) => career.definitions[a.split("-")[0]].name.localeCompare(career.definitions[b.split("-")[0]].name, "pt-BR") || x.number - y.number || a.localeCompare(b));
     if (V2.worldOn(career)) {
       const playing = new Set(leagues.map(([id2]) => id2));
@@ -29842,9 +29887,26 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       leagues.push(...extra);
     }
     const clubs = market.league ? [...Object.values(career.clubs), ...V2.worldClubs(career)].filter((entry) => entry.country + "-" + entry.division === market.league && entry.id !== club.id).sort((a, b) => a.name.localeCompare(b.name, "pt-BR")) : [];
-    const select = (name, label, first, items) => '<select data-input="mk-' + name + '" aria-label="' + label + '" class="' + (market[name] ? "on" : "") + '"><option value="">' + first + "</option>" + items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? " selected" : "") + ">" + esc(text) + "</option>").join("") + "</select>";
-    const nats = marketNations();
-    const filters = '<div class="market-filters"><input type="search" class="mk-name" data-input="mk-q" placeholder="Nome do jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off">' + select("pos", "Posição", "Posição: todas", marketPositions) + select("league", "Liga", "Liga: todas", leagues.map(([id2, league]) => [id2, career.definitions[id2.split("-")[0]].name + " · " + league.name])) + select("club", "Clube", market.league ? "Clube: todos" : "Clube: escolha a liga", clubs.map((entry) => [entry.id, entry.name])) + (nats.length ? select("nat", "Nacionalidade", "Nacionalidade: todas", [["nac", "Só de " + V2.countryName(club.country)], ["estr", "Só estrangeiros"], ...nats.map((code) => [code, V2.countryName(code)])]) : "") + select("trait", "Característica", "Característica", marketTraits) + select("ovr", "Faixa de overall", "Overall: qualquer", OVR_BANDS) + select("age", "Idade máxima", "Idade: qualquer", [19, 21, 23, 25, 28, 30, 33].map((n) => [n, "Até " + n + " anos"])) + select("price", "Valor máximo", "Valor: qualquer", marketPrices.map((n) => [n, "Até " + words(n)])) + btn("Limpar", "market-clear", "", "small mk-clear") + "</div>";
+    const field = (name, label, first, items, disabled = false) => '<label class="mkf-field' + (market[name] ? " on" : "") + '"><span>' + label + '</span><select data-input="mk-' + name + '"' + (disabled ? " disabled" : "") + '><option value="">' + first + "</option>" + items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? " selected" : "") + ">" + esc(text) + "</option>").join("") + "</select></label>";
+    const nats = marketNations(), home2 = V2.countryName(club.country);
+    const leagueName = (id2) => {
+      const league = leagues.find(([key2]) => key2 === id2);
+      return league ? career.definitions[id2.split("-")[0]].name + " · " + league[1].name : id2;
+    };
+    const natName = (value) => value === "nac" ? "Só de " + home2 : value === "estr" ? "Estrangeiros" : V2.countryName(value);
+    const active = [
+      market.pos && ["pos", ((_a2 = marketPositions.find(([code]) => code === market.pos)) == null ? void 0 : _a2[1]) || market.pos],
+      market.league && ["league", leagueName(market.league)],
+      market.club && ["club", ((_b2 = clubs.find((entry) => entry.id === market.club)) == null ? void 0 : _b2.name) || "Clube"],
+      market.nat && ["nat", natName(market.nat)],
+      market.trait && ["trait", ((_c2 = marketTraits.find(([code]) => code === market.trait)) == null ? void 0 : _c2[1]) || market.trait],
+      market.ovr && ["ovr", ((_d2 = OVR_BANDS.find(([band]) => band === market.ovr)) == null ? void 0 : _d2[1]) || market.ovr],
+      market.age && ["age", "Até " + market.age + " anos"],
+      market.price && ["price", "Até " + words(Number(market.price))]
+    ].filter(Boolean);
+    const open = marketFiltersOpen ?? !document.documentElement.dataset.mob;
+    const chip = (value, text, on, cls = "") => '<button type="button" class="mkf-chip' + (on ? " on" : "") + cls + '" data-action="mk-set" data-value="' + esc(value) + '" aria-pressed="' + on + '">' + text + "</button>";
+    const filters = '<section class="mkf' + (open ? " open" : "") + '" aria-label="Filtros do mercado"><div class="mkf-top"><label class="mkf-search">' + icon("market", 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off"></label><button type="button" class="mkf-toggle" data-action="mk-filters" aria-expanded="' + open + '">' + icon("filter", 18) + "<span>Filtros</span>" + (active.length ? "<b>" + active.length + "</b>" : "") + '</button></div><div class="mkf-body"><div class="mkf-row"><span class="mkf-label">Posição</span><div class="mkf-chips">' + chip("pos|", "Todas", !market.pos) + marketPositions.map(([code, name]) => chip("pos|" + code, code, market.pos === code, " pos-" + code).replace("<button", '<button title="' + name + '"')).join("") + "</div></div>" + (nats.length ? '<div class="mkf-row"><span class="mkf-label">Nacionalidade</span><div class="mkf-chips">' + chip("nat|", "Todas", !market.nat) + chip("nat|nac", "Só de " + esc(home2), market.nat === "nac") + chip("nat|estr", "Estrangeiros", market.nat === "estr") + '<label class="mkf-inline' + (market.nat && market.nat !== "nac" && market.nat !== "estr" ? " on" : "") + '"><select data-input="mk-nat" aria-label="País"><option value="">País específico</option>' + nats.map((code) => '<option value="' + esc(code) + '"' + (market.nat === code ? " selected" : "") + ">" + esc(V2.countryName(code)) + "</option>").join("") + "</select></label></div></div>" : "") + '<div class="mkf-groups"><fieldset class="mkf-group"><legend>Origem</legend>' + field("league", "Liga", "Todas as ligas", leagues.map(([id2, league]) => [id2, career.definitions[id2.split("-")[0]].name + " · " + league.name])) + field("club", "Clube", market.league ? "Todos os clubes" : "Escolha a liga", clubs.map((entry) => [entry.id, entry.name]), !market.league) + '</fieldset><fieldset class="mkf-group"><legend>Perfil</legend>' + field("ovr", "Overall", "Qualquer", OVR_BANDS.map(([band, text]) => [band, text.replace("Overall ", "")])) + field("age", "Idade máxima", "Qualquer", [19, 21, 23, 25, 28, 30, 33].map((n) => [n, "Até " + n + " anos"])) + field("price", "Valor máximo", "Qualquer", marketPrices.map((n) => [n, "Até " + words(n)])) + field("trait", "Característica", "Qualquer", marketTraits) + '</fieldset></div><button type="button" class="mkf-done" data-action="mk-filters">Ver resultados</button></div>' + (active.length ? '<div class="mkf-active"><span class="mkf-label">Ativos</span>' + active.map(([name, text]) => '<button type="button" class="mkf-tag" data-action="mk-set" data-value="' + name + '|" aria-label="Remover filtro ' + esc(text) + '">' + esc(text) + icon("close", 14) + "</button>").join("") + '<button type="button" class="mkf-reset" data-action="market-clear">Limpar tudo</button></div>' : "") + "</section>";
     const window2 = V2.marketWindow(career, club);
     const tabs = [["busca", "Buscar"], ["observados", "Observados"], ["livres", "Livres"], ["propostas", "Propostas (" + V2.marketOffers(career, club.id).length + ")"]].map(([id2, label]) => btn(label, "market-tab", id2, "subtab" + (id2 === marketTab ? " on" : ""))).join("");
     const searching = marketTab === "livres" ? '<input type="search" data-input="mk-q" aria-label="Buscar jogador livre" value="' + esc(market.q) + '">' : marketTab === "propostas" ? "" : filters;
@@ -33533,6 +33595,19 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         marketPage = 0;
         render();
         break;
+      case "mk-filters":
+        marketFiltersOpen = !(marketFiltersOpen ?? !document.documentElement.dataset.mob);
+        render();
+        break;
+      case "mk-set": {
+        const [name, ...rest] = value.split("|");
+        if (!(name in market) || name === "q") break;
+        market[name] = rest.join("|");
+        marketPage = 0;
+        if (name === "league") market.club = "";
+        render();
+        break;
+      }
       case "market-tab":
         marketTab = value;
         marketPage = 0;

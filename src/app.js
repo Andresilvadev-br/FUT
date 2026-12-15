@@ -157,6 +157,7 @@
     star: '<path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9z"/>',
     mail: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 7l9 6 9-6"/>',
     market: '<circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5L21 21"/>',
+    filter: '<path d="M4 6h16M7 12h10M10 18h4"/>',
     ranking: '<path d="M3 20h18M5 20v-5h4v5M10 20V10h4v10M15 20v-7h4v7M12 3.2l.9 1.9 2 .3-1.5 1.4.4 2-1.8-1-1.8 1 .4-2-1.5-1.4 2-.3z"/>',
     base: '<path d="M12 21v-9M12 12c0-4 3-6.5 7.5-6.5 0 4-3 6.5-7.5 6.5zM12 14.5c0-3.2-2.4-5.5-6.5-5.5 0 3.2 2.4 5.5 6.5 5.5z"/>'
   };
@@ -963,7 +964,7 @@
   const marketPrices = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const MARKET_LIMIT = 600, MARKET_ROW = 34;
-  let marketPage = 0, marketPer = 0, marketTab = 'busca';
+  let marketPage = 0, marketPer = 0, marketTab = 'busca', marketFiltersOpen = null;
   // Linhas do mercado pelo espaço que sobrou de verdade na tela (zoom do Windows, filtros em duas linhas…):
   // mede depois de desenhar e, se couber mais ou menos, redesenha só a lista.
   function fitMarket() {
@@ -1083,20 +1084,47 @@
     }
     const clubs = market.league ? [...Object.values(career.clubs), ...V2.worldClubs(career)].filter(entry => entry.country + '-' + entry.division === market.league && entry.id !== club.id)
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR')) : [];
-    const select = (name, label, first, items) => '<select data-input="mk-' + name + '" aria-label="' + label + '" class="' + (market[name] ? 'on' : '') + '"><option value="">' + first + '</option>' +
-      items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select>';
-    const nats = marketNations();
-    const filters = '<div class="market-filters">' +
-      '<input type="search" class="mk-name" data-input="mk-q" placeholder="Nome do jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off">' +
-      select('pos', 'Posição', 'Posição: todas', marketPositions) +
-      select('league', 'Liga', 'Liga: todas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
-      select('club', 'Clube', market.league ? 'Clube: todos' : 'Clube: escolha a liga', clubs.map(entry => [entry.id, entry.name])) +
-      (nats.length ? select('nat', 'Nacionalidade', 'Nacionalidade: todas', [['nac', 'Só de ' + V2.countryName(club.country)], ['estr', 'Só estrangeiros'], ...nats.map(code => [code, V2.countryName(code)])]) : '') +
-      select('trait', 'Característica', 'Característica', marketTraits) +
-      select('ovr', 'Faixa de overall', 'Overall: qualquer', OVR_BANDS) +
-      select('age', 'Idade máxima', 'Idade: qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
-      select('price', 'Valor máximo', 'Valor: qualquer', marketPrices.map(n => [n, 'Até ' + words(n)])) +
-      btn('Limpar', 'market-clear', '', 'small mk-clear') + '</div>';
+    // Filtros do mercado: busca, posições em botões, grupos com rótulo (Origem e Perfil), filtros ativos removíveis.
+    const field = (name, label, first, items, disabled = false) => '<label class="mkf-field' + (market[name] ? ' on' : '') + '"><span>' + label + '</span><select data-input="mk-' + name + '"' + (disabled ? ' disabled' : '') + '><option value="">' + first + '</option>' +
+      items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
+    const nats = marketNations(), home = V2.countryName(club.country);
+    const leagueName = id => { const league = leagues.find(([key]) => key === id); return league ? career.definitions[id.split('-')[0]].name + ' · ' + league[1].name : id; };
+    const natName = value => value === 'nac' ? 'Só de ' + home : value === 'estr' ? 'Estrangeiros' : V2.countryName(value);
+    const active = [
+      market.pos && ['pos', marketPositions.find(([code]) => code === market.pos)?.[1] || market.pos],
+      market.league && ['league', leagueName(market.league)],
+      market.club && ['club', clubs.find(entry => entry.id === market.club)?.name || 'Clube'],
+      market.nat && ['nat', natName(market.nat)],
+      market.trait && ['trait', marketTraits.find(([code]) => code === market.trait)?.[1] || market.trait],
+      market.ovr && ['ovr', OVR_BANDS.find(([band]) => band === market.ovr)?.[1] || market.ovr],
+      market.age && ['age', 'Até ' + market.age + ' anos'],
+      market.price && ['price', 'Até ' + words(Number(market.price))]
+    ].filter(Boolean);
+    const open = marketFiltersOpen ?? !document.documentElement.dataset.mob;
+    const chip = (value, text, on, cls = '') => '<button type="button" class="mkf-chip' + (on ? ' on' : '') + cls + '" data-action="mk-set" data-value="' + esc(value) + '" aria-pressed="' + on + '">' + text + '</button>';
+    const filters = '<section class="mkf' + (open ? ' open' : '') + '" aria-label="Filtros do mercado">' +
+      '<div class="mkf-top"><label class="mkf-search">' + icon('market', 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador" aria-label="Nome do jogador" value="' + esc(market.q) + '" autocomplete="off"></label>' +
+      '<button type="button" class="mkf-toggle" data-action="mk-filters" aria-expanded="' + open + '">' + icon('filter', 18) + '<span>Filtros</span>' + (active.length ? '<b>' + active.length + '</b>' : '') + '</button></div>' +
+      '<div class="mkf-body">' +
+        '<div class="mkf-row"><span class="mkf-label">Posição</span><div class="mkf-chips">' + chip('pos|', 'Todas', !market.pos) +
+          marketPositions.map(([code, name]) => chip('pos|' + code, code, market.pos === code, ' pos-' + code).replace('<button', '<button title="' + name + '"')).join('') + '</div></div>' +
+        (nats.length ? '<div class="mkf-row"><span class="mkf-label">Nacionalidade</span><div class="mkf-chips">' + chip('nat|', 'Todas', !market.nat) + chip('nat|nac', 'Só de ' + esc(home), market.nat === 'nac') + chip('nat|estr', 'Estrangeiros', market.nat === 'estr') +
+          '<label class="mkf-inline' + (market.nat && market.nat !== 'nac' && market.nat !== 'estr' ? ' on' : '') + '"><select data-input="mk-nat" aria-label="País"><option value="">País específico</option>' +
+          nats.map(code => '<option value="' + esc(code) + '"' + (market.nat === code ? ' selected' : '') + '>' + esc(V2.countryName(code)) + '</option>').join('') + '</select></label></div></div>' : '') +
+        '<div class="mkf-groups"><fieldset class="mkf-group"><legend>Origem</legend>' +
+          field('league', 'Liga', 'Todas as ligas', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
+          field('club', 'Clube', market.league ? 'Todos os clubes' : 'Escolha a liga', clubs.map(entry => [entry.id, entry.name]), !market.league) + '</fieldset>' +
+        '<fieldset class="mkf-group"><legend>Perfil</legend>' +
+          field('ovr', 'Overall', 'Qualquer', OVR_BANDS.map(([band, text]) => [band, text.replace('Overall ', '')])) +
+          field('age', 'Idade máxima', 'Qualquer', [19, 21, 23, 25, 28, 30, 33].map(n => [n, 'Até ' + n + ' anos'])) +
+          field('price', 'Valor máximo', 'Qualquer', marketPrices.map(n => [n, 'Até ' + words(n)])) +
+          field('trait', 'Característica', 'Qualquer', marketTraits) + '</fieldset></div>' +
+        '<button type="button" class="mkf-done" data-action="mk-filters">Ver resultados</button>' +
+      '</div>' +
+      (active.length ? '<div class="mkf-active"><span class="mkf-label">Ativos</span>' + active.map(([name, text]) =>
+        '<button type="button" class="mkf-tag" data-action="mk-set" data-value="' + name + '|" aria-label="Remover filtro ' + esc(text) + '">' + esc(text) + icon('close', 14) + '</button>').join('') +
+        '<button type="button" class="mkf-reset" data-action="market-clear">Limpar tudo</button></div>' : '') +
+      '</section>';
     const window = V2.marketWindow(career, club);
     const tabs = [['busca', 'Buscar'], ['observados', 'Observados'], ['livres', 'Livres'], ['propostas', 'Propostas (' + V2.marketOffers(career, club.id).length + ')']].map(([id, label]) =>
       btn(label, 'market-tab', id, 'subtab' + (id === marketTab ? ' on' : ''))).join('');
@@ -4713,6 +4741,14 @@
       case 'skip-close': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; render(); break;
       case 'skip-tables': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; view = 'tables'; render(); break;
       case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '' }; marketPage = 0; render(); break;
+      case 'mk-filters': marketFiltersOpen = !(marketFiltersOpen ?? !document.documentElement.dataset.mob); render(); break;
+      case 'mk-set': {
+        const [name, ...rest] = value.split('|');
+        if (!(name in market) || name === 'q') break;
+        market[name] = rest.join('|'); marketPage = 0;
+        if (name === 'league') market.club = '';
+        render(); break;
+      }
       case 'market-tab': marketTab = value; marketPage = 0; market.q = ''; render(); break;
       case 'watch-player': {
         const watching = V2.toggleWatch(career, selectedClub().id, value);
