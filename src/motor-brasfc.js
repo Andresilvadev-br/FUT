@@ -907,7 +907,7 @@ var BRASFC_MOTOR = (() => {
     );
     if (!realisticShots || inBox(x, y)) return original;
     const distance = Math.hypot(PITCH.length - x, y - PITCH.width / 2);
-    return Math.min(original, 0.065 * Math.exp(-0.085 * Math.max(0, distance - PITCH.boxDepth)));
+    return 0.65 * Math.min(original, 0.065 * Math.exp(-0.085 * Math.max(0, distance - PITCH.boxDepth)));
   }
   function projectPossession(rng, own, rival, transition, lead, observe, realisticShots = false) {
     const a = own.instructions, d = rival.instructions;
