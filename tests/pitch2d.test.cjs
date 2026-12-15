@@ -471,3 +471,23 @@ test('8x não recupera uma pausa longa com rajada de cálculos nem salto visual'
   assert.ok(visualPressure(120, 10) < 1);
   assert.ok(visualPressure(400, 50) >= .12);
 });
+
+test('ponto de finalização do motor mantém gol dentro ou fora da área para os dois lados', t => {
+  const inside = (x,y) => x >= 100-16.5/105*100 && Math.abs(y-50)<=40.3/68*50;
+  let seed=41; const real=Math.random; Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
+  t.after(()=>{Math.random=real;});
+  for(const side of ['home','away']) for(const [u,v] of [[89,48],[91,70],[74,50],[91,10]]) {
+    const dir=window.BrasfcPitch.create(); dir.sync(squad()); dir.start(side);
+    run(dir,5);
+    const at=side==='home'?[u,v]:[100-u,100-v];
+    dir.push({type:'shot',side,player:side+'9',tick:500,data:{xg:.12,buildup:{kind:'build',passes:[],at}}});
+    dir.push({type:'goal',side,player:side+'9',tick:500});
+    let found=null;
+    for(let i=0;i<2400;i++) {
+      dir.update(1/60,{});
+      if(dir.flight?.shot) { const {fx,fy}=dir.flight; found=side==='home'?[fx,fy]:[100-fx,100-fy]; break; }
+    }
+    assert.ok(found,side+' finalizou');
+    assert.equal(inside(...found),inside(u,v),side+' '+u+','+v+' => '+found);
+  }
+});

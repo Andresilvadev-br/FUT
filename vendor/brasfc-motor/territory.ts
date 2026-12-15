@@ -1,4 +1,4 @@
-import { baseXg } from '#lib/engine/geometry.ts';
+import { baseXg, inBox } from '#lib/engine/geometry.ts';
 import { PITCH } from '#lib/engine/types.ts';
 import type { Rng } from '#lib/domain/rng.ts';
 import { opportunity, type MatchProfile } from './equilibrium.ts';
@@ -28,13 +28,17 @@ export function territoryUtility(progress: number, probability: number, distance
   return probability * gain - (1 - probability) * (distanceToGoal > 65 ? .58 : .19);
 }
 
-export function chanceAt(x: number, y: number, pressure: number, conversion: number, headed: boolean) {
-  return opportunity(baseXg(x, y) * (headed ? .62 : 1) + .008, conversion,
+export function chanceAt(x: number, y: number, pressure: number, conversion: number, headed: boolean, realisticShots = false) {
+  const original = opportunity(baseXg(x, y) * (headed ? .62 : 1) + .008, conversion,
     -.25 - 1.15 * pressure);
+  if (!realisticShots || inBox(x, y)) return original;
+  const distance = Math.hypot(PITCH.length - x, y - PITCH.width / 2);
+  // Limite contínuo de qualidade para finalizações de longe: não é um teto de gols por partida.
+  return .65 * Math.min(original, .065 * Math.exp(-.085 * Math.max(0, distance - PITCH.boxDepth)));
 }
 
 /** Forecast a sequence of progressions with representative locations instead of 22 coordinates. */
-export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfile, transition: boolean, lead: number, observe?: (outcome: 'pass' | 'pass_fail' | 'offside') => void) {
+export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfile, transition: boolean, lead: number, observe?: (outcome: 'pass' | 'pass_fail' | 'offside') => void, realisticShots = false) {
   const a = own.instructions, d = rival.instructions;
   const lateRisk = lead < 0 ? .10 : lead > 0 ? -.03 : 0;
   const wide = rng.next() < cap(.29 + (a.amplitude - 3) * .065 + (a.corredor - 2) * .075, .14, .62);
@@ -52,7 +56,10 @@ export function projectPossession(rng: Rng, own: MatchProfile, rival: MatchProfi
     pressure = fieldPressure(press, coverage, transition && !step);
     const near = PITCH.length - x;
     const danger = baseXg(x, y);
-    if (near < 36 && rng.next() < cap(.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * .047, .07, .92)) return { x, y, pressure, wide, transition, passes: step };
+    const appetite = cap(.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * .047, .07, .92);
+    // Prioriza progredir quando ainda está longe, sem impedir arremates de oportunidade.
+    const shoot = realisticShots && !inBox(x, y) ? appetite * cap(.72 - Math.max(0, near - PITCH.boxDepth) * .025, .25, .72) : appetite;
+    if (near < 36 && rng.next() < shoot) return { x, y, pressure, wide, transition, passes: step };
     const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
     const support = cap((own.support - 3.5) * .036 + (wide ? (own.outlets - 1.5) * .037 : 0), -.10, .12);
     const control = (own.control - 1) * .50 + (a.construcao === 1 ? .026 : 0);

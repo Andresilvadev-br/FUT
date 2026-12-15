@@ -899,14 +899,17 @@ var BRASFC_MOTOR = (() => {
     const gain2 = 0.38 + Math.max(0, progress) * 0.024 + (1 - cap(distanceToGoal / 55, 0, 1)) * 0.39 + space * 0.018;
     return probability * gain2 - (1 - probability) * (distanceToGoal > 65 ? 0.58 : 0.19);
   }
-  function chanceAt(x, y, pressure, conversion, headed) {
-    return opportunity(
+  function chanceAt(x, y, pressure, conversion, headed, realisticShots = false) {
+    const original = opportunity(
       baseXg(x, y) * (headed ? 0.62 : 1) + 8e-3,
       conversion,
       -0.25 - 1.15 * pressure
     );
+    if (!realisticShots || inBox(x, y)) return original;
+    const distance = Math.hypot(PITCH.length - x, y - PITCH.width / 2);
+    return 0.65 * Math.min(original, 0.065 * Math.exp(-0.085 * Math.max(0, distance - PITCH.boxDepth)));
   }
-  function projectPossession(rng, own, rival, transition, lead, observe) {
+  function projectPossession(rng, own, rival, transition, lead, observe, realisticShots = false) {
     const a = own.instructions, d = rival.instructions;
     const lateRisk = lead < 0 ? 0.1 : lead > 0 ? -0.03 : 0;
     const wide = rng.next() < cap(0.29 + (a.amplitude - 3) * 0.065 + (a.corredor - 2) * 0.075, 0.14, 0.62);
@@ -927,7 +930,9 @@ var BRASFC_MOTOR = (() => {
       pressure = fieldPressure(press, coverage, transition && !step);
       const near = PITCH.length - x;
       const danger = baseXg(x, y);
-      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure, wide, transition, passes: step };
+      const appetite = cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92);
+      const shoot = realisticShots && !inBox(x, y) ? appetite * cap(0.72 - Math.max(0, near - PITCH.boxDepth) * 0.025, 0.25, 0.72) : appetite;
+      if (near < 36 && rng.next() < shoot) return { x, y, pressure, wide, transition, passes: step };
       const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
       const support = cap((own.support - 3.5) * 0.036 + (wide ? (own.outlets - 1.5) * 0.037 : 0), -0.1, 0.12);
       const control = (own.control - 1) * 0.5 + (a.construcao === 1 ? 0.026 : 0);
@@ -1175,12 +1180,13 @@ var BRASFC_MOTOR = (() => {
               marking,
               counter,
               start >= 60 ? goalDiff : 0,
-              record ? (outcome) => emit({ type: outcome, minute: start + minutes, side }) : void 0
+              record ? (outcome) => emit({ type: outcome, minute: start + minutes, side }) : void 0,
+              !!context.realisticShots
             );
             if (attack2) {
               const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((setups[side].familiarity?.setPieces ?? 60) - 60) * 8e-3 : 1;
               chances.push({
-                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false),
+                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false, !!context.realisticShots),
                 offside: attack2.offside,
                 // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
                 look: { x: attack2.x, y: attack2.y, wide: attack2.wide, counter: attack2.transition, passes: attack2.passes, pressure: attack2.pressure }

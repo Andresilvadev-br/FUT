@@ -54,7 +54,9 @@ test('crise: reunião de emergência, promessa de pontos avaliada depois e sem r
   const steps = [];
   for (let i = 0; i < 3; i++) { const b = office.board; play(state); steps.push(Math.abs(office.board - b)); if (office.pending?.type === 'press') office.pending = null; }
   assert.ok(steps.every(step => step < 20), 'mudança suave: ' + steps);
-  office.board = 30; office.boardWeek = -20; office.pending = null; office.promises = [];
+  // Isola a reunião de crise da revisão trimestral (que tem prioridade se coincidir).
+  office.goal.promised = true;
+  office.board = 10; office.boardWeek = -20; office.pending = null; office.promises = [];
   play(state);
   assert.equal(office.pending?.kind, 'crise');
   V2.answerBoard(state, 0, 'pontos');

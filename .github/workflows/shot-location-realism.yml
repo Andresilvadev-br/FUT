@@ -1,0 +1,39 @@
+name: Validar finalizações dentro e fora da área
+on:
+  push:
+    branches: ['fix/shot-realism-2']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: shot-realism-2
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Compilar motor a partir das fontes
+        run: |
+          npm ci
+          npm run motor
+          git diff --exit-code -- src/motor-brasfc.js
+      - name: Testar distribuição de gols e animações
+        run: node --test tests/fast-match.test.cjs tests/pitch2d.test.cjs
+      - name: Preparar motor original para regressão
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Regressão completa e build
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm test
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+          npm run build
