@@ -1,4 +1,4 @@
-name: Preparar hotfix UltraPitch 2.15.1
+name: Preparar hotfix UltraPitch 2.15.2
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: ultrapitch-hotfix-2-15-1
+  group: ultrapitch-hotfix-2-15-2
   cancel-in-progress: false
 
 jobs:
@@ -30,26 +30,26 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          if [[ "$version" != "2.15.0" && "$version" != "2.15.1" ]]; then
+          if [[ "$version" != "2.15.1" && "$version" != "2.15.2" ]]; then
             echo "::error::Versão inesperada ($version); não sobrescrever outra atualização."
             exit 1
           fi
-          if [[ "$version" == "2.15.0" ]]; then
-            npm version 2.15.1 --no-git-tag-version --ignore-scripts
+          if [[ "$version" == "2.15.1" ]]; then
+            npm version 2.15.2 --no-git-tag-version --ignore-scripts
           fi
           node <<'NODE'
           const fs = require('node:fs');
           const path = 'src/changelog.js';
           let source = fs.readFileSync(path, 'utf8');
-          if (!source.includes("version: '2.15.1'")) {
+          if (!/["']?version["']?\s*:\s*["']2\.15\.2["']/.test(source)) {
             const entry = {
-              version: '2.15.1', date: '2026-12-15',
-              title: 'UltraPitch 2D · Fluid Performance Hotfix',
-              summary: 'Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.',
+              version: '2.15.2', date: '2026-12-15',
+              title: 'UltraPitch 2D · Match Loop Hotfix',
+              summary: 'Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.',
               highlights: [], novidades: [],
-              melhorias: ['Cadência de quadros mais regular em diferentes frequências de monitor.'],
-              otimizacoes: ['Cache de fumaça, sinalizadores e refletores; agrupamento de faixas da torcida; controle adaptativo da resolução interna.'],
-              correcoes: ['Redução de realocações de canvas e correção do cache do estacionamento.']
+              melhorias: ['Preserva o estádio e os canvases ao alterar controles da partida.'],
+              otimizacoes: ['Menos trabalho repetitivo no histórico de eventos e salvamento periódico fora do callback gráfico.'],
+              correcoes: ['Limita lotes de recuperação de atraso no modo 2.5D e libera recursos de painéis desmontados.']
             };
             const marker = 'window.BRASFC_CHANGELOG = [';
             if (!source.includes(marker)) throw Error('Manifesto de novidades inesperado');
@@ -69,7 +69,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src/changelog.js site/jogar/index.html site/novidades.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.1"
+            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.2"
             git push origin HEAD:main
           fi
           git fetch origin main
