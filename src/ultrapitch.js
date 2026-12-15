@@ -2264,7 +2264,7 @@ globalThis.UltraPitch = (() => {
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5) },
-      get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
+      get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },
       destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; },

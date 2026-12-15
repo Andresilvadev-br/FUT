@@ -27717,6 +27717,11 @@ globalThis.SponsorArt = (() => {
       get tv() {
         return v.tv || null;
       },
+      project(x, y) {
+        if (!v.cam) return null;
+        const [px, py] = v.cam.p(x, y);
+        return toScreen(px, py);
+      },
       get replay() {
         return v.replay || null;
       },
