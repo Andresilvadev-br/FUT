@@ -1,6 +1,9 @@
 'use strict';
 
 globalThis.V2Saves = (() => {
+  // O HTML offline contém este script completo. O worker usa exatamente o mesmo
+  // validador, transações e formato de save; não duplica regras nem cria outro banco.
+  const source = globalThis.document?.currentScript?.textContent || '';
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const integer = (value, min) => Number.isSafeInteger(value) && value >= min;
   const has = (map, id) => typeof id === 'string' && Object.hasOwn(map, id);
@@ -250,6 +253,82 @@ globalThis.V2Saves = (() => {
     };
   }
 
+  // Executado no worker: lê a última carreira no IndexedDB, troca somente o
+  // registro da rodada e grava com a revisão esperada e backup habituais.
+  function workerMain() {
+    if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value: function (i) { return this[i < 0 ? this.length + i : i]; }, configurable: true });
+    if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    let store;
+    try {
+      const open = indexedDB.open('BRASFC V2', 1);
+      open.onupgradeneeded = () => open.transaction.abort(); // nunca criar uma base paralela
+      open.onerror = open.onblocked = () => postMessage({ type: 'unavailable' });
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains('storage')) { db.close(); postMessage({ type: 'unavailable' }); return; }
+        store = globalThis.V2Saves.indexed(db);
+        db.onversionchange = () => { db.close(); store = null; postMessage({ type: 'unavailable' }); };
+        postMessage({ type: 'ready' });
+      };
+    } catch (error) { postMessage({ type: 'unavailable' }); }
+    globalThis.onmessage = async event => {
+      const { id, target, log, summary, expected } = event.data;
+      try {
+        if (!store) throw Error('Armazenamento em segundo plano indisponível.');
+        const record = await store.load(target);
+        const state = record.state;
+        if (record.recovered || record.revision !== expected || !state.liveLog ||
+            state.year !== log.year || state.week !== log.week || state.liveLog.engine !== log.engine) {
+          throw Error('O registro da rodada mudou. Use a gravação normal.');
+        }
+        state.liveLog = log;
+        const result = await store.save(target, state, summary, expected);
+        postMessage({ type: 'saved', id, revision: result.revision, saves: result.saves });
+      } catch (error) { postMessage({ type: 'error', id, message: String(error.message || error) }); }
+    };
+  }
+  function background() {
+    if (!source || typeof Worker !== 'function' || !globalThis.indexedDB) return null;
+    let worker, url, ready = false, closed = false, serial = 0;
+    const requests = new Map();
+    try {
+      url = URL.createObjectURL(new Blob([source, '\n;(', workerMain.toString(), ')();'], { type: 'text/javascript' }));
+      worker = new Worker(url);
+    } catch (error) { if (url) URL.revokeObjectURL(url); return null; }
+    const revoke = () => { if (url) { URL.revokeObjectURL(url); url = null; } };
+    const close = () => {
+      if (closed) return;
+      ready = false; closed = true; revoke(); worker.terminate();
+      for (const item of requests.values()) item.reject(Error('Worker de salvamento indisponível.'));
+      requests.clear();
+    };
+    worker.onerror = event => { event.preventDefault(); close(); };
+    worker.onmessageerror = close;
+    worker.onmessage = event => {
+      const data = event.data;
+      if (data.type === 'ready') { ready = true; revoke(); return; }
+      if (data.type === 'unavailable') { close(); return; }
+      const item = requests.get(data.id);
+      if (!item) return;
+      requests.delete(data.id);
+      if (data.type === 'saved') item.resolve(data);
+      else item.reject(Error(data.message || 'Falha no salvamento em segundo plano.'));
+    };
+    return {
+      get ready() { return ready && !closed; },
+      checkpoint(target, log, summary, expected) {
+        if (!ready || closed) return Promise.reject(Error('Worker de salvamento indisponível.'));
+        return new Promise((resolve, reject) => {
+          const id = ++serial;
+          requests.set(id, { resolve, reject });
+          try { worker.postMessage({ id, target, log, summary, expected }); }
+          catch (error) { requests.delete(id); reject(error); }
+        });
+      },
+      close
+    };
+  }
+
   function local(storage, prefix, locks) {
     const read = key => JSON.parse(storage.getItem(prefix + key) || 'null');
     const root = 'careers-v2';
@@ -291,5 +370,5 @@ globalThis.V2Saves = (() => {
     };
   }
 
-  return { validate, indexed, local };
+  return { validate, indexed, local, background };
 })();
