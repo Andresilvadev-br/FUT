@@ -161,12 +161,13 @@ function playMatch(entry, speed, report) {
     prev.set('__ball', { x: ball.x, y: ball.y });
     if (match.finished && dir.caughtUp && dir.ended && !dir.replay) break;
   }
+  for (const [k, n] of Object.entries(dir.plays || {})) report.families[k] = (report.families[k] || 0) + n;
   M.unrevealed += outcomes.filter(k => !revealed.has(k)).length;
   M.outcomes += outcomes.length;
   M.frames += frames;
 }
 
-const report = { metrics: { fiOffChk: 0, fiOff: 0, fiSamples: 0, fiIdle: 0, fiDefIdle: 0, fiDefSamples: 0, fiOwn: 0, fiOpen: 0, fiPress: 0, fiRuns: 0, fiLine: 0, fiLineN: 0, frames: 0, samples: 0, nan: 0, jump: 0, jumpSamples: [], teleport: 0, teleportWorst: 0, teleportSamples: [], outField: 0, outSamples: [], gkSamples: 0, gkOut: 0, gkOutSamples: [], defChecks: 0, defFrozen: 0, passes: 0, slowPass: 0, hugePass: 0, overlap: 0, slide: 0, crosses: 0, crossCentral: 0, crossDeep: 0, crossSamples: [], slideBig: 0, slideSamples: [], overlapSamples: [], goalOutside: 0, outcomes: 0, unrevealed: 0 }, games: 0 };
+const report = { metrics: { fiOffChk: 0, fiOff: 0, fiSamples: 0, fiIdle: 0, fiDefIdle: 0, fiDefSamples: 0, fiOwn: 0, fiOpen: 0, fiPress: 0, fiRuns: 0, fiLine: 0, fiLineN: 0, frames: 0, samples: 0, nan: 0, jump: 0, jumpSamples: [], teleport: 0, teleportWorst: 0, teleportSamples: [], outField: 0, outSamples: [], gkSamples: 0, gkOut: 0, gkOutSamples: [], defChecks: 0, defFrozen: 0, passes: 0, slowPass: 0, hugePass: 0, overlap: 0, slide: 0, crosses: 0, crossCentral: 0, crossDeep: 0, crossSamples: [], slideBig: 0, slideSamples: [], overlapSamples: [], goalOutside: 0, outcomes: 0, unrevealed: 0 }, games: 0, families: {} };
 const catalog = V2.defaultCatalog();
 const clubs = Object.keys(catalog.clubs).filter(id => id.startsWith('bra-1-'));
 const realRandom = Math.random;
@@ -190,7 +191,8 @@ const summary = {
   passesLentos: m.passes ? +(m.slowPass / m.passes).toFixed(3) : 0, passesGigantes: m.hugePass, bolasAlcadasNaArea: m.crosses, alcadaDoMeio: m.crossCentral, alcadaDeLonge: m.crossDeep,
   bolaDeslizando: m.slide, bolaTeleporte: m.slideBig, sobreposicoes: m.overlap, golRevelado_foraDoGol: m.goalOutside,
   alemDaLinha: +(m.fiOff / Math.max(1, m.fiOffChk)).toFixed(4), parados: +(m.fiIdle / Math.max(1, m.fiSamples)).toFixed(3), defesaParada: +(m.fiDefIdle / Math.max(1, m.fiDefSamples)).toFixed(3), linhasDePasse: +(m.fiOpen / Math.max(1, m.fiOwn)).toFixed(2), pressao_m: +(m.fiPress / Math.max(1, m.fiOwn)).toFixed(1), infiltracoes: +(m.fiRuns / Math.max(1, m.fiOwn) * 100).toFixed(1), linhaDefensiva_m: +(m.fiLine / Math.max(1, m.fiLineN)).toFixed(1),
+  familiasDeJogada: Object.keys(report.families).length + '/' + (window.BrasfcPitch.FAMILIES.finish.length + window.BrasfcPitch.FAMILIES.link.length),
   desfechosNaoMostrados: m.unrevealed + '/' + m.outcomes, invalidos: m.nan
 };
-if (JSON_OUT) console.log(JSON.stringify({ summary, samples: { teleport: m.teleportSamples, out: m.outSamples, gk: m.gkOutSamples, overlap: m.overlapSamples } }, null, 1));
-else { console.table(summary); if (m.jumpSamples.length) console.log('saltos:', m.jumpSamples); if (m.teleportSamples.length) console.log('corrida irreal:', m.teleportSamples.slice(0, 3)); if (process.argv.includes('--v')) console.log('cruz:', m.crossSamples, 'bola:', m.slideSamples, 'sobreposicao:', m.overlapSamples); if (m.outSamples.length) console.log('fora:', m.outSamples); if (m.gkOutSamples.length) console.log('goleiro:', m.gkOutSamples); }
+if (JSON_OUT) console.log(JSON.stringify({ summary, families: report.families, samples: { teleport: m.teleportSamples, out: m.outSamples, gk: m.gkOutSamples, overlap: m.overlapSamples } }, null, 1));
+else { console.table(summary); if (m.jumpSamples.length) console.log('saltos:', m.jumpSamples); if (m.teleportSamples.length) console.log('corrida irreal:', m.teleportSamples.slice(0, 3)); if (process.argv.includes('--v')) console.log('cruz:', m.crossSamples, 'bola:', m.slideSamples, 'sobreposicao:', m.overlapSamples); console.log('famílias:', Object.entries(report.families).sort((a, b) => b[1] - a[1]).map(([k, n]) => k + ' ' + n).join(', ')); if (m.outSamples.length) console.log('fora:', m.outSamples); if (m.gkOutSamples.length) console.log('goleiro:', m.gkOutSamples); }

@@ -261,7 +261,7 @@ test('lances em sequência: a bola não se arrasta esperando o finalizador e a d
         for (const p of dir.players.values()) if (p.keeper && p.id !== shooter && p.id !== lastTaker) { const u = p.side === 'home' ? p.x : 100 - p.x; if (u > 19 || p.y < 18 || p.y > 82) gkOut += step; }
         if (extra.penalty) took = Math.max(took, side === 'home' ? sh.x : 100 - sh.x);
       }
-      const label = name + ' (passo ' + step.toFixed(3) + ', sorteio ' + start + ')';
+      const label = name + ' [' + dir.family + '] (passo ' + step.toFixed(3) + ', sorteio ' + start + ')';
       assert.ok(shown, label + ': desfecho mostrado');
       assert.ok(slow < .1, label + ': bola se arrastando por ' + slow.toFixed(2) + ' s');
       assert.ok(wait < .3, label + ': bola parada esperando o finalizador por ' + wait.toFixed(2) + ' s');
@@ -346,4 +346,66 @@ test('Football Intelligence: sem bola cada um tem intenção (apoio, infiltraç�
   }
   for (const k of ['support', 'cover', 'run', 'track', 'line']) assert.ok(kinds.has(k), 'intenção ' + k + ' (vistas: ' + [...kinds] + ')');
   assert.ok(checks > 100 && offside / checks < .01, 'impedimento falso ' + offside + '/' + checks);
+});
+
+// ---------- Next Generation · Etapa 6: Football Motion ----------
+test('Football Motion: todas as famílias de finalização aparecem, com o desfecho do motor e sem bola esperando', t => {
+  const real = Math.random; t.after(() => { Math.random = real; });
+  const F = window.BrasfcPitch.FAMILIES;
+  assert.ok(F.finish.length + F.link.length >= 25, 'pelo menos 25 famílias de jogada');
+  const f442 = [[3, 50, 0], [20, 12, .2], [18, 38, .15], [18, 62, .15], [20, 88, .2], [34, 15, .5], [32, 40, .45], [32, 60, .45], [34, 85, .5], [44, 40, .85], [44, 60, .85]];
+  const m = (a, b) => Math.hypot((a.x - b.x) * 1.05, (a.y - b.y) * .68);
+  const seen = new Set();
+  const builds = [
+    ['home10', { header: true }, { kind: 'cross', crosser: 'home5', passes: ['home6'] }],
+    ['home9', {}, { kind: 'cross', crosser: 'home1', passes: ['home6'], at: [84, 45] }],
+    ['home9', {}, { kind: 'counter', passes: ['home6'] }],
+    ['home10', {}, { kind: 'solo' }],
+    ['home9', {}, { kind: 'onetwo' }, 'home6'],
+    ['home10', {}, { kind: 'through', passes: ['home7'] }, 'home8'],
+    ['home9', {}, { kind: 'tiki', passes: ['home6', 'home7'] }],
+    ['home7', {}, { kind: 'build', passes: ['home6'], at: [76, 50] }, 'home10'],
+    ['home10', {}, { kind: 'build', passes: ['home2', 'home6'] }, 'home7'],
+    ['home10', {}, { kind: 'build', passes: ['home6'] }],
+  ];
+  let seed = 99, tick = 200;
+  Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let round = 0; round < 14 && seen.size < F.finish.length; round++) {
+    const list = []; for (const side of ['home', 'away']) f442.forEach(([bu, bv, f], i) => list.push({ id: side + i, side, keeper: i === 0, f, bu, bv, seed: i * 1.37 + (side === 'away' ? .5 : 0) }));
+    const dir = window.BrasfcPitch.create(); dir.sync(list); dir.start('home');
+    for (let k = 0; k < 3; k += 1 / 30) dir.update(1 / 30, { running: true, share: .5 });
+    for (const [shooter, extra, build, assist] of builds) {
+      tick += 120;
+      let shown = false, wait = 0, time = 0;
+      const type = round % 2 ? 'shot_off' : 'goal';
+      dir.push({ type: 'shot', side: 'home', player: shooter, other: assist, data: { xg: .3, ...extra, buildup: build }, tick, reveal() {} });
+      dir.push({ type, side: 'home', player: shooter, other: assist, data: { ...extra }, tick, reveal() { shown = true; } });
+      while (!shown && time < 40) {
+        dir.update(1 / 30, { running: true, share: .5 }); time += 1 / 30;
+        const b = dir.ball;
+        if (!dir.owner && !dir.flight && b.x > 66 && b.x < 99 && m(dir.players.get(shooter), b) > 3) wait += 1 / 30;
+      }
+      const label = build.kind + '/' + dir.family + ' (rodada ' + round + ')';
+      assert.ok(shown, label + ': desfecho mostrado');
+      assert.ok(wait < .35, label + ': bola parada esperando o finalizador por ' + wait.toFixed(2) + ' s');
+      assert.ok(F.finish.includes(dir.family), label + ': família conhecida');
+      seen.add(dir.family);
+      for (let k = 0; k < 2; k += 1 / 30) dir.update(1 / 30, { running: true, share: .5 });
+    }
+  }
+  const missing = F.finish.filter(f => !seen.has(f));
+  assert.deepEqual(missing, [], 'famílias que nunca apareceram: ' + missing.join(', '));
+});
+
+test('Football Motion: jogadas de ligação variadas no jogo corrido', t => {
+  const real = Math.random; t.after(() => { Math.random = real; });
+  let seed = 7; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const f433 = [[3, 50, 0], [20, 12, .2], [18, 38, .15], [18, 62, .15], [20, 88, .2], [32, 30, .45], [30, 50, .4], [32, 70, .45], [44, 14, .8], [46, 50, .9], [44, 86, .8]];
+  const list = []; for (const side of ['home', 'away']) f433.forEach(([bu, bv, f], i) => list.push({ id: side + i, side, keeper: i === 0, f, bu, bv, seed: i * 1.37 + (side === 'away' ? .5 : 0) }));
+  const dir = window.BrasfcPitch.create(); dir.sync(list);
+  dir.tactics({ home: { passe: 1, abordagem: 1, corredor: 3, amplitude: 4 }, away: { passe: 3, construcao: 3, aoRecuperar: 'contra-ataque' } });
+  dir.start('home');
+  for (let k = 0; k < 600; k += 1 / 30) dir.update(1 / 30, { running: true, share: .5 });
+  const link = window.BrasfcPitch.FAMILIES.link.filter(f => dir.plays?.[f]);
+  assert.ok(link.length >= 7, 'ligações vistas: ' + link.join(', '));
 });

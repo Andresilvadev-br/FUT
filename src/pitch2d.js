@@ -304,11 +304,11 @@
         } })];
       });
     }
-    function dribble(p, du = rand(5, 11), dv = rand(-9, 9), dur = rand(.7, 1.2)) {
+    function dribble(p, du = rand(5, 11), dv = rand(-9, 9), dur = rand(.7, 1.2), over = null) {
       return S(dur, () => {
         if (d.owner !== p.id) giveTo(p);
         d.drib = { x: X(p.side, clamp(U(p.side, p.x) + du, 3, 88)), y: Y(p.side, clamp(V(p.side, p.y) + dv, 5, 95)) };
-      }, { pace: .8, end: () => { d.drib = null; } });
+      }, { pace: .8, over, end: () => { d.drib = null; } });
     }
     // Passe para `to` (ou para um ponto). A bola vai para onde o recebedor consegue chegar e leva o tempo que ele
     // precisa para chegar lá: o recebedor corre e domina, a bola nunca "procura" o jogador sozinha.
@@ -401,7 +401,7 @@
         d.won = null;
         if (t.aoRecuperar === 'contra-ataque' || t.abordagem === 3) {
           const runner = forwardMost(side);
-          if (runner && runner !== own) return [passTo(runner, null, { through: true })];
+          if (runner && runner !== own) { noteFamily('saida-rapida', true); return [passTo(runner, null, { through: true })]; }
         }
         if (t.aoRecuperar === 'reter') { const safe = choosePass(own, true); if (safe) return [passTo(safe)]; }
       }
@@ -410,7 +410,7 @@
       // Saída direta (construção 3) ou bola longa: do campo de defesa direto para os da frente.
       if (u < 30 && (t.construcao === 3 || (t.passe === 3 && Math.random() < .5))) {
         const target = weighted(field(side).filter(p => U(side, p.x) > 55), p => p.f + .2);
-        if (target) return [passTo(target, null, { loft: 9 })];
+        if (target) { noteFamily('ligacao-direta', true); return [passTo(target, null, { loft: 9 })]; }
       }
       const steps = [];
       // Ritmo cadenciado: segura a bola, olha, e só então toca.
@@ -439,17 +439,52 @@
       if (far.length && u > 30 && u < 85) list.push(['inversao', .12 + (t.amplitude >= 4 ? .1 : 0) + (t.corredor === 3 ? .05 : 0)]);
       const gk = keeper(side), pressed = field(other(side)).some(p => meters(p.x, p.y, own.x, own.y) < 6);
       if (gk && gk !== own && u < 30 && u > 8 && pressed) list.push(['recuo', .22 + (t.construcao === 1 ? .15 : 0)]);
+      const foes = field(other(side)), free = q => !foes.some(f => meters(f.x, f.y, q.x, q.y) < 5);
+      // Zagueiro com espaço conduz até o meio-campo.
+      if (own.f < .3 && u < 45 && !foes.some(f => meters(f.x, f.y, own.x, own.y) < 9)) list.push(['conducao', .1 + (t.construcao === 1 ? .05 : 0)]);
+      // Parede: o atacante vem buscar de costas e devolve de primeira para quem está de frente.
+      const wall = mates.filter(p => p.f > .6 && U(side, p.x) - u > 6 && meters(own.x, own.y, p.x, p.y) < 24);
+      if (wall.length && u > 30 && u < 70) list.push(['parede', .09 + (t.passe === 1 ? .04 : 0)]);
+      // Entre linhas: passe vertical para o meia livre nas costas dos volantes, que gira e avança.
+      const pocket = mates.filter(p => p.f > .4 && p.f < .8 && Math.abs(V(side, p.y) - 50) < 24 && U(side, p.x) - u > 8 && U(side, p.x) - u < 26 && U(side, p.x) < onsideLine(side) - 2 && free(p));
+      if (pocket.length && u > 28 && u < 72) list.push(['entre-linhas', .09 + (t.passe === 3 ? .04 : 0)]);
+      // Apoio pelo lado: o ponta segura e o lateral passa por fora para receber na frente.
+      const wing = wideMan(own) && own.f > .45 ? mates.find(p => wideMan(p) && p.f < .4 && Math.sign(p.bv - 50) === Math.sign(own.bv - 50) && U(side, p.x) < u) : null;
+      if (wing && u > 40 && u < 74) list.push(['apoio-lateral', .1 + (t.corredor === 3 ? .06 : 0)]);
+      // Pressionado de perto no meio: protege a bola de costas e toca para trás.
+      const tight = foes.some(f => meters(f.x, f.y, own.x, own.y) < 3.5);
+      if (tight && u > 30 && u < 80) list.push(['protecao', .08]);
       let roll = Math.random();
       for (const [kind, chance] of list) {
         if (kind === d.lastPlay) continue;
         if ((roll -= chance) >= 0) continue;
-        d.lastPlay = kind; (d.plays ||= {})[kind] = (d.plays[kind] || 0) + 1;
+        d.lastPlay = kind; noteFamily(kind, true);
         if (kind === 'tabela') {
           const mate = near[Math.floor(Math.random() * near.length)];
           const runTo = [X(side, clamp(u + rand(9, 14), 5, 90)), clamp(own.y + rand(-5, 5), 6, 94)], run = p => p === own ? runTo : null;
           return [passTo(mate, null, { over: run }), passTo(own, () => runTo, { over: run, first: true })];
         }
         if (kind === 'inversao') return [passTo(far[Math.floor(Math.random() * far.length)], null, { loft: 8 })];
+        if (kind === 'conducao') return [dribble(own, rand(12, 17), (50 - V(side, own.y)) * .15, rand(.9, 1.2))];
+        if (kind === 'parede') {
+          const fwd = wall[Math.floor(Math.random() * wall.length)];
+          const meet = [X(side, clamp(U(side, fwd.x) - rand(3, 5), 20, onsideLine(side) - 1)), fwd.y];
+          const step = [X(side, clamp(u + rand(5, 8), 5, onsideLine(side) - 2)), clamp(own.y + rand(-4, 4), 6, 94)];
+          return [passTo(fwd, () => meet, { over: p => p === fwd ? meet : null }), passTo(own, () => step, { first: true, over: p => p === own ? step : null })];
+        }
+        if (kind === 'entre-linhas') {
+          const mate = pocket[Math.floor(Math.random() * pocket.length)];
+          return [passTo(mate, null, { speed: PASS * 1.12, loft: 0 }), lazy(() => [dribble(mate, rand(5, 8), (50 - V(side, mate.y)) * .1, .55)])];
+        }
+        if (kind === 'apoio-lateral') {
+          const lane = () => [X(side, Math.min(onsideLine(side) - 1, u + 12)), wing.y + (Y(side, V(side, own.y) < 50 ? 6 : 94) - wing.y) * .7];
+          return [S(1, () => { d.drib = null; }, { pace: 1, over: p => p === wing ? lane() : p === own ? [own.x, own.y] : null, done: () => d.stepT > .4 && U(side, wing.x) > U(side, own.x) }),
+            passTo(wing, null, { through: true })];
+        }
+        if (kind === 'protecao') {
+          const back = choosePass(own, true);
+          return [S(.6, () => { d.drib = null; pose(own, 'block', .5); }, { pace: .6, over: p => p === own ? [own.x, own.y] : null }), ...(back ? [passTo(back)] : [])];
+        }
         return [passTo(gk)];
       }
       d.lastPlay = null;
@@ -824,42 +859,177 @@
       }
       return header ? [X(side, rand(87, 93)), Y(side, rand(40, 60))] : far ? [X(side, rand(73, 79)), Y(side, rand(36, 64))] : [X(side, rand(80, 89)), Y(side, rand(33, 67))];
     }
+    // Football Motion: cada construção do motor (cruzamento, infiltração, contra-ataque...) tem várias famílias de
+    // jogada. A família só muda o desenho (de onde vem o passe, quem corre, se o cruzamento é antecipado ou da linha de
+    // fundo); finalizador, garçom, cruzador, driblado e o ponto do chute continuam os do motor.
+    function noteFamily(fam, link = false) { (d.plays ||= {})[fam] = (d.plays[fam] || 0) + 1; if (!link) { d.family = fam; d.familyT = d.t; } }
+    function familyOf(kind, side, shooter, giver, crosser, header, at, far, chain) {
+      const t = T(side), su = at ? U(side, at[0]) : null, opts = [];
+      const add = (fam, w) => { if (w > 0) opts.push([fam, w * (fam === d.lastFamily ? .3 : 1)]); };
+      if (kind === 'counter') { add('contra-ataque', 2); add('contra-lancamento', 1 + (t.passe === 3 ? 1 : 0)); add('contra-conducao', 1.1); }
+      else if (kind === 'cross') {
+        add('cruzamento-fundo', 2.2); add('cruzamento-antecipado', header ? 1.4 : .7);
+        if (!header && (su == null || su < 88)) add('cruzamento-recuado', 1.4);
+        if (switchMate(side, crosser, shooter)) add('inversao-cruzamento', .8 + (t.amplitude >= 4 ? .5 : 0));
+        if (overlapHolder(side, crosser, shooter)) add('ultrapassagem', 1 + (crosser.f < .35 ? 1 : 0));
+      } else if (kind === 'solo') { add('drible-corte', 2); add('arrancada', 1.2 + (wideMan(shooter) ? .6 : 0)); add('giro', shooter.f > .6 ? 1.2 : .5); }
+      else if (kind === 'onetwo') { add('tabelinha', 2); add('tabela-dupla', 1 + (t.passe === 1 ? .6 : 0)); }
+      else if (kind === 'through') { add('enfiada', 2); add('cobertura', 1 + (t.passe === 3 ? .6 : 0)); add('diagonal', field(side).some(p => p !== shooter && wideMan(p)) ? 1.2 : 0); }
+      else if (kind === 'tiki') { add('toque-toque', 2); add('triangulacao', 1.5); }
+      else if (far) { add('chute-de-fora', 2); if (giver && giver.f > shooter.f && !header) add('pivo', 1.3); }
+      else {
+        add('construcao', 2.2);
+        if (giver && chain.some(p => p !== shooter && p !== giver)) add('terceiro-homem', 1.3);
+        if (!giver && !header) add('sobra', .9);
+      }
+      const pick = opts.length ? weighted(opts, o => o[1])[0] : 'construcao';
+      d.lastFamily = pick;
+      return pick;
+    }
+    // Ponta do lado oposto ao cruzador (para a inversão antes do cruzamento) e companheiro aberto à frente do cruzador
+    // no mesmo lado (ele segura a bola enquanto o lateral passa por fora).
+    function switchMate(side, crosser, shooter) {
+      if (!crosser) return null;
+      return field(side).find(p => p !== crosser && p !== shooter && wideMan(p) && Math.sign(p.bv - 50) === -Math.sign(crosser.bv - 50) && p.f > .3) || null;
+    }
+    function overlapHolder(side, crosser, shooter) {
+      if (!crosser || !wideMan(crosser)) return null;
+      return field(side).filter(p => p !== crosser && p !== shooter && wideMan(p) && Math.sign(p.bv - 50) === Math.sign(crosser.bv - 50) && p.f > crosser.f + .1).sort((a, b) => b.f - a.f)[0] || null;
+    }
     function buildPlay(side, shooter, assist, header, build) {
-      const t = T(side), kind = build?.kind || pickKind(side, shooter, assist, header), at = build?.at || null;
+      const t = T(side), at = build?.at || null;
+      let kind = build?.kind || pickKind(side, shooter, assist, header);
       const chain = (build?.passes || []).map(P).filter(p => p && p.side === side).slice(-4);
       const crosser = P(build?.crosser) || (kind === 'cross' ? (assist && wideMan(assist) ? assist : weighted(field(side).filter(p => p !== shooter && wideMan(p)), p => p.f + .3)) : null);
       const giver = assist && assist !== shooter ? assist : null;
+      if (kind === 'cross' && !crosser) kind = 'build';
+      if (kind === 'onetwo' && !giver) kind = 'build';
+      // Construção normal: às vezes o chute é de fora da área (o ponto real do motor decide quando existe).
+      const far = kind === 'build' && (at ? U(side, at[0]) < 80 : !giver && !header && Math.random() < .25);
+      const fam = familyOf(kind, side, shooter, giver, crosser, header, at, far, chain);
+      noteFamily(fam);
       const out = [winBall(side)];
       const relay = (list, opts = {}) => list.map(p => lazy(() => ownerP() === p ? [] : [passTo(p, null, opts)]));
+      const toward = (p, spot, dur, extra = 0) => lazy(() => [dribble(p, clamp(U(side, spot[0]) - U(side, p.x), 2, 16), clamp(V(side, spot[1]) - V(side, p.y), -12, 12) + extra, dur)]);
       if (kind === 'counter') {
         // Contra-ataque: recupera e acelera em dois, três toques verticais até o atacante.
         const runners = chain.length ? chain : [forwardMost(side)].filter(Boolean);
-        out.push(...relay(runners.filter(p => p !== shooter).slice(-2), { through: true, speed: 36 }));
         const spot = shotSpot(side, false, false, at);
-        out.push(lazy(() => ownerP() === shooter ? [dribble(shooter, rand(8, 14), rand(-5, 5), .6)] : [passTo(shooter, () => spot, { through: true, speed: 36, over: p => p === shooter ? spot : null })]));
-        return [S(.01, () => mark(d.ball.x, d.ball.y, 'spark', .9)), ...out];
+        const run = p => p === shooter ? spot : null;
+        out.unshift(S(.01, () => mark(d.ball.x, d.ball.y, 'spark', .9)));
+        if (fam === 'contra-lancamento') {
+          // Recuperou atrás e lança direto nas costas da zaga; o atacante domina em velocidade e leva até o chute.
+          out.push(lazy(() => {
+            if (ownerP() === shooter) return [toward(shooter, spot, .7)];
+            const land = [X(side, clamp(U(side, spot[0]) - rand(8, 12), 58, 80)), clamp(spot[1] + (shooter.y - spot[1]) * .4, 15, 85)];
+            return [passTo(shooter, () => land, { through: true, loft: rand(7, 9), over: run }), toward(shooter, spot, .6)];
+          }));
+          return out;
+        }
+        if (fam === 'contra-conducao') {
+          // Quem roubou arranca com a bola pelo meio, atrai a marcação e solta no atacante.
+          out.push(lazy(() => {
+            const own = ownerP();
+            if (!own) return [];
+            if (own === shooter) return [dribble(shooter, rand(10, 14), (50 - V(side, shooter.y)) * .2, .7), toward(shooter, spot, .55)];
+            return [dribble(own, rand(12, 17), (50 - V(side, own.y)) * .25, .85, run), passTo(shooter, () => spot, { through: true, speed: 34, over: run })];
+          }));
+          return out;
+        }
+        out.push(...relay(runners.filter(p => p !== shooter).slice(-2), { through: true, speed: 36 }));
+        out.push(lazy(() => ownerP() === shooter ? [dribble(shooter, rand(8, 14), rand(-5, 5), .6)] : [passTo(shooter, () => spot, { through: true, speed: 36, over: run })]));
+        return out;
       }
       out.push(progress(side, kind === 'tiki' ? 70 : 60, kind === 'tiki' ? 7 : 3 + (t.abordagem === 1 ? 2 : 0) - (t.abordagem === 3 ? 1 : 0)));
       // Se os passes da tática acabaram com a bola ainda no campo de defesa, ela avança mais um pouco antes do último
       // passe: nada de bola saindo da própria área direto para a área adversária.
       out.push(progress(side, 48, 4));
-      if (chain.length) out.push(...relay(chain.filter(p => p !== shooter && p !== crosser && p !== giver).slice(-2)));
-      if (kind === 'cross' && crosser) {
+      if (chain.length && fam !== 'terceiro-homem') out.push(...relay(chain.filter(p => p !== shooter && p !== crosser && p !== giver).slice(-2)));
+      if (kind === 'cross') {
         // Cruzamento: o ponta leva até perto da linha de fundo e cruza (alto para o cabeceio, rasteiro para o chute).
-        const flank = V(side, crosser.y) < 50 ? rand(5, 12) : rand(88, 95);
-        const spot = shotSpot(side, header, false, at);
+        const flankV = V(side, crosser.y) < 50 ? rand(5, 12) : rand(88, 95), flank = Y(side, flankV);
+        let spot = shotSpot(side, header, false, at);
+        if (fam === 'cruzamento-recuado' && !at) spot = [X(side, rand(80, 85)), Y(side, rand(40, 60))];
         const runIn = p => p === shooter ? spot : null;
-        out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(70, 78)), Y(side, flank)], { through: Math.random() < .5 })]));
+        const ball = (extra = {}) => passTo(shooter, () => spot, { loft: header ? rand(5.5, 8) : build?.low === false ? 4 : rand(0, 1), speed: header ? LOFT : 33, over: runIn, ...extra });
+        const attack = S(.01, () => { d.runner = shooter; d.runTo = spot; });
+        if (fam === 'ultrapassagem') {
+          // O ponta segura aberto, o lateral passa por fora em velocidade e recebe na frente para cruzar.
+          const holder = overlapHolder(side, crosser, shooter);
+          out.push(lazy(() => ownerP() === holder ? [] : [passTo(holder, () => [X(side, rand(62, 68)), Y(side, flankV < 50 ? flankV + 9 : flankV - 9)])]));
+          out.push(lazy(() => {
+            const lane = () => [X(side, Math.min(onsideLine(side) - 1, 80)), flank];
+            return [S(1.1, () => { d.drib = null; }, { pace: 1, over: p => p === crosser ? lane() : p === holder ? [holder.x, holder.y] : null,
+              done: () => d.stepT > .45 && U(side, crosser.x) > U(side, holder.x) + 1.5 })];
+          }));
+          out.push(lazy(() => [passTo(crosser, () => [X(side, clamp(U(side, crosser.x) + rand(6, 9), 70, 86)), flank], { through: true, speed: 30 })]));
+          out.push(attack, lazy(() => [dribble(crosser, rand(3, 6), 0, .45)]), lazy(() => [ball()]));
+          return out;
+        }
+        if (fam === 'inversao-cruzamento') {
+          // Inverte o lado: a bola vai para o ponta do lado contrário, que lança na diagonal para o cruzador.
+          const far = switchMate(side, crosser, shooter);
+          out.push(lazy(() => ownerP() === far ? [] : [passTo(far)]));
+          out.push(lazy(() => [passTo(crosser, () => [X(side, rand(68, 76)), flank], { loft: 8 })]));
+          out.push(attack, lazy(() => [dribble(crosser, rand(4, 8), 0, .55)]), lazy(() => [ball()]));
+          return out;
+        }
+        if (fam === 'cruzamento-antecipado') {
+          // Cruzamento antecipado: o ponta recebe na intermediária e já manda para a área (sem ir à linha de fundo).
+          out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(62, 70)), flank])]));
+          out.push(attack, lazy(() => [ball(header ? { loft: rand(7, 9.5) } : { loft: 1.5, speed: 31 })]));
+          return out;
+        }
+        if (fam === 'cruzamento-recuado') {
+          // Vai até a linha de fundo, entra na área pela ponta e toca para trás, rasteiro, para quem chega de frente.
+          out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(74, 80)), flank], { through: true })]));
+          out.push(attack);
+          out.push(lazy(() => [dribble(crosser, 88 - U(side, crosser.x), (flankV < 50 ? 22 : 78) - V(side, crosser.y), .8)]));
+          out.push(lazy(() => [ball({ loft: 0, speed: 30 })]));
+          return out;
+        }
+        out.push(lazy(() => ownerP() === crosser ? [] : [passTo(crosser, () => [X(side, rand(70, 78)), flank], { through: Math.random() < .5 })]));
         // O finalizador começa a atacar o espaço enquanto o ponta leva a bola (vindo de trás, sai mais cedo).
-        out.push(S(.01, () => { d.runner = shooter; d.runTo = spot; }));
+        out.push(attack);
         out.push(lazy(() => [dribble(crosser, rand(8, 14), 0, .7)]));
-        out.push(lazy(() => [passTo(shooter, () => spot, { loft: header ? rand(5.5, 8) : build?.low === false ? 4 : rand(0, 1), speed: header ? LOFT : 33, over: runIn })]));
+        out.push(lazy(() => [ball()]));
         return out;
       }
       if (kind === 'solo') {
-        // Jogada individual: recebe, encara o marcador, corta e finaliza.
         const foe = P(build?.dribbled) || null;
         out.push(lazy(() => ownerP() === shooter ? [] : [passTo(shooter)]));
+        if (fam === 'arrancada') {
+          // Arrancada: passa por dois marcadores em velocidade e chega na cara do gol.
+          out.push(lazy(() => {
+            const first = foe || nearest(field(other(side)), shooter.x, shooter.y);
+            const cut = V(side, shooter.y) < 50 ? 1 : -1;
+            let second = null;
+            return [
+              dribble(shooter, rand(7, 10), cut * rand(2, 5), .55),
+              S(.3, () => { if (first) pose(first, 'slide', .6); }, { pace: 1, over: p => p === first ? [shooter.x, shooter.y] : null }),
+              dribble(shooter, rand(6, 9), -cut * rand(3, 6), .5),
+              lazy(() => { second = nearest(field(other(side)).filter(p => p !== first), shooter.x, shooter.y); return [S(.3, () => { if (second) pose(second, 'block', .5); }, { pace: 1, over: p => p === second ? [shooter.x + (side === 'home' ? 1.2 : -1.2), shooter.y] : null })]; }),
+              dribble(shooter, rand(4, 7), cut * rand(2, 5), .45),
+              S(.01, () => { if (first) pose(first, 'down', .8); }),
+            ];
+          }));
+          return out;
+        }
+        if (fam === 'giro') {
+          // De costas para o gol: o zagueiro encosta, ele gira para o outro lado e finaliza.
+          out.push(lazy(() => {
+            const marker = foe || nearest(field(other(side)), shooter.x, shooter.y);
+            const turn = V(side, shooter.y) < 50 ? 1 : -1;
+            return [
+              S(.4, null, { pace: 1, over: p => p === marker ? [shooter.x - (side === 'home' ? 1.1 : -1.1), shooter.y] : p === shooter ? [shooter.x, shooter.y] : null }),
+              S(.01, () => { if (marker) pose(marker, 'block', .5); }),
+              dribble(shooter, rand(2, 3.5), turn * rand(6, 9), .4),
+              dribble(shooter, rand(3, 5), 0, .35),
+            ];
+          }));
+          return out;
+        }
+        // Jogada individual: recebe, encara o marcador, corta e finaliza.
         out.push(lazy(() => {
           const marker = foe || nearest(field(other(side)), shooter.x, shooter.y);
           const cut = V(side, shooter.y) < 50 ? rand(4, 9) : -rand(4, 9);
@@ -872,24 +1042,75 @@
         }));
         return out;
       }
-      if (kind === 'onetwo' && giver) {
-        // Tabelinha: toca no companheiro, passa pelo marcador e recebe de volta na frente.
+      if (kind === 'onetwo') {
+        // Tabelinha: toca no companheiro, passa pelo marcador e recebe de volta na frente (na dupla, duas vezes).
         const spot = shotSpot(side, false, false, at);
         out.push(lazy(() => ownerP() === shooter ? [] : [passTo(shooter)]));
-        out.push(lazy(() => [passTo(giver, null, { speed: 32 })]));
+        if (fam === 'tabela-dupla') {
+          out.push(lazy(() => [passTo(giver, null, { speed: 32 })]));
+          out.push(lazy(() => { const mid = [X(side, clamp(U(side, shooter.x) + rand(5, 8), 30, onsideLine(side) - 1)), clamp(shooter.y + rand(-4, 4), 8, 92)]; return [passTo(shooter, () => mid, { first: true, speed: 32, over: p => p === shooter ? mid : null })]; }));
+          out.push(lazy(() => [passTo(giver, null, { first: true, speed: 32 })]));
+        } else out.push(lazy(() => [passTo(giver, null, { speed: 32 })]));
         out.push(lazy(() => [passTo(shooter, () => spot, { first: true, speed: 34, over: p => p === shooter ? spot : null })]));
         return out;
       }
       if (kind === 'through') {
-        // Infiltração: passe nas costas da defesa e o atacante sai na cara do gol.
+        // Infiltração: passe nas costas da defesa e o atacante sai na cara do gol (rasteiro, por cobertura ou em diagonal).
         const spot = at ? shotSpot(side, false, false, at) : [X(side, rand(84, 90)), Y(side, rand(38, 62))];
-        out.push(lazy(() => [passTo(shooter, () => spot, { through: true, loft: Math.random() < .35 ? 4 : 0, speed: 31, over: p => p === shooter ? spot : null })]));
+        const run = p => p === shooter ? spot : null;
+        if (fam === 'diagonal') {
+          const wide = giver && wideMan(giver) ? giver : weighted(field(side).filter(p => p !== shooter && wideMan(p)), p => p.f + .2);
+          if (wide) out.push(lazy(() => ownerP() === wide ? [] : [passTo(wide)]));
+          out.push(lazy(() => [passTo(shooter, () => spot, { through: true, loft: rand(1.5, 3), speed: 30, over: run })]));
+          return out;
+        }
+        if (fam === 'cobertura') { out.push(lazy(() => [passTo(shooter, () => spot, { through: true, loft: rand(5, 7), speed: 25, over: run })])); return out; }
+        out.push(lazy(() => [passTo(shooter, () => spot, { through: true, loft: 0, speed: 31, over: run })]));
         return out;
       }
-      // Construção normal: o garçom de verdade dá o último passe; às vezes o chute é de fora da área.
-      const far = at ? U(side, at[0]) < 80 : !giver && !header && Math.random() < .25;
+      if (fam === 'triangulacao') {
+        // Triangulação perto da área: três toques de primeira entre três jogadores antes do último passe.
+        out.push(lazy(() => {
+          const own = ownerP();
+          if (!own) return [];
+          const near = field(side).filter(p => p !== own && p !== shooter && meters(p.x, p.y, own.x, own.y) < 20).sort((a, b) => meters(a.x, a.y, own.x, own.y) - meters(b.x, b.y, own.x, own.y));
+          if (near.length < 2) return [];
+          return [passTo(near[0], null, { first: true, speed: 30 }), passTo(near[1], null, { first: true, speed: 30 }), passTo(near[0], null, { first: true, speed: 30 })];
+        }));
+      }
       const spot = shotSpot(side, header, far, at);
       const runIn = p => p === shooter ? spot : null;
+      if (fam === 'pivo') {
+        // Pivô: o centroavante vem buscar de costas, escora de primeira e quem chega de frente bate de fora.
+        out.push(lazy(() => ownerP() === shooter ? [] : [passTo(shooter)]));
+        out.push(lazy(() => { const wall = [X(side, clamp(U(side, spot[0]) + rand(4, 7), 60, onsideLine(side) - 1)), clamp(spot[1] + rand(-6, 6), 15, 85)]; return [passTo(giver, () => wall, { speed: 30, over: p => p === giver ? wall : null })]; }));
+        out.push(lazy(() => [passTo(shooter, () => spot, { first: true, speed: 24, over: runIn })]));
+        return out;
+      }
+      if (fam === 'terceiro-homem') {
+        // Terceiro homem: A toca para B e o finalizador já arranca; B devolve de primeira no espaço.
+        const third = chain.filter(p => p !== shooter && p !== giver).slice(-1)[0];
+        if (third) out.push(lazy(() => ownerP() === third ? [] : [passTo(third)]));
+        out.push(lazy(() => ownerP() === giver ? [] : [passTo(giver, null, { over: runIn })]));
+        out.push(lazy(() => [passTo(shooter, () => spot, { first: true, over: runIn })]));
+        return out;
+      }
+      if (fam === 'sobra') {
+        // Sobra: bola levantada na área, o zagueiro afasta de cabeça e ela cai para quem chega de frente.
+        out.push(lazy(() => {
+          const own = ownerP(), def = other(side);
+          const head = nearest(field(def), X(side, 90), 50);
+          if (!own || own === shooter || !head) return [passTo(shooter, () => spot, { over: runIn })];
+          const drop = [X(side, rand(88, 92)), clamp(head.y + rand(-3, 3), 36, 64)];
+          const lob = S(0, () => { kick(drop[0], drop[1], { loft: 7, side, z1: 1.9 }); pose(own, 'kick', .25); }, { flight: true, over: p => p === head ? drop : p === shooter ? spot : null });
+          const clear = S(0, () => { pose(head, 'header', .4); kick(spot[0], spot[1], { loft: 3.5, to: shooter.id, side, z0: 1.9, speed: LOFT, minDur: Math.min(meters(d.ball.x, d.ball.y, spot[0], spot[1]) / 15, meters(shooter.x, shooter.y, spot[0], spot[1]) / (RUN * .95) + .1) }); }, { flight: true, over: runIn });
+          // Quem levanta espera o finalizador se aproximar da entrada da área antes de cruzar.
+          const look = S(1.8, () => { d.drib = null; }, { pace: 1, over: p => p === own ? [own.x, own.y] : p === shooter ? spot : null, done: () => d.stepT > .2 && meters(shooter.x, shooter.y, spot[0], spot[1]) < 12 });
+          return [look, lob, clear];
+        }));
+        return out;
+      }
+      // Construção normal: o garçom de verdade dá o último passe.
       if (giver) out.push(lazy(() => ownerP() === giver ? [] : [passTo(giver)]));
       out.push(lazy(() => {
         const now = ownerP();
@@ -1501,7 +1722,7 @@
     // ---------- interface ----------
     const api = {
       get ball() { return d.glide ? glided() : d.ball; }, get gliding() { return Boolean(d.glide); }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get plays() { return d.plays || null; }, get offsideOk() { return Boolean(d.offsideOk); }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
+      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get plays() { return d.plays || null; }, get family() { return d.family || null; }, get familyT() { return d.familyT ?? null; }, get offsideOk() { return Boolean(d.offsideOk); }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.inPlay && (d.steps.length || d.step) ? d.playTick : d.queue[0]?.tick ?? null; },
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.
@@ -1582,5 +1803,11 @@
     };
     return api;
   }
-  window.BrasfcPitch = { create };
+  // Famílias de jogada que a animação sabe desenhar (Football Motion): finalizações e jogadas de ligação.
+  const FAMILIES = Object.freeze({
+    finish: Object.freeze(['construcao', 'chute-de-fora', 'pivo', 'terceiro-homem', 'sobra', 'cruzamento-fundo', 'cruzamento-antecipado', 'cruzamento-recuado', 'inversao-cruzamento', 'ultrapassagem',
+      'drible-corte', 'arrancada', 'giro', 'tabelinha', 'tabela-dupla', 'enfiada', 'cobertura', 'diagonal', 'toque-toque', 'triangulacao', 'contra-ataque', 'contra-lancamento', 'contra-conducao']),
+    link: Object.freeze(['tabela', 'inversao', 'recuo', 'conducao', 'parede', 'entre-linhas', 'apoio-lateral', 'protecao', 'saida-rapida', 'ligacao-direta']),
+  });
+  window.BrasfcPitch = { create, FAMILIES };
 })();

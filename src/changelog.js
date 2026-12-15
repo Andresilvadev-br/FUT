@@ -3,6 +3,33 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.12.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 6 de 15: Football Motion, 33 famílias de jogada',
+    summary: 'A partida 2.5D ganhou repertório: cada lance que o motor cria (cruzamento, infiltração, contra-ataque, jogada individual, tabelinha, troca de passes) agora pode ser desenhado de várias formas, e o jogo corrido entre os lances ganhou novas jogadas de ligação. São 23 famílias de finalização e 10 de ligação. Quem finaliza, quem dá o passe, quem cruza e onde sai o chute continuam sendo os do motor.',
+    highlights: [
+      { demo: 'steps', title: 'Cruzamentos de cinco jeitos', text: 'Da linha de fundo, antecipado da intermediária, recuado rasteiro para quem chega de frente, depois de uma inversão de lado ou com o lateral passando por fora do ponta.' },
+      { demo: 'steps', title: 'Pivô, terceiro homem e sobra', text: 'O centroavante escora de costas para o chute de fora, o finalizador arranca antes do passe para o companheiro e devolve de primeira, e a bola afastada de cabeça pela zaga cai para quem chega.' }
+    ],
+    novidades: [
+      'Finalizações: construção, chute de fora, pivô, terceiro homem, sobra, cruzamento da linha de fundo, antecipado, recuado, inversão com cruzamento, ultrapassagem, drible e corte, arrancada por dois marcadores, giro de costas, tabelinha, tabela dupla, enfiada, cobertura, bola em diagonal, toque-toque, triangulação, contra-ataque, contra-ataque por lançamento e contra-ataque em condução.',
+      'Jogo corrido: tabela, inversão, recuo ao goleiro, condução do zagueiro, parede, passe entre linhas, apoio do lateral por fora, proteção de bola sob pressão, saída rápida e ligação direta.',
+      'A tática pesa na escolha: amplitude e laterais puxam inversões e ultrapassagens, passe curto puxa tabelas, passe longo puxa coberturas e lançamentos.',
+      'A mesma família não se repete em seguida quando há outra possível.',
+      'A auditoria da partida (tools/audit-ultrapitch.cjs) conta as famílias vistas com o motor real.'
+    ],
+    melhorias: [
+      'Auditoria com 10 partidas do motor real: 24 famílias diferentes, sobreposições de 67 para 59 e nenhum desfecho deixado de mostrar.',
+      'Na sobra, quem levanta a bola espera o finalizador chegar na entrada da área.'
+    ],
+    otimizacoes: [
+      'A escolha da família acontece uma vez por lance; nada é recalculado por quadro.'
+    ],
+    correcoes: [
+      'Cruzamento ou tabelinha sem cruzador ou garçom viram construção normal, sem passos vazios.'
+    ]
+  },
+  {
     version: '2.11.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 5 de 15: Football Intelligence, o jogo sem bola',

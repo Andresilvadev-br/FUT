@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.12.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 6 de 15: Football Motion, 33 famílias de jogada",
+  "summary": "A partida 2.5D ganhou repertório: cada lance que o motor cria (cruzamento, infiltração, contra-ataque, jogada individual, tabelinha, troca de passes) agora pode ser desenhado de várias formas, e o jogo corrido entre os lances ganhou novas jogadas de ligação. São 23 famílias de finalização e 10 de ligação. Quem finaliza, quem dá o passe, quem cruza e onde sai o chute continuam sendo os do motor.",
+  "items": [
+   "Finalizações: construção, chute de fora, pivô, terceiro homem, sobra, cruzamento da linha de fundo, antecipado, recuado, inversão com cruzamento, ultrapassagem, drible e corte, arrancada por dois marcadores, giro de costas, tabelinha, tabela dupla, enfiada, cobertura, bola em diagonal, toque-toque, triangulação, contra-ataque, contra-ataque por lançamento e contra-ataque em condução.",
+   "Jogo corrido: tabela, inversão, recuo ao goleiro, condução do zagueiro, parede, passe entre linhas, apoio do lateral por fora, proteção de bola sob pressão, saída rápida e ligação direta.",
+   "A tática pesa na escolha: amplitude e laterais puxam inversões e ultrapassagens, passe curto puxa tabelas, passe longo puxa coberturas e lançamentos."
+  ]
+ },
+ {
   "version": "2.11.0",
   "date": "2026-12-15",
   "title": "Next Generation · Etapa 5 de 15: Football Intelligence, o jogo sem bola",
@@ -30,17 +41,6 @@
    "Living World: 15 entornos (metrópole, cidade, litoral, serra, campo, centro histórico, bairro residencial, morro, zona portuária, distrito industrial, cidade universitária, parque urbano, beira-rio, avenida expressa e cerrado), cada clube com o seu.",
    "Horizonte de cada entorno: morros, casario, mar, rio e lago, guindastes e contêineres, chaminés e galpões, igrejas, campus, ponte, viaduto, coqueiros, pinheiros e ipês.",
    "Bilheterias com guichês, catracas com fila por catraca e pórtico numerado, lanchonetes com toldo, balcão e mesas."
-  ]
- },
- {
-  "version": "2.8.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 2 de 15: Ultra Stadium, 20 arquiteturas de estádio",
-  "summary": "Os estádios da partida 2.5D deixam de ser 5 modelos: agora são 20 arquiteturas modulares, 4 para cada estilo do menu Estádio. Cada clube tem a sua, sempre a mesma, e o material, a cobertura, as cadeiras e os anéis variam de clube para clube. A economia do estádio não muda.",
-  "items": [
-   "Ultra Stadium: 20 arquiteturas modulares em 5 famílias (modesto, popular, europeu, clássico e arena), montadas por módulos: anéis por lado, cantos, ferradura, barranco, setor em obras, pista, camarotes, alambrado e pilares.",
-   "Seis tipos de cobertura: chapa, duas águas, balanço com faixa translúcida, anel de membrana, teto retrátil com painéis recolhidos e ETFE translúcido.",
-   "Fachadas de tijolo com janelas em arco, de vidro e iluminadas, além dos brises."
   ]
  }
 ]
