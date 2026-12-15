@@ -34,6 +34,8 @@ for (const [placeholder, name] of Object.entries({
   APP_MOTION: 'vendor/ultra-motion-x.js',
   // Premium Motion: manifesto de novidades e a camada cinematográfica sobre o Ultra Motion X.
   APP_CHANGELOG: 'changelog.js',
+  // Grande atualização em etapas (Ultra Pitch 2D: Next Generation): roteiro e aviso ao entrar.
+  APP_NEXTGEN: 'nextgen.js',
   APP_SPONSORS: 'sponsor-art.js',
   // Cena do menu principal (túnel e estádio desenhados em canvas).
   APP_STADIUM: 'menu-stadium.js',

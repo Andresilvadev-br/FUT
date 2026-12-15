@@ -288,3 +288,36 @@ test('substituição e expulsão: o campo só troca de jogador quando a animaç�
   run(dir, 20);
   assert.equal(dir.rosterHold, false, 'liberado depois que a substituição foi mostrada');
 });
+
+// ---------- Next Generation · Etapa 1: auditoria ----------
+test('bola parada: a bola volta pelo ar até o ponto da cobrança (nunca some e reaparece)', t => {
+  let seed = 4242; const real = Math.random; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  t.after(() => { Math.random = real; });
+  const dir = window.BrasfcPitch.create(); dir.sync(squad()); dir.start('home'); run(dir, 2);
+  dir.push({ type: 'corner', side: 'home', player: 'home7', tick: 100, reveal() {} });
+  let last = { ...dir.ball }, worst = 0, glided = false;
+  for (let k = 0; k < 16; k += 1 / 60) {
+    dir.update(1 / 60, { running: true, share: .5 });
+    const b = dir.ball; if (dir.gliding) glided = true;
+    if (!dir.flight) worst = Math.max(worst, Math.hypot((b.x - last.x) * 1.05, (b.y - last.y) * .68));
+    last = { ...b };
+  }
+  assert.ok(glided, 'reposição animada');
+  assert.ok(worst < 2.5, 'bola saltou ' + worst.toFixed(1) + ' m num quadro');
+});
+
+test('auditoria com o motor real: sem teleporte, goleiro na área, defesa viva, lançamentos altos e botões separados', () => {
+  const { execFileSync } = require('node:child_process');
+  const out = JSON.parse(execFileSync(process.execPath, [require('node:path').resolve(__dirname, '../tools/audit-ultrapitch.cjs'), '6', '1,2,4,8', '--json'], { encoding: 'utf8', maxBuffer: 1 << 24 }));
+  const r = out.summary;
+  assert.equal(r.invalidos, 0);
+  assert.equal(r.bolaTeleporte, 0, 'bola teletransportada');
+  assert.equal(r.foraDoCampo, 0, 'jogador fora do campo');
+  assert.ok(r.goleiroForaDaArea_s < .1, 'goleiro fora da área ' + r.goleiroForaDaArea_s + ' s');
+  assert.ok(r.corridaIrreal < .002, 'corrida acima de um arranque real: ' + r.corridaIrreal);
+  assert.ok(r.defesaParadaEmCruzamento < .01, 'defesa parada no cruzamento: ' + r.defesaParadaEmCruzamento);
+  assert.ok(r.passesLentos < .01, 'passes se arrastando: ' + r.passesLentos);
+  assert.ok(r.sobreposicoes < 20 * r.partidas, 'botões empilhados: ' + r.sobreposicoes);
+  assert.equal(r.golRevelado_foraDoGol, 0);
+  assert.equal(r.desfechosNaoMostrados.split('/')[0], '0', 'finalização sem desfecho na tela');
+});

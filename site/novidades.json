@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.7.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 1 de 15: auditoria e correções da partida 2.5D",
+  "summary": "Começa a maior atualização do Ultra Pitch 2D, entregue em 15 etapas. Nesta primeira, uma auditoria automática jogou partidas completas com o motor real em 1x, 2x, 4x e 8x e corrigiu o que estava fora: bola sumindo e reaparecendo nas bolas paradas, lançamentos longos quase rentes ao chão, jogadores correndo mais rápido que um arranque real e botões empilhados.",
+  "items": [
+   "Aviso de grande atualização com o progresso das 15 etapas do Ultra Pitch 2D: Next Generation.",
+   "Auditoria automática da partida 2.5D com o motor real (tools/audit-ultrapitch.cjs) e galeria de estádios com medição de desempenho (tools/gallery-ultrapitch.cjs).",
+   "Ninguém corre mais que um arranque real: a arrumação das bolas paradas deixou de fazer jogadores voarem pelo campo."
+  ]
+ },
+ {
   "version": "2.6.1",
   "date": "2026-12-15",
   "title": "Filtros do mercado reorganizados",
@@ -30,17 +41,6 @@
    "Gandulas com colete laranja levando as garrafas de água até o cooler antes da partida.",
    "Em 4x e 8x a animação acompanha o motor de perto, sem ficar minutos atrás depois do intervalo.",
    "Escanteio com espalmada do goleiro ou desvio do defensor antes de a bola sair."
-  ]
- },
- {
-  "version": "2.4.0",
-  "date": "2026-12-15",
-  "title": "Câmera de TV, replay e plantão da rodada",
-  "summary": "A partida ganha câmera de TV seguindo a bola, replay dos gols, melhores momentos no fim do jogo e plantão com os gols dos outros jogos. Os lançamentos não parecem mais impedimento.",
-  "items": [
-   "Replay dos gols: completo em 1x e 2x, curto em 4x e com vários jogos; em 8x os gols ficam para os melhores momentos.",
-   "Melhores momentos no fim de cada jogo: os gols da partida em sequência, com autor e minuto.",
-   "Plantão da rodada: tarja com placar, minuto e autor do gol nos outros jogos."
   ]
  }
 ]

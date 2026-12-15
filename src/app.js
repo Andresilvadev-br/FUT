@@ -355,6 +355,8 @@
       { id: 'packs', label: 'Banco de dados', action: 'route', value: 'packs', kicker: imported ? 'Banco completo ativo' : 'Times e ligas de verdade', title: catalog.name,
         text: fmt(countries) + ' países, ' + fmt(clubs) + ' clubes e ' + fmt(players) + ' jogadores. Atualize o banco ou importe patches.' },
       { id: 'news', label: 'Novidades', action: 'news', value: '', kicker: 'Versão ' + APP_VERSION, title: news?.title || 'Novidades', text: news?.summary || '' },
+      ...(window.BrasfcNextGen ? [{ id: 'nextgen', label: 'Next Generation', action: 'nextgen', value: '', kicker: 'Grande atualização · ' + BrasfcNextGen.done() + ' de ' + BrasfcNextGen.total + ' etapas',
+        title: 'Ultra Pitch 2D: Next Generation', text: 'A maior atualização da partida 2.5D, em ' + BrasfcNextGen.total + ' etapas: estádios, entorno vivo, jogadas, torcida, beira do campo, transmissão e desempenho. Veja o que já chegou e o que vem a seguir.' }] : []),
       { id: 'graphics', label: 'Gráficos', action: 'graphics', value: '', kicker: 'Gráficos e animações', title: 'Do Econômico ao Ultra Cinematic',
         text: 'Ajuste partículas, efeitos e a cena do estádio para o seu computador.' },
       { id: 'screen', label: 'Tela de jogo', action: 'screen-ui', value: '', kicker: 'Stadium Experience', title: window.UltraPitch?.active() ? 'UltraPitch 2D' : 'Modo Clássico',
@@ -4792,6 +4794,7 @@
       case 'drawer': window.BRASFCMobile?.drawer(); break;
       case 'fullscreen': await window.BRASFCMobile?.fullscreen(); render(); break;
       case 'news': await cinema.whatsNew({ history: true }); break;
+      case 'nextgen': await window.BrasfcNextGen?.show({ fresh: 0 }); break;
       case 'graphics': await cinema.openSettings(); break;
       case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;
@@ -5426,7 +5429,7 @@
     }
   }
   const instant = ['postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
-    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'office-open', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
+    'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'nextgen', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'office-open', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
     if (!target || pending) return;
@@ -5963,6 +5966,8 @@
     await ready;
     await celebrateUpdate();
     if (cinema.pendingNews()) await cinema.whatsNew();
+    // Grande atualização em etapas: avisa quando uma etapa nova ficou pronta (Etapa X de 15).
+    if (window.BrasfcNextGen?.pending()) await window.BrasfcNextGen.show();
   }
   async function load() {
     db = await connectStorage();

@@ -3,6 +3,32 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.7.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 1 de 15: auditoria e correções da partida 2.5D',
+    summary: 'Começa a maior atualização do Ultra Pitch 2D, entregue em 15 etapas. Nesta primeira, uma auditoria automática jogou partidas completas com o motor real em 1x, 2x, 4x e 8x e corrigiu o que estava fora: bola sumindo e reaparecendo nas bolas paradas, lançamentos longos quase rentes ao chão, jogadores correndo mais rápido que um arranque real e botões empilhados.',
+    highlights: [
+      { demo: 'steps', title: 'Grande atualização em etapas', text: 'Ao entrar no jogo, o aviso Next Generation mostra quantas das 15 etapas já chegaram e o que vem a seguir. Também abre pelo menu principal.' },
+      { demo: 'steps', title: 'Bola parada sem truque', text: 'Antes de escanteio, tiro de meta, falta, pênalti e saída de bola, a bola volta pelo ar até o ponto da cobrança em vez de sumir e reaparecer.' }
+    ],
+    novidades: [
+      'Aviso de grande atualização com o progresso das 15 etapas do Ultra Pitch 2D: Next Generation.',
+      'Auditoria automática da partida 2.5D com o motor real (tools/audit-ultrapitch.cjs) e galeria de estádios com medição de desempenho (tools/gallery-ultrapitch.cjs).'
+    ],
+    melhorias: [
+      'Ninguém corre mais que um arranque real: a arrumação das bolas paradas deixou de fazer jogadores voarem pelo campo.',
+      'Lançamentos longos sobem de verdade e passe rasteiro de mais de 45 metros vira lançamento.',
+      'Jogada construída avança até o meio-campo antes do último passe, sem bola saindo da própria área direto para a área adversária.',
+      'Botões não se empilham: companheiros e adversários mantêm distância, fora comemorações e disputas de bola.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Bola sumia e reaparecia no ponto de escanteio, tiro de meta, falta e saída de bola.',
+      'Jogadores chegavam a 25 m/s na arrumação das bolas paradas.',
+      'Botões do mesmo time ficavam um em cima do outro por vários segundos.'
+    ]
+  },
+  {
     version: '2.6.1',
     date: '2026-12-15',
     title: 'Filtros do mercado reorganizados',
