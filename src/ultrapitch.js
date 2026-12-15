@@ -20,7 +20,16 @@ globalThis.UltraPitch = (() => {
   function rng(seed) { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
   function hash(text) { let h = 2166136261; for (const c of String(text)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
   const isHex = v => typeof v === 'string' && /^#[0-9a-f]{6}$/i.test(v);
-  const rgb = hex => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+  const rgbCache = new Map();
+  const rgb = hex => {
+    let color = rgbCache.get(hex);
+    if (!color) {
+      color = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+      if (rgbCache.size >= 512) rgbCache.clear();
+      rgbCache.set(hex, color);
+    }
+    return color;
+  };
   const toHex = c => '#' + c.map(v => clamp(Math.round(v), 0, 255).toString(16).padStart(2, '0')).join('');
   const shade = (hex, f) => toHex(rgb(hex).map(v => f < 0 ? v * (1 + f) : v + (255 - v) * f));
   const blend = (a, b, t) => { const x = rgb(a), y = rgb(b); return toHex(x.map((v, i) => mix(v, y[i], t))); };
@@ -118,7 +127,8 @@ globalThis.UltraPitch = (() => {
       return { economico: 'baixa', equilibrado: 'media', premium: 'alta', cinematic: 'ultra' }[profile] || (isMobile() ? 'media' : 'alta');
     } catch { return 'media'; }
   }
-  const reduced = () => globalThis.document?.documentElement?.dataset.calm === '1' || !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  const motionQuery = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+  const reduced = () => globalThis.document?.documentElement?.dataset.calm === '1' || !!motionQuery?.matches;
 
   /* ======================= Pacotes gráficos (patches locais) ======================= */
   /* Formato documentado em docs/patches-graficos.md. Um pacote é um JSON (ou .brasfc-grafico) com:
@@ -544,7 +554,7 @@ globalThis.UltraPitch = (() => {
       // não borrar (limitado a 4096 px e menos no celular, para não pesar na memória).
       const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : Math.max(1.45, opts.cineZoom || 0), 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
       if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
-      v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr;
+      v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr; v.deviceDpr = globalThis.devicePixelRatio || 1;
       resizeOutput();
       v.dirtyStatic = true;
     }
@@ -1693,10 +1703,15 @@ globalThis.UltraPitch = (() => {
       // Esplanada em profundidade: bilheterias, catracas com grades de fila, lanchonetes, mesas e torcedores
       // desenhados de trás para a frente (quem está atrás de uma bilheteria fica escondido por ela).
       const items = w.props || (w.props = worldProps(w.lay, m));
-      const list = w.drawList || (w.drawList = []);
+      const list = w.drawList || (w.drawList = []), pool = w.walkerPool || (w.walkerPool = []);
       list.length = 0;
       for (const it of items) { const pt = G3(it.cx, it.cy); if (seen(pt)) list.push(it); }
-      for (const p of sim.walkers) { const pt = G3(p.x, p.y); if (seen(pt)) list.push({ y: p.y, walker: p, pt }); }
+      let count = 0;
+      for (const p of sim.walkers) { const pt = G3(p.x, p.y); if (seen(pt)) {
+        const item = pool[count] || (pool[count] = {}); count++;
+        item.y = p.y; item.walker = p; item.pt = pt; list.push(item);
+      } }
+      pool.length = count;
       list.sort((a, b2) => a.y - b2.y);
       for (const it of list) {
         if (it.walker) { drawWalker(c, it.walker, it.pt, k, night); continue; }
@@ -2040,6 +2055,8 @@ globalThis.UltraPitch = (() => {
       const front = ola ? (ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120)) : 0;
       // Agrupa faixas contíguas do mesmo sprite/altura. Sem movimento, uma única composição.
       // O deslocamento da avalanche continua individual quando necessário.
+      // A câmera recorta o estádio; não envia tiras completamente fora da tela à GPU.
+      const tv = v.tvNow || { x: W / 2, z: 1 }, left = tv.x - W / (2 * tv.z) - 4, right = tv.x + W / (2 * tv.z) + 4;
       let runX = 0, runW = 0, runFrame = 0, runDy = 0;
       const flushRun = () => {
         if (!runW) return;
@@ -2047,6 +2064,7 @@ globalThis.UltraPitch = (() => {
         runW = 0;
       };
       for (const col of sp.cols) {
+        if (col.x + col.w < left || col.x > right) continue;
         const e = v.excite[col.side];
         // pula quando está animada; parada quando está tensa/triste
         let up = motion > 0 && (Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion);
@@ -3082,7 +3100,10 @@ globalThis.UltraPitch = (() => {
       c.moveTo(pts[0][0], pts[0][1]); c.lineTo(top[0][0], top[0][1]); c.lineTo(top[1][0], top[1][1]); c.lineTo(pts[1][0], pts[1][1]); c.stroke();
     }
     return {
-      setup, resize() { v.dirtyStatic = true; }, draw, react, invade, get invading() { return Boolean(v.invasion); },
+      setup, resize() {
+        const box = canvas.getBoundingClientRect();
+        if (Math.max(120, Math.round(box.width)) !== v.W || Math.max(80, Math.round(box.height)) !== v.H || (globalThis.devicePixelRatio || 1) !== v.deviceDpr) v.dirtyStatic = true;
+      }, draw, react, invade, get invading() { return Boolean(v.invasion); },
       setMine(list) { v.mine = new Set(list || []); },
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
@@ -3092,7 +3113,7 @@ globalThis.UltraPitch = (() => {
       get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; }, get performance() { return { target: v.frameStats.target, work: v.frameStats.work, gap: v.frameStats.gap, scale: v.budget.scale }; },
-      destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; v.glowSprites.clear(); },
+      destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; v.world = null; v.gaps = null; v.glowSprites.clear(); },
     };
   }
   // ---------- geometria auxiliar ----------
