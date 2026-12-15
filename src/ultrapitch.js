@@ -477,7 +477,7 @@ globalThis.UltraPitch = (() => {
       const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
       // Câmera de TV: as camadas paradas (estádio, gramado, torcida) são desenhadas com folga de resolução para o zoom
       // não borrar (limitado a 4096 px e menos no celular, para não pesar na memória).
-      const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : 1.45, 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
+      const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : Math.max(1.45, opts.cineZoom || 0), 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
       if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
       v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
@@ -1309,8 +1309,16 @@ globalThis.UltraPitch = (() => {
         tz = (opts.multi ? 1.22 : portrait ? 1.3 : 1.45) * (v.replay ? 1.12 : party ? .92 : 1);
         rate = v.replay ? 3.2 : 2.1;
       }
+      // Câmera dirigida (opcional, só para gravações: vídeos e capturas). Não mexe na partida, só no enquadramento.
+      const cine = typeof v.cine === 'function' ? v.cine(state, v.t) : v.cine;
+      if (cine) {
+        if (cine.x != null) { const [sx, sy] = v.cam.p(cine.x, cine.y); tx = sx; ty = sy; }
+        if (cine.z != null) tz = cine.z;
+        if (cine.rate != null) rate = cine.rate;
+        if (cine.cut) v.tvCut = true;
+      }
       const cut = v.tvCut; v.tvCut = false;
-      const k = cut ? 1 : 1 - Math.exp(-dt * rate), kz = cut ? 1 : 1 - Math.exp(-dt * 1.2);
+      const k = cut ? 1 : 1 - Math.exp(-dt * rate), kz = cut ? 1 : 1 - Math.exp(-dt * (cine?.zrate ?? 1.2));
       tv.z += (tz - tv.z) * kz; tv.x += (tx - tv.x) * k; tv.y += (ty - tv.y) * k;
       const hw = v.W / (2 * tv.z), hh = v.H / (2 * tv.z);
       tv.x = clamp(tv.x, hw, v.W - hw); tv.y = clamp(tv.y, hh, v.H - hh);
@@ -2264,7 +2272,7 @@ globalThis.UltraPitch = (() => {
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5) },
-      get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
+      get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },
       destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; },
