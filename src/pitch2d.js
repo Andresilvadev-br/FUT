@@ -935,7 +935,7 @@
           // Lance pulado (só texto): um instante com o relógio no minuto dele, sem animação.
           if (d.queue.length) { const ev = d.queue.shift(); d.playTick = ev.tick; d.inPlay = true; d.freeKeeper = null; d.runner = null; d.runTo = null; d.steps = ev.textOnly ? [S(.2, () => fire(ev))] : playFor(ev, d.queue.find(item => !CARDS.has(item.type))); }
           else if (d.running && d.ended == null) { d.inPlay = false; d.freeKeeper = null; d.steps = openPlay(); }
-          else d.steps = [S(.4, null, { pace: d.ended != null ? .6 : .35 })];
+          else { d.inPlay = false; d.steps = [S(.4, null, { pace: d.ended != null ? .6 : .35 })]; }
         }
         const step = d.steps.shift();
         if (!step) continue;
@@ -1078,6 +1078,8 @@
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.
       // Instante usado para acelerar quando a animação fica para trás (o lance mais antigo ainda na fila).
       get paceTick() { return d.queue[0]?.tick ?? (d.steps.length || d.step ? d.playTick : null); },
+      // A tela já mostrou tudo o que o motor mandou (nenhum lance na fila nem sendo animado).
+      get caughtUp() { return !d.queue.length && !d.inPlay; },
       get rosterHold() {
         if (!d.roster) return false;
         for (const ev of d.roster) if (ev.fired) d.roster.delete(ev);

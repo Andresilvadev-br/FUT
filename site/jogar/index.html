@@ -22988,7 +22988,10 @@ globalThis.SponsorArt = (() => {
             d.inPlay = false;
             d.freeKeeper = null;
             d.steps = openPlay();
-          } else d.steps = [S(0.4, null, { pace: d.ended != null ? 0.6 : 0.35 })];
+          } else {
+            d.inPlay = false;
+            d.steps = [S(0.4, null, { pace: d.ended != null ? 0.6 : 0.35 })];
+          }
         }
         const step = d.steps.shift();
         if (!step) continue;
@@ -23191,6 +23194,10 @@ globalThis.SponsorArt = (() => {
       get paceTick() {
         var _a;
         return ((_a = d.queue[0]) == null ? void 0 : _a.tick) ?? (d.steps.length || d.step ? d.playTick : null);
+      },
+      // A tela já mostrou tudo o que o motor mandou (nenhum lance na fila nem sendo animado).
+      get caughtUp() {
+        return !d.queue.length && !d.inPlay;
       },
       get rosterHold() {
         if (!d.roster) return false;
@@ -29618,6 +29625,21 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!live.batch.length) live.batchId = (live.batchId || 0) + 1;
     live.batch.push({ entry: index, side, reason, coach, done: false });
   }
+  function interventionReady() {
+    var _a2;
+    const next = [...live.queue].sort((a, b) => a.coach - b.coach || a.entry - b.entry)[0];
+    const mm = (_a2 = live.mms) == null ? void 0 : _a2.find((item) => item.index === next.entry && item.root.isConnected);
+    if (!mm || document.hidden || mm.dir.caughtUp && mm.dir.seen >= live.entries[next.entry].match.events.length) {
+      live.showWait = null;
+      return true;
+    }
+    live.showWait || (live.showWait = performance.now());
+    if (performance.now() - live.showWait > 2e4) {
+      live.showWait = null;
+      return true;
+    }
+    return false;
+  }
   function openIntervention() {
     live.queue.sort((a, b) => a.coach - b.coach || a.entry - b.entry);
     const next = live.queue.shift();
@@ -30684,7 +30706,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const until = ((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick;
       const stopAtBreak = () => entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
       const needsCoach = (event) => !entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === "red" || event.type === "injury" && !entry.match.teams[event.side].ai);
-      while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
+      const held = live.queue.some((item) => item.entry === live.entries.indexOf(entry));
+      while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
         const count2 = entry.match.events.length;
         entry.match.step();
         if (entry.match.events.length > count2 && entry.match.events.slice(count2).some(needsCoach)) break;
@@ -30703,7 +30726,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         for (const side of coachSides(entry)) queueIntervention(index, side, entry.match.period === 2 ? "extra" : entry.match.period === 3 ? "extra-half" : "half");
       }
     }
-    if (live.subs === null && live.queue.length) openIntervention();
+    if (live.subs === null && live.queue.length && interventionReady()) openIntervention();
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
     const running = live.entries.some((entry) => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;

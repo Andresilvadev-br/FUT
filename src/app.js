@@ -3101,6 +3101,16 @@
     if (!live.batch.length) live.batchId = (live.batchId || 0) + 1; // nova parada (as janelas dela formam uma fila)
     live.batch.push({ entry: index, side, reason, coach, done: false });
   }
+  // Intervalo, expulsão ou lesão só abrem quando a partida na tela chegou nelas: sem isso o intervalo abria com a
+  // animação ainda no 42' e, ao voltar, o primeiro tempo continuava. Tela fora de vista ou travada não segura o jogo.
+  function interventionReady() {
+    const next = [...live.queue].sort((a, b) => a.coach - b.coach || a.entry - b.entry)[0];
+    const mm = live.mms?.find(item => item.index === next.entry && item.root.isConnected);
+    if (!mm || document.hidden || (mm.dir.caughtUp && mm.dir.seen >= live.entries[next.entry].match.events.length)) { live.showWait = null; return true; }
+    live.showWait ||= performance.now();
+    if (performance.now() - live.showWait > 20000) { live.showWait = null; return true; }
+    return false;
+  }
   function openIntervention() {
     live.queue.sort((a, b) => a.coach - b.coach || a.entry - b.entry);
     const next = live.queue.shift();
@@ -3951,7 +3961,9 @@
       const stopAtBreak = () => entry.match.phase === 'half_time' && (entry.breakPeriod || 0) < entry.match.period && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
       const needsCoach = event => !entry.match.finished && isHuman(entry.fixture[event.side]) &&
         (event.type === 'red' || (event.type === 'injury' && !entry.match.teams[event.side].ai));
-      while (!entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
+      // Parada do treinador esperando a animação chegar nela: o motor deste jogo espera junto (decisão no mesmo minuto).
+      const held = live.queue.some(item => item.entry === live.entries.indexOf(entry));
+      while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
         const count = entry.match.events.length;
         entry.match.step();
         if (entry.match.events.length > count && entry.match.events.slice(count).some(needsCoach)) break;
@@ -3973,7 +3985,7 @@
         for (const side of coachSides(entry)) queueIntervention(index, side, entry.match.period === 2 ? 'extra' : entry.match.period === 3 ? 'extra-half' : 'half');
       }
     }
-    if (live.subs === null && live.queue.length) openIntervention();
+    if (live.subs === null && live.queue.length && interventionReady()) openIntervention();
     // Uma liga por vez: a da vez terminou, espera o clique para começar a próxima.
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
