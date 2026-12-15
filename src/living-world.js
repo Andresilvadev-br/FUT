@@ -201,7 +201,7 @@ globalThis.LivingWorld = (() => {
     const carHalf = 2.2 * k;
     // corpo do carro: segmento do para-choque de trás ao da frente
     function body(c) { const hx = Math.cos(c.heading), hy = Math.sin(c.heading); return [[c.x - hx * carHalf, c.y - hy * carHalf], [c.x + hx * carHalf, c.y + hy * carHalf]]; }
-    function segDist(p, a, b) { const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9; const t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2, 0, 1); return Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t); }
+    function segDist2(p, a, b) { const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9; const t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2, 0, 1); const dx = p[0] - a[0] - vx * t, dy = p[1] - a[1] - vy * t; return dx * dx + dy * dy; }
     // pontos do caminho à frente do carro (de `from` até `to` metros do centro), seguindo as curvas
     function along(c, from, to, rear = true) {
       const pts = []; let x = c.x, y = c.y, seg = c.seg, dist = 0, next = from;
@@ -233,7 +233,7 @@ globalThis.LivingWorld = (() => {
       if (moving < MAX_CARS) {
         const now = busy();
         if (now < want && r() < dt * 1.6) { const s = order.find(x => x.state === 0); if (s) spawnCar(s, false); }
-        else if (parked() > want && r() < dt * (ended ? 4 : 1.2)) { const s = [...order].reverse().find(x => x.state === 2); if (s) spawnCar(s, true); }
+        else if (parked() > want && r() < dt * (ended ? 4 : 1.2)) { const s = order.findLast(x => x.state === 2); if (s) spawnCar(s, true); }
       }
       // Carros com reserva de espaço: cada um ocupa o corpo (3,5 m) e, para andar, reserva o trecho do caminho logo à
       // frente. Ninguém entra em espaço ocupado ou já reservado: não há como dois carros se sobreporem. O mais antigo
@@ -242,13 +242,13 @@ globalThis.LivingWorld = (() => {
       const bodies = cars.map(c => body(c));
       const claims = new Map();
       const hits = (pts, skip, clear = CLEAR, bodiesOnly = false) => {
-        for (let i = 0; i < cars.length; i++) { if (cars[i] === skip) continue; const [a0, a1] = bodies[i]; for (const p of pts) if (segDist(p, a0, a1) < clear) return cars[i]; }
+        for (let i = 0; i < cars.length; i++) { if (cars[i] === skip) continue; const [a0, a1] = bodies[i]; for (const p of pts) if (segDist2(p, a0, a1) < clear * clear) return cars[i]; }
         if (bodiesOnly) return null;
         // reservas de todos (a deste quadro de quem já andou, a do quadro anterior de quem ainda não andou)
-        for (const o of cars) { if (o === skip) continue; const cl = claims.get(o) || o.claim || []; for (const p of pts) for (const q of cl) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < CLEAR) return o; }
+        for (const o of cars) { if (o === skip) continue; const cl = claims.get(o) || o.claim || []; for (const p of pts) for (const q of cl) { const dx = p[0] - q[0], dy = p[1] - q[1]; if (dx * dx + dy * dy < CLEAR * CLEAR) return o; } }
         return null;
       };
-      for (const c of [...cars].sort((x, y) => x.id - y.id)) {
+      for (const c of cars) {
         const man = c.out ? c.seg === 0 : c.seg === c.path.length - 2, onRoad = c.out ? c.seg === c.path.length - 2 : c.seg === 0;
         const speed = DRIVE * (man ? .45 : onRoad ? 1.6 : 1), look = HALF + 1.2 * k + speed * dt * 2;
         const ahead = along(c, HALF * .6, look);
@@ -260,7 +260,7 @@ globalThis.LivingWorld = (() => {
         c.blocker = blocker;
         // pedestre na frente: espera um pouco (quem está a pé abre caminho, ver abaixo)
         c.yield = false;
-        if (!blocker && (c.walkWait || 0) < 2) for (const w of walkers) { if (ahead.some(p => Math.hypot(w.x - p[0], w.y - p[1]) < .9 * k)) { c.yield = true; break; } }
+        if (!blocker && (c.walkWait || 0) < 2) for (const w of walkers) { if (ahead.some(p => { const dx = w.x - p[0], dy = w.y - p[1]; return dx * dx + dy * dy < .81 * k * k; })) { c.yield = true; break; } }
         c.walkWait = c.yield ? (c.walkWait || 0) + dt : 0;
         c.stopped = Boolean(blocker) || c.yield;
         // impasse: quem está saindo da vaga e travou com um carro do corredor (um esperando o outro) volta de ré para
