@@ -37,9 +37,12 @@
       mark: null, net: null, t: 0, share: .5, running: true, hidden: { home: 0, away: 0 }, seen: -1, started: false,
       kickSide: 'home', pendingShot: null, ended: null,
       tac: { home: null, away: null }, lost: null, won: null,
+      // Árbitro (botão preto, sem número), spray da barreira e atendimento médico.
+      ref: { id: '__ref', ref: true, x: 50, y: 42, vx: 0, vy: 0, to: null, toUntil: 0, show: '', showUntil: 0, pose: '', poseUntil: 0 },
+      spray: null, medics: null,
     };
     const P = id => id != null ? d.players.get(id) : undefined;
-    const team = side => [...d.players.values()].filter(p => p.side === side);
+    const team = side => [...d.players.values()].filter(p => p.side === side && !p.stretcher); // quem sai de maca não joga mais o lance
     const field = side => team(side).filter(p => !p.keeper);
     const keeper = side => team(side).find(p => p.keeper);
     const ownerP = () => P(d.owner);
@@ -819,7 +822,7 @@
       const wx = bx + ux * 9.15 / MX, wy = by + uy * 9.15 / MY;
       const wall = field(def).sort((a, b) => meters(a.x, a.y, wx, wy) - meters(b.x, b.y, wx, wy)).slice(0, 4);
       const box = field(attSide).filter(p => p !== kicker).sort((a, b) => b.f - a.f).slice(0, 4);
-      return p => {
+      const fn = p => {
         const w = wall.indexOf(p);
         if (w >= 0) return [wx - uy * (w - 1.5) * .9 / MX, wy + ux * (w - 1.5) * .9 / MY];
         if (p === kicker) return [bx - ux * 2.2 / MX, by - uy * 2.2 / MY];
@@ -828,6 +831,9 @@
         if (p.keeper && p.side === def) return [X(attSide, 99.3), 50 + (by - 50) * .12];
         return null;
       };
+      // Spray: linha da barreira a 9,15 m e a marca da bola.
+      fn.spray = { ball: [bx, by], a: [wx - uy * 2.6 / MX, wy + ux * 2.6 / MY], b: [wx + uy * 2.6 / MX, wy - ux * 2.6 / MY] };
+      return fn;
     }
     function foulPlay(ev, next) {
       const side = ev.side, victimSide = other(side);
@@ -857,6 +863,7 @@
       steps.push(S(1.05, () => {
         d.drib = null; d.owner = null;
         pose(victim, 'down', 1.4 + cards.length * .9);
+        refTo(d.ball.x + (d.ball.x > 50 ? -2.5 : 2.5), d.ball.y + (d.ball.y < 50 ? 3.5 : -3.5), 1.6 + cards.length * 1.2); d.ref.pose = 'point'; d.ref.poseUntil = d.t + 1;
         mark(d.ball.x, d.ball.y, penalty ? 'spot' : 'hand', 1.2, penalty ? 'Pênalti!' : '');
         fire(ev);
       }, { pace: .3 }));
@@ -867,7 +874,7 @@
         const kicker = freeShot || victim || nearest(field(victimSide), d.ball.x, d.ball.y);
         if (bu >= 64 && kicker) {
           setup = freeKickWall(victimSide, kicker);
-          return [setPiece(3, () => { d.poss = victimSide; pose(victim, '', 0); }, p => setup(p), .9),
+          return [setPiece(3, () => { d.poss = victimSide; pose(victim, '', 0); d.spray = { ...setup.spray, t0: d.t + .7, until: d.t + 16 }; refTo(setup.spray.a[0], setup.spray.a[1] + 1.2, 2.6); d.ref.pose = 'spray'; d.ref.poseUntil = d.t + 2.2; }, p => setup(p), .9),
             S(.45, () => giveTo(kicker), { pace: .5, over: p => p === kicker ? null : setup(p) }),
             ...(freeShot ? [] : [lazy(() => {
               const mates = field(victimSide).filter(p => p !== kicker && U(victimSide, p.x) > 80);
@@ -903,14 +910,32 @@
       const p = P(ev.player);
       return [S(.95, () => {
         d.owner = null; d.drib = null;
-        if (p) { p.card = ev.type === 'red' ? 'r' : 'y'; p.cardUntil = d.t + 1.8; }
+        if (p) { p.card = ev.type === 'red' ? 'r' : 'y'; p.cardUntil = d.t + 1.8; refTo(p.x + (p.x > 50 ? -2 : 2), p.y + (p.y < 50 ? 2.5 : -2.5), 1.8); }
+        d.ref.show = ev.type === 'red' ? 'r' : 'y'; d.ref.showUntil = d.t + 1.6;
         if (p) mark(p.x, p.y, ev.type === 'red' ? 'red' : 'yellow', 1.3);
         fire(ev);
       }, { pace: .3 })];
     }
     function injuryPlay(ev) {
       const p = P(ev.player);
-      return [S(1.2, () => { d.owner = null; d.drib = null; pose(p, 'down', 1.4); if (p) mark(p.x, p.y, 'medic', 1.2); fire(ev); }, { pace: .25 })];
+      if (!p) return [S(1.2, () => { d.owner = null; d.drib = null; fire(ev); }, { pace: .25 })];
+      // Substituição dele já na fila (CPU troca o lesionado na hora): sai de maca. Senão é atendido e continua.
+      const out = d.queue.some(q => q.type === 'sub' && q.other === ev.player);
+      const bench = p.side === 'home' ? 67 : 33;
+      const hold = q => q.keeper ? null : [q.x, q.y];
+      return [
+        S(1.2, () => {
+          d.owner = null; d.drib = null; pose(p, 'down', 60); mark(p.x, p.y, 'medic', 1.2); fire(ev);
+          refTo(p.x + (p.x > 50 ? -2.5 : 2.5), p.y + (p.y < 50 ? 2.5 : -2.5), 8);
+          d.medics = { pid: p.id, side: p.side, bench, phase: 'in', stretcher: out, list: [{ x: bench - 1.4, y: 103.4 }, { x: bench + 1.4, y: 103.4 }] };
+        }, { pace: .25, over: hold }),
+        S(14, null, { pace: .2, over: hold, done: () => d.medics?.phase !== 'in' }), // espera os médicos chegarem
+        S(1.6, null, { pace: .2, over: hold }),
+        ...(out ? [
+          S(.2, () => { p.stretcher = true; if (d.medics) d.medics.phase = 'carry'; }, { pace: .2, over: hold }),
+          S(4, null, { pace: .25, over: hold, done: () => !d.medics || d.medics.phase !== 'carry' }),
+        ] : [S(.7, () => { pose(p, '', 0); if (d.medics) d.medics.phase = 'back'; }, { pace: .3 })]),
+      ];
     }
     function whistle(ev, pace = .25) {
       return [S(1, () => { d.owner = null; d.drib = null; mark(50, 50, 'whistle', 1.2); fire(ev); }, { pace, over: p => p.keeper ? null : [p.x, p.y] })];
@@ -1042,6 +1067,7 @@
       }
       let k = 0;
       for (const p of d.players.values()) {
+        if (p.stretcher) continue; // posição vem da maca
         let tx, ty;
         if (pressers.has(p)) { const off = k++ * 2.2; [tx, ty] = [ball.x + (owner.side === 'home' ? 2.4 + off : -2.4 - off), ball.y + (k > 1 ? (k % 2 ? 3 : -3) : 0)]; }
         else if (p === chaser) [tx, ty] = [ball.x, ball.y];
@@ -1080,12 +1106,58 @@
       }
       if (d.mark && d.mark.until <= d.t) d.mark = null;
       if (d.net && d.net.until <= d.t) d.net = null;
+      if (d.spray && d.spray.until <= d.t) d.spray = null;
+      refUpdate(dt);
+      medicsUpdate(dt);
+    }
+    // Árbitro: corre na diagonal acompanhando o lance, a uns 12-18 m da bola, sem ficar na linha do passe.
+    // Vai até a falta, aponta e mostra o cartão; no fim do jogo sai pelo túnel.
+    function refUpdate(dt) {
+      const r = d.ref, ball = d.ball;
+      let tx, ty;
+      if (d.ended != null) [tx, ty] = [50, 112];
+      else if (r.to && d.t < r.toUntil) [tx, ty] = r.to;
+      else {
+        tx = clamp(ball.x - (d.poss === 'home' ? 1 : -1) * 8, 10, 90); // um pouco atrás do lance
+        ty = clamp(ball.y + (ball.y < 52 ? 17 : -17), 8, 92);
+        if (d.intro) [tx, ty] = [50, 44];
+      }
+      const dxm = (tx - r.x) * MX, dym = (ty - r.y) * MY, dist = Math.hypot(dxm, dym);
+      const want = Math.min((dist > 12 ? RUN * .92 : JOG) * Math.max(.6, d.paceS || 1), dist * 2.2), a = Math.min(1, dt * 5);
+      r.vx += ((dist > .01 ? dxm / dist * want : 0) - r.vx) * a; r.vy += ((dist > .01 ? dym / dist * want : 0) - r.vy) * a;
+      r.x = clamp(r.x + r.vx * dt / MX, -2, 102); r.y = clamp(r.y + r.vy * dt / MY, -2, 114);
+      if (r.show && r.showUntil <= d.t) r.show = '';
+      if (r.pose && r.poseUntil <= d.t) r.pose = '';
+    }
+    const refTo = (x, y, dur) => { d.ref.to = [clamp(x, 2, 98), clamp(y, 2, 98)]; d.ref.toUntil = d.t + dur; };
+    // Atendimento: dois médicos saem do banco do time (x 67 mandante, 33 visitante, como na beira do campo), atendem
+    // e voltam; se a substituição desse jogador já está na fila, ele sai de maca até a lateral.
+    function medicsUpdate(dt) {
+      const m = d.medics;
+      if (!m) return;
+      const p = P(m.pid), home = [m.bench, 103.2];
+      let at = home;
+      if (m.phase === 'in' || m.phase === 'treat') at = p ? [p.x, p.y] : home;
+      else if (m.phase === 'carry') at = [m.bench + (m.bench > 50 ? -4 : 4), 101.4];
+      m.list.forEach((q, i) => {
+        const off = (i ? 1 : -1) * (m.phase === 'carry' || m.phase === 'treat' ? 1.1 : 1.6);
+        const tx = at[0] + off, ty = at[1] + (m.phase === 'treat' ? .9 : 0);
+        const dxm = (tx - q.x) * MX, dym = (ty - q.y) * MY, dist = Math.hypot(dxm, dym);
+        const sp = Math.min((m.phase === 'carry' ? JOG * .75 : m.phase === 'in' ? RUN * .85 : JOG) * Math.max(1, d.paceS || 1), dist * 3);
+        q.moving = dist > .25;
+        if (dist > .01) { q.x += dxm / dist * sp * dt / MX; q.y += dym / dist * sp * dt / MY; }
+        q.ph = (q.ph || 0) + dt * (q.moving ? 9 : 0);
+      });
+      const near = m.list.every(q => Math.hypot((q.x - at[0]) * MX, (q.y - at[1]) * MY) < 2.4);
+      if (m.phase === 'in' && near) m.phase = 'treat';
+      if (m.phase === 'carry' && p) { p.x = (m.list[0].x + m.list[1].x) / 2; p.y = (m.list[0].y + m.list[1].y) / 2; p.vx = p.vy = 0; if (near) m.phase = 'gone'; }
+      if ((m.phase === 'back' || m.phase === 'gone') && near) d.medics = null;
     }
 
     // ---------- interface ----------
     const api = {
       get ball() { return d.ball; }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
+      get mark() { return d.mark; }, get ref() { return d.ref; }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.inPlay && (d.steps.length || d.step) ? d.playTick : d.queue[0]?.tick ?? null; },
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.

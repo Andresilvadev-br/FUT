@@ -1368,6 +1368,10 @@ globalThis.UltraPitch = (() => {
       // Lista reaproveitada (sem criar array novo a cada quadro) e ordenada pela profundidade.
       const players = v.plist || (v.plist = []);
       players.length = 0; for (const p of dir.players.values()) players.push(p);
+      // árbitro (botão preto) e atendimento médico entram na mesma ordem de profundidade
+      if (dir.ref && !dir.intro) players.push(dir.ref);
+      const med = dir.medics;
+      if (med) med.list.forEach((q, i) => players.push({ medic: true, i, q, med, x: q.x, y: q.y - .01 }));
       players.sort((a, b) => a.y - b.y);
       const base = clamp(cam.wn / 105 * 1.25, 3.2, 13) * cfg.playerSize;
       // redes atrás de tudo
@@ -1375,6 +1379,21 @@ globalThis.UltraPitch = (() => {
       for (const goal of v.goals) {
         const ripple = net && ((net.side === 'l' && goal.x0 === 0) || (net.side === 'r' && goal.x0 === 100)) ? Math.sin(v.t * 30) * 2 : 0;
         drawGoal(c, goal, ripple);
+      }
+      // spray da barreira: a linha aparece aos poucos (o árbitro passando) e some depois da cobrança
+      const sp = dir.spray;
+      if (sp) {
+        const k = clamp((dir.t - sp.t0) / 1.1, 0, 1), fadeS = clamp((sp.until - dir.t) / 3, 0, 1);
+        if (k > 0) {
+          c.save(); c.globalAlpha = .82 * fadeS; c.fillStyle = '#f7f7f2';
+          const bw = clamp(cam.wn / 105 * 1.25, 3.2, 13) * cfg.playerSize; // mesma escala dos botões
+          const [ax, ay, as] = cam.p(sp.a[0], sp.a[1]), [zx, zy] = cam.p(mix(sp.a[0], sp.b[0], k), mix(sp.a[1], sp.b[1], k));
+          c.strokeStyle = '#f7f7f2'; c.lineCap = 'round'; c.lineWidth = Math.max(1.6, bw * as * .3);
+          c.setLineDash([bw * as * .55, bw * as * .22]); c.beginPath(); c.moveTo(ax, ay); c.lineTo(zx, zy); c.stroke(); c.setLineDash([]);
+          const [x0, y0, s0] = cam.p(sp.ball[0], sp.ball[1]);
+          c.lineWidth = Math.max(1.4, bw * s0 * .22); c.beginPath(); c.ellipse(x0, y0, bw * s0 * .95, bw * s0 * .42, 0, 0, 7 * k); c.stroke();
+          c.restore();
+        }
       }
       const ball = dir.ball;
       const [bx, by, bs] = cam.p(ball.x, ball.y);
@@ -1393,6 +1412,8 @@ globalThis.UltraPitch = (() => {
       let ballDrawn = false;
       for (const p of players) {
         if (!ballDrawn && p.y > ball.y) { drawBall(c, ball, bx, by, bs, base); ballDrawn = true; }
+        if (p.medic) { drawMedic(c, p, base, calm); continue; }
+        if (p.ref) { drawReferee(c, p, base, calm); continue; }
         const fade = p.y > 100 ? clamp(1 - (p.y - 100) / 9, 0, 1) : 1;
         if (fade <= 0) continue;
         const [x, y0, s] = cam.p(p.x, Math.min(p.y, 108));
@@ -1507,6 +1528,39 @@ globalThis.UltraPitch = (() => {
         c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, u * 2.2, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = u * .6; c.beginPath(); c.arc(0, 0, u * 4, 0, 7); c.stroke();
       }
       c.restore();
+    }
+    // Árbitro: botão preto com aro amarelo, sem número (mesma identidade dos jogadores). Mostra o cartão erguido.
+    function drawReferee(c, p, base, calm) {
+      const fade = p.y > 100 ? clamp(1 - (p.y - 100) / 9, 0, 1) : 1;
+      if (fade <= 0) return;
+      const [x, y0, s] = v.cam.p(p.x, Math.min(p.y, 108)), r = base * s * .9, y = y0 - r * 1.05;
+      c.save(); c.globalAlpha = fade;
+      c.fillStyle = '#15171b'; c.beginPath(); c.arc(x, y, r, 0, 7); c.fill();
+      c.lineWidth = Math.max(1, r * .2); c.strokeStyle = '#e9d23a'; c.stroke();
+      c.fillStyle = '#e9d23a'; c.fillRect(x - r * .5, y - r * .12, r, r * .24); // faixa da camisa
+      if (p.show) {
+        const lift = calm ? 0 : Math.min(1, (p.showUntil - v.t) > 0 ? 1 : 0);
+        c.strokeStyle = '#15171b'; c.lineWidth = Math.max(1, r * .22); c.beginPath(); c.moveTo(x + r * .6, y - r * .3); c.lineTo(x + r * 1.1, y - r * 1.6); c.stroke();
+        c.fillStyle = p.show === 'r' ? '#d8262b' : '#f6cf1f'; c.beginPath(); c.roundRect(x + r * .75, y - r * (2.6 + lift * .1), r * .8, r * 1.15, r * .12); c.fill();
+      } else if (p.pose === 'point' && !calm) {
+        c.strokeStyle = '#15171b'; c.lineWidth = Math.max(1, r * .22); c.beginPath(); c.moveTo(x + r * .7, y); c.lineTo(x + r * 1.7, y - r * .5); c.stroke();
+      } else if (p.pose === 'spray' && !calm) {
+        c.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 3; i++) { c.beginPath(); c.arc(x + r * (1 + Math.sin(v.t * 20 + i) * .3), y0 - r * (.2 + i * .25), r * .18, 0, 7); c.fill(); }
+      }
+      c.restore();
+    }
+    // Médicos (figuras de branco com a cruz vermelha); na saída de maca carregam o jogador entre os dois.
+    function drawMedic(c, it, base, calm) {
+      const { q, med, i } = it, [x, y0, s] = v.cam.p(q.x, Math.min(q.y, 109)), r = base * s * .82;
+      const fade = q.y > 104 ? clamp(1 - (q.y - 104) / 3, 0, 1) : 1;
+      if (fade <= 0) return;
+      if (i === 0 && med.phase === 'carry' && med.list[1]) {
+        const [x1, y1] = v.cam.p(med.list[1].x, Math.min(med.list[1].y, 109));
+        c.save(); c.globalAlpha = fade; c.strokeStyle = '#c9ced6'; c.lineWidth = Math.max(2, r * .9); c.lineCap = 'round';
+        c.beginPath(); c.moveTo(x, y0 - r * 1.2); c.lineTo(x1, y1 - r * 1.2); c.stroke(); c.restore();
+      }
+      drawFigure(c, x, y0, r, { jacket: '#f3f4f2', trim: '#d8262b', pants: '#2a3038', seed: 31 + i * 17, pose: med.phase === 'treat' ? 'sit' : med.phase === 'carry' ? 'carry' : '', moving: q.moving && !calm, ph: q.ph || 0, calm, fade, side: med.side });
+      if (r > 3) { c.save(); c.globalAlpha = fade; c.fillStyle = '#d8262b'; const cy = y0 - r * (med.phase === 'treat' ? 1.5 : 2.1); c.fillRect(x - r * .32, cy - r * .1, r * .64, r * .2); c.fillRect(x - r * .1, cy - r * .32, r * .2, r * .64); c.restore(); }
     }
     /* ---------- beira do campo: técnicos, comissão, reservas, quarto árbitro e objetos ----------
        Técnico e comissão são figuras (os jogadores, inclusive os reservas, continuam botões). Tudo reage só quando o
