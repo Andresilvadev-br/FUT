@@ -3950,13 +3950,25 @@
     const dt = frozen || snap ? 0 : real * mm.scale;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
+    // Chegou ao apito final na tela: o rodapé confere se já pode liberar o Continuar.
+    if (dir.ended && !mm.endSeen) { mm.endSeen = true; live.dirty = true; }
+    if (live.done && live.doneAt && !live.screenTimeout && performance.now() - live.doneAt > 45000) { live.screenTimeout = true; live.dirty = true; }
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
     mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf ||= tick => V2.eventClock(match, tick).label });
+  }
+  // Jogos que o motor já encerrou mas a tela ainda está mostrando (a animação alcança o apito final logo depois).
+  // O Continuar só libera quando todos chegam ao fim na tela; por segurança, nunca prende a rodada mais de 45 s.
+  function screensRunning() {
+    if (!live?.done || !upLive() || document.hidden) return 0;
+    live.doneAt ||= performance.now();
+    if (performance.now() - live.doneAt > 45000) return 0;
+    return (live.mms || []).filter(mm => mm.root.isConnected && !mm.dir.ended).length;
   }
   function liveMarkup() {
     if (!live) return '';
     const upcoming = live.waiting ? live.panels[nextStage()] : null;
-    const controls = live.subs !== null ? '' : live.done ? btn('Continuar', 'live-close', '', 'primary') :
+    const onScreen = screensRunning();
+    const controls = live.subs !== null ? '' : live.done ? (onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? ' jogos terminarem' : ' jogo terminar') + ' na tela</button>' : btn('Continuar', 'live-close', '', 'primary')) :
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
       btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') +
         '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn('Tela de jogo', 'screen-ui', '', 'small');
@@ -4171,7 +4183,7 @@
     const node = document.querySelector('#live');
     if (!node) return;
     // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
-    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? 'u' + upMatches().join(',') + '|' + live.upFeature + '|' + (document.documentElement.dataset.mob || '') : ''].join('|') : '';
+    const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? 'u' + upMatches().join(',') + '|' + live.upFeature + '|' + (document.documentElement.dataset.mob || '') : ''].join('|') : '';
     const current = node.querySelector('.live');
     if (!current || node.dataset.controls !== controls) {
       // Redesenho completo (pausa, velocidade, substituições): mantém a rolagem da lista de jogos e de cada painel.
@@ -4911,7 +4923,7 @@
       }
       case 'live-close': {
         await progressWrite;
-        if (!live?.done) return;
+        if (!live?.done || screensRunning()) return;
         const before = snapshot();
         const played = career.results.length, mineClub = selectedClub();
         V2.finishRound(career, live.round);

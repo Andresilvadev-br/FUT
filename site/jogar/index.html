@@ -32293,13 +32293,28 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const dt = frozen || snap ? 0 : real * mm.scale;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
+    if (dir.ended && !mm.endSeen) {
+      mm.endSeen = true;
+      live.dirty = true;
+    }
+    if (live.done && live.doneAt && !live.screenTimeout && performance.now() - live.doneAt > 45e3) {
+      live.screenTimeout = true;
+      live.dirty = true;
+    }
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
     mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf || (mm.clockOf = (tick) => V2.eventClock(match, tick).label) });
+  }
+  function screensRunning() {
+    if (!(live == null ? void 0 : live.done) || !upLive() || document.hidden) return 0;
+    live.doneAt || (live.doneAt = performance.now());
+    if (performance.now() - live.doneAt > 45e3) return 0;
+    return (live.mms || []).filter((mm) => mm.root.isConnected && !mm.dir.ended).length;
   }
   function liveMarkup() {
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
-    const controls = live.subs !== null ? "" : live.done ? btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
+    const onScreen = screensRunning();
+    const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
     const mode = live.subs !== null ? " subs-mode" : upLive() && mobileFocus() >= 0 ? " mm-mode up-mode" : splitView() ? " split-mode" : "";
     return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
   }
@@ -32550,7 +32565,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!live || ldrag) return;
     const node = document.querySelector("#live");
     if (!node) return;
-    const controls = live ? [live.done, live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? "u" + upMatches().join(",") + "|" + live.upFeature + "|" + (document.documentElement.dataset.mob || "") : ""].join("|") : "";
+    const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? "u" + upMatches().join(",") + "|" + live.upFeature + "|" + (document.documentElement.dataset.mob || "") : ""].join("|") : "";
     const current = node.querySelector(".live");
     if (!current || node.dataset.controls !== controls) {
       if (current && !current.classList.contains("subs-mode")) {
@@ -33656,7 +33671,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       case "live-close": {
         await progressWrite;
-        if (!(live == null ? void 0 : live.done)) return;
+        if (!(live == null ? void 0 : live.done) || screensRunning()) return;
         const before = snapshot();
         const played = career.results.length, mineClub = selectedClub();
         V2.finishRound(career, live.round);
