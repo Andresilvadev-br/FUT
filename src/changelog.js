@@ -3,6 +3,28 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.2.0',
+    date: '2026-12-15',
+    title: 'Beira do campo viva e torcida com identidade',
+    summary: 'Os técnicos ganham temperamento e reagem ao placar, a comissão e os reservas aparecem ao lado do banco, a comemoração do gol depende do momento do jogo e as torcidas dos clubes brasileiros cantam com seus apelidos.',
+    highlights: [
+      { demo: 'steps', title: 'Técnicos com temperamento', text: 'Cada técnico tem seu jeito: protesta, grita, põe a mão na cabeça, senta, anota na prancheta, bebe água e às vezes chuta a garrafinha, que o auxiliar busca. No fim, os dois se cumprimentam.' },
+      { demo: 'steps', title: 'Torcida com identidade', text: 'Os 64 clubes brasileiros do banco têm faixas com seus apelidos de verdade, e nos jogos grandes a torcida forma o mosaico com cartões (MENGÃO, LEÃO, TIMÃO...).' }
+    ],
+    novidades: [
+      'Auxiliar técnico, quarto árbitro, isopor com garrafas, reservas no banco e dois jogadores aquecendo de colete.',
+      'Comemoração conforme o placar: perdendo, quem marcou busca a bola no gol; no empate ou na virada, festa longa; na goleada, comemoração contida.'
+    ],
+    melhorias: [
+      'As faixas da torcida ficam penduradas na arquibancada, à vista, e o setor visitante mostra o apelido do clube de fora.',
+      'As marcas dos lances no estádio (escanteio, defesa, cartões, trave, falta, atendimento) são desenhos próprios, sem emojis.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'O intervalo só abre quando a animação chega ao apito: a partida não volta mais aos 42 minutos do primeiro tempo.'
+    ]
+  },
+  {
     version: '2.1.3',
     date: '2026-12-15',
     title: 'Técnicos sem vaivém',
