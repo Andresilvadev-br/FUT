@@ -19191,6 +19191,23 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.2",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Match Loop Hotfix",
+    "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Preserva o estádio e os canvases ao alterar controles da partida."
+    ],
+    "otimizacoes": [
+      "Menos trabalho repetitivo no histórico de eventos e salvamento periódico fora do callback gráfico."
+    ],
+    "correcoes": [
+      "Limita lotes de recuperação de atraso no modo 2.5D e libera recursos de painéis desmontados."
+    ]
+  },
+  {
     "version": "2.15.1",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · Fluid Performance Hotfix",
@@ -32640,7 +32657,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.2", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -35472,8 +35489,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return '<div class="upx-grid n' + list.length + (portrait ? " port" : "") + '" style="--cols:' + layout.cols + ";--rows:" + layout.rows + '">' + ordered.map((index, i) => upPanelMarkup(index, layout.areas[i])).join("") + "</div>";
   }
   function mobileMount() {
+    var _a2, _b2;
     const roots = [...document.querySelectorAll("#live .upx")];
     if (!live) return;
+    for (const old of live.mms || []) {
+      (_b2 = (_a2 = old.view).destroy) == null ? void 0 : _b2.call(_a2);
+      for (const timer of ["bubbleTimer", "lowerTimer", "goalTimer", "scoreTimer"]) clearTimeout(old[timer]);
+    }
+    live.upViews = {};
     if (!roots.length) {
       live.mm = null;
       live.mms = [];
@@ -35485,7 +35508,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.mmFeed || (live.mmFeed = {});
     live.upViews || (live.upViews = {});
     live.mms = roots.map((root) => {
-      var _a2;
+      var _a3;
       const index = Number(root.dataset.mm), entry = live.entries[index];
       let dir = live.mmDir[index], fresh = false;
       if (!dir) {
@@ -35501,7 +35524,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const mm = { index, root, dir, view: view2, el, model, key: dir.rosterKey || "", list: dir.rosterList, labels: dir.rosterLabels || (dir.rosterLabels = /* @__PURE__ */ new Map()), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
       if (live.slow && performance.now() < live.slow.until) {
         root.classList.add("slowmo");
-        (_a2 = root.querySelector(".upx-stage")) == null ? void 0 : _a2.setAttribute("data-slow", "1x · " + live.slow.label);
+        (_a3 = root.querySelector(".upx-stage")) == null ? void 0 : _a3.setAttribute("data-slow", "1x · " + live.slow.label);
       }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
@@ -35654,7 +35677,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
     }
     upClock(mm, match, clock);
-    mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
+    const progress = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
+    if (mm.el.progress.style.width !== progress) mm.el.progress.style.width = progress;
     if (!((_a2 = mm.el.stats.closest(".upx-float")) == null ? void 0 : _a2.hidden)) {
       const stats2 = mobileStats(view2);
       if (stats2 !== mm.stats) {
@@ -35796,10 +35820,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     el.className = "mm-banner show " + side + " " + view2;
     const cell = mm.root.querySelector(".upx-team." + side);
     if (cell) {
-      cell.classList.remove("scored");
-      void cell.offsetWidth;
       cell.classList.add("scored");
-      setTimeout(() => cell.classList.remove("scored"), 3200);
+      clearTimeout(mm.scoreTimer);
+      mm.scoreTimer = setTimeout(() => cell.classList.remove("scored"), 3200);
     }
     mm.root.classList.add("goal-" + side);
     clearTimeout(mm.goalTimer);
@@ -36171,8 +36194,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
     if (match.events.length > dir.seen) {
-      for (const event of match.events.slice(Math.max(0, dir.seen))) mobileEvent(event, entry, mm);
-      dir.seen = match.events.length;
+      const end = match.events.length;
+      for (let i = Math.max(0, dir.seen); i < end; i++) mobileEvent(match.events[i], entry, mm);
+      dir.seen = end;
     }
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
@@ -36209,7 +36233,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       live.dirty = true;
     }
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf || (mm.clockOf = (tick) => V2.eventClock(match, tick).label) });
+    const renderState = mm.renderState || (mm.renderState = { dir, labels: mm.labels, clockOf: (tick) => V2.eventClock(match, tick).label });
+    renderState.flash = flash;
+    renderState.running = running && !frozen;
+    renderState.minute = mm.minute;
+    mm.view.draw(renderState, live.last ?? performance.now());
   }
   function screensRunning() {
     if (!(live == null ? void 0 : live.done) || !upLive() || document.hidden) return 0;
@@ -36217,13 +36245,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (performance.now() - live.doneAt > 45e3) return 0;
     return (live.mms || []).filter((mm) => mm.root.isConnected && !mm.dir.ended).length;
   }
-  function liveMarkup() {
+  function liveControls() {
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
     const onScreen = screensRunning();
     const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
+    return controls;
+  }
+  function liveMarkup() {
+    if (!live) return "";
     const mode = live.subs !== null ? " subs-mode" : upLive() && mobileFocus() >= 0 ? " mm-mode up-mode" : splitView() ? " split-mode" : "";
-    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
+    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + liveControls() + "</footer></section></div>";
   }
   const SIM_STEP = 100;
   const MOBILE_STEP = 250;
@@ -36273,7 +36305,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     current.acc = running ? current.acc + elapsed : 0;
     let steps = 0;
     const stepMs = current.mm ? MOBILE_STEP : SIM_STEP;
-    while (live === current && current.acc >= stepMs && steps < 8) {
+    const maxSteps = current.mm ? 1 : 8;
+    if (current.mm) current.acc = Math.min(current.acc, stepMs * 2);
+    while (live === current && current.acc >= stepMs && steps < maxSteps) {
       current.acc -= stepMs;
       steps++;
       const start = performance.now();
@@ -36283,7 +36317,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       liveStats.simMs += spent;
       liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
     }
-    if (steps >= 8) current.acc = 0;
+    if (!current.mm && steps >= 8) current.acc = 0;
     if (live === current && current.dirty) {
       current.dirty = false;
       const start = performance.now();
@@ -36328,24 +36362,33 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.panels.forEach((panel, n) => {
       if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step;
     });
-    for (const entry of live.entries) {
+    for (const [index, entry] of live.entries.entries()) {
       if (!entry.match || sequential && entry.panel !== live.stage) continue;
       const until = ((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick;
       const stopAtBreak = () => entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
       const needsCoach = (event) => !entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === "red" || event.type === "injury" && !entry.match.teams[event.side].ai);
-      const held = live.queue.some((item) => item.entry === live.entries.indexOf(entry));
+      const held = live.queue.some((item) => item.entry === index);
       let budget = step * 2;
       while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak() && budget-- > 0) {
         const count2 = entry.match.events.length;
         entry.match.step();
-        if (entry.match.events.length > count2 && entry.match.events.slice(count2).some(needsCoach)) break;
+        let intervene = false;
+        for (let i = count2; i < entry.match.events.length; i++) if (needsCoach(entry.match.events[i])) {
+          intervene = true;
+          break;
+        }
+        if (intervene) break;
       }
-      const index = live.entries.indexOf(entry);
-      const goals = entry.match.events.filter((event) => event.type === "goal").length;
+      const events = entry.match.events;
+      let goals = entry.goalsSeen || 0;
+      const goalCursor = entry.goalCursor ?? 0;
+      if (goalCursor > events.length) goals = 0;
+      for (let i = goalCursor > events.length ? 0 : goalCursor; i < events.length; i++) if (events[i].type === "goal") goals++;
       if (goals > (entry.goalsSeen || 0)) entry.goalTick = live.tick;
       entry.goalsSeen = goals;
-      const events = entry.match.events;
-      for (const event of events.slice(entry.checkedEvents || 0)) {
+      entry.goalCursor = events.length;
+      for (let i = entry.checkedEvents || 0; i < events.length; i++) {
+        const event = events[i];
         if (needsCoach(event)) queueIntervention(index, event.side, event.type);
       }
       entry.checkedEvents = events.length;
@@ -36358,7 +36401,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
     const running = live.entries.some((entry) => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
-    saveLiveProgress(live.paused || live.waiting || live.done);
+    const forceSave = live.paused || live.waiting || live.done;
+    if (forceSave || !live.mm) saveLiveProgress(forceSave);
+    else scheduleLiveProgress();
     if (paint) paintLive();
     else live.dirty = true;
   }
@@ -36384,6 +36429,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     log.queue = live.queue.map(({ entry, side, reason }) => ({ entry, side, reason }));
   }
   let progressWrite;
+  function scheduleLiveProgress() {
+    if (!live || live.saveScheduled || progressWrite || !career.liveLog || Date.now() - (live.savedAt || 0) < 4e3) return;
+    const current = live;
+    current.saveScheduled = true;
+    const run = () => {
+      current.saveScheduled = false;
+      if (live === current) saveLiveProgress();
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 1e3 });
+    else setTimeout(run, 0);
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || pending || !force && Date.now() - (live.savedAt || 0) < 4e3) return;
     if (progressWrite) {
@@ -36441,7 +36497,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     if (!entries.length) live.done = true;
     live.introWait = resumeAt === null && upLive() && window.UltraPitch.get().entrance && !window.UltraPitch.reduced();
-    for (const entry of entries) if (entry.match) entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
+    for (const entry of entries) if (entry.match) {
+      entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
+      entry.goalCursor = entry.match.events.length;
+    }
     if (resumeAt !== null) {
       live.tick = resumeAt;
       live.paused = true;
@@ -36501,6 +36560,15 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!node) return;
     const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? "u" + upMatches().join(",") + "|" + live.upFeature + "|" + (document.documentElement.dataset.mob || "") : ""].join("|") : "";
     const current = node.querySelector(".live");
+    const layoutKey = live.subs === null && upLive() && mobileFocus() >= 0 ? [upMatches().join(","), live.upFeature, live.expanded, document.documentElement.dataset.mob || ""].join("|") : "";
+    if (current && node.dataset.controls && layoutKey && node.dataset.upLayout === layoutKey && live.mm && node.dataset.controls !== controls) {
+      const footer = current.querySelector("footer.actions");
+      if (footer) {
+        const html = liveControls();
+        if (footer.innerHTML !== html) footer.innerHTML = html;
+      }
+      node.dataset.controls = controls;
+    }
     if (!current || node.dataset.controls !== controls) {
       if (current && !current.classList.contains("subs-mode")) {
         live.listScroll = ((_a2 = current.querySelector(".live-main")) == null ? void 0 : _a2.scrollTop) || 0;
@@ -36508,6 +36576,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
+      node.dataset.upLayout = layoutKey;
       if (live) {
         live.parts = null;
         live.mainHtml = live.subs !== null ? liveMain() : null;
@@ -36840,7 +36909,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (draft.coaches.some((coach) => !coach.name.trim() || !coach.clubId)) throw Error("Preencha o nome e escolha o clube de cada treinador.");
   }
   function stopLive() {
-    if (live) cancelAnimationFrame(live.frame);
+    var _a2, _b2;
+    if (live) {
+      cancelAnimationFrame(live.frame);
+      for (const mm of live.mms || []) {
+        (_b2 = (_a2 = mm.view).destroy) == null ? void 0 : _b2.call(_a2);
+        for (const timer of ["bubbleTimer", "lowerTimer", "goalTimer", "scoreTimer"]) clearTimeout(mm[timer]);
+      }
+    }
     live = null;
     cinema.gameActive(false);
   }

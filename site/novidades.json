@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.2",
+  "date": "2026-12-15",
+  "title": "UltraPitch 2D · Match Loop Hotfix",
+  "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
+  "items": [
+   "Preserva o estádio e os canvases ao alterar controles da partida."
+  ]
+ },
+ {
   "version": "2.15.1",
   "date": "2026-12-15",
   "title": "UltraPitch 2D · Fluid Performance Hotfix",
@@ -28,17 +37,6 @@
    "Entrada aos poucos: no aquecimento ainda tem lugar vazio e o estádio enche até os 15 minutos (a fila das catracas lá fora continua até os 30).",
    "Mosaico em etapas antes do jogo e na volta do intervalo, em vez de ficar parado o jogo inteiro.",
    "Bandeirões cobrindo vários setores seguidos, com as cores do clube (e um no setor visitante quando o gol é deles)."
-  ]
- },
- {
-  "version": "2.13.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 7 de 15: Ultra Celebration",
-  "summary": "Gol agora tem personalidade: 15 comemorações diferentes escolhidas pelo placar, reações de verdade de quem sofreu, apito final com o vencedor vibrando e o vencido no chão, e, quando a final é decidida no jogo, o capitão ergue a taça no meio-campo e o time dá a volta olímpica. Os jogadores continuam botões: só ganham braços enquanto comemoram.",
-  "items": [
-   "Comemorações novas: aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio (só fora de casa), apontar e abraçar o garçom.",
-   "O tom do placar escolhe a comemoração: empate ou virada explode, goleada é contida, quem ainda perde busca a bola no gol. A mesma não se repete em seguida.",
-   "Quem sofreu o gol reage: o defensor mais perto senta no gramado, dois põem as mãos na cabeça, o resto fica cabisbaixo e o capitão bate palmas para chamar o time."
   ]
  }
 ]

@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.2",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Match Loop Hotfix",
+    "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Preserva o estádio e os canvases ao alterar controles da partida."
+    ],
+    "otimizacoes": [
+      "Menos trabalho repetitivo no histórico de eventos e salvamento periódico fora do callback gráfico."
+    ],
+    "correcoes": [
+      "Limita lotes de recuperação de atraso no modo 2.5D e libera recursos de painéis desmontados."
+    ]
+  },
+  {
     "version": "2.15.1",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · Fluid Performance Hotfix",
