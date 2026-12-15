@@ -66,6 +66,7 @@ mkdirSync(out, { recursive: true });
           if (stress && elapsed >= 1000 + fired * 3000 && fired < 5) {
             view.touchTest.flares('home'); view.touchTest.flares('away');
             view.touchTest.ola(); view.touchTest.mosaic(); view.touchTest.bandeirao('home'); view.touchTest.kick('home');
+            view.touchTest.empty(fired % 2 ? .15 : .65, fired % 2 ? .05 : .35);
             fired++;
           }
           const a = performance.now(), drawn = view.draw(state, now), cost = performance.now() - a;
@@ -82,9 +83,20 @@ mkdirSync(out, { recursive: true });
               while (stamps[i] - stamps[left] >= 1000) left++;
               if (stamps[i] - stamps[0] >= 1000) { const fps = i - left + 1; minFps = Math.min(minFps, fps); if (fps < target - 10) violations++; }
             }
+            // Uma média de 60 FPS pode esconder um congelamento isolado: mede cada intervalo,
+            // o 1% mais lento e as janelas de 250 ms, além da janela de um segundo.
+            let shortLeft = 0, shortViolations = 0;
+            for (let i = 0; i < stamps.length; i++) {
+              while (stamps[i] - stamps[shortLeft] >= 250) shortLeft++;
+              if (stamps[i] - stamps[0] >= 250 && (i - shortLeft + 1) * 4 < target - 10 - 4) shortViolations++;
+            }
+            const sorted = gaps.slice().sort((x, y) => y - x), tail = sorted.slice(0, Math.max(1, Math.ceil(sorted.length * .01)));
+            const onePercentLow = tail.length ? 1000 * tail.length / tail.reduce((x, y) => x + y, 0) : 0;
+            // Dois períodos do monitor = ao menos um frame perdido em taxa nativa.
+            const stalls = gaps.filter(g => g > 1.75 * 1000 / target + 1).length;
             const avg = work.reduce((x, y) => x + y, 0) / Math.max(1, work.length);
             const fps = stamps.length > 1 ? 1000 * (stamps.length - 1) / (stamps.at(-1) - stamps[0]) : 0;
-            done({ avg, p95: q(work, .95), p99Gap: q(gaps, .99), max: Math.max(0, ...gaps), slow: gaps.filter(g => g > 1000 / (target - 10) + 1).length, fps, minFps: Number.isFinite(minFps) ? minFps : 0, violations, minScale, target });
+            done({ avg, p95: q(work, .95), p99Gap: q(gaps, .99), max: Math.max(0, ...gaps), slow: gaps.filter(g => g > 1000 / (target - 10) + 1).length, fps, minFps: Number.isFinite(minFps) ? minFps : 0, violations, shortViolations, stalls, onePercentLow, minScale, target });
           }
         };
         requestAnimationFrame(loop);
@@ -95,8 +107,8 @@ mkdirSync(out, { recursive: true });
     shots.push({ name, file, ms: combo.ms });
   }
   writeFileSync(out + '/index.json', JSON.stringify({ shots, errors }, null, 1));
-  for (const s of shots) console.log(s.name.padEnd(34), 'média', s.ms.avg.toFixed(2), 'ms  p95', s.ms.p95.toFixed(2), 'fps', s.ms.fps.toFixed(0), 'pior intervalo', s.ms.max.toFixed(0), 'ms  quedas', s.ms.slow, 'mínimo 1s', s.ms.minFps, 'violações', s.ms.violations, 'escala mínima', s.ms.minScale);
+  for (const s of shots) console.log(s.name.padEnd(34), 'média', s.ms.avg.toFixed(2), 'ms  p95', s.ms.p95.toFixed(2), 'fps', s.ms.fps.toFixed(0), 'pior intervalo', s.ms.max.toFixed(0), 'ms  quedas', s.ms.slow, 'mínimo 1s', s.ms.minFps, 'violações', s.ms.violations, 'violações 250ms', s.ms.shortViolations, 'travadas', s.ms.stalls, '1% low', s.ms.onePercentLow.toFixed(1), 'escala mínima', s.ms.minScale);
   console.log(shots.length + ' imagens em ' + out + (errors.length ? '\nerros:\n' + errors.slice(0, 10).join('\n') : ''));
   await browser.close();
-  if (strict && (errors.length || !shots.length || shots.some(s => s.ms.minFps < target - 10 || s.ms.violations > 0))) process.exitCode = 1;
+  if (strict && (errors.length || !shots.length || shots.some(s => s.ms.minFps < target - 10 || s.ms.violations > 0 || s.ms.shortViolations > 0 || s.ms.stalls > 0 || s.ms.onePercentLow < target - 10))) process.exitCode = 1;
 })();
