@@ -3386,7 +3386,7 @@
       if (f.on && node && umx && !reduceMotion()) { try { umx.animate(node, { opacity: 1, scale: 1 }, { spring: 'snappy', from: { opacity: 0, scale: .94 } }); } catch { /* sem animação */ } }
     }
     const mm = live.mms?.find(item => item.index === index);
-    if (mm) { mm.xiKey = ''; mm.stats = ''; mm.feedLen = -1; mobilePaintOne(mm); }
+    if (mm) { mm.xiKey = ''; mm.stats = ''; mm.feedLen = -1; mm.avoidAt = 0; mobilePaintOne(mm); }
   }
   // Arrastar um painel flutuante pelo título (posição guardada em % do quadro, vale para a rodada inteira).
   function upFloatDrag(event) {
@@ -3613,8 +3613,9 @@
     // O relógio mostra o minuto do lance que está na tela (o mesmo do placar, da narração e do resumo do intervalo);
     // sem lance em andamento, o relógio do motor.
     const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
-    mm.minute = lagTick != null ? V2.eventClock(match, lagTick).minute : live.done || match.finished ? 90 : (clock || V2.liveClock(match)).minute ?? mm.minute;
-    const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" :
+    const visualClock = lagTick != null ? V2.eventClock(match, lagTick) : null;
+    mm.minute = visualClock ? visualClock.minute : live.done || match.finished ? 90 : Math.floor((clock || V2.liveClock(match)).progress * (match.period > 2 ? 120 : 90));
+    const label = visualClock ? visualClock.label + "'" :
       live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
   }
@@ -4009,11 +4010,14 @@
   function upFrameOne(mm, elapsed, snap) {
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
+    const auditStart = perfAudit ? performance.now() : 0;
     if (match.events.length > dir.seen) {
       const end = match.events.length;
       for (let i = Math.max(0, dir.seen); i < end; i++) mobileEvent(match.events[i], entry, mm);
       dir.seen = end;
     }
+    if (perfAudit) perfSample('eventIntake', performance.now() - auditStart);
+    const visualStart = perfAudit ? performance.now() : 0;
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === 'half_time');
     // Ritmo: acompanha a velocidade escolhida e acelera um pouco quando os lances se acumulam.
@@ -4044,13 +4048,16 @@
     if (dt > .06) { dir.update(dt / 2, ctx); dir.update(dt / 2, ctx); }
     else dir.update(dt, ctx);
     mm.t += dt;
+    if (perfAudit) perfSample('director', performance.now() - visualStart);
     // Chegou ao apito final na tela: o rodapé confere se já pode liberar o Continuar.
     if (dir.ended && !mm.endSeen) { mm.endSeen = true; live.dirty = true; }
     if (live.done && live.doneAt && !live.screenTimeout && performance.now() - live.doneAt > 45000) { live.screenTimeout = true; live.dirty = true; }
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
     const renderState = mm.renderState ||= { dir, labels: mm.labels, clockOf: tick => V2.eventClock(match, tick).label };
     renderState.flash = flash; renderState.running = running && !frozen; renderState.minute = mm.minute;
-    mm.view.draw(renderState, live.last ?? performance.now());
+    const drawStart = perfAudit ? performance.now() : 0;
+    const drawn = mm.view.draw(renderState, live.last ?? performance.now());
+    if (perfAudit && drawn) perfSample('canvas', performance.now() - drawStart);
   }
   // Jogos que o motor já encerrou mas a tela ainda está mostrando (a animação alcança o apito final logo depois).
   // O Continuar só libera quando todos chegam ao fim na tela; por segurança, nunca prende a rodada mais de 45 s.
@@ -4081,6 +4088,25 @@
   // No celular a partida é assistida no campinho animado: 1x fica bem mais calmo (≈ 2,5 min por jogo) para dar
   // tempo de ver as jogadas; 2x/4x/8x aceleram a partir daí.
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
+  // Diagnóstico opcional: histogramas limitados, sem gravar logs a cada quadro.
+  let perfAudit = null;
+  function perfSample(key, ms) {
+    if (!perfAudit) return;
+    const series = perfAudit[key] ||= { count: 0, sum: 0, max: 0, over8: 0, over16: 0, samples: [] };
+    series.sum += ms; series.max = Math.max(series.max, ms);
+    if (ms > 8) series.over8++; if (ms > 16.67) series.over16++;
+    series.samples[series.count++ % 2048] = ms;
+  }
+  window.__brasfcPerf = command => {
+    if (command === 'start') { perfAudit = {}; return true; }
+    if (command === 'stop') { perfAudit = null; return true; }
+    if (!perfAudit) return null;
+    return Object.fromEntries(Object.entries(perfAudit).map(([key, s]) => {
+      const values = s.samples.slice().sort((a,b)=>a-b);
+      return [key, { count: s.count, avg: s.sum / s.count, max: s.max, over8: s.over8, over16: s.over16,
+        p95: values[Math.floor((values.length - 1) * .95)], p99: values[Math.floor((values.length - 1) * .99)] }];
+    }));
+  };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
   window.__brasfcTest = { live: () => live && { slow: Boolean(live.slow && performance.now() < live.slow.until), speed: live.speed, syncWait: live.syncWait || 0, tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
     mms: () => (live?.mms || []).map(mm => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, scale: mm.scale, connected: mm.root.isConnected })), mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
@@ -4124,6 +4150,7 @@
           current.tickCredit -= ticks; count += ticks; current.lastSimAt = now;
           const spent = performance.now() - at;
           liveStats.steps++; liveStats.simMs += spent; liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
+          if (perfAudit) perfSample('simulation', spent);
           if (current.paused || current.waiting || current.done || current.subs !== null) break;
         }
       } else { current.tickCredit = 0; current.pacePressure = 1; }
@@ -4133,6 +4160,7 @@
         current.dirty = false; current.lastPaintAt = now;
         const at = performance.now(); paintLive();
         liveStats.paints++; liveStats.paintMs += performance.now() - at;
+        if (perfAudit) perfSample('hud', performance.now() - at);
       }
       return;
     }
@@ -4548,8 +4576,15 @@
     return quiet ? writing : cinema.saving(writing);
   }
   function commit(target, state, expected) {
+    const cloneAt = perfAudit ? performance.now() : 0;
     const copy = structuredClone(state);
-    const writing = writeTail.then(() => saveStore.save(target, copy, saveSummary(target, copy), expected()));
+    if (perfAudit) perfSample('saveClone', performance.now() - cloneAt);
+    const writing = writeTail.then(() => {
+      const at = perfAudit ? performance.now() : 0;
+      const saving = saveStore.save(target, copy, saveSummary(target, copy), expected());
+      if (perfAudit) perfSample('saveSubmit', performance.now() - at);
+      return saving;
+    });
     writeTail = writing.catch(() => {});
     return writing.then(result => {
       saves = result.saves;

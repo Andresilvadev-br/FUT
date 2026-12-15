@@ -1729,7 +1729,9 @@
       const r = d.replay, rec = r?.frames || d.rec;
       if (!r || !rec?.length) return null;
       const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
-      let i = rec.findIndex(f => f.t > at); if (i < 0) i = rec.length - 1;
+      // Busca binária do quadro gravado, preservando a interpolação e a ordem dos frames.
+      let lo = 0, hi = rec.length; while (lo < hi) { const mid = (lo + hi) >>> 1; if (rec[mid].t > at) hi = mid; else lo = mid + 1; }
+      const i = Math.min(lo, rec.length - 1);
       const b = rec[i], a = rec[Math.max(0, i - 1)], k = b.t > a.t ? clamp((at - a.t) / (b.t - a.t), 0, 1) : 1;
       const lerp = (u, w) => u + (w - u) * k, players = new Map(), before = new Map(a.players.map(p => [p.id, p]));
       for (const q of b.players) { const o = before.get(q.id) || q; players.set(q.id, { ...q, x: lerp(o.x, q.x), y: lerp(o.y, q.y) }); }
@@ -1857,10 +1859,13 @@
         // trave, fora), pênaltis, substituições e expulsões nunca são pulados: aparecem quando acontecem na tela.
         // O lance pulado continua na fila na sua vez: o texto só aparece quando a tela chega nele, nunca antes de um
         // lance anterior que ainda está sendo mostrado.
-        while (d.queue.filter(item => !item.textOnly).length > 7) {
-          const i = d.queue.findIndex(item => !item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
-          if (i < 0) break;
-          d.queue[i].textOnly = true;
+        let animated = 0;
+        for (const item of d.queue) if (!item.textOnly) animated++;
+        if (animated > 7) for (const item of d.queue) {
+          if (!item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
+            item.textOnly = true;
+            if (--animated <= 7) break;
+          }
         }
       },
       update,
@@ -1890,7 +1895,13 @@
       get intro() { return !!d.intro; },
       // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
       get replayActive() { return !!d.replay; }, get replayHighlight() { return d.replay?.hl != null; },
-      get replay() { return d.replay ? replayFrame() : null; }, get replayCount() { return d.replayN || 0; },
+      get replay() {
+        if (!d.replay) { d.replayCache = null; return null; }
+        if (d.replayCache?.replay !== d.replay || d.replayCache.time !== d.t) {
+          d.replayCache = { replay: d.replay, time: d.t, frame: replayFrame() };
+        }
+        return d.replayCache.frame;
+      }, get replayCount() { return d.replayN || 0; },
       skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, set replayMode(m) { d.replayMode = m; }, set highlights(on) { d.hlOn = Boolean(on); }, get clips() { return d.clips?.length || 0; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;

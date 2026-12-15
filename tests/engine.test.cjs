@@ -117,3 +117,28 @@ test('importar ZIP de base e aplicar patch preserva id, csv e divisões', async 
   assert.equal(Object.keys(patched.catalog.clubs).length, 4);
   await assert.rejects(V2Packs.fromFiles([new Blob(['arquivo inválido'])], null), /ZIP/);
 });
+
+test('estatísticas incrementais ao vivo preservam totais, xG, defesas e destaques', () => {
+  const events = [];
+  const match = { events, tick: 0, finished: false, period: 1, half: 1, phase: 'play', elapsedMinute: 0,
+    possession: { home: 0, away: 0 }, score: { home: 0, away: 0 }, periodStarts: [0],
+    minuteLabel: () => "1'", player: id => ({ name: id || '' }) };
+  const add = (type, side, data = {}) => { events.push({ type, side, tick: ++match.tick, player: 'p', data }); return V2.liveView(match); };
+  assert.equal(V2.liveView(match).home.shots, 0);
+  for (let i=0;i<100;i++) add('shot','home',{xg:.0049});
+  add('shot_saved','away'); add('goal','home'); add('goal','away',{ownGoal:true});
+  add('pass','away'); add('pass_fail','away'); add('tackle','away'); add('yellow','away');
+  const view = V2.liveView(match);
+  assert.equal(view.home.shots,100);
+  assert.equal(view.home.xg,.49);
+  assert.equal(view.home.onTarget,2);
+  assert.equal(view.away.onTarget,0);
+  assert.equal(view.away.passErrors,1);
+  assert.equal(view.away.tackles,1);
+  assert.equal(view.away.yellows,1);
+  assert.deepEqual(view.highlights.map(x=>x.type),['goal','goal','yellow']);
+  assert.equal(V2.liveView(match),view);
+  match.events = [];
+  assert.equal(V2.liveView(match).home.shots,0);
+  assert.equal(V2.liveView(match).highlights.length,0);
+});
