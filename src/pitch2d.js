@@ -866,7 +866,8 @@
       const header = Boolean(shot?.data?.header || outcome?.data?.header);
       const build = shot?.data?.buildup || outcome?.data?.buildup || null;
       const steps = [];
-      // Bola já no último terço com o time atacando (cruzamento, falta): finaliza direto.
+      const target = build?.at ? shotSpot(side, header, false, build.at) : null;
+      // Bola já no último terço: só finaliza direto se o ponto do motor for respeitado.
       const ready = () => d.poss === side && ballU(side) >= 62 && ownerP()?.side === side;
       steps.push(S(0, () => fire(shot)));
       // Gol anulado por impedimento: a jogada mostra o finalizador recebendo à frente da linha da zaga.
@@ -876,9 +877,23 @@
         if (ready()) {
           const own = ownerP();
           if (own === shooter) return [];
-          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
+          return [passTo(shooter, () => target || [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
         }
         return buildPlay(side, shooter, assist, header, build);
+      }));
+      if (!offside && target) steps.push(lazy(() => {
+        // Não transforma uma chance de dentro da área em um chute de 25 metros.
+        // O atacante conduz até o ponto, sem teleportar bola/jogador nem congelar a defesa.
+        const carry = lazy(() => {
+          const distance = meters(shooter.x, shooter.y, target[0], target[1]);
+          if (distance < 1.2 && atBall(shooter)) return [];
+          return [reach(shooter), S(Math.max(.65, distance / 6 + .7), () => { giveTo(shooter); d.drib = { x: target[0], y: target[1] }; }, {
+            pace: 1.2, done: () => d.stepT > .15 && meters(shooter.x, shooter.y, target[0], target[1]) < .8, end: () => { d.drib = null; }
+          })];
+        });
+        if (ownerP() === shooter) return [carry];
+        if (ownerP()?.side === side) return [passTo(shooter, () => target, { speed: 34, loft: header ? 6 : 0 }), carry];
+        return [winBall(side), lazy(() => ownerP() === shooter ? [carry] : [passTo(shooter, () => target, { speed: 34 }), carry])];
       }));
       steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
@@ -928,8 +943,12 @@
     function shotSpot(side, header, far = false, at = null) {
       // Ponto real do chute no motor (dentro de limites seguros para a trajetória).
       if (at) {
-        const u = clamp(U(side, at[0]), header ? 86 : 70, 95), v = clamp(V(side, at[1]), header ? 38 : 18, header ? 62 : 82);
-        return [X(side, u), Y(side, v)];
+        // Coordenadas percentuais do campo de 105 × 68 m. A área começa em 84,29%.
+        const rawU = U(side, at[0]), rawV = V(side, at[1]);
+        const boxU = 100 - 16.5 / 105 * 100, boxV = 40.32 / 68 * 50;
+        const inside = rawU >= boxU && Math.abs(rawV - 50) <= boxV;
+        const u = clamp(rawU, inside ? boxU + 2 : 64, 95), v = clamp(rawV, inside ? 50 - boxV + 2 : 5, inside ? 50 + boxV - 2 : 95);
+        return [X(side, !inside && Math.abs(v - 50) <= boxV ? Math.min(u, boxU - 2) : u), Y(side, v)];
       }
       return header ? [X(side, rand(87, 93)), Y(side, rand(40, 60))] : far ? [X(side, rand(73, 79)), Y(side, rand(36, 64))] : [X(side, rand(80, 89)), Y(side, rand(33, 67))];
     }
