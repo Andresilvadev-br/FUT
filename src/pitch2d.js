@@ -47,7 +47,8 @@
     const nearest = (list, x, y, skip) => { let best = null, dist = Infinity; for (const p of list) { if (p === skip) continue; const m = meters(p.x, p.y, x, y); if (m < dist) { dist = m; best = p; } } return best; };
     const forwardMost = side => field(side).sort((a, b) => b.f - a.f)[0];
     const fire = ev => { if (ev && !ev.fired) { ev.fired = true; try { ev.reveal?.(); } catch (error) { console.error(error); } } };
-    const mark = (x, y, icon, dur = 1.4) => { d.mark = { x, y, icon, until: d.t + dur, id: (d.mark?.id || 0) + 1 }; };
+    // marca do lance: um ícone desenhado pelo renderizador (sem emoji) e um rótulo opcional
+    const mark = (x, y, icon, dur = 1.4, label = '') => { d.mark = { x, y, icon, label, until: d.t + dur, id: (d.mark?.id || 0) + 1 }; };
     const pose = (p, name, dur) => { if (p) { p.pose = name; p.poseUntil = d.t + dur; } };
 
     // ---------- tática ----------
@@ -484,7 +485,7 @@
       return [
         inNet(side),
         S(.4, null, { pace: .5 }),
-        S(1.5, () => { mark(d.ball.x, d.ball.y < 50 ? 4 : 96, '🚩 ' + label, 1.6); fire(ev); }, { pace: .3 }),
+        S(1.5, () => { mark(d.ball.x, d.ball.y < 50 ? 4 : 96, 'flag', 1.6, label); fire(ev); }, { pace: .3 }),
         S(.6, () => { place(X(def, 6), 50); giveTo(keeper(def)); }, { pace: .8 }),
         lazy(() => { const mate = choosePass(ownerP() || keeper(def), false); return mate ? [passTo(mate)] : []; }),
       ];
@@ -498,7 +499,7 @@
       if (save === 'corner') {
         // Espalma por cima ou pela linha de fundo: a bola sai e o escanteio (próximo lance) começa dali.
         out.push(S(0, () => {
-          fire(ev); mark(d.ball.x, d.ball.y, '🧤', 1);
+          fire(ev); mark(d.ball.x, d.ball.y, 'glove', 1);
           // Espalma por cima do travessão (a bola sobe antes da linha e cai atrás do gol, perto da bandeira).
           const u0 = U(side, d.ball.x), u1 = rand(103.5, 106), dir = V(side, d.ball.y) < 50 ? -1 : 1;
           let loft = 2;
@@ -511,7 +512,7 @@
       }
       if (save === 'rebound') {
         // Espalma para a frente: rebote na área, quem chegar primeiro fica com ela.
-        out.push(S(0, () => { fire(ev); mark(d.ball.x, d.ball.y, '🧤', 1); kick(X(side, rand(86, 92)), Y(side, rand(30, 70)), { speed: 18, side, shot: true }); if (gk) pose(gk, 'down', 1.2); }, { flight: true }));
+        out.push(S(0, () => { fire(ev); mark(d.ball.x, d.ball.y, 'glove', 1); kick(X(side, rand(86, 92)), Y(side, rand(30, 70)), { speed: 18, side, shot: true }); if (gk) pose(gk, 'down', 1.2); }, { flight: true }));
         out.push(Math.random() < .55 ? collect(side) : collect(def));
         return out;
       }
@@ -542,7 +543,7 @@
       const out = [];
       if (plan.post) {
         // Na trave: barulho no poste e a bola espirra para fora.
-        out.push(S(0, () => { mark(d.ball.x, d.ball.y, '💥 Trave', 1.2); d.woodwork = { until: d.t + .5 }; kick(X(side, rand(102, 105)), Y(side, 50 + plan.post * rand(POST + 3, POST + 10)), { speed: 20, loft: 1, side, shot: true }); }, { flight: true }));
+        out.push(S(0, () => { mark(d.ball.x, d.ball.y, 'post', 1.2, 'Trave'); d.woodwork = { until: d.t + .5 }; kick(X(side, rand(102, 105)), Y(side, 50 + plan.post * rand(POST + 3, POST + 10)), { speed: 20, loft: 1, side, shot: true }); }, { flight: true }));
         if (ev) ev.post = true;
       }
       // O finalizador lamenta (mãos na cabeça); chance clara perdida pesa mais.
@@ -641,7 +642,7 @@
         out.push(...relay(runners.filter(p => p !== shooter).slice(-2), { through: true, speed: 36 }));
         const spot = shotSpot(side, false, false, at);
         out.push(lazy(() => ownerP() === shooter ? [dribble(shooter, rand(8, 14), rand(-5, 5), .6)] : [passTo(shooter, () => spot, { through: true, speed: 36, over: p => p === shooter ? spot : null })]));
-        return [S(.01, () => mark(d.ball.x, d.ball.y, '⚡', .9)), ...out];
+        return [S(.01, () => mark(d.ball.x, d.ball.y, 'spark', .9)), ...out];
       }
       out.push(progress(side, kind === 'tiki' ? 70 : 60, kind === 'tiki' ? 7 : 3 + (t.abordagem === 1 ? 2 : 0) - (t.abordagem === 3 ? 1 : 0)));
       if (chain.length) out.push(...relay(chain.filter(p => p !== shooter && p !== crosser && p !== giver).slice(-2)));
@@ -721,7 +722,7 @@
       };
       return [
         // Goleiro cobrador (só quando o motor escolhe um goleiro batedor): ele sai da área dele para bater.
-        setPiece(shooter.keeper ? 6 : 3.2, () => { place(spotX, 50); d.poss = side; d.owner = null; mark(spotX, 50, 'Pênalti', 1.2); d.freeKeeper = shooter.keeper ? shooter.id : null; }, outside, 1.1),
+        setPiece(shooter.keeper ? 6 : 3.2, () => { place(spotX, 50); d.poss = side; d.owner = null; mark(spotX, 50, 'spot', 1.2, 'Pênalti'); d.freeKeeper = shooter.keeper ? shooter.id : null; }, outside, 1.1),
         S(.5, null, { pace: .4, over: outside }),
         S(.55, null, { pace: .9, over: p => p === shooter ? [spotX - (side === 'home' ? 1 : -1), 50] : outside(p) }),
         strike(side, shooter, outcome, { penalty: true, shot: d.penaltyShot, over: p => p === shooter ? null : outside(p) }),
@@ -794,7 +795,7 @@
         return spots.get(p.id) || null;
       };
       const steps = [
-        setPiece(3.2, () => { place(fx, fy); d.poss = side; d.owner = null; fire(ev); mark(fx, top ? 4 : 96, '⚑', 1.4); }, setup, 1),
+        setPiece(3.2, () => { place(fx, fy); d.poss = side; d.owner = null; fire(ev); mark(fx, top ? 4 : 96, 'corner', 1.4); }, setup, 1),
         S(.35, () => { if (taker) giveTo(taker); }, { over: setup, pace: .6 }),
       ];
       const aimX = X(side, rand(89, 94)), aimY = Y(side, rand(42, 58));
@@ -856,7 +857,7 @@
       steps.push(S(1.05, () => {
         d.drib = null; d.owner = null;
         pose(victim, 'down', 1.4 + cards.length * .9);
-        mark(d.ball.x, d.ball.y, penalty ? 'Pênalti!' : '✋', 1.2);
+        mark(d.ball.x, d.ball.y, penalty ? 'spot' : 'hand', 1.2, penalty ? 'Pênalti!' : '');
         fire(ev);
       }, { pace: .3 }));
       for (const card of cards) steps.push(...cardPlay(card));
@@ -894,7 +895,7 @@
           const spotU = clamp(line + 3, 72, 94), spotV = clamp(V(side, runner.y), 20, 80);
           return [passTo(runner, () => [X(side, spotU), Y(side, spotV)], { over: p => p === runner ? [X(side, spotU), Y(side, spotV)] : null })];
         }),
-        S(.95, () => { d.owner = null; mark(d.ball.x, d.ball.y < 50 ? 3 : 97, '🚩', 1.2); fire(ev); }, { pace: .3 }),
+        S(.95, () => { d.owner = null; mark(d.ball.x, d.ball.y < 50 ? 3 : 97, 'flag', 1.2); fire(ev); }, { pace: .3 }),
         lazy(() => { const taker = nearest(field(def), d.ball.x, d.ball.y); return taker ? [S(.6, () => { d.poss = def; }, { over: p => p === taker ? [d.ball.x, d.ball.y] : null, end: () => giveTo(taker) })] : []; }),
       ];
     }
@@ -903,16 +904,16 @@
       return [S(.95, () => {
         d.owner = null; d.drib = null;
         if (p) { p.card = ev.type === 'red' ? 'r' : 'y'; p.cardUntil = d.t + 1.8; }
-        if (p) mark(p.x, p.y, ev.type === 'red' ? '🟥' : '🟨', 1.3);
+        if (p) mark(p.x, p.y, ev.type === 'red' ? 'red' : 'yellow', 1.3);
         fire(ev);
       }, { pace: .3 })];
     }
     function injuryPlay(ev) {
       const p = P(ev.player);
-      return [S(1.2, () => { d.owner = null; d.drib = null; pose(p, 'down', 1.4); if (p) mark(p.x, p.y, '✚', 1.2); fire(ev); }, { pace: .25 })];
+      return [S(1.2, () => { d.owner = null; d.drib = null; pose(p, 'down', 1.4); if (p) mark(p.x, p.y, 'medic', 1.2); fire(ev); }, { pace: .25 })];
     }
     function whistle(ev, pace = .25) {
-      return [S(1, () => { d.owner = null; d.drib = null; mark(50, 50, '⏱', 1.2); fire(ev); }, { pace, over: p => p.keeper ? null : [p.x, p.y] })];
+      return [S(1, () => { d.owner = null; d.drib = null; mark(50, 50, 'whistle', 1.2); fire(ev); }, { pace, over: p => p.keeper ? null : [p.x, p.y] })];
     }
 
     // ---------- fila ----------

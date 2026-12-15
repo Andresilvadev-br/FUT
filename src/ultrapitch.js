@@ -1133,7 +1133,7 @@ globalThis.UltraPitch = (() => {
       c.globalAlpha = 1;
       // Aviso no campo: deixa claro o que está acontecendo.
       if (t < END - 1) {
-        const text = festa ? '🎉 INVASÃO DE CAMPO · FESTA DA TORCIDA' : '📣 PROTESTO DA TORCIDA · INVASÃO DE CAMPO';
+        const text = festa ? 'INVASÃO DE CAMPO · FESTA DA TORCIDA' : 'PROTESTO DA TORCIDA · INVASÃO DE CAMPO';
         const size = clamp(v.W / 42, 11, 22), a = Math.min(1, t * 2, (END - 1 - t) * 2);
         c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
         const tw = c.measureText(text).width + size * 1.6, y = v.H * .8;
@@ -1459,14 +1459,54 @@ globalThis.UltraPitch = (() => {
         const shake = dir.woodwork && dir.woodwork.until > dir.t && Math.abs(ball.x - goal.x0) < 4 ? Math.sin(v.t * 70) * 1.2 : 0;
         if (inside || shake) drawFrame(c, goal, shake);
       }
-      // marca do lance (⚑, 🧤, etc.)
+      // marca do lance: ícone desenhado aqui (sem emoji) + rótulo
       const mk = dir.mark;
       if (mk && mk.icon) {
-        const [mx, my, ms] = cam.p(mk.x, mk.y);
-        c.font = '700 ' + Math.round(clamp(base * ms * 2.2, 10, 26)) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
-        c.fillStyle = '#fff'; c.fillText(mk.icon, mx, my - base * ms * 2.3);
+        const [mx, my, ms] = cam.p(mk.x, mk.y), sz = clamp(base * ms * 2.2, 10, 26), top = my - base * ms * 2.3;
+        const left = Math.max(0, (mk.until ?? 0) - (dir.t ?? 0)), a = clamp(left / .25, 0, 1);
+        c.save(); c.globalAlpha = a;
+        markIcon(c, mk.icon, mx, top - sz * .55, sz);
+        if (mk.label) {
+          c.font = '800 ' + Math.round(sz * .62) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'bottom';
+          const w = c.measureText(mk.label).width + sz * .6, y = top - sz * 1.15;
+          c.fillStyle = 'rgba(10,14,20,.78)'; c.beginPath(); c.roundRect(mx - w / 2, y - sz * .78, w, sz * .82, sz * .3); c.fill();
+          c.fillStyle = '#fff'; c.fillText(mk.label, mx, y - sz * .06);
+        }
+        c.restore();
       }
       void dt;
+    }
+    // Ícones das marcas de lance, em vetor (bandeira, luva, trave, falta, cartões, maca, apito, pênalti)
+    function markIcon(c, kind, x, y, sz) {
+      const u = sz / 10; c.save(); c.translate(x, y); c.lineJoin = 'round'; c.lineCap = 'round';
+      c.shadowColor = 'rgba(0,0,0,.45)'; c.shadowBlur = u * 1.5; c.shadowOffsetY = u * .4;
+      const stick = () => { c.strokeStyle = '#e9e6df'; c.lineWidth = u * .9; c.beginPath(); c.moveTo(-u * 3, u * 5); c.lineTo(-u * 3, -u * 5); c.stroke(); };
+      if (kind === 'flag') { stick(); c.fillStyle = '#f2c230'; c.fillRect(-u * 3, -u * 5, u * 3.2, u * 3.6); c.fillStyle = '#d8392b'; c.fillRect(-u * .2, -u * 5, u * 3.2, u * 3.6); }
+      else if (kind === 'corner') { stick(); c.fillStyle = '#f2c230'; c.beginPath(); c.moveTo(-u * 3, -u * 5); c.lineTo(u * 4, -u * 3.2); c.lineTo(-u * 3, -u * 1.4); c.fill(); }
+      else if (kind === 'yellow' || kind === 'red') { c.rotate(.18); c.fillStyle = kind === 'red' ? '#d8262b' : '#f6cf1f'; c.beginPath(); c.roundRect(-u * 2.6, -u * 4, u * 5.2, u * 7.6, u * .7); c.fill(); }
+      else if (kind === 'glove') {
+        c.fillStyle = '#f5f5f0'; c.strokeStyle = '#2c6fd6'; c.lineWidth = u * .8;
+        c.beginPath(); c.roundRect(-u * 3, -u * 1, u * 6, u * 5, u * 1.2); c.fill(); c.stroke();
+        for (let i = 0; i < 4; i++) { c.beginPath(); c.roundRect(-u * 3 + i * u * 1.55, -u * 5, u * 1.35, u * 4.6, u * .65); c.fill(); c.stroke(); }
+        c.beginPath(); c.roundRect(u * 2.6, -u * .4, u * 2.4, u * 1.5, u * .7); c.fill(); c.stroke();
+      } else if (kind === 'post') {
+        c.strokeStyle = '#fff'; c.lineWidth = u * 1.1; c.beginPath(); c.moveTo(-u * 4, u * 5); c.lineTo(-u * 4, -u * 4); c.lineTo(u * 4, -u * 4); c.lineTo(u * 4, u * 5); c.stroke();
+        c.strokeStyle = '#ffd34d'; c.lineWidth = u * .6; for (const ang of [-.9, -.4, .1]) { c.beginPath(); c.moveTo(-u * 4 + Math.cos(ang) * u * 1.4, -u * 1 + Math.sin(ang) * u * 1.4); c.lineTo(-u * 4 + Math.cos(ang) * u * 3, -u * 1 + Math.sin(ang) * u * 3); c.stroke(); }
+      } else if (kind === 'spark') {
+        c.fillStyle = '#ffd34d'; c.beginPath(); c.moveTo(u * 1, -u * 5); c.lineTo(-u * 3, u * .6); c.lineTo(-u * .2, u * .6); c.lineTo(-u * 1.2, u * 5); c.lineTo(u * 3, -u * .8); c.lineTo(u * .2, -u * .8); c.closePath(); c.fill();
+      } else if (kind === 'hand') {
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(0, u * 3, u * 4.2, Math.PI, 0); c.fill();
+        c.fillStyle = '#1c2430'; c.font = '900 ' + Math.round(u * 6) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'alphabetic'; c.fillText('F', 0, u * 2.6);
+      } else if (kind === 'medic') {
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, u * 4.6, 0, 7); c.fill();
+        c.fillStyle = '#d8262b'; c.fillRect(-u * 1.1, -u * 3.2, u * 2.2, u * 6.4); c.fillRect(-u * 3.2, -u * 1.1, u * 6.4, u * 2.2);
+      } else if (kind === 'whistle') {
+        c.fillStyle = '#e7e9ee'; c.beginPath(); c.arc(-u * .8, u * .8, u * 3, 0, 7); c.fill(); c.fillRect(-u * .8, -u * 2.2, u * 5.4, u * 2.6);
+        c.fillStyle = '#1c2430'; c.beginPath(); c.arc(-u * .8, u * .8, u * 1.1, 0, 7); c.fill();
+      } else if (kind === 'spot') {
+        c.fillStyle = '#fff'; c.beginPath(); c.arc(0, 0, u * 2.2, 0, 7); c.fill(); c.strokeStyle = 'rgba(255,255,255,.7)'; c.lineWidth = u * .6; c.beginPath(); c.arc(0, 0, u * 4, 0, 7); c.stroke();
+      }
+      c.restore();
     }
     /* ---------- beira do campo: técnicos, comissão, reservas, quarto árbitro e objetos ----------
        Técnico e comissão são figuras (os jogadores, inclusive os reservas, continuam botões). Tudo reage só quando o

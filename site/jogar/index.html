@@ -21909,9 +21909,9 @@ globalThis.SponsorArt = (() => {
         }
       }
     };
-    const mark = (x, y, icon, dur = 1.4) => {
+    const mark = (x, y, icon, dur = 1.4, label = "") => {
       var _a;
-      d.mark = { x, y, icon, until: d.t + dur, id: (((_a = d.mark) == null ? void 0 : _a.id) || 0) + 1 };
+      d.mark = { x, y, icon, label, until: d.t + dur, id: (((_a = d.mark) == null ? void 0 : _a.id) || 0) + 1 };
     };
     const pose = (p, name, dur) => {
       if (p) {
@@ -22452,7 +22452,7 @@ globalThis.SponsorArt = (() => {
         inNet(side),
         S(0.4, null, { pace: 0.5 }),
         S(1.5, () => {
-          mark(d.ball.x, d.ball.y < 50 ? 4 : 96, "🚩 " + label, 1.6);
+          mark(d.ball.x, d.ball.y < 50 ? 4 : 96, "flag", 1.6, label);
           fire(ev);
         }, { pace: 0.3 }),
         S(0.6, () => {
@@ -22474,7 +22474,7 @@ globalThis.SponsorArt = (() => {
       if (save === "corner") {
         out.push(S(0, () => {
           fire(ev);
-          mark(d.ball.x, d.ball.y, "🧤", 1);
+          mark(d.ball.x, d.ball.y, "glove", 1);
           const u0 = U(side, d.ball.x), u1 = rand(103.5, 106), dir = V(side, d.ball.y) < 50 ? -1 : 1;
           let loft = 2;
           for (let i = 0; i < 20 && heightAtLine(u0, u1, d.ball.z, 0, loft) < BAR + 0.7; i++) loft += 0.6;
@@ -22487,7 +22487,7 @@ globalThis.SponsorArt = (() => {
       if (save === "rebound") {
         out.push(S(0, () => {
           fire(ev);
-          mark(d.ball.x, d.ball.y, "🧤", 1);
+          mark(d.ball.x, d.ball.y, "glove", 1);
           kick(X(side, rand(86, 92)), Y(side, rand(30, 70)), { speed: 18, side, shot: true });
           if (gk) pose(gk, "down", 1.2);
         }, { flight: true }));
@@ -22533,7 +22533,7 @@ globalThis.SponsorArt = (() => {
       const out = [];
       if (plan.post) {
         out.push(S(0, () => {
-          mark(d.ball.x, d.ball.y, "💥 Trave", 1.2);
+          mark(d.ball.x, d.ball.y, "post", 1.2, "Trave");
           d.woodwork = { until: d.t + 0.5 };
           kick(X(side, rand(102, 105)), Y(side, 50 + plan.post * rand(POST + 3, POST + 10)), { speed: 20, loft: 1, side, shot: true });
         }, { flight: true }));
@@ -22664,7 +22664,7 @@ globalThis.SponsorArt = (() => {
         out.push(...relay(runners.filter((p) => p !== shooter).slice(-2), { through: true, speed: 36 }));
         const spot2 = shotSpot(side, false, false, at);
         out.push(lazy(() => ownerP() === shooter ? [dribble(shooter, rand(8, 14), rand(-5, 5), 0.6)] : [passTo(shooter, () => spot2, { through: true, speed: 36, over: (p) => p === shooter ? spot2 : null })]));
-        return [S(0.01, () => mark(d.ball.x, d.ball.y, "⚡", 0.9)), ...out];
+        return [S(0.01, () => mark(d.ball.x, d.ball.y, "spark", 0.9)), ...out];
       }
       out.push(progress(side, kind === "tiki" ? 70 : 60, kind === "tiki" ? 7 : 3 + (t.abordagem === 1 ? 2 : 0) - (t.abordagem === 3 ? 1 : 0)));
       if (chain.length) out.push(...relay(chain.filter((p) => p !== shooter && p !== crosser && p !== giver).slice(-2)));
@@ -22753,7 +22753,7 @@ globalThis.SponsorArt = (() => {
           place(spotX, 50);
           d.poss = side;
           d.owner = null;
-          mark(spotX, 50, "Pênalti", 1.2);
+          mark(spotX, 50, "spot", 1.2, "Pênalti");
           d.freeKeeper = shooter.keeper ? shooter.id : null;
         }, outside, 1.1),
         S(0.5, null, { pace: 0.4, over: outside }),
@@ -22835,7 +22835,7 @@ globalThis.SponsorArt = (() => {
           d.poss = side;
           d.owner = null;
           fire(ev);
-          mark(fx, top ? 4 : 96, "⚑", 1.4);
+          mark(fx, top ? 4 : 96, "corner", 1.4);
         }, setup, 1),
         S(0.35, () => {
           if (taker) giveTo(taker);
@@ -22913,7 +22913,7 @@ globalThis.SponsorArt = (() => {
         d.drib = null;
         d.owner = null;
         pose(victim, "down", 1.4 + cards.length * 0.9);
-        mark(d.ball.x, d.ball.y, penalty ? "Pênalti!" : "✋", 1.2);
+        mark(d.ball.x, d.ball.y, penalty ? "spot" : "hand", 1.2, penalty ? "Pênalti!" : "");
         fire(ev);
       }, { pace: 0.3 }));
       for (const card of cards) steps.push(...cardPlay(card));
@@ -22961,7 +22961,7 @@ globalThis.SponsorArt = (() => {
         }),
         S(0.95, () => {
           d.owner = null;
-          mark(d.ball.x, d.ball.y < 50 ? 3 : 97, "🚩", 1.2);
+          mark(d.ball.x, d.ball.y < 50 ? 3 : 97, "flag", 1.2);
           fire(ev);
         }, { pace: 0.3 }),
         lazy(() => {
@@ -22981,7 +22981,7 @@ globalThis.SponsorArt = (() => {
           p.card = ev.type === "red" ? "r" : "y";
           p.cardUntil = d.t + 1.8;
         }
-        if (p) mark(p.x, p.y, ev.type === "red" ? "🟥" : "🟨", 1.3);
+        if (p) mark(p.x, p.y, ev.type === "red" ? "red" : "yellow", 1.3);
         fire(ev);
       }, { pace: 0.3 })];
     }
@@ -22991,7 +22991,7 @@ globalThis.SponsorArt = (() => {
         d.owner = null;
         d.drib = null;
         pose(p, "down", 1.4);
-        if (p) mark(p.x, p.y, "✚", 1.2);
+        if (p) mark(p.x, p.y, "medic", 1.2);
         fire(ev);
       }, { pace: 0.25 })];
     }
@@ -22999,7 +22999,7 @@ globalThis.SponsorArt = (() => {
       return [S(1, () => {
         d.owner = null;
         d.drib = null;
-        mark(50, 50, "⏱", 1.2);
+        mark(50, 50, "whistle", 1.2);
         fire(ev);
       }, { pace, over: (p) => p.keeper ? null : [p.x, p.y] })];
     }
@@ -25203,7 +25203,7 @@ globalThis.SponsorArt = (() => {
       }
       c.globalAlpha = 1;
       if (t < END - 1) {
-        const text = festa ? "🎉 INVASÃO DE CAMPO · FESTA DA TORCIDA" : "📣 PROTESTO DA TORCIDA · INVASÃO DE CAMPO";
+        const text = festa ? "INVASÃO DE CAMPO · FESTA DA TORCIDA" : "PROTESTO DA TORCIDA · INVASÃO DE CAMPO";
         const size = clamp(v.W / 42, 11, 22), a = Math.min(1, t * 2, (END - 1 - t) * 2);
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         c.textAlign = "center";
@@ -25704,14 +25704,150 @@ globalThis.SponsorArt = (() => {
       }
       const mk = dir.mark;
       if (mk && mk.icon) {
-        const [mx, my, ms] = cam.p(mk.x, mk.y);
-        c.font = "700 " + Math.round(clamp(base * ms * 2.2, 10, 26)) + "px system-ui, sans-serif";
-        c.textAlign = "center";
-        c.textBaseline = "bottom";
-        c.fillStyle = "#fff";
-        c.fillText(mk.icon, mx, my - base * ms * 2.3);
+        const [mx, my, ms] = cam.p(mk.x, mk.y), sz = clamp(base * ms * 2.2, 10, 26), top = my - base * ms * 2.3;
+        const left = Math.max(0, (mk.until ?? 0) - (dir.t ?? 0)), a = clamp(left / 0.25, 0, 1);
+        c.save();
+        c.globalAlpha = a;
+        markIcon(c, mk.icon, mx, top - sz * 0.55, sz);
+        if (mk.label) {
+          c.font = "800 " + Math.round(sz * 0.62) + "px system-ui, sans-serif";
+          c.textAlign = "center";
+          c.textBaseline = "bottom";
+          const w = c.measureText(mk.label).width + sz * 0.6, y = top - sz * 1.15;
+          c.fillStyle = "rgba(10,14,20,.78)";
+          c.beginPath();
+          c.roundRect(mx - w / 2, y - sz * 0.78, w, sz * 0.82, sz * 0.3);
+          c.fill();
+          c.fillStyle = "#fff";
+          c.fillText(mk.label, mx, y - sz * 0.06);
+        }
+        c.restore();
       }
       void dt;
+    }
+    function markIcon(c, kind, x, y, sz) {
+      const u = sz / 10;
+      c.save();
+      c.translate(x, y);
+      c.lineJoin = "round";
+      c.lineCap = "round";
+      c.shadowColor = "rgba(0,0,0,.45)";
+      c.shadowBlur = u * 1.5;
+      c.shadowOffsetY = u * 0.4;
+      const stick = () => {
+        c.strokeStyle = "#e9e6df";
+        c.lineWidth = u * 0.9;
+        c.beginPath();
+        c.moveTo(-u * 3, u * 5);
+        c.lineTo(-u * 3, -u * 5);
+        c.stroke();
+      };
+      if (kind === "flag") {
+        stick();
+        c.fillStyle = "#f2c230";
+        c.fillRect(-u * 3, -u * 5, u * 3.2, u * 3.6);
+        c.fillStyle = "#d8392b";
+        c.fillRect(-u * 0.2, -u * 5, u * 3.2, u * 3.6);
+      } else if (kind === "corner") {
+        stick();
+        c.fillStyle = "#f2c230";
+        c.beginPath();
+        c.moveTo(-u * 3, -u * 5);
+        c.lineTo(u * 4, -u * 3.2);
+        c.lineTo(-u * 3, -u * 1.4);
+        c.fill();
+      } else if (kind === "yellow" || kind === "red") {
+        c.rotate(0.18);
+        c.fillStyle = kind === "red" ? "#d8262b" : "#f6cf1f";
+        c.beginPath();
+        c.roundRect(-u * 2.6, -u * 4, u * 5.2, u * 7.6, u * 0.7);
+        c.fill();
+      } else if (kind === "glove") {
+        c.fillStyle = "#f5f5f0";
+        c.strokeStyle = "#2c6fd6";
+        c.lineWidth = u * 0.8;
+        c.beginPath();
+        c.roundRect(-u * 3, -u * 1, u * 6, u * 5, u * 1.2);
+        c.fill();
+        c.stroke();
+        for (let i = 0; i < 4; i++) {
+          c.beginPath();
+          c.roundRect(-u * 3 + i * u * 1.55, -u * 5, u * 1.35, u * 4.6, u * 0.65);
+          c.fill();
+          c.stroke();
+        }
+        c.beginPath();
+        c.roundRect(u * 2.6, -u * 0.4, u * 2.4, u * 1.5, u * 0.7);
+        c.fill();
+        c.stroke();
+      } else if (kind === "post") {
+        c.strokeStyle = "#fff";
+        c.lineWidth = u * 1.1;
+        c.beginPath();
+        c.moveTo(-u * 4, u * 5);
+        c.lineTo(-u * 4, -u * 4);
+        c.lineTo(u * 4, -u * 4);
+        c.lineTo(u * 4, u * 5);
+        c.stroke();
+        c.strokeStyle = "#ffd34d";
+        c.lineWidth = u * 0.6;
+        for (const ang of [-0.9, -0.4, 0.1]) {
+          c.beginPath();
+          c.moveTo(-u * 4 + Math.cos(ang) * u * 1.4, -u * 1 + Math.sin(ang) * u * 1.4);
+          c.lineTo(-u * 4 + Math.cos(ang) * u * 3, -u * 1 + Math.sin(ang) * u * 3);
+          c.stroke();
+        }
+      } else if (kind === "spark") {
+        c.fillStyle = "#ffd34d";
+        c.beginPath();
+        c.moveTo(u * 1, -u * 5);
+        c.lineTo(-u * 3, u * 0.6);
+        c.lineTo(-u * 0.2, u * 0.6);
+        c.lineTo(-u * 1.2, u * 5);
+        c.lineTo(u * 3, -u * 0.8);
+        c.lineTo(u * 0.2, -u * 0.8);
+        c.closePath();
+        c.fill();
+      } else if (kind === "hand") {
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.arc(0, u * 3, u * 4.2, Math.PI, 0);
+        c.fill();
+        c.fillStyle = "#1c2430";
+        c.font = "900 " + Math.round(u * 6) + "px system-ui, sans-serif";
+        c.textAlign = "center";
+        c.textBaseline = "alphabetic";
+        c.fillText("F", 0, u * 2.6);
+      } else if (kind === "medic") {
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.arc(0, 0, u * 4.6, 0, 7);
+        c.fill();
+        c.fillStyle = "#d8262b";
+        c.fillRect(-u * 1.1, -u * 3.2, u * 2.2, u * 6.4);
+        c.fillRect(-u * 3.2, -u * 1.1, u * 6.4, u * 2.2);
+      } else if (kind === "whistle") {
+        c.fillStyle = "#e7e9ee";
+        c.beginPath();
+        c.arc(-u * 0.8, u * 0.8, u * 3, 0, 7);
+        c.fill();
+        c.fillRect(-u * 0.8, -u * 2.2, u * 5.4, u * 2.6);
+        c.fillStyle = "#1c2430";
+        c.beginPath();
+        c.arc(-u * 0.8, u * 0.8, u * 1.1, 0, 7);
+        c.fill();
+      } else if (kind === "spot") {
+        c.fillStyle = "#fff";
+        c.beginPath();
+        c.arc(0, 0, u * 2.2, 0, 7);
+        c.fill();
+        c.strokeStyle = "rgba(255,255,255,.7)";
+        c.lineWidth = u * 0.6;
+        c.beginPath();
+        c.arc(0, 0, u * 4, 0, 7);
+        c.stroke();
+      }
+      c.restore();
     }
     const BENCH_X = { home: 67, away: 33 }, AREA_Y = 101.7, SEAT_Y = 104.3;
     const out = (side) => side === "home" ? 1 : -1;
