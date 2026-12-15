@@ -1157,7 +1157,7 @@
     // ---------- interface ----------
     const api = {
       get ball() { return d.ball; }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; }, get ref() { return d.ref; }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
+      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.inPlay && (d.steps.length || d.step) ? d.playTick : d.queue[0]?.tick ?? null; },
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.

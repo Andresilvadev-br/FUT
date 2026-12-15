@@ -762,7 +762,7 @@ globalThis.UltraPitch = (() => {
       const awaySide = m.seed % 2 ? 6 : 2;
       const isAway = s => s.piece.side === awaySide && ((s.fa + s.fb) / 2 > (awaySide === 6 ? .58 : .08)) && ((s.fa + s.fb) / 2 < (awaySide === 6 ? .92 : .42));
       const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)];
-      v.sectors = [];
+      v.sectors = []; v.gaps = null;
       // mosaico: o texto vira uma máscara e cada torcedor do anel de cima levanta o cartão da cor certa
       const farPiece = plan.pieces.find(pc => pc.side === 0), farTop = farPiece ? farPiece.tiers.length - 1 : -1;
       let card = null;
@@ -852,7 +852,7 @@ globalThis.UltraPitch = (() => {
                 if (f === 1 && rr() < .4) { c.fillRect(x - size * .6, yy - size * 1.1, size * .2, size * .55); c.fillRect(x + size * .42, yy - size * 1.1, size * .2, size * .55); }
               }
             }
-            if (f === 0) v.sectors.push({ kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map(p => [p[0], p[1]]), seg: s.i });
+            if (f === 0) v.sectors.push({ seat: shade(seat, night ? -.6 : -.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map(p => [p[0], p[1]]), seg: s.i });
           });
         }
         // faixas penduradas no muro do lado de lá
@@ -1146,8 +1146,7 @@ globalThis.UltraPitch = (() => {
       const r = Math.random, n = Math.round(3 * power * v.q.particles * v.cfg.particles * (v.lowDetail ? .5 : 1));
       for (let i = 0; i < n && secs.length; i++) {
         const s = secs[Math.floor(r() * secs.length)], p = lerp2(lerp2(s.quad[0], s.quad[1], r()), lerp2(s.quad[3], s.quad[2], r()), .3 + r() * .5);
-        v.particles.push({ kind: 'flare', x: p[0], y: p[1], life: 4 + r() * 3, age: 0, color: r() < .5 ? '#ff5a2a' : '#ff2a3a' });
-        if (v.smoke.length < 24) v.smoke.push({ x: p[0], y: p[1], r: 6, life: 7, age: 0, color: side === 'away' ? v.model.away.primary : v.model.home.primary });
+        v.particles.push({ kind: 'flare', side, x: p[0], y: p[1], life: 4 + r() * 3, age: 0, color: r() < .5 ? '#ff5a2a' : '#ff2a3a' });
       }
     }
     function confetti(side) {
@@ -1162,6 +1161,22 @@ globalThis.UltraPitch = (() => {
     }
     // ---------- quadro dinâmico ----------
     // state: { dir (diretor pitch2d), kits?, labels: Map(id→{number,name}), flash: Map(id→'scorer'|'assist'), running, ended }
+    // Quem vai embora: goleada sofrida em casa nos minutos finais; depois do apito todo mundo sai aos poucos.
+    // Usa o placar e o minuto que a tela mostra (nunca adianta o resultado).
+    function emptying(state, dt) {
+      const dir = state?.dir, e = v.empty ||= { home: 0, away: 0 };
+      if (v.emptyForce) { e.home = v.emptyForce.home; e.away = v.emptyForce.away; return; }
+      if (!dir) return;
+      const sc = dir.score || { home: 0, away: 0 }, min = state.minute ?? 0, end = dir.ended;
+      const want = side => {
+        const behind = sc[side === 'home' ? 'away' : 'home'] - sc[side];
+        if (end) return behind > 0 ? .85 : .7;
+        if (behind >= 3 && min >= 65) return clamp(.2 + (min - 65) / 25 * .4, 0, .6);
+        if (behind >= 2 && min >= 80) return clamp(.1 + (min - 80) / 10 * .2, 0, .3);
+        return 0;
+      };
+      for (const side of ['home', 'away']) { const w = want(side); e[side] += (w - e[side]) * Math.min(1, dt * (w > e[side] ? (end ? .12 : .06) : .5)); }
+    }
     function draw(state, now = performance.now()) {
       if (!canvas.isConnected) return false;
       const gap = v.q.fps ? 1000 / v.q.fps : 0;
@@ -1174,6 +1189,7 @@ globalThis.UltraPitch = (() => {
       v.t += dt;
       const { ctx: c, W, H, dpr, cam, model: m } = v;
       const calm = reduced() || !v.q.anim;
+      emptying(state, dt);
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.drawImage(v.layers.back, 0, 0, W, H);
       // emoção da torcida
@@ -1216,6 +1232,33 @@ globalThis.UltraPitch = (() => {
       c.fillStyle = 'rgba(0,0,0,.55)'; roundRect(c, v.W / 2 - w / 2, y - size, w, size * 2, size); c.fill();
       c.fillStyle = '#fff'; c.fillText(text, v.W / 2, y + 1); c.restore();
     }
+    // Estádio esvaziando: cadeiras vazias por cima da torcida, em grupos (quem sai vai junto). O quanto cada lado
+    // esvazia vem do placar e do minuto que a tela está mostrando (v.empty, ajustado em draw()).
+    function ih(a, b, c, d) { let h = Math.imul(a ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(b + 0x27d4eb2f, 0xc2b2ae35) ^ Math.imul(c + 0x165667b1, 0x27d4eb2f) ^ Math.imul(d + 0x61c88647, 0x85ebca6b); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; return (h >>> 0) % 1000 / 1000; }
+    function emptyLayer() {
+      const e = v.empty; if (!e || (e.home < .03 && e.away < .03) || !v.sectors?.length) return null;
+      const key = Math.round(e.home * 20) + ':' + Math.round(e.away * 20) + ':' + v.W + 'x' + v.H;
+      if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
+      const { W, H, dpr } = v, cv = v.gaps?.canvas && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
+      const lvl = { home: Math.round(e.home * 20) / 20, away: Math.round(e.away * 20) / 20 }, seed = v.model.seed;
+      for (const s of v.sectors) {
+        const level = s.away ? lvl.away : lvl.home; if (level <= 0) continue;
+        const [a, b, cc, d] = s.quad, top = Math.hypot(b[0] - a[0], b[1] - a[1]), hgt = Math.hypot(d[0] - a[0], d[1] - a[1]);
+        const cs = clamp(hgt / 9, 1.6, 5.5), nu = Math.max(1, Math.ceil(top / cs)), nv = Math.max(1, Math.ceil(hgt / cs));
+        c.fillStyle = s.seat || '#555'; const back = shade(s.seat || '#555', -.35);
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+          // ruído em blocos: fileiras inteiras esvaziam juntas, com alguns ainda sentados
+          const block = ih(seed, s.seg * 7 + s.tier, Math.floor(i / 5), Math.floor(j / 3)), cell = ih(seed + 1, s.seg * 7 + s.tier, i, j);
+          if (block * .7 + cell * .3 >= level) continue;
+          const u = (i + .5) / nu, w = (j + .5) / nv, p = lerp2(lerp2(a, b, u), lerp2(d, cc, u), w);
+          c.fillRect(p[0] - cs * .5, p[1] - cs * .7, cs, cs * 1.05);
+          c.fillStyle = back; c.fillRect(p[0] - cs * .5, p[1] - cs * .7, cs, cs * .32); c.fillStyle = s.seat || '#555'; // encosto
+        }
+      }
+      v.gaps = { key, canvas: cv };
+      return cv;
+    }
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites; if (!sp) return;
       const { W, dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
@@ -1226,6 +1269,8 @@ globalThis.UltraPitch = (() => {
         const up = motion > 0 && (Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion);
         c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, 0, col.w, v.H);
       }
+      const gaps = emptyLayer();
+      if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
       // flashes de celular à noite / em partidas grandes
       if (!calm && v.q.particles && (v.model.time === 'noite' || v.model.big)) {
         const n = Math.round(4 * v.q.particles * (1 + Math.max(v.excite.home, v.excite.away)));
@@ -1325,9 +1370,10 @@ globalThis.UltraPitch = (() => {
     }
     function drawSmoke(c, dt) {
       for (let i = v.smoke.length - 1; i >= 0; i--) {
-        const s = v.smoke[i]; s.age += dt; s.r += dt * 9; s.y -= dt * 6; s.x += dt * 4;
+        const s = v.smoke[i], wind = v.wind ?? (v.wind = ((v.model?.seed || 1) % 7 - 3) * 2.2);
+        s.age += dt; s.r += dt * (8 + s.age * 2); s.y -= dt * (7 - s.age * .6); s.x += dt * (wind + Math.sin(s.age * 1.3 + s.r) * 1.5);
         if (s.age > s.life) { v.smoke.splice(i, 1); continue; }
-        const a = (1 - s.age / s.life) * .35;
+        const k = s.age / s.life, a = Math.min(1, s.age * 3) * (1 - k) * .55;
         const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
         g.addColorStop(0, alpha(s.color, a)); g.addColorStop(1, alpha(s.color, 0));
         c.fillStyle = g; c.beginPath(); c.arc(s.x, s.y, s.r, 0, 7); c.fill();
@@ -1338,6 +1384,12 @@ globalThis.UltraPitch = (() => {
         const p = v.particles[i]; p.age += dt;
         if (p.age > p.life) { v.particles.splice(i, 1); continue; }
         if (p.kind === 'flare') {
+          // pluma contínua: cada sinalizador solta fumaça enquanto queima, levada pelo vento
+          p.emit = (p.emit ?? 0) - dt;
+          if (p.emit <= 0 && v.smoke.length < (v.lowDetail ? 30 : 80)) {
+            p.emit = .2 + Math.random() * .12; const pal = p.side === 'away' ? v.model.away : v.model.home;
+            const q = Math.random(); v.smoke.push({ x: p.x + (Math.random() - .5) * 4, y: p.y - 2, r: 5 + Math.random() * 3, life: 6 + Math.random() * 3, age: 0, color: q < .4 ? pal.primary : q < .75 ? pal.secondary || '#eee' : '#ddd6cf' });
+          }
           const flick = .7 + Math.random() * .3, r = 2.5 + Math.random() * 1.5;
           const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
           g.addColorStop(0, 'rgba(255,240,200,' + flick + ')'); g.addColorStop(.2, alpha(p.color, .7 * flick)); g.addColorStop(1, alpha(p.color, 0));
@@ -1987,7 +2039,7 @@ globalThis.UltraPitch = (() => {
       setMine(list) { v.mine = new Set(list || []); },
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
-      touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true) },
+      touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5) },
       get coachHit() { return v.coachHit || []; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },

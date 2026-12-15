@@ -3539,6 +3539,7 @@
     // O relógio mostra o minuto do lance que está na tela (o mesmo do placar, da narração e do resumo do intervalo);
     // sem lance em andamento, o relógio do motor.
     const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
+    mm.minute = lagTick != null ? V2.eventClock(match, lagTick).minute : live.done || match.finished ? 90 : (clock || V2.liveClock(match)).minute ?? mm.minute;
     const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" :
       live.done || match.finished ? 'Fim' : match.phase === 'half_time' ? 'Int.' : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
@@ -3896,7 +3897,7 @@
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen });
+    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute });
   }
   function liveMarkup() {
     if (!live) return '';

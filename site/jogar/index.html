@@ -23379,6 +23379,9 @@ globalThis.SponsorArt = (() => {
       get ref() {
         return d.ref;
       },
+      get score() {
+        return d.score || null;
+      },
       get spray() {
         return d.spray;
       },
@@ -24701,6 +24704,7 @@ globalThis.SponsorArt = (() => {
       const isAway = (s) => s.piece.side === awaySide && (s.fa + s.fb) / 2 > (awaySide === 6 ? 0.58 : 0.08) && (s.fa + s.fb) / 2 < (awaySide === 6 ? 0.92 : 0.42);
       const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)];
       v.sectors = [];
+      v.gaps = null;
       const farPiece = plan.pieces.find((pc) => pc.side === 0), farTop = farPiece ? farPiece.tiers.length - 1 : -1;
       let card = null;
       if (mosaic && farPiece && m.mosaic) {
@@ -24831,7 +24835,7 @@ globalThis.SponsorArt = (() => {
                 }
               }
             }
-            if (f === 0) v.sectors.push({ kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map((p) => [p[0], p[1]]), seg: s.i });
+            if (f === 0) v.sectors.push({ seat: shade(seat, night ? -0.6 : -0.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map((p) => [p[0], p[1]]), seg: s.i });
           });
         }
         if (cfg.banners) {
@@ -25354,8 +25358,7 @@ globalThis.SponsorArt = (() => {
       const r = Math.random, n = Math.round(3 * power * v.q.particles * v.cfg.particles * (v.lowDetail ? 0.5 : 1));
       for (let i = 0; i < n && secs.length; i++) {
         const s = secs[Math.floor(r() * secs.length)], p = lerp2(lerp2(s.quad[0], s.quad[1], r()), lerp2(s.quad[3], s.quad[2], r()), 0.3 + r() * 0.5);
-        v.particles.push({ kind: "flare", x: p[0], y: p[1], life: 4 + r() * 3, age: 0, color: r() < 0.5 ? "#ff5a2a" : "#ff2a3a" });
-        if (v.smoke.length < 24) v.smoke.push({ x: p[0], y: p[1], r: 6, life: 7, age: 0, color: side === "away" ? v.model.away.primary : v.model.home.primary });
+        v.particles.push({ kind: "flare", side, x: p[0], y: p[1], life: 4 + r() * 3, age: 0, color: r() < 0.5 ? "#ff5a2a" : "#ff2a3a" });
       }
     }
     function confetti(side) {
@@ -25366,6 +25369,27 @@ globalThis.SponsorArt = (() => {
         const s = secs[i % secs.length], p = lerp2(lerp2(s.quad[0], s.quad[1], Math.random()), lerp2(s.quad[3], s.quad[2], Math.random()), Math.random());
         if (v.particles.length > 260) break;
         v.particles.push({ kind: "paper", x: p[0], y: p[1] - 10, vx: (Math.random() - 0.5) * 30, vy: -20 - Math.random() * 40, life: 3 + Math.random() * 2, age: 0, color: [pal.primary, pal.secondary, "#ffffff"][i % 3], spin: Math.random() * 6 });
+      }
+    }
+    function emptying(state, dt) {
+      const dir = state == null ? void 0 : state.dir, e = v.empty || (v.empty = { home: 0, away: 0 });
+      if (v.emptyForce) {
+        e.home = v.emptyForce.home;
+        e.away = v.emptyForce.away;
+        return;
+      }
+      if (!dir) return;
+      const sc = dir.score || { home: 0, away: 0 }, min = state.minute ?? 0, end = dir.ended;
+      const want = (side) => {
+        const behind = sc[side === "home" ? "away" : "home"] - sc[side];
+        if (end) return behind > 0 ? 0.85 : 0.7;
+        if (behind >= 3 && min >= 65) return clamp(0.2 + (min - 65) / 25 * 0.4, 0, 0.6);
+        if (behind >= 2 && min >= 80) return clamp(0.1 + (min - 80) / 10 * 0.2, 0, 0.3);
+        return 0;
+      };
+      for (const side of ["home", "away"]) {
+        const w = want(side);
+        e[side] += (w - e[side]) * Math.min(1, dt * (w > e[side] ? end ? 0.12 : 0.06 : 0.5));
       }
     }
     function draw(state, now = performance.now()) {
@@ -25383,6 +25407,7 @@ globalThis.SponsorArt = (() => {
       v.t += dt;
       const { ctx: c, W, H, dpr, cam, model: m } = v;
       const calm = reduced() || !v.q.anim;
+      emptying(state, dt);
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.drawImage(v.layers.back, 0, 0, W, H);
       const fans = m.fans == null ? 0 : clamp((m.fans - 60) / 40, -1, 1);
@@ -25436,6 +25461,44 @@ globalThis.SponsorArt = (() => {
       c.fillText(text, v.W / 2, y + 1);
       c.restore();
     }
+    function ih(a, b, c, d) {
+      let h = Math.imul(a ^ 2654435769, 2246822507) ^ Math.imul(b + 668265263, 3266489909) ^ Math.imul(c + 374761393, 668265263) ^ Math.imul(d + 1640531527, 2246822507);
+      h ^= h >>> 15;
+      h = Math.imul(h, 739982445);
+      h ^= h >>> 12;
+      return (h >>> 0) % 1e3 / 1e3;
+    }
+    function emptyLayer() {
+      var _a, _b;
+      const e = v.empty;
+      if (!e || e.home < 0.03 && e.away < 0.03 || !((_a = v.sectors) == null ? void 0 : _a.length)) return null;
+      const key = Math.round(e.home * 20) + ":" + Math.round(e.away * 20) + ":" + v.W + "x" + v.H;
+      if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
+      const { W, H, dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const c = cv.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, W, H);
+      const lvl = { home: Math.round(e.home * 20) / 20, away: Math.round(e.away * 20) / 20 }, seed = v.model.seed;
+      for (const s of v.sectors) {
+        const level = s.away ? lvl.away : lvl.home;
+        if (level <= 0) continue;
+        const [a, b, cc, d] = s.quad, top = Math.hypot(b[0] - a[0], b[1] - a[1]), hgt = Math.hypot(d[0] - a[0], d[1] - a[1]);
+        const cs = clamp(hgt / 9, 1.6, 5.5), nu = Math.max(1, Math.ceil(top / cs)), nv = Math.max(1, Math.ceil(hgt / cs));
+        c.fillStyle = s.seat || "#555";
+        const back = shade(s.seat || "#555", -0.35);
+        for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) {
+          const block = ih(seed, s.seg * 7 + s.tier, Math.floor(i / 5), Math.floor(j / 3)), cell = ih(seed + 1, s.seg * 7 + s.tier, i, j);
+          if (block * 0.7 + cell * 0.3 >= level) continue;
+          const u = (i + 0.5) / nu, w = (j + 0.5) / nv, p = lerp2(lerp2(a, b, u), lerp2(d, cc, u), w);
+          c.fillRect(p[0] - cs * 0.5, p[1] - cs * 0.7, cs, cs * 1.05);
+          c.fillStyle = back;
+          c.fillRect(p[0] - cs * 0.5, p[1] - cs * 0.7, cs, cs * 0.32);
+          c.fillStyle = s.seat || "#555";
+        }
+      }
+      v.gaps = { key, canvas: cv };
+      return cv;
+    }
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites;
       if (!sp) return;
@@ -25446,6 +25509,8 @@ globalThis.SponsorArt = (() => {
         const up = motion > 0 && Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion;
         c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, 0, col.w, v.H);
       }
+      const gaps = emptyLayer();
+      if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
       if (!calm && v.q.particles && (v.model.time === "noite" || v.model.big)) {
         const n = Math.round(4 * v.q.particles * (1 + Math.max(v.excite.home, v.excite.away)));
         c.fillStyle = "rgba(255,255,255,.85)";
@@ -25587,17 +25652,18 @@ globalThis.SponsorArt = (() => {
       }
     }
     function drawSmoke(c, dt) {
+      var _a;
       for (let i = v.smoke.length - 1; i >= 0; i--) {
-        const s = v.smoke[i];
+        const s = v.smoke[i], wind = v.wind ?? (v.wind = ((((_a = v.model) == null ? void 0 : _a.seed) || 1) % 7 - 3) * 2.2);
         s.age += dt;
-        s.r += dt * 9;
-        s.y -= dt * 6;
-        s.x += dt * 4;
+        s.r += dt * (8 + s.age * 2);
+        s.y -= dt * (7 - s.age * 0.6);
+        s.x += dt * (wind + Math.sin(s.age * 1.3 + s.r) * 1.5);
         if (s.age > s.life) {
           v.smoke.splice(i, 1);
           continue;
         }
-        const a = (1 - s.age / s.life) * 0.35;
+        const k = s.age / s.life, a = Math.min(1, s.age * 3) * (1 - k) * 0.55;
         const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
         g.addColorStop(0, alpha(s.color, a));
         g.addColorStop(1, alpha(s.color, 0));
@@ -25616,6 +25682,13 @@ globalThis.SponsorArt = (() => {
           continue;
         }
         if (p.kind === "flare") {
+          p.emit = (p.emit ?? 0) - dt;
+          if (p.emit <= 0 && v.smoke.length < (v.lowDetail ? 30 : 80)) {
+            p.emit = 0.2 + Math.random() * 0.12;
+            const pal = p.side === "away" ? v.model.away : v.model.home;
+            const q = Math.random();
+            v.smoke.push({ x: p.x + (Math.random() - 0.5) * 4, y: p.y - 2, r: 5 + Math.random() * 3, life: 6 + Math.random() * 3, age: 0, color: q < 0.4 ? pal.primary : q < 0.75 ? pal.secondary || "#eee" : "#ddd6cf" });
+          }
           const flick = 0.7 + Math.random() * 0.3, r = 2.5 + Math.random() * 1.5;
           const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
           g.addColorStop(0, "rgba(255,240,200," + flick + ")");
@@ -26919,7 +26992,9 @@ globalThis.SponsorArt = (() => {
         v.avoid = rects;
       },
       // testes: provoca reações da beira do campo sem depender do lance
-      touchTest: { kick: (side) => coachKick(side), sit: (side) => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true) },
+      touchTest: { kick: (side) => coachKick(side), sit: (side) => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => {
+        v.emptyForce = home == null ? null : { home, away: away ?? 0 };
+      }, flares: (side) => flares(side, 1.5) },
       get coachHit() {
         return v.coachHit || [];
       },
@@ -31112,6 +31187,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function upClock(mm, match, clock) {
     const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
+    mm.minute = lagTick != null ? V2.eventClock(match, lagTick).minute : live.done || match.finished ? 90 : (clock || V2.liveClock(match)).minute ?? mm.minute;
     const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
   }
@@ -31615,7 +31691,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     dir.update(dt, { running, share: mm.share });
     mm.t += dt;
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen });
+    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute });
   }
   function liveMarkup() {
     if (!live) return "";
