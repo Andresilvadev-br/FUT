@@ -31,6 +31,21 @@
     return list[list.length - 1];
   }
 
+  // Relógio 2.5D: 9 ticks a cada 250 ms em 1x, repartidos por quadro.
+  // O crédito é limitado: depois de uma interrupção não dispara uma rajada de cálculos.
+  function tickCredit(credit, elapsed, speed, pressure = 1) {
+    const rate = 36 * Math.max(1, speed) * Math.max(0, Math.min(1, pressure));
+    return Math.min(Math.max(2, rate * .12), Math.max(0, credit || 0) + Math.min(50, Math.max(0, elapsed)) * rate / 1000);
+  }
+  // Reduz o ritmo da simulação de forma contínua antes de a fila visual ficar enorme.
+  function visualPressure(lag, backlog) {
+    const load = Math.max(0, (lag - 65) / 155, (backlog - 5) / 20);
+    return Math.max(.12, 1 - Math.min(.88, load));
+  }
+  // Física visual não deve receber um salto de vários décimos de segundo em 8x.
+  function visualDelta(elapsed, scale) {
+    return Math.min(.12, Math.max(0, elapsed) / 1000 * Math.max(0, Math.min(6, scale)));
+  }
   function create() {
     const d = {
       players: new Map(), ball: { x: 50, y: 50, z: 0 }, owner: null, poss: 'home', flight: null,
@@ -1546,7 +1561,8 @@
       const owner = ownerP();
       // Pressão: quantos vão na bola depende da tática de quem defende (e da altura da bola no campo);
       // logo depois de perder a bola, quem "pressiona após perder" fecha em três.
-      const pressers = new Set();
+      const pressers = d.presserSet || (d.presserSet = new Set());
+      pressers.clear();
       // Também durante uma jogada coreografada: quem não tem papel no lance continua marcando.
       if (d.press && owner && d.ended == null) {
         const def = other(owner.side), t = T(def), deep = U(def, ball.x);
@@ -1558,7 +1574,7 @@
         d.pressCount = n;
       }
       // altura da última linha de quem defende: média dos zagueiros e laterais (para a linha subir e descer junta)
-      d.lineU = { home: null, away: null };
+      d.lineU ||= { home: null, away: null }; d.lineU.home = d.lineU.away = null;
       if (owner) { const def = other(owner.side), backs = field(def).filter(p => p.f < .3 && !d.over?.(p)); if (backs.length >= 2) d.lineU[def] = backs.reduce((sum, p) => sum + U(def, p.x), 0) / backs.length; }
       const loose = !owner && !d.flight && d.ended == null;
       const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
@@ -1671,13 +1687,15 @@
     const SEP_MATE = 1.5, SEP_RIVAL = 1.1;
     function separate(dt) {
       if (d.intro || d.ended != null) return;
-      const list = [];
+      const list = d.separateList || (d.separateList = []); list.length = 0;
       for (const p of d.players.values()) if (!p.stretcher && !(p.pose && p.poseUntil > d.t) && p.id !== d.owner && p.id !== d.flight?.to) list.push(p);
       const k = Math.min(1, dt * 6);
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], want = a.side === b.side ? SEP_MATE : SEP_RIVAL;
-        const dx = (b.x - a.x) * MX, dy = (b.y - a.y) * MY, dist = Math.hypot(dx, dy);
-        if (dist >= want) continue;
+        const dx = (b.x - a.x) * MX, dy = (b.y - a.y) * MY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= want * want) continue;
+        const dist = Math.sqrt(d2);
         const nx = dist > .01 ? dx / dist : Math.cos(a.seed - b.seed), ny = dist > .01 ? dy / dist : Math.sin(a.seed - b.seed);
         const push = (want - dist) * .5 * k, wa = a.keeper ? .2 : 1, wb = b.keeper ? .2 : 1, tot = wa + wb;
         a.x -= nx * push * 2 * wa / tot / MX; a.y -= ny * push * 2 * wa / tot / MY;
@@ -1871,6 +1889,7 @@
       invasion(kind) { d.invasion = { kind, t: d.t }; if (d.ended == null) d.ended = d.t; },
       get intro() { return !!d.intro; },
       // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
+      get replayActive() { return !!d.replay; }, get replayHighlight() { return d.replay?.hl != null; },
       get replay() { return d.replay ? replayFrame() : null; }, get replayCount() { return d.replayN || 0; },
       skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, set replayMode(m) { d.replayMode = m; }, set highlights(on) { d.hlOn = Boolean(on); }, get clips() { return d.clips?.length || 0; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
@@ -1882,5 +1901,5 @@
       'drible-corte', 'arrancada', 'giro', 'tabelinha', 'tabela-dupla', 'enfiada', 'cobertura', 'diagonal', 'toque-toque', 'triangulacao', 'contra-ataque', 'contra-lancamento', 'contra-conducao']),
     link: Object.freeze(['tabela', 'inversao', 'recuo', 'conducao', 'parede', 'entre-linhas', 'apoio-lateral', 'protecao', 'saida-rapida', 'ligacao-direta']),
   });
-  window.BrasfcPitch = { create, FAMILIES };
+  window.BrasfcPitch = { create, FAMILIES, tickCredit, visualPressure, visualDelta };
 })();
