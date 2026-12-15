@@ -19,8 +19,8 @@ mkdirSync(out, { recursive: true });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
-  writeFileSync(out + '/_galeria.html', '<!doctype html><html><body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>' +
-    ['torcidas.js', 'pitch2d.js', 'ultra-stadium.js', 'ultrapitch.js'].map(f => '<script src="file://' + root + '/src/' + f + '"></script>').join('') + '</body></html>');
+  writeFileSync(out + '/_galeria.html', '<!doctype html><html><head><meta charset="utf-8"></head><body style="margin:0;background:#000"><canvas id="c" style="width:100vw;height:100vh;display:block"></canvas>' +
+    ['torcidas.js', 'pitch2d.js', 'ultra-stadium.js', 'living-world.js', 'ultrapitch.js'].map(f => '<script src="file://' + root + '/src/' + f + '"></script>').join('') + '</body></html>');
   await page.goto('file://' + out + '/_galeria.html');
   if (errors.length) throw Error('falha ao carregar: ' + errors.join('\n'));
   const combos = await page.evaluate(filter => {
@@ -29,7 +29,7 @@ mkdirSync(out, { recursive: true });
     const archs = pick('architecture', UP.ARCHITECTURES || ['modesto', 'popular', 'classico', 'europeu', 'arena']);
     const out = [];
     for (const architecture of archs) for (const cap of filter.capacity || [6000, 22000, 48000, 75000]) for (const capacity of [cap === 'cap' ? window.UltraStadium.spec(architecture).cap : cap]) for (const time of pick('time', ['dia', 'noite'])) for (const weather of pick('weather', ['limpo']))
-      out.push({ architecture, capacity, time, weather, scenery: filter.scenery?.[0], wide: !!filter.wide });
+      for (const scenery of filter.scenery || [undefined]) out.push({ architecture, capacity, time, weather, scenery, wide: !!filter.wide, access: filter.access, zoom: filter.zoom });
     return out;
   }, filter);
   const shots = [];
@@ -38,12 +38,13 @@ mkdirSync(out, { recursive: true });
     await page.evaluate(combo => {
       const UP = window.UltraPitch, canvas = document.getElementById('c');
       window.__view?.destroy?.();
-      if (combo.wide) UP.set({ tvCamera: false, zoom: .85 });
+      if (combo.wide) UP.set({ tvCamera: false, zoom: combo.zoom || .85 });
       const view = window.__view = UP.createView(canvas, { mine: ['home'] });
       const home = { id: 'galeria-' + combo.architecture, name: 'Atlético Rubro', color: '#c4161c' }, away = { id: 'galeria-fora', name: 'Esporte Celeste', color: '#2f6fd6' };
-      const arena = { style: UltraStadium.spec(combo.architecture).family, architecture: combo.architecture, custom: true, roof: 2, seats: 2, lights: 2, screen: 1, access: 2, pitch: 1 };
+      const arena = { style: UltraStadium.spec(combo.architecture).family, architecture: combo.architecture, custom: true, roof: 2, seats: 2, lights: 2, screen: 1, access: combo.access ?? 2, pitch: 1 };
       const model = UP.stadiumFor(home, away, { capacity: combo.capacity, crowd: combo.capacity * .8, week: 3, time: combo.time, weather: combo.weather, arena, homeLook: { a: '#c4161c', b: '#111' }, awayLook: { a: '#2f6fd6', b: '#fff' } });
       if (combo.scenery) model.scenery = combo.scenery;
+      if (combo.zoom) UP.set({ tvCamera: false, zoom: combo.zoom });
       view.setup(model);
       const dir = window.BrasfcPitch.create(), list = [];
       const spots = [[50, 95], [15, 75], [38, 78], [62, 78], [85, 75], [30, 55], [50, 58], [70, 55], [20, 30], [50, 25], [80, 30]];

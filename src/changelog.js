@@ -3,6 +3,36 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.9.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio',
+    summary: 'Em volta do estádio agora tem um dia de jogo de verdade: 15 entornos diferentes, estacionamentos que enchem antes do apito e esvaziam no fim, carros que circulam sem bater nem travar, torcedores que compram ingresso na bilheteria, passam na lanchonete e fazem fila na catraca do portão. Tudo é visual: o motor da partida não muda.',
+    highlights: [
+      { demo: 'steps', title: 'Bilheterias, catracas e lanchonetes', text: 'Cada portão tem a sua bateria de catracas com grades de fila; o braço gira quando alguém passa. Quem está sem ingresso vai antes à bilheteria, e muita gente para na lanchonete e come nas mesas altas.' },
+      { demo: 'steps', title: 'Estacionamento vivo', text: 'Vagas de verdade, corredores de mão única e avenida com ida e volta: os carros chegam, estacionam, os ocupantes descem e vão para o portão. Depois do apito final o pátio esvazia.' }
+    ],
+    novidades: [
+      'Living World: 15 entornos (metrópole, cidade, litoral, serra, campo, centro histórico, bairro residencial, morro, zona portuária, distrito industrial, cidade universitária, parque urbano, beira-rio, avenida expressa e cerrado), cada clube com o seu.',
+      'Horizonte de cada entorno: morros, casario, mar, rio e lago, guindastes e contêineres, chaminés e galpões, igrejas, campus, ponte, viaduto, coqueiros, pinheiros e ipês.',
+      'Bilheterias com guichês, catracas com fila por catraca e pórtico numerado, lanchonetes com toldo, balcão e mesas.',
+      'Estacionamentos com vagas, faixas, setas de mão única e placa; carros que entram, manobram e saem sem colisão.',
+      'Ônibus das delegações nas cores dos clubes, viatura de polícia em patrulha com giroflex, ambulância que liga a sirene luminosa quando há atendimento em campo, ambulantes, policiais nos portões e metrô com estação nos estádios com melhor acesso.'
+    ],
+    melhorias: [
+      'O que acontece fora do estádio acompanha a partida: chegada antes do apito, atrasados no começo do jogo e saída da torcida no fim.',
+      'Pacotes gráficos podem escolher qualquer um dos 15 entornos.',
+      'Quem está atrás de uma bilheteria ou lanchonete fica escondido por ela (desenho em profundidade).',
+      'Nos estádios grandes a câmera de TV mostra pouco da esplanada: a tomada aérea do entorno chega na etapa Ultra Cinematic.'
+    ],
+    otimizacoes: [
+      'Carros parados, ônibus e ambulantes ficam numa camada pronta, refeita só quando alguém estaciona ou sai; o que está fora do enquadramento da câmera não é desenhado. O entorno inteiro custa cerca de meio milissegundo por quadro.',
+      'Na qualidade baixa o entorno fica parado; na média, com menos gente e menos carros.'
+    ],
+    correcoes: [
+      'Testes automáticos garantem que nenhum carro fica travado e nenhum torcedor entra pela arquibancada.'
+    ]
+  },
+  {
     version: '2.8.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 2 de 15: Ultra Stadium, 20 arquiteturas de estádio',

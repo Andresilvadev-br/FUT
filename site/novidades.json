@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.9.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio",
+  "summary": "Em volta do estádio agora tem um dia de jogo de verdade: 15 entornos diferentes, estacionamentos que enchem antes do apito e esvaziam no fim, carros que circulam sem bater nem travar, torcedores que compram ingresso na bilheteria, passam na lanchonete e fazem fila na catraca do portão. Tudo é visual: o motor da partida não muda.",
+  "items": [
+   "Living World: 15 entornos (metrópole, cidade, litoral, serra, campo, centro histórico, bairro residencial, morro, zona portuária, distrito industrial, cidade universitária, parque urbano, beira-rio, avenida expressa e cerrado), cada clube com o seu.",
+   "Horizonte de cada entorno: morros, casario, mar, rio e lago, guindastes e contêineres, chaminés e galpões, igrejas, campus, ponte, viaduto, coqueiros, pinheiros e ipês.",
+   "Bilheterias com guichês, catracas com fila por catraca e pórtico numerado, lanchonetes com toldo, balcão e mesas."
+  ]
+ },
+ {
   "version": "2.8.0",
   "date": "2026-12-15",
   "title": "Next Generation · Etapa 2 de 15: Ultra Stadium, 20 arquiteturas de estádio",
@@ -30,17 +41,6 @@
    "Botão Filtros com contador e etiquetas dos filtros ativos, com Limpar tudo.",
    "Posições e nacionalidade em botões tocáveis, com a cor de cada posição.",
    "Filtros agrupados em Origem (liga e clube) e Perfil (overall, idade, valor e característica)."
-  ]
- },
- {
-  "version": "2.6.0",
-  "date": "2026-12-15",
-  "title": "Banco de 12, nacionalidade no mercado e celular deitado sem cortes",
-  "summary": "O banco de reservas do treinador agora tem até 12 jogadores, o mercado ganha filtro por nacionalidade para respeitar a regra de estrangeiros e as telas no celular deitado cabem inteiras, sem botão ou texto cortado. O site do jogo também foi todo reformulado.",
-  "items": [
-   "Banco de reservas com até 12 jogadores para o treinador.",
-   "Filtro de nacionalidade no mercado: do país do clube, estrangeiros ou um país.",
-   "Celular deitado: filtros do mercado, ações da lista, elenco, táticas, finanças e estádio cabem na tela."
   ]
  }
 ]

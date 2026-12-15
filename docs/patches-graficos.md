@@ -62,7 +62,7 @@ gramado, entorno, imagens e sons. Não mexem no banco de dados (jogadores, clube
 | `banners` | até 8 faixas de até 28 caracteres (`{c}` vira o nome curto do clube) |
 | `mosaic` | até 6 letras para o mosaico em clássicos e finais |
 | `grass` | `listras`, `xadrez`, `liso` ou `circulos` |
-| `scenery` | `metropole`, `cidade`, `litoral`, `serra` ou `campo` |
+| `scenery` | `metropole`, `cidade`, `litoral`, `serra`, `campo`, `historico`, `residencial`, `morro`, `porto`, `industrial`, `universitario`, `parque`, `beira-rio`, `avenida` ou `cerrado` |
 | `flag`, `ads`, `grassTexture`, `crowdTexture`, `kit`, `stadium.image` | nome de uma imagem em `assets` |
 | `assets` | imagens como data URL base64 (PNG, JPEG ou WebP), até 4 MB cada |
 | `sounds` | `goal`, `crowd`, `whistle`, `boo` como data URL base64 (MP3, OGG, WAV ou WebM), até 4 MB cada |

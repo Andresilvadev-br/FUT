@@ -43,6 +43,7 @@ for (const [placeholder, name] of Object.entries({
   APP_CINEMA: 'cinema.js',
   APP_PITCH: 'pitch2d.js',
   APP_ULTRASTADIUM: 'ultra-stadium.js',
+  APP_LIVINGWORLD: 'living-world.js',
   APP_ULTRAPITCH: 'ultrapitch.js',
   APP_SCREENUI: 'screen-ui.js',
   APP_INTERFACE: 'app.js'

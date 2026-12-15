@@ -18975,6 +18975,36 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.9.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio",
+    summary: "Em volta do estádio agora tem um dia de jogo de verdade: 15 entornos diferentes, estacionamentos que enchem antes do apito e esvaziam no fim, carros que circulam sem bater nem travar, torcedores que compram ingresso na bilheteria, passam na lanchonete e fazem fila na catraca do portão. Tudo é visual: o motor da partida não muda.",
+    highlights: [
+      { demo: "steps", title: "Bilheterias, catracas e lanchonetes", text: "Cada portão tem a sua bateria de catracas com grades de fila; o braço gira quando alguém passa. Quem está sem ingresso vai antes à bilheteria, e muita gente para na lanchonete e come nas mesas altas." },
+      { demo: "steps", title: "Estacionamento vivo", text: "Vagas de verdade, corredores de mão única e avenida com ida e volta: os carros chegam, estacionam, os ocupantes descem e vão para o portão. Depois do apito final o pátio esvazia." }
+    ],
+    novidades: [
+      "Living World: 15 entornos (metrópole, cidade, litoral, serra, campo, centro histórico, bairro residencial, morro, zona portuária, distrito industrial, cidade universitária, parque urbano, beira-rio, avenida expressa e cerrado), cada clube com o seu.",
+      "Horizonte de cada entorno: morros, casario, mar, rio e lago, guindastes e contêineres, chaminés e galpões, igrejas, campus, ponte, viaduto, coqueiros, pinheiros e ipês.",
+      "Bilheterias com guichês, catracas com fila por catraca e pórtico numerado, lanchonetes com toldo, balcão e mesas.",
+      "Estacionamentos com vagas, faixas, setas de mão única e placa; carros que entram, manobram e saem sem colisão.",
+      "Ônibus das delegações nas cores dos clubes, viatura de polícia em patrulha com giroflex, ambulância que liga a sirene luminosa quando há atendimento em campo, ambulantes, policiais nos portões e metrô com estação nos estádios com melhor acesso."
+    ],
+    melhorias: [
+      "O que acontece fora do estádio acompanha a partida: chegada antes do apito, atrasados no começo do jogo e saída da torcida no fim.",
+      "Pacotes gráficos podem escolher qualquer um dos 15 entornos.",
+      "Quem está atrás de uma bilheteria ou lanchonete fica escondido por ela (desenho em profundidade).",
+      "Nos estádios grandes a câmera de TV mostra pouco da esplanada: a tomada aérea do entorno chega na etapa Ultra Cinematic."
+    ],
+    otimizacoes: [
+      "Carros parados, ônibus e ambulantes ficam numa camada pronta, refeita só quando alguém estaciona ou sai; o que está fora do enquadramento da câmera não é desenhado. O entorno inteiro custa cerca de meio milissegundo por quadro.",
+      "Na qualidade baixa o entorno fica parado; na média, com menos gente e menos carros."
+    ],
+    correcoes: [
+      "Testes automáticos garantem que nenhum carro fica travado e nenhum torcedor entra pela arquibancada."
+    ]
+  },
+  {
     version: "2.8.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 2 de 15: Ultra Stadium, 20 arquiteturas de estádio",
@@ -19912,7 +19942,7 @@ var UltraMotionX = (() => {
   const STAGES = [
     { title: "Auditoria e correções", text: "Auditoria automática com o motor real: bola que não some nas bolas paradas, lançamentos com altura de verdade, ninguém correndo mais que um arranque e botões que não se empilham.", done: "2.7.0" },
     { title: "Ultra Stadium", text: "20 arquiteturas modulares em 5 estilos: bairro, interior, em obras, setores, ferradura, inglês, caldeirão, olímpico, alçapão sul-americano, anel duplo, teto retrátil e mais, com centenas de combinações.", done: "2.8.0" },
-    { title: "Living World", text: "Entorno vivo em 15 cenários: estacionamentos que enchem com o público, ônibus das delegações, ruas, metrô, ambulantes, filas e policiamento." },
+    { title: "Living World", text: "Entorno vivo em 15 cenários: estacionamentos que enchem e esvaziam, carros sem colisão, bilheterias, catracas com fila, lanchonetes, ônibus das delegações, metrô, ambulantes e policiamento.", done: "2.9.0" },
     { title: "Melhorias do estádio", text: "Cerca de 20 categorias de obras com níveis, custos e manutenção, e a obra aparecendo no estádio: guindastes, andaimes e setores interditados." },
     { title: "Football Intelligence", text: "Movimentação sem bola de verdade: infiltrações, ultrapassagens, coberturas, compactação, recomposição e marcação conforme a tática." },
     { title: "Football Motion", text: "Mais de 25 famílias de jogadas: tabelas, triangulações, inversões, cruzamentos no segundo pau, voleios, bicicletas, canetas e jogadas ensaiadas." },
@@ -24562,6 +24592,496 @@ globalThis.SponsorArt = (() => {
 })();
 if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
 </script>
+  <script>globalThis.LivingWorld = (() => {
+  "use strict";
+  const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  function rng(seed) {
+    let s = seed >>> 0 || 1;
+    return () => (s = s * 1664525 + 1013904223 >>> 0) / 4294967296;
+  }
+  function hash(text) {
+    let h = 2166136261;
+    for (const c of String(text)) {
+      h ^= c.charCodeAt(0);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  const S = {
+    metropole: { label: "Metrópole", hills: 0, tall: 1, density: 1, trees: 0.1, roofs: "moderno", special: ["torres"] },
+    cidade: { label: "Cidade", hills: 0, tall: 0.55, density: 0.9, trees: 0.2, roofs: "misto" },
+    litoral: { label: "Litoral", hills: 26, water: "mar", tall: 0.5, density: 0.8, trees: 0.25, roofs: "misto", special: ["coqueiros"] },
+    serra: { label: "Serra", hills: 60, tall: 0.3, density: 0.5, trees: 0.7, rural: true, roofs: "colonial", special: ["pinheiros"] },
+    campo: { label: "Campo", hills: 26, tall: 0.12, density: 0.15, trees: 0.8, rural: true, roofs: "colonial" },
+    historico: { label: "Centro histórico", hills: 18, tall: 0.3, density: 0.85, trees: 0.2, roofs: "colonial", special: ["igrejas"] },
+    residencial: { label: "Bairro residencial", hills: 0, tall: 0.25, density: 0.75, trees: 0.55, roofs: "misto" },
+    morro: { label: "Morro", hills: 70, tall: 0.2, density: 0.6, trees: 0.3, roofs: "colorido", special: ["casario"] },
+    porto: { label: "Zona portuária", hills: 12, water: "mar", tall: 0.35, density: 0.55, trees: 0.05, roofs: "industrial", special: ["guindastes", "conteineres"] },
+    industrial: { label: "Distrito industrial", hills: 0, tall: 0.3, density: 0.6, trees: 0.08, roofs: "industrial", special: ["chamines", "galpoes"] },
+    universitario: { label: "Cidade universitária", hills: 0, tall: 0.35, density: 0.55, trees: 0.6, roofs: "moderno", special: ["campus"] },
+    parque: { label: "Parque urbano", hills: 10, water: "lago", tall: 0.6, density: 0.7, trees: 0.9, roofs: "misto" },
+    "beira-rio": { label: "Beira-rio", hills: 14, water: "rio", tall: 0.45, density: 0.7, trees: 0.35, roofs: "misto", special: ["ponte"] },
+    avenida: { label: "Avenida expressa", hills: 0, tall: 0.7, density: 0.9, trees: 0.12, roofs: "moderno", special: ["viaduto"] },
+    cerrado: { label: "Cerrado", hills: 8, tall: 0.15, density: 0.2, trees: 0.35, rural: true, roofs: "colonial", ground: "terra", special: ["ipes"] }
+  };
+  const SURROUNDINGS = Object.keys(S);
+  for (const [name, spec2] of Object.entries(S)) spec2.name = name;
+  const ROOFS = {
+    moderno: ["#7d8288", "#6a6f75", "#8e9399", "#a7acb2", "#5b6066", "#90969c"],
+    misto: ["#9c5a43", "#7d8288", "#a8a196", "#6a6f75", "#b46b4f", "#8e8a80"],
+    colonial: ["#a5523a", "#b4613f", "#9a4a35", "#c07a52", "#8e8a80", "#a95d40"],
+    colorido: ["#d4553f", "#e2b53e", "#3d8bc4", "#61a35a", "#e98a3a", "#c9c2b4", "#a84a6e"],
+    industrial: ["#7a8087", "#5c6269", "#8e959c", "#9aa0a5", "#6a7a86", "#b0a088"]
+  };
+  const spec = (name) => S[name] || S.cidade;
+  function pick(capacity, seed) {
+    const list = capacity >= 5e4 ? ["metropole", "cidade", "litoral", "avenida", "beira-rio", "parque"] : capacity >= 16e3 ? ["cidade", "litoral", "serra", "historico", "residencial", "morro", "porto", "industrial", "universitario", "beira-rio"] : ["campo", "serra", "cidade", "residencial", "cerrado", "historico", "industrial"];
+    return list[(seed >>> 3) % list.length];
+  }
+  function layout({ plaza, outer, k = 1, acc = 1 }) {
+    const lots = [], rows = acc >= 2 ? 3 : 2, stall = 2.7 * k, carL = 4.4 * k, carW = 1.85 * k, y0 = 2, y1 = 66;
+    if (acc >= 1) for (const dir of [1, -1]) {
+      const x0 = dir > 0 ? 105 + (plaza + 1.5) * k : -(plaza + 1.5) * k, X = (u2) => x0 + dir * u2;
+      const depth = (rows * 2 * 5.2 + (rows - 1) * 6.5 + 3) * k;
+      const lot = { dir, x0, depth, y0, y1, rows, stall, carL, carW, slots: [], aisles: [] };
+      let u = 1.5 * k;
+      for (let row = 0; row < rows; row++) {
+        const before = u - 3.25 * k, after = row < rows - 1 ? u + 10.4 * k + 3.25 * k : u + 10.4 * k + 2.2 * k;
+        lot.aisles.push(X(after));
+        for (const half of [0, 1]) {
+          const a = u + half * 5.2 * k, aisleU = half ? after : before;
+          for (let y = y0 + 1; y + stall <= y1 - 1 + 0.01; y += stall) {
+            const c0 = a + (5.2 * k - carL) / 2;
+            lot.slots.push({ x: X(c0 + carL / 2), y: y + stall / 2, half, row, aisle: X(aisleU), dir, state: 0 });
+          }
+        }
+        u += 10.4 * k + 6.5 * k;
+      }
+      lots.push(lot);
+    }
+    for (const lot of lots) lot.road = lot.x0 + lot.dir * (lot.depth + 6 * k);
+    const roadY = 0;
+    const gates = [];
+    for (const y of [12, 34, 56]) {
+      gates.push({ x: 105 + (outer + 0.5) * k, y, side: 2, q: [] });
+      gates.push({ x: -(outer + 0.5) * k, y, side: 6, q: [] });
+    }
+    const busBay = lots.map((l) => ({ x: l.road + l.dir * 3.6 * k, y: 76, dir: l.dir }));
+    const ambulance = { x: 105 + (outer + (plaza - outer) * 0.5) * k, y: 63 };
+    const metro = acc >= 3 && lots[0] ? { x: lots[0].road + 8 * k, y0: -60, y1: 140, stop: 20 } : null;
+    const pw = Math.max(3, plaza - outer) * k, edge = (side) => side === 2 ? 105 + outer * k : -outer * k, sgn = (side) => side === 2 ? 1 : -1;
+    const nL = acc >= 2 ? 4 : 3, blocks = [];
+    for (const g of gates) {
+      const o = sgn(g.side);
+      g.out = o;
+      g.lanes = [];
+      for (let j = 0; j < nL; j++) g.lanes.push({ x: g.x + o * 1.4 * k, y: g.y + (j - (nL - 1) / 2) * 1.15 * k, out: o, q: [], svc: 3.4, timer: 0, spin: 0, kind: "catraca", gate: g });
+    }
+    const booths = [], snacks = [];
+    for (const side of [2, 6]) {
+      const o = sgn(side);
+      for (const y of [23, 45]) {
+        const x = edge(side) + o * (Math.min(pw * 0.42, 4.2 * k) + 1.1 * k), half = 2.6 * k;
+        const b = { x, y, side, out: o, d: 1.1 * k, half, windows: [] };
+        for (const dy of [-1.6, 0, 1.6]) b.windows.push({ x: x + o * 1.6 * k, y: y + dy * k, out: o, q: [], svc: 5, timer: 0, kind: "guiche", booth: b });
+        booths.push(b);
+        blocks.push({ x0: x - 1.2 * k, x1: x + 1.2 * k, y0: y - half - 0.2 * k, y1: y + half + 0.2 * k });
+      }
+      for (const y of [2.5, 65.5]) {
+        const x = edge(side) + o * (Math.min(pw * 0.45, 5 * k) + 1.4 * k), half = 1.5 * k;
+        const sn = { x, y, side, out: o, d: 1.3 * k, half, counters: [], tables: [] };
+        for (const dy of [-0.7, 0.7]) sn.counters.push({ x: x + o * 1.9 * k, y: y + dy * k, out: o, q: [], svc: 6, timer: 0, kind: "balcao", snack: sn });
+        const ty = y < 34 ? 1 : -1;
+        for (let i = 0; i < 3; i++) sn.tables.push({ x: x + o * (2.2 + i * 1.5) * k, y: y + ty * 3.2 * k });
+        snacks.push(sn);
+        blocks.push({ x0: x - 1.5 * k, x1: x + 1.5 * k, y0: y - half - 0.2 * k, y1: y + half + 0.2 * k });
+      }
+    }
+    const vendors = [];
+    for (const side of [2, 6]) for (const y of [17, 51]) vendors.push({ x: edge(side) + sgn(side) * Math.min(pw * 0.55, 5 * k), y });
+    return { lots, roadY, gates, busBay, ambulance, metro, vendors, booths, snacks, blocks, plaza, outer, k };
+  }
+  function insideStadium(lay, x, y) {
+    const dx = x < 0 ? -x : x > 105 ? x - 105 : 0, dy = y < 0 ? -y : y > 68 ? y - 68 : 0;
+    return Math.hypot(dx, dy) < lay.outer * lay.k - 0.01;
+  }
+  function createSim(opts) {
+    const lay = opts.layout, r = rng(opts.seed || 1), k = lay.k;
+    const occ = clamp(opts.occupancy ?? 0.7, 0, 1), cap = opts.capacity || 2e4;
+    const slots = lay.lots.flatMap((l) => l.slots);
+    const cars = [], walkers = [], trains = [];
+    const MAX_CARS = opts.maxMoving ?? 22, MAX_WALKERS = opts.maxWalkers ?? 160, GAP = 6 * k, WALK = 1.35, DRIVE = 6.5 * Math.max(0.6, k);
+    const sim = { lay, slots, cars, walkers, trains, t: 0, version: 0, entered: 0, passed: 0, tickets: 0, meals: 0, police: null };
+    const order = slots.map((s, i) => ({ s, w: Math.abs(s.y - 34) * 0.6 + Math.abs(s.x - (s.dir > 0 ? 105 : 0)) + r() * 14, i })).sort((a, b) => a.w - b.w).map((o) => o.s);
+    const target0 = Math.round(order.length * clamp(occ * 1.05, 0, 0.97) * 0.82);
+    for (let i = 0; i < target0; i++) order[i].state = 2;
+    const parked = () => slots.reduce((n, s) => n + (s.state === 2), 0);
+    const busy = () => slots.reduce((n, s) => n + (s.state !== 0), 0);
+    sim.parked = parked;
+    const patrolLot = lay.lots[0];
+    sim.police = patrolLot ? { x: patrolLot.road + 1.1 * k, y: 30, vy: DRIVE * 0.5, light: 0, heading: Math.PI / 2 } : null;
+    sim.officers = lay.gates.filter((g, i) => i % 2 === 0 || g.y === 34).flatMap((g) => [{ x: g.x + (g.side === 2 ? 2.5 : -2.5) * k, y: g.y - 3 }, { x: g.x + (g.side === 2 ? 2.5 : -2.5) * k, y: g.y + 3 }]);
+    let nextId = 1;
+    function spawnCar(slot, out) {
+      const lot = lay.lots.find((l) => l.dir === slot.dir), laneIn = -1.1 * k * lot.dir, laneOut = 1.1 * k * lot.dir;
+      const top = lay.roadY + 0.9, bottom = lot.y1 + 1.2;
+      const path = out ? [[slot.x, slot.y], [slot.aisle, slot.y], [slot.aisle, bottom], [lot.road + laneOut, bottom], [lot.road + laneOut, 88]] : [[lot.road + laneIn, 88], [lot.road + laneIn, top], [slot.aisle, top], [slot.aisle, slot.y], [slot.x, slot.y]];
+      if (cars.some((c) => Math.hypot(c.x - path[0][0], c.y - path[0][1]) < 6 * k)) return false;
+      const color = ["#c8352f", "#f1f1ee", "#2f63c0", "#1d2024", "#a7adb4", "#e0b53a", "#3a7d4a", "#7a2f3a"][Math.floor(r() * 8)];
+      cars.push({ id: nextId++, slot, out, path, seg: 0, x: path[0][0], y: path[0][1], heading: Math.atan2(path[1][1] - path[0][1], path[1][0] - path[0][0]), color, wait: 0, lot });
+      slot.state = out ? 3 : 1;
+      return true;
+    }
+    const points = [...lay.gates.flatMap((g) => g.lanes || []), ...(lay.booths || []).flatMap((b) => b.windows), ...(lay.snacks || []).flatMap((sn) => sn.counters)];
+    const nearest = (list, x, y) => list.reduce((a, b) => Math.hypot(b.x - x, b.y - y) < Math.hypot(a.x - x, a.y - y) ? b : a, list[0]);
+    function walkerTo(x, y, goal, kind) {
+      var _a, _b, _c;
+      if (walkers.length >= MAX_WALKERS) return;
+      const plan = [];
+      if (kind === "in") {
+        if (((_a = lay.booths) == null ? void 0 : _a.length) && r() < 0.3) {
+          const b = nearest(lay.booths, x, y);
+          plan.push({ points: b.windows });
+        }
+        if (((_b = lay.snacks) == null ? void 0 : _b.length) && r() < 0.2) {
+          const sn = nearest(lay.snacks, x, y);
+          plan.push({ points: sn.counters });
+          const tb = sn.tables[Math.floor(r() * sn.tables.length)];
+          plan.push({ x: tb.x + (r() - 0.5) * 0.9 * k, y: tb.y + (r() - 0.5) * 0.9 * k, stay: 3 + r() * 5 });
+        }
+        const g = nearestGate(goal.x, goal.y);
+        plan.push({ points: g.lanes });
+      } else {
+        if (((_c = lay.snacks) == null ? void 0 : _c.length) && r() < 0.12) {
+          const sn = nearest(lay.snacks, x, y);
+          plan.push({ points: sn.counters });
+          const tb = sn.tables[Math.floor(r() * sn.tables.length)];
+          plan.push({ x: tb.x, y: tb.y, stay: 2 + r() * 4 });
+        }
+        plan.push({ x: goal.x, y: goal.y, stay: 0 });
+      }
+      walkers.push({ x, y, plan, kind, speed: WALK * (0.8 + r() * 0.45), color: r() < 0.7 ? opts.home : r() < 0.5 ? "#f1f1ee" : opts.away || "#24262b", t: 0, qp: null, through: null });
+    }
+    const carHalf = 2.2 * k;
+    function body(c) {
+      const hx = Math.cos(c.heading), hy = Math.sin(c.heading);
+      return [[c.x - hx * carHalf, c.y - hy * carHalf], [c.x + hx * carHalf, c.y + hy * carHalf]];
+    }
+    function segDist(p, a, b) {
+      const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9;
+      const t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2, 0, 1);
+      return Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t);
+    }
+    function along(c, from, to, rear = true) {
+      const pts = [];
+      let x = c.x, y = c.y, seg = c.seg, dist = 0, next = from;
+      while (seg < c.path.length - 1 && next <= to) {
+        const [tx, ty] = c.path[seg + 1], d = Math.hypot(tx - x, ty - y);
+        if (dist + d >= next) {
+          const u = (next - dist) / (d || 1);
+          pts.push([x + (tx - x) * u, y + (ty - y) * u]);
+          next += 0.7 * k;
+          continue;
+        }
+        dist += d;
+        x = tx;
+        y = ty;
+        seg++;
+        const nx2 = c.path[seg + 1];
+        if (rear && nx2 && next <= to) {
+          const ddx = nx2[0] - x, ddy = nx2[1] - y, dl = Math.hypot(ddx, ddy) || 1;
+          for (let b2 = 0.7 * k; b2 <= carHalf + 0.01; b2 += 0.7 * k) pts.push([x - ddx / dl * b2, y - ddy / dl * b2]);
+        }
+      }
+      return pts;
+    }
+    function advance(c, step) {
+      while (step > 0 && c.seg < c.path.length - 1) {
+        const [tx, ty] = c.path[c.seg + 1], dx = tx - c.x, dy = ty - c.y, d = Math.hypot(dx, dy);
+        if (d > 0.01) c.heading = Math.atan2(dy, dx);
+        if (d <= step) {
+          c.x = tx;
+          c.y = ty;
+          c.seg++;
+          step -= d;
+        } else {
+          c.x += dx / d * step;
+          c.y += dy / d * step;
+          step = 0;
+        }
+      }
+    }
+    const nearestGate = (x, y) => lay.gates.reduce((best, g) => Math.hypot(g.x - x, g.y - y) < Math.hypot(best.x - x, best.y - y) ? g : best, lay.gates[0]);
+    function update(dt, ctx = {}) {
+      sim.t += dt;
+      const minute = ctx.minute ?? 0, leaving = clamp(ctx.leaving ?? 0, 0, 1), ended = !!ctx.ended;
+      const arrival = minute < 0 ? 0.86 : clamp(0.86 + minute / 20 * 0.14, 0.86, 1);
+      const want = Math.round(order.length * clamp(occ * 1.05, 0, 0.97) * (ended || leaving > 0 ? 1 - leaving : arrival));
+      const moving = cars.length;
+      if (moving < MAX_CARS) {
+        const now = busy();
+        if (now < want && r() < dt * 1.6) {
+          const s = order.find((x) => x.state === 0);
+          if (s) spawnCar(s, false);
+        } else if (parked() > want && r() < dt * (ended ? 4 : 1.2)) {
+          const s = [...order].reverse().find((x) => x.state === 2);
+          if (s) spawnCar(s, true);
+        }
+      }
+      const HALF = carHalf, CLEAR = 1.55 * k;
+      const bodies = cars.map((c) => body(c));
+      const claims = /* @__PURE__ */ new Map();
+      const hits = (pts, skip, clear = CLEAR, bodiesOnly = false) => {
+        for (let i = 0; i < cars.length; i++) {
+          if (cars[i] === skip) continue;
+          const [a0, a1] = bodies[i];
+          for (const p of pts) if (segDist(p, a0, a1) < clear) return cars[i];
+        }
+        if (bodiesOnly) return null;
+        for (const o of cars) {
+          if (o === skip) continue;
+          const cl = claims.get(o) || o.claim || [];
+          for (const p of pts) for (const q of cl) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < CLEAR) return o;
+        }
+        return null;
+      };
+      for (const c of [...cars].sort((x, y) => x.id - y.id)) {
+        const man = c.out ? c.seg === 0 : c.seg === c.path.length - 2, onRoad = c.out ? c.seg === c.path.length - 2 : c.seg === 0;
+        const speed = DRIVE * (man ? 0.45 : onRoad ? 1.6 : 1), look = HALF + 1.2 * k + speed * dt * 2;
+        const ahead = along(c, HALF * 0.6, look);
+        let blocker = hits(ahead, c);
+        if (blocker && (c.squeeze === blocker || blocker.blocker === c && c.wait > 1 && c.id < blocker.id) && !hits(along(c, HALF * 0.6, look, false), c, 0.55 * k, true)) {
+          c.squeeze = blocker;
+          blocker = null;
+        } else if (!blocker) c.squeeze = null;
+        c.blocker = blocker;
+        c.yield = false;
+        if (!blocker && (c.walkWait || 0) < 2) for (const w of walkers) {
+          if (ahead.some((p) => Math.hypot(w.x - p[0], w.y - p[1]) < 0.9 * k)) {
+            c.yield = true;
+            break;
+          }
+        }
+        c.walkWait = c.yield ? (c.walkWait || 0) + dt : 0;
+        c.stopped = Boolean(blocker) || c.yield;
+        if (blocker && c.out && c.seg === 0 && blocker.blocker === c && c.wait > 0.4) c.backoff = 2.5;
+        if (c.backoff > 0) {
+          const [sx, sy] = c.path[0], dx = sx - c.x, dy = sy - c.y, d = Math.hypot(dx, dy);
+          if (d > 0.01) {
+            const st = Math.min(d, DRIVE * 0.35 * dt);
+            c.x += dx / d * st;
+            c.y += dy / d * st;
+          } else c.backoff -= dt;
+          c.wait += dt * 0.1;
+          c.stopped = true;
+          c.claim = [];
+          claims.set(c, c.claim);
+          continue;
+        }
+        if (c.stopped) {
+          c.wait += dt;
+          c.claim = [];
+          claims.set(c, c.claim);
+          continue;
+        }
+        c.wait = 0;
+        c.claim = ahead;
+        claims.set(c, ahead);
+        advance(c, speed * dt);
+      }
+      for (let i = cars.length - 1; i >= 0; i--) {
+        const c = cars[i];
+        if (c.seg >= c.path.length - 1) {
+          cars.splice(i, 1);
+          sim.version++;
+          if (c.out) c.slot.state = 0;
+          else {
+            c.slot.state = 2;
+            if (!ended && leaving < 0.05) for (let n = 0; n < 1 + (r() < 0.6); n++) walkerTo(c.slot.x, c.slot.y + (n - 0.5) * 0.8, nearestGate(c.slot.x, c.slot.y), "in");
+          }
+        }
+      }
+      if ((ended || leaving > 0.05) && walkers.length < MAX_WALKERS && r() < dt * (ended ? 6 : 2) * clamp(leaving + 0.2, 0, 1)) {
+        const g = lay.gates[Math.floor(r() * lay.gates.length)], mine = slots.filter((x) => x.dir === (g.side === 2 ? 1 : -1) && x.state === 2), s = mine[Math.floor(r() * mine.length)];
+        if (s) walkerTo(g.x, g.y + (r() - 0.5) * 3, { x: s.x, y: s.y }, "out");
+      }
+      if (!ended && minute < 30 && walkers.length < MAX_WALKERS && r() < dt * 3 * occ * clamp(cap / 3e4, 0.4, 1.5) * (minute < 10 ? 1 : 0.35)) {
+        const from = lay.metro && r() < 0.4 ? { x: lay.metro.x - 3 * k, y: lay.metro.stop + (r() - 0.5) * 6 } : lay.lots.length ? { x: lay.lots[Math.floor(r() * lay.lots.length)].x0, y: 4 + r() * 60 } : { x: r() < 0.5 ? -lay.plaza * k : 105 + lay.plaza * k, y: r() * 68 };
+        walkerTo(from.x, from.y, nearestGate(from.x, from.y), "in");
+      }
+      const cell = 2, grid = /* @__PURE__ */ new Map(), key = (x, y) => Math.floor(x / cell) + "," + Math.floor(y / cell);
+      for (const w of walkers) {
+        const kk = key(w.x, w.y);
+        (grid.get(kk) || grid.set(kk, []).get(kk)).push(w);
+      }
+      const alive = new Set(walkers);
+      for (const p of points) {
+        if (p.q.length && !alive.has(p.q[0])) p.timer = 0;
+        p.q = p.q.filter((w) => alive.has(w));
+        p.spin = Math.max(0, (p.spin || 0) - dt * 2.5);
+      }
+      for (const w of walkers) {
+        w.t += dt;
+        const st = w.plan[0];
+        let tx, ty, slow = 1;
+        if (w.through) {
+          tx = w.through.x;
+          ty = w.through.y;
+          slow = 0.8;
+        } else if (!st) {
+          w.done = true;
+          continue;
+        } else if (st.points) {
+          const qp = w.qp;
+          if (qp) {
+            const idx = qp.q.indexOf(w);
+            tx = qp.x + qp.out * (0.55 + idx * 0.72) * k;
+            ty = qp.y + Math.sin(idx * 1.7 + w.t * 0.2) * 0.12 * k;
+            if (idx > 0) slow = 0.4;
+          } else {
+            const near = st.points.reduce((a, b) => Math.hypot(b.x - w.x, b.y - w.y) < Math.hypot(a.x - w.x, a.y - w.y) ? b : a);
+            tx = near.x + near.out * 1.5 * k;
+            ty = near.y;
+            if (Math.hypot(tx - w.x, ty - w.y) < (5 + near.q.length * 0.72) * k) {
+              const best = st.points.reduce((a, b) => b.q.length < a.q.length ? b : a);
+              best.q.push(w);
+              w.qp = best;
+            }
+          }
+        } else {
+          tx = st.x;
+          ty = st.y;
+        }
+        let dx = tx - w.x, dy = ty - w.y, d = Math.hypot(dx, dy);
+        let sx = 0, sy = 0;
+        const cx = Math.floor(w.x / cell), cy = Math.floor(w.y / cell);
+        for (let ix = -1; ix <= 1; ix++) for (let iy = -1; iy <= 1; iy++) for (const o of grid.get(cx + ix + "," + (cy + iy)) || []) {
+          if (o === w || w.qp && o.qp === w.qp) continue;
+          const ox = w.x - o.x, oy = w.y - o.y, od = Math.hypot(ox, oy);
+          if (od < 0.6 && od > 1e-4) {
+            sx += ox / od * (0.6 - od);
+            sy += oy / od * (0.6 - od);
+          }
+        }
+        for (const b of lay.blocks) if (w.x > b.x0 && w.x < b.x1 && w.y > b.y0 && w.y < b.y1) {
+          const ex = Math.min(w.x - b.x0, b.x1 - w.x), ey = Math.min(w.y - b.y0, b.y1 - w.y);
+          if (ex < ey) sx += (w.x - b.x0 < b.x1 - w.x ? -1 : 1) * 2.5;
+          else sy += (w.y - b.y0 < b.y1 - w.y ? -1 : 1) * 2.5;
+        }
+        let stop = false;
+        for (const c of cars) {
+          const cd = Math.hypot(c.x - w.x, c.y - w.y);
+          if (cd < 3 * k && !c.stopped) {
+            const toCar = (c.x - w.x) * dx + (c.y - w.y) * dy;
+            if (toCar > 0) {
+              stop = true;
+              break;
+            }
+          }
+          if (cd < 2.2 * k && cd > 1e-4) {
+            sx += (w.x - c.x) / cd * 1.4;
+            sy += (w.y - c.y) / cd * 1.4;
+          }
+        }
+        const v0 = stop ? 0 : w.speed * slow;
+        const step = Math.min(d, v0 * dt);
+        let nx = w.x + (d ? dx / d * step : 0) + sx * dt * 2, ny = w.y + (d ? dy / d * step : 0) + sy * dt * 2;
+        if (!insideStadium(lay, nx, ny) || insideStadium(lay, w.x, w.y)) {
+          w.x = nx;
+          w.y = ny;
+        } else {
+          const ang = Math.atan2(dy, dx) + Math.PI / 2;
+          nx = w.x + Math.cos(ang) * step * 0.5;
+          ny = w.y + Math.sin(ang) * step * 0.5;
+          if (!insideStadium(lay, nx, ny)) {
+            w.x = nx;
+            w.y = ny;
+          }
+        }
+        w.moving = step > 1e-3;
+        if (w.through) {
+          if (Math.hypot(tx - w.x, ty - w.y) < 0.3 * k) {
+            w.done = true;
+            sim.entered++;
+          }
+          continue;
+        }
+        if (!st.points && d < 0.4 * k) {
+          w.stay = (w.stay || 0) + dt;
+          if (w.stay >= (st.stay || 0)) {
+            w.plan.shift();
+            w.stay = 0;
+          }
+        }
+      }
+      for (const p of points) {
+        const w = p.q[0];
+        if (!w || Math.hypot(w.x - (p.x + p.out * 0.55 * k), w.y - p.y) > 0.9 * k) continue;
+        p.timer += dt;
+        if (p.timer < p.svc) continue;
+        p.timer = 0;
+        p.q.shift();
+        w.qp = null;
+        w.plan.shift();
+        if (p.kind === "catraca") {
+          p.spin = 1;
+          sim.passed++;
+          w.through = { x: p.gate.x, y: p.y };
+        } else if (p.kind === "guiche") sim.tickets++;
+        else sim.meals++;
+      }
+      for (let i = walkers.length - 1; i >= 0; i--) if (walkers[i].done || walkers[i].t > 240) walkers.splice(i, 1);
+      const pc = sim.police;
+      if (pc) {
+        pc.light += dt;
+        const ahead = cars.some((c) => Math.abs(c.x - pc.x) < 1.6 * k && (c.y - pc.y) * Math.sign(pc.vy) > 0 && Math.abs(c.y - pc.y) < GAP);
+        if (!ahead) pc.y += pc.vy * dt;
+        if (pc.y > 96 || pc.y < -6) {
+          pc.vy = -pc.vy;
+          pc.y = clamp(pc.y, -6, 96);
+          pc.x = patrolLot.road + (pc.vy > 0 ? 1.1 : -1.1) * k;
+        }
+        pc.heading = pc.vy > 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
+      if (lay.metro) {
+        if (!trains.length && sim.t % 45 < dt) trains.push({ y: lay.metro.y0, wait: 0 });
+        for (const t of trains) {
+          const speed = 16, stopY = lay.metro.stop;
+          if (t.wait > 0) {
+            t.wait -= dt;
+            if (t.wait <= 0) t.wait = -1;
+            continue;
+          }
+          const before = t.y;
+          t.y += speed * dt;
+          if (t.wait === 0 && before < stopY && t.y >= stopY) {
+            t.y = stopY;
+            t.wait = 8;
+          }
+        }
+        for (let i = trains.length - 1; i >= 0; i--) if (trains[i].y > lay.metro.y1) trains.splice(i, 1);
+      }
+    }
+    {
+      const crowd = clamp(occ * clamp(cap / 3e4, 0.5, 1.4), 0.2, 1.3), fill = (p, n) => {
+        for (let i = 0; i < n && walkers.length < MAX_WALKERS; i++) {
+          const x = p.x + p.out * (0.55 + p.q.length * 0.72) * k, y = p.y;
+          const plan = p.kind === "catraca" ? [{ points: p.gate.lanes }] : p.kind === "guiche" ? [{ points: p.booth.windows }, { points: nearestGate(x, y).lanes }] : [{ points: p.snack.counters }, { x: p.snack.tables[i % 3].x, y: p.snack.tables[i % 3].y, stay: 3 + r() * 4 }, { points: nearestGate(x, y).lanes }];
+          const w = { x, y, plan, kind: "in", speed: WALK * (0.8 + r() * 0.45), color: r() < 0.7 ? opts.home : r() < 0.5 ? "#f1f1ee" : opts.away || "#24262b", t: r() * 20, qp: p, through: null };
+          walkers.push(w);
+          p.q.push(w);
+        }
+      };
+      for (const p of points) fill(p, Math.round((p.kind === "catraca" ? 2 + r() * 6 : p.kind === "guiche" ? 1 + r() * 4 : r() * 3) * crowd * MAX_WALKERS / 160));
+      for (const sn of lay.snacks || []) for (const tb of sn.tables) if (r() < 0.7 * crowd && walkers.length < MAX_WALKERS) walkers.push({ x: tb.x + (r() - 0.5) * 0.8 * k, y: tb.y + (r() - 0.5) * 0.8 * k, plan: [{ x: tb.x, y: tb.y, stay: 4 + r() * 10 }, { points: nearestGate(tb.x, tb.y).lanes }], kind: "in", speed: WALK, color: r() < 0.7 ? opts.home : opts.away || "#24262b", t: r() * 20, qp: null, through: null });
+    }
+    sim.update = update;
+    return sim;
+  }
+  return { SURROUNDINGS, ROOFS, spec, pick, layout, createSim, insideStadium, hash };
+})();
+if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
+</script>
   <script>globalThis.UltraPitch = (() => {
   "use strict";
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -24599,12 +25119,13 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
     return "rgba(" + r + "," + g + "," + b + "," + a + ")";
   };
   const US = globalThis.UltraStadium || (typeof require === "function" ? require("./ultra-stadium.js") : null);
+  const LW = globalThis.LivingWorld || (typeof require === "function" ? require("./living-world.js") : null);
   const KEY = "brasfc-v2:tela-de-jogo", PROFILES = "brasfc-v2:tela-de-jogo-perfis";
   const QUALITY = {
-    baixa: { label: "Baixa", profile: "Econômico", fps: 30, crowd: 0.55, particles: 0, flags: 2, dpr: 1, anim: 0, glow: 0 },
-    media: { label: "Média", profile: "Equilibrado", fps: 60, crowd: 0.8, particles: 0.45, flags: 4, dpr: 1.25, anim: 1, glow: 0.6 },
-    alta: { label: "Alta", profile: "Premium", fps: 120, crowd: 1, particles: 0.8, flags: 6, dpr: 1.75, anim: 1, glow: 1 },
-    ultra: { label: "Ultra", profile: "Cinematográfico", fps: 0, crowd: 1.2, particles: 1.2, flags: 9, dpr: 2, anim: 1, glow: 1.2 }
+    baixa: { label: "Baixa", profile: "Econômico", fps: 30, crowd: 0.55, particles: 0, flags: 2, dpr: 1, anim: 0, glow: 0, world: 0 },
+    media: { label: "Média", profile: "Equilibrado", fps: 60, crowd: 0.8, particles: 0.45, flags: 4, dpr: 1.25, anim: 1, glow: 0.6, world: 0.6 },
+    alta: { label: "Alta", profile: "Premium", fps: 120, crowd: 1, particles: 0.8, flags: 6, dpr: 1.75, anim: 1, glow: 1, world: 1 },
+    ultra: { label: "Ultra", profile: "Cinematográfico", fps: 0, crowd: 1.2, particles: 1.2, flags: 9, dpr: 2, anim: 1, glow: 1.2, world: 1.3 }
   };
   const DEFAULTS = Object.freeze({
     version: 1,
@@ -24779,7 +25300,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
     var _a, _b, _c;
     return ((_b = (_a = globalThis.document) == null ? void 0 : _a.documentElement) == null ? void 0 : _b.dataset.calm) === "1" || !!((_c = globalThis.matchMedia) == null ? void 0 : _c.call(globalThis, "(prefers-reduced-motion: reduce)").matches);
   };
-  const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"], SCENERIES = ["metropole", "cidade", "litoral", "serra", "campo"];
+  const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"], SCENERIES = LW.SURROUNDINGS;
   const PACK_DB = "brasfc-v2-graficos", PACK_STORE = "pacotes";
   const MAX_PACK = 24 * 1024 * 1024, MAX_ASSET = 4 * 1024 * 1024;
   const assetRe = /^data:(image\/(png|jpeg|webp)|audio\/(mpeg|ogg|wav|webm));base64,[a-z0-9+/=]+$/i;
@@ -24991,7 +25512,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
     const material = US.material(architecture, seed);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
     const band = capacity < 9e3 ? 0 : capacity < 22e3 ? 1 : capacity < 45e3 ? 2 : 3;
-    const scenery = look.scenery || (capacity >= 5e4 ? ["metropole", "cidade", "litoral"][variant] : capacity >= 16e3 ? ["cidade", "litoral", "serra"][(seed >> 3) % 3] : ["campo", "serra", "cidade"][(seed >> 3) % 3]);
+    const scenery = look.scenery || LW.pick(capacity, seed);
     const hp = palette(home, info.homeLook), ap = palette(away, info.awayLook);
     const fan = fanIdentity(home);
     const shuffled = (list) => list.slice().sort((a, b) => hash(a + seed) - hash(b + seed));
@@ -25520,32 +26041,95 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
     }
     function drawScenery(b) {
       const { W, model: m } = v, r = rng(m.seed + 23), y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
-      const kind = m.scenery;
+      const sp = LW.spec(m.scenery), has = (f) => (sp.special || []).includes(f);
       const far = night ? "#0d1320" : dusk ? "#6b5a66" : "#8396a8", near = night ? "#121a29" : dusk ? "#4b4150" : "#5f6f80";
-      if (kind === "serra" || kind === "litoral" || kind === "campo") {
+      const hillPts = [];
+      if (sp.hills > 0) {
         for (let layerN = 0; layerN < 2; layerN++) {
-          b.fillStyle = layerN ? night ? "#0f1a18" : kind === "serra" ? "#4d6a5a" : "#5d7d58" : night ? "#0b1214" : "#7f97a0";
+          b.fillStyle = layerN ? night ? "#0f1a18" : sp.name === "serra" ? "#4d6a5a" : sp.name === "cerrado" ? "#8a8a55" : "#5d7d58" : night ? "#0b1214" : "#7f97a0";
           b.beginPath();
           b.moveTo(0, y0);
-          for (let x = 0; x <= W; x += 20) b.lineTo(x, y0 - (kind === "serra" ? 60 : 26) * (layerN ? 0.6 : 1) * (0.4 + 0.6 * Math.abs(Math.sin(x / (90 + layerN * 40) + m.seed % 7))) - r() * 6);
+          for (let x = 0; x <= W; x += 20) {
+            const y = y0 - sp.hills * (layerN ? 0.6 : 1) * (0.4 + 0.6 * Math.abs(Math.sin(x / (90 + layerN * 40) + m.seed % 7))) - r() * 6;
+            b.lineTo(x, y);
+            if (layerN) hillPts.push([x, y]);
+          }
           b.lineTo(W, y0 + 4);
           b.lineTo(0, y0 + 4);
           b.closePath();
           b.fill();
         }
       }
-      if (kind === "litoral") {
+      if (has("casario") && hillPts.length) {
+        const pal = LW.ROOFS.colorido;
+        for (let i = 0; i < 260; i++) {
+          const x = r() * W, top = hillPts[Math.min(hillPts.length - 1, Math.round(x / 20))][1], y = top + r() * (y0 - top), w = 4 + r() * 5, h = 3 + r() * 3;
+          b.fillStyle = night ? r() < 0.35 ? "#ffd58a" : "#1a1f28" : pal[Math.floor(r() * pal.length)];
+          b.fillRect(x, y - h, w, h);
+          if (!night) {
+            b.fillStyle = "rgba(0,0,0,.18)";
+            b.fillRect(x, y - 1, w, 1);
+          }
+        }
+      }
+      if (sp.water === "mar") {
         b.fillStyle = night ? "#0a1626" : "#2f6f9a";
         b.fillRect(0, y0 - 6, W, 10);
         b.fillStyle = "rgba(255,255,255,.25)";
         for (let i = 0; i < 30; i++) b.fillRect(r() * W, y0 - 5 + r() * 8, 8 + r() * 12, 1);
       }
-      const tall = { metropole: 1, cidade: 0.55, litoral: 0.5, serra: 0.3, campo: 0.12 }[kind] ?? 0.5;
+      if (sp.water === "rio") {
+        b.fillStyle = night ? "#0b1a2a" : "#4f86a8";
+        b.beginPath();
+        b.moveTo(0, y0 - 2);
+        for (let x = 0; x <= W; x += 30) b.lineTo(x, y0 - 3 - Math.sin(x / 140) * 2);
+        b.lineTo(W, y0 + 3);
+        b.lineTo(0, y0 + 3);
+        b.closePath();
+        b.fill();
+      }
+      if (sp.water === "lago") {
+        b.fillStyle = night ? "#0b1a2a" : "#5b93b3";
+        b.beginPath();
+        b.ellipse(W * (0.25 + r() * 0.5), y0 - 1, W * 0.14, 4, 0, 0, 7);
+        b.fill();
+      }
+      if (has("guindastes")) {
+        for (let i = 0; i < 4; i++) {
+          const x = W * (0.12 + i * 0.23 + r() * 0.05), h = 38 + r() * 14, col = night ? "#2a2f36" : ["#c9462c", "#2f63c0", "#e0b53a"][i % 3];
+          b.strokeStyle = col;
+          b.lineWidth = 2.2;
+          b.beginPath();
+          b.moveTo(x - 7, y0 - 6);
+          b.lineTo(x - 3, y0 - 6 - h);
+          b.lineTo(x + 3, y0 - 6 - h);
+          b.lineTo(x + 7, y0 - 6);
+          b.stroke();
+          b.lineWidth = 2.6;
+          b.beginPath();
+          b.moveTo(x - 16, y0 - 6 - h * 0.82);
+          b.lineTo(x + 28, y0 - 6 - h * 0.82);
+          b.stroke();
+          if (night) v.lights.push([x, y0 - 6 - h, 0.35]);
+        }
+        for (let i = 0; i < 36; i++) {
+          const x = r() * W, st = 1 + Math.floor(r() * 3);
+          for (let j = 0; j < st; j++) {
+            b.fillStyle = night ? "#1b2027" : ["#b4442f", "#2c5aa0", "#3b7a4a", "#d6a23a", "#7d8288"][Math.floor(r() * 5)];
+            b.fillRect(x, y0 - 6 - (j + 1) * 3, 9, 3);
+          }
+        }
+      }
+      const tall = sp.tall;
       if (tall > 0.15) {
         for (let pass = 0; pass < 2; pass++) {
           let x = -10;
           while (x < W) {
             const w = 14 + r() * (pass ? 34 : 26), h = (12 + r() * 70 * tall + (r() < 0.12 * tall ? 60 * tall : 0)) * (pass ? 1 : 0.75);
+            if (r() > sp.density) {
+              x += w;
+              continue;
+            }
             const top = y0 - h + (pass ? 6 : -4);
             b.fillStyle = pass ? near : far;
             b.fillRect(x, top, w, y0 - top + 6);
@@ -25562,80 +26146,199 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
           }
         }
       }
-      if (kind === "campo" || kind === "serra") {
-        for (let i = 0; i < 40; i++) {
-          const x = r() * W, s = 5 + r() * 9;
-          b.fillStyle = night ? "#0b130f" : "#355e34";
+      if (has("torres")) for (let i = 0; i < 5; i++) {
+        const x = W * (0.08 + r() * 0.84), w = 16 + r() * 14, h = 110 + r() * 70;
+        b.fillStyle = night ? "#0e1522" : dusk ? "#57505e" : "#6d8296";
+        b.fillRect(x, y0 - h, w, h + 4);
+        b.fillStyle = night ? "rgba(255,210,140,.5)" : "rgba(255,255,255,.14)";
+        for (let wy = y0 - h + 5; wy < y0; wy += 6) b.fillRect(x + 2, wy, w - 4, 1.2);
+        b.fillStyle = "#ff4a3a";
+        if (night) b.fillRect(x + w / 2 - 1, y0 - h - 5, 2, 2);
+        b.fillStyle = night ? "#0e1522" : "#6d8296";
+        b.fillRect(x + w / 2 - 0.7, y0 - h - 4, 1.4, 4);
+      }
+      if (has("igrejas")) for (let i = 0; i < 2; i++) {
+        const x = W * (0.2 + i * 0.45 + r() * 0.1), h = 46 + r() * 16, w = 9;
+        b.fillStyle = night ? "#1a1f28" : "#e8e1cf";
+        b.fillRect(x, y0 - h, w, h);
+        b.fillRect(x + w + 10, y0 - h, w, h);
+        b.fillRect(x - 4, y0 - h * 0.55, w * 2 + 18, h * 0.55);
+        b.fillStyle = night ? "#121620" : "#7a4b33";
+        for (const tx of [x, x + w + 10]) {
           b.beginPath();
-          b.arc(x, y0 - s * 0.4, s, 0, 7);
+          b.moveTo(tx - 1, y0 - h);
+          b.lineTo(tx + w / 2, y0 - h - 12);
+          b.lineTo(tx + w + 1, y0 - h);
           b.fill();
         }
       }
+      if (has("chamines")) for (let i = 0; i < 4; i++) {
+        const x = W * (0.1 + i * 0.24 + r() * 0.06), h = 50 + r() * 24;
+        b.fillStyle = night ? "#1a1d22" : "#9a5a48";
+        b.fillRect(x, y0 - h, 6, h);
+        b.fillStyle = night ? "#1a1d22" : "#efefef";
+        b.fillRect(x, y0 - h + 6, 6, 3);
+        for (let j = 0; j < 5; j++) {
+          b.fillStyle = night ? "rgba(120,120,130,.14)" : "rgba(225,225,228," + (0.45 - j * 0.07) + ")";
+          b.beginPath();
+          b.arc(x + 3 + j * 6, y0 - h - 4 - j * 5, 4 + j * 2, 0, 7);
+          b.fill();
+        }
+      }
+      if (has("galpoes")) for (let i = 0; i < 5; i++) {
+        const x = W * (0.05 + i * 0.2 + r() * 0.05), w = 50 + r() * 30, h = 14;
+        b.fillStyle = night ? "#141a22" : "#8a9097";
+        b.fillRect(x, y0 - h, w, h + 4);
+        b.fillStyle = night ? "#0f141b" : "#6c737b";
+        for (let sx = x; sx < x + w - 6; sx += 8) {
+          b.beginPath();
+          b.moveTo(sx, y0 - h);
+          b.lineTo(sx + 8, y0 - h - 6);
+          b.lineTo(sx + 8, y0 - h);
+          b.fill();
+        }
+      }
+      if (has("campus")) {
+        for (let i = 0; i < 6; i++) {
+          const x2 = W * (0.04 + i * 0.16), w = 40 + r() * 20;
+          b.fillStyle = night ? "#151c27" : "#c8b9a0";
+          b.fillRect(x2, y0 - 16, w, 18);
+          b.fillStyle = night ? "rgba(255,210,140,.45)" : "rgba(60,70,80,.35)";
+          for (let wx = x2 + 3; wx < x2 + w - 3; wx += 5) b.fillRect(wx, y0 - 12, 2, 6);
+        }
+        const x = W * (0.45 + r() * 0.1);
+        b.fillStyle = night ? "#151c27" : "#b8a88d";
+        b.fillRect(x, y0 - 64, 12, 66);
+        b.fillStyle = night ? "#ffe7b0" : "#f4f1ea";
+        b.beginPath();
+        b.arc(x + 6, y0 - 54, 4, 0, 7);
+        b.fill();
+      }
+      if (has("ponte")) {
+        const x0 = W * (0.15 + r() * 0.2), x1 = x0 + W * 0.42, ym = y0 - 8, px = (x0 + x1) / 2;
+        b.strokeStyle = night ? "#3a4250" : "#e9ecef";
+        b.lineWidth = 2.4;
+        b.beginPath();
+        b.moveTo(x0, ym);
+        b.lineTo(x1, ym);
+        b.stroke();
+        b.lineWidth = 3;
+        b.beginPath();
+        b.moveTo(px, ym + 6);
+        b.lineTo(px, ym - 46);
+        b.stroke();
+        b.lineWidth = 0.8;
+        for (let i = 1; i <= 7; i++) {
+          b.beginPath();
+          b.moveTo(px, ym - 46 + i * 3);
+          b.lineTo(px - i * (x1 - x0) / 16, ym);
+          b.moveTo(px, ym - 46 + i * 3);
+          b.lineTo(px + i * (x1 - x0) / 16, ym);
+          b.stroke();
+        }
+        if (night) for (let x = x0; x < x1; x += 14) v.lights.push([x, ym - 1, 0.25]);
+      }
+      if (has("viaduto")) {
+        const y = y0 - 18;
+        b.fillStyle = night ? "#1a1f27" : "#a8acb0";
+        b.fillRect(0, y, W, 5);
+        for (let x = 20; x < W; x += 60) b.fillRect(x, y + 5, 5, 18);
+        for (let x = r() * 20; x < W; x += 9 + r() * 18) {
+          b.fillStyle = night ? r() < 0.5 ? "#fff2c0" : "#ff4a3a" : ["#c8352f", "#f1f1ee", "#2f63c0", "#1d2024"][Math.floor(r() * 4)];
+          b.fillRect(x, y - 2, night ? 2 : 4, night ? 1.5 : 2);
+        }
+      }
+      const nTrees = Math.round(sp.trees * 50);
+      for (let i = 0; i < nTrees; i++) {
+        const x = r() * W, sz = 5 + r() * 9;
+        if (has("coqueiros") && i % 2) {
+          b.strokeStyle = night ? "#0f1712" : "#6b5a3c";
+          b.lineWidth = 1.4;
+          b.beginPath();
+          b.moveTo(x, y0);
+          b.lineTo(x + 2, y0 - sz * 2.4);
+          b.stroke();
+          b.fillStyle = night ? "#0b130f" : "#3f7a3a";
+          for (let j = 0; j < 5; j++) {
+            b.beginPath();
+            b.ellipse(x + 2 + Math.cos(j * 1.25) * sz * 0.45, y0 - sz * 2.4 + Math.sin(j * 1.25) * sz * 0.2, sz * 0.55, sz * 0.16, j * 1.25, 0, 7);
+            b.fill();
+          }
+          continue;
+        }
+        if (has("pinheiros") && i % 2) {
+          b.fillStyle = night ? "#0b130f" : "#2d5236";
+          b.beginPath();
+          b.moveTo(x - sz * 0.5, y0);
+          b.lineTo(x, y0 - sz * 2.2);
+          b.lineTo(x + sz * 0.5, y0);
+          b.fill();
+          continue;
+        }
+        b.fillStyle = night ? "#0b130f" : has("ipes") && i % 3 === 0 ? i % 2 ? "#e8c23a" : "#d97fb4" : "#355e34";
+        b.beginPath();
+        b.arc(x, y0 - sz * 0.4, sz, 0, 7);
+        b.fill();
+      }
     }
-    function drawParking(b, plaza, acc, night) {
-      var _a;
-      const k = ((_a = v.plan) == null ? void 0 : _a.k) ?? 1, G = (x, y) => v.cam.p(x / 1.05, y / 0.68, 0);
+    function drawParking(b, lay, night) {
+      const k = lay.k, G = (x, y, h = 0) => v.cam.p(x / 1.05, y / 0.68, h);
       const quad = (pts) => {
         b.beginPath();
         pts.forEach((pt, i) => i ? b.lineTo(pt[0], pt[1]) : b.moveTo(pt[0], pt[1]));
         b.closePath();
       };
-      const colors = ["#c8352f", "#f1f1ee", "#2f63c0", "#1d2024", "#a7adb4", "#e0b53a", "#3a7d4a", "#7a2f3a", "#f1f1ee", "#a7adb4"];
-      const rows = acc >= 2 ? 3 : 2, stall = 2.7 * k, carL = 4.4 * k, carW = 1.85 * k;
-      for (const dir of [1, -1]) {
-        const x0 = dir > 0 ? 105 + (plaza + 1.5) * k : -(plaza + 1.5) * k;
-        const depth = (rows * 2 * 5.2 + (rows - 1) * 6.5 + 3) * k, y0 = 2, y1 = 66;
-        const X = (u2) => x0 + dir * u2;
-        b.fillStyle = night ? "#171b21" : "#4a4e53";
-        quad([G(X(0), y0), G(X(depth), y0), G(X(depth), y1), G(X(0), y1)]);
+      const rect = (xa, xb, ya, yb) => quad([G(xa, ya), G(xb, ya), G(xb, yb), G(xa, yb)]);
+      const asphalt = night ? "#171b21" : "#4a4e53", road = night ? "#121519" : "#3c3f43", paint = night ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.62)";
+      for (const lot of lay.lots) {
+        const X = (u2) => lot.x0 + lot.dir * u2, inner = X(-4.6 * k), outerX = lot.road + lot.dir * 3.2 * k;
+        b.fillStyle = asphalt;
+        rect(inner, X(lot.depth + 2.4 * k), -0.6, lot.y1 + 2.6);
         b.fill();
         b.strokeStyle = night ? "#2c323a" : "#b9b6ac";
         b.lineWidth = 1.5;
         b.stroke();
-        const rc = rng((v.model.seed || 1) + (dir > 0 ? 71 : 73));
+        b.fillStyle = road;
+        rect(lot.road - lot.dir * 2.6 * k, outerX, -12, 100);
+        b.fill();
+        b.strokeStyle = night ? "rgba(230,190,60,.4)" : "#e3b93a";
+        b.lineWidth = 1.2;
+        const m0 = G(lot.road, -12), m1 = G(lot.road, 100);
+        b.beginPath();
+        b.moveTo(m0[0], m0[1]);
+        b.lineTo(m1[0], m1[1]);
+        b.stroke();
+        b.fillStyle = road;
+        rect(X(lot.depth), lot.road, -0.6, 2.4);
+        b.fill();
+        rect(X(lot.depth), lot.road, lot.y1 - 0.2, lot.y1 + 2.6);
+        b.fill();
+        b.strokeStyle = paint;
+        b.lineWidth = 1;
         let u = 1.5 * k;
-        for (let row = 0; row < rows; row++) {
+        for (let row = 0; row < lot.rows; row++) {
           for (const half of [0, 1]) {
             const a = u + half * 5.2 * k, z = a + 5.2 * k;
-            b.strokeStyle = night ? "rgba(255,255,255,.16)" : "rgba(255,255,255,.62)";
-            b.lineWidth = 1;
-            for (let y = y0 + 1; y <= y1 - 1 + 0.01; y += stall) {
+            for (let y = lot.y0 + 1; y <= lot.y1 - 1 + 0.01; y += lot.stall) {
               const p1 = G(X(a), y), p2 = G(X(z), y);
               b.beginPath();
               b.moveTo(p1[0], p1[1]);
               b.lineTo(p2[0], p2[1]);
               b.stroke();
             }
-            for (let y = y0 + 1; y + stall <= y1 - 1 + 0.01; y += stall) {
-              if (rc() > (acc >= 2 ? 0.86 : 0.8)) continue;
-              const cy = y + stall / 2, c0 = a + (5.2 * k - carL) / 2, c1 = c0 + carL;
-              const body = colors[Math.floor(rc() * colors.length)];
-              const car = [G(X(c0), cy - carW / 2), G(X(c1), cy - carW / 2), G(X(c1), cy + carW / 2), G(X(c0), cy + carW / 2)];
-              b.fillStyle = "rgba(0,0,0,.35)";
-              quad(car.map((pt) => [pt[0] + 1, pt[1] + 1.2]));
-              b.fill();
-              b.fillStyle = night ? shade(body, -0.65) : body;
-              quad(car);
-              b.fill();
-              const front = half ? c0 : c1, back = half ? c1 : c0, s = half ? -1 : 1;
-              const r0 = back + s * carL * 0.28, r1 = back + s * carL * 0.68, w2 = carW * 0.36;
-              b.fillStyle = night ? "rgba(0,0,0,.45)" : shade(body, -0.22);
-              quad([G(X(r0), cy - w2), G(X(r1), cy - w2), G(X(r1), cy + w2), G(X(r0), cy + w2)]);
-              b.fill();
-              const g0 = r1, g1 = front - s * carL * 0.16;
-              b.fillStyle = night ? "#0d1218" : "rgba(150,190,220,.85)";
-              quad([G(X(g0), cy - w2), G(X(g1), cy - w2 * 1.15), G(X(g1), cy + w2 * 1.15), G(X(g0), cy + w2)]);
-              b.fill();
-              if (night && rc() < 0.25) {
-                const fl = G(X(front), cy);
-                b.fillStyle = "rgba(255,240,200,.8)";
-                b.fillRect(fl[0] - 1, fl[1] - 1, 2, 2);
-              }
-            }
           }
           u += 10.4 * k + 6.5 * k;
         }
-        const sp = G(X(-0.5 * k), 34), sz = Math.max(8, 2.6 * k * sp[2] * v.cam.m);
+        b.fillStyle = paint;
+        for (const ax of lot.aisles) for (const y of [14, 34, 54]) {
+          const t = G(ax, y + 1.6), l = G(ax - 0.7 * k, y), rr = G(ax + 0.7 * k, y);
+          b.beginPath();
+          b.moveTo(t[0], t[1]);
+          b.lineTo(l[0], l[1]);
+          b.lineTo(rr[0], rr[1]);
+          b.fill();
+        }
+        const sp = G(X(lot.depth + 1.2 * k), -1.5), sz = Math.max(8, 2.6 * k * sp[2] * v.cam.m);
         b.fillStyle = "#5d636b";
         b.fillRect(sp[0] - 1, sp[1] - sz * 1.9, 2, sz * 1.9);
         b.fillStyle = "#1f5fc4";
@@ -25650,18 +26353,45 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         b.fillText("P", sp[0], sp[1] - sz * 2.1);
         if (night) {
           b.fillStyle = "rgba(255,214,140,.1)";
-          quad([G(X(0), y0), G(X(depth), y0), G(X(depth), y1), G(X(0), y1)]);
+          rect(inner, X(lot.depth), lot.y0, lot.y1);
           b.fill();
+          for (const y of [10, 34, 58]) v.lights.push([...G(X(lot.depth * 0.5), y, 9).slice(0, 2), 0.45]);
         }
+      }
+      if (lay.metro) {
+        const mx = lay.metro.x;
+        b.fillStyle = night ? "#1b1f25" : "#8c8a84";
+        rect(mx - 1.8 * k, mx + 1.8 * k, -60, 140);
+        b.fill();
+        b.strokeStyle = night ? "#4a515c" : "#5d6168";
+        b.lineWidth = 1;
+        for (const o of [-0.75, 0.75]) {
+          const a = G(mx + o * k, -60), z = G(mx + o * k, 140);
+          b.beginPath();
+          b.moveTo(a[0], a[1]);
+          b.lineTo(z[0], z[1]);
+          b.stroke();
+        }
+        b.fillStyle = night ? "#2a313b" : "#cfd3d8";
+        rect(mx - 4.6 * k, mx - 2 * k, lay.metro.stop - 9, lay.metro.stop + 9);
+        b.fill();
+        const pt = G(mx - 3.3 * k, lay.metro.stop - 9, 0), h2 = Math.max(7, 3 * k * pt[2] * v.cam.m);
+        b.fillStyle = "#2a63c6";
+        b.fillRect(pt[0] - h2 * 0.6, pt[1] - h2 * 2.2, h2 * 1.2, h2 * 1.2);
+        b.fillStyle = "#fff";
+        b.font = "900 " + Math.round(h2 * 0.9) + "px system-ui, sans-serif";
+        b.textAlign = "center";
+        b.textBaseline = "middle";
+        b.fillText("M", pt[0], pt[1] - h2 * 1.6);
       }
     }
     function drawGround(b) {
-      var _a;
+      var _a, _b;
       const { W, H, model: m } = v, y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
-      const kind = m.scenery, rural = kind === "campo" || kind === "serra";
+      const sp = LW.spec(m.scenery), rural = !!sp.rural, roofPal = LW.ROOFS[sp.roofs] || LW.ROOFS.misto, red = sp.ground === "terra";
       const g = b.createLinearGradient(0, y0, 0, H);
-      g.addColorStop(0, night ? "#10151c" : rural ? "#6f8a5e" : "#75797a");
-      g.addColorStop(1, night ? "#0a0d11" : rural ? "#4f6b44" : "#4a4f50");
+      g.addColorStop(0, night ? "#10151c" : red ? "#a8885a" : rural ? "#6f8a5e" : "#75797a");
+      g.addColorStop(1, night ? "#0a0d11" : red ? "#8a5f3c" : rural ? "#4f6b44" : "#4a4f50");
       b.fillStyle = g;
       b.fillRect(0, y0, W, H - y0);
       const r = rng(m.seed + 41);
@@ -25682,8 +26412,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
             b.beginPath();
             b.arc(x + w / 2, y + bh * 0.5, Math.min(w, bh) * 0.45, 0, 7);
             b.fill();
-          } else if (r() < 0.14) {
-            b.fillStyle = night ? "#0d130f" : "#4b7a44";
+          } else if (r() < 0.1 + sp.trees * 0.3) {
+            b.fillStyle = night ? "#0d130f" : red ? "#6f7a3a" : "#4b7a44";
             b.beginPath();
             b.arc(x + w / 2, y + bh * 0.55, Math.min(w, bh) * 0.38, 0, 7);
             b.fill();
@@ -25695,7 +26425,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
               b.fillRect(cx, y + bh * 0.3, 1.5 + k * 2.4, 1 + k * 1.6);
             }
           } else {
-            const roof = night ? "#151b24" : blend(["#9c5a43", "#7d8288", "#a8a196", "#6a6f75", "#b46b4f", "#8e8a80"][Math.floor(r() * 6)], rural ? "#5f7a52" : "#6b6f70", 0.45);
+            const roof = night ? "#151b24" : blend(roofPal[Math.floor(r() * roofPal.length)], rural ? "#5f7a52" : "#6b6f70", sp.roofs === "colorido" ? 0.15 : 0.45);
             b.fillStyle = shade(roof, -0.25);
             b.fillRect(x, y + bh * 0.75 - h, w, h);
             b.fillStyle = roof;
@@ -25738,19 +26468,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
           b.stroke();
         }
       }
-      if (acc >= 1) drawParking(b, plaza, acc, night);
-      if (acc >= 3) {
-        const pt = P(1, 0.5, plaza + 4, 0), w2 = v.cam.wn * 0.05 * pt[2] / Math.max(0.4, v.plan.k), h2 = w2 * 0.35;
-        b.fillStyle = night ? "#1c2430" : "#d9dde2";
-        b.fillRect(pt[0] - w2 / 2, pt[1] - h2, w2, h2);
-        b.fillStyle = "#2a63c6";
-        b.fillRect(pt[0] - w2 / 2, pt[1] - h2 * 1.25, w2, h2 * 0.3);
-        b.fillStyle = "#fff";
-        b.font = "900 " + Math.max(6, h2 * 0.6) + "px system-ui, sans-serif";
-        b.textAlign = "center";
-        b.textBaseline = "middle";
-        b.fillText("M", pt[0], pt[1] - h2 * 0.5);
-      }
+      const lay = LW.layout({ plaza, outer, k: v.plan.k, acc }), wkey = [plaza, outer, v.plan.k.toFixed(3), acc, m.seed].join(":");
+      if (!v.world || v.world.key !== wkey) v.world = { key: wkey, lay, sim: null, park: null };
+      else v.world.lay = lay;
+      if (acc >= 1) drawParking(b, ((_b = v.world.sim) == null ? void 0 : _b.lay) || lay, night);
       const rt = rng(m.seed + 51);
       for (let i = 0; i < 10 + acc * 8; i++) {
         const side = [0, 1, 7, 2, 6][i % 5], pt = P(side, rt(), plaza - 3 + rt() * 3, 0), s2 = 3 + 4 * pt[2];
@@ -26755,6 +27476,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
       const tv = tvCamera(state, dt);
       c.setTransform(dpr * tv.z, 0, 0, dpr * tv.z, dpr * (W / 2 - tv.x * tv.z), dpr * (H / 2 - tv.y * tv.z));
       c.drawImage(v.layers.back, 0, 0, W, H);
+      v.tvNow = tv;
+      drawWorld(c, state, dt);
       const fans = m.fans == null ? 0 : clamp((m.fans - 60) / 40, -1, 1);
       for (const s of ["home", "away"]) {
         const rest = s === "home" ? fans : 0;
@@ -26780,6 +27503,362 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
       drawReplay(c);
       drawIntro(c, state);
       return true;
+    }
+    function drawWorld(c, state, dt) {
+      const w = v.world, m = v.model;
+      if (!w || !m) return;
+      const lvl = v.q.world ?? 1, night = m.time === "noite", dir = state == null ? void 0 : state.dir;
+      if (!w.sim) w.sim = LW.createSim({ layout: w.lay, seed: m.seed, occupancy: m.occupancy, capacity: m.capacity, home: m.home.primary, away: m.away.primary, maxMoving: Math.round(22 * lvl), maxWalkers: Math.round(160 * lvl) });
+      const sim = w.sim;
+      if (lvl > 0 && !reduced()) {
+        const e = v.empty || { home: 0, away: 0 }, leaving = e.home * (1 - m.awayShare) + e.away * m.awayShare;
+        sim.update(Math.min(dt, 0.05), { minute: (dir == null ? void 0 : dir.intro) ? -1 : (state == null ? void 0 : state.minute) ?? 0, ended: !!(dir == null ? void 0 : dir.ended), leaving });
+      }
+      if (!w.park || w.park.version !== sim.version && v.t - w.park.t > 0.45 || w.park.W !== v.W || w.park.H !== v.H) buildPark(w, sim, night);
+      c.drawImage(w.park.canvas, 0, 0, v.W, v.H);
+      if (lvl <= 0) return;
+      const tv = v.tvNow || { x: v.W / 2, y: v.H / 2, z: 1 }, hw = v.W / 2 / tv.z + 40, hh = v.H / 2 / tv.z + 40;
+      const seen = (pt) => Math.abs(pt[0] - tv.x) < hw && Math.abs(pt[1] - tv.y) < hh;
+      const k = w.lay.k;
+      for (const car of sim.cars) {
+        const pt = G3(car.x, car.y);
+        if (seen(pt)) drawCar(c, car.x, car.y, car.heading, car.color, night, k, true);
+      }
+      if (sim.police) {
+        const pc = sim.police, pt = G3(pc.x, pc.y);
+        if (seen(pt)) {
+          drawCar(c, pc.x, pc.y, pc.heading, "#1d2b4a", night, k, true, "policia", pc.light);
+        }
+      }
+      const amb = w.lay.ambulance, ap = G3(amb.x, amb.y);
+      if (seen(ap) && ((dir == null ? void 0 : dir.medics) || Math.floor(v.t * 1.2) % 9 === 0)) {
+        const on = Math.floor(v.t * 6) % 2;
+        c.fillStyle = on ? "#ff3b30" : "#ffffff";
+        const tp = G3(amb.x, amb.y, 2.6 * k);
+        c.fillRect(tp[0] - 2, tp[1] - 2, 4, 3);
+        if (night) {
+          c.fillStyle = "rgba(255,60,48,.18)";
+          c.beginPath();
+          c.arc(tp[0], tp[1], 12, 0, 7);
+          c.fill();
+        }
+      }
+      if (w.lay.metro) for (const t of sim.trains) for (let i = 0; i < 4; i++) {
+        const y = t.y - i * 19 * k, x = w.lay.metro.x, pt = G3(x, y);
+        if (!seen(pt)) continue;
+        const L = 18 * k, Wd = 2.9 * k, q = [G3(x - Wd / 2, y - L / 2, 3 * k), G3(x + Wd / 2, y - L / 2, 3 * k), G3(x + Wd / 2, y + L / 2, 3 * k), G3(x - Wd / 2, y + L / 2, 3 * k)];
+        const side = [G3(x + Wd / 2, y - L / 2, 0), G3(x + Wd / 2, y + L / 2, 0), q[2], q[1]];
+        c.fillStyle = night ? "#3a4250" : "#c9ced4";
+        poly(c, side);
+        c.fill();
+        c.fillStyle = night ? "#525b68" : "#e6e9ec";
+        poly(c, q);
+        c.fill();
+        c.strokeStyle = night ? "rgba(255,220,150,.8)" : "#2a63c6";
+        c.lineWidth = 1.4;
+        const s0 = lerp2(side[0], side[3], 0.55), s1 = lerp2(side[1], side[2], 0.55);
+        c.beginPath();
+        c.moveTo(s0[0], s0[1]);
+        c.lineTo(s1[0], s1[1]);
+        c.stroke();
+      }
+      const items = w.props || (w.props = worldProps(w.lay, m));
+      const list = [];
+      for (const it of items) {
+        const pt = G3(it.cx, it.cy);
+        if (seen(pt)) list.push(it);
+      }
+      for (const p of sim.walkers) {
+        const pt = G3(p.x, p.y);
+        if (seen(pt)) list.push({ y: p.y, walker: p, pt });
+      }
+      list.sort((a, b2) => a.y - b2.y);
+      for (const it of list) {
+        if (it.walker) {
+          drawWalker(c, it.walker, it.pt, k, night);
+          continue;
+        }
+        it.draw(c, night);
+      }
+    }
+    function drawWalker(c, p, pt, k, night) {
+      const ppm = v.cam.wn / 105 * pt[2] * k, h = Math.max(2, 1.7 * ppm), bw = Math.max(1, 0.55 * ppm), step = p.moving ? Math.sin(p.t * 9) * (h * 0.06) : 0;
+      if (p.through) c.globalAlpha = 0.75;
+      c.fillStyle = night ? shade(p.color, -0.45) : p.color;
+      c.fillRect(pt[0] - bw / 2, pt[1] - h * 0.82 + step, bw, h * 0.55);
+      c.fillStyle = night ? "#6b5444" : "#d9a77f";
+      c.fillRect(pt[0] - bw * 0.35, pt[1] - h + step, bw * 0.7, h * 0.2);
+      c.fillStyle = night ? "#111" : "#2b2e33";
+      c.fillRect(pt[0] - bw / 2, pt[1] - h * 0.28, bw * 0.4, h * 0.28 + step);
+      c.fillRect(pt[0] + bw * 0.1, pt[1] - h * 0.28, bw * 0.4, h * 0.28 - step);
+      c.globalAlpha = 1;
+    }
+    function box3(c, x0, x1, y0, y1, h0, h1, top, front, side) {
+      const T = [G3(x0, y0, h1), G3(x1, y0, h1), G3(x1, y1, h1), G3(x0, y1, h1)];
+      const sx = (x0 + x1) / 2 < 52.5 ? x1 : x0;
+      c.fillStyle = side;
+      poly(c, [G3(sx, y0, h0), G3(sx, y1, h0), G3(sx, y1, h1), G3(sx, y0, h1)]);
+      c.fill();
+      c.fillStyle = front;
+      poly(c, [G3(x0, y1, h0), G3(x1, y1, h0), G3(x1, y1, h1), G3(x0, y1, h1)]);
+      c.fill();
+      c.fillStyle = top;
+      poly(c, T);
+      c.fill();
+      return T;
+    }
+    function label(c, text, x, y, h, size, color) {
+      const pt = G3(x, y, h), px = size * v.cam.wn / 105 * pt[2];
+      if (px < 5) return;
+      c.font = `800 ${Math.min(14, px).toFixed(1)}px system-ui, sans-serif`;
+      c.textAlign = "center";
+      c.textBaseline = "middle";
+      c.fillStyle = color;
+      c.fillText(text, pt[0], pt[1]);
+    }
+    function worldProps(lay, m) {
+      const k = lay.k, out2 = [], home = m.home.primary;
+      const rail = (xa, xb, y) => out2.push({ y, cx: (xa + xb) / 2, cy: y, draw(c, night) {
+        c.strokeStyle = night ? "rgba(120,130,142,.45)" : "#8d949c";
+        c.lineWidth = 1;
+        const a = G3(xa, y, 0.95 * k), z = G3(xb, y, 0.95 * k);
+        c.beginPath();
+        c.moveTo(a[0], a[1]);
+        c.lineTo(z[0], z[1]);
+        const n = Math.max(1, Math.round(Math.abs(xb - xa) / (1.6 * k)));
+        for (let i = 0; i <= n; i++) {
+          const x = xa + (xb - xa) * i / n, p0 = G3(x, y, 0), p1 = G3(x, y, 0.95 * k);
+          c.moveTo(p0[0], p0[1]);
+          c.lineTo(p1[0], p1[1]);
+        }
+        c.stroke();
+      } });
+      lay.gates.forEach((g, gi) => {
+        const L = g.lanes, o = g.out, len = 4.6 * k;
+        for (let j = 0; j <= L.length; j++) {
+          const y = (j < L.length ? L[j].y : L[j - 1].y) - (j < L.length ? 0.575 : -0.575) * k;
+          rail(L[0].x + o * 0.25 * k, L[0].x + o * (0.25 * k + len), y);
+        }
+        for (const ln of L) out2.push({ y: ln.y + 0.01, cx: ln.x, cy: ln.y, draw(c, night) {
+          const p0 = G3(ln.x, ln.y - 0.5 * k, 0), p1 = G3(ln.x, ln.y - 0.5 * k, 1 * k);
+          c.fillStyle = night ? "#5a626c" : "#b9c0c7";
+          c.fillRect(p1[0] - 1.5, p1[1], 3, p0[1] - p1[1]);
+          const ang = (1 - ln.spin) * Math.PI * 2 / 3, ax = ln.x + Math.cos(ang) * 0.2 * k * o, ay = ln.y - 0.5 * k + 0.9 * k * (0.5 + 0.5 * Math.cos(ang * 1.5));
+          const a = G3(ln.x, ln.y - 0.5 * k, 0.8 * k), z = G3(ax, Math.min(ay, ln.y + 0.45 * k), 0.8 * k);
+          c.strokeStyle = night ? "#c7ccd2" : "#e6e9ec";
+          c.lineWidth = 1.6;
+          c.beginPath();
+          c.moveTo(a[0], a[1]);
+          c.lineTo(z[0], z[1]);
+          c.stroke();
+          c.fillStyle = ln.spin > 0.05 ? "#38d26b" : night ? "#d23a32" : "#b8322c";
+          c.fillRect(p1[0] - 1, p1[1] - 2, 2, 2);
+        } });
+        const ya = L[0].y - 0.9 * k, yb = L[L.length - 1].y + 0.9 * k, px = g.x + o * 0.2 * k;
+        out2.push({ y: yb, cx: px, cy: g.y, draw(c, night) {
+          const col = night ? shade(home, -0.45) : home;
+          for (const y of [ya, yb]) {
+            const b0 = G3(px, y, 0), b1 = G3(px, y, 3.2 * k);
+            c.fillStyle = night ? "#3a3f46" : "#d4d0c8";
+            c.fillRect(b1[0] - 2, b1[1], 4, b0[1] - b1[1]);
+          }
+          const t0 = G3(px, ya, 3.2 * k), t1 = G3(px, yb, 3.2 * k), t2 = G3(px, yb, 3.9 * k), t3 = G3(px, ya, 3.9 * k);
+          c.fillStyle = col;
+          poly(c, [t0, t1, t2, t3]);
+          c.fill();
+          label(c, "PORTÃO " + (Math.floor(gi / 2) + (g.side === 2 ? 4 : 1)), px, g.y, 3.55 * k, 0.62 * k, night ? "#f4e9c8" : "#ffffff");
+        } });
+      });
+      for (const b of lay.booths || []) {
+        const x0 = b.x - b.d, x1 = b.x + b.d, y0 = b.y - b.half, y1 = b.y + b.half;
+        out2.push({ y: y1, cx: b.x, cy: b.y, draw(c, night) {
+          box3(c, x0, x1, y0, y1, 0, 2.7 * k, night ? "#2c3138" : "#c9c3b6", night ? "#3e444c" : "#ece6da", night ? "#33383f" : "#d9d3c6");
+          const fx = b.out > 0 ? x1 : x0;
+          for (const wdw of b.windows) {
+            const q = [G3(fx, wdw.y - 0.5 * k, 1 * k), G3(fx, wdw.y + 0.5 * k, 1 * k), G3(fx, wdw.y + 0.5 * k, 2 * k), G3(fx, wdw.y - 0.5 * k, 2 * k)];
+            c.fillStyle = night ? "rgba(255,214,140,.9)" : "rgba(70,110,140,.85)";
+            poly(c, q);
+            c.fill();
+          }
+          const tw = [G3(fx, y0, 2.7 * k), G3(fx, y1, 2.7 * k), G3(fx + b.out * 1.1 * k, y1, 2.3 * k), G3(fx + b.out * 1.1 * k, y0, 2.3 * k)];
+          c.fillStyle = night ? shade(home, -0.5) : home;
+          poly(c, tw);
+          c.fill();
+          const s0 = [G3(x0, y1, 2.05 * k), G3(x1, y1, 2.05 * k), G3(x1, y1, 2.6 * k), G3(x0, y1, 2.6 * k)];
+          c.fillStyle = night ? "#141820" : "#1f2833";
+          poly(c, s0);
+          c.fill();
+          label(c, "BILHETERIA", b.x, y1, 2.33 * k, 0.5 * k, night ? "#ffd88a" : "#f2f2ee");
+          if (night) {
+            c.fillStyle = "rgba(255,210,130,.12)";
+            const g0 = G3(fx + b.out * 1.4 * k, b.y, 0);
+            c.beginPath();
+            c.ellipse(g0[0], g0[1], 26, 10, 0, 0, 7);
+            c.fill();
+          }
+        } });
+      }
+      for (const sn of lay.snacks || []) {
+        const x0 = sn.x - sn.d, x1 = sn.x + sn.d, y0 = sn.y - sn.half, y1 = sn.y + sn.half;
+        out2.push({ y: y1, cx: sn.x, cy: sn.y, draw(c, night) {
+          box3(c, x0, x1, y0, y1, 0, 2.5 * k, night ? "#3a2e26" : "#c99a5c", night ? "#4a3a2c" : "#e2b778", night ? "#3f3228" : "#d2a566");
+          const fx = sn.out > 0 ? x1 : x0;
+          for (let i = 0; i < 6; i++) {
+            const ya = y0 + (y1 - y0) * i / 6, yb = y0 + (y1 - y0) * (i + 1) / 6;
+            c.fillStyle = i % 2 ? night ? "#5a5650" : "#f4f1ea" : night ? "#6a2420" : "#d23a32";
+            poly(c, [G3(fx, ya, 2.5 * k), G3(fx, yb, 2.5 * k), G3(fx + sn.out * 1.3 * k, yb, 2.05 * k), G3(fx + sn.out * 1.3 * k, ya, 2.05 * k)]);
+            c.fill();
+          }
+          const bal = [G3(fx, y0 + 0.2 * k, 1.05 * k), G3(fx, y1 - 0.2 * k, 1.05 * k), G3(fx + sn.out * 0.35 * k, y1 - 0.2 * k, 1.05 * k), G3(fx + sn.out * 0.35 * k, y0 + 0.2 * k, 1.05 * k)];
+          c.fillStyle = night ? "#8a7a66" : "#f1ece2";
+          poly(c, bal);
+          c.fill();
+          const s0 = [G3(x0, y1, 1.75 * k), G3(x1, y1, 1.75 * k), G3(x1, y1, 2.35 * k), G3(x0, y1, 2.35 * k)];
+          c.fillStyle = night ? "#1b1410" : "#3b2618";
+          poly(c, s0);
+          c.fill();
+          label(c, "LANCHES", sn.x, y1, 2.05 * k, 0.5 * k, night ? "#ffc86a" : "#ffd36b");
+          if (night) {
+            c.fillStyle = "rgba(255,190,110,.14)";
+            const g0 = G3(fx + sn.out * 1.6 * k, sn.y, 0);
+            c.beginPath();
+            c.ellipse(g0[0], g0[1], 24, 9, 0, 0, 7);
+            c.fill();
+          }
+        } });
+        for (const tb of sn.tables) out2.push({ y: tb.y - 0.01, cx: tb.x, cy: tb.y, draw(c, night) {
+          const p0 = G3(tb.x, tb.y, 0), p1 = G3(tb.x, tb.y, 1.1 * k), r0 = Math.max(2, 0.45 * k * v.cam.wn / 105 * p1[2]);
+          c.strokeStyle = night ? "#55595f" : "#6d737a";
+          c.lineWidth = 1.2;
+          c.beginPath();
+          c.moveTo(p0[0], p0[1]);
+          c.lineTo(p1[0], p1[1]);
+          c.stroke();
+          c.fillStyle = night ? "#4a4f56" : "#e9e6df";
+          c.beginPath();
+          c.ellipse(p1[0], p1[1], r0, r0 * 0.45, 0, 0, 7);
+          c.fill();
+        } });
+      }
+      return out2;
+    }
+    function G3(x, y, h = 0) {
+      return v.cam.p(x / 1.05, y / 0.68, h);
+    }
+    function drawCar(c, x, y, heading, color, night, k, moving, kind, light = 0) {
+      const L = (kind === "ambulancia" ? 5.6 : 4.4) * k, Wd = 1.85 * k, hx = Math.cos(heading), hy = Math.sin(heading), nx = -hy, ny = hx;
+      const at = (u, s2, h = 0) => G3(x + hx * u + nx * s2, y + hy * u + ny * s2, h);
+      const box = (u0, u1, w2, h) => [at(u0, -w2, h), at(u1, -w2, h), at(u1, w2, h), at(u0, w2, h)];
+      c.fillStyle = "rgba(0,0,0,.3)";
+      poly(c, box(-L / 2 + 0.3 * k, L / 2 + 0.3 * k, Wd / 2 + 0.2 * k, 0));
+      c.fill();
+      const body = kind === "ambulancia" ? "#f3f4f2" : color;
+      c.fillStyle = night ? shade(body, -0.6) : body;
+      poly(c, box(-L / 2, L / 2, Wd / 2, 0.9 * k));
+      c.fill();
+      c.fillStyle = night ? "rgba(0,0,0,.45)" : shade(body, -0.22);
+      poly(c, box(-L * 0.22, L * 0.2, Wd * 0.36, 1.4 * k));
+      c.fill();
+      c.fillStyle = night ? "#0d1218" : "rgba(150,190,220,.85)";
+      poly(c, box(L * 0.2, L * 0.34, Wd * 0.4, 1.2 * k));
+      c.fill();
+      if (kind === "policia") {
+        c.fillStyle = night ? "#d9dde2" : "#f1f1ee";
+        poly(c, box(-L * 0.22, L * 0.2, Wd * 0.12, 1.45 * k));
+        c.fill();
+        const on = Math.floor(light * 5) % 2;
+        const a = at(0, -Wd * 0.25, 1.6 * k), z = at(0, Wd * 0.25, 1.6 * k);
+        c.fillStyle = on ? "#ff3b30" : "#2f6bff";
+        c.fillRect(a[0] - 1.5, a[1] - 1.5, 3, 2.5);
+        c.fillStyle = on ? "#2f6bff" : "#ff3b30";
+        c.fillRect(z[0] - 1.5, z[1] - 1.5, 3, 2.5);
+      }
+      if (kind === "ambulancia") {
+        c.fillStyle = "#d23a32";
+        poly(c, box(-L / 2, L / 2, Wd / 2 + 0.01, 0.55 * k).map((p, i) => i < 2 ? p : p));
+        c.globalAlpha = 0.9;
+        poly(c, [at(-L / 2, Wd / 2, 0.45 * k), at(L / 2, Wd / 2, 0.45 * k), at(L / 2, Wd / 2, 0.7 * k), at(-L / 2, Wd / 2, 0.7 * k)]);
+        c.fill();
+        c.globalAlpha = 1;
+      }
+      if (night && moving) {
+        const f = at(L / 2, 0, 0.5 * k), r2 = at(-L / 2, 0, 0.5 * k);
+        c.fillStyle = "rgba(255,245,210,.9)";
+        c.fillRect(f[0] - 1.5, f[1] - 1, 3, 2);
+        c.fillStyle = "rgba(255,40,30,.85)";
+        c.fillRect(r2[0] - 1.2, r2[1] - 1, 2.4, 2);
+        c.fillStyle = "rgba(255,240,200,.08)";
+        const ff = at(L / 2 + 6 * k, 0);
+        c.beginPath();
+        c.moveTo(f[0], f[1]);
+        c.lineTo(ff[0] - 8, ff[1]);
+        c.lineTo(ff[0] + 8, ff[1]);
+        c.fill();
+      }
+    }
+    function buildPark(w, sim, night) {
+      var _a;
+      const { W, H, ldpr: dpr, model: m } = v, k = w.lay.k;
+      const cv = ((_a = w.park) == null ? void 0 : _a.canvas) && w.park.W === W && w.park.H === H ? w.park.canvas : off(W * dpr, H * dpr);
+      const c = cv.getContext("2d");
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      c.clearRect(0, 0, W, H);
+      const rc = rng(m.seed + 77), colors = ["#c8352f", "#f1f1ee", "#2f63c0", "#1d2024", "#a7adb4", "#e0b53a", "#3a7d4a", "#7a2f3a", "#f1f1ee", "#a7adb4"];
+      for (const s of sim.slots) {
+        const col = colors[Math.floor(rc() * colors.length)];
+        if (s.state === 2) drawCar(c, s.x, s.y, s.half ? Math.PI : 0, col, night, k, false);
+      }
+      w.lay.busBay.forEach((b, i) => {
+        const col = i ? m.away.primary : m.home.primary;
+        drawBus(c, b.x, b.y, col, night, k);
+        drawBus(c, b.x, b.y + 15 * k, i ? shade(m.away.primary, -0.2) : "#f1f1ee", night, k);
+      });
+      drawCar(c, w.lay.ambulance.x, w.lay.ambulance.y, Math.PI / 2, "#f3f4f2", night, k, false, "ambulancia");
+      w.lay.vendors.forEach((p, i) => {
+        const pt = G3(p.x, p.y), ppm = v.cam.wn / 105 * pt[2] * k;
+        c.fillStyle = night ? "#3a3f46" : "#d8d2c4";
+        c.fillRect(pt[0] - ppm * 0.8, pt[1] - ppm * 0.9, ppm * 1.6, ppm * 0.9);
+        c.fillStyle = night ? shade(["#d23a32", "#2f6bff", "#e0b53a"][i % 3], -0.5) : ["#d23a32", "#2f6bff", "#e0b53a"][i % 3];
+        c.beginPath();
+        c.ellipse(pt[0], pt[1] - ppm * 2.2, ppm * 1.3, ppm * 0.55, 0, 0, 7);
+        c.fill();
+        c.strokeStyle = "#555";
+        c.lineWidth = 1;
+        c.beginPath();
+        c.moveTo(pt[0], pt[1] - ppm * 0.9);
+        c.lineTo(pt[0], pt[1] - ppm * 2.2);
+        c.stroke();
+      });
+      for (const o of sim.officers) {
+        const pt = G3(o.x, o.y), ppm = v.cam.wn / 105 * pt[2] * k, h = Math.max(2, 1.8 * ppm), bw = Math.max(1, 0.6 * ppm);
+        c.fillStyle = night ? "#141a26" : "#1d2b4a";
+        c.fillRect(pt[0] - bw / 2, pt[1] - h * 0.85, bw, h * 0.85);
+        c.fillStyle = "#d7f23a";
+        c.fillRect(pt[0] - bw / 2, pt[1] - h * 0.7, bw, h * 0.22);
+        c.fillStyle = night ? "#6b5444" : "#b07d56";
+        c.fillRect(pt[0] - bw * 0.35, pt[1] - h, bw * 0.7, h * 0.17);
+      }
+      w.park = { canvas: cv, version: sim.version, t: v.t, W, H };
+    }
+    function drawBus(c, x, y, color, night, k) {
+      const L = 12 * k, Wd = 2.55 * k, Hh = 3.3 * k;
+      const top = [G3(x - Wd / 2, y - L / 2, Hh), G3(x + Wd / 2, y - L / 2, Hh), G3(x + Wd / 2, y + L / 2, Hh), G3(x - Wd / 2, y + L / 2, Hh)];
+      const side = [G3(x + Wd / 2, y - L / 2, 0), G3(x + Wd / 2, y + L / 2, 0), top[2], top[1]];
+      const front = [G3(x - Wd / 2, y + L / 2, 0), G3(x + Wd / 2, y + L / 2, 0), top[2], top[3]];
+      c.fillStyle = "rgba(0,0,0,.3)";
+      poly(c, [G3(x - Wd / 2 + 0.4, y - L / 2 + 0.4), G3(x + Wd / 2 + 0.6, y - L / 2 + 0.4), G3(x + Wd / 2 + 0.6, y + L / 2 + 0.6), G3(x - Wd / 2 + 0.4, y + L / 2 + 0.6)]);
+      c.fill();
+      c.fillStyle = night ? shade(color, -0.55) : shade(color, -0.1);
+      poly(c, side);
+      c.fill();
+      poly(c, front);
+      c.fill();
+      c.fillStyle = night ? shade(color, -0.45) : color;
+      poly(c, top);
+      c.fill();
+      c.fillStyle = night ? "rgba(255,214,150,.55)" : "rgba(20,28,38,.7)";
+      poly(c, [lerp2(side[0], side[3], 0.5), lerp2(side[1], side[2], 0.5), lerp2(side[1], side[2], 0.85), lerp2(side[0], side[3], 0.85)]);
+      c.fill();
     }
     function replayDir(live, rf) {
       const none = { value: null };
@@ -26878,11 +27957,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         c.textBaseline = "middle";
         const hl = rf.hl != null, who = rf.scorer && ((_b = (_a = v.rlabels) == null ? void 0 : _a.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
-        const label = hl ? "MELHORES MOMENTOS" : "REPLAY", sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
+        const label2 = hl ? "MELHORES MOMENTOS" : "REPLAY", sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
         c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
         const sw = sub ? c.measureText(sub).width : 0;
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
-        const tw = Math.max(c.measureText(label).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
+        const tw = Math.max(c.measureText(label2).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
         const x = W - bw - size * 0.8, y = H - bar - bh - size * 0.7;
         c.globalAlpha = k;
         c.fillStyle = "rgba(8,12,18,.88)";
@@ -26891,7 +27970,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         c.fillStyle = pal.primary;
         c.fillRect(x, y, size * 0.5, bh);
         c.fillStyle = "#fff";
-        c.fillText(label, x + size * 1.15, y + (sub ? size * 1.05 : bh * 0.52));
+        c.fillText(label2, x + size * 1.15, y + (sub ? size * 1.05 : bh * 0.52));
         if (sub) {
           c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
           c.fillStyle = "rgba(255,255,255,.78)";
@@ -27414,12 +28493,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
           c.stroke();
         }
         if (cfg.showNumbers && r >= 4.2) {
-          const label = (_a = state.labels) == null ? void 0 : _a.get(p.id);
+          const label2 = (_a = state.labels) == null ? void 0 : _a.get(p.id);
           c.fillStyle = ink;
           c.font = "800 " + Math.round(r * 1.05) + "px system-ui, sans-serif";
           c.textAlign = "center";
           c.textBaseline = "middle";
-          c.fillText(String((label == null ? void 0 : label.number) ?? ""), 0, r * 0.06);
+          c.fillText(String((label2 == null ? void 0 : label2.number) ?? ""), 0, r * 0.06);
         }
         c.restore();
         if (p.card) {
@@ -27427,17 +28506,17 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
           c.fillRect(x + r * 0.7, y - r * 1.5, r * 0.55, r * 0.75);
         }
         if (cfg.showNames && (p.id === owner || fl) && r >= 3.5) {
-          const label = (_b = state.labels) == null ? void 0 : _b.get(p.id);
-          if (label == null ? void 0 : label.name) {
+          const label2 = (_b = state.labels) == null ? void 0 : _b.get(p.id);
+          if (label2 == null ? void 0 : label2.name) {
             c.font = "700 " + Math.max(8, Math.round(r * 1.05)) + "px system-ui, sans-serif";
             c.textAlign = "center";
             c.textBaseline = "middle";
-            const tw = c.measureText(label.name).width + 8;
+            const tw = c.measureText(label2.name).width + 8;
             c.fillStyle = "rgba(8,12,18,.78)";
             roundRect(c, x - tw / 2, y - r * 2.9, tw, r * 1.5, r * 0.5);
             c.fill();
             c.fillStyle = "#fff";
-            c.fillText(label.name, x, y - r * 2.15);
+            c.fillText(label2.name, x, y - r * 2.15);
           }
         }
         c.globalAlpha = 1;
@@ -28257,18 +29336,18 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         const hit = v.coachHit.find((h) => h.side === side);
         if (!hit) continue;
         const r = hit.r / 2.2, x = hit.x, y0 = hit.y + r * 1.6;
-        const label = String(names[side] || "Técnico");
+        const label2 = String(names[side] || "Técnico");
         c.font = "700 " + Math.max(10, Math.round(r * 1.1)) + "px system-ui, sans-serif";
         c.textAlign = "center";
         c.textBaseline = "middle";
-        const tw = c.measureText(label).width + 12, ty = y0 - r * 4.4;
+        const tw = c.measureText(label2).width + 12, ty = y0 - r * 4.4;
         c.fillStyle = "rgba(8,12,18,.88)";
         roundRect(c, x - tw / 2, ty - r * 0.9, tw, r * 1.8, r * 0.6);
         c.fill();
         c.fillStyle = side === "home" ? m.home.primary : m.away.primary;
         c.fillRect(x - tw / 2 + 4, ty + r * 0.62, tw - 8, Math.max(1.5, r * 0.16));
         c.fillStyle = "#fff";
-        c.fillText(label, x, ty);
+        c.fillText(label2, x, ty);
       }
     }
     function drawCoaches(c, dir, base, dt, calm, kits) {
@@ -29921,7 +31000,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.8.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.9.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
