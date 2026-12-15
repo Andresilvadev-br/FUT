@@ -1077,7 +1077,11 @@
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.
       // Instante usado para acelerar quando a animação fica para trás (o lance mais antigo ainda na fila).
       get paceTick() { return d.queue[0]?.tick ?? (d.steps.length || d.step ? d.playTick : null); },
-      get rosterHold() { return d.queue.some(ev => (ev.type === 'sub' || ev.type === 'red') && !ev.fired); }, get net() { return d.net; }, get backlog() { return d.queue.length; },
+      get rosterHold() {
+        if (!d.roster) return false;
+        for (const ev of d.roster) if (ev.fired) d.roster.delete(ev);
+        return d.roster.size > 0;
+      }, get net() { return d.net; }, get backlog() { return d.queue.length; },
       hidden: d.hidden,
       get seen() { return d.seen; }, set seen(value) { d.seen = value; },
       // Elenco em campo. list: [{ id, side, keeper, f, bu, bv, seed }] (bu/bv vistos pelo próprio time).
@@ -1104,11 +1108,13 @@
       // Lance novo do motor (com reveal(): o que mostrar quando a animação chegar nele).
       push(ev) {
         d.queue.push(ev);
-        // Atrasou demais (velocidade alta): lances menores viram só texto; gols e pênaltis nunca são pulados.
+        if (ev.type === 'sub' || ev.type === 'red') (d.roster ||= new Set()).add(ev);
+        // Atrasou demais (velocidade alta): lances menores viram só texto. Finalizações e o desfecho delas (gol, defesa,
+        // trave, fora), pênaltis, substituições e expulsões nunca são pulados: aparecem quando acontecem na tela.
         while (d.queue.length > 7) {
-          const i = d.queue.findIndex(item => !['goal', 'shot', 'penalty_miss', 'half_time', 'full_time'].includes(item.type));
+          const i = d.queue.findIndex(item => !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
           if (i < 0) break;
-          fire(d.queue[i]); d.queue.splice(i, 1);
+          d.queue[i].textOnly = true; fire(d.queue[i]); d.queue.splice(i, 1);
         }
       },
       update,
