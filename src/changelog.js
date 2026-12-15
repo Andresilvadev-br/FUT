@@ -3,6 +3,28 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.3.0',
+    date: '2026-12-15',
+    title: 'Arbitragem em campo, torcida viva e transmissão',
+    summary: 'O árbitro, os médicos e a maca entram em campo, a torcida solta fumaça e vai embora quando o jogo está perdido, o gramado se desgasta com a temporada e a partida ganha faixas de transmissão e sons próprios.',
+    highlights: [
+      { demo: 'steps', title: 'Arbitragem em campo', text: 'O árbitro acompanha o lance, aponta a falta, mostra o cartão e marca a barreira e a bola com o spray. Na lesão, os médicos atendem o jogador e, se a substituição já foi pedida, ele sai de maca.' },
+      { demo: 'steps', title: 'Torcida viva', text: 'Os sinalizadores soltam fumaça nas cores do clube, levada pelo vento. Na goleada ou na derrota no fim, a arquibancada esvazia e aparecem as cadeiras vazias.' }
+    ],
+    novidades: [
+      'Novas jogadas na animação: tabela, inversão de jogo com bola longa e recuo para o goleiro quando o time é pressionado.',
+      'Faixas de transmissão nas cores do clube: ao vivo, substituição, cartões, lesão e estatísticas no intervalo e no fim.',
+      'Bateria da torcida, som de chute, trave e rede, e apito curto nas faltas e impedimentos.'
+    ],
+    melhorias: [
+      'O gramado se desgasta ao longo da temporada conforme a qualidade do campo, com lama e poças na chuva.',
+      'Carrinhos, quedas e defesas deixam marcas no gramado até o fim do jogo.',
+      'Os balões de cartão e atendimento médico não usam mais emojis.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '2.2.0',
     date: '2026-12-15',
     title: 'Beira do campo viva e torcida com identidade',
