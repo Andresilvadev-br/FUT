@@ -4111,7 +4111,7 @@
   window.__brasfcTest = { live: () => live && { slow: Boolean(live.slow && performance.now() < live.slow.until), speed: live.speed, syncWait: live.syncWait || 0, tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
     mms: () => (live?.mms || []).map(mm => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, scale: mm.scale, connected: mm.root.isConnected })), mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
     sub: side => { const mm = live?.mms?.[0]; if (!mm) return null; const match = live.entries[mm.index].match, squad = V2.liveSquad(match, side), out = squad.onPitch.find(item => item.slotPos !== 'GOL'), inn = squad.bench[0]; if (!out || !inn) return null; V2.liveDecide(match, side, { sub: { out: out.id, in: inn.id } }); return { out: out.id, in: inn.id }; }, results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
-  window.__brasfcLive = () => ({ ...liveStats, tickCredit: live?.tickCredit || 0, pacePressure: live?.pacePressure ?? 1, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
+  window.__brasfcLive = () => ({ ...liveStats, saveWorkerReady: !!saveWorker?.ready, workerSaves, workerFallbacks, tickCredit: live?.tickCredit || 0, pacePressure: live?.pacePressure ?? 1, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;
     const current = live;
@@ -4283,15 +4283,43 @@
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1000 });
     else setTimeout(run, 0);
   }
+  // O motor ao vivo altera o match e o liveLog, não a carreira de base.
+  // O worker carrega a última revisão persistida e grava o mesmo formato completo.
+  // A thread gráfica transmite somente o pequeno log de progresso.
+  async function writeLiveCheckpoint() {
+    const target = saveId, base = savedState, log = structuredClone(career.liveLog);
+    if (!saveWorker?.ready || !base?.liveLog || base.year !== log.year || base.week !== log.week || base.liveLog.engine !== log.engine) return remember(true);
+    const summary = saveSummary(target, career);
+    const writing = writeTail.then(async () => {
+      const started = performance.now();
+      const result = await saveWorker.checkpoint(target, log, summary, saveRevision);
+      if (target !== saveId) throw Error('A carreira ativa mudou durante o salvamento.');
+      saves = result.saves;
+      savedState = { ...savedState, liveLog: log };
+      saveRevision = result.revision;
+      workerSaves++;
+      if (perfAudit) perfSample('saveWorkerWall', performance.now() - started);
+    });
+    writeTail = writing.catch(() => {});
+    try { await writing; }
+    catch (error) {
+      workerFallbacks++;
+      saveWorker?.close(); saveWorker = null;
+      // A gravação normal conserva a verificação de revisão: não sobrescreve
+      // uma carreira alterada por outra janela, mesmo se o worker tiver falhado.
+      if (target === saveId) await remember(true);
+      else throw error;
+    }
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || pending || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
     if (progressWrite) {
-      if (force) progressWrite.then(() => saveLiveProgress(true));
+      if (force) { const current = live; progressWrite.then(() => { if (live === current) saveLiveProgress(true); }); }
       return;
     }
     live.savedAt = Date.now();
     recordLiveProgress();
-    progressWrite = remember(true).catch(fail).finally(() => { progressWrite = null; });
+    progressWrite = (force ? remember(true) : writeLiveCheckpoint()).catch(fail).finally(() => { progressWrite = null; });
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
   window.addEventListener('pagehide', () => saveLiveProgress(true));
@@ -4570,7 +4598,8 @@
     return { id, updated: Date.now(), year: state.year, week: state.week, coaches: state.coaches.length,
       label: state.coaches.map(coach => state.clubs[coach.clubId]?.name || coach.name + ' (sem clube)').join(' / ') };
   }
-  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve();
+  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve(), saveWorker = null;
+  let workerSaves = 0, workerFallbacks = 0;
   function remember(quiet = false) {
     const writing = write();
     return quiet ? writing : cinema.saving(writing);
@@ -6135,6 +6164,7 @@
   }
   async function load() {
     db = await connectStorage();
+    saveWorker = db ? V2Saves.background?.() : null;
     saveStore = db ? V2Saves.indexed(db) : V2Saves.local({
       getItem: name => localStorage.getItem(name),
       setItem: (name, value) => localStorage.setItem(name, value)
