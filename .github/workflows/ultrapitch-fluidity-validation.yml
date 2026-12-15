@@ -36,11 +36,16 @@ jobs:
         run: |
           npm install --no-save --package-lock=false playwright
           npx playwright install --with-deps chromium
-      - name: Medir arena de 75 mil lugares com chuva e efeitos simultâneos
+      - name: Comparar versão publicada e candidata no mesmo runner
         run: |
+          git fetch --depth=1 origin 8f2ddbe52c4c2c0bd52f25361b712adb50520fd7
+          git worktree add --detach /tmp/ultrapitch-baseline FETCH_HEAD
+          BRASFC_BENCH_ROOT=/tmp/ultrapitch-baseline node tools/gallery-ultrapitch.cjs /tmp/ultrapitch-before '{"architecture":["arena"],"capacity":[75000],"time":["noite"],"weather":["chuva"],"arena":{"screen":2}}' --size=1280x720 --target-fps=60 --stress
           node tools/gallery-ultrapitch.cjs /tmp/ultrapitch-perf '{"architecture":["arena"],"capacity":[75000],"time":["noite"],"weather":["chuva"],"arena":{"screen":2}}' --size=1280x720 --target-fps=60 --stress --strict
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: ultrapitch-performance
-          path: /tmp/ultrapitch-perf/index.json
+          path: |
+            /tmp/ultrapitch-before/index.json
+            /tmp/ultrapitch-perf/index.json
