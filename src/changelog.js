@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.1.2',
+    date: '2026-12-15',
+    title: 'Lances fiéis e técnicos na beira do campo',
+    summary: 'Na partida 2.5D cada lance acontece como o motor decidiu: o passe chega no tempo certo, o cruzamento encontra quem ataca a área, a defesa reage com a bola no ar e o relógio mostra o minuto do lance. Os técnicos agora acompanham o jogo da área técnica.',
+    highlights: [
+      { demo: 'steps', title: 'Técnicos na área técnica', text: 'Os dois técnicos ficam ao lado do banco, com o paletó na cor do clube, e reagem aos gols, às chances perdidas e às faltas. Toque ou passe o mouse para ver o nome.' },
+      { demo: 'steps', title: 'Lance no tempo certo', text: 'Quem tem a bola espera o companheiro chegar, o finalizador ataca a área durante o cruzamento e os zagueiros acompanham os atacantes enquanto a bola viaja.' }
+    ],
+    novidades: ['Técnicos na beira do campo, incluindo o seu na carreira, com animações discretas que seguem o lance.'],
+    melhorias: [
+      'O goleiro só bate pênalti quando é um batedor de verdade e não finaliza em jogada.',
+      'Relógio, lista de lances e resumo do intervalo mostram o minuto do próprio lance.',
+      'Em 4x e 8x os lances menores viram texto na vez deles; finalizações, pênaltis, substituições e expulsões são sempre mostrados.',
+      'Estacionamentos do estádio mais visíveis, com vagas, carros e placa.'
+    ],
+    otimizacoes: ['A partida continua com o mesmo motor rápido e os mesmos resultados.'],
+    correcoes: [
+      'A bola não rola mais devagar esperando o recebedor.',
+      'Substituição e expulsão só mudam o campo quando aparecem na tela, inclusive depois de uma pausa por lesão.',
+      'Números das Finanças não passam mais por cima do escudo do clube.'
+    ]
+  },
+  {
     version: '2.1.1',
     date: '2026-12-14',
     title: 'Partida mais fluida e lances com sentido',
