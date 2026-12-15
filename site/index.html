@@ -2,17 +2,17 @@
 <html lang="pt-BR">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>BRASFC V2 · Manager de futebol grátis para Windows, Android e navegador</title>
-  <meta name="description" content="Monte o elenco, defina a tática e comande a rodada ao vivo. BRASFC V2 é um manager de futebol grátis para Windows, Android (APK) e navegador, inclusive no iPhone.">
-  <meta name="theme-color" content="#11150e">
+  <meta name="description" content="Monte o elenco, defina a tática e comande a rodada ao vivo no estádio 2.5D. BRASFC V2 é um manager de futebol grátis e offline para Windows, Android (APK) e navegador, inclusive no iPhone.">
+  <meta name="theme-color" content="#0a0d0b">
   <link rel="canonical" href="https://brasfc.pages.dev/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="BRASFC V2">
   <meta property="og:locale" content="pt_BR">
   <meta property="og:url" content="https://brasfc.pages.dev/">
   <meta property="og:title" content="BRASFC V2 · O clube é seu. A decisão também.">
-  <meta property="og:description" content="Manager de futebol grátis para Windows, Android e navegador. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
+  <meta property="og:description" content="Manager de futebol grátis e offline para Windows, Android e navegador. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
   <meta property="og:image" content="https://brasfc.pages.dev/img/og-banner.png?v=20261210">
   <meta property="og:image:secure_url" content="https://brasfc.pages.dev/img/og-banner.png?v=20261210">
   <meta property="og:image:type" content="image/png">
@@ -21,202 +21,313 @@
   <meta property="og:image:alt" content="BRASFC V2, manager de futebol grátis para Windows, Android e navegador">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="BRASFC V2 · O clube é seu. A decisão também.">
-  <meta name="twitter:description" content="Manager de futebol grátis para Windows, Android e navegador. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
+  <meta name="twitter:description" content="Manager de futebol grátis e offline para Windows, Android e navegador. Comande a rodada ao vivo ou jogue com até 10 treinadores no mesmo PC.">
   <meta name="twitter:image" content="https://brasfc.pages.dev/img/og-banner.png?v=20261210">
   <meta name="twitter:image:alt" content="BRASFC V2, manager de futebol grátis para Windows, Android e navegador">
   <link rel="icon" href="favicon.ico">
+  <link rel="preload" href="fonts/inter.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/barlow-condensed-800.woff2" as="font" type="font/woff2" crossorigin>
-  <link rel="stylesheet" href="styles.css">
-  <script src="vendor/ultra-motion-x.js" defer></script>
-  <script src="landing.js" defer></script>
+  <link rel="stylesheet" href="styles.css?v=3">
+  <script src="landing.js?v=3" defer></script>
+  <script type="application/ld+json">
+  {"@context":"https://schema.org","@type":"VideoGame","name":"BRASFC V2","url":"https://brasfc.pages.dev/","inLanguage":"pt-BR","genre":"Manager de futebol","gamePlatform":["Windows","Android","Navegador"],"applicationCategory":"Game","operatingSystem":"Windows 10, Windows 11, Android 7+","offers":{"@type":"Offer","price":"0","priceCurrency":"BRL"},"image":"https://brasfc.pages.dev/img/og-banner.png"}
+  </script>
 </head>
 <body>
-  <svg class="icon-library" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    <symbol id="icon-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 10.4 4.5v7H3zm0 13 7.4 1v-7H3zm8.4 1.1L21 21v-8.5h-9.6zm0-15.2v7.1H21V3z"/></symbol>
-    <symbol id="icon-arrow" viewBox="0 0 24 24"><path d="M4 12h15m-6-6 6 6-6 6"/></symbol>
-    <symbol id="icon-down" viewBox="0 0 24 24"><path d="M12 4v15m-6-6 6 6 6-6"/></symbol>
-    <symbol id="icon-play" viewBox="0 0 24 24"><path d="m8 5 11 7-11 7z" fill="currentColor" stroke="none"/></symbol>
-    <symbol id="icon-pause" viewBox="0 0 24 24"><path d="M9 5v14m6-14v14"/></symbol>
-    <symbol id="icon-pitch" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5v14M3 9h4v6H3m18-6h-4v6h4"/><circle cx="12" cy="12" r="2"/></symbol>
-    <symbol id="icon-tactics" viewBox="0 0 24 24"><circle cx="6" cy="17" r="2"/><path d="M10 17c5 0 8-4 8-9m-4 2 4-4 4 4M4 5l4 4m0-4L4 9"/></symbol>
-    <symbol id="icon-people" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m1 3a4 4 0 0 1 4 4v1"/></symbol>
-    <symbol id="icon-android" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M6 9h12v8a1 1 0 0 1-1 1h-1v3h-2v-3h-4v3H8v-3H7a1 1 0 0 1-1-1zm-3 0h2v6H3zm16 0h2v6h-2zM7.5 3.6l1-.6 1.2 2A6.4 6.4 0 0 1 12 4.6c.8 0 1.6.1 2.3.4l1.2-2 1 .6-1.1 1.9A5.6 5.6 0 0 1 18 8H6a5.6 5.6 0 0 1 2.6-2.5zM9.5 6.3a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4m5 0a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4"/></symbol>
-    <symbol id="icon-browser" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></symbol>
-    <symbol id="icon-phone" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></symbol>
-    <symbol id="icon-chart" viewBox="0 0 24 24"><path d="M4 4v15h16M8 14l4-4 3 2 5-6m-4 0h4v4"/></symbol>
+  <svg class="icons" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    <symbol id="i-windows" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 10.4 4.5v7H3zm0 13 7.4 1v-7H3zm8.4 1.1L21 21v-8.5h-9.6zm0-15.2v7.1H21V3z"/></symbol>
+    <symbol id="i-android" viewBox="0 0 24 24"><path fill="currentColor" d="M6 9h12v8a1 1 0 0 1-1 1h-1v3h-2v-3h-4v3H8v-3H7a1 1 0 0 1-1-1zm-3 0h2v6H3zm16 0h2v6h-2zM7.5 3.6l1-.6 1.2 2A6.4 6.4 0 0 1 12 4.6c.8 0 1.6.1 2.3.4l1.2-2 1 .6-1.1 1.9A5.6 5.6 0 0 1 18 8H6a5.6 5.6 0 0 1 2.6-2.5zM9.5 6.3a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4m5 0a.7.7 0 1 0 0 1.4.7.7 0 0 0 0-1.4"/></symbol>
+    <symbol id="i-browser" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 9h18M7 6.5h.01M10 6.5h.01"/></g></symbol>
+    <symbol id="i-phone" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="7" y="2.5" width="10" height="19" rx="2"/><path d="M11 18.5h2"/></g></symbol>
+    <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M12 4v14m-6-6 6 6 6-6M5 21h14"/></symbol>
+    <symbol id="i-arrow" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M5 12h14m-6-6 6 6-6 6"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+    <symbol id="i-play" viewBox="0 0 24 24"><path fill="currentColor" d="m8 5 11 7-11 7z"/></symbol>
+    <symbol id="i-pause" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" d="M9 5v14m6-14v14"/></symbol>
+    <symbol id="i-menu" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="M4 7h16M4 12h16M4 17h16"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></symbol>
+    <symbol id="i-stadium" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 9c0-2 4-3.5 9-3.5S21 7 21 9v7c0 2-4 3.5-9 3.5S3 18 3 16z"/><path d="M3 9c0 2 4 3.5 9 3.5S21 11 21 9M7 12v7m10-7v7m-5-6.5v7"/></g></symbol>
+    <symbol id="i-tactics" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="17" r="2"/><path d="M10 17c5 0 8-4 8-9m-4 2 4-4 4 4M4 5l4 4m0-4L4 9"/></g></symbol>
+    <symbol id="i-people" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8" r="3"/><path d="M3 19v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2m1-14a3 3 0 0 1 0 6m1 3a4 4 0 0 1 4 4v1"/></g></symbol>
+    <symbol id="i-chart" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M4 4v15h16M8 14l4-4 3 2 5-6m-4 0h4v4"/></symbol>
+    <symbol id="i-trophy" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5v1a3 3 0 0 0 3 3m8-4h3v1a3 3 0 0 1-3 3m-4 3v4m-4 3h8l-1-3H9z"/></symbol>
+    <symbol id="i-flag" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M5 21V4m0 1h11l-2 4 2 4H5"/></symbol>
+    <symbol id="i-seed" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 21v-8m0 0C12 8 9 5 4 5c0 5 3 8 8 8m0 0c0-4 3-7 8-7 0 4-3 7-8 7"/></symbol>
+    <symbol id="i-mic" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0m-7 7v3"/></g></symbol>
+    <symbol id="i-save" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6"/></symbol>
+    <symbol id="i-camera" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="7" width="13" height="11" rx="2"/><path d="m16 11 5-3v9l-5-3"/></g></symbol>
+    <symbol id="i-gauge" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" d="M4 17a8 8 0 1 1 16 0M12 17l4-5"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></g></symbol>
+    <symbol id="i-offline" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" d="M12 3v10m-4-4 4 4 4-4M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/></symbol>
+    <symbol id="i-shield" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" d="M12 3 5 6v5c0 5 3 8.5 7 10 4-1.5 7-5 7-10V6z"/></symbol>
   </svg>
-  <a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+  <a class="skip" href="#conteudo">Pular para o conteúdo</a>
 
-  <nav class="site-nav" aria-label="Principal">
-    <div class="wrap nav-inner">
+  <header class="nav" data-nav>
+    <div class="wrap nav-row">
       <a class="brand" href="#inicio" aria-label="BRASFC V2, início">
-        <span class="brand-mark" aria-hidden="true">B</span><span>BRASFC <i>V2</i></span>
+        <span class="brand-mark" aria-hidden="true">B</span><span class="brand-name">BRASFC <b>V2</b></span>
       </a>
-      <div class="nav-links">
-        <a href="#recursos">O jogo</a>
-        <a href="#baixar">Onde jogar</a>
-        <a href="#perguntas">FAQ</a>
+      <nav class="nav-links" id="menu" aria-label="Principal">
+        <a href="#recursos">Recursos</a>
+        <a href="#plataformas">Plataformas</a>
+        <a href="#novidades">Novidades</a>
+        <a href="#perguntas">Dúvidas</a>
+        <a class="nav-github" href="https://github.com/Andresilvadev-br/FUT">GitHub</a>
+      </nav>
+      <div class="nav-end">
+        <a class="btn btn-primary btn-sm" data-platform-cta data-short href="/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#i-down"/></svg><span>Baixar grátis</span></a>
+        <button class="nav-toggle" type="button" aria-controls="menu" aria-expanded="false" aria-label="Abrir menu" data-nav-toggle><svg aria-hidden="true"><use href="#i-menu"/></svg></button>
       </div>
-      <a class="button button-nav" data-platform-cta data-short href="/download/BRASFC-V2-Setup.exe"><span>Baixar grátis</span> <svg aria-hidden="true"><use href="#icon-down"/></svg></a>
     </div>
-  </nav>
+  </header>
 
   <main id="conteudo">
-    <header class="hero" id="inicio">
-      <div class="hero-backdrop" aria-hidden="true"><div class="hero-photo"></div></div>
-      <div class="wrap hero-inner">
+    <section class="hero" id="inicio">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap hero-grid">
         <div class="hero-copy">
-          <p class="eyebrow hero-entry"><span class="field-dot"></span> Manager de futebol · PC, celular e navegador</p>
-          <h1><span class="hero-entry">O clube é seu.</span><span class="hero-entry">A decisão <em>também.</em></span></h1>
-          <p class="hero-lead hero-entry">Monte o elenco, acerte a tática e comande a rodada ao vivo. Jogue de graça e 100% offline.</p>
-          <div class="hero-actions hero-entry">
-            <a class="button button-primary" data-lift data-platform-cta href="/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#icon-windows"/></svg> <span>Baixar para Windows</span></a>
-            <a class="button button-ghost" data-lift href="jogar/"><svg aria-hidden="true"><use href="#icon-browser"/></svg> Jogar no navegador</a>
-            <a class="button button-text" href="#baixar">Android e iPhone <svg aria-hidden="true"><use href="#icon-down"/></svg></a>
+          <a class="pill" href="#novidades" data-latest-pill><span class="pill-tag">Novo</span><span data-latest-title>Confira o que chegou na versão mais recente</span><svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+          <h1>O clube é seu.<br><span>A decisão também.</span></h1>
+          <p class="lead">Monte o elenco, acerte a tática e comande a rodada ao vivo num estádio 2.5D com torcida, câmera de TV e replay. Grátis, offline e sem anúncios.</p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg" data-platform-cta href="/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#i-windows"/></svg><span>Baixar para Windows</span></a>
+            <a class="btn btn-ghost btn-lg" href="jogar/"><svg aria-hidden="true"><use href="#i-browser"/></svg><span>Jogar no navegador</span></a>
           </div>
-          <p class="download-count" data-download-count hidden>
-            <svg aria-hidden="true"><use href="#icon-down"/></svg>
-            <strong aria-hidden="true"></strong> <span aria-hidden="true">downloads no GitHub</span>
-            <span class="download-count-announcement" role="status"></span>
-          </p>
-          <p class="release-meta hero-entry" data-release>Windows 10 e 11 · Android 7+ · Navegador (iPhone e Android)</p>
+          <ul class="trust">
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>100% gratuito</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Funciona offline</li>
+            <li><svg aria-hidden="true"><use href="#i-check"/></svg>Sem cadastro</li>
+          </ul>
+          <p class="meta" data-release>Windows 10 e 11 · Android 7+ · Navegador (iPhone e Android)</p>
         </div>
 
-        <div class="hero-visual hero-entry">
-          <div class="broadcast" data-broadcast>
-            <div class="broadcast-bar">
-              <span><span class="field-dot"></span> Dentro da rodada</span>
-              <button class="media-toggle" type="button" data-media-toggle aria-label="Pausar vídeos da página" title="Pausar vídeos da página" hidden>
-                <svg aria-hidden="true"><use href="#icon-pause"/></svg>
-              </button>
-            </div>
-            <div class="broadcast-screen">
-              <video data-ambient muted loop playsinline preload="none" poster="img/partida.jpg" aria-label="Demonstração da rodada ao vivo no BRASFC V2">
-                <source src="img/partida.mp4" type="video/mp4">
+        <div class="hero-visual">
+          <figure class="device device-desk">
+            <div class="device-bar" aria-hidden="true"><i></i><i></i><i></i><span>BRASFC V2 · Rodada ao vivo</span></div>
+            <div class="device-screen">
+              <video data-ambient muted loop playsinline preload="metadata" poster="img/partida-2d.jpg" aria-label="Partida ao vivo no estádio 2.5D do BRASFC V2">
+                <source src="img/partida-2d.mp4" type="video/mp4">
               </video>
+              <button class="media-toggle" type="button" data-media-toggle aria-label="Pausar vídeo" hidden><svg aria-hidden="true"><use href="#i-pause"/></svg></button>
             </div>
-            <div class="broadcast-footer"><span>Gameplay do BRASFC V2</span><span>Partida ao vivo</span></div>
-          </div>
+          </figure>
+          <figure class="device device-phone" aria-hidden="true">
+            <img src="img/celular.jpg" alt="" width="390" height="844" loading="eager" decoding="async">
+          </figure>
         </div>
       </div>
-    </header>
 
-    <section class="features" id="recursos" aria-labelledby="features-title">
+      <div class="wrap stats" aria-label="Em números">
+        <div><strong data-download-count>Grátis</strong><span data-download-label>para sempre, sem anúncios</span></div>
+        <div><strong>10</strong><span>treinadores no mesmo PC</span></div>
+        <div><strong>3</strong><span>plataformas: PC, Android e navegador</span></div>
+        <div><strong>0</strong><span>contas, compras ou internet obrigatória</span></div>
+      </div>
+    </section>
+
+    <section class="section" id="recursos" aria-labelledby="recursos-title">
       <div class="wrap">
-        <div class="section-heading" data-reveal>
-          <p class="eyebrow"><span class="field-dot"></span> Dentro do jogo</p>
-          <h2 id="features-title">Da prancheta ao <em>apito final.</em></h2>
-        </div>
-        <div class="feature-nav" aria-label="Recursos do jogo" data-feature-nav data-reveal>
-          <a id="tab-partida" href="#partida" class="feature-link"><svg aria-hidden="true"><use href="#icon-pitch"/></svg> Partida ao vivo</a>
-          <a id="tab-tatica" href="#tatica" class="feature-link"><svg aria-hidden="true"><use href="#icon-tactics"/></svg> Tática</a>
-          <a id="tab-amigos" href="#amigos" class="feature-link"><svg aria-hidden="true"><use href="#icon-people"/></svg> Multiplayer local</a>
-          <a id="tab-financas" href="#financas" class="feature-link"><svg aria-hidden="true"><use href="#icon-chart"/></svg> Finanças</a>
-          <span class="tab-indicator" aria-hidden="true"></span>
+        <header class="section-head reveal">
+          <p class="kicker">O jogo</p>
+          <h2 id="recursos-title">Tudo o que um treinador precisa, da prancheta ao apito final.</h2>
+          <p>Gestão completa de clube com partida simulada lance a lance: cada passe, falta e gol que você vê no campo vem do mesmo motor que decide o resultado.</p>
+        </header>
+
+        <div class="showcase">
+          <article class="show reveal">
+            <div class="show-copy">
+              <span class="show-icon"><svg aria-hidden="true"><use href="#i-stadium"/></svg></span>
+              <h3>Partida ao vivo no estádio 2.5D</h3>
+              <p>Assista à rodada com torcida reativa, câmera de TV acompanhando a bola, replay dos gols e melhores momentos no fim do jogo.</p>
+              <ul class="ticks">
+                <li>Lances fiéis ao motor: impedimento, falta, escanteio e pênalti</li>
+                <li>Velocidades de 1x a 8x, com câmera lenta nos lances de perigo</li>
+                <li>Vários jogos lado a lado quando há mais de um treinador</li>
+              </ul>
+            </div>
+            <div class="show-media frame"><img src="img/partida-2d-lance.jpg" alt="Partida no estádio 2.5D com torcida e placar" width="1600" height="900" loading="lazy" decoding="async"></div>
+          </article>
+
+          <article class="show show-flip reveal">
+            <div class="show-copy">
+              <span class="show-icon"><svg aria-hidden="true"><use href="#i-tactics"/></svg></span>
+              <h3>Escalação e tática do seu jeito</h3>
+              <p>Arraste os jogadores na prancheta, escolha formação, mentalidade, estilo e marcação. Monte um banco com até 12 reservas e faça as substituições no intervalo.</p>
+              <ul class="ticks">
+                <li>Afinidade tática que acompanha o treinador entre clubes</li>
+                <li>Entrosamento do elenco cresce jogando junto</li>
+                <li>Força, energia e posição de cada jogador à vista</li>
+              </ul>
+            </div>
+            <div class="show-media frame"><img src="img/escalacao.jpg" alt="Tela de escalação com o campo, banco de reservas e opções de tática" width="1600" height="900" loading="lazy" decoding="async"></div>
+          </article>
+
+          <article class="show reveal">
+            <div class="show-copy">
+              <span class="show-icon"><svg aria-hidden="true"><use href="#i-search"/></svg></span>
+              <h3>Mercado com filtros de verdade</h3>
+              <p>Busque por posição, liga, clube, nacionalidade, característica, overall, idade e valor. Faça propostas com dinheiro e jogador, observe alvos e feche pré-contratos.</p>
+              <ul class="ticks">
+                <li>Filtro de nacionalidade para respeitar a regra de estrangeiros</li>
+                <li>Clubes do mundo inteiro disponíveis para negociar</li>
+                <li>Empréstimos, jogadores livres e propostas recebidas</li>
+              </ul>
+            </div>
+            <div class="show-media frame"><img src="img/mercado.jpg" alt="Mercado de transferências com filtros e lista de jogadores" width="1600" height="900" loading="lazy" decoding="async"></div>
+          </article>
+
+          <article class="show show-flip reveal">
+            <div class="show-copy">
+              <span class="show-icon"><svg aria-hidden="true"><use href="#i-chart"/></svg></span>
+              <h3>Estádio e finanças que pesam no resultado</h3>
+              <p>Amplie a capacidade, melhore cobertura, assentos e iluminação. Negocie patrocínio, escolha a cota de TV e acompanhe a saúde financeira mês a mês.</p>
+              <ul class="ticks">
+                <li>Obras com prazo, custo e manutenção</li>
+                <li>Projeção de caixa até o fim da temporada</li>
+                <li>Empréstimos bancários quando o caixa apertar</li>
+              </ul>
+            </div>
+            <div class="show-media frame"><img src="img/estadio.jpg" alt="Tela do estádio com a vista 2.5D e as melhorias disponíveis" width="1600" height="900" loading="lazy" decoding="async"></div>
+          </article>
+
+          <article class="show reveal">
+            <div class="show-copy">
+              <span class="show-icon"><svg aria-hidden="true"><use href="#i-people"/></svg></span>
+              <h3>Até 10 treinadores no mesmo PC</h3>
+              <p>Cada amigo assume um clube na mesma carreira. Montem os times, passem a vez e assistam juntos à rodada. No intervalo, cada um faz as suas mudanças.</p>
+              <ul class="ticks">
+                <li>Ordem de vez e relógio por treinador</li>
+                <li>Confrontos diretos com os dois lados mexendo</li>
+                <li>Ranking de treinadores e aproveitamento</li>
+              </ul>
+            </div>
+            <div class="show-media frame"><img src="img/multi-intervencao.jpg" alt="Intervalo no multiplayer com a vez de cada treinador" width="1600" height="900" loading="lazy" decoding="async"></div>
+          </article>
         </div>
 
-        <div class="feature-panels" data-reveal>
-          <article class="feature-panel" id="partida">
-            <div class="feature-copy">
-              <h3>O jogo virou? Mexa no time.</h3>
-              <p>Pause a partida e arraste um reserva do banco para o campo. Acompanhe nota e energia em tempo real e ajuste formação, mentalidade e marcação.</p>
-            </div>
-            <div class="feature-screen">
-              <video data-ambient muted loop playsinline preload="none" poster="img/substituicao.jpg" aria-label="Demonstração de uma substituição por arrastar e soltar">
-                <source src="img/substituicao.mp4" type="video/mp4">
-              </video>
-              <button class="media-toggle feature-media-toggle" type="button" data-media-toggle aria-label="Pausar vídeos da página" title="Pausar vídeos da página" hidden>
-                <svg aria-hidden="true"><use href="#icon-pause"/></svg>
-              </button>
-            </div>
-          </article>
-          <article class="feature-panel" id="tatica">
-            <div class="feature-copy">
-              <h3>Seu esquema ganha força em campo.</h3>
-              <p>Treinadores ganham afinidade com a formação e o estilo que usam. Esse conhecimento vai com você para o próximo clube, e o elenco ganha entrosamento jogando junto.</p>
-            </div>
-            <div class="feature-screen"><img src="img/escalacao-afinidade.jpg" alt="Tela de escalação com opções de formação e afinidade tática" width="1600" height="900" loading="lazy" decoding="async"></div>
-          </article>
-          <article class="feature-panel" id="amigos">
-            <div class="feature-copy">
-              <h3>Até 10 treinadores no mesmo PC.</h3>
-              <p>Cada um assume seu clube na mesma carreira. Monte o time, passe a vez e assista à rodada com seus amigos. No intervalo, cada treinador pode fazer suas mudanças.</p>
-            </div>
-            <div class="feature-screen"><img src="img/multi-intervencao.jpg" alt="Intervalo no multiplayer com a vez de cada treinador" width="1600" height="900" loading="lazy" decoding="async"></div>
-          </article>
-          <article class="feature-panel" id="financas">
-            <div class="feature-copy">
-              <h3>O placar também pesa no caixa.</h3>
-              <p>Negocie patrocínio, escolha entre cota de TV e pay-per-view e avalie um empréstimo quando precisar recuperar as contas do clube.</p>
-            </div>
-            <div class="feature-screen"><img src="img/fin-patrocinio.jpg" alt="Painel de finanças com propostas de patrocínio e TV" width="1600" height="900" loading="lazy" decoding="async"></div>
-          </article>
-        </div>
-
-        <div class="career-strip">
-          <article data-reveal><h3>Futebol do mundo todo</h3><p>Ligas com acesso e rebaixamento, estaduais, copas e a chance de treinar uma seleção.</p></article>
-          <article data-reveal><h3>Carreira de treinador</h3><p>Mercado de jogadores, categorias de base, metas da diretoria e propostas de outros clubes.</p></article>
-          <article data-reveal><h3>Jogue offline</h3><p>Salve a carreira e retome de onde parou. O jogo é grátis, sem conta e sem anúncios.</p></article>
+        <div class="grid-features">
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-trophy"/></svg><h3>Ligas e copas</h3><p>Divisões com acesso e rebaixamento, copas nacionais e continentais com grupos e mata-mata.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-flag"/></svg><h3>Seleções</h3><p>Receba convites para treinar uma seleção e dispute a Copa do Mundo.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-seed"/></svg><h3>Categorias de base</h3><p>Peneiras, juniores e promessas que evoluem de forma variada ao longo das temporadas.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-mic"/></svg><h3>Diretoria e imprensa</h3><p>Metas da temporada, pressão da torcida e propostas de emprego de outros clubes.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-camera"/></svg><h3>Câmera de TV e replay</h3><p>Zoom na jogada, replay dos gols e plantão com os gols dos outros jogos.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-gauge"/></svg><h3>Leve em qualquer PC</h3><p>Perfis gráficos para máquinas fracas e telas a partir de 1024 × 600.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-save"/></svg><h3>Saves locais</h3><p>Salve a carreira e continue de onde parou, com os saves antigos sempre compatíveis.</p></article>
+          <article class="reveal"><svg aria-hidden="true"><use href="#i-offline"/></svg><h3>Banco completo opcional</h3><p>Comece com o banco fictício ou baixe o banco completo com ligas, clubes e elencos.</p></article>
         </div>
       </div>
     </section>
 
-    <section class="download-section" id="baixar" aria-labelledby="download-title">
-      <div class="wrap download-box">
-        <div class="download-copy" data-reveal>
-          <p class="eyebrow"><span class="field-dot"></span> Download grátis</p>
-          <h2 id="download-title">Pronto para <em>estrear?</em></h2>
-          <p class="release-meta" data-release>Windows 10 e 11 · Android 7+ · Navegador (iPhone e Android)</p>
-        </div>
+    <section class="section section-alt" id="plataformas" aria-labelledby="plataformas-title">
+      <div class="wrap">
+        <header class="section-head reveal">
+          <p class="kicker">Download grátis</p>
+          <h2 id="plataformas-title">Jogue onde quiser.</h2>
+          <p>O mesmo jogo no computador, no celular e no navegador, com layout feito para cada tela e atualização automática.</p>
+        </header>
         <div class="platforms">
-          <article class="platform" id="windows" data-reveal>
-            <h3><svg aria-hidden="true"><use href="#icon-windows"/></svg> Windows</h3>
-            <p>Janela própria, atualização automática e o layout completo para PC.</p>
-            <a class="button button-primary" data-lift href="/download/BRASFC-V2-Setup.exe">Baixar instalador</a>
-            <a class="button button-text" href="/download/BRASFC-V2.exe">Versão portátil (.exe) <svg aria-hidden="true"><use href="#icon-arrow"/></svg></a>
-            <small>Windows 10 e 11 · 64 bits</small>
+          <article class="platform reveal" id="windows">
+            <div class="platform-head"><span class="platform-icon"><svg aria-hidden="true"><use href="#i-windows"/></svg></span><div><h3>Windows</h3><p>Windows 10 e 11 · 64 bits</p></div></div>
+            <ul class="ticks">
+              <li>Janela própria com o layout completo para PC</li>
+              <li>Atualização automática</li>
+              <li>Multiplayer local com até 10 treinadores</li>
+            </ul>
+            <a class="btn btn-primary" href="/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#i-down"/></svg><span>Baixar instalador</span></a>
+            <a class="link" href="/download/BRASFC-V2.exe">Versão portátil (.exe) <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
           </article>
-          <article class="platform" id="android" data-reveal>
-            <h3><svg aria-hidden="true"><use href="#icon-android"/></svg> Android (APK)</h3>
-            <p>App em tela cheia, com tela deitada ou em pé. Baixa as atualizações sozinho e avisa quando a nova versão está pronta.</p>
-            <a class="button button-primary" data-lift href="/download/BRASFC-V2.apk">Baixar APK</a>
-            <small>Android 7 ou mais novo. Na primeira vez, permita “instalar apps desta fonte” quando o celular pedir.</small>
+          <article class="platform platform-featured reveal" id="android">
+            <div class="platform-head"><span class="platform-icon"><svg aria-hidden="true"><use href="#i-android"/></svg></span><div><h3>Android</h3><p>Android 7 ou mais novo · APK</p></div></div>
+            <ul class="ticks">
+              <li>Tela cheia, deitada ou em pé</li>
+              <li>Baixa as atualizações sozinho</li>
+              <li>Toque e arraste para escalar e substituir</li>
+            </ul>
+            <a class="btn btn-primary" href="/download/BRASFC-V2.apk"><svg aria-hidden="true"><use href="#i-down"/></svg><span>Baixar APK</span></a>
+            <small>Na primeira vez, permita “instalar apps desta fonte” quando o celular pedir.</small>
           </article>
-          <article class="platform" id="navegador" data-reveal>
-            <h3><svg aria-hidden="true"><use href="#icon-browser"/></svg> Navegador · iPhone</h3>
-            <p>Jogue sem instalar nada, no celular ou no PC. A carreira fica salva no próprio navegador.</p>
-            <a class="button button-primary" data-lift href="jogar/">Jogar no navegador</a>
-            <small><strong>iPhone/iPad:</strong> abra no Safari, toque em Compartilhar e depois em “Adicionar à Tela de Início” para jogar em tela cheia, como um app.</small>
+          <article class="platform reveal" id="navegador">
+            <div class="platform-head"><span class="platform-icon"><svg aria-hidden="true"><use href="#i-browser"/></svg></span><div><h3>Navegador e iPhone</h3><p>Chrome, Edge, Firefox e Safari</p></div></div>
+            <ul class="ticks">
+              <li>Sem instalar nada</li>
+              <li>Carreira salva no próprio navegador</li>
+              <li>Funciona offline depois de aberto</li>
+            </ul>
+            <a class="btn btn-primary" href="jogar/"><svg aria-hidden="true"><use href="#i-play"/></svg><span>Jogar agora</span></a>
+            <small><strong>iPhone e iPad:</strong> no Safari, toque em Compartilhar e em “Adicionar à Tela de Início” para jogar em tela cheia.</small>
           </article>
         </div>
-        <ol class="install-steps">
-          <li data-reveal><strong>Escolha onde jogar</strong><span>PC, Android ou navegador: o jogo é o mesmo, com layout feito para cada tela.</span></li>
-          <li data-reveal><strong>No celular, deite a tela</strong><span>Deitada é o jeito mais completo. Em pé também dá: o jogo muda para uma coluna com abas embaixo.</span></li>
-          <li data-reveal><strong>Comece sua carreira</strong><span>Escolha um clube, defina a escalação e vá para a primeira rodada.</span></li>
+        <ol class="steps">
+          <li class="reveal"><span>1</span><div><strong>Escolha a plataforma</strong><p>PC, Android ou navegador: a carreira e as regras são as mesmas.</p></div></li>
+          <li class="reveal"><span>2</span><div><strong>Escolha o seu clube</strong><p>Selecione as ligas, o time e os treinadores da carreira.</p></div></li>
+          <li class="reveal"><span>3</span><div><strong>Entre em campo</strong><p>Defina a escalação e comande a primeira rodada ao vivo.</p></div></li>
         </ol>
       </div>
     </section>
 
-    <section class="faq" id="perguntas" aria-labelledby="faq-title">
-      <div class="wrap faq-inner">
-        <h2 id="faq-title" data-reveal>Perguntas <em>frequentes.</em></h2>
-        <div class="faq-list" data-reveal>
-          <details><summary>É grátis mesmo?</summary><div class="faq-answer"><p>Sim. O jogo é gratuito, sem anúncios, compras ou conta.</p></div></details>
-          <details><summary>Precisa de internet?</summary><div class="faq-answer"><p>Você pode jogar 100% offline. A internet é usada para consultar e baixar novas versões quando estiver disponível.</p></div></details>
-          <details><summary>Por que o Windows mostra um aviso ao instalar?</summary><div class="faq-answer"><p>O instalador ainda não tem assinatura digital. Se baixou pela <a href="https://github.com/Andresilvadev-br/FUT/releases/latest">página oficial da versão</a>, você pode conferir o SHA256 publicado na release e, no SmartScreen, escolher <strong>Mais informações</strong> e <strong>Executar assim mesmo</strong>.</p></div></details>
-          <details><summary>Quais versões do Windows são compatíveis?</summary><div class="faq-answer"><p>Windows 10 ou 11 de 64 bits. O jogo funciona a partir de telas de 1024 × 600 e oferece perfis gráficos.</p></div></details>
-          <details><summary>Funciona no celular?</summary><div class="faq-answer"><p>Sim. No Android, instale o APK ou jogue no navegador. No iPhone, jogue pelo Safari e use “Adicionar à Tela de Início” para abrir em tela cheia. O jogo tem layout próprio para tela deitada e para tela em pé; dá para fixar a orientação em <strong>Opções → Tela do celular</strong>.</p></div></details>
-          <details><summary>O APK atualiza sozinho?</summary><div class="faq-answer"><p>Sim. Quando sai uma versão nova, o app baixa o jogo atualizado em segundo plano, confere a assinatura (SHA256) e mostra “Reiniciar agora”. Só em mudanças maiores do próprio app ele pede para baixar o APK de novo. No navegador, a nova versão entra ao reabrir a página.</p></div></details>
-          <details><summary>Dá para jogar com amigos?</summary><div class="faq-answer"><p>Sim. Até 10 treinadores podem assumir clubes diferentes na mesma carreira, usando o mesmo computador.</p></div></details>
+    <section class="section" id="novidades" aria-labelledby="novidades-title">
+      <div class="wrap">
+        <header class="section-head section-head-row reveal">
+          <div>
+            <p class="kicker">Novidades</p>
+            <h2 id="novidades-title">Atualizado com frequência.</h2>
+          </div>
+          <a class="link" href="https://github.com/Andresilvadev-br/FUT/releases">Todas as versões <svg aria-hidden="true"><use href="#i-arrow"/></svg></a>
+        </header>
+        <div class="news" data-news>
+          <p class="news-empty">As últimas novidades aparecem aqui. Veja também a <a href="https://github.com/Andresilvadev-br/FUT/releases">lista de versões</a>.</p>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section-alt" id="perguntas" aria-labelledby="faq-title">
+      <div class="wrap faq-grid">
+        <header class="section-head reveal">
+          <p class="kicker">Dúvidas</p>
+          <h2 id="faq-title">Perguntas frequentes.</h2>
+          <p>Não achou sua resposta? Abra uma conversa no <a href="https://github.com/Andresilvadev-br/FUT/issues">GitHub do projeto</a>.</p>
+        </header>
+        <div class="faq reveal">
+          <details><summary>É grátis mesmo?</summary><p>Sim. O jogo é gratuito, sem anúncios, compras ou conta.</p></details>
+          <details><summary>Precisa de internet?</summary><p>Não. Você pode jogar 100% offline. A internet é usada só para consultar e baixar novas versões quando estiver disponível.</p></details>
+          <details><summary>Por que o Windows mostra um aviso ao instalar?</summary><p>O instalador ainda não tem assinatura digital. Se baixou pela <a href="https://github.com/Andresilvadev-br/FUT/releases/latest">página oficial da versão</a>, você pode conferir o SHA256 publicado na release e, no SmartScreen, escolher <strong>Mais informações</strong> e <strong>Executar assim mesmo</strong>.</p></details>
+          <details><summary>Quais versões do Windows são compatíveis?</summary><p>Windows 10 ou 11 de 64 bits. O jogo funciona a partir de telas de 1024 × 600 e oferece perfis gráficos para computadores mais fracos.</p></details>
+          <details><summary>Funciona no celular?</summary><p>Sim. No Android, instale o APK ou jogue no navegador. No iPhone, jogue pelo Safari e use “Adicionar à Tela de Início” para abrir em tela cheia. O jogo tem layout próprio para tela deitada e em pé; dá para fixar a orientação em <strong>Opções → Tela do celular</strong>.</p></details>
+          <details><summary>O APK atualiza sozinho?</summary><p>Sim. Quando sai uma versão nova, o app baixa o jogo atualizado em segundo plano, confere a assinatura (SHA256) e mostra “Reiniciar agora”. Só em mudanças maiores do próprio app ele pede para baixar o APK de novo. No navegador, a nova versão entra ao reabrir a página.</p></details>
+          <details><summary>Dá para jogar com amigos?</summary><p>Sim. Até 10 treinadores podem assumir clubes diferentes na mesma carreira, usando o mesmo computador.</p></details>
+          <details><summary>Meus saves continuam valendo depois de atualizar?</summary><p>Sim. Cada versão nova abre os saves das anteriores e faz os ajustes necessários automaticamente.</p></details>
+        </div>
+      </div>
+    </section>
+
+    <section class="final reveal" aria-labelledby="final-title">
+      <div class="wrap final-box">
+        <div>
+          <h2 id="final-title">Pronto para estrear?</h2>
+          <p>Baixe grátis e comece sua carreira em menos de um minuto.</p>
+        </div>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg" data-platform-cta href="/download/BRASFC-V2-Setup.exe"><svg aria-hidden="true"><use href="#i-windows"/></svg><span>Baixar para Windows</span></a>
+          <a class="btn btn-ghost btn-lg" href="#plataformas"><span>Outras plataformas</span></a>
         </div>
       </div>
     </section>
   </main>
 
-  <footer class="site-footer">
-    <div class="wrap footer-inner">
-      <a class="brand" href="#inicio" aria-label="BRASFC V2, voltar ao início"><span class="brand-mark" aria-hidden="true">B</span><span>BRASFC <i>V2</i></span></a>
-      <div><a href="https://github.com/Andresilvadev-br/FUT/releases">Todas as versões</a><a href="https://github.com/Andresilvadev-br/FUT">Código no GitHub</a></div>
+  <footer class="footer">
+    <div class="wrap footer-grid">
+      <div class="footer-brand">
+        <a class="brand" href="#inicio" aria-label="BRASFC V2, voltar ao início"><span class="brand-mark" aria-hidden="true">B</span><span class="brand-name">BRASFC <b>V2</b></span></a>
+        <p>Manager de futebol gratuito e offline, feito no Brasil.</p>
+        <p class="meta" data-release>Windows · Android · Navegador</p>
+      </div>
+      <nav aria-label="Jogo"><h3>Jogo</h3><a href="#recursos">Recursos</a><a href="#novidades">Novidades</a><a href="#perguntas">Dúvidas</a></nav>
+      <nav aria-label="Baixar"><h3>Baixar</h3><a href="/download/BRASFC-V2-Setup.exe">Windows</a><a href="/download/BRASFC-V2.apk">Android (APK)</a><a href="jogar/">Navegador</a></nav>
+      <nav aria-label="Projeto"><h3>Projeto</h3><a href="https://github.com/Andresilvadev-br/FUT/releases">Todas as versões</a><a href="https://github.com/Andresilvadev-br/FUT">Código no GitHub</a><a href="https://github.com/Andresilvadev-br/FUT/issues">Relatar um problema</a></nav>
+    </div>
+    <div class="wrap footer-base">
+      <p>© <span data-year>2026</span> BRASFC V2. Projeto independente, sem vínculo com clubes, ligas ou federações.</p>
     </div>
   </footer>
 </body>

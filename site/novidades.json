@@ -1,0 +1,46 @@
+[
+ {
+  "version": "2.5.0",
+  "date": "2026-12-15",
+  "title": "Lances mais fiéis, gandulas e 8x sem atraso",
+  "summary": "A falta comum sai sempre fora da área, o gol anulado mostra o impedimento de verdade, o escanteio só acontece depois de a bola tocar na defesa, os gandulas levam as garrafas e o 8x não fica mais atrasado. O replay dos melhores momentos não treme mais.",
+  "items": [
+   "Gandulas com colete laranja levando as garrafas de água até o cooler antes da partida.",
+   "Em 4x e 8x a animação acompanha o motor de perto, sem ficar minutos atrás depois do intervalo.",
+   "Escanteio com espalmada do goleiro ou desvio do defensor antes de a bola sair."
+  ]
+ },
+ {
+  "version": "2.4.0",
+  "date": "2026-12-15",
+  "title": "Câmera de TV, replay e plantão da rodada",
+  "summary": "A partida ganha câmera de TV seguindo a bola, replay dos gols, melhores momentos no fim do jogo e plantão com os gols dos outros jogos. Os lançamentos não parecem mais impedimento.",
+  "items": [
+   "Replay dos gols: completo em 1x e 2x, curto em 4x e com vários jogos; em 8x os gols ficam para os melhores momentos.",
+   "Melhores momentos no fim de cada jogo: os gols da partida em sequência, com autor e minuto.",
+   "Plantão da rodada: tarja com placar, minuto e autor do gol nos outros jogos."
+  ]
+ },
+ {
+  "version": "2.3.0",
+  "date": "2026-12-15",
+  "title": "Arbitragem em campo, torcida viva e transmissão",
+  "summary": "O árbitro, os médicos e a maca entram em campo, a torcida solta fumaça e vai embora quando o jogo está perdido, o gramado se desgasta com a temporada e a partida ganha faixas de transmissão e sons próprios.",
+  "items": [
+   "Novas jogadas na animação: tabela, inversão de jogo com bola longa e recuo para o goleiro quando o time é pressionado.",
+   "Faixas de transmissão nas cores do clube: ao vivo, substituição, cartões, lesão e estatísticas no intervalo e no fim.",
+   "Bateria da torcida, som de chute, trave e rede, e apito curto nas faltas e impedimentos."
+  ]
+ },
+ {
+  "version": "2.2.0",
+  "date": "2026-12-15",
+  "title": "Beira do campo viva e torcida com identidade",
+  "summary": "Os técnicos ganham temperamento e reagem ao placar, a comissão e os reservas aparecem ao lado do banco, a comemoração do gol depende do momento do jogo e as torcidas dos clubes brasileiros cantam com seus apelidos.",
+  "items": [
+   "Auxiliar técnico, quarto árbitro, isopor com garrafas, reservas no banco e dois jogadores aquecendo de colete.",
+   "Comemoração conforme o placar: perdendo, quem marcou busca a bola no gol; no empate ou na virada, festa longa; na goleada, comemoração contida.",
+   "As faixas da torcida ficam penduradas na arquibancada, à vista, e o setor visitante mostra o apelido do clube de fora."
+  ]
+ }
+]

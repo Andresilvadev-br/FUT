@@ -8,6 +8,7 @@ import { mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import vm from 'node:vm';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const target = join(root, 'site/jogar/index.html');
@@ -37,15 +38,26 @@ swap('<title>BRASFC V2</title>', [
   '  <script>window.BRASFC_WEB = true;</script>'
 ].join('\n'));
 
+// Novidades das últimas versões para a página inicial do site (site/novidades.json), lidas de src/changelog.js.
+const sandbox = { window: {} };
+vm.runInNewContext(readFileSync(join(root, 'src/changelog.js'), 'utf8'), sandbox);
+const news = join(root, 'site/novidades.json');
+const newsJson = JSON.stringify(sandbox.window.BRASFC_CHANGELOG.slice(0, 4).map(entry => ({
+  version: entry.version, date: entry.date, title: entry.title, summary: entry.summary,
+  items: [...(entry.novidades || []), ...(entry.melhorias || [])].slice(0, 3)
+})), null, 1) + '\n';
+
 if (process.argv.includes('--check')) {
-  let current = '';
+  let current = '', currentNews = '';
   try { current = readFileSync(target, 'utf8'); } catch { /* ainda não gerado */ }
-  if (current !== html) {
-    console.error('site/jogar/index.html está desatualizado: rode node tools/build-web.mjs');
+  try { currentNews = readFileSync(news, 'utf8'); } catch { /* ainda não gerado */ }
+  if (current !== html || currentNews !== newsJson) {
+    console.error('site/jogar/index.html ou site/novidades.json está desatualizado: rode node tools/build-web.mjs');
     process.exit(1);
   }
   console.log('site/jogar/index.html em dia.');
 } else {
   writeFileSync(target, html);
+  writeFileSync(news, newsJson);
   console.log(target + ' (' + Math.round(html.length / 1024) + ' KB)');
 }
