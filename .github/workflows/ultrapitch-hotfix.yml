@@ -1,4 +1,4 @@
-name: Preparar hotfix UltraPitch 2.15.5
+name: Preparar hotfix UltraPitch 2.15.6
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: ultrapitch-hotfix-2-15-5
+  group: ultrapitch-hotfix-2-15-6
   cancel-in-progress: false
 
 jobs:
@@ -30,26 +30,26 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          if [[ "$version" != "2.15.4" && "$version" != "2.15.5" ]]; then
+          if [[ "$version" != "2.15.5" && "$version" != "2.15.6" ]]; then
             echo "::error::Versão inesperada ($version); não sobrescrever outra atualização."
             exit 1
           fi
-          if [[ "$version" == "2.15.4" ]]; then
-            npm version 2.15.5 --no-git-tag-version --ignore-scripts
+          if [[ "$version" == "2.15.5" ]]; then
+            npm version 2.15.6 --no-git-tag-version --ignore-scripts
           fi
           node <<'NODE'
           const fs = require('node:fs');
           const path = 'src/changelog.js';
           let source = fs.readFileSync(path, 'utf8');
-          if (!/["']?version["']?\s*:\s*["']2\.15\.5["']/.test(source)) {
+          if (!/["']?version["']?\s*:\s*["']2\.15\.6["']/.test(source)) {
             const entry = {
-              version: '2.15.5', date: '2026-12-15',
-              title: 'UltraPitch 2D · Background Save',
-              summary: 'Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.',
+              version: '2.15.6', date: '2026-12-15',
+              title: 'UltraPitch 2D · Lightweight Checkpoint',
+              summary: 'Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.',
               highlights: [], novidades: [],
-              melhorias: ['Salvamento do progresso em segundo plano com proteção de revisão e backup.'],
-              otimizacoes: ['Sincronização de quadros próxima à frequência nativa e menos trabalho repetitivo do motor e do áudio.'],
-              correcoes: ['Compatibilidade com saves anteriores e fallback de gravação normal; fluidez ainda em homologação.']
+              melhorias: ['Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup.'],
+              otimizacoes: ['Remove a leitura, validação e gravação repetidas da carreira inteira durante o jogo corrido.'],
+              correcoes: ['Gravação completa nas paradas e na saída; elimina fallback pesado durante a animação. Fluidez ainda em homologação.']
             };
             const marker = 'window.BRASFC_CHANGELOG = [';
             if (!source.includes(marker)) throw Error('Manifesto de novidades inesperado');
@@ -60,6 +60,13 @@ jobs:
           npm ci
           node tools/build-web.mjs
           node tools/build-web.mjs --check
+      - name: Validar persistência antes de publicar
+        run: |
+          npm run build
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          node tools/audit-live-checkpoints.cjs
+          node tools/audit-background-save.cjs
       - name: Enviar arquivos gerados e acionar publicação oficial
         env:
           GH_TOKEN: ${{ github.token }}
@@ -69,7 +76,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src/changelog.js site/jogar/index.html site/novidades.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.5"
+            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.6"
             git push origin HEAD:main
           fi
           git fetch origin main
