@@ -158,3 +158,32 @@ test('Next Generation etapa 4: melhorias e obras aparecem no modelo do estádio'
   const own = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, architecture: 'ferradura' } });
   assert.equal(own.architecture, 'ferradura');
 });
+
+
+test('frame pacing mantém a taxa em monitores divisíveis e não divisíveis pelo limite', () => {
+  for (const [hz, cap] of [[60, 60], [90, 60], [120, 60], [144, 120], [165, 120], [240, 120], [500, 120], [60, 30], [60, 120], [144, 0]]) {
+    const clock = {}, frames = [];
+    for (let i = 0; i < hz * 10; i++) {
+      const now = 1 + i * 1000 / hz;
+      if (UP.frameDue(clock, now, cap)) frames.push(now);
+    }
+    const expected = Math.min(hz, cap || hz) * 10;
+    assert.ok(Math.abs(frames.length - expected) <= 1, hz + ' Hz / ' + cap + ' FPS: ' + frames.length);
+    for (let i = 1; i < frames.length; i++) {
+      const maxGap = Math.ceil(hz / Math.min(hz, cap || hz)) * 1000 / hz + .01;
+      assert.ok(frames[i] - frames[i - 1] <= maxGap, 'intervalo inesperado');
+    }
+  }
+});
+
+test('frame pacing não acumula quadros após pausa nem após trocar o perfil', () => {
+  const clock = {};
+  assert.equal(UP.frameDue(clock, 0, 60), true);
+  assert.equal(UP.frameDue(clock, 8, 60), false);
+  assert.equal(UP.frameDue(clock, 400, 60), true);
+  assert.equal(UP.frameDue(clock, 401, 60), false);
+  assert.equal(UP.frameDue(clock, 402, 120), true);
+  assert.equal(UP.frameDue(clock, 403, 120), false);
+  assert.equal(UP.frameDue(clock, 404, 0), true);
+  assert.equal(UP.frameDue(clock, 405, 0), true);
+});
