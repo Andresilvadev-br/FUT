@@ -3936,14 +3936,17 @@
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) { dir.hurry?.(); scale *= 2.5; upClock(mm, match); }
     else if (dir.ended) scale = Math.min(scale, 1.6);
-    // Replay do gol: completo em 1x/2x (ou com "Lance em 1x" ligado), curto em 4x e com vários jogos na tela, nenhum
-    // em 8x. O motor não espera; o campinho alcança depois. Jogo acabado: pula.
+    // Replay do gol: completo em 1x/2x, curto em 4x, com vários jogos na tela ou em 8x com "Lance em 1x" ligado; nenhum
+    // em 8x sem ele. Jogo acabado: pula.
     const sp = live.speed || 1;
-    let replayMode = slowmoOn() || sp <= 2 ? 'full' : sp <= 4 ? 'short' : 'off';
+    let replayMode = sp <= 2 ? 'full' : sp <= 4 || slowmoOn() ? 'short' : 'off';
     if (replayMode === 'full' && live.mms.length > 1) replayMode = 'short';
     dir.replayMode = replayMode;
     dir.highlights = true; // fim de jogo na tela: melhores momentos até fechar (no MultiView, enquanto os outros jogos rolam)
-    if (dir.replay) { if (match.finished || live.done) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
+    // Melhores momentos (fim de jogo na tela) não são pulados aqui: pular a cada quadro trocava de gol 60 vezes por
+    // segundo e os jogadores ficavam tremendo. Só o toque na tela passa para o próximo gol.
+    const rp = dir.replay;
+    if (rp && rp.hl == null) { if (match.finished || live.done) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
     // Fluidez: o ritmo muda suave (aceleração e câmera lenta entram e saem em ~0,4 s), nunca aos trancos.
     const real = Math.min(.1, elapsed / 1000);
     mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * Math.min(1, real * 2.6);
@@ -3983,7 +3986,7 @@
   const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
   window.__brasfcPitch = () => live?.mm?.dir || null; // usado pelos testes visuais
-  window.__brasfcTest = { live: () => live && { tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
+  window.__brasfcTest = { live: () => live && { slow: Boolean(live.slow && performance.now() < live.slow.until), speed: live.speed, syncWait: live.syncWait || 0, tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
     mms: () => (live?.mms || []).map(mm => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, scale: mm.scale, connected: mm.root.isConnected })), mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
     sub: side => { const mm = live?.mms?.[0]; if (!mm) return null; const match = live.entries[mm.index].match, squad = V2.liveSquad(match, side), out = squad.onPitch.find(item => item.slotPos !== 'GOL'), inn = squad.bench[0]; if (!out || !inn) return null; V2.liveDecide(match, side, { sub: { out: out.id, in: inn.id } }); return { out: out.id, in: inn.id }; }, results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
   window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
@@ -4014,10 +4017,28 @@
     }
     if (live === current && current.mm) mobileFrame(elapsed);
   }
+  const SYNC_TICKS = 120; // ≈ 2 minutos de jogo (1 tick = 1 segundo de jogo)
+  function animBehind() {
+    if (!live?.mms?.length || document.hidden) { if (live) live.syncSince = null; return false; }
+    const behind = live.mms.some(mm => {
+      if (!mm.root.isConnected) return false;
+      const match = live.entries[mm.index]?.match, at = mm.dir.lagTick;
+      return match && !match.finished && at != null && match.tick - at > SYNC_TICKS;
+    });
+    if (!behind) { live.syncSince = null; return false; }
+    // Segurança: animação travada nunca prende o jogo (depois de 6 s de espera seguida, o motor dá um passo).
+    live.syncSince ||= performance.now();
+    if (performance.now() - live.syncSince > 6000) { live.syncSince = null; return false; }
+    live.syncWait = (live.syncWait || 0) + 1;
+    return true;
+  }
   function liveTick(paint = true) {
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
     // Entrada dos times pelo túnel: o relógio só começa depois (o resultado não muda, só o momento).
     if (live.introWait || live.mms?.some(mm => mm.root.isConnected && mm.dir.intro)) return;
+    // Sincronia (4x/8x): com a animação mais de ~2 minutos de jogo atrás, o motor espera a tela alcançar. O relógio,
+    // os lances e o campinho andam juntos; o resultado não muda, só o ritmo.
+    if (animBehind()) return;
     const step = TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
@@ -4030,7 +4051,10 @@
         (event.type === 'red' || (event.type === 'injury' && !entry.match.teams[event.side].ai));
       // Parada do treinador esperando a animação chegar nela: o motor deste jogo espera junto (decisão no mesmo minuto).
       const held = live.queue.some(item => item.entry === live.entries.indexOf(entry));
-      while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak()) {
+      // Depois de uma parada (intervalo, treinador), o motor alcança o relógio aos poucos (no máximo 2 passos por
+      // quadro): de uma vez só despejava minutos de lances e a animação ficava muito para trás em 4x/8x.
+      let budget = step * 2;
+      while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak() && budget-- > 0) {
         const count = entry.match.events.length;
         entry.match.step();
         if (entry.match.events.length > count && entry.match.events.slice(count).some(needsCoach)) break;

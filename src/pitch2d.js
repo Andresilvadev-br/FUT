@@ -88,10 +88,12 @@
       }
       u += Math.sin(d.t * .9 + p.seed) * 1.1; v += Math.cos(d.t * .7 + p.seed * 1.7) * 1.4;
       // Sem impedimento à toa: com a bola, ninguém fica além do último defensor (impedimento só quando o motor manda).
-      if (attacking && !p.keeper) u = Math.min(u, onsideLine(side) - .8);
+      if (attacking && !p.keeper && !d.offsideOk) u = Math.min(u, onsideLine(side) - .8);
       return [X(side, clamp(u, 1.5, 95)), Y(side, clamp(v, 4, 96))];
     }
     // Linha de impedimento de quem ataca (no referencial dele): o último defensor de linha ou a bola, nunca antes do meio.
+    // Grande área de quem ataca (16,5 m de fundo × 40,3 m de largura), com folga para o tamanho do botão.
+    function inArea(side, x, y) { return U(side, x) > 100 - 17.5 / MX && Math.abs(V(side, y) - 50) < 21.2 / MY; }
     function onsideLine(side) {
       if (d.lineAt?.t === d.t && d.lineAt.side === side) return d.lineAt.u;
       let last = 50;
@@ -523,7 +525,7 @@
       return [
         inNet(side),
         S(.4, null, { pace: .5 }),
-        S(1.5, () => { mark(d.ball.x, d.ball.y < 50 ? 4 : 96, 'flag', 1.6, label); fire(ev); }, { pace: .3 }),
+        S(1.5, () => { d.offsideOk = false; mark(d.ball.x, d.ball.y < 50 ? 4 : 96, 'flag', 1.6, label); fire(ev); }, { pace: .3 }),
         S(.6, () => { place(X(def, 6), 50); giveTo(keeper(def)); }, { pace: .8 }),
         lazy(() => { const mate = choosePass(ownerP() || keeper(def), false); return mate ? [passTo(mate)] : []; }),
       ];
@@ -647,7 +649,10 @@
       // Bola já no último terço com o time atacando (cruzamento, falta): finaliza direto.
       const ready = () => d.poss === side && ballU(side) >= 62 && ownerP()?.side === side;
       steps.push(S(0, () => fire(shot)));
+      // Gol anulado por impedimento: a jogada mostra o finalizador recebendo à frente da linha da zaga.
+      const offside = outcome?.type === 'goal_disallowed' && String(outcome.data?.reason || 'impedimento') === 'impedimento';
       steps.push(lazy(() => {
+        if (offside) return offsideBuild(side, shooter, header);
         if (ready()) {
           const own = ownerP();
           if (own === shooter) return [];
@@ -657,6 +662,47 @@
       }));
       steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
+    }
+    // Impedimento de verdade antes do gol anulado: a zaga segura a linha, o finalizador fica uns metros à frente do
+    // último defensor e só então sai o passe (dá para ver na animação que ele estava adiantado).
+    function offsideBuild(side, shooter, header) {
+      const def = other(side);
+      const hold = p => p.side === def && !p.keeper ? [p.x, p.y] : null;
+      let spot = null, line = 0;
+      return [
+        winBall(side),
+        progress(side, 56, 2),
+        // Bola já colada na área (zaga recuada na pequena área): toca para trás e a linha sobe antes do lançamento.
+        lazy(() => {
+          const own = ownerP();
+          if (!own || ballU(side) < 74) return [];
+          const back = field(side).filter(p => p !== own && p !== shooter && U(side, p.x) < 68).sort((a, b) => U(side, b.x) - U(side, a.x))[0];
+          return back ? [passTo(back, () => [back.x, back.y], { speed: 30 }), S(1.6, null, { pace: 1.1, done: () => d.stepT > .6 && onsideLine(side) < 84 })] : [];
+        }),
+        lazy(() => {
+          const own = ownerP();
+          if (own !== shooter) return [];
+          const mate = field(side).filter(p => p !== shooter).sort((a, b) => meters(a.x, a.y, own.x, own.y) - meters(b.x, b.y, own.x, own.y))[0];
+          return mate ? [passTo(mate, null, { speed: 30 })] : [];
+        }),
+        lazy(() => {
+          d.offsideOk = true;
+          line = onsideLine(side);
+          spot = [X(side, clamp(line + rand(3, 4.5), 70, 94)), Y(side, header ? rand(40, 60) : rand(32, 68))];
+          const own = ownerP();
+          return [S(3.5, () => { d.drib = null; }, { pace: 1, over: p => p === shooter ? spot : p === own ? [p.x, p.y] : hold(p),
+            done: () => d.stepT > .3 && U(side, shooter.x) > Math.max(line, onsideLine(side)) + 2 })];
+        }),
+        lazy(() => {
+          // Ainda não passou da linha (lance apertado): o passe só sai quando ele estiver adiantado.
+          if (U(side, shooter.x) < onsideLine(side) + 1.5) { spot = [X(side, clamp(onsideLine(side) + 3, 70, 92)), shooter.y]; return [S(2, null, { pace: 1.1, over: p => p === shooter ? spot : hold(p), done: () => U(side, shooter.x) > onsideLine(side) + 1.8 }), lazy(() => [offsidePass()])]; }
+          return [offsidePass()];
+        }),
+      ];
+      function offsidePass() {
+          const to = [X(side, clamp(U(side, shooter.x) + 2.5, 70, 92)), spot[1]];
+          return passTo(shooter, () => to, { held: true, speed: 34, loft: header ? 6 : 0, over: p => p === shooter ? to : hold(p) });
+      }
     }
     // Ponto de finalização: cabeceio na pequena área/marca do pênalti; chute de fora às vezes.
     function shotSpot(side, header, far = false, at = null) {
@@ -785,15 +831,38 @@
             const flank = top ? rand(18, 34) : rand(66, 82);
             return [
               dribble(own, rand(4, 8), (flank - V(side, own.y)) * .25, .55),
+              // Escanteio só sai com a bola tocando em quem defende: o zagueiro trava o cruzamento/chute e ela sai pela
+              // linha de fundo, ou o goleiro espalma para fora. Atacante nunca chuta sozinho para fora e ganha escanteio.
               lazy(() => {
+                const gk = keeper(def), shooter = ownerP();
+                const byKeeper = gk && U(side, d.ball.x) > 70 && Math.random() < .4;
+                const outTo = () => [X(side, rand(101.5, 103.5)), Y(side, top ? rand(4, 22) : rand(78, 96))];
+                if (byKeeper) {
+                  // Chute no canto; o goleiro voa e espalma para a linha de fundo.
+                  const sv = top ? rand(43, 46) : rand(54, 57), save = [X(side, 98.6), Y(side, sv)];
+                  return [
+                    S(0, () => { if (shooter) pose(shooter, 'kick', .3); gk.dash = save; pose(gk, 'dive', .8); kick(save[0], save[1], { speed: SHOT * .9, side, shot: true, z0: 0, z1: rand(.4, 1.6), minDur: meters(gk.x, gk.y, save[0], save[1]) / (RUN * 1.5) + .08 }); },
+                      { flight: true, pace: 1.4, over: p => p === gk ? gk.dash : null, end: () => { gk.dash = null; } }),
+                    S(0, () => { mark(d.ball.x, d.ball.y, 'glove', 1); const [x, y] = outTo(); kick(x, y, { speed: 16, loft: 1.5, side: def, z0: d.ball.z || .8 }); }, { flight: true }),
+                    S(.3, null, { pace: .5 }),
+                  ];
+                }
                 const blocker = nearest(field(def), d.ball.x + (side === 'home' ? 3 : -3), d.ball.y);
+                if (!blocker) return [];
+                // O defensor fecha a linha; a bola bate nele e desvia para fora.
+                const meet = () => [d.ball.x + (side === 'home' ? 2.2 : -2.2), d.ball.y + (V(side, d.ball.y) < 50 ? -.6 : .6)];
+                let at = null;
                 return [
-                  S(.25, null, { pace: 1, over: p => p === blocker ? [d.ball.x + (side === 'home' ? 1.4 : -1.4), d.ball.y] : null }),
+                  S(.5, () => { at = meet(); }, { pace: 1, over: p => p === blocker ? at : null, done: () => d.stepT > .15 && meters(blocker.x, blocker.y, at[0], at[1]) < 1.2 }),
                   S(0, () => {
-                    const shooter = ownerP();
-                    if (shooter) pose(shooter, 'kick', .3);
-                    if (blocker) pose(blocker, Math.random() < .5 ? 'block' : 'slide', .6);
-                    kick(X(side, rand(101.5, 103.5)), Y(side, top ? rand(4, 22) : rand(78, 96)), { speed: 20, loft: rand(0, 2), side });
+                    const own = ownerP();
+                    if (own) pose(own, 'kick', .3);
+                    kick(blocker.x, blocker.y, { speed: 26, side });
+                  }, { flight: true, over: p => p === blocker ? [blocker.x, blocker.y] : null }),
+                  S(0, () => {
+                    pose(blocker, Math.random() < .5 ? 'block' : 'slide', .6);
+                    mark(d.ball.x, d.ball.y, 'spark', .6);
+                    const [x, y] = outTo(); kick(x, y, { speed: 15, loft: rand(0, 1.5), side: def });
                   }, { flight: true }),
                   S(.3, null, { pace: .5 }),
                 ];
@@ -890,13 +959,26 @@
       steps.push(lazy(() => {
         victim = ownerP() || nearest(field(victimSide), d.ball.x, d.ball.y);
         fouler = nearest(field(side), d.ball.x, d.ball.y);
-        return [S(.6, () => { if (victim) d.drib = { x: X(victimSide, clamp(U(victimSide, victim.x) + 3, 3, 95)), y: victim.y }; }, {
+        // Falta comum (sem pênalti no motor) nunca acontece dentro da grande área de quem sofre: lá seria pênalti.
+        // Se a bola está na área, quem a conduz sai dela e a falta é na entrada da área.
+        const edge = 100 - 19.5 / MX;
+        const goTo = () => {
+          if (!victim) return null;
+          let u = clamp(U(victimSide, victim.x) + 3, 3, 95), y = victim.y;
+          if (!penalty && (inArea(victimSide, X(victimSide, u), y) || inArea(victimSide, victim.x, victim.y))) u = Math.min(u, edge);
+          return { x: X(victimSide, u), y };
+        };
+        const out = !penalty && victim && inArea(victimSide, d.ball.x, d.ball.y)
+          ? [S(1.4, () => { d.drib = goTo(); }, { pace: .9, done: () => !inArea(victimSide, d.ball.x, d.ball.y) && d.stepT > .2 })] : [];
+        return [...out, S(.6, () => { if (victim) d.drib = goTo(); }, {
           pace: .6, over: p => p === fouler && victim ? [victim.x, victim.y] : null,
           done: () => fouler && victim && meters(fouler.x, fouler.y, victim.x, victim.y) < 1.5,
         })];
       }));
       steps.push(S(1.05, () => {
         d.drib = null; d.owner = null;
+        // Garantia: falta sem pênalti é marcada fora da área (a bola vai para a entrada da área se ainda estiver nela).
+        if (!penalty && inArea(victimSide, d.ball.x, d.ball.y)) place(X(victimSide, 100 - 19.5 / MX), d.ball.y);
         pose(victim, 'down', 1.4 + cards.length * .9);
         refTo(d.ball.x + (d.ball.x > 50 ? -2.5 : 2.5), d.ball.y + (d.ball.y < 50 ? 3.5 : -3.5), 1.6 + cards.length * 1.2); d.ref.pose = 'point'; d.ref.poseUntil = d.t + 1;
         mark(d.ball.x, d.ball.y, penalty ? 'spot' : 'hand', 1.2, penalty ? 'Pênalti!' : '');
@@ -1104,7 +1186,7 @@
         // Lançamento em profundidade: a última linha vira e corre junto com o atacante (fica entre ele e o gol), em vez
         // de ficar parada vendo ele passar — senão quem recebe aparece metros à frente da zaga, com cara de impedimento.
         const r = P(f.to);
-        if (r && r.side === att && U(att, f.tx) > 45 && U(att, f.tx) - U(att, f.fx) > 6) {
+        if (r && r.side === att && !d.offsideOk && U(att, f.tx) > 45 && U(att, f.tx) - U(att, f.fx) > 6) {
           const ru = U(att, r.x);
           for (const q of field(def)) {
             if (q === contester || pressers.has(q) || marks.has(q) || d.over?.(q)) continue;

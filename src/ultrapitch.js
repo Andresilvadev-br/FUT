@@ -1817,16 +1817,28 @@ globalThis.UltraPitch = (() => {
       }
       return co;
     }
-    function staffState(side) {
+    function staffState(side, fresh) {
       const t = touch();
       let s = t.staff[side];
       if (!s) {
         const bx = BENCH_X[side];
         s = t.staff[side] = { side, x: bx + 1.8 * out(side), y: AREA_Y + 1.3, tx: bx + 1.8 * out(side), ty: AREA_Y + 1.3, ph: Math.random() * 6, pose: '', until: 0, task: null, next: v.t + 6 + Math.random() * 6 };
-        // três garrafas em cima do cooler de cada banco
-        for (let i = 0; i < 3; i++) t.bottles.push({ side, slot: i, state: 'cooler', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, at: 0 });
+        // três garrafas de cada banco: com a entrada dos times, chegam no engradado do gandula; senão já estão no cooler
+        for (let i = 0; i < 3; i++) t.bottles.push({ side, slot: i, state: fresh ? 'crate' : 'cooler', x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, spin: 0, at: 0 });
       }
       return s;
+    }
+    // Gandula de cada banco: sai do túnel com o engradado, põe as garrafas no cooler e fica no canto do campo.
+    function boyState(side, fresh) {
+      const t = touch();
+      t.boys ||= {};
+      let b = t.boys[side];
+      if (!b) {
+        const post = [50 + out(side) * 45.5, 102.9];
+        b = t.boys[side] = fresh ? { x: 50 + out(side) * .5, y: 110.5, tx: 50 + out(side) * .5, ty: 110.5, task: 'wait', go: v.t + 1.2 + (side === 'home' ? 0 : .7), next: 0, ph: Math.random() * 6, post }
+          : { x: post[0], y: post[1], tx: post[0], ty: post[1], task: 'post', go: 0, next: 0, ph: Math.random() * 6, post };
+      }
+      return b;
     }
     const coolerAt = side => [ (v.coaches?.[side]?.bx ?? BENCH_X[side]) + 4.7 * out(side), SEAT_Y - .2 ];
     function coachPose(side, pose, dur, chance = 1, force = false) {
@@ -1929,7 +1941,7 @@ globalThis.UltraPitch = (() => {
       const t = dir.touch = touch();
       const items = []; // tudo da beira do campo, desenhado de trás para a frente
       for (const side of ['home', 'away']) {
-        const co = coachState(side), st = staffState(side), o = out(side);
+        const co = coachState(side), st = staffState(side, dir.intro), o = out(side);
         if (!(v.t < co.benchAt)) { co.benchAt = v.t + .5; const nb = benchX(side, base * v.cam.p(BENCH_X[side], AREA_Y)[2]); if (co.bx != null && Math.abs(nb - co.bx) > .5) { co.tx = nb; co.next = v.t + 3; co.task = null; } co.bx = nb; }
         const bx = co.bx, me = temper(side);
         // Entrada: saem do túnel junto com os times (uma vez); fim de jogo: cumprimentam o outro técnico e vão ao vestiário.
@@ -2003,8 +2015,37 @@ globalThis.UltraPitch = (() => {
           const carry = st.task?.kind === 'fetch' && st.task.has;
           drawFigure(c, x, y0, r, { jacket: shade((side === 'home' ? m.home : m.away).secondary || '#ddd', -.05), trim: (side === 'home' ? m.home : m.away).primary, pants: '#2a3038', seed: hash(side + 'aux'), pose: st.task?.kind === 'hug' ? 'celebrate' : st.pose || (carry ? 'carry' : ''), moving: stMoving, ph: st.ph, calm, fade: stFade, side });
         } });
-        // Cooler com as garrafas que ainda estão nele.
-        if (!dir.intro) items.push({ y: SEAT_Y - .2, draw: () => {
+        // Gandula: leva o engradado até o cooler, coloca as garrafas uma a uma e vai para o canto do campo.
+        const boy = boyState(side, dir.intro);
+        {
+          const [kx, ky] = coolerAt(side), left = t.bottles.filter(b => b.side === side && b.state === 'crate');
+          if (boy.task === 'wait' && v.t > boy.go) boy.task = 'deliver';
+          if (boy.task === 'deliver') { boy.tx = kx - .85 * o; boy.ty = ky - .35; if (Math.abs(boy.x - boy.tx) < .3 && Math.abs(boy.y - boy.ty) < .3) { boy.task = 'place'; boy.next = v.t + .5; } }
+          else if (boy.task === 'place' && v.t > boy.next) {
+            if (left.length) { left[0].state = 'cooler'; boy.next = v.t + .55; } else boy.task = 'post';
+          }
+          if (boy.task === 'post') { boy.tx = boy.post[0]; boy.ty = boy.post[1]; }
+          if (calm) { for (const b of left) b.state = 'cooler'; boy.task = 'post'; boy.x = boy.tx = boy.post[0]; boy.y = boy.ty = boy.post[1]; }
+          const bm = boy.task !== 'wait' && walkTo(boy, 3.6, dt) > .15 && !calm;
+          boy.ph += dt * (bm ? 10 : 0);
+          const bf = boy.y > 105 ? clamp(1 - (boy.y - 105) / 4, 0, 1) : 1;
+          if (bf > 0) items.push({ y: boy.y, draw: () => {
+            const [x, y0, sc] = v.cam.p(boy.x, Math.min(boy.y, 109)), r = base * sc * .74;
+            const n = t.bottles.filter(b => b.side === side && b.state === 'crate').length, carrying = n > 0;
+            const pose = boy.task === 'place' ? 'place' : carrying ? 'crate' : boy.task === 'post' && !bm ? 'arms' : '';
+            drawFigure(c, x, y0, r, { jacket: '#ff7a1a', trim: '#1d232b', pants: '#1d232b', seed: hash(side + 'gandula'), pose, moving: bm, ph: boy.ph, calm, fade: bf, side });
+            if (carrying) { // engradado azul com as garrafas que faltam
+              const ex = x + r * .75 * o, ey = y0 - r * (pose === 'place' ? 1.15 : 1.55);
+              c.save(); c.globalAlpha = bf;
+              for (let k = 0; k < n; k++) drawBottle(c, ex - r * .32 + k * r * .32, ey - r * .1, r * .8, 0, 1);
+              c.fillStyle = '#2b6fd6'; roundRect(c, ex - r * .6, ey - r * .25, r * 1.2, r * .55, r * .08); c.fill();
+              c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(1, r * .1); c.stroke();
+              c.restore();
+            }
+          } });
+        }
+        // Cooler com as garrafas que ainda estão nele (já fica no banco desde a entrada; vazio até o gandula chegar).
+        items.push({ y: SEAT_Y - .2, draw: () => {
           const [cx, cy] = coolerAt(side), [x, y0, sc] = v.cam.p(cx, cy), r = base * sc, pal = side === 'home' ? m.home : m.away;
           c.fillStyle = 'rgba(0,0,0,.28)'; c.beginPath(); c.ellipse(x, y0 + 1, r * 1.1, r * .32, 0, 0, 7); c.fill();
           c.fillStyle = pal.primary; roundRect(c, x - r * .9, y0 - r * 1.1, r * 1.8, r * 1.1, r * .18); c.fill();
@@ -2056,7 +2097,7 @@ globalThis.UltraPitch = (() => {
       // Garrafas fora do cooler (no pé, voando, no chão, na mão).
       stepBottles(calm ? 0 : dt);
       for (const b of t.bottles) {
-        if (b.state === 'cooler') continue;
+        if (b.state === 'cooler' || b.state === 'crate') continue;
         let bx = b.x, by = b.y, bz = b.z, ang = b.state === 'ground' ? (b.lie || 0) : b.state === 'fly' ? b.spin : 0;
         if (b.state === 'held') { const co = v.coaches[b.side]; bx = co.x + .35 * out(b.side); by = co.y - .1; bz = 1.6; ang = -.9 * out(b.side); }
         if (b.state === 'carry') { const st = touch().staff[b.side]; bx = st.x + .45 * out(b.side); by = st.y; bz = .9; ang = 0; }
@@ -2103,6 +2144,7 @@ globalThis.UltraPitch = (() => {
         else if (pose === 'protest' || pose === 'stomp') shake = Math.sin(v.t * 22 + ph) * r * .12;
         else if (pose === 'shout' || pose === 'instruct' || pose === 'point') lean = -.14 * dirX;
         else if (pose === 'drink') lean = .18 * dirX;
+        else if (pose === 'place') lean = .32 * dirX;
         else if (pose === 'despair') lean = Math.sin(v.t * 4 + ph) * .08;
         else if (!moving) jump = Math.sin(v.t * 1.6 + ph) * r * .03; // respiração
       }
@@ -2145,6 +2187,8 @@ globalThis.UltraPitch = (() => {
         case 'board': arm(-r * .55, -r * .35, sh + r * .55, -r * .75, sh + r * .35); arm(r * .55, r * .35, sh + r * .55, r * .75, sh + r * .35); break;
         case 'drink': arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55 * dirX, r * .25 * dirX, sh - r * .75, r * .8 * dirX, sh - r * .1); break;
         case 'carry': arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55 * dirX, r * .7 * dirX, sh + r * .6); break;
+        case 'crate': arm(-r * .55 * dirX, r * .45 * dirX, sh + r * .5, r * .1 * dirX, sh + r * .75); arm(r * .55 * dirX, r * 1.05 * dirX, sh + r * .5, r * .9 * dirX, sh + r * .75); break; // segura o engradado
+        case 'place': arm(-r * .55 * dirX, r * .5 * dirX, sh + r * .95, r * .2 * dirX, sh + r * 1.1); arm(r * .55 * dirX, r * 1.1 * dirX, sh + r * .95, r * 1.0 * dirX, sh + r * 1.05); break; // abaixa e põe no cooler
         case 'shake': arm(-r * .55 * dirX, -r * .65 * dirX, sh + r * 1.05); arm(r * .55 * dirX, r * 1.25 * dirX, sh + r * .55 + Math.sin(v.t * 16) * r * .12); break; // aperto de mão
         default: arm(-r * .55, -r * .65, sh + r * 1.05); arm(r * .55, r * .65, sh + r * 1.05);
       }

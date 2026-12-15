@@ -117,14 +117,20 @@ A câmera de TV (padrão, desligável em Tela de jogo > Campo) segue a bola com 
 Replay dos gols (também desligável): a animação guarda os últimos ~10 s (20 quadros por segundo) e, depois da comemoração, reprisa a jogada mais devagar e mais de perto, com faixa de transição na cor do clube, tarjas de cinema e selo REPLAY com o andamento. Um toque na tela pula. Durante o replay os times voltam para o meio por baixo; o motor não espera e nada do resultado muda (o campinho alcança depois). Gol no fim do jogo não tem replay.
 
 ### Ritmo do replay e vários jogos na tela
-O replay se adapta: completo em 1x/2x (ou com "Lance em 1x" ligado), curto em 4x e com vários jogos na tela, nenhum em 8x. Também não há replay quando a animação já está atrasada (lances esperando na fila) ou quando o intervalo ou o fim de jogo vem logo depois, para não segurar a parada dos treinadores.
+O replay se adapta: completo em 1x/2x, curto em 4x, com vários jogos na tela ou em 8x com "Lance em 1x" ligado, nenhum em 8x sem ele. Também não há replay quando a animação já está atrasada (lances esperando na fila) ou quando o intervalo ou o fim de jogo vem logo depois, para não segurar a parada dos treinadores.
 
 Melhores momentos: todo gol fica gravado, mesmo sem replay. Quando o jogo termina na tela e os times saem, o campinho passa os gols da partida em sequência (qual gol, autor e minuto), até a tela fechar. No MultiView isso preenche o painel do jogo que acabou antes enquanto os outros ainda rolam. Um toque passa para o próximo gol.
 
 Plantão da rodada: com vários jogos na tela, um gol num deles aparece como tarja nos outros painéis, na cor de quem marcou, com o placar daquele jogo, o minuto e o autor.
 
 ### Impedimento na animação
-Impedimento só aparece quando o motor marca. Com a bola no pé de um companheiro, ninguém do time que ataca passa da linha do último defensor, nem quem vai receber o lançamento: ele espera na linha e arranca quando a bola sai. No lançamento em profundidade a última linha da defesa vira e corre junto com o atacante, então ele não recebe metros à frente da zaga. No impedimento de verdade o atacante fica adiantado no passe e o bandeirinha levanta a bandeira.
+Impedimento só aparece quando o motor marca. Com a bola no pé de um companheiro, ninguém do time que ataca passa da linha do último defensor, nem quem vai receber o lançamento: ele espera na linha e arranca quando a bola sai. No lançamento em profundidade a última linha da defesa vira e corre junto com o atacante, então ele não recebe metros à frente da zaga. No impedimento de verdade o atacante fica adiantado no passe e o bandeirinha levanta a bandeira. No gol anulado por impedimento a zaga segura a linha e o finalizador recebe uns metros à frente do último defensor (com a bola colada na área, ela volta antes e a linha sobe), então dá para ver na animação por que o gol não valeu.
+
+### Falta, escanteio e beira do campo
+Falta sem pênalti nunca é marcada dentro da grande área de quem sofre: se a jogada está na área, quem conduz sai dela e a falta é na entrada. Escanteio só sai com a bola tocando em quem defende: o zagueiro trava o cruzamento ou o chute e ela desvia pela linha de fundo, ou o goleiro espalma para fora. Na entrada dos times, um gandula de cada banco sai do túnel com o engradado, põe as garrafas no cooler uma a uma e vai para o canto do campo.
+
+### Ritmo em 4x/8x
+Com a animação mais de ~2 minutos de jogo atrás, o motor espera a tela alcançar (o resultado não muda, só o ritmo). Depois de uma parada (intervalo, decisão do treinador) o motor alcança o relógio aos poucos, sem despejar minutos de lances de uma vez. Os melhores momentos do fim de jogo não são pulados automaticamente: só o toque passa para o próximo gol.
 
 ### Áudio
 Tudo sintetizado na hora (sem arquivos, offline): bateria da torcida (surdo de marcação, resposta e caixa) com ritmo e volume seguindo a empolgação da casa e parando quando a torcida está abatida; chute e passe quando a bola ganha velocidade; trave (som metálico); rede; apito curto em falta e impedimento.
