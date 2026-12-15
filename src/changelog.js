@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.7",
+    "date": "2026-12-15",
+    "title": "Football Realism · Finalizações",
+    "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
+    ],
+    "otimizacoes": [
+      "Prioriza infiltrações e preserva a probabilidade original das finalizações dentro da área."
+    ],
+    "correcoes": [
+      "Preserva a revisão do motor das partidas em andamento e as otimizações de salvamento da 2.15.6."
+    ]
+  },
+  {
     "version": "2.15.6",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · Lightweight Checkpoint",

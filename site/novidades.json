@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.7",
+  "date": "2026-12-15",
+  "title": "Football Realism · Finalizações",
+  "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
+  "items": [
+   "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
+  ]
+ },
+ {
   "version": "2.15.6",
   "date": "2026-12-15",
   "title": "UltraPitch 2D · Lightweight Checkpoint",
@@ -24,15 +33,6 @@
   "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
   "items": [
    "Estatísticas incrementais e reaproveitamento dos quadros de replay."
-  ]
- },
- {
-  "version": "2.15.3",
-  "date": "2026-12-15",
-  "title": "UltraPitch 2D · High Speed Optimization",
-  "summary": "Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.",
-  "items": [
-   "Movimentação com passos visuais limitados e controle gradual de atraso."
   ]
  }
 ]

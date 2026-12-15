@@ -5761,14 +5761,17 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
     const gain2 = 0.38 + Math.max(0, progress) * 0.024 + (1 - cap(distanceToGoal / 55, 0, 1)) * 0.39 + space * 0.018;
     return probability * gain2 - (1 - probability) * (distanceToGoal > 65 ? 0.58 : 0.19);
   }
-  function chanceAt(x, y, pressure, conversion, headed) {
-    return opportunity(
+  function chanceAt(x, y, pressure, conversion, headed, realisticShots = false) {
+    const original = opportunity(
       baseXg(x, y) * (headed ? 0.62 : 1) + 8e-3,
       conversion,
       -0.25 - 1.15 * pressure
     );
+    if (!realisticShots || inBox(x, y)) return original;
+    const distance = Math.hypot(PITCH.length - x, y - PITCH.width / 2);
+    return 0.65 * Math.min(original, 0.065 * Math.exp(-0.085 * Math.max(0, distance - PITCH.boxDepth)));
   }
-  function projectPossession(rng, own, rival, transition, lead, observe) {
+  function projectPossession(rng, own, rival, transition, lead, observe, realisticShots = false) {
     const a = own.instructions, d = rival.instructions;
     const lateRisk = lead < 0 ? 0.1 : lead > 0 ? -0.03 : 0;
     const wide = rng.next() < cap(0.29 + (a.amplitude - 3) * 0.065 + (a.corredor - 2) * 0.075, 0.14, 0.62);
@@ -5789,7 +5792,9 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
       pressure = fieldPressure(press, coverage, transition && !step);
       const near = PITCH.length - x;
       const danger = baseXg(x, y);
-      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure, wide, transition, passes: step };
+      const appetite = cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92);
+      const shoot = realisticShots && !inBox(x, y) ? appetite * cap(0.72 - Math.max(0, near - PITCH.boxDepth) * 0.025, 0.25, 0.72) : appetite;
+      if (near < 36 && rng.next() < shoot) return { x, y, pressure, wide, transition, passes: step };
       const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
       const support = cap((own.support - 3.5) * 0.036 + (wide ? (own.outlets - 1.5) * 0.037 : 0), -0.1, 0.12);
       const control = (own.control - 1) * 0.5 + (a.construcao === 1 ? 0.026 : 0);
@@ -6036,12 +6041,13 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
               marking,
               counter,
               start >= 60 ? goalDiff : 0,
-              record ? (outcome) => emit({ type: outcome, minute: start + minutes, side }) : void 0
+              record ? (outcome) => emit({ type: outcome, minute: start + minutes, side }) : void 0,
+              !!context.realisticShots
             );
             if (attack2) {
               const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((((_b = setups[side].familiarity) == null ? void 0 : _b.setPieces) ?? 60) - 60) * 8e-3 : 1;
               chances.push({
-                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false),
+                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false, !!context.realisticShots),
                 offside: attack2.offside,
                 // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
                 look: { x: attack2.x, y: attack2.y, wide: attack2.wide, counter: attack2.transition, passes: attack2.passes, pressure: attack2.pressure }
@@ -9009,8 +9015,9 @@ globalThis.V2 = (() => {
   const POSITIONAL_FOOTBALL = "v2-football-7";
   const UNIFIED_FAST = "v2-football-8";
   const CALM_CARDS = "v2-football-9";
-  const FOOTBALL_VERSION = "v2-football-10";
-  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === CALM_CARDS || revision === UNIFIED_FAST;
+  const SHORT_STOPPAGE = "v2-football-10";
+  const FOOTBALL_VERSION = "v2-football-11";
+  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = (revision) => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ["GOL", "DEF", "MEI", "ATA"];
   const formations = Object.fromEntries(M.FORMATION_IDS.map((id) => {
@@ -12744,8 +12751,9 @@ globalThis.V2 = (() => {
         ...fixtureContext(state, fixture, home, away, schedule.lateFrom),
         equilibrium,
         positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL,
-        ...revision === FOOTBALL_VERSION || revision === CALM_CARDS ? { calmCards: true } : {},
-        ...revision === FOOTBALL_VERSION ? { shortStoppage: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {},
+        ...revision === FOOTBALL_VERSION ? { realisticShots: true } : {},
         projection: territorial(revision) ? "territorial" : revision === EARLY_EQUILIBRIUM ? "initial" : "measured"
       } : null;
       const seed = matchSeed(state, fixture);
@@ -17078,7 +17086,7 @@ globalThis.V2Saves = (() => {
   }
   function validateLiveLog(log, year, week) {
     const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
-    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
+    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10", "v2-football-11"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
     log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) throw Error("Carreira inválida: rodada ao vivo.");
   }
   function revision(record) {
@@ -19374,6 +19382,23 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    "version": "2.15.7",
+    "date": "2026-12-15",
+    "title": "Football Realism · Finalizações",
+    "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
+    ],
+    "otimizacoes": [
+      "Prioriza infiltrações e preserva a probabilidade original das finalizações dentro da área."
+    ],
+    "correcoes": [
+      "Preserva a revisão do motor das partidas em andamento e as otimizações de salvamento da 2.15.6."
+    ]
+  },
   {
     "version": "2.15.6",
     "date": "2026-12-15",
@@ -24083,6 +24108,7 @@ globalThis.SponsorArt = (() => {
       const header = Boolean(((_d = shot == null ? void 0 : shot.data) == null ? void 0 : _d.header) || ((_e = outcome == null ? void 0 : outcome.data) == null ? void 0 : _e.header));
       const build = ((_f = shot == null ? void 0 : shot.data) == null ? void 0 : _f.buildup) || ((_g = outcome == null ? void 0 : outcome.data) == null ? void 0 : _g.buildup) || null;
       const steps = [];
+      const target2 = (build == null ? void 0 : build.at) ? shotSpot(side, header, false, build.at) : null;
       const ready = () => {
         var _a2;
         return d.poss === side && ballU(side) >= 62 && ((_a2 = ownerP()) == null ? void 0 : _a2.side) === side;
@@ -24094,9 +24120,29 @@ globalThis.SponsorArt = (() => {
         if (ready()) {
           const own = ownerP();
           if (own === shooter) return [];
-          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
+          return [passTo(shooter, () => target2 || [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
         }
         return buildPlay(side, shooter, assist, header, build);
+      }));
+      if (!offside && target2) steps.push(lazy(() => {
+        var _a2;
+        const carry = lazy(() => {
+          const distance = meters(shooter.x, shooter.y, target2[0], target2[1]);
+          if (distance < 1.2 && atBall(shooter)) return [];
+          return [reach(shooter), S(Math.max(0.65, distance / 6 + 0.7), () => {
+            giveTo(shooter);
+            d.drib = { x: target2[0], y: target2[1] };
+          }, {
+            pace: 1.2,
+            done: () => d.stepT > 0.15 && meters(shooter.x, shooter.y, target2[0], target2[1]) < 0.8,
+            end: () => {
+              d.drib = null;
+            }
+          })];
+        });
+        if (ownerP() === shooter) return [carry];
+        if (((_a2 = ownerP()) == null ? void 0 : _a2.side) === side) return [passTo(shooter, () => target2, { speed: 34, loft: header ? 6 : 0 }), carry];
+        return [winBall(side), lazy(() => ownerP() === shooter ? [carry] : [passTo(shooter, () => target2, { speed: 34 }), carry])];
       }));
       steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
@@ -24149,8 +24195,11 @@ globalThis.SponsorArt = (() => {
     }
     function shotSpot(side, header, far = false, at = null) {
       if (at) {
-        const u = clamp(U(side, at[0]), header ? 86 : 70, 95), v = clamp(V(side, at[1]), header ? 38 : 18, header ? 62 : 82);
-        return [X(side, u), Y(side, v)];
+        const rawU = U(side, at[0]), rawV = V(side, at[1]);
+        const boxU = 100 - 16.5 / 105 * 100, boxV = 40.32 / 68 * 50;
+        const inside = rawU >= boxU && Math.abs(rawV - 50) <= boxV;
+        const u = clamp(rawU, inside ? boxU + 2 : 64, 95), v = clamp(rawV, inside ? 50 - boxV + 2 : 5, inside ? 50 + boxV - 2 : 95);
+        return [X(side, !inside && Math.abs(v - 50) <= boxV ? Math.min(u, boxU - 2) : u), Y(side, v)];
       }
       return header ? [X(side, rand(87, 93)), Y(side, rand(40, 60))] : far ? [X(side, rand(73, 79)), Y(side, rand(36, 64))] : [X(side, rand(80, 89)), Y(side, rand(33, 67))];
     }
@@ -32990,7 +33039,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.6", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.7", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
