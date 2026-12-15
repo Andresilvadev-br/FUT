@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.5.0',
+    date: '2026-12-15',
+    title: 'Lances mais fiéis, gandulas e 8x sem atraso',
+    summary: 'A falta comum sai sempre fora da área, o gol anulado mostra o impedimento de verdade, o escanteio só acontece depois de a bola tocar na defesa, os gandulas levam as garrafas e o 8x não fica mais atrasado. O replay dos melhores momentos não treme mais.',
+    highlights: [
+      { demo: 'steps', title: 'Lances que batem com o apito', text: 'Gol anulado por impedimento mostra o atacante adiantado na hora do passe. O escanteio vem de uma defesa do goleiro ou de um desvio da zaga, e a falta fora da área é marcada fora da área.' },
+      { demo: 'steps', title: 'Beira do campo', text: 'Antes da saída de bola, os gandulas levam a caixa de garrafas e colocam uma por uma no cooler de cada banco.' }
+    ],
+    novidades: [
+      'Gandulas com colete laranja levando as garrafas de água até o cooler antes da partida.'
+    ],
+    melhorias: [
+      'Em 4x e 8x a animação acompanha o motor de perto, sem ficar minutos atrás depois do intervalo.',
+      'Escanteio com espalmada do goleiro ou desvio do defensor antes de a bola sair.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Melhores momentos no fim do jogo: os jogadores não ficam mais tremendo sem parar.',
+      'Falta comum não é mais marcada dentro da área na animação.',
+      'Gol anulado por impedimento: a animação não mostra mais todos em posição legal.'
+    ]
+  },
+  {
     version: '2.4.0',
     date: '2026-12-15',
     title: 'Câmera de TV, replay e plantão da rodada',
