@@ -3,6 +3,20 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.1.3',
+    date: '2026-12-15',
+    title: 'Técnicos sem vaivém',
+    summary: 'Os técnicos saem do túnel uma vez só e ficam na área técnica durante a partida.',
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: [
+      'Os técnicos não ficam mais saindo e entrando do campo na entrada dos times.',
+      'Ao trocar de tela durante a partida, os técnicos continuam onde estavam.'
+    ]
+  },
+  {
     version: '2.1.2',
     date: '2026-12-15',
     title: 'Lances fiéis e técnicos na beira do campo',

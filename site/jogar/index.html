@@ -18793,6 +18793,20 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.1.3",
+    date: "2026-12-15",
+    title: "Técnicos sem vaivém",
+    summary: "Os técnicos saem do túnel uma vez só e ficam na área técnica durante a partida.",
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: [
+      "Os técnicos não ficam mais saindo e entrando do campo na entrada dos times.",
+      "Ao trocar de tela durante a partida, os técnicos continuam onde estavam."
+    ]
+  },
+  {
     version: "2.1.2",
     date: "2026-12-15",
     title: "Lances fiéis e técnicos na beira do campo",
@@ -27163,7 +27177,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.1.2", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.1.3", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
