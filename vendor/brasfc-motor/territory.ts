@@ -34,7 +34,7 @@ export function chanceAt(x: number, y: number, pressure: number, conversion: num
   if (!realisticShots || inBox(x, y)) return original;
   const distance = Math.hypot(PITCH.length - x, y - PITCH.width / 2);
   // Limite contínuo de qualidade para finalizações de longe: não é um teto de gols por partida.
-  return Math.min(original, .065 * Math.exp(-.085 * Math.max(0, distance - PITCH.boxDepth)));
+  return .65 * Math.min(original, .065 * Math.exp(-.085 * Math.max(0, distance - PITCH.boxDepth)));
 }
 
 /** Forecast a sequence of progressions with representative locations instead of 22 coordinates. */
