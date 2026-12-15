@@ -16,8 +16,9 @@ globalThis.V2 = (() => {
   // Revisão 9: mesmo motor rápido da 8, com expulsões na frequência do futebol real.
   const CALM_CARDS = 'v2-football-9';
   // Revisão 10: igual à 9, com acréscimos na medida do futebol real (não mais 5 a 8 minutos em todo jogo).
-  const FOOTBALL_VERSION = 'v2-football-10';
-  const fastCore = revision => revision === FOOTBALL_VERSION || revision === CALM_CARDS || revision === UNIFIED_FAST;
+  const SHORT_STOPPAGE = 'v2-football-10';
+  const FOOTBALL_VERSION = 'v2-football-11';
+  const fastCore = revision => revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = revision => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
@@ -2967,7 +2968,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION ? { shortStoppage: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {}), ...(revision === FOOTBALL_VERSION ? { realisticShots: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
