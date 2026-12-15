@@ -394,10 +394,43 @@ globalThis.UltraPitch = (() => {
       src.connect(f).connect(g).connect(master); src.start(now, Math.random()); src.stop(now + dur + .1);
       if (kind === 'goal') { tone(196, .5, 'sawtooth', .02 * a.effects); }
     }
-    const kick = () => tone(140, .09, 'triangle', .12 * get().audio.effects, -60);
+    const kick = (power = 1) => tone(120 + power * 40, .09, 'triangle', .12 * get().audio.effects * power, -60);
+    // Ruído curto (caixa da bateria, rede balançando) e tom com queda (surdo), agendados no relógio do áudio.
+    function hit(t, gain, freq, type, dur) {
+      const g = ac.createGain(), f = ac.createBiquadFilter(), src = ac.createBufferSource();
+      src.buffer = noise.buffer; f.type = type; f.frequency.value = freq;
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .004); g.gain.exponentialRampToValueAtTime(.0001, t + dur);
+      src.connect(f).connect(g).connect(master); src.start(t, Math.random() * 1.5); src.stop(t + dur + .05);
+    }
+    function surdo(t, gain, freq) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = 'sine'; o.frequency.setValueAtTime(freq, t); o.frequency.exponentialRampToValueAtTime(freq * .62, t + .3);
+      g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(gain, t + .008); g.gain.exponentialRampToValueAtTime(.0001, t + .42);
+      o.connect(g).connect(master); o.start(t); o.stop(t + .5);
+    }
+    // Bateria da torcida (surdo de marcação, resposta e caixa): ritmo e volume seguem a empolgação da arquibancada.
+    let drumAt = 0, drumStep = 0;
+    function drums(intensity) {
+      if (!enabled || !ensure()) return;
+      const a = get().audio, vol = clamp(intensity, 0, 1.2) * a.crowd * (.3 + a.ambience * .7) * .42;
+      const now = ac.currentTime;
+      if (vol < .03) { drumAt = 0; return; }
+      const step = 60 / (100 + intensity * 16) / 2;
+      if (drumAt < now) drumAt = now + .05;
+      while (drumAt < now + .22) {
+        const s = drumStep % 16;
+        if (s % 8 === 0) surdo(drumAt, vol, 72);
+        if (s % 8 === 4) surdo(drumAt, vol * .8, 58);
+        if (s === 6 || s === 14 || s === 11) surdo(drumAt, vol * .45, 92);
+        hit(drumAt, vol * (s % 4 === 2 ? .5 : s % 2 ? .18 : .3), 3200, 'highpass', .06);
+        drumAt += step; drumStep++;
+      }
+    }
+    const post = () => { if (!enabled || !ensure()) return; const v = get().audio.effects * .1; tone(1180, .5, 'triangle', v); tone(1770, .35, 'sine', v * .6); tone(2650, .22, 'sine', v * .3); };
+    const net = () => { if (!enabled || !ensure()) return; hit(ac.currentTime, .22 * get().audio.effects, 1800, 'bandpass', .45); };
     return {
       setEnabled(on) { enabled = on; if (!on && crowdGain && ac) crowdGain.gain.setTargetAtTime(0, ac.currentTime, .2); else if (on) crowd(level); },
-      crowd, whistle, burst, kick, get enabled() { return enabled; },
+      crowd, whistle, burst, kick, drums, post, net, get enabled() { return enabled; },
     };
   })();
 
@@ -1067,7 +1100,7 @@ globalThis.UltraPitch = (() => {
         case 'chance': bump(fan, .85); bump(rival, .5); Audio.burst('chance'); break;
         case 'penalty': bump('home', .9); bump('away', .9); break;
         case 'save': case 'miss': bump(fan, .6); v.mood[fan] = -.3; break;
-        case 'foul': case 'card': case 'offside': v.mood[rival] = -.5; bump(rival, .55); if (type === 'card') Audio.burst('boo'); break;
+        case 'foul': case 'card': case 'offside': v.mood[rival] = -.5; bump(rival, .55); if (type === 'card') Audio.burst('boo'); else Audio.whistle(false); break;
         case 'boo': v.mood[fan] = -.7; Audio.burst('boo'); break;
         case 'kickoff': bump('home', .7); bump('away', .6); Audio.whistle(false); if (m.big && v.cfg.flares && v.q.particles) flares('home', .5); break;
         case 'half': Audio.whistle(true); v.excite.home = .3; v.excite.away = .3; break;
@@ -1214,6 +1247,8 @@ globalThis.UltraPitch = (() => {
         v.excite[s] = mix(v.excite[s], .22 + rest * .07 + (state?.running ? .06 : 0), Math.min(1, dt * .35)); v.mood[s] = mix(v.mood[s], rest * .35, Math.min(1, dt * .25));
       }
       Audio.crowd(Math.max(v.excite.home, v.excite.away));
+      // bateria: só com a partida rolando e a torcida da casa não abatida
+      if (state?.running && v.mood.home > -.45 && !state?.dir?.ended) Audio.drums(v.excite.home * (1 + v.mood.home * .3)); else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
       c.drawImage(v.layers.pitch, 0, 0, W, H);
@@ -1462,6 +1497,7 @@ globalThis.UltraPitch = (() => {
         }
       }
       drawScuffs(c, dir, players, base);
+      matchSounds(dir, dt);
       const ball = dir.ball;
       const [bx, by, bs] = cam.p(ball.x, ball.y);
       // sombras
@@ -1618,6 +1654,16 @@ globalThis.UltraPitch = (() => {
         c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke();
       }
       c.restore();
+    }
+    // Sons do lance a partir do que a animação mostra: chute/passe (a bola ganha velocidade de repente), trave e rede.
+    function matchSounds(dir, dt) {
+      const b = dir.ball, s = v.snd || (v.snd = { x: b.x, y: b.y, sp: 0, wood: null, net: null, quiet: 0 });
+      const sp = dt > 0 ? Math.hypot((b.x - s.x) * 1.05, (b.y - s.y) * .68) / dt : 0;
+      s.quiet -= dt;
+      if (dt > 0 && sp > 9 && sp - s.sp > 7 && s.quiet <= 0) { Audio.kick(sp > 24 ? 1.4 : .8); s.quiet = .18; }
+      s.x = b.x; s.y = b.y; s.sp = sp;
+      if (dir.woodwork && dir.woodwork !== s.wood) { s.wood = dir.woodwork; Audio.post(); }
+      if (dir.net && dir.net !== s.net) { s.net = dir.net; Audio.net(); }
     }
     // Árbitro: botão preto com aro amarelo, sem número (mesma identidade dos jogadores). Mostra o cartão erguido.
     function drawReferee(c, p, base, calm) {

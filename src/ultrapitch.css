@@ -304,3 +304,4 @@ html[data-mob] .upx-team .crest.tiny { display: inline-grid; width: 14px; height
 [data-action="live-slowmo"] .ui-ico { width: 16px; height: 16px; }
 [data-action="live-slowmo"].on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 22%, transparent); border-color: color-mix(in srgb, var(--up-accent, #c5fb79) 70%, transparent); color: var(--up-accent, #c5fb79); }
 html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
+.upx .mm-lower { bottom: 62px; }

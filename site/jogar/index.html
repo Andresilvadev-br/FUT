@@ -3826,6 +3826,30 @@ html[data-mob] .bf-lineup.picking .pitch .slot.off { animation: slotIn .25s ease
 /* 1.9.3 · ao escolher a vaga no celular, os jogadores em campo mostram só o nome (as vagas livres ficam legíveis). */
 html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) .gp-meta { display: none; }
 html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
+
+/* Grafismo de transmissão (tarja embaixo, na cor do clube) */
+.mm-lower { position: absolute; left: 50%; bottom: 10px; translate: -50% 12px; z-index: 5; display: grid; grid-template-columns: auto auto; align-items: center; gap: 2px 10px; min-width: 210px; max-width: min(92%, 440px);
+  padding: 6px 12px 7px 14px; border-radius: 8px; background: linear-gradient(90deg, #0b1118f2, #121a24f0); color: #fff; box-shadow: 0 6px 18px #0008, inset 4px 0 0 var(--lc, #c5fb79);
+  opacity: 0; pointer-events: none; transition: opacity .28s, translate .28s; font-size: .78rem; }
+.mm-lower.show { opacity: 1; translate: -50% 0; }
+.mm-lower > b { font-size: .64rem; letter-spacing: .08em; text-transform: uppercase; color: var(--lc, #c5fb79); font-weight: 900; }
+.mm-lower .mm-lt-team { justify-self: end; font-size: .66rem; font-weight: 800; color: #aab4c3; text-transform: uppercase; letter-spacing: .05em; }
+.mm-lower .mm-lt-body { grid-column: 1 / -1; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; font-weight: 750; }
+.mm-lower .mm-lt-body p { margin: 0; display: flex; align-items: center; gap: 6px; }
+.mm-lower .mm-lt-body i { font-style: normal; display: inline-grid; place-items: center; min-width: 20px; height: 20px; border-radius: 50%; background: #fff; color: #0b1118; font-size: .62rem; font-weight: 900; margin-right: 6px; }
+.mm-lower .lt-card { display: inline-block; width: 11px; height: 15px; border-radius: 2px; margin-right: 8px; rotate: 8deg; }
+.mm-lower .lt-card.y { background: #f6cf1f; } .mm-lower .lt-card.r { background: #d8262b; }
+.mm-lower .lt-medic { width: 14px; height: 14px; margin-right: 8px; background: linear-gradient(#d8262b, #d8262b) center / 4px 100% no-repeat, linear-gradient(#d8262b, #d8262b) center / 100% 4px no-repeat, #fff; border-radius: 3px; }
+.mm-lower .lt-out em, .mm-lower .lt-in em { width: 0; height: 0; border-left: 5px solid transparent; border-right: 5px solid transparent; }
+.mm-lower .lt-out em { border-top: 7px solid #ff5a5a; } .mm-lower .lt-in em { border-bottom: 7px solid #59e38a; }
+.mm-lower .mm-lt-stats { display: grid; gap: 1px; width: 100%; }
+.mm-lower .mm-lt-stats em { font-style: normal; font-weight: 850; }
+.mm-lower .mm-lt-stats p { display: grid; grid-template-columns: 3em 1fr 3em; text-align: center; font-size: .72rem; }
+.mm-lower .mm-lt-stats p span { color: #aab4c3; font-weight: 700; }
+.mm-bubble.card::before, .mm-bubble.medic::before { content: ''; display: inline-block; vertical-align: -2px; margin-right: 6px; width: 9px; height: 12px; border-radius: 2px; background: #f6cf1f; }
+.mm-bubble.card.r::before { background: #d8262b; }
+.mm-bubble.medic::before { width: 12px; height: 12px; background: linear-gradient(#d8262b, #d8262b) center / 3px 100% no-repeat, linear-gradient(#d8262b, #d8262b) center / 100% 3px no-repeat, #fff; }
+@media (prefers-reduced-motion: reduce) { .mm-lower { transition: none; } }
 </style>
   <style>/* BRASFC V2 · Centro de Treinamento. Retratos e cenários são SVG desenhados por ct-arte.js. */
 .ct-page, .ct-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -4328,6 +4352,7 @@ html[data-mob] .upx-team .crest.tiny { display: inline-grid; width: 14px; height
 [data-action="live-slowmo"] .ui-ico { width: 16px; height: 16px; }
 [data-action="live-slowmo"].on { background: color-mix(in srgb, var(--up-accent, #c5fb79) 22%, transparent); border-color: color-mix(in srgb, var(--up-accent, #c5fb79) 70%, transparent); color: var(--up-accent, #c5fb79); }
 html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
+.upx .mm-lower { bottom: 62px; }
 </style>
 </head>
 <body>
@@ -24127,7 +24152,63 @@ globalThis.SponsorArt = (() => {
         tone(196, 0.5, "sawtooth", 0.02 * a.effects);
       }
     }
-    const kick = () => tone(140, 0.09, "triangle", 0.12 * get().audio.effects, -60);
+    const kick = (power = 1) => tone(120 + power * 40, 0.09, "triangle", 0.12 * get().audio.effects * power, -60);
+    function hit(t, gain, freq, type, dur) {
+      const g = ac.createGain(), f = ac.createBiquadFilter(), src = ac.createBufferSource();
+      src.buffer = noise.buffer;
+      f.type = type;
+      f.frequency.value = freq;
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain, t + 4e-3);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + dur);
+      src.connect(f).connect(g).connect(master);
+      src.start(t, Math.random() * 1.5);
+      src.stop(t + dur + 0.05);
+    }
+    function surdo(t, gain, freq) {
+      const o = ac.createOscillator(), g = ac.createGain();
+      o.type = "sine";
+      o.frequency.setValueAtTime(freq, t);
+      o.frequency.exponentialRampToValueAtTime(freq * 0.62, t + 0.3);
+      g.gain.setValueAtTime(0, t);
+      g.gain.linearRampToValueAtTime(gain, t + 8e-3);
+      g.gain.exponentialRampToValueAtTime(1e-4, t + 0.42);
+      o.connect(g).connect(master);
+      o.start(t);
+      o.stop(t + 0.5);
+    }
+    let drumAt = 0, drumStep = 0;
+    function drums(intensity) {
+      if (!enabled || !ensure()) return;
+      const a = get().audio, vol2 = clamp(intensity, 0, 1.2) * a.crowd * (0.3 + a.ambience * 0.7) * 0.42;
+      const now = ac.currentTime;
+      if (vol2 < 0.03) {
+        drumAt = 0;
+        return;
+      }
+      const step = 60 / (100 + intensity * 16) / 2;
+      if (drumAt < now) drumAt = now + 0.05;
+      while (drumAt < now + 0.22) {
+        const s = drumStep % 16;
+        if (s % 8 === 0) surdo(drumAt, vol2, 72);
+        if (s % 8 === 4) surdo(drumAt, vol2 * 0.8, 58);
+        if (s === 6 || s === 14 || s === 11) surdo(drumAt, vol2 * 0.45, 92);
+        hit(drumAt, vol2 * (s % 4 === 2 ? 0.5 : s % 2 ? 0.18 : 0.3), 3200, "highpass", 0.06);
+        drumAt += step;
+        drumStep++;
+      }
+    }
+    const post = () => {
+      if (!enabled || !ensure()) return;
+      const v = get().audio.effects * 0.1;
+      tone(1180, 0.5, "triangle", v);
+      tone(1770, 0.35, "sine", v * 0.6);
+      tone(2650, 0.22, "sine", v * 0.3);
+    };
+    const net = () => {
+      if (!enabled || !ensure()) return;
+      hit(ac.currentTime, 0.22 * get().audio.effects, 1800, "bandpass", 0.45);
+    };
     return {
       setEnabled(on) {
         enabled = on;
@@ -24138,6 +24219,9 @@ globalThis.SponsorArt = (() => {
       whistle,
       burst,
       kick,
+      drums,
+      post,
+      net,
       get enabled() {
         return enabled;
       }
@@ -25176,6 +25260,7 @@ globalThis.SponsorArt = (() => {
           v.mood[rival] = -0.5;
           bump(rival, 0.55);
           if (type === "card") Audio.burst("boo");
+          else Audio.whistle(false);
           break;
         case "boo":
           v.mood[fan] = -0.7;
@@ -25406,6 +25491,7 @@ globalThis.SponsorArt = (() => {
       }
     }
     function draw(state, now = performance.now()) {
+      var _a;
       if (!canvas.isConnected) return false;
       const gap = v.q.fps ? 1e3 / v.q.fps : 0;
       const dtMs = v.last ? now - v.last : 16;
@@ -25430,6 +25516,8 @@ globalThis.SponsorArt = (() => {
         v.mood[s] = mix(v.mood[s], rest * 0.35, Math.min(1, dt * 0.25));
       }
       Audio.crowd(Math.max(v.excite.home, v.excite.away));
+      if ((state == null ? void 0 : state.running) && v.mood.home > -0.45 && !((_a = state == null ? void 0 : state.dir) == null ? void 0 : _a.ended)) Audio.drums(v.excite.home * (1 + v.mood.home * 0.3));
+      else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
       c.drawImage(v.layers.pitch, 0, 0, W, H);
@@ -25799,6 +25887,7 @@ globalThis.SponsorArt = (() => {
         }
       }
       drawScuffs(c, dir, players, base);
+      matchSounds(dir, dt);
       const ball = dir.ball;
       const [bx, by, bs] = cam.p(ball.x, ball.y);
       if (cfg.shadows > 0) {
@@ -26129,6 +26218,26 @@ globalThis.SponsorArt = (() => {
         c.stroke();
       }
       c.restore();
+    }
+    function matchSounds(dir, dt) {
+      const b = dir.ball, s = v.snd || (v.snd = { x: b.x, y: b.y, sp: 0, wood: null, net: null, quiet: 0 });
+      const sp = dt > 0 ? Math.hypot((b.x - s.x) * 1.05, (b.y - s.y) * 0.68) / dt : 0;
+      s.quiet -= dt;
+      if (dt > 0 && sp > 9 && sp - s.sp > 7 && s.quiet <= 0) {
+        Audio.kick(sp > 24 ? 1.4 : 0.8);
+        s.quiet = 0.18;
+      }
+      s.x = b.x;
+      s.y = b.y;
+      s.sp = sp;
+      if (dir.woodwork && dir.woodwork !== s.wood) {
+        s.wood = dir.woodwork;
+        Audio.post();
+      }
+      if (dir.net && dir.net !== s.net) {
+        s.net = dir.net;
+        Audio.net();
+      }
     }
     function drawReferee(c, p, base, calm) {
       const fade = p.y > 100 ? clamp(1 - (p.y - 100) / 9, 0, 1) : 1;
@@ -31070,7 +31179,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         '<i class="upx-chip" style="background:' + (key2 === "home" ? homeColor : visitor) + '"></i>',
         '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="' + (key2 === "home" ? "xi" : "xiB") + '"></ol>'
       );
-    }).join("") : box("xi", "Titulares ao vivo", xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) + box("stats", "Estatísticas", "", '<div class="upx-stats-body" data-mm="stats"></div>') + box("feed", "Lances", "", '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') + '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="upx-bar"><small class="upx-comp">' + (model.label ? "<em>" + model.label + "</em> " : "") + esc(compTitle(entry.fixture)) + " · " + venue + '</small><span class="upx-ctl"><span class="upx-tools">' + tool("xi", UI_ICON.xi, "Titulares ao vivo: energia e nota") + tool("stats", UI_ICON.stats, "Estatísticas da partida") + tool("feed", UI_ICON.feed, "Lances") + '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? "Ligar o som" : "Desligar o som") + '">' + (muted ? UI_ICON.mute : UI_ICON.sound) + "</button></span>" + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? UI_ICON.shrink : UI_ICON.expand) + "</button>" : "") + controls + "</span></div></div></section>";
+    }).join("") : box("xi", "Titulares ao vivo", xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) + box("stats", "Estatísticas", "", '<div class="upx-stats-body" data-mm="stats"></div>') + box("feed", "Lances", "", '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') + '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="mm-lower" data-mm="lower" aria-live="polite"></div><div class="upx-bar"><small class="upx-comp">' + (model.label ? "<em>" + model.label + "</em> " : "") + esc(compTitle(entry.fixture)) + " · " + venue + '</small><span class="upx-ctl"><span class="upx-tools">' + tool("xi", UI_ICON.xi, "Titulares ao vivo: energia e nota") + tool("stats", UI_ICON.stats, "Estatísticas da partida") + tool("feed", UI_ICON.feed, "Lances") + '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? "Ligar o som" : "Desligar o som") + '">' + (muted ? UI_ICON.mute : UI_ICON.sound) + "</button></span>" + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? UI_ICON.shrink : UI_ICON.expand) + "</button>" : "") + controls + "</span></div></div></section>";
   }
   function mobileMatchMarkup() {
     const list = upMatches(), portrait = document.documentElement.dataset.mob === "port" || !mobileLive() && innerHeight > innerWidth * 1.1;
@@ -31108,9 +31217,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       const el = Object.fromEntries([...root.querySelectorAll("[data-mm]")].map((node) => [node.dataset.mm, node]));
       const view2 = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry), multi: roots.length > 1 });
-      view2.setup(upModel(index));
+      const model = upModel(index);
+      view2.setup(model);
       live.upViews[index] = view2;
-      const mm = { index, root, dir, view: view2, el, key: dir.rosterKey || "", list: dir.rosterList, labels: dir.rosterLabels || (dir.rosterLabels = /* @__PURE__ */ new Map()), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
+      const mm = { index, root, dir, view: view2, el, model, key: dir.rosterKey || "", list: dir.rosterList, labels: dir.rosterLabels || (dir.rosterLabels = /* @__PURE__ */ new Map()), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
       if (live.slow && performance.now() < live.slow.until) {
         root.classList.add("slowmo");
         (_a2 = root.querySelector(".upx-stage")) == null ? void 0 : _a2.setAttribute("data-slow", "1x · " + live.slow.label);
@@ -31352,6 +31462,26 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       } catch {
       }
     }
+  }
+  function mobileLower(mm, side, label, body, ms = 3200) {
+    var _a2;
+    mm = ((_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2.find((item) => item.index === mm.index)) || mm;
+    if (!(mm == null ? void 0 : mm.root.isConnected) || !mm.el.lower) return;
+    const entry = live.entries[mm.index], team = side ? teamOf(entry.fixture[side]) : null, kit = team ? kitColors(team) : null;
+    const el = mm.el.lower, color = (kit == null ? void 0 : kit.primary) || (side === "away" ? "#e7e9ee" : "#c5fb79");
+    el.style.setProperty("--lc", color);
+    el.innerHTML = "<b>" + esc(label) + "</b>" + (team ? '<span class="mm-lt-team">' + esc(shortName(team.name)) + "</span>" : "") + '<div class="mm-lt-body">' + body + "</div>";
+    el.className = "mm-lower show";
+    clearTimeout(mm.lowerTimer);
+    mm.lowerTimer = setTimeout(() => el.classList.remove("show"), ms / Math.sqrt((live == null ? void 0 : live.speed) || 1));
+  }
+  const ltPlayer = (match, id2) => {
+    const p = id2 && match.player(id2);
+    return p ? "<i>" + esc(p.number ?? "") + "</i>" + esc(p.name) : "";
+  };
+  function ltStats(match) {
+    const v = V2.liveView(match), row2 = (label, a, b) => "<p><em>" + a + "</em><span>" + label + "</span><em>" + b + "</em></p>";
+    return '<div class="mm-lt-stats">' + row2("Posse", v.home.possession + "%", v.away.possession + "%") + row2("Finalizações", v.home.shots, v.away.shots) + row2("No gol", v.home.onTarget, v.away.onTarget) + row2("Escanteios", v.home.corners, v.away.corners) + "</div>";
   }
   function mobileGoal(mm, side, scorer, assist) {
     var _a2, _b2, _c2;
@@ -31654,46 +31784,60 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       case "yellow":
         push(() => {
           say("yellow", "Amarelo para " + name(event.player));
-          bubble("🟨 " + name(event.player), "card");
+          bubble(name(event.player), "card y");
           view2.react("card", side);
+          mobileLower(mm, side, "Cartão amarelo", '<em class="lt-card y"></em>' + ltPlayer(entry.match, event.player));
         });
         break;
       case "red":
         push(() => {
           var _a3;
           say("red", "Vermelho para " + name(event.player));
-          bubble("🟥 " + name(event.player), "card");
+          bubble(name(event.player), "card r");
           view2.react("card", side);
+          mobileLower(mm, side, "Expulso", '<em class="lt-card r"></em>' + ltPlayer(entry.match, event.player));
           mobileRosterEvent(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm, event);
         });
         break;
       case "injury":
         push(() => {
           say("injury", name(event.player) + " se machucou");
-          bubble("✚ " + name(event.player));
+          bubble(name(event.player), "medic");
+          mobileLower(mm, side, "Atendimento médico", '<em class="lt-medic"></em>' + ltPlayer(entry.match, event.player));
         });
         break;
       case "sub":
         push(() => {
           var _a3;
           say("sub", "Entra " + name(event.player) + ", sai " + name(event.other));
+          mobileLower(mm, side, "Substituição", '<p class="lt-out"><em></em>' + ltPlayer(entry.match, event.other) + '</p><p class="lt-in"><em></em>' + ltPlayer(entry.match, event.player) + "</p>", 3600);
           mobileRosterEvent(((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm, event);
         });
         break;
       case "kickoff":
       case "second_half":
-        push(() => view2.react("kickoff", side));
+        push(() => {
+          var _a3;
+          view2.react("kickoff", side);
+          if (event.type === "kickoff" && !(entry.match.period > 2)) {
+            const current = ((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm, model = current.model || {};
+            const crowd = entry.crowd ?? model.crowd;
+            if (crowd || model.stadiumName) mobileLower(mm, "", "Ao vivo", (model.stadiumName ? "<p>" + esc(model.stadiumName) + "</p>" : "") + (crowd ? "<p>Público: " + Math.round(crowd).toLocaleString("pt-BR") + "</p>" : ""), 3400);
+          }
+        });
         break;
       case "half_time":
         push(() => {
           say("whistle", "Fim do primeiro tempo", "");
           view2.react("half");
+          mobileLower(mm, "", "Fim do 1º tempo", ltStats(entry.match), 4200);
         });
         break;
       case "full_time":
         push(() => {
           var _a3;
           say("whistle", "Fim de jogo", "");
+          mobileLower(mm, "", "Fim de jogo", ltStats(entry.match), 5200);
           const v = V2.liveView(entry.match);
           view2.react("end", v.home.goals > v.away.goals ? "home" : v.away.goals > v.home.goals ? "away" : null);
           if (v.away.goals > v.home.goals) setTimeout(() => view2.react("boo", "home"), 900);

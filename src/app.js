@@ -3399,7 +3399,7 @@
           : box('xi', 'Titulares ao vivo', xiHead, '<div class="upx-xi-cols"><span>Jogador</span><span>Energia</span><span>Nota</span></div><ol class="upx-xi-list" data-mm="xi"></ol>')) +
         box('stats', 'Estatísticas', '', '<div class="upx-stats-body" data-mm="stats"></div>') +
         box('feed', 'Lances', '', '<ol class="upx-feed-list" data-mm="feed" aria-label="Lances"></ol>') +
-        '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div>' +
+        '<div class="mm-bubble" data-mm="bubble"></div><div class="mm-banner" data-mm="banner"></div><div class="mm-lower" data-mm="lower" aria-live="polite"></div>' +
         '<div class="upx-bar"><small class="upx-comp">' + (model.label ? '<em>' + model.label + '</em> ' : '') + esc(compTitle(entry.fixture)) + ' · ' + venue + '</small>' +
           '<span class="upx-ctl"><span class="upx-tools">' + tool('xi', UI_ICON.xi, 'Titulares ao vivo: energia e nota') + tool('stats', UI_ICON.stats, 'Estatísticas da partida') + tool('feed', UI_ICON.feed, 'Lances') +
             '<button type="button" class="upx-icon" data-action="up-mute" title="' + (muted ? 'Ligar o som' : 'Desligar o som') + '">' + (muted ? UI_ICON.mute : UI_ICON.sound) + '</button></span>' + (upMatches().length > 1 ? '<button type="button" class="upx-icon" data-action="up-feature" data-value="' + index + '" title="Destacar este jogo (os outros continuam visíveis)">' + (live.upFeature === index ? UI_ICON.shrink : UI_ICON.expand) + '</button>' : '') + controls + '</span></div>' +
@@ -3432,10 +3432,11 @@
       const el = Object.fromEntries([...root.querySelectorAll('[data-mm]')].map(node => [node.dataset.mm, node]));
       // O desenho (camadas do estádio em cache) é refeito no canvas novo; a emoção da torcida recomeça calma.
       const view = UltraPitch.createView(el.canvas, { mine: humanSidesOf(entry), multi: roots.length > 1 });
-      view.setup(upModel(index));
+      const model = upModel(index);
+      view.setup(model);
       live.upViews[index] = view;
       // Elenco mostrado fica no diretor: a tela remontada (pausa de lesão, troca de aba) não adianta troca ainda não mostrada.
-      const mm = { index, root, dir, view, el, key: dir.rosterKey || '', list: dir.rosterList, labels: (dir.rosterLabels ||= new Map()), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
+      const mm = { index, root, dir, view, el, model, key: dir.rosterKey || '', list: dir.rosterList, labels: (dir.rosterLabels ||= new Map()), feedLen: -1, stats: '', share: .5, flash: null, t: 0 };
       if (live.slow && performance.now() < live.slow.until) { root.classList.add('slowmo'); root.querySelector('.upx-stage')?.setAttribute('data-slow', '1x · ' + live.slow.label); }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
@@ -3637,6 +3638,24 @@
     clearTimeout(mm.bubbleTimer);
     mm.bubbleTimer = setTimeout(() => { release(el); el.classList.remove('show'); }, 1700 / Math.sqrt(live?.speed || 1));
     if (umx && !reduceMotion()) { try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: 'snappy', from: { y: -8, scale: .9, opacity: 0 } }); } catch { /* sem animação */ } }
+  }
+  // Grafismo de transmissão (tarja embaixo, na cor do clube): substituição, cartão, atendimento, público e estatísticas.
+  // Só mostra o que o motor decidiu, no instante em que a animação chega no lance.
+  function mobileLower(mm, side, label, body, ms = 3200) {
+    mm = live?.mms?.find(item => item.index === mm.index) || mm;
+    if (!mm?.root.isConnected || !mm.el.lower) return;
+    const entry = live.entries[mm.index], team = side ? teamOf(entry.fixture[side]) : null, kit = team ? kitColors(team) : null;
+    const el = mm.el.lower, color = kit?.primary || (side === 'away' ? '#e7e9ee' : '#c5fb79');
+    el.style.setProperty('--lc', color);
+    el.innerHTML = '<b>' + esc(label) + '</b>' + (team ? '<span class="mm-lt-team">' + esc(shortName(team.name)) + '</span>' : '') + '<div class="mm-lt-body">' + body + '</div>';
+    el.className = 'mm-lower show';
+    clearTimeout(mm.lowerTimer);
+    mm.lowerTimer = setTimeout(() => el.classList.remove('show'), ms / Math.sqrt(live?.speed || 1));
+  }
+  const ltPlayer = (match, id) => { const p = id && match.player(id); return p ? '<i>' + esc(p.number ?? '') + '</i>' + esc(p.name) : ''; };
+  function ltStats(match) {
+    const v = V2.liveView(match), row = (label, a, b) => '<p><em>' + a + '</em><span>' + label + '</span><em>' + b + '</em></p>';
+    return '<div class="mm-lt-stats">' + row('Posse', v.home.possession + '%', v.away.possession + '%') + row('Finalizações', v.home.shots, v.away.shots) + row('No gol', v.home.onTarget, v.away.onTarget) + row('Escanteios', v.home.corners, v.away.corners) + '</div>';
   }
   function mobileGoal(mm, side, scorer, assist) {
     if (!mm?.root.isConnected) return false;
@@ -3846,14 +3865,21 @@
         const why = { impedimento: 'impedimento', falta: 'falta no ataque', mao: 'toque de mão' }[event.data?.reason] || event.data?.reason || 'impedimento';
         say('goal_disallowed', 'Gol anulado (' + why + ') · ' + team(side)); bubble('Gol anulado: ' + why); view.react('boo', side);
       }); break;
-      case 'yellow': push(() => { say('yellow', 'Amarelo para ' + name(event.player)); bubble('🟨 ' + name(event.player), 'card'); view.react('card', side); }); break;
-      case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); bubble('🟥 ' + name(event.player), 'card'); view.react('card', side); mobileRosterEvent(live.mms?.find(item => item.index === mm.index) || mm, event); }); break;
-      case 'injury': push(() => { say('injury', name(event.player) + ' se machucou'); bubble('✚ ' + name(event.player)); }); break;
-      case 'sub': push(() => { say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); mobileRosterEvent(live.mms?.find(item => item.index === mm.index) || mm, event); }); break;
-      case 'kickoff': case 'second_half': push(() => view.react('kickoff', side)); break;
-      case 'half_time': push(() => { say('whistle', 'Fim do primeiro tempo', ''); view.react('half'); }); break;
+      case 'yellow': push(() => { say('yellow', 'Amarelo para ' + name(event.player)); bubble(name(event.player), 'card y'); view.react('card', side); mobileLower(mm, side, 'Cartão amarelo', '<em class="lt-card y"></em>' + ltPlayer(entry.match, event.player)); }); break;
+      case 'red': push(() => { say('red', 'Vermelho para ' + name(event.player)); bubble(name(event.player), 'card r'); view.react('card', side); mobileLower(mm, side, 'Expulso', '<em class="lt-card r"></em>' + ltPlayer(entry.match, event.player)); mobileRosterEvent(live.mms?.find(item => item.index === mm.index) || mm, event); }); break;
+      case 'injury': push(() => { say('injury', name(event.player) + ' se machucou'); bubble(name(event.player), 'medic'); mobileLower(mm, side, 'Atendimento médico', '<em class="lt-medic"></em>' + ltPlayer(entry.match, event.player)); }); break;
+      case 'sub': push(() => { say('sub', 'Entra ' + name(event.player) + ', sai ' + name(event.other)); mobileLower(mm, side, 'Substituição', '<p class="lt-out"><em></em>' + ltPlayer(entry.match, event.other) + '</p><p class="lt-in"><em></em>' + ltPlayer(entry.match, event.player) + '</p>', 3600); mobileRosterEvent(live.mms?.find(item => item.index === mm.index) || mm, event); }); break;
+      case 'kickoff': case 'second_half': push(() => {
+        view.react('kickoff', side);
+        if (event.type === 'kickoff' && !(entry.match.period > 2)) {
+          const current = live.mms?.find(item => item.index === mm.index) || mm, model = current.model || {};
+          const crowd = entry.crowd ?? model.crowd;
+          if (crowd || model.stadiumName) mobileLower(mm, '', 'Ao vivo', (model.stadiumName ? '<p>' + esc(model.stadiumName) + '</p>' : '') + (crowd ? '<p>Público: ' + Math.round(crowd).toLocaleString('pt-BR') + '</p>' : ''), 3400);
+        }
+      }); break;
+      case 'half_time': push(() => { say('whistle', 'Fim do primeiro tempo', ''); view.react('half'); mobileLower(mm, '', 'Fim do 1º tempo', ltStats(entry.match), 4200); }); break;
       case 'full_time': push(() => {
-        say('whistle', 'Fim de jogo', '');
+        say('whistle', 'Fim de jogo', ''); mobileLower(mm, '', 'Fim de jogo', ltStats(entry.match), 5200);
         const v = V2.liveView(entry.match);
         view.react('end', v.home.goals > v.away.goals ? 'home' : v.away.goals > v.home.goals ? 'away' : null);
         // Derrota em casa: vaia no apito. Invasão: só quando o motor da carreira decidiu que ela acontece (mesma regra, mesma semente).
