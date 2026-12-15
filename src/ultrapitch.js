@@ -486,12 +486,25 @@ globalThis.UltraPitch = (() => {
     };
   }
   /* ======================= Painel de partida (View) ======================= */
+  // Mantém a fase do limite de FPS em vez de reiniciar o relógio no quadro atrasado.
+  // Em monitores com frequência não divisível pelo limite, alterna os intervalos sem perder FPS cumulativamente.
+  function frameDue(clock, now, fps) {
+    if (!fps) { clock.fps = 0; clock.next = null; clock.last = now; return true; }
+    const step = 1000 / fps, tolerance = Math.min(1, step * .1);
+    if (clock.fps !== fps || clock.next == null || now < clock.last || now - clock.last > 250) {
+      clock.fps = fps; clock.next = now + step; clock.last = now; return true;
+    }
+    clock.last = now;
+    if (now + tolerance < clock.next) return false;
+    clock.next += step * Math.max(1, Math.floor((now + tolerance - clock.next) / step) + 1);
+    return true;
+  }
   function createView(canvas, opts = {}) {
     const ctx = canvas.getContext('2d');
     const v = {
       canvas, ctx, W: 0, H: 0, dpr: 1, cam: null, model: null, layers: null, crowd: [], sprites: null, q: QUALITY.media, cfg: get(),
       t: 0, last: 0, kickoffs: 0, excite: { home: .25, away: .25 }, mood: { home: 0, away: 0 }, wave: 0, particles: [], smoke: [], rain: [], flashes: [],
-      flags: [], focus: { x: 50, y: 50, s: 1 }, names: new Map(), mine: new Set(opts.mine || []), lowDetail: false, dirtyStatic: true, frameGap: 0,
+      flags: [], focus: { x: 50, y: 50, s: 1 }, names: new Map(), mine: new Set(opts.mine || []), lowDetail: false, dirtyStatic: true, frameClock: {},
       title: opts.title || '', ballTrail: [],
     };
     function setup(model) {
@@ -514,7 +527,10 @@ globalThis.UltraPitch = (() => {
       const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : Math.max(1.45, opts.cineZoom || 0), 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
       if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
       v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr;
-      canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+      const pixelW = Math.round(W * dpr), pixelH = Math.round(H * dpr);
+      // Alterar width/height limpa o contexto e realoca o buffer, mesmo se o valor for idêntico.
+      if (canvas.width !== pixelW) canvas.width = pixelW;
+      if (canvas.height !== pixelH) canvas.height = pixelH;
       v.dirtyStatic = true;
     }
     // ---------- camadas estáticas (em cache) ----------
@@ -1540,9 +1556,8 @@ globalThis.UltraPitch = (() => {
     }
     function draw(state, now = performance.now()) {
       if (!canvas.isConnected) return false;
-      const gap = v.q.fps ? 1000 / v.q.fps : 0;
-      const dtMs = v.last ? now - v.last : 16;
-      if (gap && dtMs < gap - 2) return false; // limite de FPS do perfil (a simulação não depende disto)
+      if (!frameDue(v.frameClock, now, v.q.fps)) return false;
+      const dtMs = v.last ? Math.max(0, now - v.last) : 16;
       v.last = now;
       const dt = Math.min(.1, dtMs / 1000);
       if (v.dirtyStatic || !v.layers) { resize(); buildStatic(); }
@@ -1604,7 +1619,7 @@ globalThis.UltraPitch = (() => {
         const e = v.empty || { home: 0, away: 0 }, leaving = e.home * (1 - m.awayShare) + e.away * m.awayShare;
         sim.update(Math.min(dt, .05), { minute: dir?.intro ? -1 : state?.minute ?? 0, ended: !!dir?.ended, leaving });
       }
-      if (!w.park || (w.park.version !== sim.version && v.t - w.park.t > .45) || w.park.W !== v.W || w.park.H !== v.H) buildPark(w, sim, night);
+      if (!w.park || (w.park.version !== sim.version && v.t - w.park.t > .45) || w.park.W !== v.W || w.park.H !== v.H || w.park.dpr !== v.ldpr) buildPark(w, sim, night);
       c.drawImage(w.park.canvas, 0, 0, v.W, v.H);
       if (lvl <= 0) return;
       // o que está fora da tela (câmera de TV) nem é desenhado
@@ -1627,7 +1642,8 @@ globalThis.UltraPitch = (() => {
       // Esplanada em profundidade: bilheterias, catracas com grades de fila, lanchonetes, mesas e torcedores
       // desenhados de trás para a frente (quem está atrás de uma bilheteria fica escondido por ela).
       const items = w.props || (w.props = worldProps(w.lay, m));
-      const list = [];
+      const list = w.drawList || (w.drawList = []);
+      list.length = 0;
       for (const it of items) { const pt = G3(it.cx, it.cy); if (seen(pt)) list.push(it); }
       for (const p of sim.walkers) { const pt = G3(p.x, p.y); if (seen(pt)) list.push({ y: p.y, walker: p, pt }); }
       list.sort((a, b2) => a.y - b2.y);
@@ -1797,7 +1813,7 @@ globalThis.UltraPitch = (() => {
     // camada em cache: carros parados, ônibus das delegações e de torcida, ambulância, ambulantes e policiais
     function buildPark(w, sim, night) {
       const { W, H, ldpr: dpr, model: m } = v, k = w.lay.k;
-      const cv = w.park?.canvas && w.park.W === W && w.park.H === H ? w.park.canvas : off(W * dpr, H * dpr);
+      const cv = w.park?.canvas && w.park.canvas.width === Math.round(W * dpr) && w.park.canvas.height === Math.round(H * dpr) ? w.park.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
       const rc = rng(m.seed + 77), colors = ['#c8352f', '#f1f1ee', '#2f63c0', '#1d2024', '#a7adb4', '#e0b53a', '#3a7d4a', '#7a2f3a', '#f1f1ee', '#a7adb4'];
       for (const s of sim.slots) { const col = colors[Math.floor(rc() * colors.length)]; if (s.state === 2) drawCar(c, s.x, s.y, s.half ? Math.PI : 0, col, night, k, false); }
@@ -1819,7 +1835,7 @@ globalThis.UltraPitch = (() => {
         c.fillStyle = '#d7f23a'; c.fillRect(pt[0] - bw / 2, pt[1] - h * .7, bw, h * .22);
         c.fillStyle = night ? '#6b5444' : '#b07d56'; c.fillRect(pt[0] - bw * .35, pt[1] - h, bw * .7, h * .17);
       }
-      w.park = { canvas: cv, version: sim.version, t: v.t, W, H };
+      w.park = { canvas: cv, version: sim.version, t: v.t, W, H, dpr };
     }
     function drawBus(c, x, y, color, night, k) {
       const L = 12 * k, Wd = 2.55 * k, Hh = 3.3 * k;
@@ -1945,7 +1961,7 @@ globalThis.UltraPitch = (() => {
       const e = v.empty; if (!e || (e.home < .03 && e.away < .03) || !v.sectors?.length) return null;
       const key = Math.round(e.home * 20) + ':' + Math.round(e.away * 20) + ':' + v.W + 'x' + v.H;
       if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
-      const { W, H, ldpr: dpr } = v, cv = v.gaps?.canvas && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const { W, H, ldpr: dpr } = v, cv = v.gaps?.canvas && v.gaps.canvas.width === Math.round(W * dpr) && v.gaps.canvas.height === Math.round(H * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
       const lvl = { home: Math.round(e.home * 20) / 20, away: Math.round(e.away * 20) / 20 }, seed = v.model.seed;
       for (const s of v.sectors) {
@@ -1971,6 +1987,14 @@ globalThis.UltraPitch = (() => {
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
       const aval = v.aval && motion > 0 && v.t - v.aval.t0 < 2.4 ? v.aval : null, ola = v.ola && motion > 0 ? v.ola : null;
       const front = ola ? (ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120)) : 0;
+      // Agrupa faixas contíguas do mesmo sprite/altura. Sem movimento, uma única composição.
+      // O deslocamento da avalanche continua individual quando necessário.
+      let runX = 0, runW = 0, runFrame = 0, runDy = 0;
+      const flushRun = () => {
+        if (!runW) return;
+        c.drawImage(sp.frames[runFrame], runX * dpr, 0, runW * dpr, v.H * dpr, runX, runDy, runW, v.H);
+        runW = 0;
+      };
       for (const col of sp.cols) {
         const e = v.excite[col.side];
         // pula quando está animada; parada quando está tensa/triste
@@ -1980,8 +2004,12 @@ globalThis.UltraPitch = (() => {
         // avalanche: as colunas de quem comemora descem e voltam, em onda a partir do ponto do estouro
         let dy = 0;
         if (aval && col.side === aval.side) { const k = (v.t - aval.t0 - Math.abs(col.x - aval.x) / Math.max(200, W) * 1.1) / .9; if (k > 0 && k < 1) { dy = Math.sin(k * Math.PI) * 3.2; up = true; } }
-        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, dy, col.w, v.H);
+        const frame = up ? 1 : 0;
+        if (runW && (frame !== runFrame || dy !== runDy || col.x !== runX + runW)) flushRun();
+        if (!runW) { runX = col.x; runFrame = frame; runDy = dy; }
+        runW += col.w;
       }
+      flushRun();
       drawMosaic(c);
       const gaps = emptyLayer();
       if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
@@ -3051,7 +3079,7 @@ globalThis.UltraPitch = (() => {
     QUALITY, DEFAULTS, get, set, reset, sanitize, onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     exportProfile, importProfile, profiles, saveProfile, loadProfile, deleteProfile,
     active, isMobile, quality, reduced,
-    palette, stadiumFor, shortName, createView, Audio,
+    palette, stadiumFor, shortName, createView, frameDue, Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
     distinctMatches, gridLayout, camera, ARCHITECTURES: US.ARCHITECTURES, STADIUM_FAMILIES: US.FAMILIES,
   };
