@@ -29,10 +29,14 @@ Os lances seguem os IDs dos jogadores que o motor mandou: quem cruza, quem receb
 - **4× e 8×:** se a animação atrasa, lances menores viram só texto, mas na vez deles. O texto nunca aparece antes de um lance anterior que ainda está na tela. Finalizações e o desfecho delas, pênaltis, substituições e expulsões são sempre mostrados.
 
 ### Técnicos na beira do campo
-Cada time tem o seu técnico na área técnica, ao lado do banco, com o paletó na cor do clube. É o treinador atual: o do jogador na carreira ou o da CPU. O nome aparece ao passar o mouse ou tocar nele.
+Cada time tem o seu técnico na área técnica, ao lado do banco, com o paletó (ou agasalho) na cor do clube. É o treinador atual: o do jogador na carreira ou o da CPU. O nome aparece ao passar o mouse ou tocar nele. Os técnicos e a comissão são figuras; os jogadores, inclusive os reservas, continuam botões.
 
-- **Rotina:** anda pela área e de vez em quando orienta o time.
-- **Reações:** comemora o gol, fica cabisbaixo no gol sofrido, põe as mãos na cabeça na chance perdida e reclama de falta ou cartão.
+- **Temperamento:** cada técnico tem o seu, tirado do nome. O calmo comemora contido, aplaude o time na chance perdida e põe as mãos na cintura no cartão; o explosivo vibra, soca o ar, reclama com o quarto árbitro e pode chutar uma garrafa depois de um gol sofrido.
+- **Contexto:** gol que empata ou vira e jogo grande deixam a comemoração mais intensa; quem sofre o gol pode pôr as mãos na cabeça, ficar de mãos na cintura ou sentar no banco.
+- **Rotina:** anda pela área, orienta e aponta, grita com as mãos em concha, cruza os braços, consulta a prancheta, conversa com o auxiliar, bebe água do cooler e senta um pouco. Nunca repete o mesmo gesto em seguida.
+- **Área técnica:** auxiliar, quarto árbitro, cooler com garrafas, reservas no banco (pulam no gol, murcham no gol sofrido) e dois reservas de colete aquecendo.
+- **Objetos com estado:** a garrafa chutada voa, quica, rola, fica no chão e depois o auxiliar recolhe para o cooler.
+- **Fim de jogo:** os técnicos se cumprimentam no túnel antes de sair.
 - **Quando reage:** junto com o lance na tela, com intervalo entre uma reação e outra.
 - **Entrada e saída:** entra e sai pelo túnel junto com os times.
 - **Sem cobrir nada:** se o placar, os botões ou um painel aberto ficam sobre o banco (celular deitado), o técnico fica no ponto livre mais próximo, sempre do lado dele do túnel.
