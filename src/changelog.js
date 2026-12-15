@@ -3,6 +3,30 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.13.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 7 de 15: Ultra Celebration',
+    summary: 'Gol agora tem personalidade: 15 comemorações diferentes escolhidas pelo placar, reações de verdade de quem sofreu, apito final com o vencedor vibrando e o vencido no chão, e, quando a final é decidida no jogo, o capitão ergue a taça no meio-campo e o time dá a volta olímpica. Os jogadores continuam botões: só ganham braços enquanto comemoram.',
+    highlights: [
+      { demo: 'steps', title: '15 comemorações', text: 'Carrinho de joelhos, aviãozinho, de joelhos com os braços para o céu, mortal, dancinha com dois companheiros na bandeirinha, montinho, coração para a torcida, embalar o bebê com o garçom, silêncio para a torcida rival, festa com o banco, bater no escudo e mais.' },
+      { demo: 'steps', title: 'Taça e volta olímpica', text: 'Final decidida no tempo de jogo (jogo único ou somando a ida): o capitão ergue a taça cercado pelo time e todos dão a volta olímpica em trote, acenando; o vice fica sentado no gramado.' }
+    ],
+    novidades: [
+      'Comemorações novas: aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio (só fora de casa), apontar e abraçar o garçom.',
+      'O tom do placar escolhe a comemoração: empate ou virada explode, goleada é contida, quem ainda perde busca a bola no gol. A mesma não se repete em seguida.',
+      'Quem sofreu o gol reage: o defensor mais perto senta no gramado, dois põem as mãos na cabeça, o resto fica cabisbaixo e o capitão bate palmas para chamar o time.',
+      'Apito final: quem venceu vibra e acena para a torcida, quem perdeu senta ou põe as mãos na cabeça antes de ir para o túnel.',
+      'Final decidida no jogo: taça erguida no meio-campo e volta olímpica; os melhores momentos esperam a festa acabar.'
+    ],
+    melhorias: [
+      'Braços desenhados só durante a pose, na cor do uniforme e com contorno; taça dourada desenhada em vetor, sem imagem nem emoji.'
+    ],
+    otimizacoes: [
+      'As poses novas reaproveitam o mesmo desenho do botão: nenhum recurso novo é carregado.'
+    ],
+    correcoes: []
+  },
+  {
     version: '2.12.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 6 de 15: Football Motion, 33 famílias de jogada',

@@ -20,6 +20,7 @@
   const SHOT_OUTCOMES = new Set(['goal', 'shot_saved', 'shot_off', 'shot_blocked', 'penalty_miss', 'goal_disallowed']);
   // Velocidades já "aceleradas" para caber no ritmo da partida (m/s).
   const RUN = 11, JOG = 6.5, PASS = 30, LOFT = 23, SHOT = 44, TOP = RUN * 1.4;
+  const FINALE = 19; // segundos de festa do campeão (troféu + volta olímpica) depois do apito final
 
   function weighted(list, weight) {
     let total = 0;
@@ -219,7 +220,33 @@
         return [50 + Math.sin(p.seed * 5) * 14, 50 + Math.cos(p.seed * 3) * 12];
       }
       if (inv?.kind === 'festa' && p.side === 'away' && !p.pose) { p.pose = 'sad'; p.poseUntil = d.t + 6; }
-      const wait = inv?.kind === 'protesto' ? .1 + (p.seed % 1) * .3 : .8 + (p.seed % 1) * 1.2;
+      const since = d.t - d.ended, fin = d.finale;
+      if (!inv && fin && since < FINALE) {
+        if (p.side === fin.champion) {
+          // Título: o capitão ergue o troféu no meio-campo com o time em volta e depois vem a volta olímpica, em fila,
+          // acenando para a torcida.
+          const cap = p.id === fin.captain;
+          if (since < 5) {
+            if (!p.pose || p.poseUntil < d.t + .2) pose(p, cap ? 'trophy' : 'celebrate', 1);
+            const a = p.seed * 3;
+            return cap ? [50, 50] : [50 + Math.cos(a) * 4.2, 50 + Math.sin(a) * 6.2];
+          }
+          if (!p.pose || p.poseUntil < d.t + .2) pose(p, cap ? 'trophy' : 'wave', 1);
+          const ang = (since - 5) * .2 - (cap ? 0 : .1 + (p.seed % 1) * .45) + Math.PI / 2;
+          return [50 + Math.cos(ang) * 40, 50 + Math.sin(ang) * 43];
+        }
+        if (!p.pose || p.poseUntil < d.t) pose(p, (p.seed * 5.1) % 1 < .5 ? 'down' : 'sad', 6);
+        if (since < 6 + (p.seed % 1) * 2) return [p.x, p.y];
+        return [50 + (p.side === 'home' ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
+      }
+      // Apito final: quem venceu vibra e acena para a torcida, quem perdeu senta no gramado ou põe as mãos na cabeça.
+      const res = d.endResult;
+      if (!inv && res && since < .3 && !p.endPose) {
+        p.endPose = true;
+        if (res.winner === p.side) pose(p, (p.seed * 3.7) % 1 < .5 ? 'celebrate' : 'wave', 2.4);
+        else if (res.winner) pose(p, (p.seed * 5.1) % 1 < .35 ? 'down' : (p.seed * 5.1) % 1 < .6 ? 'head' : 'sad', 2.6);
+      }
+      const wait = inv?.kind === 'protesto' ? .1 + (p.seed % 1) * .3 : .8 + (p.seed % 1) * 1.2 + (res?.winner ? 1.2 : 0);
       if (d.t - d.ended < wait) return [p.x, p.y];
       return [50 + (p.side === 'home' ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
     }
@@ -621,22 +648,41 @@
       // empata ou vira explode; goleada é comemoração contida.
       const sc = d.score ||= { home: 0, away: 0 }, mine = sc[side] + 1, theirs = sc[def];
       const tone = ev.data?.ownGoal ? 'normal' : mine < theirs ? 'fetch' : mine - theirs >= 3 ? 'calm' : mine - theirs <= 1 ? 'intense' : 'normal';
-      const style = tone === 'fetch' ? 'fetch' : tone === 'calm' ? weighted(['arms', 'badge'], () => 1)
-        : weighted(['slide', 'crowd', 'arms', 'bench', 'badge'], s => (tone === 'intense' ? { slide: 4, crowd: 3, arms: 1, bench: 2, badge: 1 } : { slide: 3, crowd: 2, arms: 2, bench: 1, badge: 2 })[s]);
+      const assist = P(ev.data?.assist || ev.other);
+      const helper = assist && assist !== scorer && assist.side === side ? assist : null;
+      // Biblioteca de comemorações (Ultra Celebration): o tom do placar pesa na escolha e a mesma não se repete em seguida.
+      const W = tone === 'calm' ? { arms: 2, badge: 2, heart: 1.2, assist: helper ? 1.5 : 0 }
+        : tone === 'intense' ? { slide: 3, crowd: 2.5, bench: 1.6, airplane: 1.5, flip: 1, knees: 1.5, shush: side === 'away' ? 1.4 : 0, dance: 1, pile: 1.6, arms: .7, badge: .7, heart: .6, cradle: .5, assist: helper ? 1 : 0 }
+        : { slide: 2, crowd: 1.5, arms: 1.4, bench: 1, badge: 1.4, airplane: 1.2, knees: 1, dance: 1.2, heart: 1, cradle: .8, assist: helper ? 1.3 : 0, flip: .6, pile: .8, shush: side === 'away' ? .5 : 0 };
+      const style = tone === 'fetch' ? 'fetch' : weighted(Object.keys(W), k => W[k] * (k === d.lastCeleb ? .2 : 1));
+      d.lastCeleb = style; (d.celebs ||= {})[style] = (d.celebs[style] || 0) + 1;
+      d.celebration = { style, side, scorer: scorer?.id || null, t: d.t };
       const party = tone === 'intense' ? 3.2 : tone === 'fetch' ? 1.9 : tone === 'calm' ? 1.8 : 2.6;
+      const crew = scorer ? field(side).filter(p => p !== scorer).sort((a, b) => meters(a.x, a.y, scorer.x, scorer.y) - meters(b.x, b.y, scorer.x, scorer.y)).slice(0, 2) : [];
+      let sad = new Set(), head = new Set(), floor = null;
       return [
         inNet(side),
         S(.35, () => { sc[side]++; fire(ev); goalT = d.t; }, { pace: .5 }),
         S(party, () => {
           const corner = scorer && scorer.y < 50 ? 6 : 94;
-          flag = style === 'crowd' ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === 'bench' ? [50 + (side === 'home' ? 17 : -17), 99] :
-            style === 'arms' || style === 'badge' ? [X(side, 86), 50 + rand(-12, 12)] : style === 'fetch' ? [X(side, 99.4), 50] : [X(side, 97), corner];
-          if (scorer && style !== 'fetch') pose(scorer, style === 'badge' ? 'badge' : 'celebrate', style === 'badge' ? party : 1.5);
-          const assist = P(ev.data?.assist || ev.other); if (assist) pose(assist, 'celebrate', 2.6);
+          const stand = corner < 50 ? 2 : 98;
+          flag = style === 'crowd' || style === 'shush' ? [X(side, rand(80, 90)), stand] : style === 'bench' ? [50 + (side === 'home' ? 17 : -17), 99] :
+            style === 'heart' ? [X(side, rand(70, 80)), stand] : style === 'arms' || style === 'badge' || style === 'flip' ? [X(side, 86), 50 + rand(-12, 12)] :
+            style === 'fetch' ? [X(side, 99.4), 50] : style === 'assist' && helper ? [helper.x, helper.y] : style === 'pile' ? [X(side, 88), 50 + rand(-10, 10)] : [X(side, 97), corner];
+          if (scorer && style !== 'fetch') {
+            const own = { badge: ['badge', party], airplane: ['airplane', party], shush: ['shush', party], heart: ['heart', party], cradle: ['cradle', party], dance: ['dance', party] }[style];
+            pose(scorer, own ? own[0] : 'celebrate', own ? own[1] : 1.5);
+          }
+          if (helper) pose(helper, style === 'cradle' ? 'cradle' : 'celebrate', style === 'cradle' ? party : 2.6);
+          if (style === 'dance') for (const p of crew) pose(p, 'dance', party);
           const gk = keeper(side); if (gk) pose(gk, 'celebrate', 2.6);
           const beaten = keeper(def); if (beaten) pose(beaten, 'down', 1.2);
-          for (const p of field(def)) pose(p, 'sad', 3.4);
-          d.party = { side, until: d.t + party };
+          // Quem sofreu: o mais perto do gol senta no gramado, dois põem as mãos na cabeça, o resto fica cabisbaixo.
+          const backs = field(def).sort((a, b) => meters(a.x, a.y, X(side, 100), 50) - meters(b.x, b.y, X(side, 100), 50));
+          floor = backs[0] || null; if (floor) pose(floor, 'down', 2.2);
+          head = new Set(backs.slice(1).filter(p => (p.seed * 7.3) % 1 < .45).slice(0, 2));
+          for (const p of backs.slice(1)) { if (head.has(p)) pose(p, 'head', 2.8); else { sad.add(p); pose(p, 'sad', 3.4); } }
+          d.party = { side, until: d.t + party, style };
         }, {
           pace: 1.9,
           over: p => {
@@ -650,14 +696,27 @@
             if (p === scorer) {
               if (style === 'slide' && d.stepT > 1.5 && p.pose !== 'slide') pose(p, 'slide', 1.1);
               if (style === 'arms' && d.stepT > 1) pose(p, 'wave', 1);
+              if (style === 'knees' && d.stepT > 1.3 && p.pose !== 'knees') pose(p, 'knees', party);
+              if (style === 'flip' && d.stepT > .7 && d.stepT < .8 && p.pose !== 'flip') pose(p, 'flip', .75);
+              if (style === 'assist' && helper && meters(p.x, p.y, helper.x, helper.y) < 3 && p.pose !== 'point') { pose(p, 'point', 1.2); pose(helper, 'celebrate', 2); }
+              if (style === 'pile' && d.stepT > 1.1 && p.pose !== 'down') pose(p, 'down', party);
+              // Aviãozinho: abre os braços e faz curvas até a bandeirinha.
+              if (style === 'airplane' && d.stepT < party * .7) return [flag[0] + (X(side, 84) - flag[0]) * (1 - d.stepT / party), flag[1] + Math.sin(d.stepT * 3.2) * 9];
+              if (style === 'assist' && helper) return [helper.x, helper.y];
               return flag;
             }
             if (p.keeper) return [X(side, 14), 50];
+            if (style === 'cradle' && p === helper && scorer) return [scorer.x + (side === 'home' ? -2 : 2), scorer.y];
+            if (style === 'dance' && crew.includes(p) && scorer) { const i = crew.indexOf(p) + 1; return [flag[0] - (side === 'home' ? 1 : -1) * i * 2.4, flag[1] + (flag[1] > 50 ? -1 : 1) * i * 1.2]; }
+            if (style === 'assist' && p === helper) return null;
             if (!scorer || d.stepT < (p.seed % 1) * .7) return null;
-            const a = p.seed * 3;
-            return [scorer.x + Math.cos(a) * 3.2, scorer.y + Math.sin(a) * 4.5];
+            if (style === 'pile' && meters(p.x, p.y, scorer.x, scorer.y) < 2.4 && p.pose !== 'celebrate') pose(p, 'celebrate', party);
+            const a = p.seed * 3, ring = style === 'pile' ? .9 : 1;
+            return [scorer.x + Math.cos(a) * 3.2 * ring * (style === 'pile' ? .35 : 1), scorer.y + Math.sin(a) * 4.5 * ring * (style === 'pile' ? .35 : 1)];
           },
         }),
+        // O capitão de quem sofreu bate palmas e chama o time para a saída de bola.
+        S(.01, () => { const cap = field(def).filter(p => p.f > .3 && p.f < .8).sort((a, b) => (b.seed % 1) - (a.seed % 1))[0]; if (cap) pose(cap, 'clap', 1.6); }),
         S(.01, () => { d.party = null; }),
         replayStep(side, scorer, goalT, def, ev),
         ...kickoff(def, 1.3),
@@ -1417,7 +1476,12 @@
         case 'kickoff': return [S(.05, () => fire(ev)), ...kickoff(ev.side || 'home', .8)];
         case 'second_half': return [S(.05, () => fire(ev)), ...kickoff(ev.side || other(d.kickSide), 1)];
         case 'half_time': case 'extra_half': return whistle(ev);
-        case 'full_time': return [...whistle(ev), S(.05, () => { d.ended = d.t; d.owner = null; d.drib = null; d.flight = null; place(50, 50, false); })];
+        case 'full_time': return [...whistle(ev), S(.05, () => {
+          d.ended = d.t; d.owner = null; d.drib = null; d.flight = null; place(50, 50, false);
+          const sc = d.score || { home: 0, away: 0 };
+          d.endResult = { winner: sc.home > sc.away ? 'home' : sc.away > sc.home ? 'away' : null };
+          for (const p of d.players.values()) p.endPose = false;
+        })];
         default: return [S(.05, () => fire(ev))];
       }
     }
@@ -1565,7 +1629,8 @@
         const sprint = p === contester || marks.has(p) || (d.flight?.to === p.id && !d.flight.shot) || p === d.runner || (p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper) || ((p.fi?.kind === 'run' || p.fi?.kind === 'overlap') && !d.over);
         const top = (p.id === d.owner ? RUN * .82 : d.flight?.to === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) *
           (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === 'dive' && p.poseUntil > d.t ? 2.2 : 1);
-        const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : 1; // protesto: saem correndo
+        const hurry = d.invasion?.kind === 'protesto' && d.ended != null ? RUN / Math.max(.01, top) : // protesto: saem correndo
+          d.finale && d.ended != null && p.side === d.finale.champion && d.t - d.ended < FINALE ? RUN * .72 / Math.max(.01, top) : 1; // volta olímpica em trote
         // Ninguém corre mais que um arranque de verdade (o ritmo das bolas paradas não vira jogador voando); só o mergulho
         // do goleiro passa disso.
         const want = Math.min(Math.min(top * Math.max(1, hurry), p.pose === 'dive' && p.poseUntil > d.t ? TOP * 2 : TOP), dist * 2.6);
@@ -1623,7 +1688,7 @@
     // tela fechar — no MultiView, enquanto os outros jogos ainda rolam. Um toque passa para o próximo.
     function highlightsUpdate() {
       const clips = d.clips;
-      if (!d.hlOn || d.ended == null || !clips?.length || d.t - d.ended < 6.5) { if (d.replay?.hl != null) d.replay = null; return; }
+      if (!d.hlOn || d.ended == null || !clips?.length || d.t - d.ended < (d.finale ? FINALE : 6.5)) { if (d.replay?.hl != null) d.replay = null; return; }
       const r = d.replay;
       if (r && !d.replaySkip && d.t - r.start < (r.t1 - r.t0) / r.rate + 1.3) return;
       const i = r?.hl != null ? (r.hl + 1) % clips.length : 0, c = clips[i];
@@ -1722,7 +1787,15 @@
     // ---------- interface ----------
     const api = {
       get ball() { return d.glide ? glided() : d.ball; }, get gliding() { return Boolean(d.glide); }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get plays() { return d.plays || null; }, get family() { return d.family || null; }, get familyT() { return d.familyT ?? null; }, get offsideOk() { return Boolean(d.offsideOk); }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
+      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get plays() { return d.plays || null; }, get celebs() { return d.celebs || null; }, get celebration() { return d.celebration || null; },
+      get trophy() { return d.finale && d.ended != null && d.t - d.ended < FINALE ? d.finale.captain : d.finale && d.ended == null ? null : null; },
+      // Final decidida neste jogo: o time campeão ergue a taça e dá a volta olímpica depois do apito.
+      finale(info) {
+        const side = info?.champion;
+        if (side !== 'home' && side !== 'away') { d.finale = null; return; }
+        const list = field(side), cap = list.find(p => p.id === info.captain) || list.filter(p => p.f > .3 && p.f < .8).sort((a, b) => (b.seed % 1) - (a.seed % 1))[0] || list[0] || keeper(side);
+        d.finale = { champion: side, captain: cap?.id || null, t: d.t };
+      }, get family() { return d.family || null; }, get familyT() { return d.familyT ?? null; }, get offsideOk() { return Boolean(d.offsideOk); }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.inPlay && (d.steps.length || d.step) ? d.playTick : d.queue[0]?.tick ?? null; },
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.

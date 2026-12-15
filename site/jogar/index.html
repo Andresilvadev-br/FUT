@@ -19191,6 +19191,30 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.13.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 7 de 15: Ultra Celebration",
+    summary: "Gol agora tem personalidade: 15 comemorações diferentes escolhidas pelo placar, reações de verdade de quem sofreu, apito final com o vencedor vibrando e o vencido no chão, e, quando a final é decidida no jogo, o capitão ergue a taça no meio-campo e o time dá a volta olímpica. Os jogadores continuam botões: só ganham braços enquanto comemoram.",
+    highlights: [
+      { demo: "steps", title: "15 comemorações", text: "Carrinho de joelhos, aviãozinho, de joelhos com os braços para o céu, mortal, dancinha com dois companheiros na bandeirinha, montinho, coração para a torcida, embalar o bebê com o garçom, silêncio para a torcida rival, festa com o banco, bater no escudo e mais." },
+      { demo: "steps", title: "Taça e volta olímpica", text: "Final decidida no tempo de jogo (jogo único ou somando a ida): o capitão ergue a taça cercado pelo time e todos dão a volta olímpica em trote, acenando; o vice fica sentado no gramado." }
+    ],
+    novidades: [
+      "Comemorações novas: aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio (só fora de casa), apontar e abraçar o garçom.",
+      "O tom do placar escolhe a comemoração: empate ou virada explode, goleada é contida, quem ainda perde busca a bola no gol. A mesma não se repete em seguida.",
+      "Quem sofreu o gol reage: o defensor mais perto senta no gramado, dois põem as mãos na cabeça, o resto fica cabisbaixo e o capitão bate palmas para chamar o time.",
+      "Apito final: quem venceu vibra e acena para a torcida, quem perdeu senta ou põe as mãos na cabeça antes de ir para o túnel.",
+      "Final decidida no jogo: taça erguida no meio-campo e volta olímpica; os melhores momentos esperam a festa acabar."
+    ],
+    melhorias: [
+      "Braços desenhados só durante a pose, na cor do uniforme e com contorno; taça dourada desenhada em vetor, sem imagem nem emoji."
+    ],
+    otimizacoes: [
+      "As poses novas reaproveitam o mesmo desenho do botão: nenhum recurso novo é carregado."
+    ],
+    correcoes: []
+  },
+  {
     version: "2.12.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 6 de 15: Football Motion, 33 famílias de jogada",
@@ -20244,7 +20268,7 @@ var UltraMotionX = (() => {
     { title: "Melhorias do estádio", text: "20 categorias de melhoria em 4 grupos (estrutura, torcedor, negócios e sustentabilidade), com níveis, custo, manutenção e efeito; a obra aparece no estádio com guindaste, andaimes, tapume e setor interditado; e a escolha da arquitetura dentro do estilo.", done: "2.10.0" },
     { title: "Football Intelligence", text: "Movimentação sem bola de verdade: apoio em diagonal, infiltração no buraco da última linha, ultrapassagem do lateral, cobertura, marcação de quem infiltra e linha defensiva que sobe e recua junta.", done: "2.11.0" },
     { title: "Football Motion", text: "33 famílias de jogada: cruzamento da linha de fundo, antecipado e recuado, ultrapassagem, inversão, pivô, terceiro homem, sobra, arrancada, giro, tabela dupla, cobertura, diagonal, triangulação, contra-ataque por lançamento ou condução, parede, entre linhas e mais.", done: "2.12.0" },
-    { title: "Ultra Celebration", text: "Biblioteca de comemorações e reações: carrinho de joelhos, abraço coletivo, festa com o banco, volta olímpica, troféu e frustração de quem sofreu." },
+    { title: "Ultra Celebration", text: "15 comemorações (carrinho, aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio para a torcida rival, festa com o banco...), reações de quem sofreu, apito final com vencedor e vencido e, em final decidida, taça erguida e volta olímpica.", done: "2.13.0" },
     { title: "Ultra Crowd", text: "Torcida viva: entrada aos poucos, avalanches, ondas, bandeirões, mosaicos em etapas, sinalizadores, vaias, abandono e saída no fim." },
     { title: "Living Touchline", text: "Beira do campo viva: técnicos com prancheta e auxiliar, reservas aquecendo, gandulas, médicos, fotógrafos, árbitros e funcionários." },
     { title: "Ultra Cinematic", text: "Transmissão completa: estádio por fora, chegada das delegações, túnel, escalações, placar no gramado, replays variados e cerimônias." },
@@ -22605,6 +22629,7 @@ globalThis.SponsorArt = (() => {
   const CARDS = /* @__PURE__ */ new Set(["yellow", "red"]);
   const SHOT_OUTCOMES = /* @__PURE__ */ new Set(["goal", "shot_saved", "shot_off", "shot_blocked", "penalty_miss", "goal_disallowed"]);
   const RUN = 11, JOG = 6.5, PASS = 30, LOFT = 23, SHOT = 44, TOP = RUN * 1.4;
+  const FINALE = 19;
   function weighted(list, weight) {
     let total = 0;
     const w = list.map((item) => {
@@ -22931,7 +22956,30 @@ globalThis.SponsorArt = (() => {
         p.pose = "sad";
         p.poseUntil = d.t + 6;
       }
-      const wait2 = (inv == null ? void 0 : inv.kind) === "protesto" ? 0.1 + p.seed % 1 * 0.3 : 0.8 + p.seed % 1 * 1.2;
+      const since = d.t - d.ended, fin = d.finale;
+      if (!inv && fin && since < FINALE) {
+        if (p.side === fin.champion) {
+          const cap = p.id === fin.captain;
+          if (since < 5) {
+            if (!p.pose || p.poseUntil < d.t + 0.2) pose(p, cap ? "trophy" : "celebrate", 1);
+            const a = p.seed * 3;
+            return cap ? [50, 50] : [50 + Math.cos(a) * 4.2, 50 + Math.sin(a) * 6.2];
+          }
+          if (!p.pose || p.poseUntil < d.t + 0.2) pose(p, cap ? "trophy" : "wave", 1);
+          const ang = (since - 5) * 0.2 - (cap ? 0 : 0.1 + p.seed % 1 * 0.45) + Math.PI / 2;
+          return [50 + Math.cos(ang) * 40, 50 + Math.sin(ang) * 43];
+        }
+        if (!p.pose || p.poseUntil < d.t) pose(p, p.seed * 5.1 % 1 < 0.5 ? "down" : "sad", 6);
+        if (since < 6 + p.seed % 1 * 2) return [p.x, p.y];
+        return [50 + (p.side === "home" ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
+      }
+      const res = d.endResult;
+      if (!inv && res && since < 0.3 && !p.endPose) {
+        p.endPose = true;
+        if (res.winner === p.side) pose(p, p.seed * 3.7 % 1 < 0.5 ? "celebrate" : "wave", 2.4);
+        else if (res.winner) pose(p, p.seed * 5.1 % 1 < 0.35 ? "down" : p.seed * 5.1 % 1 < 0.6 ? "head" : "sad", 2.6);
+      }
+      const wait2 = (inv == null ? void 0 : inv.kind) === "protesto" ? 0.1 + p.seed % 1 * 0.3 : 0.8 + p.seed % 1 * 1.2 + ((res == null ? void 0 : res.winner) ? 1.2 : 0);
       if (d.t - d.ended < wait2) return [p.x, p.y];
       return [50 + (p.side === "home" ? -3 : 3) + Math.sin(p.seed * 3) * 2.5, 112];
     }
@@ -23397,14 +23445,22 @@ globalThis.SponsorArt = (() => {
       }, { flight: true });
     }
     function goalPlay(side, ev) {
-      var _a, _b;
+      var _a, _b, _c;
       const scorer = P(((_a = ev.data) == null ? void 0 : _a.ownGoal) ? null : ev.player) || ownerP();
       const def = other(side);
       let flag = null, goalT = d.t;
       const sc = d.score || (d.score = { home: 0, away: 0 }), mine = sc[side] + 1, theirs = sc[def];
       const tone = ((_b = ev.data) == null ? void 0 : _b.ownGoal) ? "normal" : mine < theirs ? "fetch" : mine - theirs >= 3 ? "calm" : mine - theirs <= 1 ? "intense" : "normal";
-      const style = tone === "fetch" ? "fetch" : tone === "calm" ? weighted(["arms", "badge"], () => 1) : weighted(["slide", "crowd", "arms", "bench", "badge"], (s) => (tone === "intense" ? { slide: 4, crowd: 3, arms: 1, bench: 2, badge: 1 } : { slide: 3, crowd: 2, arms: 2, bench: 1, badge: 2 })[s]);
+      const assist = P(((_c = ev.data) == null ? void 0 : _c.assist) || ev.other);
+      const helper = assist && assist !== scorer && assist.side === side ? assist : null;
+      const W = tone === "calm" ? { arms: 2, badge: 2, heart: 1.2, assist: helper ? 1.5 : 0 } : tone === "intense" ? { slide: 3, crowd: 2.5, bench: 1.6, airplane: 1.5, flip: 1, knees: 1.5, shush: side === "away" ? 1.4 : 0, dance: 1, pile: 1.6, arms: 0.7, badge: 0.7, heart: 0.6, cradle: 0.5, assist: helper ? 1 : 0 } : { slide: 2, crowd: 1.5, arms: 1.4, bench: 1, badge: 1.4, airplane: 1.2, knees: 1, dance: 1.2, heart: 1, cradle: 0.8, assist: helper ? 1.3 : 0, flip: 0.6, pile: 0.8, shush: side === "away" ? 0.5 : 0 };
+      const style = tone === "fetch" ? "fetch" : weighted(Object.keys(W), (k) => W[k] * (k === d.lastCeleb ? 0.2 : 1));
+      d.lastCeleb = style;
+      (d.celebs || (d.celebs = {}))[style] = (d.celebs[style] || 0) + 1;
+      d.celebration = { style, side, scorer: (scorer == null ? void 0 : scorer.id) || null, t: d.t };
       const party = tone === "intense" ? 3.2 : tone === "fetch" ? 1.9 : tone === "calm" ? 1.8 : 2.6;
+      const crew = scorer ? field(side).filter((p) => p !== scorer).sort((a, b) => meters(a.x, a.y, scorer.x, scorer.y) - meters(b.x, b.y, scorer.x, scorer.y)).slice(0, 2) : [];
+      let sad = /* @__PURE__ */ new Set(), head = /* @__PURE__ */ new Set(), floor = null;
       return [
         inNet(side),
         S(0.35, () => {
@@ -23413,18 +23469,31 @@ globalThis.SponsorArt = (() => {
           goalT = d.t;
         }, { pace: 0.5 }),
         S(party, () => {
-          var _a2;
           const corner = scorer && scorer.y < 50 ? 6 : 94;
-          flag = style === "crowd" ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === "bench" ? [50 + (side === "home" ? 17 : -17), 99] : style === "arms" || style === "badge" ? [X(side, 86), 50 + rand(-12, 12)] : style === "fetch" ? [X(side, 99.4), 50] : [X(side, 97), corner];
-          if (scorer && style !== "fetch") pose(scorer, style === "badge" ? "badge" : "celebrate", style === "badge" ? party : 1.5);
-          const assist = P(((_a2 = ev.data) == null ? void 0 : _a2.assist) || ev.other);
-          if (assist) pose(assist, "celebrate", 2.6);
+          const stand = corner < 50 ? 2 : 98;
+          flag = style === "crowd" || style === "shush" ? [X(side, rand(80, 90)), stand] : style === "bench" ? [50 + (side === "home" ? 17 : -17), 99] : style === "heart" ? [X(side, rand(70, 80)), stand] : style === "arms" || style === "badge" || style === "flip" ? [X(side, 86), 50 + rand(-12, 12)] : style === "fetch" ? [X(side, 99.4), 50] : style === "assist" && helper ? [helper.x, helper.y] : style === "pile" ? [X(side, 88), 50 + rand(-10, 10)] : [X(side, 97), corner];
+          if (scorer && style !== "fetch") {
+            const own = { badge: ["badge", party], airplane: ["airplane", party], shush: ["shush", party], heart: ["heart", party], cradle: ["cradle", party], dance: ["dance", party] }[style];
+            pose(scorer, own ? own[0] : "celebrate", own ? own[1] : 1.5);
+          }
+          if (helper) pose(helper, style === "cradle" ? "cradle" : "celebrate", style === "cradle" ? party : 2.6);
+          if (style === "dance") for (const p of crew) pose(p, "dance", party);
           const gk = keeper(side);
           if (gk) pose(gk, "celebrate", 2.6);
           const beaten = keeper(def);
           if (beaten) pose(beaten, "down", 1.2);
-          for (const p of field(def)) pose(p, "sad", 3.4);
-          d.party = { side, until: d.t + party };
+          const backs = field(def).sort((a, b) => meters(a.x, a.y, X(side, 100), 50) - meters(b.x, b.y, X(side, 100), 50));
+          floor = backs[0] || null;
+          if (floor) pose(floor, "down", 2.2);
+          head = new Set(backs.slice(1).filter((p) => p.seed * 7.3 % 1 < 0.45).slice(0, 2));
+          for (const p of backs.slice(1)) {
+            if (head.has(p)) pose(p, "head", 2.8);
+            else {
+              sad.add(p);
+              pose(p, "sad", 3.4);
+            }
+          }
+          d.party = { side, until: d.t + party, style };
         }, {
           pace: 1.9,
           over: (p) => {
@@ -23440,13 +23509,34 @@ globalThis.SponsorArt = (() => {
             if (p === scorer) {
               if (style === "slide" && d.stepT > 1.5 && p.pose !== "slide") pose(p, "slide", 1.1);
               if (style === "arms" && d.stepT > 1) pose(p, "wave", 1);
+              if (style === "knees" && d.stepT > 1.3 && p.pose !== "knees") pose(p, "knees", party);
+              if (style === "flip" && d.stepT > 0.7 && d.stepT < 0.8 && p.pose !== "flip") pose(p, "flip", 0.75);
+              if (style === "assist" && helper && meters(p.x, p.y, helper.x, helper.y) < 3 && p.pose !== "point") {
+                pose(p, "point", 1.2);
+                pose(helper, "celebrate", 2);
+              }
+              if (style === "pile" && d.stepT > 1.1 && p.pose !== "down") pose(p, "down", party);
+              if (style === "airplane" && d.stepT < party * 0.7) return [flag[0] + (X(side, 84) - flag[0]) * (1 - d.stepT / party), flag[1] + Math.sin(d.stepT * 3.2) * 9];
+              if (style === "assist" && helper) return [helper.x, helper.y];
               return flag;
             }
             if (p.keeper) return [X(side, 14), 50];
+            if (style === "cradle" && p === helper && scorer) return [scorer.x + (side === "home" ? -2 : 2), scorer.y];
+            if (style === "dance" && crew.includes(p) && scorer) {
+              const i = crew.indexOf(p) + 1;
+              return [flag[0] - (side === "home" ? 1 : -1) * i * 2.4, flag[1] + (flag[1] > 50 ? -1 : 1) * i * 1.2];
+            }
+            if (style === "assist" && p === helper) return null;
             if (!scorer || d.stepT < p.seed % 1 * 0.7) return null;
-            const a = p.seed * 3;
-            return [scorer.x + Math.cos(a) * 3.2, scorer.y + Math.sin(a) * 4.5];
+            if (style === "pile" && meters(p.x, p.y, scorer.x, scorer.y) < 2.4 && p.pose !== "celebrate") pose(p, "celebrate", party);
+            const a = p.seed * 3, ring = style === "pile" ? 0.9 : 1;
+            return [scorer.x + Math.cos(a) * 3.2 * ring * (style === "pile" ? 0.35 : 1), scorer.y + Math.sin(a) * 4.5 * ring * (style === "pile" ? 0.35 : 1)];
           }
+        }),
+        // O capitão de quem sofreu bate palmas e chama o time para a saída de bola.
+        S(0.01, () => {
+          const cap = field(def).filter((p) => p.f > 0.3 && p.f < 0.8).sort((a, b) => b.seed % 1 - a.seed % 1)[0];
+          if (cap) pose(cap, "clap", 1.6);
         }),
         S(0.01, () => {
           d.party = null;
@@ -24423,6 +24513,9 @@ globalThis.SponsorArt = (() => {
             d.drib = null;
             d.flight = null;
             place(50, 50, false);
+            const sc = d.score || { home: 0, away: 0 };
+            d.endResult = { winner: sc.home > sc.away ? "home" : sc.away > sc.home ? "away" : null };
+            for (const p of d.players.values()) p.endPose = false;
           })];
         default:
           return [S(0.05, () => fire(ev))];
@@ -24624,7 +24717,10 @@ globalThis.SponsorArt = (() => {
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
         const sprint = p === contester || marks.has(p) || ((_f = d.flight) == null ? void 0 : _f.to) === p.id && !d.flight.shot || p === d.runner || p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper || (((_g = p.fi) == null ? void 0 : _g.kind) === "run" || ((_h = p.fi) == null ? void 0 : _h.kind) === "overlap") && !d.over;
         const top = (p.id === d.owner ? RUN * 0.82 : ((_i = d.flight) == null ? void 0 : _i.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
-        const hurry = ((_j = d.invasion) == null ? void 0 : _j.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
+        const hurry = ((_j = d.invasion) == null ? void 0 : _j.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : (
+          // protesto: saem correndo
+          d.finale && d.ended != null && p.side === d.finale.champion && d.t - d.ended < FINALE ? RUN * 0.72 / Math.max(0.01, top) : 1
+        );
         const want = Math.min(Math.min(top * Math.max(1, hurry), p.pose === "dive" && p.poseUntil > d.t ? TOP * 2 : TOP), dist * 2.6);
         const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
@@ -24683,7 +24779,7 @@ globalThis.SponsorArt = (() => {
     function highlightsUpdate() {
       var _a;
       const clips = d.clips;
-      if (!d.hlOn || d.ended == null || !(clips == null ? void 0 : clips.length) || d.t - d.ended < 6.5) {
+      if (!d.hlOn || d.ended == null || !(clips == null ? void 0 : clips.length) || d.t - d.ended < (d.finale ? FINALE : 6.5)) {
         if (((_a = d.replay) == null ? void 0 : _a.hl) != null) d.replay = null;
         return;
       }
@@ -24838,6 +24934,25 @@ globalThis.SponsorArt = (() => {
       },
       get plays() {
         return d.plays || null;
+      },
+      get celebs() {
+        return d.celebs || null;
+      },
+      get celebration() {
+        return d.celebration || null;
+      },
+      get trophy() {
+        return d.finale && d.ended != null && d.t - d.ended < FINALE ? d.finale.captain : d.finale && d.ended == null ? null : null;
+      },
+      // Final decidida neste jogo: o time campeão ergue a taça e dá a volta olímpica depois do apito.
+      finale(info) {
+        const side = info == null ? void 0 : info.champion;
+        if (side !== "home" && side !== "away") {
+          d.finale = null;
+          return;
+        }
+        const list = field(side), cap = list.find((p) => p.id === info.captain) || list.filter((p) => p.f > 0.3 && p.f < 0.8).sort((a, b) => b.seed % 1 - a.seed % 1)[0] || list[0] || keeper(side);
+        d.finale = { champion: side, captain: (cap == null ? void 0 : cap.id) || null, t: d.t };
       },
       get family() {
         return d.family || null;
@@ -25855,6 +25970,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
   <script>globalThis.UltraPitch = (() => {
   "use strict";
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  const LIMBS = { airplane: 1, knees: 1, trophy: 1, point: 1, shush: 2, heart: 1, cradle: 2, dance: 1, head: 1, clap: 1 };
   const mix = (a, b, t) => a + (b - a) * t;
   function rng(seed) {
     let s = seed >>> 0 || 1;
@@ -29336,6 +29452,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         if (p.pose === "celebrate" && !calm) y -= Math.abs(Math.sin(v.t * 11 + p.seed)) * r * 0.9;
         else if (p.pose === "wave" && !calm) y -= Math.abs(Math.sin(v.t * 5 + p.seed)) * r * 0.3;
         else if (p.pose === "header" && !calm) y -= r * 0.85;
+        else if (p.pose === "flip" && !calm) {
+          const k = clamp(1 - (p.poseUntil - (dir.t ?? 0)) / 0.75, 0, 1);
+          y -= Math.sin(k * Math.PI) * r * 1.7;
+        } else if ((p.pose === "dance" || p.pose === "trophy") && !calm) y -= Math.abs(Math.sin(v.t * (p.pose === "dance" ? 8 : 4) + p.seed)) * r * 0.35;
+        else if (p.pose === "knees") y += r * 0.3;
         if (p.pose === "slide" && !calm && Math.hypot(p.vx, p.vy) > 0.5) {
           c.strokeStyle = "rgba(255,255,255,.35)";
           c.lineWidth = r * 0.5;
@@ -29367,7 +29488,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         } else if (p.pose === "badge" && !calm) {
           const k = 1 + Math.abs(Math.sin(v.t * 7 + p.seed)) * 0.16;
           c.scale(k, k);
-        }
+        } else if (p.pose === "airplane" && !calm) c.rotate(Math.sin(v.t * 3.2 + p.seed) * 0.35);
+        else if (p.pose === "flip" && !calm) c.rotate(-clamp(1 - (p.poseUntil - (dir.t ?? 0)) / 0.75, 0, 1) * Math.PI * 2 * (p.side === "home" ? 1 : -1));
+        else if (p.pose === "dance" && !calm) {
+          c.translate(Math.sin(v.t * 8 + p.seed) * r * 0.35, 0);
+          c.rotate(Math.sin(v.t * 8 + p.seed) * 0.18);
+        } else if (p.pose === "cradle" && !calm) c.rotate(Math.sin(v.t * 6 + p.seed) * 0.22);
+        else if (p.pose === "knees") c.scale(1.06, 0.86);
+        else if (p.pose === "head") c.scale(0.94, 0.94);
+        const limbs = LIMBS[p.pose];
+        if (limbs === 1 && !calm) drawLimbs(c, p.pose, r, color, v.t + p.seed);
         const mineTeam = v.mine.has(p.side);
         if (cfg.playerStyle === "camisa") {
           c.fillStyle = color;
@@ -29403,6 +29533,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           c.arc(0, 0, r * 0.55, 0, 7);
           c.stroke();
         }
+        if (limbs === 2 && !calm) drawLimbs(c, p.pose, r, shade(color, -0.25), v.t + p.seed);
         if (cfg.showPossession && p.id === owner) {
           c.lineWidth = Math.max(1, r * 0.22);
           c.strokeStyle = "#fff";
@@ -29647,6 +29778,90 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         s.net = dir.net;
         Audio.net();
       }
+    }
+    function drawLimbs(c, pose, r, color, t) {
+      const arm = (x0, y0, x1, y1) => {
+        c.moveTo(x0 * r, y0 * r);
+        c.lineTo(x1 * r, y1 * r);
+      };
+      const pump = Math.sin(t * 9) * 0.25;
+      c.save();
+      c.lineCap = "round";
+      c.beginPath();
+      if (pose === "airplane") {
+        arm(-0.6, -0.1, -2.1, -0.05);
+        arm(0.6, -0.1, 2.1, -0.05);
+      } else if (pose === "knees" || pose === "trophy") {
+        arm(-0.55, -0.5, -0.95, -1.85 - pump);
+        arm(0.55, -0.5, 0.95, -1.85 + pump);
+      } else if (pose === "point") {
+        arm(0.55, -0.5, 0.85, -2.05);
+        arm(-0.6, -0.2, -1.15, 0.25);
+      } else if (pose === "shush") {
+        arm(0.75, 0.1, 0.2, -0.55);
+      } else if (pose === "heart") {
+        arm(-0.6, -0.45, -0.45, -1.55);
+        arm(0.6, -0.45, 0.45, -1.55);
+      } else if (pose === "cradle") {
+        arm(-0.95, -0.15, 0.95, 0.25);
+        arm(-0.95, 0.25, 0.95, -0.15);
+      } else if (pose === "dance") {
+        arm(-0.6, -0.3, -1.35, -1 - pump);
+        arm(0.6, -0.3, 1.35, 0.2 + pump);
+      } else if (pose === "head") {
+        arm(-0.85, -0.1, -0.35, -1.05);
+        arm(0.85, -0.1, 0.35, -1.05);
+      } else if (pose === "clap") {
+        const k = 0.15 + Math.abs(Math.sin(t * 10)) * 0.35;
+        arm(-0.7, -0.2, -k, -1.15);
+        arm(0.7, -0.2, k, -1.15);
+      }
+      c.strokeStyle = "rgba(0,0,0,.55)";
+      c.lineWidth = Math.max(1.6, r * 0.42);
+      c.stroke();
+      c.strokeStyle = color;
+      c.lineWidth = Math.max(1, r * 0.26);
+      c.stroke();
+      if (pose === "shush") {
+        c.fillStyle = "#f1d2b6";
+        c.beginPath();
+        c.arc(0.12 * r, -0.62 * r, Math.max(0.8, r * 0.16), 0, 7);
+        c.fill();
+      }
+      if (pose === "heart") {
+        const y = -1.95 * r, w = r * 0.55;
+        c.beginPath();
+        c.moveTo(0, y + w * 0.9);
+        c.bezierCurveTo(-w * 1.6, y - w * 0.1, -w * 0.7, y - w * 1.3, 0, y - w * 0.35);
+        c.bezierCurveTo(w * 0.7, y - w * 1.3, w * 1.6, y - w * 0.1, 0, y + w * 0.9);
+        c.lineWidth = Math.max(1, r * 0.2);
+        c.strokeStyle = "#fff";
+        c.stroke();
+      }
+      if (pose === "trophy") {
+        const y = -2.35 * r - Math.abs(pump) * r * 0.4, w = r * 0.62;
+        c.fillStyle = "#e8b923";
+        c.strokeStyle = "#7a5a07";
+        c.lineWidth = Math.max(1, r * 0.1);
+        c.beginPath();
+        c.moveTo(-w, y - w * 0.9);
+        c.lineTo(w, y - w * 0.9);
+        c.quadraticCurveTo(w * 0.9, y + w * 0.3, 0, y + w * 0.45);
+        c.quadraticCurveTo(-w * 0.9, y + w * 0.3, -w, y - w * 0.9);
+        c.fill();
+        c.stroke();
+        c.beginPath();
+        c.arc(-w * 1.05, y - w * 0.35, w * 0.32, Math.PI * 0.5, Math.PI * 1.5);
+        c.stroke();
+        c.beginPath();
+        c.arc(w * 1.05, y - w * 0.35, w * 0.32, -Math.PI * 0.5, Math.PI * 0.5);
+        c.stroke();
+        c.fillRect(-w * 0.14, y + w * 0.45, w * 0.28, w * 0.45);
+        c.fillRect(-w * 0.55, y + w * 0.9, w * 1.1, w * 0.26);
+        c.fillStyle = "rgba(255,255,255,.55)";
+        c.fillRect(-w * 0.55, y - w * 0.7, w * 0.18, w * 0.7);
+      }
+      c.restore();
     }
     function drawReferee(c, p, base, calm) {
       const fade = p.y > 100 ? clamp(1 - (p.y - 100) / 9, 0, 1) : 1;
@@ -31926,7 +32141,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.12.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.13.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -35418,19 +35633,21 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         break;
       case "full_time":
         push(() => {
-          var _a3;
+          var _a3, _b2, _c2, _d2;
           say("whistle", "Fim de jogo", "");
           mobileLower(mm, "", "Fim de jogo", ltStats(entry.match), 5200);
           const v = V2.liveView(entry.match);
           view2.react("end", v.home.goals > v.away.goals ? "home" : v.away.goals > v.home.goals ? "away" : null);
+          const champ = finalChampion(entry.fixture, v.home.goals, v.away.goals);
+          if (champ) (_c2 = (_b2 = (((_a3 = live.mms) == null ? void 0 : _a3.find((item) => item.index === mm.index)) || mm).dir).finale) == null ? void 0 : _c2.call(_b2, { champion: champ });
           if (v.away.goals > v.home.goals) setTimeout(() => view2.react("boo", "home"), 900);
-          const invasion = (_a3 = V2.pitchInvasion) == null ? void 0 : _a3.call(V2, career, entry.fixture, v.home.goals, v.away.goals);
+          const invasion = (_d2 = V2.pitchInvasion) == null ? void 0 : _d2.call(V2, career, entry.fixture, v.home.goals, v.away.goals);
           if (invasion) setTimeout(() => {
-            var _a4, _b2, _c2;
+            var _a4, _b3, _c3;
             const current = (_a4 = live == null ? void 0 : live.mms) == null ? void 0 : _a4.find((item) => item.index === mm.index);
             if (!current) return;
             current.view.invade(invasion.kind);
-            (_c2 = (_b2 = current.dir).invasion) == null ? void 0 : _c2.call(_b2, invasion.kind);
+            (_c3 = (_b3 = current.dir).invasion) == null ? void 0 : _c3.call(_b3, invasion.kind);
             say("invasion", invasion.kind === "festa" ? "A torcida invade o gramado para comemorar!" : "Protesto: torcedores invadem o gramado", "home");
           }, 1600);
         });
@@ -35438,6 +35655,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       default:
         break;
     }
+  }
+  function finalChampion(fixture, hg, ag) {
+    if (!(fixture == null ? void 0 : fixture.cup) || !/^Final( · volta)?$/.test(String(fixture.stage || ""))) return null;
+    const agg = fixture.leg === 1 && Array.isArray(fixture.agg) ? fixture.agg : [0, 0];
+    const home2 = agg[0] + hg, away = agg[1] + ag;
+    return home2 > away ? "home" : away > home2 ? "away" : null;
   }
   function mobileFrame(elapsed, snap = false) {
     var _a2;

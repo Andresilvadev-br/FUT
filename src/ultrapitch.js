@@ -14,6 +14,8 @@
 globalThis.UltraPitch = (() => {
   'use strict';
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
+  // Poses com braços (comemorações e reações): o desenho fica em drawLimbs.
+  const LIMBS = { airplane: 1, knees: 1, trophy: 1, point: 1, shush: 2, heart: 1, cradle: 2, dance: 1, head: 1, clap: 1 }; // 2: na frente do botão
   const mix = (a, b, t) => a + (b - a) * t;
   function rng(seed) { let s = (seed >>> 0) || 1; return () => (s = (s * 1664525 + 1013904223) >>> 0) / 4294967296; }
   function hash(text) { let h = 2166136261; for (const c of String(text)) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
@@ -2115,6 +2117,9 @@ globalThis.UltraPitch = (() => {
         if (p.pose === 'celebrate' && !calm) y -= Math.abs(Math.sin(v.t * 11 + p.seed)) * r * .9;
         else if (p.pose === 'wave' && !calm) y -= Math.abs(Math.sin(v.t * 5 + p.seed)) * r * .3;
         else if (p.pose === 'header' && !calm) y -= r * .85;
+        else if (p.pose === 'flip' && !calm) { const k = clamp(1 - (p.poseUntil - (dir.t ?? 0)) / .75, 0, 1); y -= Math.sin(k * Math.PI) * r * 1.7; }
+        else if ((p.pose === 'dance' || p.pose === 'trophy') && !calm) y -= Math.abs(Math.sin(v.t * (p.pose === 'dance' ? 8 : 4) + p.seed)) * r * .35;
+        else if (p.pose === 'knees') y += r * .3;
         if (p.pose === 'slide' && !calm && Math.hypot(p.vx, p.vy) > .5) {
           c.strokeStyle = 'rgba(255,255,255,.35)'; c.lineWidth = r * .5; c.lineCap = 'round'; c.beginPath();
           c.moveTo(x, y0); c.lineTo(x - p.vx * r * .9, y0 - p.vy * r * .3); c.stroke();
@@ -2132,6 +2137,14 @@ globalThis.UltraPitch = (() => {
         else if (p.pose === 'slide') { c.rotate((p.vx >= 0 ? 1 : -1) * .45); c.scale(1.3, .78); }
         else if (p.pose === 'sad') { c.scale(.9, .9); c.globalAlpha = fade * .82; }
         else if (p.pose === 'badge' && !calm) { const k = 1 + Math.abs(Math.sin(v.t * 7 + p.seed)) * .16; c.scale(k, k); } // bate no escudo
+        else if (p.pose === 'airplane' && !calm) c.rotate(Math.sin(v.t * 3.2 + p.seed) * .35);
+        else if (p.pose === 'flip' && !calm) c.rotate(-clamp(1 - (p.poseUntil - (dir.t ?? 0)) / .75, 0, 1) * Math.PI * 2 * (p.side === 'home' ? 1 : -1));
+        else if (p.pose === 'dance' && !calm) { c.translate(Math.sin(v.t * 8 + p.seed) * r * .35, 0); c.rotate(Math.sin(v.t * 8 + p.seed) * .18); }
+        else if (p.pose === 'cradle' && !calm) c.rotate(Math.sin(v.t * 6 + p.seed) * .22);
+        else if (p.pose === 'knees') c.scale(1.06, .86);
+        else if (p.pose === 'head') c.scale(.94, .94);
+        const limbs = LIMBS[p.pose];
+        if (limbs === 1 && !calm) drawLimbs(c, p.pose, r, color, v.t + p.seed);
         // aro de quem está com a bola / meu time
         const mineTeam = v.mine.has(p.side);
         if (cfg.playerStyle === 'camisa') {
@@ -2143,6 +2156,7 @@ globalThis.UltraPitch = (() => {
           c.lineWidth = Math.max(1, r * .2); c.strokeStyle = mineTeam ? v.cfg.accent : 'rgba(0,0,0,.5)'; c.stroke();
         }
         if (p.pose === 'badge' && !calm) { c.lineWidth = Math.max(1, r * .16); c.strokeStyle = 'rgba(255,255,255,' + (.45 + Math.abs(Math.sin(v.t * 7 + p.seed)) * .5) + ')'; c.beginPath(); c.arc(0, 0, r * .55, 0, 7); c.stroke(); }
+        if (limbs === 2 && !calm) drawLimbs(c, p.pose, r, shade(color, -.25), v.t + p.seed);
         if (cfg.showPossession && p.id === owner) { c.lineWidth = Math.max(1, r * .22); c.strokeStyle = '#fff'; c.beginPath(); c.arc(0, 0, r * 1.38, 0, 7); c.stroke(); }
         const fl = flash?.get(p.id);
         if (fl) { c.lineWidth = Math.max(1.5, r * .3); c.strokeStyle = fl === 'scorer' ? '#ffd84a' : '#9fe7ff'; c.beginPath(); c.arc(0, 0, r * 1.7 + Math.sin(v.t * 10) * r * .2, 0, 7); c.stroke(); }
@@ -2254,6 +2268,40 @@ globalThis.UltraPitch = (() => {
       s.x = b.x; s.y = b.y; s.sp = sp;
       if (dir.woodwork && dir.woodwork !== s.wood) { s.wood = dir.woodwork; Audio.post(); }
       if (dir.net && dir.net !== s.net) { s.net = dir.net; Audio.net(); }
+    }
+    // Braços das comemorações e reações (só enquanto dura a pose): traços curtos na cor do uniforme, com contorno, atrás
+    // do botão. Troféu: taça dourada erguida acima da cabeça.
+    function drawLimbs(c, pose, r, color, t) {
+      const arm = (x0, y0, x1, y1) => { c.moveTo(x0 * r, y0 * r); c.lineTo(x1 * r, y1 * r); };
+      const pump = Math.sin(t * 9) * .25;
+      c.save(); c.lineCap = 'round';
+      c.beginPath();
+      if (pose === 'airplane') { arm(-.6, -.1, -2.1, -.05); arm(.6, -.1, 2.1, -.05); }
+      else if (pose === 'knees' || pose === 'trophy') { arm(-.55, -.5, -.95, -1.85 - pump); arm(.55, -.5, .95, -1.85 + pump); }
+      else if (pose === 'point') { arm(.55, -.5, .85, -2.05); arm(-.6, -.2, -1.15, .25); }
+      else if (pose === 'shush') { arm(.75, .1, .2, -.55); }
+      else if (pose === 'heart') { arm(-.6, -.45, -.45, -1.55); arm(.6, -.45, .45, -1.55); }
+      else if (pose === 'cradle') { arm(-.95, -.15, .95, .25); arm(-.95, .25, .95, -.15); }
+      else if (pose === 'dance') { arm(-.6, -.3, -1.35, -1 - pump); arm(.6, -.3, 1.35, .2 + pump); }
+      else if (pose === 'head') { arm(-.85, -.1, -.35, -1.05); arm(.85, -.1, .35, -1.05); }
+      else if (pose === 'clap') { const k = .15 + Math.abs(Math.sin(t * 10)) * .35; arm(-.7, -.2, -k, -1.15); arm(.7, -.2, k, -1.15); }
+      c.strokeStyle = 'rgba(0,0,0,.55)'; c.lineWidth = Math.max(1.6, r * .42); c.stroke();
+      c.strokeStyle = color; c.lineWidth = Math.max(1, r * .26); c.stroke();
+      if (pose === 'shush') { c.fillStyle = '#f1d2b6'; c.beginPath(); c.arc(.12 * r, -.62 * r, Math.max(.8, r * .16), 0, 7); c.fill(); }
+      if (pose === 'heart') {
+        const y = -1.95 * r, w = r * .55;
+        c.beginPath(); c.moveTo(0, y + w * .9); c.bezierCurveTo(-w * 1.6, y - w * .1, -w * .7, y - w * 1.3, 0, y - w * .35); c.bezierCurveTo(w * .7, y - w * 1.3, w * 1.6, y - w * .1, 0, y + w * .9);
+        c.lineWidth = Math.max(1, r * .2); c.strokeStyle = '#fff'; c.stroke();
+      }
+      if (pose === 'trophy') {
+        const y = -2.35 * r - Math.abs(pump) * r * .4, w = r * .62;
+        c.fillStyle = '#e8b923'; c.strokeStyle = '#7a5a07'; c.lineWidth = Math.max(1, r * .1);
+        c.beginPath(); c.moveTo(-w, y - w * .9); c.lineTo(w, y - w * .9); c.quadraticCurveTo(w * .9, y + w * .3, 0, y + w * .45); c.quadraticCurveTo(-w * .9, y + w * .3, -w, y - w * .9); c.fill(); c.stroke();
+        c.beginPath(); c.arc(-w * 1.05, y - w * .35, w * .32, Math.PI * .5, Math.PI * 1.5); c.stroke(); c.beginPath(); c.arc(w * 1.05, y - w * .35, w * .32, -Math.PI * .5, Math.PI * .5); c.stroke();
+        c.fillRect(-w * .14, y + w * .45, w * .28, w * .45); c.fillRect(-w * .55, y + w * .9, w * 1.1, w * .26);
+        c.fillStyle = 'rgba(255,255,255,.55)'; c.fillRect(-w * .55, y - w * .7, w * .18, w * .7);
+      }
+      c.restore();
     }
     // Árbitro: botão preto com aro amarelo, sem número (mesma identidade dos jogadores). Mostra o cartão erguido.
     function drawReferee(c, p, base, calm) {

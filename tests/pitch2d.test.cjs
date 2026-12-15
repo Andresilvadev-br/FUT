@@ -51,7 +51,9 @@ test('gol: autor comemora (carrinho, braços, escudo...), goleiro vibra e quem l
   }
   assert.ok(revealed, 'gol revelado');
   // O estilo da comemoração varia (carrinho, braços abertos, bater no escudo, ir até a torcida): basta ser uma delas.
-  assert.ok(poses.has('celebrate') && ['slide', 'wave', 'badge'].some(k => poses.has(k)), 'comemora: ' + [...poses]);
+  // (Ultra Celebration: aviãozinho, de joelhos, mortal, dancinha, coração, embalar, silêncio, apontar para o garçom.)
+  const own = ['celebrate', 'slide', 'wave', 'badge', 'airplane', 'knees', 'flip', 'dance', 'heart', 'cradle', 'shush', 'point', 'down'];
+  assert.ok(own.some(k => poses.has(k)), 'comemora: ' + [...poses]);
   assert.ok(sadAway, 'visitante cabisbaixo');
   assert.ok(party, 'festa sinalizada');
 });
@@ -408,4 +410,40 @@ test('Football Motion: jogadas de ligação variadas no jogo corrido', t => {
   for (let k = 0; k < 600; k += 1 / 30) dir.update(1 / 30, { running: true, share: .5 });
   const link = window.BrasfcPitch.FAMILIES.link.filter(f => dir.plays?.[f]);
   assert.ok(link.length >= 7, 'ligações vistas: ' + link.join(', '));
+});
+
+// ---------- Next Generation · Etapa 7: Ultra Celebration ----------
+test('Ultra Celebration: comemorações variadas, reação de quem sofreu e volta olímpica do campeão', t => {
+  const real = Math.random; t.after(() => { Math.random = real; });
+  let seed = 321; Math.random = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const dir = window.BrasfcPitch.create(); dir.sync(squad()); dir.start('home');
+  run(dir, 3);
+  const styles = new Set(), reactions = new Set();
+  let tick = 200;
+  for (let i = 0; i < 26; i++) {
+    const side = i % 2 ? 'away' : 'home', def = side === 'home' ? 'away' : 'home';
+    tick += 200;
+    dir.push({ type: 'shot', side, player: side + '9', other: side + '7', data: { xg: .4 }, tick, reveal() {} });
+    dir.push({ type: 'goal', side, player: side + '9', other: side + '7', data: { assist: side + '7' }, tick, reveal() {} });
+    for (let k = 0; k < 40 && !(dir.celebration && dir.celebration.t > (dir.t - 1) && dir.party); k += .05) dir.update(.05, { running: true, share: .5 });
+    if (dir.celebration) styles.add(dir.celebration.style);
+    for (let k = 0; k < 1.5; k += .05) { dir.update(.05, { running: true, share: .5 }); for (const p of dir.players.values()) if (p.side === def && p.pose) reactions.add(p.pose); }
+    run(dir, 12);
+  }
+  assert.ok(styles.size >= 10, 'estilos de comemoração vistos: ' + [...styles].join(', '));
+  for (const r of ['down', 'head', 'sad']) assert.ok(reactions.has(r), 'reação de quem sofreu: ' + r + ' (' + [...reactions].join(', ') + ')');
+  // Final: o campeão ergue a taça no meio e dá a volta olímpica; o vice fica no gramado.
+  dir.finale({ champion: 'home' });
+  dir.push({ type: 'full_time', side: null, tick: tick + 400, reveal() {} });
+  let trophy = null, lap = 0, sitting = 0;
+  for (let k = 0; k < 40; k += .05) {
+    dir.update(.05, { running: true, share: .5 });
+    if (dir.trophy) trophy = dir.trophy;
+    const cap = trophy && dir.players.get(trophy);
+    if (cap && cap.pose === 'trophy' && (Math.abs(cap.x - 50) > 30 || Math.abs(cap.y - 50) > 30)) lap++;
+    if ([...dir.players.values()].some(p => p.side === 'away' && (p.pose === 'down' || p.pose === 'sad'))) sitting++;
+  }
+  assert.ok(trophy, 'alguém ergue a taça');
+  assert.ok(lap > 20, 'volta olímpica perto da torcida: ' + lap);
+  assert.ok(sitting > 20, 'vice cabisbaixo no gramado');
 });

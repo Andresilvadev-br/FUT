@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.13.0",
+  "date": "2026-12-15",
+  "title": "Next Generation · Etapa 7 de 15: Ultra Celebration",
+  "summary": "Gol agora tem personalidade: 15 comemorações diferentes escolhidas pelo placar, reações de verdade de quem sofreu, apito final com o vencedor vibrando e o vencido no chão, e, quando a final é decidida no jogo, o capitão ergue a taça no meio-campo e o time dá a volta olímpica. Os jogadores continuam botões: só ganham braços enquanto comemoram.",
+  "items": [
+   "Comemorações novas: aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio (só fora de casa), apontar e abraçar o garçom.",
+   "O tom do placar escolhe a comemoração: empate ou virada explode, goleada é contida, quem ainda perde busca a bola no gol. A mesma não se repete em seguida.",
+   "Quem sofreu o gol reage: o defensor mais perto senta no gramado, dois põem as mãos na cabeça, o resto fica cabisbaixo e o capitão bate palmas para chamar o time."
+  ]
+ },
+ {
   "version": "2.12.0",
   "date": "2026-12-15",
   "title": "Next Generation · Etapa 6 de 15: Football Motion, 33 famílias de jogada",
@@ -30,17 +41,6 @@
    "14 categorias novas de melhoria do estádio, cada uma com 3 ou 4 níveis, custo pelo tamanho do estádio, prazo em rodadas e manutenção.",
    "Efeitos novos: renda por torcedor em jogos em casa (lanchonetes, camarotes, museu e loja, imprensa, Wi-Fi) e manutenção menor com energia solar e água de reúso.",
    "Escolha da arquitetura dentro do estilo do estádio (as 4 do estilo), com prévia ao vivo: reforma só de aparência em 10 rodadas."
-  ]
- },
- {
-  "version": "2.9.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 3 de 15: Living World, o entorno vivo do estádio",
-  "summary": "Em volta do estádio agora tem um dia de jogo de verdade: 15 entornos diferentes, estacionamentos que enchem antes do apito e esvaziam no fim, carros que circulam sem bater nem travar, torcedores que compram ingresso na bilheteria, passam na lanchonete e fazem fila na catraca do portão. Tudo é visual: o motor da partida não muda.",
-  "items": [
-   "Living World: 15 entornos (metrópole, cidade, litoral, serra, campo, centro histórico, bairro residencial, morro, zona portuária, distrito industrial, cidade universitária, parque urbano, beira-rio, avenida expressa e cerrado), cada clube com o seu.",
-   "Horizonte de cada entorno: morros, casario, mar, rio e lago, guindastes e contêineres, chaminés e galpões, igrejas, campus, ponte, viaduto, coqueiros, pinheiros e ipês.",
-   "Bilheterias com guichês, catracas com fila por catraca e pórtico numerado, lanchonetes com toldo, balcão e mesas."
   ]
  }
 ]

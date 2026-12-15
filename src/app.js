@@ -3970,6 +3970,9 @@
         say('whistle', 'Fim de jogo', ''); mobileLower(mm, '', 'Fim de jogo', ltStats(entry.match), 5200);
         const v = V2.liveView(entry.match);
         view.react('end', v.home.goals > v.away.goals ? 'home' : v.away.goals > v.home.goals ? 'away' : null);
+        // Final decidida no tempo de jogo (jogo único ou volta, somando a ida): o campeão ergue a taça e dá a volta olímpica.
+        const champ = finalChampion(entry.fixture, v.home.goals, v.away.goals);
+        if (champ) (live.mms?.find(item => item.index === mm.index) || mm).dir.finale?.({ champion: champ });
         // Derrota em casa: vaia no apito. Invasão: só quando o motor da carreira decidiu que ela acontece (mesma regra, mesma semente).
         if (v.away.goals > v.home.goals) setTimeout(() => view.react('boo', 'home'), 900);
         const invasion = V2.pitchInvasion?.(career, entry.fixture, v.home.goals, v.away.goals);
@@ -3982,6 +3985,12 @@
       }); break;
       default: break;
     }
+  }
+  function finalChampion(fixture, hg, ag) {
+    if (!fixture?.cup || !/^Final( · volta)?$/.test(String(fixture.stage || ''))) return null;
+    const agg = fixture.leg === 1 && Array.isArray(fixture.agg) ? fixture.agg : [0, 0];
+    const home = agg[0] + hg, away = agg[1] + ag;
+    return home > away ? 'home' : away > home ? 'away' : null;
   }
   function mobileFrame(elapsed, snap = false) {
     if (!live?.mms?.length) return;
