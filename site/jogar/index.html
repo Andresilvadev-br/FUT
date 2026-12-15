@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1016">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self'; worker-src 'self'; manifest-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
   <title>BRASFC V2 · Jogar</title>
   <meta name="description" content="BRASFC V2 no navegador: manager de futebol grátis para jogar no celular ou no computador.">
   <link rel="canonical" href="https://brasfc.pages.dev/jogar/">
@@ -16989,7 +16989,9 @@ globalThis.V2Packs = (() => {
 })();
 </script>
   <script>"use strict";
-globalThis.V2Saves = /* @__PURE__ */ (() => {
+globalThis.V2Saves = (() => {
+  var _a, _b;
+  const source = ((_b = (_a = globalThis.document) == null ? void 0 : _a.currentScript) == null ? void 0 : _b.textContent) || "";
   const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const integer = (value, min) => Number.isSafeInteger(value) && value >= min;
   const has = (map, id) => typeof id === "string" && Object.hasOwn(map, id);
@@ -17026,8 +17028,8 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     const { clubs, countries, definitions, leagues, cups, coaches, nations = {} } = value;
     if (!object(clubs) || !object(definitions) || !object(leagues) || !object(cups) || !object(nations) || !integer(value.year, 1) || !integer(value.week, 1) || !integer(value.lastWeek, value.week) || !["string", "number"].includes(typeof value.seed) || !checkData(value)) invalid("estrutura");
     if (!list(countries, (code) => {
-      var _a;
-      return has(definitions, code) && list((_a = definitions[code]) == null ? void 0 : _a.divisions, (division) => object(division) && integer(division.number, 1));
+      var _a2;
+      return has(definitions, code) && list((_a2 = definitions[code]) == null ? void 0 : _a2.divisions, (division) => object(division) && integer(division.number, 1));
     }) || !countries.length || !distinct(countries)) invalid("países");
     const players = /* @__PURE__ */ new Set();
     const player = (entry) => {
@@ -17086,11 +17088,11 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     return validate(record.format === format ? record.state : record);
   }
   function recover(current, backup) {
-    var _a;
+    var _a2;
     try {
       return { state: unpack(current), revision: revision(current), recovered: false };
     } catch (error) {
-      if ((current == null ? void 0 : current.format) > format || ((_a = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a.schema) > 1) throw error;
+      if ((current == null ? void 0 : current.format) > format || ((_a2 = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a2.schema) > 1) throw error;
       try {
         return { state: unpack(backup), revision: revision(current), recovered: true };
       } catch {
@@ -17099,8 +17101,8 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     }
   }
   function requireRevision(current, expected) {
-    var _a;
-    if ((current == null ? void 0 : current.format) > format || ((_a = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a.schema) > 1) throw Error("Esta carreira requer uma versão mais recente do jogo.");
+    var _a2;
+    if ((current == null ? void 0 : current.format) > format || ((_a2 = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a2.schema) > 1) throw Error("Esta carreira requer uma versão mais recente do jogo.");
     const actual = revision(current);
     if (actual !== expected) throw Error("Esta carreira mudou em outra janela. Abra-a novamente.");
     return actual;
@@ -17165,6 +17167,119 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
       })
     };
   }
+  function workerMain() {
+    if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { value: function(i) {
+      return this[i < 0 ? this.length + i : i];
+    }, configurable: true });
+    if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    let store;
+    try {
+      const open = indexedDB.open("BRASFC V2", 1);
+      open.onupgradeneeded = () => open.transaction.abort();
+      open.onerror = open.onblocked = () => postMessage({ type: "unavailable" });
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains("storage")) {
+          db.close();
+          postMessage({ type: "unavailable" });
+          return;
+        }
+        store = globalThis.V2Saves.indexed(db);
+        db.onversionchange = () => {
+          db.close();
+          store = null;
+          postMessage({ type: "unavailable" });
+        };
+        postMessage({ type: "ready" });
+      };
+    } catch (error) {
+      postMessage({ type: "unavailable" });
+    }
+    globalThis.onmessage = async (event) => {
+      const { id, target, log, summary, expected } = event.data;
+      try {
+        if (!store) throw Error("Armazenamento em segundo plano indisponível.");
+        const record = await store.load(target);
+        const state = record.state;
+        if (record.recovered || record.revision !== expected || !state.liveLog || state.year !== log.year || state.week !== log.week || state.liveLog.engine !== log.engine) {
+          throw Error("O registro da rodada mudou. Use a gravação normal.");
+        }
+        state.liveLog = log;
+        const result = await store.save(target, state, summary, expected);
+        postMessage({ type: "saved", id, revision: result.revision, saves: result.saves });
+      } catch (error) {
+        postMessage({ type: "error", id, message: String(error.message || error) });
+      }
+    };
+  }
+  function background() {
+    if (!source || typeof Worker !== "function" || !globalThis.indexedDB) return null;
+    let worker, url, ready = false, closed = false, serial = 0;
+    const requests = /* @__PURE__ */ new Map();
+    try {
+      url = URL.createObjectURL(new Blob([source, "\n;(", workerMain.toString(), ")();"], { type: "text/javascript" }));
+      worker = new Worker(url);
+    } catch (error) {
+      if (url) URL.revokeObjectURL(url);
+      return null;
+    }
+    const revoke = () => {
+      if (url) {
+        URL.revokeObjectURL(url);
+        url = null;
+      }
+    };
+    const close = () => {
+      if (closed) return;
+      ready = false;
+      closed = true;
+      revoke();
+      worker.terminate();
+      for (const item of requests.values()) item.reject(Error("Worker de salvamento indisponível."));
+      requests.clear();
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      close();
+    };
+    worker.onmessageerror = close;
+    worker.onmessage = (event) => {
+      const data = event.data;
+      if (data.type === "ready") {
+        ready = true;
+        revoke();
+        return;
+      }
+      if (data.type === "unavailable") {
+        close();
+        return;
+      }
+      const item = requests.get(data.id);
+      if (!item) return;
+      requests.delete(data.id);
+      if (data.type === "saved") item.resolve(data);
+      else item.reject(Error(data.message || "Falha no salvamento em segundo plano."));
+    };
+    return {
+      get ready() {
+        return ready && !closed;
+      },
+      checkpoint(target, log, summary, expected) {
+        if (!ready || closed) return Promise.reject(Error("Worker de salvamento indisponível."));
+        return new Promise((resolve, reject) => {
+          const id = ++serial;
+          requests.set(id, { resolve, reject });
+          try {
+            worker.postMessage({ id, target, log, summary, expected });
+          } catch (error) {
+            requests.delete(id);
+            reject(error);
+          }
+        });
+      },
+      close
+    };
+  }
   function local(storage, prefix, locks) {
     const read = (key) => JSON.parse(storage.getItem(prefix + key) || "null");
     const root = "careers-v2";
@@ -17209,7 +17324,7 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
       }, true)
     };
   }
-  return { validate, indexed, local };
+  return { validate, indexed, local, background };
 })();
 </script>
   <script>/*! ULTRA MOTION X 1.3.0 — motor de movimento sem dependências */
@@ -19212,6 +19327,23 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    "version": "2.15.5",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Background Save",
+    "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Salvamento do progresso em segundo plano com proteção de revisão e backup."
+    ],
+    "otimizacoes": [
+      "Sincronização de quadros próxima à frequência nativa e menos trabalho repetitivo do motor e do áudio."
+    ],
+    "correcoes": [
+      "Compatibilidade com saves anteriores e fallback de gravação normal; fluidez ainda em homologação."
+    ]
+  },
   {
     "version": "2.15.4",
     "date": "2026-12-15",
@@ -26670,7 +26802,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     };
   }
   const Audio = (() => {
-    let ac = null, master = null, crowdGain = null, crowdFilter = null, noise = null, level = 0.25, enabled = false, unlocked = false;
+    let ac = null, master = null, crowdGain = null, crowdFilter = null, noise = null, level = 0.25, enabled = false, unlocked = false, crowdAt = -Infinity;
     const vol = () => {
       const a = get().audio;
       return a.master;
@@ -26722,6 +26854,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       level = target;
       if (!enabled || !ensure()) return;
       const a = get().audio, now = ac.currentTime;
+      if (now - crowdAt < 0.05 && now >= crowdAt) return;
+      crowdAt = now;
       master.gain.setTargetAtTime(a.master, now, 0.1);
       crowdGain.gain.setTargetAtTime((0.04 + target * 0.3) * a.crowd * (0.4 + a.ambience * 0.6), now, 0.35);
       crowdFilter.frequency.setTargetAtTime(500 + target * 900, now, 0.4);
@@ -26923,6 +27057,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     if (now + tolerance < clock.next) return false;
     clock.next += step * Math.max(1, Math.floor((now + tolerance - clock.next) / step) + 1);
     return true;
+  }
+  function presentationCap(fps, refresh) {
+    if (!fps || fps >= refresh * 0.97) return 0;
+    const divisor = Math.max(1, Math.round(refresh / fps)), aligned = refresh / divisor;
+    return Math.abs(aligned - fps) <= 10 ? aligned : fps;
   }
   function renderBudget(b, now, work, gap, target, expectedGap) {
     const ms = 1e3 / target;
@@ -28745,7 +28884,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           stats.samples.length = 0;
         }
       }
-      if (!frameDue(v.frameClock, now, v.q.fps)) return false;
+      const cap = presentationCap(v.q.fps, stats.refresh);
+      if (!frameDue(v.frameClock, now, cap)) return false;
       const started = performance.now();
       const dtMs = v.last ? Math.max(0, now - v.last) : 16;
       v.last = now;
@@ -28806,7 +28946,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       drawReplay(c);
       drawIntro(c, state);
       const refresh = stats.refresh;
-      const target = Math.min(refresh, v.q.fps || refresh);
+      const target = Math.min(refresh, cap || refresh);
       const expectedGap = Math.ceil(refresh / target - 1e-3) * 1e3 / refresh;
       stats.work = performance.now() - started;
       stats.gap = dtMs;
@@ -31618,6 +31758,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     shortName,
     createView,
     frameDue,
+    presentationCap,
     renderBudget,
     Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
@@ -32785,7 +32926,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.4", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.5", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -35003,7 +35144,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const matchMinute = (match) => match.finished ? match.period > 2 ? 120 : 90 : Math.min(match.period > 2 ? 120 : 90, match.elapsedMinute);
   function roundMinute() {
     var _a2, _b2;
-    const featured = ((_a2 = live.entries[live.focus]) == null ? void 0 : _a2.match) || ((_b2 = live.entries.find((entry) => entry.match)) == null ? void 0 : _b2.match);
+    const featured = ((_a2 = live.entries[live.focus]) == null ? void 0 : _a2.match) || ((_b2 = live.activeEntries[0]) == null ? void 0 : _b2[1].match);
     return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
   }
   const liveLayout = () => (career == null ? void 0 : career.liveLayout) === "sequencial" && !upLive() ? "sequencial" : "dividida";
@@ -35427,7 +35568,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function upMatches() {
     var _a2;
-    const list = UltraPitch.distinctMatches(live.entries.map((entry) => entry.match ? entry : null), humanTeams());
+    const list = live.upDistinct || (live.upDistinct = UltraPitch.distinctMatches(live.entries.map((entry) => entry.match ? entry : null), humanTeams()));
     if (document.documentElement.dataset.mob && list.length > 1) return [list.includes(live.focus) ? live.focus : list[0]];
     const order = ((_a2 = live.upOrder) == null ? void 0 : _a2.filter((index) => list.includes(index))) || [];
     return [...order, ...list.filter((index) => !order.includes(index))];
@@ -36469,7 +36610,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     },
     results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || []
   };
-  window.__brasfcLive = () => ({ ...liveStats, tickCredit: (live == null ? void 0 : live.tickCredit) || 0, pacePressure: (live == null ? void 0 : live.pacePressure) ?? 1, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
+  window.__brasfcLive = () => ({ ...liveStats, saveWorkerReady: !!(saveWorker == null ? void 0 : saveWorker.ready), workerSaves, workerFallbacks, tickCredit: (live == null ? void 0 : live.tickCredit) || 0, pacePressure: (live == null ? void 0 : live.pacePressure) ?? 1, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
     var _a2;
     if (!live) return;
@@ -36594,8 +36735,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.panels.forEach((panel, n) => {
       if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step;
     });
-    for (const [index, entry] of live.entries.entries()) {
-      if (!entry.match || sequential && entry.panel !== live.stage) continue;
+    for (const [index, entry] of live.activeEntries) {
+      if (sequential && entry.panel !== live.stage) continue;
       const until = ((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick;
       const stopAtBreak = () => entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
       const needsCoach = (event) => !entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === "red" || event.type === "injury" && !entry.match.teams[event.side].ai);
@@ -36631,7 +36772,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     if (live.subs === null && live.queue.length && interventionReady()) openIntervention();
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
-    const running = live.entries.some((entry) => entry.match && !entry.match.finished);
+    const running = live.activeEntries.some(([, entry]) => !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
     const forceSave = live.paused || live.waiting || live.done;
     if (forceSave || !live.mm) saveLiveProgress(forceSave);
@@ -36673,15 +36814,46 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 1e3 });
     else setTimeout(run, 0);
   }
+  async function writeLiveCheckpoint() {
+    const target = saveId, base = savedState, log = structuredClone(career.liveLog);
+    if (!(saveWorker == null ? void 0 : saveWorker.ready) || !(base == null ? void 0 : base.liveLog) || base.year !== log.year || base.week !== log.week || base.liveLog.engine !== log.engine) return remember(true);
+    const summary = saveSummary(target, career);
+    const writing = writeTail.then(async () => {
+      const started = performance.now();
+      const result = await saveWorker.checkpoint(target, log, summary, saveRevision);
+      if (target !== saveId) throw Error("A carreira ativa mudou durante o salvamento.");
+      saves = result.saves;
+      savedState = { ...savedState, liveLog: log };
+      saveRevision = result.revision;
+      workerSaves++;
+      if (perfAudit) perfSample("saveWorkerWall", performance.now() - started);
+    });
+    writeTail = writing.catch(() => {
+    });
+    try {
+      await writing;
+    } catch (error) {
+      workerFallbacks++;
+      saveWorker == null ? void 0 : saveWorker.close();
+      saveWorker = null;
+      if (target === saveId) await remember(true);
+      else throw error;
+    }
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || pending || !force && Date.now() - (live.savedAt || 0) < 4e3) return;
     if (progressWrite) {
-      if (force) progressWrite.then(() => saveLiveProgress(true));
+      if (force) {
+        const current = live;
+        progressWrite.then(() => {
+          if (live === current) saveLiveProgress(true);
+        });
+      }
       return;
     }
     live.savedAt = Date.now();
     recordLiveProgress();
-    progressWrite = remember(true).catch(fail).finally(() => {
+    progressWrite = (force ? remember(true) : writeLiveCheckpoint()).catch(fail).finally(() => {
       progressWrite = null;
     });
   }
@@ -36725,6 +36897,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const focus = ((_a2 = panels[0]) == null ? void 0 : _a2.matches[0]) ?? -1;
     const anyHuman = entries.some((entry) => entry.match);
     live = { round, week: round.week, entries, panels, stage: 0, waiting: false, expanded: null, focus: focus >= 0 ? focus : entries.findIndex((entry) => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, actor: null, forced: false, queue: [], batch: [], pick: null, pickSide: null, filter: "pais", acc: 0, dirty: true };
+    live.activeEntries = [...entries.entries()].filter(([, entry]) => !!entry.match);
     if (!anyHuman) {
       live.filter = ((_b2 = liveGroups()[0]) == null ? void 0 : _b2.comp) || "todos";
     }
@@ -36991,7 +37164,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }).join(" / ")
     };
   }
-  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve();
+  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve(), saveWorker = null;
+  let workerSaves = 0, workerFallbacks = 0;
   function remember(quiet = false) {
     const writing = write();
     return quiet ? writing : cinema.saving(writing);
@@ -39513,8 +39687,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if ((_a2 = window.BrasfcNextGen) == null ? void 0 : _a2.pending()) await window.BrasfcNextGen.show();
   }
   async function load() {
-    var _a2;
+    var _a2, _b2;
     db = await connectStorage();
+    saveWorker = db ? (_a2 = V2Saves.background) == null ? void 0 : _a2.call(V2Saves) : null;
     saveStore = db ? V2Saves.indexed(db) : V2Saves.local({
       getItem: (name) => localStorage.getItem(name),
       setItem: (name, value) => localStorage.setItem(name, value)
@@ -39544,7 +39719,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     } catch {
     }
     if (full && full === APP_VERSION) {
-      (_a2 = window.BrasfcUpdate) == null ? void 0 : _a2.welcome(updated, APP_VERSION);
+      (_b2 = window.BrasfcUpdate) == null ? void 0 : _b2.welcome(updated, APP_VERSION);
       rememberVersion();
     } else try {
       localStorage.removeItem("brasfc-v2:recem-atualizado");

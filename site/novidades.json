@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.5",
+  "date": "2026-12-15",
+  "title": "UltraPitch 2D · Background Save",
+  "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
+  "items": [
+   "Salvamento do progresso em segundo plano com proteção de revisão e backup."
+  ]
+ },
+ {
   "version": "2.15.4",
   "date": "2026-12-15",
   "title": "UltraPitch 2D · Anti-Stutter Audit",
@@ -24,15 +33,6 @@
   "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
   "items": [
    "Preserva o estádio e os canvases ao alterar controles da partida."
-  ]
- },
- {
-  "version": "2.15.1",
-  "date": "2026-12-15",
-  "title": "UltraPitch 2D · Fluid Performance Hotfix",
-  "summary": "Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.",
-  "items": [
-   "Cadência de quadros mais regular em diferentes frequências de monitor."
   ]
  }
 ]

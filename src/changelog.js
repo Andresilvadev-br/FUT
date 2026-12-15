@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.5",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Background Save",
+    "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Salvamento do progresso em segundo plano com proteção de revisão e backup."
+    ],
+    "otimizacoes": [
+      "Sincronização de quadros próxima à frequência nativa e menos trabalho repetitivo do motor e do áudio."
+    ],
+    "correcoes": [
+      "Compatibilidade com saves anteriores e fallback de gravação normal; fluidez ainda em homologação."
+    ]
+  },
+  {
     "version": "2.15.4",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · Anti-Stutter Audit",
