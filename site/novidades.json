@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.6.0",
+  "date": "2026-12-15",
+  "title": "Banco de 12, nacionalidade no mercado e celular deitado sem cortes",
+  "summary": "O banco de reservas do treinador agora tem até 12 jogadores, o mercado ganha filtro por nacionalidade para respeitar a regra de estrangeiros e as telas no celular deitado cabem inteiras, sem botão ou texto cortado. O site do jogo também foi todo reformulado.",
+  "items": [
+   "Banco de reservas com até 12 jogadores para o treinador.",
+   "Filtro de nacionalidade no mercado: do país do clube, estrangeiros ou um país.",
+   "Celular deitado: filtros do mercado, ações da lista, elenco, táticas, finanças e estádio cabem na tela."
+  ]
+ },
+ {
   "version": "2.5.0",
   "date": "2026-12-15",
   "title": "Lances mais fiéis, gandulas e 8x sem atraso",
@@ -30,17 +41,6 @@
    "Novas jogadas na animação: tabela, inversão de jogo com bola longa e recuo para o goleiro quando o time é pressionado.",
    "Faixas de transmissão nas cores do clube: ao vivo, substituição, cartões, lesão e estatísticas no intervalo e no fim.",
    "Bateria da torcida, som de chute, trave e rede, e apito curto nas faltas e impedimentos."
-  ]
- },
- {
-  "version": "2.2.0",
-  "date": "2026-12-15",
-  "title": "Beira do campo viva e torcida com identidade",
-  "summary": "Os técnicos ganham temperamento e reagem ao placar, a comissão e os reservas aparecem ao lado do banco, a comemoração do gol depende do momento do jogo e as torcidas dos clubes brasileiros cantam com seus apelidos.",
-  "items": [
-   "Auxiliar técnico, quarto árbitro, isopor com garrafas, reservas no banco e dois jogadores aquecendo de colete.",
-   "Comemoração conforme o placar: perdendo, quem marcou busca a bola no gol; no empate ou na virada, festa longa; na goleada, comemoração contida.",
-   "As faixas da torcida ficam penduradas na arquibancada, à vista, e o setor visitante mostra o apelido do clube de fora."
   ]
  }
 ]

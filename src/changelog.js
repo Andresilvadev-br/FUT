@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.6.0',
+    date: '2026-12-15',
+    title: 'Banco de 12, nacionalidade no mercado e celular deitado sem cortes',
+    summary: 'O banco de reservas do treinador agora tem até 12 jogadores, o mercado ganha filtro por nacionalidade para respeitar a regra de estrangeiros e as telas no celular deitado cabem inteiras, sem botão ou texto cortado. O site do jogo também foi todo reformulado.',
+    highlights: [
+      { demo: 'steps', title: 'Banco com 12 reservas', text: 'Escolha até 12 reservas na Escalação e use todos nas substituições. Em saves antigos, o banco que você montou ganha os três melhores que sobraram.' },
+      { demo: 'steps', title: 'Mercado por nacionalidade', text: 'Filtre só jogadores do país do seu clube, só estrangeiros ou um país específico. A sigla da nacionalidade aparece ao lado do nome.' }
+    ],
+    novidades: [
+      'Banco de reservas com até 12 jogadores para o treinador.',
+      'Filtro de nacionalidade no mercado: do país do clube, estrangeiros ou um país.'
+    ],
+    melhorias: [
+      'Celular deitado: filtros do mercado, ações da lista, elenco, táticas, finanças e estádio cabem na tela.',
+      'Site novo, com capturas atuais da partida 2.5D e as novidades de cada versão.'
+    ],
+    otimizacoes: [],
+    correcoes: [
+      'Botão Oferta e textos dos filtros cortados no mercado com o celular deitado.',
+      'Campo de nome do estádio fora da tela no celular deitado.'
+    ]
+  },
+  {
     version: '2.5.0',
     date: '2026-12-15',
     title: 'Lances mais fiéis, gandulas e 8x sem atraso',
