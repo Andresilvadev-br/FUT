@@ -1,0 +1,41 @@
+name: Validar checkpoint leve da partida
+on:
+  push:
+    branches: ['fix/lightweight-live-checkpoints']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: lightweight-live-checkpoints
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar motor de referência
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Testes e build
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm ci
+          node --check src/saves.js
+          node --check src/app.js
+          npm test
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+          npm run build
+      - name: Validar recuperação no Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          node tools/audit-live-checkpoints.cjs
+          node tools/audit-background-save.cjs
