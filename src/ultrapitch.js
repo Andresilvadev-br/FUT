@@ -356,7 +356,7 @@ globalThis.UltraPitch = (() => {
   /* ======================= Áudio sintetizado ======================= */
   // Torcida (ruído filtrado que respira com a emoção do jogo), apito e comemoração. Começa só depois de um toque/clique.
   const Audio = (() => {
-    let ac = null, master = null, crowdGain = null, crowdFilter = null, noise = null, level = .25, enabled = false, unlocked = false;
+    let ac = null, master = null, crowdGain = null, crowdFilter = null, noise = null, level = .25, enabled = false, unlocked = false, crowdAt = -Infinity;
     const vol = () => { const a = get().audio; return a.master; };
     function unlock() { unlocked = true; if (ac?.state === 'suspended') ac.resume().catch(() => {}); }
     if (globalThis.addEventListener) { addEventListener('pointerdown', unlock, { capture: true, passive: true }); addEventListener('keydown', unlock, { capture: true }); }
@@ -381,6 +381,8 @@ globalThis.UltraPitch = (() => {
       level = target;
       if (!enabled || !ensure()) return;
       const a = get().audio, now = ac.currentTime;
+      if (now - crowdAt < .05 && now >= crowdAt) return;
+      crowdAt = now;
       master.gain.setTargetAtTime(a.master, now, .1);
       crowdGain.gain.setTargetAtTime((.04 + target * .3) * a.crowd * (.4 + a.ambience * .6), now, .35);
       crowdFilter.frequency.setTargetAtTime(500 + target * 900, now, .4);
@@ -511,6 +513,14 @@ globalThis.UltraPitch = (() => {
   }
   // Orçamento visual: reage a pressão de CPU ou intervalos perdidos, não reduz a frequência do jogo.
   // Histerese evita oscilar a resolução a cada quadro. O fundo de alta definição continua em cache.
+  // Em 60/59,94 Hz o limitador de 60 FPS não pode descartar um VSync.
+  // Quando o perfil pede uma taxa próxima da nativa, renderiza cada callback.
+  function presentationCap(fps, refresh) {
+    if (!fps || fps >= refresh * .97) return 0;
+    // Uma cadência inteira de VSync evita alternar, por exemplo, 8,3/16,7 ms.
+    const divisor = Math.max(1, Math.round(refresh / fps)), aligned = refresh / divisor;
+    return Math.abs(aligned - fps) <= 10 ? aligned : fps;
+  }
   function renderBudget(b, now, work, gap, target, expectedGap) {
     const ms = 1000 / target;
     b.scale ??= 1; b.changed ??= -Infinity; b.hot ??= 0; b.cool ??= 0;
@@ -1608,7 +1618,8 @@ globalThis.UltraPitch = (() => {
           stats.samples.length = 0;
         }
       }
-      if (!frameDue(v.frameClock, now, v.q.fps)) return false;
+      const cap = presentationCap(v.q.fps, stats.refresh);
+      if (!frameDue(v.frameClock, now, cap)) return false;
       const started = performance.now();
       const dtMs = v.last ? Math.max(0, now - v.last) : 16;
       v.last = now;
@@ -1662,7 +1673,7 @@ globalThis.UltraPitch = (() => {
       drawIntro(c, state);
       // Mede custo real de CPU e cadência dos quadros; não confunde a montagem inicial com queda sustentada.
       const refresh = stats.refresh;
-      const target = Math.min(refresh, v.q.fps || refresh);
+      const target = Math.min(refresh, cap || refresh);
       const expectedGap = Math.ceil(refresh / target - .001) * 1000 / refresh;
       stats.work = performance.now() - started; stats.gap = dtMs; stats.target = target;
       if (!rebuilding && dtMs < 250 && callGap >= 0) renderBudget(v.budget, now, stats.work, dtMs, target, expectedGap);
@@ -3173,7 +3184,7 @@ globalThis.UltraPitch = (() => {
     QUALITY, DEFAULTS, get, set, reset, sanitize, onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     exportProfile, importProfile, profiles, saveProfile, loadProfile, deleteProfile,
     active, isMobile, quality, reduced,
-    palette, stadiumFor, shortName, createView, frameDue, renderBudget, Audio,
+    palette, stadiumFor, shortName, createView, frameDue, presentationCap, renderBudget, Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
     distinctMatches, gridLayout, camera, ARCHITECTURES: US.ARCHITECTURES, STADIUM_FAMILIES: US.FAMILIES,
   };

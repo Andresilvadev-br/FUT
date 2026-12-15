@@ -2874,7 +2874,7 @@
   // Minuto "global" da rodada para os jogos do modelo rápido (que só têm o minuto dos gols).
   const matchMinute = match => match.finished ? (match.period > 2 ? 120 : 90) : Math.min(match.period > 2 ? 120 : 90, match.elapsedMinute);
   function roundMinute() {
-    const featured = live.entries[live.focus]?.match || live.entries.find(entry => entry.match)?.match;
+    const featured = live.entries[live.focus]?.match || live.activeEntries[0]?.[1].match;
     return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
   }
   /* Painéis: cada competição com jogo de treinador humano vira um painel, com relógio próprio.
@@ -3322,7 +3322,7 @@
   // Celular: um treinador só (carreira nova) e uma tela só (saves antigos com mais treinadores mostram o jogo em destaque).
   function coachLimit() { return document.documentElement.dataset.mob ? 1 : V2.MAX_COACHES; }
   function upMatches() {
-    const list = UltraPitch.distinctMatches(live.entries.map(entry => entry.match ? entry : null), humanTeams());
+    const list = live.upDistinct ||= UltraPitch.distinctMatches(live.entries.map(entry => entry.match ? entry : null), humanTeams());
     if (document.documentElement.dataset.mob && list.length > 1) return [list.includes(live.focus) ? live.focus : list[0]];
     const order = live.upOrder?.filter(index => list.includes(index)) || [];
     return [...order, ...list.filter(index => !order.includes(index))];
@@ -4111,7 +4111,7 @@
   window.__brasfcTest = { live: () => live && { slow: Boolean(live.slow && performance.now() < live.slow.until), speed: live.speed, syncWait: live.syncWait || 0, tick: live.tick, introWait: live.introWait, intro: live.mms?.map(mm => mm.dir.intro), paused: live.paused, mms: live.mms?.length }, draft: () => draft, invade: kind => { live?.mms?.[0]?.view.invade(kind); live?.mms?.[0]?.dir.invasion(kind); }, catalog: () => activeCatalog(),
     mms: () => (live?.mms || []).map(mm => ({ dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, scale: mm.scale, connected: mm.root.isConnected })), mm: () => { const mm = live?.mms?.[0]; return mm && { dir: mm.dir, match: live.entries[mm.index].match, clock: mm.el.clock.textContent, feed: live.mmFeed[mm.index], view: mm.view, model: upModel(mm.index) }; },
     sub: side => { const mm = live?.mms?.[0]; if (!mm) return null; const match = live.entries[mm.index].match, squad = V2.liveSquad(match, side), out = squad.onPitch.find(item => item.slotPos !== 'GOL'), inn = squad.bench[0]; if (!out || !inn) return null; V2.liveDecide(match, side, { sub: { out: out.id, in: inn.id } }); return { out: out.id, in: inn.id }; }, results: () => career?.results.map(r => [r.home, r.away, r.hg, r.ag].join(':')) || [] }; // testes visuais: montar carreiras específicas (ex.: confronto direto)
-  window.__brasfcLive = () => ({ ...liveStats, tickCredit: live?.tickCredit || 0, pacePressure: live?.pacePressure ?? 1, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
+  window.__brasfcLive = () => ({ ...liveStats, saveWorkerReady: !!saveWorker?.ready, workerSaves, workerFallbacks, tickCredit: live?.tickCredit || 0, pacePressure: live?.pacePressure ?? 1, timers: live ? 1 : 0, queue: live?.queue.length ?? 0, subs: live?.subs ?? null, actor: live?.actor ?? null, stop: live?.batchId ?? 0 });
   function liveFrame(now) {
     if (!live) return;
     const current = live;
@@ -4207,8 +4207,8 @@
     const step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
-    for (const [index, entry] of live.entries.entries()) {
-      if (!entry.match || (sequential && entry.panel !== live.stage)) continue;
+    for (const [index, entry] of live.activeEntries) {
+      if (sequential && entry.panel !== live.stage) continue;
       const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
       const stopAtBreak = () => entry.match.phase === 'half_time' && (entry.breakPeriod || 0) < entry.match.period && ['home', 'away'].some(side => isHuman(entry.fixture[side]));
@@ -4249,7 +4249,7 @@
     if (live.subs === null && live.queue.length && interventionReady()) openIntervention();
     // Uma liga por vez: a da vez terminou, espera o clique para começar a próxima.
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
-    const running = live.entries.some(entry => entry.match && !entry.match.finished);
+    const running = live.activeEntries.some(([, entry]) => !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
     const forceSave = live.paused || live.waiting || live.done;
     if (forceSave || !live.mm) saveLiveProgress(forceSave);
@@ -4283,15 +4283,43 @@
     if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1000 });
     else setTimeout(run, 0);
   }
+  // O motor ao vivo altera o match e o liveLog, não a carreira de base.
+  // O worker carrega a última revisão persistida e grava o mesmo formato completo.
+  // A thread gráfica transmite somente o pequeno log de progresso.
+  async function writeLiveCheckpoint() {
+    const target = saveId, base = savedState, log = structuredClone(career.liveLog);
+    if (!saveWorker?.ready || !base?.liveLog || base.year !== log.year || base.week !== log.week || base.liveLog.engine !== log.engine) return remember(true);
+    const summary = saveSummary(target, career);
+    const writing = writeTail.then(async () => {
+      const started = performance.now();
+      const result = await saveWorker.checkpoint(target, log, summary, saveRevision);
+      if (target !== saveId) throw Error('A carreira ativa mudou durante o salvamento.');
+      saves = result.saves;
+      savedState = { ...savedState, liveLog: log };
+      saveRevision = result.revision;
+      workerSaves++;
+      if (perfAudit) perfSample('saveWorkerWall', performance.now() - started);
+    });
+    writeTail = writing.catch(() => {});
+    try { await writing; }
+    catch (error) {
+      workerFallbacks++;
+      saveWorker?.close(); saveWorker = null;
+      // A gravação normal conserva a verificação de revisão: não sobrescreve
+      // uma carreira alterada por outra janela, mesmo se o worker tiver falhado.
+      if (target === saveId) await remember(true);
+      else throw error;
+    }
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || pending || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
     if (progressWrite) {
-      if (force) progressWrite.then(() => saveLiveProgress(true));
+      if (force) { const current = live; progressWrite.then(() => { if (live === current) saveLiveProgress(true); }); }
       return;
     }
     live.savedAt = Date.now();
     recordLiveProgress();
-    progressWrite = remember(true).catch(fail).finally(() => { progressWrite = null; });
+    progressWrite = (force ? remember(true) : writeLiveCheckpoint()).catch(fail).finally(() => { progressWrite = null; });
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') saveLiveProgress(true); });
   window.addEventListener('pagehide', () => saveLiveProgress(true));
@@ -4327,6 +4355,7 @@
     const focus = panels[0]?.matches[0] ?? -1;
     const anyHuman = entries.some(entry => entry.match);
     live = { round, week: round.week, entries, panels, stage: 0, waiting: false, expanded: null, focus: focus >= 0 ? focus : entries.findIndex(entry => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, actor: null, forced: false, queue: [], batch: [], pick: null, pickSide: null, filter: 'pais', acc: 0, dirty: true };
+    live.activeEntries = [...entries.entries()].filter(([, entry]) => !!entry.match);
     if (!anyHuman) {
       // Nenhum treinador humano joga: mostra os jogos mais importantes da semana, com seletor de competição.
       live.filter = liveGroups()[0]?.comp || 'todos';
@@ -4570,7 +4599,8 @@
     return { id, updated: Date.now(), year: state.year, week: state.week, coaches: state.coaches.length,
       label: state.coaches.map(coach => state.clubs[coach.clubId]?.name || coach.name + ' (sem clube)').join(' / ') };
   }
-  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve();
+  let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve(), saveWorker = null;
+  let workerSaves = 0, workerFallbacks = 0;
   function remember(quiet = false) {
     const writing = write();
     return quiet ? writing : cinema.saving(writing);
@@ -6135,6 +6165,7 @@
   }
   async function load() {
     db = await connectStorage();
+    saveWorker = db ? V2Saves.background?.() : null;
     saveStore = db ? V2Saves.indexed(db) : V2Saves.local({
       getItem: name => localStorage.getItem(name),
       setItem: (name, value) => localStorage.setItem(name, value)

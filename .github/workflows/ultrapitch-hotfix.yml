@@ -1,4 +1,4 @@
-name: Preparar hotfix UltraPitch 2.15.4
+name: Preparar hotfix UltraPitch 2.15.5
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: ultrapitch-hotfix-2-15-4
+  group: ultrapitch-hotfix-2-15-5
   cancel-in-progress: false
 
 jobs:
@@ -30,26 +30,26 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          if [[ "$version" != "2.15.3" && "$version" != "2.15.4" ]]; then
+          if [[ "$version" != "2.15.4" && "$version" != "2.15.5" ]]; then
             echo "::error::Versão inesperada ($version); não sobrescrever outra atualização."
             exit 1
           fi
-          if [[ "$version" == "2.15.3" ]]; then
-            npm version 2.15.4 --no-git-tag-version --ignore-scripts
+          if [[ "$version" == "2.15.4" ]]; then
+            npm version 2.15.5 --no-git-tag-version --ignore-scripts
           fi
           node <<'NODE'
           const fs = require('node:fs');
           const path = 'src/changelog.js';
           let source = fs.readFileSync(path, 'utf8');
-          if (!/["']?version["']?\s*:\s*["']2\.15\.4["']/.test(source)) {
+          if (!/["']?version["']?\s*:\s*["']2\.15\.5["']/.test(source)) {
             const entry = {
-              version: '2.15.4', date: '2026-12-15',
-              title: 'UltraPitch 2D · Anti-Stutter Audit',
-              summary: 'Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.',
+              version: '2.15.5', date: '2026-12-15',
+              title: 'UltraPitch 2D · Background Save',
+              summary: 'Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.',
               highlights: [], novidades: [],
-              melhorias: ['Estatísticas incrementais e reaproveitamento dos quadros de replay.'],
-              otimizacoes: ['Colisões do entorno mais eficientes, cache de cores e descarte de faixas da torcida fora da câmera.'],
-              correcoes: ['Evita reconstruções desnecessárias do canvas e instrumenta picos de processamento; fluidez ainda em homologação.']
+              melhorias: ['Salvamento do progresso em segundo plano com proteção de revisão e backup.'],
+              otimizacoes: ['Sincronização de quadros próxima à frequência nativa e menos trabalho repetitivo do motor e do áudio.'],
+              correcoes: ['Compatibilidade com saves anteriores e fallback de gravação normal; fluidez ainda em homologação.']
             };
             const marker = 'window.BRASFC_CHANGELOG = [';
             if (!source.includes(marker)) throw Error('Manifesto de novidades inesperado');
@@ -69,7 +69,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src/changelog.js site/jogar/index.html site/novidades.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.4"
+            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.5"
             git push origin HEAD:main
           fi
           git fetch origin main
