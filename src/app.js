@@ -3491,6 +3491,11 @@
   function mobileMount() {
     const roots = [...document.querySelectorAll('#live .upx')];
     if (!live) return;
+    for (const old of live.mms || []) {
+      old.view.destroy?.();
+      for (const timer of ['bubbleTimer', 'lowerTimer', 'goalTimer', 'scoreTimer']) clearTimeout(old[timer]);
+    }
+    live.upViews = {};
     if (!roots.length) { live.mm = null; live.mms = []; live.introWait = false; UltraPitch?.Audio.setEnabled(false); return; }
     live.mmDir ||= {}; live.mmFeed ||= {}; live.upViews ||= {};
     live.mms = roots.map(root => {
@@ -3634,7 +3639,8 @@
       if (changed && umx && !reduceMotion()) { try { umx.animate(mm.el.score, { scale: 1 }, { spring: 'wobble', from: { scale: 1.45 } }); } catch { /* sem animação */ } }
     }
     upClock(mm, match, clock);
-    mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + '%';
+    const progress = Math.round((match.finished ? 1 : clock.progress) * 100) + '%';
+    if (mm.el.progress.style.width !== progress) mm.el.progress.style.width = progress;
     if (!mm.el.stats.closest('.upx-float')?.hidden) {
       const stats = mobileStats(view);
       if (stats !== mm.stats) { mm.el.stats.innerHTML = stats; mm.stats = stats; }
@@ -3761,7 +3767,11 @@
     el.className = 'mm-banner show ' + side + ' ' + view;
     // Placar: o lado que marcou acende por alguns segundos.
     const cell = mm.root.querySelector('.upx-team.' + side);
-    if (cell) { cell.classList.remove('scored'); void cell.offsetWidth; cell.classList.add('scored'); setTimeout(() => cell.classList.remove('scored'), 3200); }
+    if (cell) {
+      cell.classList.add('scored');
+      clearTimeout(mm.scoreTimer);
+      mm.scoreTimer = setTimeout(() => cell.classList.remove('scored'), 3200);
+    }
     mm.root.classList.add('goal-' + side);
     clearTimeout(mm.goalTimer);
     mm.goalTimer = setTimeout(() => { release(el); el.classList.remove('show'); mm.root.classList.remove('goal-home', 'goal-away'); }, 2600 / Math.sqrt(Math.max(1, live?.speed || 1) / 2 + .5));
@@ -4000,8 +4010,9 @@
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
     if (match.events.length > dir.seen) {
-      for (const event of match.events.slice(Math.max(0, dir.seen))) mobileEvent(event, entry, mm);
-      dir.seen = match.events.length;
+      const end = match.events.length;
+      for (let i = Math.max(0, dir.seen); i < end; i++) mobileEvent(match.events[i], entry, mm);
+      dir.seen = end;
     }
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === 'half_time');
@@ -4034,7 +4045,9 @@
     if (dir.ended && !mm.endSeen) { mm.endSeen = true; live.dirty = true; }
     if (live.done && live.doneAt && !live.screenTimeout && performance.now() - live.doneAt > 45000) { live.screenTimeout = true; live.dirty = true; }
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf ||= tick => V2.eventClock(match, tick).label });
+    const renderState = mm.renderState ||= { dir, labels: mm.labels, clockOf: tick => V2.eventClock(match, tick).label };
+    renderState.flash = flash; renderState.running = running && !frozen; renderState.minute = mm.minute;
+    mm.view.draw(renderState, live.last ?? performance.now());
   }
   // Jogos que o motor já encerrou mas a tela ainda está mostrando (a animação alcança o apito final logo depois).
   // O Continuar só libera quando todos chegam ao fim na tela; por segurança, nunca prende a rodada mais de 45 s.
@@ -4044,7 +4057,7 @@
     if (performance.now() - live.doneAt > 45000) return 0;
     return (live.mms || []).filter(mm => mm.root.isConnected && !mm.dir.ended).length;
   }
-  function liveMarkup() {
+  function liveControls() {
     if (!live) return '';
     const upcoming = live.waiting ? live.panels[nextStage()] : null;
     const onScreen = screensRunning();
@@ -4052,8 +4065,12 @@
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
       btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') +
         '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn('Tela de jogo', 'screen-ui', '', 'small');
+    return controls;
+  }
+  function liveMarkup() {
+    if (!live) return '';
     const mode = live.subs !== null ? ' subs-mode' : upLive() && mobileFocus() >= 0 ? ' mm-mode up-mode' : splitView() ? ' split-mode' : '';
-    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + '</footer></section></div>';
+    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + liveControls() + '</footer></section></div>';
   }
   /* Simulação e desenho separados: o relógio do jogo avança em passos fixos de 100 ms (o mesmo ritmo em qualquer monitor)
      e a tela só é redesenhada no quadro do monitor (60 a 500 Hz) em que algo mudou. */
@@ -4078,14 +4095,17 @@
     current.acc = running ? current.acc + elapsed : 0;
     let steps = 0;
     const stepMs = current.mm ? MOBILE_STEP : SIM_STEP;
-    while (live === current && current.acc >= stepMs && steps < 8) {
+    // Nunca despejar vários lotes da simulação no mesmo quadro 2.5D após um atraso.
+    const maxSteps = current.mm ? 1 : 8;
+    if (current.mm) current.acc = Math.min(current.acc, stepMs * 2);
+    while (live === current && current.acc >= stepMs && steps < maxSteps) {
       current.acc -= stepMs; steps++;
       const start = performance.now();
       liveTick(false);
       const spent = performance.now() - start;
       liveStats.steps++; liveStats.simMs += spent; liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
     }
-    if (steps >= 8) current.acc = 0; // PC lento: perde quadros em vez de acumular atraso
+    if (!current.mm && steps >= 8) current.acc = 0; // modo clássico: limita a recuperação
     if (live === current && current.dirty) {
       current.dirty = false;
       const start = performance.now();
@@ -4119,7 +4139,7 @@
     const step = TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => { if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step; });
-    for (const entry of live.entries) {
+    for (const [index, entry] of live.entries.entries()) {
       if (!entry.match || (sequential && entry.panel !== live.stage)) continue;
       const until = live.panels[entry.panel]?.tick ?? live.tick;
       // No intervalo de um jogo com treinador humano, o jogo para e abre a tela de substituições.
@@ -4127,23 +4147,28 @@
       const needsCoach = event => !entry.match.finished && isHuman(entry.fixture[event.side]) &&
         (event.type === 'red' || (event.type === 'injury' && !entry.match.teams[event.side].ai));
       // Parada do treinador esperando a animação chegar nela: o motor deste jogo espera junto (decisão no mesmo minuto).
-      const held = live.queue.some(item => item.entry === live.entries.indexOf(entry));
+      const held = live.queue.some(item => item.entry === index);
       // Depois de uma parada (intervalo, treinador), o motor alcança o relógio aos poucos (no máximo 2 passos por
       // quadro): de uma vez só despejava minutos de lances e a animação ficava muito para trás em 4x/8x.
       let budget = step * 2;
       while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak() && budget-- > 0) {
         const count = entry.match.events.length;
         entry.match.step();
-        if (entry.match.events.length > count && entry.match.events.slice(count).some(needsCoach)) break;
+        let intervene = false;
+        for (let i = count; i < entry.match.events.length; i++) if (needsCoach(entry.match.events[i])) { intervene = true; break; }
+        if (intervene) break;
       }
-      const index = live.entries.indexOf(entry);
-      // Gol: o cartão do treinador acende por alguns segundos de jogo (sem atrasar a partida).
-      const goals = entry.match.events.filter(event => event.type === 'goal').length;
-      if (goals > (entry.goalsSeen || 0)) entry.goalTick = live.tick;
-      entry.goalsSeen = goals;
-      // Expulsões e lesões do quadro (as de antes do intervalo entram na fila antes dele).
+      // Processa apenas o sufixo de eventos novo, sem percorrer todos os gols a cada lote.
       const events = entry.match.events;
-      for (const event of events.slice(entry.checkedEvents || 0)) {
+      let goals = entry.goalsSeen || 0;
+      const goalCursor = entry.goalCursor ?? 0;
+      if (goalCursor > events.length) goals = 0;
+      for (let i = goalCursor > events.length ? 0 : goalCursor; i < events.length; i++) if (events[i].type === 'goal') goals++;
+      if (goals > (entry.goalsSeen || 0)) entry.goalTick = live.tick;
+      entry.goalsSeen = goals; entry.goalCursor = events.length;
+      // Expulsões e lesões do quadro (as de antes do intervalo entram na fila antes dele).
+      for (let i = entry.checkedEvents || 0; i < events.length; i++) {
+        const event = events[i];
         if (needsCoach(event)) queueIntervention(index, event.side, event.type);
       }
       entry.checkedEvents = events.length;
@@ -4158,7 +4183,9 @@
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
     const running = live.entries.some(entry => entry.match && !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
-    saveLiveProgress(live.paused || live.waiting || live.done);
+    const forceSave = live.paused || live.waiting || live.done;
+    if (forceSave || !live.mm) saveLiveProgress(forceSave);
+    else scheduleLiveProgress();
     if (paint) paintLive(); else live.dirty = true;
   }
   // Registro da rodada ao vivo no save: decisões do treinador e minuto atual, para retomar se o jogo fechar.
@@ -4179,6 +4206,14 @@
     log.queue = live.queue.map(({ entry, side, reason }) => ({ entry, side, reason }));
   }
   let progressWrite;
+  function scheduleLiveProgress() {
+    if (!live || live.saveScheduled || progressWrite || !career.liveLog || Date.now() - (live.savedAt || 0) < 4000) return;
+    const current = live; current.saveScheduled = true;
+    const run = () => { current.saveScheduled = false; if (live === current) saveLiveProgress(); };
+    // O clone síncrono do save não deve acontecer dentro do callback de renderização.
+    if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 1000 });
+    else setTimeout(run, 0);
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || pending || (!force && Date.now() - (live.savedAt || 0) < 4000)) return;
     if (progressWrite) {
@@ -4231,7 +4266,7 @@
     // Entrada dos times (UltraPitch): o relógio espera o campo montar e os times saírem do túnel.
     live.introWait = resumeAt === null && upLive() && window.UltraPitch.get().entrance && !window.UltraPitch.reduced();
     // Gols já marcados (rodada retomada) não acendem o cartão de novo.
-    for (const entry of entries) if (entry.match) entry.goalsSeen = entry.match.events.filter(event => event.type === 'goal').length;
+    for (const entry of entries) if (entry.match) { entry.goalsSeen = entry.match.events.filter(event => event.type === 'goal').length; entry.goalCursor = entry.match.events.length; }
     if (resumeAt !== null) {
       live.tick = resumeAt;
       live.paused = true;
@@ -4286,6 +4321,14 @@
     // Os botões do rodapé só são redesenhados quando mudam: recriá-los a cada quadro engolia cliques.
     const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? 'u' + upMatches().join(',') + '|' + live.upFeature + '|' + (document.documentElement.dataset.mob || '') : ''].join('|') : '';
     const current = node.querySelector('.live');
+    // Pausa, velocidade e fim da partida só alteram o rodapé. Não recriar canvases, estádio e diretor.
+    const layoutKey = live.subs === null && upLive() && mobileFocus() >= 0
+      ? [upMatches().join(','), live.upFeature, live.expanded, document.documentElement.dataset.mob || ''].join('|') : '';
+    if (current && node.dataset.controls && layoutKey && node.dataset.upLayout === layoutKey && live.mm && node.dataset.controls !== controls) {
+      const footer = current.querySelector('footer.actions');
+      if (footer) { const html = liveControls(); if (footer.innerHTML !== html) footer.innerHTML = html; }
+      node.dataset.controls = controls;
+    }
     if (!current || node.dataset.controls !== controls) {
       // Redesenho completo (pausa, velocidade, substituições): mantém a rolagem da lista de jogos e de cada painel.
       if (current && !current.classList.contains('subs-mode')) {
@@ -4294,6 +4337,7 @@
       }
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
+      node.dataset.upLayout = layoutKey;
       if (live) { live.parts = null; live.mainHtml = live.subs !== null ? liveMain() : null; }
       mobileMount();
       const main = node.querySelector('.live-main');
@@ -4586,7 +4630,13 @@
     if (draft.coaches.some(coach => !coach.name.trim() || !coach.clubId)) throw Error('Preencha o nome e escolha o clube de cada treinador.');
   }
   function stopLive() {
-    if (live) cancelAnimationFrame(live.frame);
+    if (live) {
+      cancelAnimationFrame(live.frame);
+      for (const mm of live.mms || []) {
+        mm.view.destroy?.();
+        for (const timer of ['bubbleTimer', 'lowerTimer', 'goalTimer', 'scoreTimer']) clearTimeout(mm[timer]);
+      }
+    }
     live = null;
     cinema.gameActive(false);
   }
