@@ -88,3 +88,26 @@ test('estádio pelo clube: capacidade define o tamanho, obras definem o resto; s
   assert.match(p.primary, /^#[0-9a-f]{6}$/);
   assert.notEqual(big.kits.home, big.kits.away);
 });
+
+test('torcidas: os 64 clubes brasileiros do banco oficial têm alcunhas conferidas, com fonte; o estádio usa as faixas', () => {
+  require('../src/torcidas.js');
+  const table = globalThis.BRASFC_FAN_IDENTITY;
+  const keys = Object.keys(table);
+  assert.equal(keys.length, 64);
+  for (const key of keys) {
+    const fan = table[key];
+    assert.match(key, /^bra\/[a-z0-9-]+$/);
+    assert.ok(fan.apelidos.length >= 1, key + ' sem alcunha');
+    for (const nick of fan.apelidos) assert.ok(nick.length >= 2 && nick.length <= 28 && !/[<>[\]{}|=]|http/.test(nick), key + ': ' + nick);
+    assert.ok(fan.mosaico === null || /^[A-ZÀ-Ü]{3,6}$/.test(fan.mosaico), key + ' mosaico ' + fan.mosaico);
+    assert.match(fan.fonte, /^pt\.wikipedia\.org\/wiki\//);
+  }
+  const sport = UP.stadiumFor({ id: 'bra/sport', name: 'Sport', colors: ['#d40000', '#000000'] }, { id: 'bra/nautico', name: 'Náutico', colors: ['#d40000', '#ffffff'] }, { capacity: 30000 });
+  assert.ok(sport.chants.every(text => table['bra/sport'].apelidos.map(t => t.toUpperCase()).includes(text)), JSON.stringify(sport.chants));
+  assert.equal(sport.awayBanner, 'ALVIRRUBRO');
+  assert.equal(UP.stadiumFor({ id: 'bra/flamengo', name: 'Flamengo' }, { name: 'X' }, { capacity: 70000 }).mosaic, 'MENGÃO');
+  // Clube sem entrada (fictício, criado ou de patch): nome do clube, sem inventar tradição.
+  const own = UP.stadiumFor({ id: 'meu-clube', name: 'Vila do Sol' }, { name: 'Outro' }, { capacity: 20000 });
+  assert.equal(own.fan, null);
+  assert.ok(own.chants.every(text => !Object.values(table).some(fan => fan.apelidos.map(t => t.toUpperCase()).includes(text))));
+});

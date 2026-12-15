@@ -264,10 +264,10 @@ globalThis.UltraPitch = (() => {
     const raw = table && Object.hasOwn(table, key) ? table[key] : null;
     if (!raw) return null;
     const names = (raw.apelidos || []).map(t => String(t).toUpperCase());
-    const faixas = [...names, ...(raw.torcida ? [String(raw.torcida).toUpperCase()] : [])].filter(Boolean);
+    const short = names.filter(t => t && t.length <= 20), faixas = short.length >= 2 ? short : names.filter(Boolean); // faixa longa fica espremida
     if (!faixas.length) return null;
-    const mosaico = names.find(t => t.length <= 6 && /^[A-ZÀ-Ü ]+$/.test(t)) || null;
-    return { faixas, mosaico, apelidos: raw.apelidos || [], torcida: raw.torcida || '', fonte: raw.fonte || '' };
+    const mosaico = raw.mosaico ? String(raw.mosaico).toUpperCase().slice(0, 6) : null;
+    return { faixas, mosaico, apelidos: raw.apelidos || [], fonte: raw.fonte || '' };
   }
   function stadiumFor(home, away, info = {}) {
     const cfg = get(), look = packLook(home) || {}, seed = hash(home?.id || home?.name || 'x');
@@ -307,7 +307,7 @@ globalThis.UltraPitch = (() => {
       seats: look.stadium?.seats || hp.primary,
       structure: look.stadium?.structure || (architecture === 'modesto' ? '#7c7468' : architecture === 'arena' ? '#2a2f37' : '#59595f'),
       chants: cfg.bannerText ? [cfg.bannerText, ...chants.slice(1)] : chants,
-      mosaic: look.mosaic || fan?.mosaico || shortName(home?.name).slice(0, 4).toUpperCase(), fan: fan || null,
+      awayBanner: (fanIdentity(away)?.faixas.find(t => t.length <= 14) || shortName(away?.name)).toUpperCase(), mosaic: look.mosaic || fan?.mosaico || (shortName(home?.name).length <= 6 ? shortName(home?.name) : shortName(home?.name).slice(0, 4)).toUpperCase(), fan: fan || null,
       grass: look.grass || cfg.grass,
       look, homeName: home?.name || '', awayName: away?.name || '',
     };
@@ -763,6 +763,22 @@ globalThis.UltraPitch = (() => {
       const isAway = s => s.piece.side === awaySide && ((s.fa + s.fb) / 2 > (awaySide === 6 ? .58 : .08)) && ((s.fa + s.fb) / 2 < (awaySide === 6 ? .92 : .42));
       const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)];
       v.sectors = [];
+      // mosaico: o texto vira uma máscara e cada torcedor do anel de cima levanta o cartão da cor certa
+      const farPiece = plan.pieces.find(pc => pc.side === 0), farTop = farPiece ? farPiece.tiers.length - 1 : -1;
+      let card = null;
+      if (mosaic && farPiece && m.mosaic) {
+        const [d0, d1, h0, h1] = farPiece.tiers[farTop];
+        const box = [P(0, .2, d0, h0), P(0, .8, d0, h0), P(0, .8, d1, h1), P(0, .2, d1, h1)];
+        const roofed = plan.roof && plan.roof.sides.includes(0); // a beirada da cobertura esconde o topo do anel
+        const x0 = Math.min(...box.map(p => p[0])), x1 = Math.max(...box.map(p => p[0])), y0 = Math.min(...box.map(p => p[1])), y1 = Math.max(...box.map(p => p[1]));
+        const mw = Math.ceil(W), mh = Math.ceil(H), mk = off(mw, mh), mc = mk.getContext('2d');
+        let size = (y1 - y0) * (roofed ? .47 : .8); mc.font = '900 ' + size + 'px system-ui, sans-serif';
+        const tw = mc.measureText(m.mosaic).width; if (tw > (x1 - x0) * .96) { size *= (x1 - x0) * .96 / tw; mc.font = '900 ' + size + 'px system-ui, sans-serif'; }
+        mc.fillStyle = '#fff'; mc.textAlign = 'center'; mc.textBaseline = 'middle'; mc.fillText(m.mosaic, (x0 + x1) / 2, y0 + (y1 - y0) * (roofed ? .73 : .54));
+        const data = mc.getImageData(0, 0, mw, mh).data;
+        const base = m.home.primary, ink = Math.abs(luma(m.home.primary) - luma(m.home.secondary)) > .28 ? m.home.secondary : luma(base) > .5 ? '#111418' : '#f4f4f2';
+        card = (x, y) => { const xi = Math.round(x), yi = Math.round(y); return xi >= 0 && yi >= 0 && xi < mw && yi < mh && data[(yi * mw + xi) * 4 + 3] > 110 ? ink : base; };
+      }
       const struct = shade(plan.arch.structure, night ? -.55 : 0);
       for (let f = 0; f < 2; f++) {
         const c = frames[f].getContext('2d'); c.scale(dpr, dpr);
@@ -820,14 +836,16 @@ globalThis.UltraPitch = (() => {
               const width = Math.hypot(row.bq[0] - row.a[0], row.bq[1] - row.a[1]);
               const size = clamp(depthPx / rows * .78, 1.1, 9);
               const n = Math.max(1, Math.floor(width / (size * 1.2) * (.55 + density * .45)));
+              const holds = card && side === 0 && !away && t === farTop;
               for (let i = 0; i < n; i++) {
-                if (rr() > fill * (.6 + density * .4)) continue;
+                if (rr() > fill * (.6 + density * .4) && !holds) continue;
                 const u = (i + .5) / n, x = mix(row.a[0], row.bq[0], u) + (rr() - .5) * size * .35, y = mix(row.a[1], row.bq[1], u);
                 let color = pal[Math.floor(rr() * pal.length)];
                 if (rr() < .12) color = rr() < .5 ? '#f3f3f3' : '#24262b';
-                if (mosaic && kind === 'far' && !away && t === piece.tiers.length - 1) color = Math.floor((s.i * n + i) / Math.max(2, n / 2)) % 2 ? m.home.primary : m.home.secondary;
-                const jump = f === 1 ? size * (.3 + rr() * .6) : 0, yy = y - jump;
+                if (holds) color = card(x, y - size * .1);
+                const jump = f === 1 && !holds ? size * (.3 + rr() * .6) : 0, yy = y - jump;
                 c.fillStyle = night ? shade(color, -.3) : color;
+                if (holds) { c.fillRect(x - size * .55, yy - size * .8, size * 1.1, size * 1.25); continue; }
                 c.fillRect(x - size * .45, yy - size * .25, size * .9, size * .9);
                 c.fillStyle = night ? shade(skin[(i + s.i) % 5], -.35) : skin[(i * 7 + s.i * 3) % 5];
                 c.beginPath(); c.arc(x, yy - size * .5, size * .3, 0, 7); c.fill();
@@ -840,22 +858,17 @@ globalThis.UltraPitch = (() => {
         // faixas penduradas no muro do lado de lá
         if (cfg.banners) {
           const far = plan.pieces.find(pc => pc.side === 0);
+          // penduradas no parapeito do anel de cima (acima das placas); num anel só, estendidas no meio dele
+          const hang = (piece, sd, fa, fb) => {
+            const up = piece.tiers.length > 1, [d0, d1, h0, h1] = piece.tiers[up ? 1 : 0], q = up ? 0 : .42;
+            return [P(sd, fa, mix(d0, d1, q), mix(h0, h1, q)), P(sd, fb, mix(d0, d1, q), mix(h0, h1, q))];
+          };
           if (far) m.chants.slice(0, m.big ? 3 : 2).forEach((text, i, list) => {
-            const fc = (i + 1) / (list.length + 1), [d0, , h0] = far.tiers[0];
-            const a = P(0, fc - .09, d0, h0), z = P(0, fc + .09, d0, h0);
-            bannerAt(c, [a[0], a[1] + 1], [z[0], z[1] + 1], text, m.home);
+            const fc = (i + 1) / (list.length + 1), [a, z] = hang(far, 0, fc - .1, fc + .1);
+            bannerAt(c, a, z, text, m.home);
           });
           const awayPiece = plan.pieces.find(pc => pc.side === awaySide);
-          if (awayPiece) { const [d0, , h0] = awayPiece.tiers[0], a = P(awaySide, awaySide === 6 ? .62 : .12, d0, h0), z = P(awaySide, awaySide === 6 ? .88 : .38, d0, h0); bannerAt(c, [Math.min(a[0], z[0]), Math.max(a[1], z[1]) + 1], [Math.max(a[0], z[0]), Math.max(a[1], z[1]) + 1], shortName(m.awayName).toUpperCase(), m.away); }
-        }
-        if (mosaic && f === 0 && cfg.mosaics) {
-          const top = v.sectors.filter(s => s.kind === 'far' && s.tier === plan.pieces[0].tiers.length - 1);
-          if (top.length) {
-            const xs = top.flatMap(s => s.quad.map(p => p[0])), ys = top.flatMap(s => s.quad.map(p => p[1]));
-            const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
-            c.save(); c.globalAlpha = .5; c.fillStyle = m.home.tertiary; c.font = '900 ' + Math.round((y1 - y0) * .7) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
-            c.fillText(m.mosaic, (x0 + x1) / 2, (y0 + y1) / 2); c.restore();
-          }
+          if (awayPiece) { const [a, z] = hang(awayPiece, awaySide, awaySide === 6 ? .62 : .12, awaySide === 6 ? .88 : .38); bannerAt(c, [Math.min(a[0], z[0]), Math.max(a[1], z[1])], [Math.max(a[0], z[0]), Math.max(a[1], z[1])], m.awayBanner || shortName(m.awayName).toUpperCase(), m.away); }
         }
       }
       // colunas de 16 px (cada uma escolhe o quadro parado ou pulando)

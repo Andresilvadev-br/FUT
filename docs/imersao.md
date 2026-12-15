@@ -53,6 +53,17 @@ O banner muda conforme quem marcou:
 
 O time que marcou pisca no placar do gramado.
 
+### Comemorações conforme o placar
+A comemoração depende do placar depois do gol (contado no próprio lance):
+
+| Situação | Comemoração |
+| --- | --- |
+| Ainda perdendo | O autor pega a bola no fundo da rede e corre para o meio-campo, sem festa |
+| Vantagem de 3 gols ou mais | Comemoração curta |
+| Empate ou vantagem de 1 gol | Festa intensa e mais longa |
+
+Os estilos variam (carrinho, ir até a torcida, braços abertos, correr até o banco de reservas, beijar o escudo) e não se repetem em sequência. O banco usado é o banco real do time na beira do campo.
+
 ### Câmera lenta inteligente
 Botão **Lance em 1x**, ligado por padrão e salvo no aparelho. Só funciona acima de 1x.
 
@@ -73,6 +84,15 @@ Consequências:
 - Multa e notícia.
 - Efeito na diretoria, torcida, imprensa e elenco do treinador.
 - No protesto, metade do estádio interditada no próximo jogo em casa: menos público e menos bilheteria.
+
+### Identidade das torcidas brasileiras
+`src/torcidas.js` guarda as alcunhas dos 64 clubes brasileiros do banco oficial (`bra/<clube>`), conferidas nas fichas da Wikipédia em português, com a página de origem em cada clube. Alcunhas ofensivas ou que são só siglas foram retiradas.
+
+- **Faixas**: penduradas no parapeito do anel de cima (num estádio de um anel só, estendidas no meio da arquibancada), com as alcunhas do mandante.
+- **Setor visitante**: faixa com uma alcunha curta do visitante.
+- **Mosaico** (jogos grandes): cada torcedor do anel de cima ergue um cartão na cor do clube, e o conjunto forma a palavra (MENGÃO, LEÃO, TIMÃO...). 43 clubes têm uma palavra própria; os outros usam o nome curto.
+
+Pacotes gráficos têm prioridade. Clubes fictícios, criados ou de patches sem entrada na tabela usam faixas genéricas, sem inventar alcunhas.
 
 ## Carreira
 
