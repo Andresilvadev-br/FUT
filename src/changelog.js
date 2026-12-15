@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.3",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · High Speed Optimization",
+    "summary": "Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Movimentação com passos visuais limitados e controle gradual de atraso."
+    ],
+    "otimizacoes": [
+      "Microlotes de até dois ticks, colisões mais baratas e HUD com cadência independente."
+    ],
+    "correcoes": [
+      "Evita rajadas de recuperação de atraso em 4x e 8x; sob sobrecarga o ritmo efetivo pode diminuir."
+    ]
+  },
+  {
     "version": "2.15.2",
     "date": "2026-12-15",
     "title": "UltraPitch 2D · Match Loop Hotfix",

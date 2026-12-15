@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.3",
+  "date": "2026-12-15",
+  "title": "UltraPitch 2D · High Speed Optimization",
+  "summary": "Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.",
+  "items": [
+   "Movimentação com passos visuais limitados e controle gradual de atraso."
+  ]
+ },
+ {
   "version": "2.15.2",
   "date": "2026-12-15",
   "title": "UltraPitch 2D · Match Loop Hotfix",
@@ -26,17 +35,6 @@
    "Bandeirinhas nas duas laterais acompanhando a linha de impedimento e levantando a bandeira quando o impedimento é marcado.",
    "Fotógrafos agachados com câmera atrás dos dois gols, disparando flashes no gol e nas chances do lado deles.",
    "Seguranças de colete laranja de costas para o campo, na frente da arquibancada e nas cabeceiras."
-  ]
- },
- {
-  "version": "2.14.0",
-  "date": "2026-12-15",
-  "title": "Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva",
-  "summary": "A arquibancada agora tem roteiro: o estádio enche aos poucos até os 15 minutos, o mosaico sobe em etapas antes do jogo e na volta do intervalo, bandeirões passam por cima da torcida, a ola dá a volta quando o time da casa está tranquilo e o gol provoca avalanche. Os sinalizadores, as vaias, o abandono na goleada e a saída no fim continuam lá.",
-  "items": [
-   "Entrada aos poucos: no aquecimento ainda tem lugar vazio e o estádio enche até os 15 minutos (a fila das catracas lá fora continua até os 30).",
-   "Mosaico em etapas antes do jogo e na volta do intervalo, em vez de ficar parado o jogo inteiro.",
-   "Bandeirões cobrindo vários setores seguidos, com as cores do clube (e um no setor visitante quando o gol é deles)."
   ]
  }
 ]
