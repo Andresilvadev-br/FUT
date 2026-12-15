@@ -165,7 +165,7 @@ test('construção da jogada: cada tipo do motor termina em finalização coeren
     const goal = shotRun({ type: 'goal', side: 'home', player: 'home9', other: 'home10', header, data: { header, assist: build.kind === 'onetwo' ? 'home10' : undefined } }, seed * 7919 + i, false, build, 30);
     assert.ok(goal.cross.length >= 1 && inGoal(goal.cross[0]), build.kind + ': gol entra ' + JSON.stringify(goal.cross));
     const off = shotRun({ type: 'shot_off', side: 'home', player: 'home9', header, data: { header, xg: .2 } }, seed * 104729 + i, false, build, 30);
-    assert.ok(off.cross.every(c => !inGoal(c)), build.kind + ': fora nunca entra');
+    assert.ok(off.cross.every(c => !inGoal(c)), build.kind + ': fora nunca entra ' + seed + ' ' + i + ' ' + JSON.stringify(off.cross));
     const saved = shotRun({ type: 'shot_saved', side: 'away', player: 'away0', other: 'home9', data: { save: ['hold', 'corner', 'rebound'][seed % 3] } }, seed * 31337 + i, false, build, 30);
     assert.ok(saved.cross.every(c => !inGoal(c)) && saved.keeperGap != null && saved.keeperGap < 2.6, build.kind + ': defesa termina no goleiro ' + saved.keeperGap);
   }

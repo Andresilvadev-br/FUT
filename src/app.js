@@ -3916,6 +3916,8 @@
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) { dir.hurry?.(); scale *= 2.5; upClock(mm, match); }
     else if (dir.ended) scale = Math.min(scale, 1.6);
+    // Replay do gol: assistível mesmo em 4x/8x (o motor não espera; o campinho alcança depois). Jogo acabado: pula.
+    if (dir.replay) { if (match.finished || live.done) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
     // Fluidez: o ritmo muda suave (aceleração e câmera lenta entram e saem em ~0,4 s), nunca aos trancos.
     const real = Math.min(.1, elapsed / 1000);
     mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * Math.min(1, real * 2.6);

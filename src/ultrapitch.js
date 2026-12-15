@@ -42,7 +42,7 @@ globalThis.UltraPitch = (() => {
     accent: '#c5fb79', uiScale: 1, panelOpacity: .85, fontScale: 1, scorePos: 'tl', theme: 'escuro',
     showStats: true, showFeed: true, showNames: true, showNumbers: true, showPossession: true,
     // Campo e jogadores
-    camera: 'cinematic', zoom: 1, playerSize: 1, playerStyle: 'disco', grass: 'listras', shadows: .7, light: .8,
+    camera: 'cinematic', tvCamera: true, replays: true, zoom: 1, playerSize: 1, playerStyle: 'disco', grass: 'listras', shadows: .7, light: .8,
     // Torcida e efeitos (o estádio em si é o do clube: menu Estádio da carreira)
     crowdDensity: 1, crowdMotion: 1, flags: true, banners: true, bannerText: '', mosaics: true, flares: true, particles: 1, ads: true, entrance: true,
     // Áudio
@@ -54,7 +54,7 @@ globalThis.UltraPitch = (() => {
   };
   const RANGES = { uiScale: [.8, 1.3], panelOpacity: [.4, 1], fontScale: [.85, 1.3], zoom: [.85, 1.4], playerSize: [.7, 1.5], shadows: [0, 1], light: [.3, 1],
     crowdDensity: [0, 1], crowdMotion: [0, 1], particles: [0, 1.5] };
-  const BOOLS = ['showStats', 'showFeed', 'showNames', 'showNumbers', 'showPossession', 'flags', 'banners', 'mosaics', 'flares', 'ads', 'entrance'];
+  const BOOLS = ['tvCamera', 'replays', 'showStats', 'showFeed', 'showNames', 'showNumbers', 'showPossession', 'flags', 'banners', 'mosaics', 'flares', 'ads', 'entrance'];
   // Normaliza qualquer objeto vindo do armazenamento ou de um arquivo importado (valores fora do esperado viram o padrão).
   function sanitize(raw) {
     const out = JSON.parse(JSON.stringify(DEFAULTS));
@@ -475,8 +475,11 @@ globalThis.UltraPitch = (() => {
       v.lowDetail = !phone && W * H < 170000;
       const phoneDpr = { baixa: 2, media: 2.6, alta: 3, ultra: 3 }[quality()] || 2.6;
       const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
-      if (W === v.W && H === v.H && dpr === v.dpr && !v.dirtyStatic) return;
-      v.W = W; v.H = H; v.dpr = dpr;
+      // Câmera de TV: as camadas paradas (estádio, gramado, torcida) são desenhadas com folga de resolução para o zoom
+      // não borrar (limitado a 4096 px e menos no celular, para não pesar na memória).
+      const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : 1.45, 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
+      if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
+      v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr;
       canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
       v.dirtyStatic = true;
     }
@@ -484,7 +487,7 @@ globalThis.UltraPitch = (() => {
     // back: céu, cidade, chão, torres · frames[0/1]: arquibancadas com a torcida parada/pulando · pitch: gramado, pista,
     // placas, bancos e traves · front: coberturas. A cada quadro só o que se move é desenhado por cima.
     function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
-    function layer() { const c = off(v.W * v.dpr, v.H * v.dpr), g = c.getContext('2d'); g.scale(v.dpr, v.dpr); return [c, g]; }
+    function layer() { const c = off(v.W * v.ldpr, v.H * v.ldpr), g = c.getContext('2d'); g.scale(v.ldpr, v.ldpr); return [c, g]; }
     function buildStatic() {
       v.dirtyStatic = false;
       const { W, H, model } = v;
@@ -772,7 +775,7 @@ globalThis.UltraPitch = (() => {
     }
     // ---------- arquibancadas + torcida (dois quadros) ----------
     function buildCrowdFrames() {
-      const { W, H, dpr, model: m, plan } = v, q = v.q, cfg = v.cfg;
+      const { W, H, ldpr: dpr, model: m, plan } = v, q = v.q, cfg = v.cfg;
       const density = clamp(cfg.crowdDensity, 0, 1) * q.crowd;
       const night = m.time === 'noite';
       const skin = ['#f1c9a5', '#d9a77f', '#b07d56', '#8a5a3c', '#5e3b27'];
@@ -794,7 +797,7 @@ globalThis.UltraPitch = (() => {
       // setor visitante: um pedaço de uma cabeceira (ou de um canto da arena)
       const awaySide = m.seed % 2 ? 6 : 2;
       const isAway = s => s.piece.side === awaySide && ((s.fa + s.fb) / 2 > (awaySide === 6 ? .58 : .08)) && ((s.fa + s.fb) / 2 < (awaySide === 6 ? .92 : .42));
-      const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)];
+      const frames = [off(W * dpr, H * dpr), off(W * dpr, H * dpr)]; // dpr aqui = resolução das camadas (v.ldpr)
       v.sectors = []; v.gaps = null;
       // mosaico: o texto vira uma máscara e cada torcedor do anel de cima levanta o cartão da cor certa
       const farPiece = plan.pieces.find(pc => pc.side === 0), farTop = farPiece ? farPiece.tiers.length - 1 : -1;
@@ -1236,8 +1239,17 @@ globalThis.UltraPitch = (() => {
       v.t += dt;
       const { ctx: c, W, H, dpr, cam, model: m } = v;
       const calm = reduced() || !v.q.anim;
+      // Replay do gol: o diretor entrega o quadro gravado e a tela desenha ele no lugar do ao vivo.
+      const liveDir = state?.dir || null;
+      v.liveDir = liveDir;
+      if (liveDir) liveDir.replays = v.cfg.replays;
+      const rf = liveDir?.replay || null;
+      if (Boolean(rf) !== Boolean(v.replay)) { v.ballTrail.length = 0; v.wipe = { t: v.t, into: Boolean(rf), side: rf?.side || v.replay?.side }; v.tvCut = true; }
+      v.replay = rf;
+      if (rf) state = { ...state, dir: replayDir(liveDir, rf) };
       emptying(state, dt);
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const tv = tvCamera(state, dt);
+      c.setTransform(dpr * tv.z, 0, 0, dpr * tv.z, dpr * (W / 2 - tv.x * tv.z), dpr * (H / 2 - tv.y * tv.z));
       c.drawImage(v.layers.back, 0, 0, W, H);
       // emoção da torcida
       // Clima da arquibancada: a relação da torcida com o clube (carreira) muda o nível de repouso do barulho e do humor.
@@ -1261,8 +1273,86 @@ globalThis.UltraPitch = (() => {
       if (state?.dir) drawMatch(c, state, dt, calm);
       drawParticles(c, dt);
       drawWeather(c, dt, m);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0); // daqui em diante: grafismos da transmissão, fora do zoom
+      drawReplay(c);
       drawIntro(c, state);
       return true;
+    }
+    // Quadro do replay no formato do diretor (o que não está gravado continua vindo do ao vivo).
+    function replayDir(live, rf) {
+      const none = { value: null };
+      return Object.create(live, {
+        players: { value: rf.players }, ball: { value: rf.ball }, ref: { value: rf.ref }, owner: { value: rf.owner }, t: { value: rf.t },
+        flight: none, mark: none, spray: none, medics: none, party: none, woodwork: none,
+        net: { value: rf.net && rf.net.until > rf.t ? rf.net : null },
+      });
+    }
+    // Câmera de TV: segue a bola com zoom, um pouco à frente de quem ataca, com movimento suave (sem tranco).
+    // Abre o plano na entrada dos times, no fim do jogo e quando a opção está desligada; no replay fecha mais.
+    function tvCamera(state, dt) {
+      const tv = v.tv ||= { x: v.W / 2, y: v.H / 2, z: 1 };
+      const dir = state?.dir, on = v.cfg.tvCamera && dir && !reduced() && !dir.intro && !dir.ended && !v.invasion;
+      let tx = v.W / 2, ty = v.H / 2, tz = 1, rate = 1.4;
+      if (on) {
+        const b = dir.ball, fl = dir.flight, party = dir.party;
+        let fx = b.x, fy = b.y;
+        if (party) {
+          // comemoração: a câmera vai em quem comemora
+          let n = 0, sx = 0, sy = 0;
+          for (const p of dir.players.values()) if (p.side === party.side && ['celebrate', 'slide', 'badge', 'wave'].includes(p.pose)) { sx += p.x; sy += p.y; n++; }
+          if (n) { fx = sx / n; fy = sy / n; }
+        } else if (fl) { fx = mix(b.x, fl.tx, fl.shot ? .3 : .45); fy = mix(b.y, fl.ty, fl.shot ? .3 : .45); }
+        else { const own = dir.owner && dir.players.get(dir.owner); if (own) fx += (own.side === 'home' ? 1 : -1) * 5; }
+        const [sx, sy] = v.cam.p(clamp(fx, -2, 102), clamp(fy, 0, 100));
+        tx = sx; ty = sy - v.H * .03;
+        const portrait = v.W / v.H < 1.15;
+        tz = (opts.multi ? 1.22 : portrait ? 1.3 : 1.45) * (v.replay ? 1.12 : party ? .92 : 1);
+        rate = v.replay ? 3.2 : 2.1;
+      }
+      const cut = v.tvCut; v.tvCut = false;
+      const k = cut ? 1 : 1 - Math.exp(-dt * rate), kz = cut ? 1 : 1 - Math.exp(-dt * 1.2);
+      tv.z += (tz - tv.z) * kz; tv.x += (tx - tv.x) * k; tv.y += (ty - tv.y) * k;
+      const hw = v.W / (2 * tv.z), hh = v.H / (2 * tv.z);
+      tv.x = clamp(tv.x, hw, v.W - hw); tv.y = clamp(tv.y, hh, v.H - hh);
+      return tv;
+    }
+    // tela ↔ mundo (o zoom da câmera de TV), para os toques e o nome do técnico
+    const toWorld = (x, y) => { const tv = v.tv || { x: v.W / 2, y: v.H / 2, z: 1 }; return [(x - v.W / 2) / tv.z + tv.x, (y - v.H / 2) / tv.z + tv.y]; };
+    const toScreen = (x, y) => { const tv = v.tv || { x: v.W / 2, y: v.H / 2, z: 1 }; return [(x - tv.x) * tv.z + v.W / 2, (y - tv.y) * tv.z + v.H / 2]; };
+    // Grafismo do replay: faixa de entrada/saída nas cores de quem marcou, tarjas de cinema, selo REPLAY com o
+    // andamento e o aviso de que um toque pula.
+    function drawReplay(c) {
+      const { W, H } = v, m = v.model, w = v.wipe, rf = v.replay;
+      if (rf) {
+        const k = clamp((v.t - (w?.into ? w.t : 0)) / .35, 0, 1), bar = H * .055 * k;
+        c.fillStyle = 'rgba(0,0,0,.82)'; c.fillRect(0, 0, W, bar); c.fillRect(0, H - bar, W, bar);
+        const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75);
+        g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.35)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+        const size = clamp(W / 52, 10, 17), pal = rf.side === 'away' ? m.away : m.home;
+        c.save(); c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textBaseline = 'middle';
+        const label = 'REPLAY', tw = c.measureText(label).width, bw = tw + size * 2.6, bh = size * 2;
+        // embaixo, no meio: em cima ficam o placar e os painéis
+        const x = W / 2 - bw / 2, y = H - bar - bh - size * .7;
+        c.globalAlpha = k;
+        c.fillStyle = 'rgba(8,12,18,.88)'; roundRect(c, x, y, bw, bh, size * .45); c.fill();
+        c.fillStyle = pal.primary; c.fillRect(x, y, size * .5, bh);
+        c.fillStyle = '#fff'; c.fillText(label, x + size * 1.15, y + bh * .52);
+        // ponto "gravando" piscando + barra do andamento
+        if (Math.sin(v.t * 6) > -.2) { c.fillStyle = '#ff4a4a'; c.beginPath(); c.arc(x + bw - size * .75, y + bh / 2, size * .26, 0, 7); c.fill(); }
+        c.fillStyle = 'rgba(255,255,255,.18)'; c.fillRect(x + size * .5, y + bh - 3, bw - size * .5, 3);
+        c.fillStyle = v.cfg.accent; c.fillRect(x + size * .5, y + bh - 3, (bw - size * .5) * rf.progress, 3);
+        c.font = '700 ' + Math.round(size * .72) + 'px system-ui, sans-serif'; c.fillStyle = 'rgba(255,255,255,.7)'; c.textAlign = 'center';
+        if (bar > 6) c.fillText('Toque para pular', W / 2, H - bar / 2);
+        c.restore();
+      }
+      // faixa de transição (entra e sai do replay): passa pela tela na cor do clube
+      if (w && v.t - w.t < .45) {
+        const k = (v.t - w.t) / .45, pal = w.side === 'away' ? m.away : m.home, x = -W * .4 + k * W * 1.8;
+        c.save(); c.globalAlpha = Math.sin(k * Math.PI) * .9;
+        c.fillStyle = pal.primary; c.beginPath(); c.moveTo(x, 0); c.lineTo(x + W * .28, 0); c.lineTo(x + W * .18, H); c.lineTo(x - W * .1, H); c.closePath(); c.fill();
+        c.fillStyle = pal.secondary || '#fff'; c.beginPath(); c.moveTo(x + W * .28, 0); c.lineTo(x + W * .31, 0); c.lineTo(x + W * .21, H); c.lineTo(x + W * .18, H); c.closePath(); c.fill();
+        c.restore();
+      }
     }
     // Entrada dos times: a torcida levanta, sobe fumaça nos jogos grandes e aparece a legenda.
     function drawIntro(c, state) {
@@ -1288,7 +1378,7 @@ globalThis.UltraPitch = (() => {
       const e = v.empty; if (!e || (e.home < .03 && e.away < .03) || !v.sectors?.length) return null;
       const key = Math.round(e.home * 20) + ':' + Math.round(e.away * 20) + ':' + v.W + 'x' + v.H;
       if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
-      const { W, H, dpr } = v, cv = v.gaps?.canvas && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const { W, H, ldpr: dpr } = v, cv = v.gaps?.canvas && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
       const lvl = { home: Math.round(e.home * 20) / 20, away: Math.round(e.away * 20) / 20 }, seed = v.model.seed;
       for (const s of v.sectors) {
@@ -1310,7 +1400,7 @@ globalThis.UltraPitch = (() => {
     }
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites; if (!sp) return;
-      const { W, dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
+      const { W, ldpr: dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
       for (const col of sp.cols) {
         const e = v.excite[col.side];
@@ -1398,11 +1488,11 @@ globalThis.UltraPitch = (() => {
       if (a.texts.image) { c.drawImage(a.texts.image, a.x0, a.y - a.h, w, a.h); return; }
       const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
       // Placas: o texto só muda a cada 5 s, então fica desenhado num quadro guardado (nada de fillText a cada quadro).
-      const key = shift + '|' + a.x0 + '|' + a.y + '|' + w + '|' + a.h + '|' + v.dpr + '|' + night + '|' + v.model.seed + '|' + v.cfg.accent;
+      const key = shift + '|' + a.x0 + '|' + a.y + '|' + w + '|' + a.h + '|' + v.ldpr + '|' + night + '|' + v.model.seed + '|' + v.cfg.accent;
       if (v.adsCache?.key !== key) {
         const off = document.createElement('canvas');
-        off.width = Math.max(1, Math.ceil(w * v.dpr)); off.height = Math.max(1, Math.ceil(a.h * v.dpr));
-        const oc = off.getContext('2d'); oc.setTransform(v.dpr, 0, 0, v.dpr, -a.x0 * v.dpr, -(a.y - a.h) * v.dpr);
+        off.width = Math.max(1, Math.ceil(w * v.ldpr)); off.height = Math.max(1, Math.ceil(a.h * v.ldpr));
+        const oc = off.getContext('2d'); oc.setTransform(v.ldpr, 0, 0, v.ldpr, -a.x0 * v.ldpr, -(a.y - a.h) * v.ldpr);
         drawAdsInto(oc, a, w, segs, shift, painted, night);
         v.adsCache = { key, canvas: off };
       }
@@ -2080,13 +2170,13 @@ globalThis.UltraPitch = (() => {
     }
     // Nome do técnico: ao passar o mouse (PC) ou tocar (celular) perto dele.
     function coachAt(ev) {
-      const box = canvas.getBoundingClientRect(), px = ev.clientX - box.left, py = ev.clientY - box.top;
-      return (v.coachHit || []).find(h => Math.hypot(px - h.x, py - h.y) < Math.max(14, h.r))?.side || null;
+      const box = canvas.getBoundingClientRect(), [px, py] = toWorld(ev.clientX - box.left, ev.clientY - box.top), z = v.tv?.z || 1;
+      return (v.coachHit || []).find(h => Math.hypot(px - h.x, py - h.y) < Math.max(14 / z, h.r))?.side || null;
     }
     if (canvas.addEventListener) {
       canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; const side = coachAt(ev); v.tip = side ? { side } : null; canvas.style.cursor = side ? 'help' : ''; });
       canvas.addEventListener('pointerleave', () => { if (v.tip && v.tip.until == null) v.tip = null; });
-      canvas.addEventListener('pointerdown', ev => { const side = coachAt(ev); if (side) v.tip = { side, until: performance.now() + 2600 }; });
+      canvas.addEventListener('pointerdown', ev => { if (v.replay) { v.liveDir?.skipReplay?.(); return; } const side = coachAt(ev); if (side) v.tip = { side, until: performance.now() + 2600 }; });
     }
     function drawBall(c, ball, bx, by, bs, base) {
       const lift = ball.z * v.cam.wn / 105 * bs * .9;
@@ -2124,7 +2214,7 @@ globalThis.UltraPitch = (() => {
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5) },
-      get coachHit() { return v.coachHit || []; }, get coaches() { return v.coaches || {}; },
+      get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; },
       destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; },

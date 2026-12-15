@@ -151,7 +151,7 @@
       if (!p) return;
       // Goleiro só fica com a bola dentro da área dele; fora dela quem pega é o jogador de linha mais perto.
       if (p.keeper && (U(p.side, d.ball.x) > 17 || d.ball.y < 20 || d.ball.y > 80)) p = nearest(field(p.side), d.ball.x, d.ball.y) || p;
-      if (d.poss !== p.side) { d.lost = { side: d.poss, t: d.t }; d.won = { side: p.side, t: d.t }; }
+      if (d.poss !== p.side) { d.lost = { side: d.poss, t: d.t }; d.won = { side: p.side, t: d.t }; d.offsideOk = false; }
       d.owner = p.id; d.poss = p.side; d.drib = null; d.flight = null; d.ball.z = 0;
     }
     // Quem tem a bola precisa estar com ela no pé antes de tocar: senão corre até ela primeiro.
@@ -230,7 +230,10 @@
         // na velocidade normal. Nada de bola rolando devagar com todo mundo esperando o recebedor chegar.
         if (from && !opts.held && run > natural + .3) {
           const goal = [tx, ty], hold = Math.min(2.2, run - natural - .15);
-          return [S(hold, () => { d.drib = null; }, { pace: 1, over: p => p === to ? goal : opts.over?.(p), done: () => meters(to.x, to.y, tx, ty) / (RUN * .95) <= natural + .2 }),
+          // Enquanto segura, o recebedor se posiciona sem passar da linha do último defensor (o passo do movimento
+          // limita); o passe sai quando ele chega perto do ponto ou já está colado na linha, pronto para arrancar.
+          const ready = () => meters(to.x, to.y, tx, ty) / (RUN * .95) <= natural + .2 || (d.offsideOk ? false : U(to.side, to.x) > onsideLine(to.side) - 2.5 && U(to.side, tx) > onsideLine(to.side));
+          return [S(hold, () => { d.drib = null; }, { pace: 1, over: p => p === to ? goal : opts.over?.(p), done: () => d.stepT > .25 && ready() }),
             passTo(to, () => goal, { ...opts, held: true, first: true })];
         }
         // Ainda longe depois de segurar: o encontro vem para o caminho dele (onde ele chega junto com a bola).
@@ -370,7 +373,6 @@
     // Altura da bola quando ela cruza a linha do gol numa trajetória de u0 até u1.
     const heightAtLine = (u0, u1, z0, z1, loft) => { const k = clamp((100 - u0) / Math.max(.1, u1 - u0), 0, 1); return z0 * (1 - k) + z1 * k + loft * 4 * k * (1 - k); };
     // Onde a bola cruza a linha (v) numa trajetória reta de (u0, v0) até (u1, v1).
-    const crossAt = (u0, v0, u1, v1) => v0 + (v1 - v0) * clamp((100 - u0) / Math.max(.1, u1 - u0), 0, 1);
     // A animação segue o que o motor decidiu: gol entra inteiro na rede; defesa termina na mão do goleiro;
     // para fora passa por fora da trave ou por cima do travessão; trave bate no poste e sai.
     function strike(side, shooter, outcome, opts = {}) {
@@ -434,10 +436,11 @@
               plan = { u1, v1, z0, z1: 0, loft, speed: SHOT * .9 };
             } else {
               const dir = sideOf();
-              // Escolhe o alvo para a bola cruzar a linha fora da trave (com folga).
-              let v1 = 50 + dir * rand(POST + 1.6, POST + 7);
-              for (let i = 0; i < 8 && Math.abs(crossAt(u0, v0, u1, v1) - 50) < POST + 1.2; i++) v1 += dir * 1.5;
-              plan = { u1, v1, z0, z1: 0, loft: Math.random() < .3 ? 1.2 : 0, speed: SHOT };
+              // O ponto onde a bola cruza a linha de fundo é escolhido direto (fora da trave, com folga) e o alvo fica um
+              // pouco além dele, na mesma direção: de ângulo fechado, mirar "além da trave" lá atrás ainda cruzava a linha
+              // dentro do gol.
+              const cross = 50 + dir * rand(POST + 1.6, POST + 7), du = Math.max(.3, 100 - u0), dv = cross - v0, len = Math.hypot(du, dv), ext = u1 - 100;
+              plan = { u1: 100 + du / len * ext, v1: cross + dv / len * ext, z0, z1: 0, loft: Math.random() < .3 ? 1.2 : 0, speed: SHOT };
             }
           }
           plan.shooter = shooter; plan.xg = Number(data.xg) || 0;
@@ -463,7 +466,7 @@
     function goalPlay(side, ev) {
       const scorer = P(ev.data?.ownGoal ? null : ev.player) || ownerP();
       const def = other(side);
-      let flag = null;
+      let flag = null, goalT = d.t;
       // Comemoração: o autor corre para a bandeirinha e desliza de joelhos (ou vai para a torcida, ou abre os braços);
       // os companheiros chegam cada um no seu tempo e fazem o montinho; quem levou o gol fica cabisbaixo.
       // O placar (dos gols já mostrados) decide o tom: quem ainda perde busca a bola no gol e volta correndo; quem
@@ -475,7 +478,7 @@
       const party = tone === 'intense' ? 3.2 : tone === 'fetch' ? 1.9 : tone === 'calm' ? 1.8 : 2.6;
       return [
         inNet(side),
-        S(.35, () => { sc[side]++; fire(ev); }, { pace: .5 }),
+        S(.35, () => { sc[side]++; fire(ev); goalT = d.t; }, { pace: .5 }),
         S(party, () => {
           const corner = scorer && scorer.y < 50 ? 6 : 94;
           flag = style === 'crowd' ? [X(side, rand(82, 92)), corner < 50 ? 2 : 98] : style === 'bench' ? [50 + (side === 'home' ? 17 : -17), 99] :
@@ -508,6 +511,7 @@
           },
         }),
         S(.01, () => { d.party = null; }),
+        replayStep(side, scorer, goalT, def),
         ...kickoff(def, 1.3),
       ];
     }
@@ -931,9 +935,11 @@
           if (!runner || !own) return [];
           const line = Math.max(...field(def).map(p => U(side, p.x)), 70);
           const spotU = clamp(line + 3, 72, 94), spotV = clamp(V(side, runner.y), 20, 80);
+          // Impedimento de verdade (mandado pelo motor): aqui o atacante pode estar à frente da linha no passe.
+          d.offsideOk = true;
           return [passTo(runner, () => [X(side, spotU), Y(side, spotV)], { over: p => p === runner ? [X(side, spotU), Y(side, spotV)] : null })];
         }),
-        S(.95, () => { d.owner = null; mark(d.ball.x, d.ball.y < 50 ? 3 : 97, 'flag', 1.2); fire(ev); }, { pace: .3 }),
+        S(.95, () => { d.offsideOk = false; d.owner = null; mark(d.ball.x, d.ball.y < 50 ? 3 : 97, 'flag', 1.2); fire(ev); }, { pace: .3 }),
         lazy(() => { const taker = nearest(field(def), d.ball.x, d.ball.y); return taker ? [S(.6, () => { d.poss = def; }, { over: p => p === taker ? [d.ball.x, d.ball.y] : null, end: () => giveTo(taker) })] : []; }),
       ];
     }
@@ -1095,6 +1101,18 @@
             marks.set(q, [X(att, clamp(U(att, best.x) + 1.6, 2, 98.5)), best.y + (50 - best.y) * .06 + (best.vy || 0) * .05]);
           }
         }
+        // Lançamento em profundidade: a última linha vira e corre junto com o atacante (fica entre ele e o gol), em vez
+        // de ficar parada vendo ele passar — senão quem recebe aparece metros à frente da zaga, com cara de impedimento.
+        const r = P(f.to);
+        if (r && r.side === att && U(att, f.tx) > 45 && U(att, f.tx) - U(att, f.fx) > 6) {
+          const ru = U(att, r.x);
+          for (const q of field(def)) {
+            if (q === contester || pressers.has(q) || marks.has(q) || d.over?.(q)) continue;
+            const qu = U(att, q.x);
+            if (qu < ru - 16 || qu > ru + 9) continue;
+            marks.set(q, [X(att, clamp(Math.max(qu, ru + 1.5 + (q.seed % 1) * 1.5), 2, 97)), q.y + (r.y - q.y) * .15]);
+          }
+        }
       }
       let k = 0;
       for (const p of d.players.values()) {
@@ -1106,6 +1124,12 @@
         else if (marks.has(p)) [tx, ty] = marks.get(p);
         else if (p === jockey) [tx, ty] = [X(p.side, clamp(U(p.side, ball.x) - 3.5, 2, 98)), ball.y + (50 - ball.y) * .08];
         else [tx, ty] = target(p);
+        // Sem impedimento falso: com a bola no pé de um companheiro, ninguém do time que ataca passa da linha do último
+        // defensor, nem quem vai receber o lançamento (ele arranca quando a bola sai). Impedimento só quando o motor manda.
+        if (owner && owner.side === p.side && p !== owner && !p.keeper && !d.flight && !d.offsideOk && d.ended == null && !d.intro) {
+          const line = onsideLine(p.side) - .8;
+          if (U(p.side, tx) > line) tx = X(p.side, line);
+        }
         // Goleiro não abandona o gol: fica dentro da área (só sai dela na entrada, no fim do jogo ou na invasão).
         if (p.keeper && d.ended == null && !d.intro && p.id !== d.freeKeeper) { tx = X(p.side, clamp(U(p.side, tx), 0, 16.5)); ty = clamp(ty, 21, 79); }
         if (p.pose === 'down' && p.poseUntil > d.t) { tx = p.x; ty = p.y; }
@@ -1140,6 +1164,41 @@
       if (d.spray && d.spray.until <= d.t) d.spray = null;
       refUpdate(dt);
       medicsUpdate(dt);
+      record();
+    }
+    // ---------- replay ----------
+    // Os últimos ~10 s da animação ficam gravados (20 quadros por segundo). Depois do gol, a reprise mostra a jogada de
+    // novo, mais devagar, enquanto os times voltam para o meio: só a tela, nada do motor ou do resultado muda.
+    function record() {
+      if (d.replay || d.intro || d.ended != null || d.t - (d.recT || 0) < .05) return;
+      d.recT = d.t;
+      const rec = d.rec ||= [];
+      const players = [];
+      for (const p of d.players.values()) players.push({ ...p });
+      rec.push({ t: d.t, ball: { x: d.ball.x, y: d.ball.y, z: d.ball.z || 0 }, players, ref: { ...d.ref }, owner: d.owner, net: d.net ? { ...d.net } : null });
+      while (rec.length && rec[0].t < d.t - 10) rec.shift();
+    }
+    function replayFrame() {
+      const r = d.replay, rec = d.rec;
+      if (!r || !rec?.length) return null;
+      const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
+      let i = rec.findIndex(f => f.t > at); if (i < 0) i = rec.length - 1;
+      const b = rec[i], a = rec[Math.max(0, i - 1)], k = b.t > a.t ? clamp((at - a.t) / (b.t - a.t), 0, 1) : 1;
+      const lerp = (u, w) => u + (w - u) * k, players = new Map(), before = new Map(a.players.map(p => [p.id, p]));
+      for (const q of b.players) { const o = before.get(q.id) || q; players.set(q.id, { ...q, x: lerp(o.x, q.x), y: lerp(o.y, q.y) }); }
+      return { t: lerp(a.t, b.t), progress: clamp((at - r.t0) / Math.max(.1, r.t1 - r.t0), 0, 1), side: r.side, scorer: r.scorer,
+        ball: { x: lerp(a.ball.x, b.ball.x), y: lerp(a.ball.y, b.ball.y), z: lerp(a.ball.z, b.ball.z) }, players,
+        ref: { ...b.ref, x: lerp(a.ref.x, b.ref.x), y: lerp(a.ref.y, b.ref.y) }, owner: b.owner, net: b.net };
+    }
+    function replayStep(side, scorer, goalT, def) {
+      return lazy(() => {
+        const rec = d.rec || [];
+        if (d.replays === false || !rec.length || d.queue.some(q => q.type === 'full_time')) return [];
+        const t0 = Math.max(rec[0].t, goalT - 5.2), t1 = Math.min(rec[rec.length - 1].t, goalT + .9), rate = .72;
+        if (t1 - t0 < 1.5) return [];
+        return [S((t1 - t0) / rate + .5, () => { d.replay = { t0, t1, start: d.t, rate, side, scorer: scorer?.id || null }; d.replaySkip = false; d.owner = null; place(50, 50); },
+          { pace: 1.4, over: p => kickoffSpot(p, def), done: () => d.replaySkip, end: () => { d.replay = null; d.replaySkip = false; d.replayN = (d.replayN || 0) + 1; } })];
+      });
     }
     // Árbitro: corre na diagonal acompanhando o lance, a uns 12-18 m da bola, sem ficar na linha do passe.
     // Vai até a falta, aponta e mostra o cartão; no fim do jogo sai pelo túnel.
@@ -1188,7 +1247,7 @@
     // ---------- interface ----------
     const api = {
       get ball() { return d.ball; }, get players() { return d.players; }, get owner() { return d.owner; },
-      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get plays() { return d.plays || null; }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
+      get mark() { return d.mark; }, get ref() { return d.ref; }, get score() { return d.score || null; }, get plays() { return d.plays || null; }, get offsideOk() { return Boolean(d.offsideOk); }, get spray() { return d.spray; }, get medics() { return d.medics; }, get ended() { return d.ended != null; }, get woodwork() { return d.woodwork; }, get t() { return d.t; },
       // Instante (do motor) do lance mais antigo que ainda não terminou de ser mostrado.
       get lagTick() { return d.inPlay && (d.steps.length || d.step) ? d.playTick : d.queue[0]?.tick ?? null; },
       // Substituição/expulsão ainda não mostrada: o elenco em campo só muda quando a animação chega nela.
@@ -1261,7 +1320,10 @@
       get flight() { return d.flight; },
       // Invasão de campo decidida pelo motor da carreira ('festa' | 'protesto'): muda a saída dos jogadores.
       invasion(kind) { d.invasion = { kind, t: d.t }; if (d.ended == null) d.ended = d.t; },
-      get intro() { return !!d.intro; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
+      get intro() { return !!d.intro; },
+      // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
+      get replay() { return d.replay ? replayFrame() : null; }, get replayCount() { return d.replayN || 0; },
+      skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;
   }

@@ -22134,6 +22134,7 @@ globalThis.SponsorArt = (() => {
       if (d.poss !== p.side) {
         d.lost = { side: d.poss, t: d.t };
         d.won = { side: p.side, t: d.t };
+        d.offsideOk = false;
       }
       d.owner = p.id;
       d.poss = p.side;
@@ -22225,13 +22226,14 @@ globalThis.SponsorArt = (() => {
         const run = meters(to.x, to.y, tx, ty) / (RUN * 0.95) + (meters(to.x, to.y, tx, ty) > 3 ? 0.22 : 0), natural = dist / speed;
         if (from && !opts.held && run > natural + 0.3) {
           const goal = [tx, ty], hold = Math.min(2.2, run - natural - 0.15);
+          const ready = () => meters(to.x, to.y, tx, ty) / (RUN * 0.95) <= natural + 0.2 || (d.offsideOk ? false : U(to.side, to.x) > onsideLine(to.side) - 2.5 && U(to.side, tx) > onsideLine(to.side));
           return [
             S(hold, () => {
               d.drib = null;
             }, { pace: 1, over: (p) => {
               var _a;
               return p === to ? goal : (_a = opts.over) == null ? void 0 : _a.call(opts, p);
-            }, done: () => meters(to.x, to.y, tx, ty) / (RUN * 0.95) <= natural + 0.2 }),
+            }, done: () => d.stepT > 0.25 && ready() }),
             passTo(to, () => goal, { ...opts, held: true, first: true })
           ];
         }
@@ -22389,7 +22391,6 @@ globalThis.SponsorArt = (() => {
       const k = clamp((100 - u0) / Math.max(0.1, u1 - u0), 0, 1);
       return z0 * (1 - k) + z1 * k + loft * 4 * k * (1 - k);
     };
-    const crossAt = (u0, v0, u1, v1) => v0 + (v1 - v0) * clamp((100 - u0) / Math.max(0.1, u1 - u0), 0, 1);
     function strike(side, shooter, outcome, opts = {}) {
       const def = other(side), gk = keeper(def);
       return lazy(() => {
@@ -22465,9 +22466,8 @@ globalThis.SponsorArt = (() => {
               plan = { u1, v1, z0, z1: 0, loft, speed: SHOT * 0.9 };
             } else {
               const dir = sideOf();
-              let v1 = 50 + dir * rand(POST + 1.6, POST + 7);
-              for (let i = 0; i < 8 && Math.abs(crossAt(u0, v0, u1, v1) - 50) < POST + 1.2; i++) v1 += dir * 1.5;
-              plan = { u1, v1, z0, z1: 0, loft: Math.random() < 0.3 ? 1.2 : 0, speed: SHOT };
+              const cross = 50 + dir * rand(POST + 1.6, POST + 7), du = Math.max(0.3, 100 - u0), dv = cross - v0, len = Math.hypot(du, dv), ext = u1 - 100;
+              plan = { u1: 100 + du / len * ext, v1: cross + dv / len * ext, z0, z1: 0, loft: Math.random() < 0.3 ? 1.2 : 0, speed: SHOT };
             }
           }
           plan.shooter = shooter;
@@ -22502,7 +22502,7 @@ globalThis.SponsorArt = (() => {
       var _a, _b;
       const scorer = P(((_a = ev.data) == null ? void 0 : _a.ownGoal) ? null : ev.player) || ownerP();
       const def = other(side);
-      let flag = null;
+      let flag = null, goalT = d.t;
       const sc = d.score || (d.score = { home: 0, away: 0 }), mine = sc[side] + 1, theirs = sc[def];
       const tone = ((_b = ev.data) == null ? void 0 : _b.ownGoal) ? "normal" : mine < theirs ? "fetch" : mine - theirs >= 3 ? "calm" : mine - theirs <= 1 ? "intense" : "normal";
       const style = tone === "fetch" ? "fetch" : tone === "calm" ? weighted(["arms", "badge"], () => 1) : weighted(["slide", "crowd", "arms", "bench", "badge"], (s) => (tone === "intense" ? { slide: 4, crowd: 3, arms: 1, bench: 2, badge: 1 } : { slide: 3, crowd: 2, arms: 2, bench: 1, badge: 2 })[s]);
@@ -22512,6 +22512,7 @@ globalThis.SponsorArt = (() => {
         S(0.35, () => {
           sc[side]++;
           fire(ev);
+          goalT = d.t;
         }, { pace: 0.5 }),
         S(party, () => {
           var _a2;
@@ -22552,6 +22553,7 @@ globalThis.SponsorArt = (() => {
         S(0.01, () => {
           d.party = null;
         }),
+        replayStep(side, scorer, goalT, def),
         ...kickoff(def, 1.3)
       ];
     }
@@ -23078,9 +23080,11 @@ globalThis.SponsorArt = (() => {
           if (!runner || !own) return [];
           const line = Math.max(...field(def).map((p) => U(side, p.x)), 70);
           const spotU = clamp(line + 3, 72, 94), spotV = clamp(V(side, runner.y), 20, 80);
+          d.offsideOk = true;
           return [passTo(runner, () => [X(side, spotU), Y(side, spotV)], { over: (p) => p === runner ? [X(side, spotU), Y(side, spotV)] : null })];
         }),
         S(0.95, () => {
+          d.offsideOk = false;
           d.owner = null;
           mark(d.ball.x, d.ball.y < 50 ? 3 : 97, "flag", 1.2);
           fire(ev);
@@ -23247,7 +23251,7 @@ globalThis.SponsorArt = (() => {
       (_a = step == null ? void 0 : step.end) == null ? void 0 : _a.call(step);
     }
     function update(dt, ctx = {}) {
-      var _a, _b, _c, _d, _e, _f, _g;
+      var _a, _b, _c, _d, _e, _f, _g, _h;
       d.running = ctx.running !== false;
       if (ctx.share != null) d.share = ctx.share;
       if (dt <= 0) return;
@@ -23331,17 +23335,27 @@ globalThis.SponsorArt = (() => {
           for (const q of field(def)) {
             if (q === contester || pressers.has(q) || ((_d = d.over) == null ? void 0 : _d.call(d, q)) || U(att, q.x) < 58) continue;
             let best = null, dist = Infinity;
-            for (const r of runners) {
-              if (used.has(r)) continue;
-              const m = meters(q.x, q.y, r.x, r.y);
+            for (const r2 of runners) {
+              if (used.has(r2)) continue;
+              const m = meters(q.x, q.y, r2.x, r2.y);
               if (m < dist) {
                 dist = m;
-                best = r;
+                best = r2;
               }
             }
             if (!best || dist > 22) continue;
             used.add(best);
             marks.set(q, [X(att, clamp(U(att, best.x) + 1.6, 2, 98.5)), best.y + (50 - best.y) * 0.06 + (best.vy || 0) * 0.05]);
+          }
+        }
+        const r = P(f.to);
+        if (r && r.side === att && U(att, f.tx) > 45 && U(att, f.tx) - U(att, f.fx) > 6) {
+          const ru = U(att, r.x);
+          for (const q of field(def)) {
+            if (q === contester || pressers.has(q) || marks.has(q) || ((_e = d.over) == null ? void 0 : _e.call(d, q))) continue;
+            const qu = U(att, q.x);
+            if (qu < ru - 16 || qu > ru + 9) continue;
+            marks.set(q, [X(att, clamp(Math.max(qu, ru + 1.5 + q.seed % 1 * 1.5), 2, 97)), q.y + (r.y - q.y) * 0.15]);
           }
         }
       }
@@ -23357,6 +23371,10 @@ globalThis.SponsorArt = (() => {
         else if (marks.has(p)) [tx, ty] = marks.get(p);
         else if (p === jockey) [tx, ty] = [X(p.side, clamp(U(p.side, ball.x) - 3.5, 2, 98)), ball.y + (50 - ball.y) * 0.08];
         else [tx, ty] = target(p);
+        if (owner && owner.side === p.side && p !== owner && !p.keeper && !d.flight && !d.offsideOk && d.ended == null && !d.intro) {
+          const line = onsideLine(p.side) - 0.8;
+          if (U(p.side, tx) > line) tx = X(p.side, line);
+        }
         if (p.keeper && d.ended == null && !d.intro && p.id !== d.freeKeeper) {
           tx = X(p.side, clamp(U(p.side, tx), 0, 16.5));
           ty = clamp(ty, 21, 79);
@@ -23366,9 +23384,9 @@ globalThis.SponsorArt = (() => {
           ty = p.y;
         }
         const dxm = (tx - p.x) * MX, dym = (ty - p.y) * MY, dist = Math.hypot(dxm, dym);
-        const sprint = p === contester || marks.has(p) || ((_e = d.flight) == null ? void 0 : _e.to) === p.id && !d.flight.shot || p === d.runner || p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper;
-        const top = (p.id === d.owner ? RUN * 0.82 : ((_f = d.flight) == null ? void 0 : _f.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
-        const hurry = ((_g = d.invasion) == null ? void 0 : _g.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
+        const sprint = p === contester || marks.has(p) || ((_f = d.flight) == null ? void 0 : _f.to) === p.id && !d.flight.shot || p === d.runner || p.keeper && U(p.side, p.x) > 17 && p.id !== d.freeKeeper;
+        const top = (p.id === d.owner ? RUN * 0.82 : ((_g = d.flight) == null ? void 0 : _g.to) === p.id || pressers.has(p) || p === chaser || sprint ? RUN : p === jockey ? JOG * 1.15 : JOG + (RUN - JOG) * Math.min(1, dist / 14)) * (sprint ? Math.max(1, d.paceS) : d.paceS) * (p.pose === "dive" && p.poseUntil > d.t ? 2.2 : 1);
+        const hurry = ((_h = d.invasion) == null ? void 0 : _h.kind) === "protesto" && d.ended != null ? RUN / Math.max(0.01, top) : 1;
         const want = Math.min(top * Math.max(1, hurry), dist * 2.6);
         const wx = dist > 0.01 ? dxm / dist * want : 0, wy = dist > 0.01 ? dym / dist * want : 0;
         const a = Math.min(1, dt * 7);
@@ -23396,6 +23414,62 @@ globalThis.SponsorArt = (() => {
       if (d.spray && d.spray.until <= d.t) d.spray = null;
       refUpdate(dt);
       medicsUpdate(dt);
+      record();
+    }
+    function record() {
+      if (d.replay || d.intro || d.ended != null || d.t - (d.recT || 0) < 0.05) return;
+      d.recT = d.t;
+      const rec = d.rec || (d.rec = []);
+      const players = [];
+      for (const p of d.players.values()) players.push({ ...p });
+      rec.push({ t: d.t, ball: { x: d.ball.x, y: d.ball.y, z: d.ball.z || 0 }, players, ref: { ...d.ref }, owner: d.owner, net: d.net ? { ...d.net } : null });
+      while (rec.length && rec[0].t < d.t - 10) rec.shift();
+    }
+    function replayFrame() {
+      const r = d.replay, rec = d.rec;
+      if (!r || !(rec == null ? void 0 : rec.length)) return null;
+      const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
+      let i = rec.findIndex((f) => f.t > at);
+      if (i < 0) i = rec.length - 1;
+      const b = rec[i], a = rec[Math.max(0, i - 1)], k = b.t > a.t ? clamp((at - a.t) / (b.t - a.t), 0, 1) : 1;
+      const lerp = (u, w) => u + (w - u) * k, players = /* @__PURE__ */ new Map(), before = new Map(a.players.map((p) => [p.id, p]));
+      for (const q of b.players) {
+        const o = before.get(q.id) || q;
+        players.set(q.id, { ...q, x: lerp(o.x, q.x), y: lerp(o.y, q.y) });
+      }
+      return {
+        t: lerp(a.t, b.t),
+        progress: clamp((at - r.t0) / Math.max(0.1, r.t1 - r.t0), 0, 1),
+        side: r.side,
+        scorer: r.scorer,
+        ball: { x: lerp(a.ball.x, b.ball.x), y: lerp(a.ball.y, b.ball.y), z: lerp(a.ball.z, b.ball.z) },
+        players,
+        ref: { ...b.ref, x: lerp(a.ref.x, b.ref.x), y: lerp(a.ref.y, b.ref.y) },
+        owner: b.owner,
+        net: b.net
+      };
+    }
+    function replayStep(side, scorer, goalT, def) {
+      return lazy(() => {
+        const rec = d.rec || [];
+        if (d.replays === false || !rec.length || d.queue.some((q) => q.type === "full_time")) return [];
+        const t0 = Math.max(rec[0].t, goalT - 5.2), t1 = Math.min(rec[rec.length - 1].t, goalT + 0.9), rate = 0.72;
+        if (t1 - t0 < 1.5) return [];
+        return [S(
+          (t1 - t0) / rate + 0.5,
+          () => {
+            d.replay = { t0, t1, start: d.t, rate, side, scorer: (scorer == null ? void 0 : scorer.id) || null };
+            d.replaySkip = false;
+            d.owner = null;
+            place(50, 50);
+          },
+          { pace: 1.4, over: (p) => kickoffSpot(p, def), done: () => d.replaySkip, end: () => {
+            d.replay = null;
+            d.replaySkip = false;
+            d.replayN = (d.replayN || 0) + 1;
+          } }
+        )];
+      });
     }
     function refUpdate(dt) {
       const r = d.ref, ball = d.ball;
@@ -23470,6 +23544,9 @@ globalThis.SponsorArt = (() => {
       },
       get plays() {
         return d.plays || null;
+      },
+      get offsideOk() {
+        return Boolean(d.offsideOk);
       },
       get spray() {
         return d.spray;
@@ -23608,6 +23685,19 @@ globalThis.SponsorArt = (() => {
       get intro() {
         return !!d.intro;
       },
+      // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
+      get replay() {
+        return d.replay ? replayFrame() : null;
+      },
+      get replayCount() {
+        return d.replayN || 0;
+      },
+      skipReplay() {
+        if (d.replay) d.replaySkip = true;
+      },
+      set replays(on) {
+        d.replays = on !== false;
+      },
       get party() {
         return d.party && d.party.until > d.t ? d.party : null;
       }
@@ -23680,6 +23770,8 @@ globalThis.SponsorArt = (() => {
     showPossession: true,
     // Campo e jogadores
     camera: "cinematic",
+    tvCamera: true,
+    replays: true,
     zoom: 1,
     playerSize: 1,
     playerStyle: "disco",
@@ -23721,7 +23813,7 @@ globalThis.SponsorArt = (() => {
     crowdMotion: [0, 1],
     particles: [0, 1.5]
   };
-  const BOOLS = ["showStats", "showFeed", "showNames", "showNumbers", "showPossession", "flags", "banners", "mosaics", "flares", "ads", "entrance"];
+  const BOOLS = ["tvCamera", "replays", "showStats", "showFeed", "showNames", "showNumbers", "showPossession", "flags", "banners", "mosaics", "flares", "ads", "entrance"];
   function sanitize(raw) {
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     if (!raw || typeof raw !== "object") return out;
@@ -24368,10 +24460,12 @@ globalThis.SponsorArt = (() => {
       v.lowDetail = !phone && W * H < 17e4;
       const phoneDpr = { baixa: 2, media: 2.6, alta: 3, ultra: 3 }[quality()] || 2.6;
       const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
-      if (W === v.W && H === v.H && dpr === v.dpr && !v.dirtyStatic) return;
+      const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : 1.45, 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
+      if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
       v.W = W;
       v.H = H;
       v.dpr = dpr;
+      v.ldpr = ldpr;
       canvas.width = Math.round(W * dpr);
       canvas.height = Math.round(H * dpr);
       v.dirtyStatic = true;
@@ -24383,8 +24477,8 @@ globalThis.SponsorArt = (() => {
       return c;
     }
     function layer() {
-      const c = off(v.W * v.dpr, v.H * v.dpr), g = c.getContext("2d");
-      g.scale(v.dpr, v.dpr);
+      const c = off(v.W * v.ldpr, v.H * v.ldpr), g = c.getContext("2d");
+      g.scale(v.ldpr, v.ldpr);
       return [c, g];
     }
     function buildStatic() {
@@ -24831,7 +24925,7 @@ globalThis.SponsorArt = (() => {
       }
     }
     function buildCrowdFrames() {
-      const { W, H, dpr, model: m, plan } = v, q = v.q, cfg = v.cfg;
+      const { W, H, ldpr: dpr, model: m, plan } = v, q = v.q, cfg = v.cfg;
       const density = clamp(cfg.crowdDensity, 0, 1) * q.crowd;
       const night = m.time === "noite";
       const skin = ["#f1c9a5", "#d9a77f", "#b07d56", "#8a5a3c", "#5e3b27"];
@@ -25555,7 +25649,7 @@ globalThis.SponsorArt = (() => {
       }
     }
     function draw(state, now = performance.now()) {
-      var _a;
+      var _a, _b;
       if (!canvas.isConnected) return false;
       const gap = v.q.fps ? 1e3 / v.q.fps : 0;
       const dtMs = v.last ? now - v.last : 16;
@@ -25570,8 +25664,20 @@ globalThis.SponsorArt = (() => {
       v.t += dt;
       const { ctx: c, W, H, dpr, cam, model: m } = v;
       const calm = reduced() || !v.q.anim;
+      const liveDir = (state == null ? void 0 : state.dir) || null;
+      v.liveDir = liveDir;
+      if (liveDir) liveDir.replays = v.cfg.replays;
+      const rf = (liveDir == null ? void 0 : liveDir.replay) || null;
+      if (Boolean(rf) !== Boolean(v.replay)) {
+        v.ballTrail.length = 0;
+        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_a = v.replay) == null ? void 0 : _a.side) };
+        v.tvCut = true;
+      }
+      v.replay = rf;
+      if (rf) state = { ...state, dir: replayDir(liveDir, rf) };
       emptying(state, dt);
-      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      const tv = tvCamera(state, dt);
+      c.setTransform(dpr * tv.z, 0, 0, dpr * tv.z, dpr * (W / 2 - tv.x * tv.z), dpr * (H / 2 - tv.y * tv.z));
       c.drawImage(v.layers.back, 0, 0, W, H);
       const fans = m.fans == null ? 0 : clamp((m.fans - 60) / 40, -1, 1);
       for (const s of ["home", "away"]) {
@@ -25580,7 +25686,7 @@ globalThis.SponsorArt = (() => {
         v.mood[s] = mix(v.mood[s], rest * 0.35, Math.min(1, dt * 0.25));
       }
       Audio.crowd(Math.max(v.excite.home, v.excite.away));
-      if ((state == null ? void 0 : state.running) && v.mood.home > -0.45 && !((_a = state == null ? void 0 : state.dir) == null ? void 0 : _a.ended)) Audio.drums(v.excite.home * (1 + v.mood.home * 0.3));
+      if ((state == null ? void 0 : state.running) && v.mood.home > -0.45 && !((_b = state == null ? void 0 : state.dir) == null ? void 0 : _b.ended)) Audio.drums(v.excite.home * (1 + v.mood.home * 0.3));
       else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
@@ -25594,8 +25700,143 @@ globalThis.SponsorArt = (() => {
       if (state == null ? void 0 : state.dir) drawMatch(c, state, dt, calm);
       drawParticles(c, dt);
       drawWeather(c, dt, m);
+      c.setTransform(dpr, 0, 0, dpr, 0, 0);
+      drawReplay(c);
       drawIntro(c, state);
       return true;
+    }
+    function replayDir(live, rf) {
+      const none = { value: null };
+      return Object.create(live, {
+        players: { value: rf.players },
+        ball: { value: rf.ball },
+        ref: { value: rf.ref },
+        owner: { value: rf.owner },
+        t: { value: rf.t },
+        flight: none,
+        mark: none,
+        spray: none,
+        medics: none,
+        party: none,
+        woodwork: none,
+        net: { value: rf.net && rf.net.until > rf.t ? rf.net : null }
+      });
+    }
+    function tvCamera(state, dt) {
+      const tv = v.tv || (v.tv = { x: v.W / 2, y: v.H / 2, z: 1 });
+      const dir = state == null ? void 0 : state.dir, on = v.cfg.tvCamera && dir && !reduced() && !dir.intro && !dir.ended && !v.invasion;
+      let tx = v.W / 2, ty = v.H / 2, tz = 1, rate = 1.4;
+      if (on) {
+        const b = dir.ball, fl = dir.flight, party = dir.party;
+        let fx = b.x, fy = b.y;
+        if (party) {
+          let n = 0, sx2 = 0, sy2 = 0;
+          for (const p of dir.players.values()) if (p.side === party.side && ["celebrate", "slide", "badge", "wave"].includes(p.pose)) {
+            sx2 += p.x;
+            sy2 += p.y;
+            n++;
+          }
+          if (n) {
+            fx = sx2 / n;
+            fy = sy2 / n;
+          }
+        } else if (fl) {
+          fx = mix(b.x, fl.tx, fl.shot ? 0.3 : 0.45);
+          fy = mix(b.y, fl.ty, fl.shot ? 0.3 : 0.45);
+        } else {
+          const own = dir.owner && dir.players.get(dir.owner);
+          if (own) fx += (own.side === "home" ? 1 : -1) * 5;
+        }
+        const [sx, sy] = v.cam.p(clamp(fx, -2, 102), clamp(fy, 0, 100));
+        tx = sx;
+        ty = sy - v.H * 0.03;
+        const portrait = v.W / v.H < 1.15;
+        tz = (opts.multi ? 1.22 : portrait ? 1.3 : 1.45) * (v.replay ? 1.12 : party ? 0.92 : 1);
+        rate = v.replay ? 3.2 : 2.1;
+      }
+      const cut = v.tvCut;
+      v.tvCut = false;
+      const k = cut ? 1 : 1 - Math.exp(-dt * rate), kz = cut ? 1 : 1 - Math.exp(-dt * 1.2);
+      tv.z += (tz - tv.z) * kz;
+      tv.x += (tx - tv.x) * k;
+      tv.y += (ty - tv.y) * k;
+      const hw = v.W / (2 * tv.z), hh = v.H / (2 * tv.z);
+      tv.x = clamp(tv.x, hw, v.W - hw);
+      tv.y = clamp(tv.y, hh, v.H - hh);
+      return tv;
+    }
+    const toWorld = (x, y) => {
+      const tv = v.tv || { x: v.W / 2, y: v.H / 2, z: 1 };
+      return [(x - v.W / 2) / tv.z + tv.x, (y - v.H / 2) / tv.z + tv.y];
+    };
+    const toScreen = (x, y) => {
+      const tv = v.tv || { x: v.W / 2, y: v.H / 2, z: 1 };
+      return [(x - tv.x) * tv.z + v.W / 2, (y - tv.y) * tv.z + v.H / 2];
+    };
+    function drawReplay(c) {
+      const { W, H } = v, m = v.model, w = v.wipe, rf = v.replay;
+      if (rf) {
+        const k = clamp((v.t - ((w == null ? void 0 : w.into) ? w.t : 0)) / 0.35, 0, 1), bar = H * 0.055 * k;
+        c.fillStyle = "rgba(0,0,0,.82)";
+        c.fillRect(0, 0, W, bar);
+        c.fillRect(0, H - bar, W, bar);
+        const g = c.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.max(W, H) * 0.75);
+        g.addColorStop(0, "rgba(0,0,0,0)");
+        g.addColorStop(1, "rgba(0,0,0,.35)");
+        c.fillStyle = g;
+        c.fillRect(0, 0, W, H);
+        const size = clamp(W / 52, 10, 17), pal = rf.side === "away" ? m.away : m.home;
+        c.save();
+        c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
+        c.textBaseline = "middle";
+        const label = "REPLAY", tw = c.measureText(label).width, bw = tw + size * 2.6, bh = size * 2;
+        const x = W / 2 - bw / 2, y = H - bar - bh - size * 0.7;
+        c.globalAlpha = k;
+        c.fillStyle = "rgba(8,12,18,.88)";
+        roundRect(c, x, y, bw, bh, size * 0.45);
+        c.fill();
+        c.fillStyle = pal.primary;
+        c.fillRect(x, y, size * 0.5, bh);
+        c.fillStyle = "#fff";
+        c.fillText(label, x + size * 1.15, y + bh * 0.52);
+        if (Math.sin(v.t * 6) > -0.2) {
+          c.fillStyle = "#ff4a4a";
+          c.beginPath();
+          c.arc(x + bw - size * 0.75, y + bh / 2, size * 0.26, 0, 7);
+          c.fill();
+        }
+        c.fillStyle = "rgba(255,255,255,.18)";
+        c.fillRect(x + size * 0.5, y + bh - 3, bw - size * 0.5, 3);
+        c.fillStyle = v.cfg.accent;
+        c.fillRect(x + size * 0.5, y + bh - 3, (bw - size * 0.5) * rf.progress, 3);
+        c.font = "700 " + Math.round(size * 0.72) + "px system-ui, sans-serif";
+        c.fillStyle = "rgba(255,255,255,.7)";
+        c.textAlign = "center";
+        if (bar > 6) c.fillText("Toque para pular", W / 2, H - bar / 2);
+        c.restore();
+      }
+      if (w && v.t - w.t < 0.45) {
+        const k = (v.t - w.t) / 0.45, pal = w.side === "away" ? m.away : m.home, x = -W * 0.4 + k * W * 1.8;
+        c.save();
+        c.globalAlpha = Math.sin(k * Math.PI) * 0.9;
+        c.fillStyle = pal.primary;
+        c.beginPath();
+        c.moveTo(x, 0);
+        c.lineTo(x + W * 0.28, 0);
+        c.lineTo(x + W * 0.18, H);
+        c.lineTo(x - W * 0.1, H);
+        c.closePath();
+        c.fill();
+        c.fillStyle = pal.secondary || "#fff";
+        c.beginPath();
+        c.moveTo(x + W * 0.28, 0);
+        c.lineTo(x + W * 0.31, 0);
+        c.lineTo(x + W * 0.21, H);
+        c.lineTo(x + W * 0.18, H);
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
     }
     function drawIntro(c, state) {
       var _a, _b;
@@ -25639,7 +25880,7 @@ globalThis.SponsorArt = (() => {
       if (!e || e.home < 0.03 && e.away < 0.03 || !((_a = v.sectors) == null ? void 0 : _a.length)) return null;
       const key = Math.round(e.home * 20) + ":" + Math.round(e.away * 20) + ":" + v.W + "x" + v.H;
       if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
-      const { W, H, dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const { W, H, ldpr: dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext("2d");
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, W, H);
@@ -25667,7 +25908,7 @@ globalThis.SponsorArt = (() => {
     function drawCrowd(c, dt, calm) {
       const sp = v.sprites;
       if (!sp) return;
-      const { W, dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
+      const { W, ldpr: dpr } = v, motion = v.cfg.crowdMotion * (calm ? 0 : 1);
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
       for (const col of sp.cols) {
         const e = v.excite[col.side];
@@ -25792,13 +26033,13 @@ globalThis.SponsorArt = (() => {
         return;
       }
       const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
-      const key = shift + "|" + a.x0 + "|" + a.y + "|" + w + "|" + a.h + "|" + v.dpr + "|" + night + "|" + v.model.seed + "|" + v.cfg.accent;
+      const key = shift + "|" + a.x0 + "|" + a.y + "|" + w + "|" + a.h + "|" + v.ldpr + "|" + night + "|" + v.model.seed + "|" + v.cfg.accent;
       if (((_a = v.adsCache) == null ? void 0 : _a.key) !== key) {
         const off2 = document.createElement("canvas");
-        off2.width = Math.max(1, Math.ceil(w * v.dpr));
-        off2.height = Math.max(1, Math.ceil(a.h * v.dpr));
+        off2.width = Math.max(1, Math.ceil(w * v.ldpr));
+        off2.height = Math.max(1, Math.ceil(a.h * v.ldpr));
         const oc = off2.getContext("2d");
-        oc.setTransform(v.dpr, 0, 0, v.dpr, -a.x0 * v.dpr, -(a.y - a.h) * v.dpr);
+        oc.setTransform(v.ldpr, 0, 0, v.ldpr, -a.x0 * v.ldpr, -(a.y - a.h) * v.ldpr);
         drawAdsInto(oc, a, w, segs, shift, painted, night);
         v.adsCache = { key, canvas: off2 };
       }
@@ -27104,9 +27345,9 @@ globalThis.SponsorArt = (() => {
       drawFigure(c, x, y0, r, { jacket: pal.primary, trim: tracksuit ? "#ffffff" : pal.secondary || "#fff", pants: tracksuit ? shade(pal.primary, -0.45) : "#1d222b", seed, pose: co.pose, moving, ph: co.ph, calm, fade, side });
     }
     function coachAt(ev) {
-      var _a;
-      const box = canvas.getBoundingClientRect(), px = ev.clientX - box.left, py = ev.clientY - box.top;
-      return ((_a = (v.coachHit || []).find((h) => Math.hypot(px - h.x, py - h.y) < Math.max(14, h.r))) == null ? void 0 : _a.side) || null;
+      var _a, _b;
+      const box = canvas.getBoundingClientRect(), [px, py] = toWorld(ev.clientX - box.left, ev.clientY - box.top), z = ((_a = v.tv) == null ? void 0 : _a.z) || 1;
+      return ((_b = (v.coachHit || []).find((h) => Math.hypot(px - h.x, py - h.y) < Math.max(14 / z, h.r))) == null ? void 0 : _b.side) || null;
     }
     if (canvas.addEventListener) {
       canvas.addEventListener("pointermove", (ev) => {
@@ -27119,6 +27360,11 @@ globalThis.SponsorArt = (() => {
         if (v.tip && v.tip.until == null) v.tip = null;
       });
       canvas.addEventListener("pointerdown", (ev) => {
+        var _a, _b;
+        if (v.replay) {
+          (_b = (_a = v.liveDir) == null ? void 0 : _a.skipReplay) == null ? void 0 : _b.call(_a);
+          return;
+        }
         const side = coachAt(ev);
         if (side) v.tip = { side, until: performance.now() + 2600 };
       });
@@ -27209,7 +27455,17 @@ globalThis.SponsorArt = (() => {
         v.emptyForce = home == null ? null : { home, away: away ?? 0 };
       }, flares: (side) => flares(side, 1.5) },
       get coachHit() {
-        return v.coachHit || [];
+        return (v.coachHit || []).map((h) => {
+          var _a;
+          const [x, y] = toScreen(h.x, h.y);
+          return { ...h, x, y, r: h.r * (((_a = v.tv) == null ? void 0 : _a.z) || 1) };
+        });
+      },
+      get tv() {
+        return v.tv || null;
+      },
+      get replay() {
+        return v.replay || null;
       },
       get coaches() {
         return v.coaches || {};
@@ -27348,6 +27604,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       ["check", "showFeed", "Mostrar lances"]
     ],
     campo: [
+      ["check", "tvCamera", "Câmera de TV acompanhando a jogada"],
+      ["check", "replays", "Replay dos gols"],
       ["range", "zoom", "Zoom do campo", [0.85, 1.4, 0.05, "%"]],
       ["range", "playerSize", "Tamanho dos jogadores", [0.7, 1.5, 0.05, "%"]],
       ["select", "playerStyle", "Aparência dos jogadores", [["disco", "Disco com número"], ["camisa", "Camisa"]]],
@@ -31944,6 +32202,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       scale *= 2.5;
       upClock(mm, match);
     } else if (dir.ended) scale = Math.min(scale, 1.6);
+    if (dir.replay) {
+      if (match.finished || live.done) dir.skipReplay();
+      else scale = Math.min(scale, 1.8);
+    }
     const real = Math.min(0.1, elapsed / 1e3);
     mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * Math.min(1, real * 2.6);
     const dt = frozen || snap ? 0 : real * mm.scale;

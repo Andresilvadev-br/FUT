@@ -22,6 +22,7 @@ globalThis.UltraPitchUI = (() => {
       ['check', 'showStats', 'Mostrar estatísticas'], ['check', 'showFeed', 'Mostrar lances'],
     ],
     campo: [
+      ['check', 'tvCamera', 'Câmera de TV acompanhando a jogada'], ['check', 'replays', 'Replay dos gols'],
       ['range', 'zoom', 'Zoom do campo', [.85, 1.4, .05, '%']],
       ['range', 'playerSize', 'Tamanho dos jogadores', [.7, 1.5, .05, '%']],
       ['select', 'playerStyle', 'Aparência dos jogadores', [['disco', 'Disco com número'], ['camisa', 'Camisa']]],

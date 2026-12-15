@@ -111,6 +111,14 @@ Pacotes gráficos têm prioridade. Clubes fictícios, criados ou de patches sem 
 ### Transmissão
 Tarjas de TV na cor do clube, mostradas quando a animação chega no lance: substituição (quem sai e quem entra), cartão, atendimento médico, público e estádio no início, estatísticas no intervalo e no fim. Os balões do lance não usam emojis.
 
+### Câmera de TV e replay
+A câmera de TV (padrão, desligável em Tela de jogo > Campo) segue a bola com zoom e movimento suave, um pouco à frente de quem ataca e para onde a bola vai no lançamento; acompanha quem comemora no gol e abre o plano na entrada dos times, no fim do jogo e nas invasões. As camadas paradas do estádio são desenhadas com folga de resolução para o zoom não borrar (limitada a 4096 px; menor no celular).
+
+Replay dos gols (também desligável): a animação guarda os últimos ~10 s (20 quadros por segundo) e, depois da comemoração, reprisa a jogada mais devagar e mais de perto, com faixa de transição na cor do clube, tarjas de cinema e selo REPLAY com o andamento. Um toque na tela pula. Durante o replay os times voltam para o meio por baixo; o motor não espera e nada do resultado muda (o campinho alcança depois). Gol no fim do jogo não tem replay.
+
+### Impedimento na animação
+Impedimento só aparece quando o motor marca. Com a bola no pé de um companheiro, ninguém do time que ataca passa da linha do último defensor, nem quem vai receber o lançamento: ele espera na linha e arranca quando a bola sai. No lançamento em profundidade a última linha da defesa vira e corre junto com o atacante, então ele não recebe metros à frente da zaga. No impedimento de verdade o atacante fica adiantado no passe e o bandeirinha levanta a bandeira.
+
 ### Áudio
 Tudo sintetizado na hora (sem arquivos, offline): bateria da torcida (surdo de marcação, resposta e caixa) com ritmo e volume seguindo a empolgação da casa e parando quando a torcida está abatida; chute e passe quando a bola ganha velocidade; trave (som metálico); rede; apito curto em falta e impedimento.
 
