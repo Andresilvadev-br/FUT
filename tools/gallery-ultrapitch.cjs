@@ -7,7 +7,7 @@
 const { chromium } = require('playwright');
 const { mkdirSync, writeFileSync } = require('node:fs');
 const { resolve } = require('node:path');
-const root = resolve(__dirname, '..');
+const root = process.env.BRASFC_BENCH_ROOT ? resolve(process.env.BRASFC_BENCH_ROOT) : resolve(__dirname, '..');
 const out = resolve(process.argv[2] || 'galeria-ultrapitch');
 const filter = process.argv[3] && !process.argv[3].startsWith('--') ? JSON.parse(process.argv[3]) : {};
 const sizeArg = (process.argv.find(a => a.startsWith('--size=')) || '--size=960x540').slice(7).split('x').map(Number);
@@ -19,6 +19,8 @@ mkdirSync(out, { recursive: true });
 (async () => {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: sizeArg[0], height: sizeArg[1] }, deviceScaleFactor: 1 });
+  // Mesma sequência aleatória nas duas versões para reduzir a variação entre amostras.
+  await page.addInitScript(() => { let seed = 123456789; Math.random = () => ((seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296); });
   const errors = [];
   page.on('pageerror', e => errors.push(String(e)));
   page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
@@ -31,10 +33,11 @@ mkdirSync(out, { recursive: true });
     const pick = (key, list) => filter[key] ? list.filter(v => filter[key].includes(v)) : list;
     const archs = pick('architecture', UP.ARCHITECTURES || ['modesto', 'popular', 'classico', 'europeu', 'arena']);
     const out = [];
-    for (const architecture of archs) for (const cap of filter.capacity || [6000, 22000, 48000, 75000]) for (const capacity of [cap === 'cap' ? window.UltraStadium.spec(architecture).cap : cap]) for (const time of pick('time', ['dia', 'noite'])) for (const weather of pick('weather', ['limpo']))
+    for (const architecture of archs) for (const cap of filter.capacity || [6000, 22000, 48000, 75000]) for (const capacity of [cap === 'cap' ? window.UltraStadium.spec(architecture).cap : cap]) for (const time of (filter.time || ['dia', 'noite'])) for (const weather of (filter.weather || ['limpo']))
       for (const scenery of filter.scenery || [undefined]) out.push({ architecture, capacity, time, weather, scenery, wide: !!filter.wide, access: filter.access, zoom: filter.zoom, extra: filter.arena });
     return out;
   }, filter);
+  if (!combos.length) { await browser.close(); throw Error('Nenhum cenário selecionado; benchmark não executado'); }
   const shots = [];
   for (const combo of combos) {
     const name = [combo.architecture, combo.capacity, combo.time, combo.weather, combo.scenery].filter(Boolean).join('-');
