@@ -76,17 +76,44 @@ test('estádio pelo clube: capacidade define o tamanho, obras definem o resto; s
   const home = { id: 'h', name: 'Clube Casa', color: '#c4161c' }, away = { id: 'a', name: 'Clube Fora', color: '#2f6fd6' };
   const small = UP.stadiumFor(home, away, { capacity: 4000, arena: { style: 'modesto', roof: 0, seats: 0, lights: 0, screen: 0, access: 0, pitch: 0, custom: true } });
   const big = UP.stadiumFor(home, away, { capacity: 78000, arena: { style: 'arena', roof: 3, seats: 3, lights: 3, screen: 2, access: 3, pitch: 2, custom: true } });
-  assert.equal(small.architecture, 'modesto'); assert.equal(small.tiers, 1); assert.equal(small.roof, false); assert.equal(small.standColors, 'concreto');
-  assert.equal(big.architecture, 'arena'); assert.equal(big.tiers, 3); assert.equal(big.roofLevel, 3); assert.equal(big.standColors, 'listras'); assert.equal(big.screen, 2);
+  assert.equal(small.family, 'modesto'); assert.ok(UP.STADIUM_FAMILIES.modesto.includes(small.architecture)); assert.equal(small.tiers, 1); assert.equal(small.roof, false); assert.equal(small.standColors, 'concreto');
+  assert.equal(big.family, 'arena'); assert.ok(UP.STADIUM_FAMILIES.arena.includes(big.architecture)); assert.equal(big.tiers, 3); assert.equal(big.roofLevel, 3); assert.equal(big.standColors, 'listras'); assert.equal(big.screen, 2);
   assert.ok(big.size > small.size || small.architecture !== big.architecture);
   const auto = UP.stadiumFor(home, away, { capacity: 30000 });
-  assert.ok(['europeu', 'popular'].includes(auto.architecture));
+  assert.ok(['europeu', 'popular'].includes(auto.family));
+  assert.ok(UP.STADIUM_FAMILIES[auto.family].includes(auto.architecture));
   // mesmo jogo, mesma semana → mesmo estádio, mesmo horário e clima (determinístico)
   assert.deepEqual(UP.stadiumFor(home, away, { capacity: 30000, week: 4 }), UP.stadiumFor(home, away, { capacity: 30000, week: 4 }));
   // cores do clube e uniforme visitante sem confundir
   const p = UP.palette(home);
   assert.match(p.primary, /^#[0-9a-f]{6}$/);
   assert.notEqual(big.kits.home, big.kits.away);
+});
+
+test('Ultra Stadium: 20 arquiteturas em 5 famílias; cada clube tem a sua e pacote ou obra fixam qualquer uma', () => {
+  const US = require('../src/ultra-stadium.js');
+  assert.equal(US.ARCHITECTURES.length, 20);
+  assert.deepEqual(Object.keys(US.FAMILIES).sort(), ['arena', 'classico', 'europeu', 'modesto', 'popular']);
+  for (const list of Object.values(US.FAMILIES)) assert.equal(list.length, 4);
+  assert.ok(US.combinations() >= 300, 'centenas de combinações');
+  const okTier = list => list.every(([d0, d1, h0, h1], i) => d1 > d0 && h1 > h0 && h0 >= 0 && (!i || (d0 >= list[i - 1][0] && h1 > list[i - 1][3])));
+  for (const name of US.ARCHITECTURES) {
+    const sp = US.spec(name);
+    assert.ok(okTier(sp.tiers), name + ': anéis em ordem');
+    for (const list of Object.values(sp.sideTiers || {})) assert.ok(okTier(list), name + ': anéis do lado em ordem');
+    if (sp.endTiers) assert.ok(okTier(sp.endTiers));
+    assert.ok(sp.roof[2] > sp.tiers[0][3], name + ': cobertura acima do primeiro anel');
+    for (const [a, b] of Object.values(sp.span || {})) assert.ok(a >= 0 && b <= 1 && b > a);
+    // escolhido por arena.architecture (obras/galeria) e por pacote gráfico
+    const home = { id: 'clube-' + name, name: 'Clube ' + name, color: '#1f7a3a' }, away = { id: 'b', name: 'B', color: '#222222' };
+    const st = UP.stadiumFor(home, away, { capacity: sp.cap, arena: { style: sp.family, architecture: name, roof: 2, seats: 2, lights: 2, screen: 1, access: 1, pitch: 1, custom: true } });
+    assert.equal(st.architecture, name); assert.equal(st.family, sp.family);
+    assert.ok(st.size > 0 && st.size <= (sp.sizeMax || 1.18));
+  }
+  // o mesmo clube cai sempre na mesma arquitetura da família; clubes diferentes variam
+  const seen = new Set();
+  for (let i = 0; i < 40; i++) { const h = { id: 'c' + i, name: 'C' + i, color: '#334455' }; const a = UP.stadiumFor(h, { id: 'x', name: 'X' }, { capacity: 30000, week: 1 }); assert.equal(a.architecture, UP.stadiumFor(h, { id: 'x', name: 'X' }, { capacity: 30000, week: 9 }).architecture); seen.add(a.architecture); }
+  assert.ok(seen.size >= 6, 'variedade entre clubes: ' + seen.size);
 });
 
 test('torcidas: os 64 clubes brasileiros do banco oficial têm alcunhas conferidas, com fonte; o estádio usa as faixas', () => {

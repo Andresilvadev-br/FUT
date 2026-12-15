@@ -3,6 +3,34 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.8.0',
+    date: '2026-12-15',
+    title: 'Next Generation · Etapa 2 de 15: Ultra Stadium, 20 arquiteturas de estádio',
+    summary: 'Os estádios da partida 2.5D deixam de ser 5 modelos: agora são 20 arquiteturas modulares, 4 para cada estilo do menu Estádio. Cada clube tem a sua, sempre a mesma, e o material, a cobertura, as cadeiras e os anéis variam de clube para clube. A economia do estádio não muda.',
+    highlights: [
+      { demo: 'steps', title: '20 arquiteturas', text: 'Bairro com barrancos, interior com telhado de duas águas, estádio em obras com guindaste, setores independentes, ferradura, inglês de tijolo, caldeirão, olímpico com pista, alçapão sul-americano de três anéis, anel duplo, teto retrátil e arena compacta de cobertura translúcida.' },
+      { demo: 'steps', title: 'O seu estádio, sempre igual', text: 'O estilo do menu Estádio define a família; dentro dela o clube tem uma arquitetura própria, mostrada no topo da tela Estádio.' }
+    ],
+    novidades: [
+      'Ultra Stadium: 20 arquiteturas modulares em 5 famílias (modesto, popular, europeu, clássico e arena), montadas por módulos: anéis por lado, cantos, ferradura, barranco, setor em obras, pista, camarotes, alambrado e pilares.',
+      'Seis tipos de cobertura: chapa, duas águas, balanço com faixa translúcida, anel de membrana, teto retrátil com painéis recolhidos e ETFE translúcido.',
+      'Fachadas de tijolo com janelas em arco, de vidro e iluminadas, além dos brises.',
+      'Setor em obras com andaimes, faixa zebrada e guindaste de torre (aceso à noite).',
+      'Pacotes gráficos podem fixar qualquer uma das 20 arquiteturas.'
+    ],
+    melhorias: [
+      'Material da estrutura varia por clube (concreto, concreto antigo, tijolo, aço, aço claro, branco ou pintado na cor do clube).',
+      'A tela Estádio mostra o nome da arquitetura do seu estádio.',
+      'Aviso Next Generation: rolagem garantida no celular e no PC.'
+    ],
+    otimizacoes: [
+      'Tudo fica em camadas prontas: as 20 arquiteturas desenham em menos de 1 ms por quadro na galeria de medição.'
+    ],
+    correcoes: [
+      'No iPhone, a lista de etapas do aviso Next Generation não rolava.'
+    ]
+  },
+  {
     version: '2.7.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 1 de 15: auditoria e correções da partida 2.5D',

@@ -55,7 +55,7 @@ gramado, entorno, imagens e sons. Não mexem no banco de dados (jogadores, clube
 | `clubs` | chave = id do clube no banco (ex.: `bra-1-1`) ou o nome exato do clube; até 2.000 clubes |
 | `defaults` | mesmos campos de um clube; valem para quem não tem entrada própria |
 | `colors` | 1 a 3 cores `#rrggbb`: principal, secundária e terciária (arquibancadas, bandeiras, placas, uniforme) |
-| `stadium.architecture` | `modesto`, `popular`, `europeu`, `classico` ou `arena` |
+| `stadium.architecture` | uma das 20 arquiteturas: `modesto`, `bairro`, `interior`, `inacabado`, `popular`, `setores`, `assimetrico`, `ferradura`, `europeu`, `ingles`, `ingles-moderno`, `caldeirao`, `classico`, `olimpico`, `pista-aberta`, `sulamericano`, `arena`, `anel-duplo`, `retratil` ou `compacta` (veja `src/ultra-stadium.js`) |
 | `stadium.tiers` | 1 a 3 anéis |
 | `stadium.roof` | `true`/`false` |
 | `stadium.seats`, `stadium.structure` | cores `#rrggbb` das cadeiras e da estrutura |

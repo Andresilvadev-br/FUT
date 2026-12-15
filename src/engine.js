@@ -1395,6 +1395,8 @@ globalThis.V2 = (() => {
     const base = arenaDefaults(club), own = club.arena || {};
     const out = { style: ARENA_STYLES[own.style] ? own.style : base.style, base };
     for (const key of ARENA_KEYS) out[key] = Math.max(0, Math.min(ARENA_UPGRADES[key].levels.length - 1, Number.isInteger(own[key]) ? own[key] : base[key]));
+    // arquitetura visual escolhida (Ultra Stadium); só aparência, validada pelo renderizador
+    if (typeof own.architecture === 'string' && /^[a-z-]{3,24}$/.test(own.architecture)) out.architecture = own.architecture;
     return out;
   }
   // Quanto o clube melhorou um item acima do padrão do próprio estádio (nunca negativo para quem nunca mexeu).

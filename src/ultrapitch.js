@@ -25,6 +25,8 @@ globalThis.UltraPitch = (() => {
   const luma = hex => { const [r, g, b] = rgb(hex); return (r * 299 + g * 587 + b * 114) / 255000; };
   const dist = (a, b) => { const x = rgb(a), y = rgb(b); return Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]); };
   const alpha = (hex, a) => { const [r, g, b] = rgb(hex); return 'rgba(' + r + ',' + g + ',' + b + ',' + a + ')'; };
+  // Arquiteturas modulares do estádio (src/ultra-stadium.js). Fora do navegador (testes) o módulo é carregado aqui.
+  const US = globalThis.UltraStadium || (typeof require === 'function' ? require('./ultra-stadium.js') : null);
 
   /* ======================= Preferências (Tela de jogo) ======================= */
   const KEY = 'brasfc-v2:tela-de-jogo', PROFILES = 'brasfc-v2:tela-de-jogo-perfis';
@@ -132,7 +134,7 @@ globalThis.UltraPitch = (() => {
     if (Array.isArray(raw.colors)) { const list = raw.colors.filter(isHex).slice(0, 3).map(c => c.toLowerCase()); if (list.length) look.colors = list; }
     if (raw.stadium && typeof raw.stadium === 'object') {
       const s = {};
-      if (MODEL_STYLES.includes(raw.stadium.architecture)) s.architecture = raw.stadium.architecture;
+      if (US.ARCHITECTURES.includes(raw.stadium.architecture)) s.architecture = raw.stadium.architecture;
       if (Number.isInteger(raw.stadium.tiers)) s.tiers = clamp(raw.stadium.tiers, 1, 3);
       if (typeof raw.stadium.roof === 'boolean') s.roof = raw.stadium.roof;
       if (isHex(raw.stadium.seats)) s.seats = raw.stadium.seats;
@@ -273,16 +275,25 @@ globalThis.UltraPitch = (() => {
     const cfg = get(), look = packLook(home) || {}, seed = hash(home?.id || home?.name || 'x');
     const capacity = Math.max(1500, info.capacity || 15000), crowd = clamp(info.crowd ?? capacity * .6, 0, capacity);
     const variant = seed % 3; // mesma capacidade, estádios diferentes de clube para clube
-    // Arquitetura automática pelo tamanho do estádio (com variação por clube); a Tela de jogo ou um pacote podem fixar.
+    // Família automática pelo tamanho do estádio (com variação por clube); o menu Estádio ou um pacote podem fixar.
     const auto = capacity >= 58000 ? ['arena', 'classico', 'arena'][variant] : capacity >= 38000 ? ['classico', 'europeu', 'arena'][variant]
       : capacity >= 16000 ? ['europeu', 'popular', 'popular'][variant] : ['modesto', 'popular', 'modesto'][variant];
     // O estádio é o do clube (menu Estádio): estilo, cobertura, assentos, luz, telão, acesso e gramado vêm das obras feitas.
-    const arena = info.arena && MODEL_STYLES.includes(info.arena.style) ? info.arena : null;
-    const architecture = (arena?.custom ? arena.style : look.stadium?.architecture || arena?.style) || auto;
-    const tiers = look.stadium?.tiers || Math.min({ modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[architecture], capacity < 10000 ? 1 : capacity < 32000 ? 2 : 3);
-    const roofAuto = look.stadium?.roof ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[architecture];
-    const roofLevel = arena && (arena.custom || look.stadium?.roof == null) ? clamp(arena.roof | 0, 0, 3) : roofAuto ? ({ modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture]) : 0;
-    const size = clamp(Math.sqrt(capacity / { modesto: 7000, popular: 26000, europeu: 36000, classico: 52000, arena: 58000 }[architecture]), .62, architecture === 'modesto' ? 1.55 : 1.18);
+    // O estilo do motor é a FAMÍLIA; dentro dela cada clube tem sempre a mesma das 4 arquiteturas (src/ultra-stadium.js).
+    const known = style => MODEL_STYLES.includes(style) || US.ARCHITECTURES.includes(style);
+    const arena = info.arena && known(info.arena.style) ? info.arena : null;
+    // Fixa a arquitetura: pacote gráfico > arena.architecture (galeria, testes, obras) > estilo que já é uma arquitetura.
+    const named = [look.stadium?.architecture, arena?.architecture, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find(a => US.ARCHITECTURES.includes(a));
+    const family = named ? US.spec(named).family : arena ? arena.style : auto;
+    const architecture = named || US.pick(family, home?.id || home?.name || 'x');
+    const spec = US.spec(architecture);
+    const maxTiers = Math.max(...[spec.tiers, ...Object.values(spec.sideTiers || {})].map(list => list.length));
+    const tiers = look.stadium?.tiers || Math.min(spec.tierCount || { modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[family], maxTiers, capacity < 10000 ? 1 : capacity < 32000 ? 2 : 3);
+    const roofAuto = look.stadium?.roof ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[family];
+    let roofLevel = arena && (arena.custom || look.stadium?.roof == null) ? clamp(arena.roof | 0, 0, 3) : roofAuto ? ({ modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[family]) : 0;
+    if (roofLevel > 0 && spec.roofMin) roofLevel = Math.max(roofLevel, spec.roofMin);
+    const size = clamp(Math.sqrt(capacity / spec.cap), .62, spec.sizeMax || 1.18);
+    const material = US.material(architecture, seed);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
     const band = capacity < 9000 ? 0 : capacity < 22000 ? 1 : capacity < 45000 ? 2 : 3;
     const scenery = look.scenery || (capacity >= 50000 ? ['metropole', 'cidade', 'litoral'][variant] : capacity >= 16000 ? ['cidade', 'litoral', 'serra'][(seed >> 3) % 3] : ['campo', 'serra', 'cidade'][(seed >> 3) % 3]);
@@ -298,14 +309,14 @@ globalThis.UltraPitch = (() => {
     const weather = info.weather || (r() < .12 ? 'chuva' : r() < .08 ? 'neblina' : r() < .25 ? 'nublado' : 'limpo');
     const occupancy = clamp(crowd / capacity, 0, 1);
     return {
-      architecture, variant, tiers, roof: roofLevel > 0, roofLevel, size, scenery, capacity,
+      architecture, family, material, variant, tiers, roof: roofLevel > 0, roofLevel, size, scenery, capacity,
       standColors: ['concreto', 'neutro', 'clube', 'listras'][level('seats', Math.min(2, band + 1), 3)],
       lights: level('lights', Math.min(3, band), 3), screen: level('screen', band >= 2 ? 1 : 0, 2), access: level('access', Math.max(0, band - 1), 3), pitch: level('pitch', 1, 2),
       stadiumName: info.stadiumName || '', crowd, occupancy, time, weather, big, seed, week: info.week || 1,
       home: hp, away: ap, kits: kitPair(hp, ap),
       awayShare: clamp(info.awayShare ?? (big ? .12 : .07), .03, .2),
       seats: look.stadium?.seats || hp.primary,
-      structure: look.stadium?.structure || (architecture === 'modesto' ? '#7c7468' : architecture === 'arena' ? '#2a2f37' : '#59595f'),
+      structure: look.stadium?.structure || null,
       chants: cfg.bannerText ? [cfg.bannerText, ...chants.slice(1)] : chants,
       awayBanner: (fanIdentity(away)?.faixas.find(t => t.length <= 14) || shortName(away?.name)).toUpperCase(), mosaic: look.mosaic || fan?.mosaico || (shortName(home?.name).length <= 6 ? shortName(home?.name) : shortName(home?.name).slice(0, 4)).toUpperCase(), fan: fan || null,
       grass: look.grass || cfg.grass,
@@ -536,35 +547,54 @@ globalThis.UltraPitch = (() => {
       modesto: { ring: false, tiers: [[4, 15, .6, 6.5]], roof: [6, 16, 9.5], roofOnly: [0], endTiers: [[5, 11, .4, 3.5]], structure: '#8a8174', masts: true, track: false, small: true },
     };
     function designStadium(m, cam, H) {
-      const arch = MODELS[m.architecture] || MODELS.popular;
+      // Os 5 modelos originais ficam exatamente como eram; as outras 15 arquiteturas vêm das fichas modulares.
+      const spec = US.spec(m.architecture), base = MODELS[m.architecture];
+      const mat = US.MATERIALS[m.material] || null;
+      const structure = m.structure || base?.structure || (m.material === 'pintado' || !mat ? shade(blend(m.home?.primary || '#59595f', '#3a3d42', .55), -.15) : mat);
+      const arch = { ...spec, ...(base || {}), structure, masts: base ? base.masts : !!spec.masts, track: base ? base.track : !!spec.track };
       const sz = m.size || 1, scaleTier = t => [t[0], t[0] + (t[1] - t[0]) * sz, t[2] * sz, t[3] * sz];
       const fit = list => list.slice(0, Math.max(1, m.tiers || list.length)).map(scaleTier);
       // anéis seguintes começam onde o anterior termina (depois da escala)
       const chain = list => { const out = fit(list); for (let i = 1; i < out.length; i++) { const gap = list[i][0] - list[i - 1][1]; out[i] = [out[i - 1][1] + gap, out[i - 1][1] + gap + (list[i][1] - list[i][0]) * sz, out[i - 1][3] + (list[i][2] - list[i - 1][3]) * sz, out[i - 1][3] + (list[i][3] - list[i - 1][3]) * sz]; } return out; };
       const mainTiers = chain(arch.tiers), endTiers = arch.endTiers ? chain(arch.endTiers) : mainTiers;
-      const pieces = [];
-      const tiersFor = side => side % 4 === 0 ? mainTiers : endTiers;
-      const add = (side, f0, f1, tiers) => pieces.push({ side, f0, f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers });
-      if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, mainTiers);
+      const pieces = [], omit = arch.omit || [], grass = arch.grass || [], building = arch.building || [];
+      const tiersFor = side => arch.sideTiers?.[side] ? chain(arch.sideTiers[side]) : side % 2 ? (arch.cornerTiers ? chain(arch.cornerTiers) : mainTiers) : side % 4 === 0 ? mainTiers : endTiers;
+      const add = (side, f0, f1, tiers) => {
+        if (omit.includes(side)) return;
+        const span = arch.span?.[side];
+        pieces.push({ side, f0: span ? span[0] : f0, f1: span ? span[1] : f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers, grass: grass.includes(side), building: building.includes(side) });
+      };
+      if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, tiersFor(side));
       else {
-        const ext = arch.small ? -.02 : .06; // retas passam um pouco do campo
+        const ext = arch.small ? -.02 : arch.corners ? 0 : .06; // retas passam um pouco do campo
         add(0, arch.small ? .18 : -ext, arch.small ? .82 : 1 + ext, tiersFor(0));
-        if (!(arch.small && m.variant === 1)) add(2, arch.small ? .1 : 0, arch.small ? .9 : 1, tiersFor(2));
+        for (const side of arch.corners || []) add(side, 0, 1, tiersFor(side));
+        if (!(m.architecture === 'modesto' && m.variant === 1)) add(2, arch.small ? .1 : 0, arch.small ? .9 : 1, tiersFor(2));
         add(6, arch.small ? .1 : 0, arch.small ? .9 : 1, tiersFor(6));
         add(4, -ext, 1 + ext, tiersFor(4));
       }
       // Cobertura: [distância da borda, até onde vai, altura]
-      const lvl = m.roofLevel ?? (m.roof ? 3 : 0), topT = mainTiers.at(-1);
+      let lvl = m.roofLevel ?? (m.roof ? 3 : 0);
+      if (lvl > 0 && arch.roofAll) lvl = 3;
+      const far = pieces.find(pc => pc.side === 0), farTiers = far ? far.tiers : mainTiers, topT = mainTiers.at(-1);
       const roof = lvl > 0 && arch.roof ? { d0: arch.roof[0], d1: Math.min(arch.roof[1], topT[1] + 3), h: Math.max(topT[3] + 5, arch.roof[2] * Math.min(1, sz + .15)),
-        sides: lvl === 1 ? [0] : lvl === 2 ? [0, 1, 7, 2, 6] : [0, 1, 2, 3, 5, 6, 7] } : null;
-      if (roof && !arch.ring && lvl < 3) roof.sides = roof.sides.filter(side => side % 2 === 0); // estádio de retas: sem cantos
+        sides: lvl === 1 ? [0] : lvl === 2 ? [0, 1, 7, 2, 6] : [0, 1, 2, 3, 5, 6, 7], type: arch.roofType || (arch.ring && lvl === 3 && !base ? 'ring' : 'flat') } : null;
+      if (roof && !arch.ring && lvl < 3) roof.sides = roof.sides.filter(side => side % 2 === 0 || (arch.corners || []).includes(side)); // estádio de retas: sem cantos
+      if (roof) roof.sides = roof.sides.filter(side => { const pc = pieces.find(p => p.side === side); return !pc || (!pc.grass && !pc.building); });
       // Escala que faz o lado de lá caber no painel (deixando céu e cidade aparecendo em cima).
       v.plan = { k: 1 };
-      const topTier = mainTiers.at(-1), topH = Math.max(topTier[3] + 2.5, roof && roof.sides.includes(0) ? roof.h + 1 : 0);
+      const topTier = farTiers.at(-1), roofFar = roof && roof.sides.includes(0) ? roofFor(roof, far) : null;
+      const topH = Math.max(topTier[3] + 2.5, roofFar ? roofFar.h + 1 : 0);
       const farTop = Math.min(P(0, .5, topTier[1], topH)[1], P(0, 0, topTier[1], topH)[1]);
       const want = H * (arch.small ? .3 : .11), farLine = cam.p(50, 0)[1];
       const k = farTop < want ? clamp((farLine - want) / (farLine - farTop), .45, 1) : 1;
-      return { arch: { ...arch, tiers: mainTiers }, pieces, roof, k, name: m.architecture };
+      return { arch: { ...arch, tiers: farTiers }, pieces, roof, k, name: m.architecture, original: !!base };
+    }
+    // Cobertura de uma peça: acompanha o anel mais alto daquele lado (setores de alturas diferentes).
+    function roofFor(roof, piece) {
+      const t = piece?.tiers.at(-1);
+      if (!t) return roof;
+      return { ...roof, d1: t[1] > roof.d1 ? t[1] + 1 : roof.d1, h: Math.max(roof.h, t[3] + 5) };
     }
     // ---------- céu, cidade e entorno ----------
     function drawSky(b) {
@@ -585,8 +615,8 @@ globalThis.UltraPitch = (() => {
     // Horizonte logo acima do topo do lado de lá: a cidade aparece atrás do estádio.
     function horizon() {
       if (v.horizonY != null) return v.horizonY;
-      const plan = v.plan, t = plan.arch.tiers.at(-1), roofH = plan.roof && plan.roof.sides.includes(0) ? plan.roof.h + 3 : 0;
-      const top = P(0, .5, Math.max(t[1], plan.roof?.d1 || 0), Math.max(t[3] + 2.5, roofH))[1];
+      const plan = v.plan, t = plan.arch.tiers.at(-1), rf = plan.roof && plan.roof.sides.includes(0) ? roofFor(plan.roof, plan.pieces.find(pc => pc.side === 0)) : null, roofH = rf ? rf.h + 3 : 0;
+      const top = P(0, .5, Math.max(t[1], rf?.d1 || 0), Math.max(t[3] + 2.5, roofH))[1];
       return (v.horizonY = clamp(top + v.H * (plan.arch.small ? .02 : .04), v.H * .1, v.H * .42));
     }
     function drawScenery(b) {
@@ -734,31 +764,65 @@ globalThis.UltraPitch = (() => {
       for (let i = 0; i < 10 + acc * 8; i++) { const side = [0, 1, 7, 2, 6][i % 5], pt = P(side, rt(), plaza - 3 + rt() * 3, 0), s2 = 3 + 4 * pt[2]; b.fillStyle = night ? '#0c140f' : '#3f6d3a'; b.beginPath(); b.arc(pt[0], pt[1] - s2 * .6, s2, 0, 7); b.fill(); }
     }
     // Fachada atrás de cada arquibancada coberta (liga o telhado à estrutura) e a casca externa da arena.
+    // Acabamento pela ficha da arquitetura: brises (padrão), tijolo, vidro ou iluminada (cor do clube à noite).
     function drawFacades(b) {
       const plan = v.plan, roof = plan.roof, night = v.model.time === 'noite';
-      const struct = shade(plan.arch.structure, night ? -.5 : 0);
+      const facade = plan.arch.facade || (plan.name === 'arena' ? 'lit' : 'brises');
+      const struct = shade(facade === 'brick' ? '#7a3d30' : plan.arch.structure, night ? -.5 : 0);
       for (const piece of plan.pieces) {
         if (piece.side === 4 || piece.side === 3 || piece.side === 5) continue;
-        const covered = roof && roof.sides.includes(piece.side), t = piece.tiers.at(-1);
-        const d = covered ? roof.d1 : t[1], hTop = covered ? roof.h + 3 : t[3] + 2.5;
+        if (piece.building) { drawCrane(b, piece); continue; }
+        if (piece.grass) continue;
+        const covered = roof && roof.sides.includes(piece.side), rf = covered ? roofFor(roof, piece) : null, t = piece.tiers.at(-1);
+        const d = covered ? rf.d1 : t[1], hTop = covered ? rf.h + 3 : t[3] + 2.5;
         const n = piece.side % 2 ? 4 : 12;
         for (let i = 0; i < n; i++) {
           const fa = mix(piece.f0, piece.f1, i / n), fb = mix(piece.f0, piece.f1, (i + 1) / n);
           const q = [P(piece.side, fa, d, 0), P(piece.side, fb, d, 0), P(piece.side, fb, d, hTop), P(piece.side, fa, d, hTop)];
-          b.fillStyle = shade(struct, i % 2 ? -.08 : -.02); poly(b, q); b.fill();
-          // pilares e janelas/brises da fachada
-          b.strokeStyle = 'rgba(0,0,0,.28)'; b.lineWidth = 1; b.beginPath(); b.moveTo(q[0][0], q[0][1]); b.lineTo(q[3][0], q[3][1]); b.stroke();
-          const rows = plan.name === 'arena' ? 5 : 3;
+          if (facade === 'glass') {
+            const g = b.createLinearGradient(0, Math.min(q[2][1], q[3][1]), 0, Math.max(q[0][1], q[1][1]));
+            g.addColorStop(0, night ? '#0d1826' : '#9fc2dc'); g.addColorStop(1, night ? '#121c2a' : '#56708a');
+            b.fillStyle = g;
+          } else b.fillStyle = shade(struct, i % 2 ? -.08 : -.02);
+          poly(b, q); b.fill();
+          // pilares e janelas/brises/tijolos da fachada
+          b.strokeStyle = facade === 'glass' ? 'rgba(20,26,34,.55)' : 'rgba(0,0,0,.28)'; b.lineWidth = 1; b.beginPath(); b.moveTo(q[0][0], q[0][1]); b.lineTo(q[3][0], q[3][1]); b.stroke();
+          const rows = facade === 'lit' ? 5 : facade === 'brick' ? 7 : facade === 'glass' ? 4 : 3;
           for (let rr = 1; rr <= rows; rr++) {
             const a = lerp2(q[0], q[3], rr / (rows + 1)), z = lerp2(q[1], q[2], rr / (rows + 1));
-            b.strokeStyle = night ? (plan.name === 'arena' ? alpha(v.model.home.primary, .7) : 'rgba(255,215,140,.35)') : 'rgba(255,255,255,.12)';
-            b.lineWidth = night ? 1.6 : 1; b.beginPath(); b.moveTo(a[0], a[1]); b.lineTo(z[0], z[1]); b.stroke();
+            b.strokeStyle = facade === 'brick' ? (night ? 'rgba(0,0,0,.35)' : 'rgba(40,16,10,.35)')
+              : facade === 'glass' ? (night ? 'rgba(255,214,150,.4)' : 'rgba(255,255,255,.3)')
+              : night ? (facade === 'lit' ? alpha(v.model.home.primary, .7) : 'rgba(255,215,140,.35)') : 'rgba(255,255,255,.12)';
+            b.lineWidth = night && facade !== 'brick' ? 1.6 : 1; b.beginPath(); b.moveTo(a[0], a[1]); b.lineTo(z[0], z[1]); b.stroke();
+          }
+          if (facade === 'brick' && i % 3 === 1) { // janelas em arco do estádio de tijolo
+            const w = lerp2(lerp2(q[0], q[1], .5), lerp2(q[3], q[2], .5), .35), size = Math.max(1.5, Math.abs(q[1][0] - q[0][0]) * .16);
+            b.fillStyle = night ? 'rgba(255,205,130,.75)' : 'rgba(30,22,20,.55)'; b.beginPath(); b.arc(w[0], w[1], size, Math.PI, 0); b.lineTo(w[0] + size, w[1] + size * 1.4); b.lineTo(w[0] - size, w[1] + size * 1.4); b.fill();
           }
         }
       }
     }
+    // Setor em obras: esqueleto de concreto + guindaste de torre atrás dele.
+    function drawCrane(b, piece) {
+      const night = v.model.time === 'noite', t = piece.tiers.at(-1), side = piece.side;
+      const base = P(side, mix(piece.f0, piece.f1, .7), t[1] + 6, 0), h = t[3] + 26, top = P(side, mix(piece.f0, piece.f1, .7), t[1] + 6, h);
+      const lw = Math.max(1.5, v.cam.wn / 420);
+      b.strokeStyle = night ? '#6b5a20' : '#e2b021'; b.lineWidth = lw * 1.6;
+      b.beginPath(); b.moveTo(base[0], base[1]); b.lineTo(top[0], top[1]); b.stroke();
+      // treliça da torre
+      b.lineWidth = lw * .5;
+      for (let i = 0; i < 8; i++) { const a = lerp2(base, top, i / 8), z = lerp2(base, top, (i + 1) / 8); b.beginPath(); b.moveTo(a[0] - lw * 2, a[1]); b.lineTo(z[0] + lw * 2, z[1]); b.stroke(); }
+      // lança (sobre a arquibancada) e contralança com contrapeso
+      const jib = P(side, mix(piece.f0, piece.f1, .3), Math.max(2, t[0] - 2), h), back = P(side, mix(piece.f0, piece.f1, .86), t[1] + 12, h);
+      b.lineWidth = lw * 1.2; b.beginPath(); b.moveTo(back[0], back[1]); b.lineTo(jib[0], jib[1]); b.stroke();
+      b.fillStyle = night ? '#2a2c30' : '#4b4f55'; b.fillRect(back[0] - lw * 3, back[1], lw * 6, lw * 4);
+      b.fillStyle = night ? '#6b5a20' : '#e2b021'; b.fillRect(top[0] - lw * 2.5, top[1] + lw * 2, lw * 5, lw * 4); // cabine
+      const hook = lerp2(top, jib, .7);
+      b.strokeStyle = 'rgba(30,30,30,.7)'; b.lineWidth = .8; b.beginPath(); b.moveTo(hook[0], hook[1]); b.lineTo(hook[0], hook[1] + (base[1] - top[1]) * .45); b.stroke();
+      if (night) v.lights.push([top[0], top[1] - 2, .6]);
+    }
     function drawMasts(c, nearSide) {
-      if (!v.plan.arch.masts || v.plan.name === 'arena') return;
+      if (!v.plan.arch.masts) return;
       const night = v.model.time === 'noite';
       for (const [side, f] of [[7, .5], [1, .5], [3, .5], [5, .5]]) {
         const isNear = side === 3 || side === 5;
@@ -830,28 +894,41 @@ globalThis.UltraPitch = (() => {
         for (const s of segs) {
           const { piece, fa, fb } = s, away = isAway(s), side = piece.side;
           const kind = side === 0 || side === 1 || side === 7 ? 'far' : side === 4 || side === 3 || side === 5 ? 'near' : 'end';
+          const grassy = piece.grass, works = piece.building;
           piece.tiers.forEach(([d0, d1, h0, h1], t) => {
-            // muro da frente (até o chão) ou faixa de LED entre anéis
-            if (t === 0) { c.fillStyle = shade(struct, -.25); poly(c, [P(side, fa, d0, 0), P(side, fb, d0, 0), P(side, fb, d0, h0), P(side, fa, d0, h0)]); c.fill(); }
+            // muro da frente (até o chão) ou faixa de LED entre anéis; barranco não tem muro
+            if (t === 0 && grassy) { c.fillStyle = night ? '#1b2414' : '#6b5a3c'; poly(c, [P(side, fa, d0, 0), P(side, fb, d0, 0), P(side, fb, d0, h0), P(side, fa, d0, h0)]); c.fill(); }
+            else if (t === 0) { c.fillStyle = shade(struct, -.25); poly(c, [P(side, fa, d0, 0), P(side, fb, d0, 0), P(side, fb, d0, h0), P(side, fa, d0, h0)]); c.fill(); }
             else {
               const [pd0, pd1, ph0, ph1] = piece.tiers[t - 1];
               // concurso entre anéis (parede escura com acessos)
-              c.fillStyle = shade(struct, -.35); poly(c, [P(side, fa, pd1, ph1), P(side, fb, pd1, ph1), P(side, fb, d0, h0 - 3), P(side, fa, d0, h0 - 3)]); c.fill();
+              const conc = [P(side, fa, pd1, ph1), P(side, fb, pd1, ph1), P(side, fb, d0, h0 - 3), P(side, fa, d0, h0 - 3)];
+              c.fillStyle = shade(struct, -.35); poly(c, conc); c.fill();
               void pd0; void ph0;
+              // camarotes: faixa de vidro entre os anéis (acesa à noite)
+              if (plan.arch.cabins && t === 1 && !works && (kind === 'far' || kind === 'end')) {
+                const top = lerp2(conc[3], conc[0], .2), top2 = lerp2(conc[2], conc[1], .2), bot = lerp2(conc[3], conc[0], .85), bot2 = lerp2(conc[2], conc[1], .85);
+                const panes = 3;
+                for (let k = 0; k < panes; k++) {
+                  const u0 = (k + .08) / panes, u1 = (k + .92) / panes;
+                  c.fillStyle = night ? (rr() < .8 ? 'rgba(255,214,150,.8)' : 'rgba(170,205,255,.7)') : 'rgba(150,185,210,.75)';
+                  poly(c, [lerp2(top, top2, u0), lerp2(top, top2, u1), lerp2(bot, bot2, u1), lerp2(bot, bot2, u0)]); c.fill();
+                }
+              }
               const led = [P(side, fa, d0, h0 - 3), P(side, fb, d0, h0 - 3), P(side, fb, d0, h0), P(side, fa, d0, h0)];
               c.fillStyle = night ? '#07090d' : '#14181e'; poly(c, led); c.fill();
               c.fillStyle = alpha(s.i % 2 ? m.home.primary : v.cfg.accent, night ? .85 : .55);
               const l2 = [lerp2(led[0], led[3], .35), lerp2(led[1], led[2], .35), lerp2(led[1], led[2], .7), lerp2(led[0], led[3], .7)]; poly(c, l2); c.fill();
             }
             // degraus (cadeiras)
-            const seat = away ? '#4b5058' : seatColor(t, s.i);
+            const seat = grassy ? (s.i % 2 ? '#6f9a48' : '#679143') : works ? '#a9a59c' : away ? '#4b5058' : seatColor(t, s.i, side);
             const surf = [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)];
-            c.fillStyle = shade(seat, night ? -.6 : -.3); poly(c, surf); c.fill();
+            c.fillStyle = shade(seat, night ? -.6 : grassy ? -.1 : -.3); poly(c, surf); c.fill();
             // fileiras
             const front = [P(side, fa, d0, h0), P(side, fb, d0, h0)], backE = [P(side, fa, d1, h1), P(side, fb, d1, h1)];
             const depthPx = Math.hypot(lerp2(front[0], front[1], .5)[0] - lerp2(backE[0], backE[1], .5)[0], lerp2(front[0], front[1], .5)[1] - lerp2(backE[0], backE[1], .5)[1]);
             const rows = clamp(Math.round(depthPx / 3.4), 2, Math.round((d1 - d0) / .85));
-            c.strokeStyle = 'rgba(0,0,0,.22)'; c.lineWidth = .8;
+            c.strokeStyle = grassy ? 'rgba(60,45,25,.16)' : 'rgba(0,0,0,.22)'; c.lineWidth = .8;
             const order = [];
             for (let r = 0; r < rows; r++) {
               const qr = (r + .5) / rows, a = P(side, fa, mix(d0, d1, qr), mix(h0, h1, qr)), bq = P(side, fb, mix(d0, d1, qr), mix(h0, h1, qr));
@@ -859,16 +936,23 @@ globalThis.UltraPitch = (() => {
               c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(bq[0], bq[1]); c.stroke();
             }
             // escadas (acessos) a cada segmento
-            if (s.i % 3 === 0) { c.strokeStyle = 'rgba(210,210,210,.28)'; c.lineWidth = 1.2; const a = P(side, fa, d0, h0), z = P(side, fa, d1, h1); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke(); }
+            if (s.i % 3 === 0 && !grassy) { c.strokeStyle = 'rgba(210,210,210,.28)'; c.lineWidth = 1.2; const a = P(side, fa, d0, h0), z = P(side, fa, d1, h1); c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke(); }
             // parapeito de trás do último anel
-            if (t === piece.tiers.length - 1) {
+            if (works) { // obra: andaimes sobre os degraus crus e faixa zebrada no muro
+              c.strokeStyle = night ? 'rgba(120,120,120,.45)' : 'rgba(70,70,70,.55)'; c.lineWidth = .9; c.beginPath();
+              for (let k = 0; k <= 3; k++) { const a = lerp2(surf[3], surf[2], k / 3), z = lerp2(surf[0], surf[1], k / 3); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1] - 6); }
+              for (let k = 1; k < 4; k++) { const a = lerp2(surf[3], surf[0], k / 4), z = lerp2(surf[2], surf[1], k / 4); c.moveTo(a[0], a[1] - 3); c.lineTo(z[0], z[1] - 3); }
+              c.stroke();
+              if (t === 0) { const w0 = P(side, fa, d0, h0 * .5), w1 = P(side, fb, d0, h0 * .5); c.strokeStyle = s.i % 2 ? '#f08a1c' : '#f4f4f0'; c.lineWidth = 2.2; c.beginPath(); c.moveTo(w0[0], w0[1]); c.lineTo(w1[0], w1[1]); c.stroke(); }
+            }
+            if (t === piece.tiers.length - 1 && !grassy && !works) {
               c.fillStyle = struct; poly(c, [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d1, h1 + 2.5), P(side, fa, d1, h1 + 2.5)]); c.fill();
             }
             // torcida
             const pal = away ? [m.away.primary, m.away.primary, m.away.secondary, m.away.tertiary] : [m.home.primary, m.home.primary, m.home.secondary, m.home.tertiary];
-            const fill = away ? clamp(m.awayShare * 6.5, .25, .95) : clamp(m.occupancy * 1.04, .03, 1);
+            const fill = (away ? clamp(m.awayShare * 6.5, .25, .95) : clamp(m.occupancy * 1.04, .03, 1)) * (grassy ? .55 : 1);
             order.sort((x, y) => x.y - y.y);
-            for (const row of order) {
+            if (!works) for (const row of order) {
               const width = Math.hypot(row.bq[0] - row.a[0], row.bq[1] - row.a[1]);
               const size = clamp(depthPx / rows * .78, 1.1, 9);
               const n = Math.max(1, Math.floor(width / (size * 1.2) * (.55 + density * .45)));
@@ -888,7 +972,15 @@ globalThis.UltraPitch = (() => {
                 if (f === 1 && rr() < .4) { c.fillRect(x - size * .6, yy - size * 1.1, size * .2, size * .55); c.fillRect(x + size * .42, yy - size * 1.1, size * .2, size * .55); }
               }
             }
-            if (f === 0) v.sectors.push({ seat: shade(seat, night ? -.6 : -.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map(p => [p[0], p[1]]), seg: s.i });
+            if (t === 0 && plan.arch.fence && !works) { // alambrado na frente da arquibancada
+              const a0 = P(side, fa, d0 - .4, h0), a1 = P(side, fb, d0 - .4, h0), b0 = P(side, fa, d0 - .4, h0 + 3), b1 = P(side, fb, d0 - .4, h0 + 3);
+              c.strokeStyle = night ? 'rgba(150,160,170,.22)' : 'rgba(225,230,235,.35)'; c.lineWidth = .6; c.beginPath();
+              const cells = Math.max(3, Math.round(Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / 4));
+              for (let k = 0; k <= cells; k++) { const p0 = lerp2(a0, a1, k / cells), p1 = lerp2(b0, b1, k / cells); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
+              for (const q of [0, .5, 1]) { const p0 = lerp2(a0, b0, q), p1 = lerp2(a1, b1, q); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
+              c.stroke();
+            }
+            if (f === 0 && !works) v.sectors.push({ seat: shade(seat, night ? -.6 : -.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map(p => [p[0], p[1]]), seg: s.i });
           });
         }
         // faixas penduradas no muro do lado de lá
@@ -914,43 +1006,83 @@ globalThis.UltraPitch = (() => {
       for (let x = 0; x < W; x += step) cols.push({ x, w: Math.min(step, W - x), phase: r() * 6.28, side: x + step / 2 >= ax0 && x + step / 2 <= ax1 ? 'away' : 'home' });
       v.sprites = { frames, cols };
     }
-    function seatColor(tier, i) {
+    function seatColor(tier, i, side = 0) {
       const m = v.model, look = m.look.stadium?.seats;
       if (look) return look;
       if (m.standColors === 'concreto') return i % 3 ? '#8e8a82' : '#86827a';
+      // setores independentes: cada arquibancada com sua cor (lado de lá do clube, cabeceiras alternando)
+      if (v.plan?.arch.sectorColors && side % 2 === 0) return side === 0 ? m.home.primary : side === 2 ? (luma(m.home.secondary) > .85 ? '#4a515c' : m.home.secondary) : side === 6 ? '#3a4048' : m.home.primary;
       if (m.standColors === 'neutro') return tier % 2 ? '#4a515c' : '#3a4048';
       if (m.standColors === 'listras') return i % 2 ? m.home.primary : m.home.secondary;
       return tier % 2 ? m.home.secondary === '#f6f6f6' || m.home.secondary === '#f1f1f1' ? shade(m.home.primary, -.35) : m.home.secondary : m.home.primary;
     }
     // ---------- coberturas (por cima da torcida) ----------
+    // Tipos: flat (chapa com treliça), gable (duas águas, estádio inglês e de interior), cantilever (balanço fino com
+    // faixa translúcida), ring (anel de membrana clara), retractable (trilhos e painéis do teto móvel), translucent (ETFE).
     function drawRoofs(c) {
-      const roof = v.plan.roof, m = v.model, night = m.time === 'noite';
-      if (!roof) return;
-      const metal = night ? '#0b0e13' : shade(v.plan.arch.structure, -.3);
+      const roof0 = v.plan.roof, m = v.model, night = m.time === 'noite';
+      if (!roof0) return;
+      const type = roof0.type || 'flat', membrane = type === 'ring' || type === 'translucent' || type === 'retractable';
+      const metal = night ? '#0b0e13' : membrane ? '#e8ebee' : shade(v.plan.arch.structure, -.3);
+      const opacity = type === 'translucent' ? .5 : 1;
       for (const piece of v.plan.pieces) {
-        if (!roof.sides.includes(piece.side) || piece.side === 4 || piece.side === 3 || piece.side === 5) continue;
+        if (!roof0.sides.includes(piece.side) || piece.side === 4 || piece.side === 3 || piece.side === 5) continue;
+        const roof = roofFor(roof0, piece);
         const n = piece.side % 2 ? 4 : 10, side = piece.side;
         for (let i = 0; i < n; i++) {
           const fa = mix(piece.f0, piece.f1, i / n), fb = mix(piece.f0, piece.f1, (i + 1) / n);
-          // telhado (de cima) + borda da frente com os refletores
           const top = [P(side, fa, roof.d1, roof.h + 3), P(side, fb, roof.d1, roof.h + 3), P(side, fb, roof.d0, roof.h), P(side, fa, roof.d0, roof.h)];
-          const gr = c.createLinearGradient(0, Math.min(top[0][1], top[1][1]), 0, Math.max(top[2][1], top[3][1]));
-          gr.addColorStop(0, alpha(shade(metal, .12), side === 0 ? .96 : .82)); gr.addColorStop(1, alpha(metal, side === 0 ? .96 : .82));
-          c.fillStyle = gr; poly(c, top); c.fill();
-          // treliças
-          c.strokeStyle = night ? 'rgba(255,255,255,.06)' : 'rgba(255,255,255,.16)'; c.lineWidth = 1; c.beginPath(); c.moveTo(top[0][0], top[0][1]); c.lineTo(top[3][0], top[3][1]);
-          c.moveTo(top[0][0], top[0][1]); c.lineTo(top[2][0], top[2][1]); c.stroke();
-          const edge = [P(side, fa, roof.d0, roof.h), P(side, fb, roof.d0, roof.h), P(side, fb, roof.d0, roof.h - 2.6), P(side, fa, roof.d0, roof.h - 2.6)];
-          c.fillStyle = night ? '#151a22' : '#dfe3e8'; poly(c, edge); c.fill();
+          const a0 = (side === 0 ? .96 : .82) * opacity;
+          if (type === 'gable') {
+            // duas águas: cumeeira no meio, águas com tons diferentes, oitão nas pontas
+            const dm = (roof.d0 + roof.d1) / 2, hr = roof.h + 3 + (roof.d1 - roof.d0) * .16;
+            const ridge = [P(side, fa, dm, hr), P(side, fb, dm, hr)];
+            c.fillStyle = alpha(shade(metal, night ? .05 : .14), a0); poly(c, [top[0], top[1], ridge[1], ridge[0]]); c.fill();
+            c.fillStyle = alpha(shade(metal, night ? -.05 : -.06), a0); poly(c, [ridge[0], ridge[1], top[2], top[3]]); c.fill();
+            c.strokeStyle = night ? 'rgba(255,255,255,.07)' : 'rgba(0,0,0,.22)'; c.lineWidth = .8;
+            for (let k = 1; k < 4; k++) { const p0 = lerp2(top[3], top[2], k / 4), p1 = lerp2(ridge[0], ridge[1], k / 4); c.beginPath(); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); c.stroke(); }
+            if (i === 0 || i === n - 1) { // oitão (empena triangular) nas pontas
+              const f = i === 0 ? fa : fb, tri = [P(side, f, roof.d0, roof.h), P(side, f, roof.d1, roof.h + 3), P(side, f, dm, hr)];
+              c.fillStyle = shade(v.plan.arch.structure, night ? -.55 : -.12); poly(c, tri); c.fill();
+            }
+          } else {
+            const gr = c.createLinearGradient(0, Math.min(top[0][1], top[1][1]), 0, Math.max(top[2][1], top[3][1]));
+            gr.addColorStop(0, alpha(shade(metal, membrane ? -.04 : .12), a0)); gr.addColorStop(1, alpha(metal, a0));
+            c.fillStyle = gr; poly(c, top); c.fill();
+            c.strokeStyle = night ? 'rgba(255,255,255,.06)' : membrane ? 'rgba(120,130,140,.35)' : 'rgba(255,255,255,.16)'; c.lineWidth = 1; c.beginPath();
+            if (type === 'translucent') { // almofadas de ETFE em grade
+              for (let k = 1; k < 4; k++) { const p0 = lerp2(top[0], top[3], k / 4), p1 = lerp2(top[1], top[2], k / 4); c.moveTo(p0[0], p0[1]); c.lineTo(p1[0], p1[1]); }
+              c.moveTo(top[0][0], top[0][1]); c.lineTo(top[3][0], top[3][1]);
+            } else if (type === 'ring' || type === 'retractable') { // cabos radiais do anel / trilhos do teto móvel
+              c.moveTo(top[0][0], top[0][1]); c.lineTo(top[3][0], top[3][1]);
+              const mid0 = lerp2(top[0], top[1], .5), mid1 = lerp2(top[3], top[2], .5); c.moveTo(mid0[0], mid0[1]); c.lineTo(mid1[0], mid1[1]);
+            } else { c.moveTo(top[0][0], top[0][1]); c.lineTo(top[3][0], top[3][1]); c.moveTo(top[0][0], top[0][1]); c.lineTo(top[2][0], top[2][1]); }
+            c.stroke();
+            if (type === 'cantilever') { // faixa translúcida na ponta do balanço
+              const strip = [lerp2(top[3], top[0], .22), lerp2(top[2], top[1], .22), top[2], top[3]];
+              c.fillStyle = night ? 'rgba(160,190,220,.12)' : 'rgba(235,245,255,.45)'; poly(c, strip); c.fill();
+            }
+            if (type === 'retractable' && side === 0 && i === 0) { // painéis do teto recolhidos sobre o lado de lá
+              for (let k = 0; k < 3; k++) {
+                const f0 = mix(piece.f0, piece.f1, .3 + k * .14), f1 = f0 + .12, hh = roof.h + 4 + k * .8;
+                const pan = [P(0, f0, roof.d1 - 2, hh + 1), P(0, f1, roof.d1 - 2, hh + 1), P(0, f1, roof.d0 + 4, hh), P(0, f0, roof.d0 + 4, hh)];
+                c.fillStyle = night ? '#1a2029' : '#c9cfd6'; poly(c, pan); c.fill(); c.strokeStyle = 'rgba(0,0,0,.25)'; c.stroke();
+              }
+            }
+          }
+          const thick = type === 'cantilever' ? 1.6 : type === 'gable' ? 1.8 : 2.6;
+          const edge = [P(side, fa, roof.d0, roof.h), P(side, fb, roof.d0, roof.h), P(side, fb, roof.d0, roof.h - thick), P(side, fa, roof.d0, roof.h - thick)];
+          c.fillStyle = night ? '#151a22' : type === 'gable' ? shade(v.plan.arch.structure, -.1) : '#dfe3e8'; poly(c, edge); c.fill();
           const mid = lerp2(edge[2], edge[3], .5);
           if (piece.side === 0 || i % 2 === 0) v.lights.push([mid[0], mid[1], 1]);
         }
       }
       for (const [x, y] of v.lights) { c.fillStyle = night ? '#fffdf0' : '#f4f6f8'; c.fillRect(x - 3, y - 1.5, 6, 3); }
-      // pilares do telhado simples (estádio pequeno)
-      if (v.plan.name === 'modesto') {
-        const far = v.plan.pieces.find(pc => pc.side === 0);
-        for (let i = 0; i <= 4; i++) { const f = mix(far.f0, far.f1, i / 4), a = P(0, f, roof.d0 + 1, 0), z = P(0, f, roof.d0 + 1, roof.h - 2.6); c.strokeStyle = '#3a3d42'; c.lineWidth = 2; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke(); }
+      // pilares do telhado na frente da torcida (estádios antigos e pequenos)
+      if (v.plan.arch.columns) for (const piece of v.plan.pieces) {
+        if (!roof0.sides.includes(piece.side) || piece.side % 2 || piece.side === 4) continue;
+        const roof = roofFor(roof0, piece), n = piece.side === 0 ? 4 : 3;
+        for (let i = 0; i <= n; i++) { const f = mix(piece.f0, piece.f1, i / n), a = P(piece.side, f, roof.d0 + 1, 0), z = P(piece.side, f, roof.d0 + 1, roof.h - 2.6); c.strokeStyle = night ? '#20242a' : '#3a3d42'; c.lineWidth = 2; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(z[0], z[1]); c.stroke(); }
       }
     }
     function drawPitch(b, cam) {
@@ -2337,7 +2469,7 @@ globalThis.UltraPitch = (() => {
     active, isMobile, quality, reduced,
     palette, stadiumFor, shortName, createView, Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
-    distinctMatches, gridLayout, camera,
+    distinctMatches, gridLayout, camera, ARCHITECTURES: US.ARCHITECTURES, STADIUM_FAMILIES: US.FAMILIES,
   };
 })();
 if (typeof module !== 'undefined') module.exports = globalThis.UltraPitch;

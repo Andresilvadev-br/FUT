@@ -63,7 +63,7 @@ globalThis.UltraStadium = (() => {
     'pista-aberta': { family: 'classico', label: 'Municipal com pista', cap: 34000,
       tiers: [[13, 36, 1, 13], [32, 46, 16, 24]], sideTiers: { 2: [[14, 22, .3, 3.2]], 6: [[14, 22, .3, 3.2]] }, grass: [2, 6], roof: [28, 48, 30], masts: true, track: true,
       materials: ['concreto', 'concreto-velho'] },
-    sulamericano: { family: 'classico', label: 'Bombonera sul-americana', cap: 50000, ring: true,
+    sulamericano: { family: 'classico', label: 'Alçapão sul-americano', cap: 50000, ring: true, tierCount: 3,
       tiers: [[5, 22, 1, 11], [19, 32, 14, 24]], sideTiers: { 0: [[4, 10, 1, 12], [9, 15, 14, 26], [14, 20, 28, 40]] }, roof: [15, 23, 44], masts: true, cabins: true,
       materials: ['pintado', 'concreto', 'pintado'] },
     // ---------------- Família "arena" (30 a 100 mil) ----------------

@@ -10746,6 +10746,7 @@ globalThis.V2 = (() => {
     const base = arenaDefaults(club), own = club.arena || {};
     const out = { style: ARENA_STYLES[own.style] ? own.style : base.style, base };
     for (const key of ARENA_KEYS) out[key] = Math.max(0, Math.min(ARENA_UPGRADES[key].levels.length - 1, Number.isInteger(own[key]) ? own[key] : base[key]));
+    if (typeof own.architecture === "string" && /^[a-z-]{3,24}$/.test(own.architecture)) out.architecture = own.architecture;
     return out;
   }
   function arenaGain(club, key) {
@@ -18974,6 +18975,34 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.8.0",
+    date: "2026-12-15",
+    title: "Next Generation · Etapa 2 de 15: Ultra Stadium, 20 arquiteturas de estádio",
+    summary: "Os estádios da partida 2.5D deixam de ser 5 modelos: agora são 20 arquiteturas modulares, 4 para cada estilo do menu Estádio. Cada clube tem a sua, sempre a mesma, e o material, a cobertura, as cadeiras e os anéis variam de clube para clube. A economia do estádio não muda.",
+    highlights: [
+      { demo: "steps", title: "20 arquiteturas", text: "Bairro com barrancos, interior com telhado de duas águas, estádio em obras com guindaste, setores independentes, ferradura, inglês de tijolo, caldeirão, olímpico com pista, alçapão sul-americano de três anéis, anel duplo, teto retrátil e arena compacta de cobertura translúcida." },
+      { demo: "steps", title: "O seu estádio, sempre igual", text: "O estilo do menu Estádio define a família; dentro dela o clube tem uma arquitetura própria, mostrada no topo da tela Estádio." }
+    ],
+    novidades: [
+      "Ultra Stadium: 20 arquiteturas modulares em 5 famílias (modesto, popular, europeu, clássico e arena), montadas por módulos: anéis por lado, cantos, ferradura, barranco, setor em obras, pista, camarotes, alambrado e pilares.",
+      "Seis tipos de cobertura: chapa, duas águas, balanço com faixa translúcida, anel de membrana, teto retrátil com painéis recolhidos e ETFE translúcido.",
+      "Fachadas de tijolo com janelas em arco, de vidro e iluminadas, além dos brises.",
+      "Setor em obras com andaimes, faixa zebrada e guindaste de torre (aceso à noite).",
+      "Pacotes gráficos podem fixar qualquer uma das 20 arquiteturas."
+    ],
+    melhorias: [
+      "Material da estrutura varia por clube (concreto, concreto antigo, tijolo, aço, aço claro, branco ou pintado na cor do clube).",
+      "A tela Estádio mostra o nome da arquitetura do seu estádio.",
+      "Aviso Next Generation: rolagem garantida no celular e no PC."
+    ],
+    otimizacoes: [
+      "Tudo fica em camadas prontas: as 20 arquiteturas desenham em menos de 1 ms por quadro na galeria de medição."
+    ],
+    correcoes: [
+      "No iPhone, a lista de etapas do aviso Next Generation não rolava."
+    ]
+  },
+  {
     version: "2.7.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 1 de 15: auditoria e correções da partida 2.5D",
@@ -19882,7 +19911,7 @@ var UltraMotionX = (() => {
   const SEEN = "brasfc-v2:nextgen-etapas-vistas";
   const STAGES = [
     { title: "Auditoria e correções", text: "Auditoria automática com o motor real: bola que não some nas bolas paradas, lançamentos com altura de verdade, ninguém correndo mais que um arranque e botões que não se empilham.", done: "2.7.0" },
-    { title: "Ultra Stadium", text: "Pelo menos 20 arquiteturas modulares: interior, bairro, caldeirões, arenas, ingleses, sul-americanos, ovais, com pista, assimétricos, em obras e com cobertura retrátil." },
+    { title: "Ultra Stadium", text: "20 arquiteturas modulares em 5 estilos: bairro, interior, em obras, setores, ferradura, inglês, caldeirão, olímpico, alçapão sul-americano, anel duplo, teto retrátil e mais, com centenas de combinações.", done: "2.8.0" },
     { title: "Living World", text: "Entorno vivo em 15 cenários: estacionamentos que enchem com o público, ônibus das delegações, ruas, metrô, ambulantes, filas e policiamento." },
     { title: "Melhorias do estádio", text: "Cerca de 20 categorias de obras com níveis, custos e manutenção, e a obra aparecendo no estádio: guindastes, andaimes e setores interditados." },
     { title: "Football Intelligence", text: "Movimentação sem bola de verdade: infiltrações, ultrapassagens, coberturas, compactação, recomposição e marcação conforme a tática." },
@@ -19922,9 +19951,9 @@ var UltraMotionX = (() => {
     const style = document.createElement("style");
     style.id = "ng-style";
     style.textContent = `
-.ng-full{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:clamp(10px,3vw,28px);background:radial-gradient(1200px 600px at 50% -10%,rgba(197,251,121,.16),transparent 60%),rgba(4,8,6,.9);backdrop-filter:blur(6px);color:#eef5ea;font-family:inherit;opacity:0;transition:opacity .35s}
+.ng-full{position:fixed;inset:0;z-index:2147483000;display:grid;place-items:center;padding:clamp(10px,3vw,28px);padding-top:calc(clamp(10px,3vw,28px) + env(safe-area-inset-top,0px));padding-bottom:calc(clamp(10px,3vw,28px) + env(safe-area-inset-bottom,0px));overflow:hidden;touch-action:pan-y;background:radial-gradient(1200px 600px at 50% -10%,rgba(197,251,121,.16),transparent 60%),rgba(4,8,6,.9);backdrop-filter:blur(6px);color:#eef5ea;font-family:inherit;opacity:0;transition:opacity .35s}
 .ng-full.on{opacity:1}
-.ng{position:relative;width:min(1080px,100%);max-height:100%;overflow:auto;border-radius:22px;background:linear-gradient(160deg,#0e1a12 0%,#09110c 55%,#0b0f14 100%);border:1px solid rgba(197,251,121,.22);box-shadow:0 30px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);padding:clamp(16px,3.2vw,36px);transform:translateY(18px) scale(.985);transition:transform .5s cubic-bezier(.2,.9,.2,1)}
+.ng{position:relative;width:min(1080px,100%);max-height:calc(100vh - 2*clamp(10px,3vw,28px));max-height:calc(100dvh - 2*clamp(10px,3vw,28px) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px));overflow-y:auto;overflow-x:hidden;-webkit-overflow-scrolling:touch;overscroll-behavior:contain;touch-action:pan-y;border-radius:22px;background:linear-gradient(160deg,#0e1a12 0%,#09110c 55%,#0b0f14 100%);border:1px solid rgba(197,251,121,.22);box-shadow:0 30px 90px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.05);padding:clamp(16px,3.2vw,36px);transform:translateY(18px) scale(.985);transition:transform .5s cubic-bezier(.2,.9,.2,1)}
 .ng-full.on .ng{transform:none}
 .ng::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:repeating-linear-gradient(90deg,transparent 0 46px,rgba(255,255,255,.018) 46px 92px)}
 .ng-kicker{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800;letter-spacing:.18em;text-transform:uppercase;color:#0b1408;background:#c5fb79;border-radius:999px;padding:6px 12px}
@@ -24228,6 +24257,311 @@ globalThis.SponsorArt = (() => {
   window.BrasfcPitch = { create };
 })();
 </script>
+  <script>globalThis.UltraStadium = (() => {
+  "use strict";
+  var _a;
+  const MAT = {
+    concreto: "#7b7c80",
+    "concreto-claro": "#8f8b83",
+    "concreto-velho": "#7c7468",
+    tijolo: "#7a3d30",
+    aco: "#2a2f37",
+    "aco-claro": "#4a515c",
+    branco: "#c9ccd0",
+    pintado: null
+    // pintado: cor do clube (escurecida)
+  };
+  const A = {
+    // ---------------- Família "modesto" (até 15 mil lugares) ----------------
+    modesto: {
+      family: "modesto",
+      label: "Estádio modesto",
+      cap: 7e3,
+      sizeMax: 1.55,
+      small: true,
+      tiers: [[4, 15, 0.6, 6.5]],
+      endTiers: [[5, 11, 0.4, 3.5]],
+      roof: [6, 16, 9.5],
+      roofType: "flat",
+      columns: true,
+      masts: true,
+      fence: true,
+      materials: ["concreto-velho", "concreto-claro"]
+    },
+    bairro: {
+      family: "modesto",
+      label: "Estádio de bairro",
+      cap: 4500,
+      sizeMax: 1.6,
+      small: true,
+      tiers: [[3.5, 10, 0.5, 4.2]],
+      span: { 0: [0.26, 0.74] },
+      endTiers: [[4, 12, 0.2, 2.4]],
+      grass: [2, 6],
+      roof: [4.5, 11, 6.8],
+      roofType: "gable",
+      columns: true,
+      fence: true,
+      masts: true,
+      materials: ["concreto-claro", "pintado", "tijolo"]
+    },
+    interior: {
+      family: "modesto",
+      label: "Estádio do interior",
+      cap: 9e3,
+      sizeMax: 1.5,
+      small: true,
+      tiers: [[4, 17, 0.6, 7.5]],
+      span: { 0: [0.1, 0.9], 2: [0.14, 0.86], 6: [0.14, 0.86] },
+      endTiers: [[5, 13, 0.5, 4.6]],
+      roof: [5.5, 18.5, 11],
+      roofType: "gable",
+      columns: true,
+      fence: true,
+      masts: true,
+      materials: ["concreto-velho", "pintado", "concreto-claro"]
+    },
+    inacabado: {
+      family: "modesto",
+      label: "Estádio em construção",
+      cap: 8e3,
+      sizeMax: 1.5,
+      small: true,
+      tiers: [[4, 16, 0.6, 7]],
+      span: { 0: [0.12, 0.88] },
+      endTiers: [[5, 13, 0.5, 4.6]],
+      building: [2],
+      roof: [5.5, 17.5, 10.5],
+      roofType: "flat",
+      columns: true,
+      fence: true,
+      masts: true,
+      materials: ["concreto-claro", "concreto-velho"]
+    },
+    // ---------------- Família "popular" (5 a 60 mil) ----------------
+    popular: {
+      family: "popular",
+      label: "Estádio popular",
+      cap: 26e3,
+      tiers: [[5, 26, 1, 13], [22, 38, 17, 26]],
+      endTiers: [[6, 22, 1, 8]],
+      roof: [18, 40, 30],
+      masts: true,
+      materials: ["concreto", "concreto-claro"]
+    },
+    setores: {
+      family: "popular",
+      label: "Setores independentes",
+      cap: 24e3,
+      tiers: [[5, 24, 1, 12], [21, 34, 15, 23]],
+      sideTiers: { 2: [[6, 20, 1, 9.5]], 6: [[5, 13, 1, 5.5]] },
+      span: { 2: [0.08, 0.92], 6: [0.18, 0.82] },
+      roof: [17, 36, 27],
+      masts: true,
+      sectorColors: true,
+      materials: ["concreto", "aco-claro", "pintado"]
+    },
+    assimetrico: {
+      family: "popular",
+      label: "Estádio assimétrico",
+      cap: 22e3,
+      tiers: [[5, 26, 1, 13], [22, 36, 17, 25]],
+      sideTiers: { 6: [[6, 22, 1, 9]], 2: [[5, 10, 0.2, 1.8]] },
+      grass: [2],
+      roof: [18, 38, 29],
+      masts: true,
+      materials: ["concreto", "concreto-velho", "pintado"]
+    },
+    ferradura: {
+      family: "popular",
+      label: "Ferradura",
+      cap: 3e4,
+      ring: true,
+      omit: [2, 1, 3],
+      tiers: [[6, 26, 1, 12]],
+      roof: [20, 30, 22],
+      masts: true,
+      materials: ["concreto", "concreto-claro", "branco"]
+    },
+    // ---------------- Família "europeu" (15 a 75 mil) ----------------
+    europeu: {
+      family: "europeu",
+      label: "Caldeirão europeu",
+      cap: 36e3,
+      tiers: [[4.5, 19, 1, 12], [16, 32, 15, 27]],
+      roof: [3.5, 34, 31],
+      ends: 1,
+      materials: ["aco-claro", "concreto"]
+    },
+    ingles: {
+      family: "europeu",
+      label: "Estádio inglês",
+      cap: 32e3,
+      tiers: [[3, 16, 0.8, 10], [14, 24, 12, 19]],
+      endTiers: [[3, 14, 0.8, 8.5]],
+      roof: [2.5, 26, 23],
+      roofType: "gable",
+      roofMin: 2,
+      columns: true,
+      facade: "brick",
+      materials: ["tijolo", "tijolo", "pintado"]
+    },
+    "ingles-moderno": {
+      family: "europeu",
+      label: "Inglês moderno",
+      cap: 42e3,
+      corners: [1, 7],
+      tiers: [[3.5, 18, 1, 11.5], [15.5, 30, 14.5, 25]],
+      cornerTiers: [[4, 17, 1, 10]],
+      roof: [3, 32, 29],
+      roofType: "cantilever",
+      roofMin: 2,
+      facade: "glass",
+      materials: ["aco", "aco-claro", "branco"]
+    },
+    caldeirao: {
+      family: "europeu",
+      label: "Caldeirão tradicional",
+      cap: 4e4,
+      ring: true,
+      tiers: [[3, 14, 1, 13], [12, 22, 15, 27]],
+      roof: [2.8, 24, 30],
+      masts: true,
+      materials: ["concreto", "concreto-velho", "pintado"]
+    },
+    // ---------------- Família "classico" (25 a 100 mil) ----------------
+    classico: {
+      family: "classico",
+      label: "Oval clássico",
+      cap: 52e3,
+      ring: true,
+      tiers: [[13, 36, 1, 13], [33, 56, 17, 31]],
+      roof: [30, 60, 37],
+      masts: true,
+      track: true,
+      materials: ["concreto", "concreto-claro"]
+    },
+    olimpico: {
+      family: "classico",
+      label: "Olímpico com pista",
+      cap: 6e4,
+      ring: true,
+      tiers: [[14, 46, 1, 19]],
+      roof: [38, 50, 26],
+      masts: true,
+      track: true,
+      materials: ["concreto-claro", "concreto", "branco"]
+    },
+    "pista-aberta": {
+      family: "classico",
+      label: "Municipal com pista",
+      cap: 34e3,
+      tiers: [[13, 36, 1, 13], [32, 46, 16, 24]],
+      sideTiers: { 2: [[14, 22, 0.3, 3.2]], 6: [[14, 22, 0.3, 3.2]] },
+      grass: [2, 6],
+      roof: [28, 48, 30],
+      masts: true,
+      track: true,
+      materials: ["concreto", "concreto-velho"]
+    },
+    sulamericano: {
+      family: "classico",
+      label: "Alçapão sul-americano",
+      cap: 5e4,
+      ring: true,
+      tierCount: 3,
+      tiers: [[5, 22, 1, 11], [19, 32, 14, 24]],
+      sideTiers: { 0: [[4, 10, 1, 12], [9, 15, 14, 26], [14, 20, 28, 40]] },
+      roof: [15, 23, 44],
+      masts: true,
+      cabins: true,
+      materials: ["pintado", "concreto", "pintado"]
+    },
+    // ---------------- Família "arena" (30 a 100 mil) ----------------
+    arena: {
+      family: "arena",
+      label: "Arena moderna",
+      cap: 58e3,
+      ring: true,
+      tiers: [[5, 24, 1, 12], [21, 38, 16, 28], [34, 52, 31, 44]],
+      roof: [7, 58, 49],
+      facade: "lit",
+      cabins: true,
+      materials: ["aco", "aco-claro"]
+    },
+    "anel-duplo": {
+      family: "arena",
+      label: "Anel duplo coberto",
+      cap: 7e4,
+      ring: true,
+      tiers: [[6, 30, 1, 14], [27, 50, 19, 33]],
+      roof: [8, 56, 40],
+      roofType: "ring",
+      roofAll: true,
+      facade: "lit",
+      cabins: true,
+      materials: ["branco", "aco-claro"]
+    },
+    retratil: {
+      family: "arena",
+      label: "Arena de teto retrátil",
+      cap: 62e3,
+      ring: true,
+      tiers: [[5, 23, 1, 12.5], [20, 37, 16.5, 29], [33, 50, 32, 45]],
+      roof: [6, 56, 52],
+      roofType: "retractable",
+      roofAll: true,
+      facade: "glass",
+      cabins: true,
+      materials: ["aco", "branco"]
+    },
+    compacta: {
+      family: "arena",
+      label: "Arena compacta",
+      cap: 42e3,
+      ring: true,
+      tiers: [[4, 18, 1, 10], [16, 28, 13, 21]],
+      roof: [4, 32, 27],
+      roofType: "translucent",
+      roofAll: true,
+      facade: "glass",
+      cabins: true,
+      materials: ["aco", "aco-claro", "branco"]
+    }
+  };
+  const FAMILIES = {};
+  for (const [name, spec2] of Object.entries(A)) {
+    spec2.name = name;
+    (FAMILIES[_a = spec2.family] || (FAMILIES[_a] = [])).push(name);
+  }
+  const ARCHITECTURES = Object.keys(A);
+  function hash(text) {
+    let h = 2166136261;
+    for (const c of String(text)) {
+      h ^= c.charCodeAt(0);
+      h = Math.imul(h, 16777619);
+    }
+    return h >>> 0;
+  }
+  const spec = (name) => A[name] || A.popular;
+  const pick = (family, seed) => {
+    const list = FAMILIES[family] || FAMILIES.popular;
+    return list[(hash(String(seed)) >>> 3) % list.length];
+  };
+  const material = (name, seed) => {
+    const list = spec(name).materials || ["concreto"];
+    return list[(hash("m" + seed) >>> 5) % list.length];
+  };
+  function combinations() {
+    var _a2;
+    let n = 0;
+    for (const s of Object.values(A)) n += new Set(s.materials || ["concreto"]).size * 4 * 4 * Math.max(1, (((_a2 = s.sideTiers) == null ? void 0 : _a2[0]) || s.tiers).length);
+    return n;
+  }
+  return { ARCHITECTURES, FAMILIES, MATERIALS: MAT, spec, pick, material, combinations };
+})();
+if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
+</script>
   <script>globalThis.UltraPitch = (() => {
   "use strict";
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
@@ -24264,6 +24598,7 @@ globalThis.SponsorArt = (() => {
     const [r, g, b] = rgb(hex);
     return "rgba(" + r + "," + g + "," + b + "," + a + ")";
   };
+  const US = globalThis.UltraStadium || (typeof require === "function" ? require("./ultra-stadium.js") : null);
   const KEY = "brasfc-v2:tela-de-jogo", PROFILES = "brasfc-v2:tela-de-jogo-perfis";
   const QUALITY = {
     baixa: { label: "Baixa", profile: "Econômico", fps: 30, crowd: 0.55, particles: 0, flags: 2, dpr: 1, anim: 0, glow: 0 },
@@ -24460,7 +24795,7 @@ globalThis.SponsorArt = (() => {
     }
     if (raw.stadium && typeof raw.stadium === "object") {
       const s = {};
-      if (MODEL_STYLES.includes(raw.stadium.architecture)) s.architecture = raw.stadium.architecture;
+      if (US.ARCHITECTURES.includes(raw.stadium.architecture)) s.architecture = raw.stadium.architecture;
       if (Number.isInteger(raw.stadium.tiers)) s.tiers = clamp(raw.stadium.tiers, 1, 3);
       if (typeof raw.stadium.roof === "boolean") s.roof = raw.stadium.roof;
       if (isHex(raw.stadium.seats)) s.seats = raw.stadium.seats;
@@ -24641,12 +24976,19 @@ globalThis.SponsorArt = (() => {
     const capacity = Math.max(1500, info.capacity || 15e3), crowd = clamp(info.crowd ?? capacity * 0.6, 0, capacity);
     const variant = seed % 3;
     const auto = capacity >= 58e3 ? ["arena", "classico", "arena"][variant] : capacity >= 38e3 ? ["classico", "europeu", "arena"][variant] : capacity >= 16e3 ? ["europeu", "popular", "popular"][variant] : ["modesto", "popular", "modesto"][variant];
-    const arena = info.arena && MODEL_STYLES.includes(info.arena.style) ? info.arena : null;
-    const architecture = ((arena == null ? void 0 : arena.custom) ? arena.style : ((_a = look.stadium) == null ? void 0 : _a.architecture) || (arena == null ? void 0 : arena.style)) || auto;
-    const tiers = ((_b = look.stadium) == null ? void 0 : _b.tiers) || Math.min({ modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[architecture], capacity < 1e4 ? 1 : capacity < 32e3 ? 2 : 3);
-    const roofAuto = ((_c = look.stadium) == null ? void 0 : _c.roof) ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[architecture];
-    const roofLevel = arena && (arena.custom || ((_d = look.stadium) == null ? void 0 : _d.roof) == null) ? clamp(arena.roof | 0, 0, 3) : roofAuto ? { modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[architecture] : 0;
-    const size = clamp(Math.sqrt(capacity / { modesto: 7e3, popular: 26e3, europeu: 36e3, classico: 52e3, arena: 58e3 }[architecture]), 0.62, architecture === "modesto" ? 1.55 : 1.18);
+    const known = (style) => MODEL_STYLES.includes(style) || US.ARCHITECTURES.includes(style);
+    const arena = info.arena && known(info.arena.style) ? info.arena : null;
+    const named = [(_a = look.stadium) == null ? void 0 : _a.architecture, arena == null ? void 0 : arena.architecture, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
+    const family = named ? US.spec(named).family : arena ? arena.style : auto;
+    const architecture = named || US.pick(family, (home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
+    const spec = US.spec(architecture);
+    const maxTiers = Math.max(...[spec.tiers, ...Object.values(spec.sideTiers || {})].map((list) => list.length));
+    const tiers = ((_b = look.stadium) == null ? void 0 : _b.tiers) || Math.min(spec.tierCount || { modesto: 1, popular: 2, classico: 2, europeu: 2, arena: 3 }[family], maxTiers, capacity < 1e4 ? 1 : capacity < 32e3 ? 2 : 3);
+    const roofAuto = ((_c = look.stadium) == null ? void 0 : _c.roof) ?? { modesto: variant !== 2, popular: true, classico: variant !== 1, europeu: true, arena: true }[family];
+    let roofLevel = arena && (arena.custom || ((_d = look.stadium) == null ? void 0 : _d.roof) == null) ? clamp(arena.roof | 0, 0, 3) : roofAuto ? { modesto: 1, popular: 1, classico: 1, europeu: 3, arena: 3 }[family] : 0;
+    if (roofLevel > 0 && spec.roofMin) roofLevel = Math.max(roofLevel, spec.roofMin);
+    const size = clamp(Math.sqrt(capacity / spec.cap), 0.62, spec.sizeMax || 1.18);
+    const material = US.material(architecture, seed);
     const level = (key, fallback, max) => arena ? clamp(arena[key] | 0, 0, max) : fallback;
     const band = capacity < 9e3 ? 0 : capacity < 22e3 ? 1 : capacity < 45e3 ? 2 : 3;
     const scenery = look.scenery || (capacity >= 5e4 ? ["metropole", "cidade", "litoral"][variant] : capacity >= 16e3 ? ["cidade", "litoral", "serra"][(seed >> 3) % 3] : ["campo", "serra", "cidade"][(seed >> 3) % 3]);
@@ -24662,6 +25004,8 @@ globalThis.SponsorArt = (() => {
     const occupancy = clamp(crowd / capacity, 0, 1);
     return {
       architecture,
+      family,
+      material,
       variant,
       tiers,
       roof: roofLevel > 0,
@@ -24687,7 +25031,7 @@ globalThis.SponsorArt = (() => {
       kits: kitPair(hp, ap),
       awayShare: clamp(info.awayShare ?? (big ? 0.12 : 0.07), 0.03, 0.2),
       seats: ((_f = look.stadium) == null ? void 0 : _f.seats) || hp.primary,
-      structure: ((_g = look.stadium) == null ? void 0 : _g.structure) || (architecture === "modesto" ? "#7c7468" : architecture === "arena" ? "#2a2f37" : "#59595f"),
+      structure: ((_g = look.stadium) == null ? void 0 : _g.structure) || null,
       chants: cfg.bannerText ? [cfg.bannerText, ...chants.slice(1)] : chants,
       awayBanner: (((_h = fanIdentity(away)) == null ? void 0 : _h.faixas.find((t) => t.length <= 14)) || shortName(away == null ? void 0 : away.name)).toUpperCase(),
       mosaic: look.mosaic || (fan == null ? void 0 : fan.mosaico) || (shortName(home == null ? void 0 : home.name).length <= 6 ? shortName(home == null ? void 0 : home.name) : shortName(home == null ? void 0 : home.name).slice(0, 4)).toUpperCase(),
@@ -25070,7 +25414,11 @@ globalThis.SponsorArt = (() => {
       modesto: { ring: false, tiers: [[4, 15, 0.6, 6.5]], roof: [6, 16, 9.5], roofOnly: [0], endTiers: [[5, 11, 0.4, 3.5]], structure: "#8a8174", masts: true, track: false, small: true }
     };
     function designStadium(m, cam, H) {
-      const arch = MODELS[m.architecture] || MODELS.popular;
+      var _a;
+      const spec = US.spec(m.architecture), base = MODELS[m.architecture];
+      const mat = US.MATERIALS[m.material] || null;
+      const structure = m.structure || (base == null ? void 0 : base.structure) || (m.material === "pintado" || !mat ? shade(blend(((_a = m.home) == null ? void 0 : _a.primary) || "#59595f", "#3a3d42", 0.55), -0.15) : mat);
+      const arch = { ...spec, ...base || {}, structure, masts: base ? base.masts : !!spec.masts, track: base ? base.track : !!spec.track };
       const sz = m.size || 1, scaleTier = (t) => [t[0], t[0] + (t[1] - t[0]) * sz, t[2] * sz, t[3] * sz];
       const fit = (list) => list.slice(0, Math.max(1, m.tiers || list.length)).map(scaleTier);
       const chain = (list) => {
@@ -25082,31 +25430,53 @@ globalThis.SponsorArt = (() => {
         return out2;
       };
       const mainTiers = chain(arch.tiers), endTiers = arch.endTiers ? chain(arch.endTiers) : mainTiers;
-      const pieces = [];
-      const tiersFor = (side) => side % 4 === 0 ? mainTiers : endTiers;
-      const add = (side, f0, f1, tiers) => pieces.push({ side, f0, f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers });
-      if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, mainTiers);
+      const pieces = [], omit = arch.omit || [], grass = arch.grass || [], building = arch.building || [];
+      const tiersFor = (side) => {
+        var _a2;
+        return ((_a2 = arch.sideTiers) == null ? void 0 : _a2[side]) ? chain(arch.sideTiers[side]) : side % 2 ? arch.cornerTiers ? chain(arch.cornerTiers) : mainTiers : side % 4 === 0 ? mainTiers : endTiers;
+      };
+      const add = (side, f0, f1, tiers) => {
+        var _a2;
+        if (omit.includes(side)) return;
+        const span = (_a2 = arch.span) == null ? void 0 : _a2[side];
+        pieces.push({ side, f0: span ? span[0] : f0, f1: span ? span[1] : f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers, grass: grass.includes(side), building: building.includes(side) });
+      };
+      if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, tiersFor(side));
       else {
-        const ext = arch.small ? -0.02 : 0.06;
+        const ext = arch.small ? -0.02 : arch.corners ? 0 : 0.06;
         add(0, arch.small ? 0.18 : -ext, arch.small ? 0.82 : 1 + ext, tiersFor(0));
-        if (!(arch.small && m.variant === 1)) add(2, arch.small ? 0.1 : 0, arch.small ? 0.9 : 1, tiersFor(2));
+        for (const side of arch.corners || []) add(side, 0, 1, tiersFor(side));
+        if (!(m.architecture === "modesto" && m.variant === 1)) add(2, arch.small ? 0.1 : 0, arch.small ? 0.9 : 1, tiersFor(2));
         add(6, arch.small ? 0.1 : 0, arch.small ? 0.9 : 1, tiersFor(6));
         add(4, -ext, 1 + ext, tiersFor(4));
       }
-      const lvl = m.roofLevel ?? (m.roof ? 3 : 0), topT = mainTiers.at(-1);
+      let lvl = m.roofLevel ?? (m.roof ? 3 : 0);
+      if (lvl > 0 && arch.roofAll) lvl = 3;
+      const far = pieces.find((pc) => pc.side === 0), farTiers = far ? far.tiers : mainTiers, topT = mainTiers.at(-1);
       const roof = lvl > 0 && arch.roof ? {
         d0: arch.roof[0],
         d1: Math.min(arch.roof[1], topT[1] + 3),
         h: Math.max(topT[3] + 5, arch.roof[2] * Math.min(1, sz + 0.15)),
-        sides: lvl === 1 ? [0] : lvl === 2 ? [0, 1, 7, 2, 6] : [0, 1, 2, 3, 5, 6, 7]
+        sides: lvl === 1 ? [0] : lvl === 2 ? [0, 1, 7, 2, 6] : [0, 1, 2, 3, 5, 6, 7],
+        type: arch.roofType || (arch.ring && lvl === 3 && !base ? "ring" : "flat")
       } : null;
-      if (roof && !arch.ring && lvl < 3) roof.sides = roof.sides.filter((side) => side % 2 === 0);
+      if (roof && !arch.ring && lvl < 3) roof.sides = roof.sides.filter((side) => side % 2 === 0 || (arch.corners || []).includes(side));
+      if (roof) roof.sides = roof.sides.filter((side) => {
+        const pc = pieces.find((p) => p.side === side);
+        return !pc || !pc.grass && !pc.building;
+      });
       v.plan = { k: 1 };
-      const topTier = mainTiers.at(-1), topH = Math.max(topTier[3] + 2.5, roof && roof.sides.includes(0) ? roof.h + 1 : 0);
+      const topTier = farTiers.at(-1), roofFar = roof && roof.sides.includes(0) ? roofFor(roof, far) : null;
+      const topH = Math.max(topTier[3] + 2.5, roofFar ? roofFar.h + 1 : 0);
       const farTop = Math.min(P(0, 0.5, topTier[1], topH)[1], P(0, 0, topTier[1], topH)[1]);
       const want = H * (arch.small ? 0.3 : 0.11), farLine = cam.p(50, 0)[1];
       const k = farTop < want ? clamp((farLine - want) / (farLine - farTop), 0.45, 1) : 1;
-      return { arch: { ...arch, tiers: mainTiers }, pieces, roof, k, name: m.architecture };
+      return { arch: { ...arch, tiers: farTiers }, pieces, roof, k, name: m.architecture, original: !!base };
+    }
+    function roofFor(roof, piece) {
+      const t = piece == null ? void 0 : piece.tiers.at(-1);
+      if (!t) return roof;
+      return { ...roof, d1: t[1] > roof.d1 ? t[1] + 1 : roof.d1, h: Math.max(roof.h, t[3] + 5) };
     }
     function drawSky(b) {
       const { W, H, model: m } = v, night = m.time === "noite", dusk = m.time === "tarde", grey = m.weather === "nublado" || m.weather === "chuva";
@@ -25143,10 +25513,9 @@ globalThis.SponsorArt = (() => {
       }
     }
     function horizon() {
-      var _a;
       if (v.horizonY != null) return v.horizonY;
-      const plan = v.plan, t = plan.arch.tiers.at(-1), roofH = plan.roof && plan.roof.sides.includes(0) ? plan.roof.h + 3 : 0;
-      const top = P(0, 0.5, Math.max(t[1], ((_a = plan.roof) == null ? void 0 : _a.d1) || 0), Math.max(t[3] + 2.5, roofH))[1];
+      const plan = v.plan, t = plan.arch.tiers.at(-1), rf = plan.roof && plan.roof.sides.includes(0) ? roofFor(plan.roof, plan.pieces.find((pc) => pc.side === 0)) : null, roofH = rf ? rf.h + 3 : 0;
+      const top = P(0, 0.5, Math.max(t[1], (rf == null ? void 0 : rf.d1) || 0), Math.max(t[3] + 2.5, roofH))[1];
       return v.horizonY = clamp(top + v.H * (plan.arch.small ? 0.02 : 0.04), v.H * 0.1, v.H * 0.42);
     }
     function drawScenery(b) {
@@ -25393,39 +25762,96 @@ globalThis.SponsorArt = (() => {
     }
     function drawFacades(b) {
       const plan = v.plan, roof = plan.roof, night = v.model.time === "noite";
-      const struct = shade(plan.arch.structure, night ? -0.5 : 0);
+      const facade = plan.arch.facade || (plan.name === "arena" ? "lit" : "brises");
+      const struct = shade(facade === "brick" ? "#7a3d30" : plan.arch.structure, night ? -0.5 : 0);
       for (const piece of plan.pieces) {
         if (piece.side === 4 || piece.side === 3 || piece.side === 5) continue;
-        const covered = roof && roof.sides.includes(piece.side), t = piece.tiers.at(-1);
-        const d = covered ? roof.d1 : t[1], hTop = covered ? roof.h + 3 : t[3] + 2.5;
+        if (piece.building) {
+          drawCrane(b, piece);
+          continue;
+        }
+        if (piece.grass) continue;
+        const covered = roof && roof.sides.includes(piece.side), rf = covered ? roofFor(roof, piece) : null, t = piece.tiers.at(-1);
+        const d = covered ? rf.d1 : t[1], hTop = covered ? rf.h + 3 : t[3] + 2.5;
         const n = piece.side % 2 ? 4 : 12;
         for (let i = 0; i < n; i++) {
           const fa = mix(piece.f0, piece.f1, i / n), fb = mix(piece.f0, piece.f1, (i + 1) / n);
           const q = [P(piece.side, fa, d, 0), P(piece.side, fb, d, 0), P(piece.side, fb, d, hTop), P(piece.side, fa, d, hTop)];
-          b.fillStyle = shade(struct, i % 2 ? -0.08 : -0.02);
+          if (facade === "glass") {
+            const g = b.createLinearGradient(0, Math.min(q[2][1], q[3][1]), 0, Math.max(q[0][1], q[1][1]));
+            g.addColorStop(0, night ? "#0d1826" : "#9fc2dc");
+            g.addColorStop(1, night ? "#121c2a" : "#56708a");
+            b.fillStyle = g;
+          } else b.fillStyle = shade(struct, i % 2 ? -0.08 : -0.02);
           poly(b, q);
           b.fill();
-          b.strokeStyle = "rgba(0,0,0,.28)";
+          b.strokeStyle = facade === "glass" ? "rgba(20,26,34,.55)" : "rgba(0,0,0,.28)";
           b.lineWidth = 1;
           b.beginPath();
           b.moveTo(q[0][0], q[0][1]);
           b.lineTo(q[3][0], q[3][1]);
           b.stroke();
-          const rows = plan.name === "arena" ? 5 : 3;
+          const rows = facade === "lit" ? 5 : facade === "brick" ? 7 : facade === "glass" ? 4 : 3;
           for (let rr = 1; rr <= rows; rr++) {
             const a = lerp2(q[0], q[3], rr / (rows + 1)), z = lerp2(q[1], q[2], rr / (rows + 1));
-            b.strokeStyle = night ? plan.name === "arena" ? alpha(v.model.home.primary, 0.7) : "rgba(255,215,140,.35)" : "rgba(255,255,255,.12)";
-            b.lineWidth = night ? 1.6 : 1;
+            b.strokeStyle = facade === "brick" ? night ? "rgba(0,0,0,.35)" : "rgba(40,16,10,.35)" : facade === "glass" ? night ? "rgba(255,214,150,.4)" : "rgba(255,255,255,.3)" : night ? facade === "lit" ? alpha(v.model.home.primary, 0.7) : "rgba(255,215,140,.35)" : "rgba(255,255,255,.12)";
+            b.lineWidth = night && facade !== "brick" ? 1.6 : 1;
             b.beginPath();
             b.moveTo(a[0], a[1]);
             b.lineTo(z[0], z[1]);
             b.stroke();
           }
+          if (facade === "brick" && i % 3 === 1) {
+            const w = lerp2(lerp2(q[0], q[1], 0.5), lerp2(q[3], q[2], 0.5), 0.35), size = Math.max(1.5, Math.abs(q[1][0] - q[0][0]) * 0.16);
+            b.fillStyle = night ? "rgba(255,205,130,.75)" : "rgba(30,22,20,.55)";
+            b.beginPath();
+            b.arc(w[0], w[1], size, Math.PI, 0);
+            b.lineTo(w[0] + size, w[1] + size * 1.4);
+            b.lineTo(w[0] - size, w[1] + size * 1.4);
+            b.fill();
+          }
         }
       }
     }
+    function drawCrane(b, piece) {
+      const night = v.model.time === "noite", t = piece.tiers.at(-1), side = piece.side;
+      const base = P(side, mix(piece.f0, piece.f1, 0.7), t[1] + 6, 0), h = t[3] + 26, top = P(side, mix(piece.f0, piece.f1, 0.7), t[1] + 6, h);
+      const lw = Math.max(1.5, v.cam.wn / 420);
+      b.strokeStyle = night ? "#6b5a20" : "#e2b021";
+      b.lineWidth = lw * 1.6;
+      b.beginPath();
+      b.moveTo(base[0], base[1]);
+      b.lineTo(top[0], top[1]);
+      b.stroke();
+      b.lineWidth = lw * 0.5;
+      for (let i = 0; i < 8; i++) {
+        const a = lerp2(base, top, i / 8), z = lerp2(base, top, (i + 1) / 8);
+        b.beginPath();
+        b.moveTo(a[0] - lw * 2, a[1]);
+        b.lineTo(z[0] + lw * 2, z[1]);
+        b.stroke();
+      }
+      const jib = P(side, mix(piece.f0, piece.f1, 0.3), Math.max(2, t[0] - 2), h), back = P(side, mix(piece.f0, piece.f1, 0.86), t[1] + 12, h);
+      b.lineWidth = lw * 1.2;
+      b.beginPath();
+      b.moveTo(back[0], back[1]);
+      b.lineTo(jib[0], jib[1]);
+      b.stroke();
+      b.fillStyle = night ? "#2a2c30" : "#4b4f55";
+      b.fillRect(back[0] - lw * 3, back[1], lw * 6, lw * 4);
+      b.fillStyle = night ? "#6b5a20" : "#e2b021";
+      b.fillRect(top[0] - lw * 2.5, top[1] + lw * 2, lw * 5, lw * 4);
+      const hook = lerp2(top, jib, 0.7);
+      b.strokeStyle = "rgba(30,30,30,.7)";
+      b.lineWidth = 0.8;
+      b.beginPath();
+      b.moveTo(hook[0], hook[1]);
+      b.lineTo(hook[0], hook[1] + (base[1] - top[1]) * 0.45);
+      b.stroke();
+      if (night) v.lights.push([top[0], top[1] - 2, 0.6]);
+    }
     function drawMasts(c, nearSide) {
-      if (!v.plan.arch.masts || v.plan.name === "arena") return;
+      if (!v.plan.arch.masts) return;
       const night = v.model.time === "noite";
       for (const [side, f] of [[7, 0.5], [1, 0.5], [3, 0.5], [5, 0.5]]) {
         const isNear = side === 3 || side === 5;
@@ -25514,18 +25940,34 @@ globalThis.SponsorArt = (() => {
         for (const s of segs) {
           const { piece, fa, fb } = s, away = isAway(s), side = piece.side;
           const kind = side === 0 || side === 1 || side === 7 ? "far" : side === 4 || side === 3 || side === 5 ? "near" : "end";
+          const grassy = piece.grass, works = piece.building;
           piece.tiers.forEach(([d0, d1, h0, h1], t) => {
-            if (t === 0) {
+            if (t === 0 && grassy) {
+              c.fillStyle = night ? "#1b2414" : "#6b5a3c";
+              poly(c, [P(side, fa, d0, 0), P(side, fb, d0, 0), P(side, fb, d0, h0), P(side, fa, d0, h0)]);
+              c.fill();
+            } else if (t === 0) {
               c.fillStyle = shade(struct, -0.25);
               poly(c, [P(side, fa, d0, 0), P(side, fb, d0, 0), P(side, fb, d0, h0), P(side, fa, d0, h0)]);
               c.fill();
             } else {
               const [pd0, pd1, ph0, ph1] = piece.tiers[t - 1];
+              const conc = [P(side, fa, pd1, ph1), P(side, fb, pd1, ph1), P(side, fb, d0, h0 - 3), P(side, fa, d0, h0 - 3)];
               c.fillStyle = shade(struct, -0.35);
-              poly(c, [P(side, fa, pd1, ph1), P(side, fb, pd1, ph1), P(side, fb, d0, h0 - 3), P(side, fa, d0, h0 - 3)]);
+              poly(c, conc);
               c.fill();
               void pd0;
               void ph0;
+              if (plan.arch.cabins && t === 1 && !works && (kind === "far" || kind === "end")) {
+                const top = lerp2(conc[3], conc[0], 0.2), top2 = lerp2(conc[2], conc[1], 0.2), bot = lerp2(conc[3], conc[0], 0.85), bot2 = lerp2(conc[2], conc[1], 0.85);
+                const panes = 3;
+                for (let k = 0; k < panes; k++) {
+                  const u0 = (k + 0.08) / panes, u1 = (k + 0.92) / panes;
+                  c.fillStyle = night ? rr() < 0.8 ? "rgba(255,214,150,.8)" : "rgba(170,205,255,.7)" : "rgba(150,185,210,.75)";
+                  poly(c, [lerp2(top, top2, u0), lerp2(top, top2, u1), lerp2(bot, bot2, u1), lerp2(bot, bot2, u0)]);
+                  c.fill();
+                }
+              }
               const led = [P(side, fa, d0, h0 - 3), P(side, fb, d0, h0 - 3), P(side, fb, d0, h0), P(side, fa, d0, h0)];
               c.fillStyle = night ? "#07090d" : "#14181e";
               poly(c, led);
@@ -25535,15 +25977,15 @@ globalThis.SponsorArt = (() => {
               poly(c, l2);
               c.fill();
             }
-            const seat = away ? "#4b5058" : seatColor(t, s.i);
+            const seat = grassy ? s.i % 2 ? "#6f9a48" : "#679143" : works ? "#a9a59c" : away ? "#4b5058" : seatColor(t, s.i, side);
             const surf = [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)];
-            c.fillStyle = shade(seat, night ? -0.6 : -0.3);
+            c.fillStyle = shade(seat, night ? -0.6 : grassy ? -0.1 : -0.3);
             poly(c, surf);
             c.fill();
             const front = [P(side, fa, d0, h0), P(side, fb, d0, h0)], backE = [P(side, fa, d1, h1), P(side, fb, d1, h1)];
             const depthPx = Math.hypot(lerp2(front[0], front[1], 0.5)[0] - lerp2(backE[0], backE[1], 0.5)[0], lerp2(front[0], front[1], 0.5)[1] - lerp2(backE[0], backE[1], 0.5)[1]);
             const rows = clamp(Math.round(depthPx / 3.4), 2, Math.round((d1 - d0) / 0.85));
-            c.strokeStyle = "rgba(0,0,0,.22)";
+            c.strokeStyle = grassy ? "rgba(60,45,25,.16)" : "rgba(0,0,0,.22)";
             c.lineWidth = 0.8;
             const order = [];
             for (let r2 = 0; r2 < rows; r2++) {
@@ -25554,7 +25996,7 @@ globalThis.SponsorArt = (() => {
               c.lineTo(bq[0], bq[1]);
               c.stroke();
             }
-            if (s.i % 3 === 0) {
+            if (s.i % 3 === 0 && !grassy) {
               c.strokeStyle = "rgba(210,210,210,.28)";
               c.lineWidth = 1.2;
               const a = P(side, fa, d0, h0), z = P(side, fa, d1, h1);
@@ -25563,15 +26005,40 @@ globalThis.SponsorArt = (() => {
               c.lineTo(z[0], z[1]);
               c.stroke();
             }
-            if (t === piece.tiers.length - 1) {
+            if (works) {
+              c.strokeStyle = night ? "rgba(120,120,120,.45)" : "rgba(70,70,70,.55)";
+              c.lineWidth = 0.9;
+              c.beginPath();
+              for (let k = 0; k <= 3; k++) {
+                const a = lerp2(surf[3], surf[2], k / 3), z = lerp2(surf[0], surf[1], k / 3);
+                c.moveTo(a[0], a[1]);
+                c.lineTo(z[0], z[1] - 6);
+              }
+              for (let k = 1; k < 4; k++) {
+                const a = lerp2(surf[3], surf[0], k / 4), z = lerp2(surf[2], surf[1], k / 4);
+                c.moveTo(a[0], a[1] - 3);
+                c.lineTo(z[0], z[1] - 3);
+              }
+              c.stroke();
+              if (t === 0) {
+                const w0 = P(side, fa, d0, h0 * 0.5), w1 = P(side, fb, d0, h0 * 0.5);
+                c.strokeStyle = s.i % 2 ? "#f08a1c" : "#f4f4f0";
+                c.lineWidth = 2.2;
+                c.beginPath();
+                c.moveTo(w0[0], w0[1]);
+                c.lineTo(w1[0], w1[1]);
+                c.stroke();
+              }
+            }
+            if (t === piece.tiers.length - 1 && !grassy && !works) {
               c.fillStyle = struct;
               poly(c, [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d1, h1 + 2.5), P(side, fa, d1, h1 + 2.5)]);
               c.fill();
             }
             const pal = away ? [m.away.primary, m.away.primary, m.away.secondary, m.away.tertiary] : [m.home.primary, m.home.primary, m.home.secondary, m.home.tertiary];
-            const fill = away ? clamp(m.awayShare * 6.5, 0.25, 0.95) : clamp(m.occupancy * 1.04, 0.03, 1);
+            const fill = (away ? clamp(m.awayShare * 6.5, 0.25, 0.95) : clamp(m.occupancy * 1.04, 0.03, 1)) * (grassy ? 0.55 : 1);
             order.sort((x, y) => x.y - y.y);
-            for (const row of order) {
+            if (!works) for (const row of order) {
               const width = Math.hypot(row.bq[0] - row.a[0], row.bq[1] - row.a[1]);
               const size = clamp(depthPx / rows * 0.78, 1.1, 9);
               const n = Math.max(1, Math.floor(width / (size * 1.2) * (0.55 + density * 0.45)));
@@ -25599,7 +26066,25 @@ globalThis.SponsorArt = (() => {
                 }
               }
             }
-            if (f === 0) v.sectors.push({ seat: shade(seat, night ? -0.6 : -0.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map((p) => [p[0], p[1]]), seg: s.i });
+            if (t === 0 && plan.arch.fence && !works) {
+              const a0 = P(side, fa, d0 - 0.4, h0), a1 = P(side, fb, d0 - 0.4, h0), b0 = P(side, fa, d0 - 0.4, h0 + 3), b1 = P(side, fb, d0 - 0.4, h0 + 3);
+              c.strokeStyle = night ? "rgba(150,160,170,.22)" : "rgba(225,230,235,.35)";
+              c.lineWidth = 0.6;
+              c.beginPath();
+              const cells = Math.max(3, Math.round(Math.hypot(a1[0] - a0[0], a1[1] - a0[1]) / 4));
+              for (let k = 0; k <= cells; k++) {
+                const p0 = lerp2(a0, a1, k / cells), p1 = lerp2(b0, b1, k / cells);
+                c.moveTo(p0[0], p0[1]);
+                c.lineTo(p1[0], p1[1]);
+              }
+              for (const q2 of [0, 0.5, 1]) {
+                const p0 = lerp2(a0, b0, q2), p1 = lerp2(a1, b1, q2);
+                c.moveTo(p0[0], p0[1]);
+                c.lineTo(p1[0], p1[1]);
+              }
+              c.stroke();
+            }
+            if (f === 0 && !works) v.sectors.push({ seat: shade(seat, night ? -0.6 : -0.3), kind, tier: t, away, quad: [P(side, fa, d1, h1), P(side, fb, d1, h1), P(side, fb, d0, h0), P(side, fa, d0, h0)].map((p) => [p[0], p[1]]), seg: s.i });
           });
         }
         if (cfg.banners) {
@@ -25625,41 +26110,106 @@ globalThis.SponsorArt = (() => {
       for (let x = 0; x < W; x += step) cols.push({ x, w: Math.min(step, W - x), phase: r() * 6.28, side: x + step / 2 >= ax0 && x + step / 2 <= ax1 ? "away" : "home" });
       v.sprites = { frames, cols };
     }
-    function seatColor(tier, i) {
-      var _a;
+    function seatColor(tier, i, side = 0) {
+      var _a, _b;
       const m = v.model, look = (_a = m.look.stadium) == null ? void 0 : _a.seats;
       if (look) return look;
       if (m.standColors === "concreto") return i % 3 ? "#8e8a82" : "#86827a";
+      if (((_b = v.plan) == null ? void 0 : _b.arch.sectorColors) && side % 2 === 0) return side === 0 ? m.home.primary : side === 2 ? luma(m.home.secondary) > 0.85 ? "#4a515c" : m.home.secondary : side === 6 ? "#3a4048" : m.home.primary;
       if (m.standColors === "neutro") return tier % 2 ? "#4a515c" : "#3a4048";
       if (m.standColors === "listras") return i % 2 ? m.home.primary : m.home.secondary;
       return tier % 2 ? m.home.secondary === "#f6f6f6" || m.home.secondary === "#f1f1f1" ? shade(m.home.primary, -0.35) : m.home.secondary : m.home.primary;
     }
     function drawRoofs(c) {
-      const roof = v.plan.roof, m = v.model, night = m.time === "noite";
-      if (!roof) return;
-      const metal = night ? "#0b0e13" : shade(v.plan.arch.structure, -0.3);
+      const roof0 = v.plan.roof, m = v.model, night = m.time === "noite";
+      if (!roof0) return;
+      const type = roof0.type || "flat", membrane = type === "ring" || type === "translucent" || type === "retractable";
+      const metal = night ? "#0b0e13" : membrane ? "#e8ebee" : shade(v.plan.arch.structure, -0.3);
+      const opacity = type === "translucent" ? 0.5 : 1;
       for (const piece of v.plan.pieces) {
-        if (!roof.sides.includes(piece.side) || piece.side === 4 || piece.side === 3 || piece.side === 5) continue;
+        if (!roof0.sides.includes(piece.side) || piece.side === 4 || piece.side === 3 || piece.side === 5) continue;
+        const roof = roofFor(roof0, piece);
         const n = piece.side % 2 ? 4 : 10, side = piece.side;
         for (let i = 0; i < n; i++) {
           const fa = mix(piece.f0, piece.f1, i / n), fb = mix(piece.f0, piece.f1, (i + 1) / n);
           const top = [P(side, fa, roof.d1, roof.h + 3), P(side, fb, roof.d1, roof.h + 3), P(side, fb, roof.d0, roof.h), P(side, fa, roof.d0, roof.h)];
-          const gr = c.createLinearGradient(0, Math.min(top[0][1], top[1][1]), 0, Math.max(top[2][1], top[3][1]));
-          gr.addColorStop(0, alpha(shade(metal, 0.12), side === 0 ? 0.96 : 0.82));
-          gr.addColorStop(1, alpha(metal, side === 0 ? 0.96 : 0.82));
-          c.fillStyle = gr;
-          poly(c, top);
-          c.fill();
-          c.strokeStyle = night ? "rgba(255,255,255,.06)" : "rgba(255,255,255,.16)";
-          c.lineWidth = 1;
-          c.beginPath();
-          c.moveTo(top[0][0], top[0][1]);
-          c.lineTo(top[3][0], top[3][1]);
-          c.moveTo(top[0][0], top[0][1]);
-          c.lineTo(top[2][0], top[2][1]);
-          c.stroke();
-          const edge = [P(side, fa, roof.d0, roof.h), P(side, fb, roof.d0, roof.h), P(side, fb, roof.d0, roof.h - 2.6), P(side, fa, roof.d0, roof.h - 2.6)];
-          c.fillStyle = night ? "#151a22" : "#dfe3e8";
+          const a0 = (side === 0 ? 0.96 : 0.82) * opacity;
+          if (type === "gable") {
+            const dm = (roof.d0 + roof.d1) / 2, hr = roof.h + 3 + (roof.d1 - roof.d0) * 0.16;
+            const ridge = [P(side, fa, dm, hr), P(side, fb, dm, hr)];
+            c.fillStyle = alpha(shade(metal, night ? 0.05 : 0.14), a0);
+            poly(c, [top[0], top[1], ridge[1], ridge[0]]);
+            c.fill();
+            c.fillStyle = alpha(shade(metal, night ? -0.05 : -0.06), a0);
+            poly(c, [ridge[0], ridge[1], top[2], top[3]]);
+            c.fill();
+            c.strokeStyle = night ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.22)";
+            c.lineWidth = 0.8;
+            for (let k = 1; k < 4; k++) {
+              const p0 = lerp2(top[3], top[2], k / 4), p1 = lerp2(ridge[0], ridge[1], k / 4);
+              c.beginPath();
+              c.moveTo(p0[0], p0[1]);
+              c.lineTo(p1[0], p1[1]);
+              c.stroke();
+            }
+            if (i === 0 || i === n - 1) {
+              const f = i === 0 ? fa : fb, tri = [P(side, f, roof.d0, roof.h), P(side, f, roof.d1, roof.h + 3), P(side, f, dm, hr)];
+              c.fillStyle = shade(v.plan.arch.structure, night ? -0.55 : -0.12);
+              poly(c, tri);
+              c.fill();
+            }
+          } else {
+            const gr = c.createLinearGradient(0, Math.min(top[0][1], top[1][1]), 0, Math.max(top[2][1], top[3][1]));
+            gr.addColorStop(0, alpha(shade(metal, membrane ? -0.04 : 0.12), a0));
+            gr.addColorStop(1, alpha(metal, a0));
+            c.fillStyle = gr;
+            poly(c, top);
+            c.fill();
+            c.strokeStyle = night ? "rgba(255,255,255,.06)" : membrane ? "rgba(120,130,140,.35)" : "rgba(255,255,255,.16)";
+            c.lineWidth = 1;
+            c.beginPath();
+            if (type === "translucent") {
+              for (let k = 1; k < 4; k++) {
+                const p0 = lerp2(top[0], top[3], k / 4), p1 = lerp2(top[1], top[2], k / 4);
+                c.moveTo(p0[0], p0[1]);
+                c.lineTo(p1[0], p1[1]);
+              }
+              c.moveTo(top[0][0], top[0][1]);
+              c.lineTo(top[3][0], top[3][1]);
+            } else if (type === "ring" || type === "retractable") {
+              c.moveTo(top[0][0], top[0][1]);
+              c.lineTo(top[3][0], top[3][1]);
+              const mid0 = lerp2(top[0], top[1], 0.5), mid1 = lerp2(top[3], top[2], 0.5);
+              c.moveTo(mid0[0], mid0[1]);
+              c.lineTo(mid1[0], mid1[1]);
+            } else {
+              c.moveTo(top[0][0], top[0][1]);
+              c.lineTo(top[3][0], top[3][1]);
+              c.moveTo(top[0][0], top[0][1]);
+              c.lineTo(top[2][0], top[2][1]);
+            }
+            c.stroke();
+            if (type === "cantilever") {
+              const strip = [lerp2(top[3], top[0], 0.22), lerp2(top[2], top[1], 0.22), top[2], top[3]];
+              c.fillStyle = night ? "rgba(160,190,220,.12)" : "rgba(235,245,255,.45)";
+              poly(c, strip);
+              c.fill();
+            }
+            if (type === "retractable" && side === 0 && i === 0) {
+              for (let k = 0; k < 3; k++) {
+                const f0 = mix(piece.f0, piece.f1, 0.3 + k * 0.14), f1 = f0 + 0.12, hh = roof.h + 4 + k * 0.8;
+                const pan = [P(0, f0, roof.d1 - 2, hh + 1), P(0, f1, roof.d1 - 2, hh + 1), P(0, f1, roof.d0 + 4, hh), P(0, f0, roof.d0 + 4, hh)];
+                c.fillStyle = night ? "#1a2029" : "#c9cfd6";
+                poly(c, pan);
+                c.fill();
+                c.strokeStyle = "rgba(0,0,0,.25)";
+                c.stroke();
+              }
+            }
+          }
+          const thick = type === "cantilever" ? 1.6 : type === "gable" ? 1.8 : 2.6;
+          const edge = [P(side, fa, roof.d0, roof.h), P(side, fb, roof.d0, roof.h), P(side, fb, roof.d0, roof.h - thick), P(side, fa, roof.d0, roof.h - thick)];
+          c.fillStyle = night ? "#151a22" : type === "gable" ? shade(v.plan.arch.structure, -0.1) : "#dfe3e8";
           poly(c, edge);
           c.fill();
           const mid = lerp2(edge[2], edge[3], 0.5);
@@ -25670,11 +26220,12 @@ globalThis.SponsorArt = (() => {
         c.fillStyle = night ? "#fffdf0" : "#f4f6f8";
         c.fillRect(x - 3, y - 1.5, 6, 3);
       }
-      if (v.plan.name === "modesto") {
-        const far = v.plan.pieces.find((pc) => pc.side === 0);
-        for (let i = 0; i <= 4; i++) {
-          const f = mix(far.f0, far.f1, i / 4), a = P(0, f, roof.d0 + 1, 0), z = P(0, f, roof.d0 + 1, roof.h - 2.6);
-          c.strokeStyle = "#3a3d42";
+      if (v.plan.arch.columns) for (const piece of v.plan.pieces) {
+        if (!roof0.sides.includes(piece.side) || piece.side % 2 || piece.side === 4) continue;
+        const roof = roofFor(roof0, piece), n = piece.side === 0 ? 4 : 3;
+        for (let i = 0; i <= n; i++) {
+          const f = mix(piece.f0, piece.f1, i / n), a = P(piece.side, f, roof.d0 + 1, 0), z = P(piece.side, f, roof.d0 + 1, roof.h - 2.6);
+          c.strokeStyle = night ? "#20242a" : "#3a3d42";
           c.lineWidth = 2;
           c.beginPath();
           c.moveTo(a[0], a[1]);
@@ -28208,7 +28759,9 @@ globalThis.SponsorArt = (() => {
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
     distinctMatches,
     gridLayout,
-    camera
+    camera,
+    ARCHITECTURES: US.ARCHITECTURES,
+    STADIUM_FAMILIES: US.FAMILIES
   };
 })();
 if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
@@ -29368,7 +29921,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.7.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.8.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -30655,6 +31208,12 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!arenaPreview) return arena;
     return arenaPreview.style ? { ...arena, style: arenaPreview.style } : { ...arena, [arenaPreview.key]: arenaPreview.level };
   }
+  function stadiumArchLabel(club, arena) {
+    const US = window.UltraStadium;
+    if (!US) return "";
+    const fam = (arenaPreview == null ? void 0 : arenaPreview.style) || arena.style, own = arena.architecture && US.spec(arena.architecture).family === fam ? arena.architecture : null;
+    return US.spec(own || US.pick(fam, club.id || club.name || "x")).label;
+  }
   function stadiumView(club) {
     if (!club) return "";
     const arena = V2.arenaOf(club), options = V2.arenaOptions(club), capacity = V2.capacityOf(club), styleDef = V2.ARENA_STYLES[arena.style];
@@ -30674,7 +31233,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       return '<article class="std-style' + (item.current ? " current" : "") + (item.allowed ? "" : " off") + '"><b>' + esc(item.name) + "</b><small>" + esc(item.text) + '</small><span class="std-range">' + (item.min ? item.min.toLocaleString("pt-BR") + " a " : "até ") + item.max.toLocaleString("pt-BR") + " lugares</span>" + (item.current ? "<em>Seu estádio</em>" : '<div class="std-btns">' + btn(previewing ? "Ver atual" : "Prévia", "arena-preview", previewing ? "" : "style:" + item.id, "small" + (previewing ? " primary" : "")) + btn("Reformar · " + short(item.cost), "arena-style", item.id, "small", !item.allowed || Boolean(works) || club.budget < item.cost || locked) + "</div>") + "</article>";
     };
     const expandOptions = V2.worksOptions(club);
-    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc(styleDef.name) + (previewLabel ? "" : "") + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias</h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina. Melhorias aumentam o público e a renda, e também a manutenção.</p><div class="std-grid">' + options.upgrades.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + '</div></section></div></div><section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
+    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc(styleDef.name) + " · " + esc(stadiumArchLabel(club, arena)) + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias</h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina. Melhorias aumentam o público e a renda, e também a manutenção.</p><div class="std-grid">' + options.upgrades.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + '</div></section></div></div><section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
   }
   function mountStadiumHero() {
     var _a2, _b2;

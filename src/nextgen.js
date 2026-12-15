@@ -9,7 +9,7 @@ globalThis.BrasfcNextGen = (() => {
   // done: versão em que a etapa ficou pronta (vazio = ainda não).
   const STAGES = [
     { title: 'Auditoria e correções', text: 'Auditoria automática com o motor real: bola que não some nas bolas paradas, lançamentos com altura de verdade, ninguém correndo mais que um arranque e botões que não se empilham.', done: '2.7.0' },
-    { title: 'Ultra Stadium', text: 'Pelo menos 20 arquiteturas modulares: interior, bairro, caldeirões, arenas, ingleses, sul-americanos, ovais, com pista, assimétricos, em obras e com cobertura retrátil.' },
+    { title: 'Ultra Stadium', text: '20 arquiteturas modulares em 5 estilos: bairro, interior, em obras, setores, ferradura, inglês, caldeirão, olímpico, alçapão sul-americano, anel duplo, teto retrátil e mais, com centenas de combinações.', done: '2.8.0' },
     { title: 'Living World', text: 'Entorno vivo em 15 cenários: estacionamentos que enchem com o público, ônibus das delegações, ruas, metrô, ambulantes, filas e policiamento.' },
     { title: 'Melhorias do estádio', text: 'Cerca de 20 categorias de obras com níveis, custos e manutenção, e a obra aparecendo no estádio: guindastes, andaimes e setores interditados.' },
     { title: 'Football Intelligence', text: 'Movimentação sem bola de verdade: infiltrações, ultrapassagens, coberturas, compactação, recomposição e marcação conforme a tática.' },

@@ -1752,6 +1752,12 @@
     if (!arenaPreview) return arena;
     return arenaPreview.style ? { ...arena, style: arenaPreview.style } : { ...arena, [arenaPreview.key]: arenaPreview.level };
   }
+  // Arquitetura visual do estádio dentro do estilo (Ultra Stadium: 4 por estilo, sempre a mesma para o clube).
+  function stadiumArchLabel(club, arena) {
+    const US = window.UltraStadium; if (!US) return '';
+    const fam = arenaPreview?.style || arena.style, own = arena.architecture && US.spec(arena.architecture).family === fam ? arena.architecture : null;
+    return US.spec(own || US.pick(fam, club.id || club.name || 'x')).label;
+  }
   function stadiumView(club) {
     if (!club) return '';
     const arena = V2.arenaOf(club), options = V2.arenaOptions(club), capacity = V2.capacityOf(club), styleDef = V2.ARENA_STYLES[arena.style];
@@ -1780,7 +1786,7 @@
     const expandOptions = V2.worksOptions(club);
     return '<section class="std">' +
       '<div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas>' +
-        '<div class="std-hero-info"><small>' + esc(styleDef.name) + (previewLabel ? '' : '') + '</small><h2>' + esc(club.stadium || 'Estádio') + '</h2>' + stdStars(V2.arenaRating(club)) +
+        '<div class="std-hero-info"><small>' + esc(styleDef.name) + ' · ' + esc(stadiumArchLabel(club, arena)) + '</small><h2>' + esc(club.stadium || 'Estádio') + '</h2>' + stdStars(V2.arenaRating(club)) +
         '<div class="std-facts"><span><b>' + capacity.toLocaleString('pt-BR') + '</b> lugares</span><span><b>' + (avg ? avg.toLocaleString('pt-BR') : '—') + '</b> de público médio</span>' +
         '<span><b class="negative">' + short(-V2.maintenanceOf(club)) + '</b> por rodada</span></div></div>' +
         (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + ' ' + btn('Ver atual', 'arena-preview', '', 'small') + '</div>' : '') + '</div>' +
