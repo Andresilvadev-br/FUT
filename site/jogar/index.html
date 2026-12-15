@@ -19191,6 +19191,23 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.1",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Fluid Performance Hotfix",
+    "summary": "Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Cadência de quadros mais regular em diferentes frequências de monitor."
+    ],
+    "otimizacoes": [
+      "Cache de fumaça, sinalizadores e refletores; agrupamento de faixas da torcida; controle adaptativo da resolução interna."
+    ],
+    "correcoes": [
+      "Redução de realocações de canvas e correção do cache do estacionamento."
+    ]
+  },
+  {
     version: "2.15.0",
     date: "2026-12-15",
     title: "Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva",
@@ -26758,6 +26775,48 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     };
   }
+  function frameDue(clock, now, fps) {
+    if (!fps) {
+      clock.fps = 0;
+      clock.next = null;
+      clock.last = now;
+      return true;
+    }
+    const step = 1e3 / fps, tolerance = Math.min(1, step * 0.1);
+    if (clock.fps !== fps || clock.next == null || now < clock.last || now - clock.last > 250) {
+      clock.fps = fps;
+      clock.next = now + step;
+      clock.last = now;
+      return true;
+    }
+    clock.last = now;
+    if (now + tolerance < clock.next) return false;
+    clock.next += step * Math.max(1, Math.floor((now + tolerance - clock.next) / step) + 1);
+    return true;
+  }
+  function renderBudget(b, now, work, gap, target, expectedGap) {
+    const ms = 1e3 / target;
+    b.scale ?? (b.scale = 1);
+    b.changed ?? (b.changed = -Infinity);
+    b.hot ?? (b.hot = 0);
+    b.cool ?? (b.cool = 0);
+    const slow = gap > Math.max(expectedGap + 1.5, 1e3 / Math.max(1, target - 10));
+    const hot = slow || work > ms * 0.75;
+    b.hot = hot ? b.hot + (slow ? 2 : 1) : Math.max(0, b.hot - 1);
+    b.cool = !slow && work < ms * 0.43 ? b.cool + 1 : 0;
+    if (b.hot >= 4 && now - b.changed >= 500 && b.scale > 0.65) {
+      b.scale = Math.max(0.65, Math.round((b.scale - 0.12) * 100) / 100);
+      b.changed = now;
+      b.hot = 0;
+      b.cool = 0;
+    } else if (b.cool >= target * 5 && now - b.changed >= 5e3 && b.scale < 1) {
+      b.scale = Math.min(1, Math.round((b.scale + 0.06) * 100) / 100);
+      b.changed = now;
+      b.hot = 0;
+      b.cool = 0;
+    }
+    return b.scale;
+  }
   function createView(canvas, opts = {}) {
     const ctx = canvas.getContext("2d");
     const v = {
@@ -26789,9 +26848,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       mine: new Set(opts.mine || []),
       lowDetail: false,
       dirtyStatic: true,
-      frameGap: 0,
+      frameClock: {},
       title: opts.title || "",
-      ballTrail: []
+      ballTrail: [],
+      budget: { scale: 1 },
+      frameStats: { lastCall: null, samples: [], refresh: 60, work: 0, gap: 0 },
+      glowSprites: /* @__PURE__ */ new Map()
     };
     function setup(model) {
       var _a;
@@ -26823,9 +26885,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.H = H;
       v.dpr = dpr;
       v.ldpr = ldpr;
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
+      resizeOutput();
       v.dirtyStatic = true;
+    }
+    function resizeOutput() {
+      const pixelW = Math.round(v.W * v.dpr * v.budget.scale), pixelH = Math.round(v.H * v.dpr * v.budget.scale);
+      if (canvas.width !== pixelW) canvas.width = pixelW;
+      if (canvas.height !== pixelH) canvas.height = pixelH;
+      v.outputDpr = v.dpr * v.budget.scale;
     }
     function off(w, h) {
       const c = document.createElement("canvas");
@@ -26859,6 +26926,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.layers = { back, pitch, front };
       buildCrowdFrames();
       v.flags = buildFlags();
+      if (model.time !== "dia" && v.q.glow) {
+        const [lights, lc] = layer();
+        drawLights(lc, model);
+        v.layers.lights = lights;
+      }
+      v.glowSprites.clear();
     }
     function ringPt(side, f, d) {
       switch (side) {
@@ -28523,18 +28596,37 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     function draw(state, now = performance.now()) {
       var _a, _b;
       if (!canvas.isConnected) return false;
-      const gap = v.q.fps ? 1e3 / v.q.fps : 0;
-      const dtMs = v.last ? now - v.last : 16;
-      if (gap && dtMs < gap - 2) return false;
+      const stats = v.frameStats;
+      const callGap = stats.lastCall == null ? 0 : now - stats.lastCall;
+      stats.lastCall = now;
+      if (callGap < 0) {
+        stats.samples.length = 0;
+        stats.refresh = 60;
+      }
+      if (callGap >= 1.8 && callGap <= 40) {
+        stats.samples.push(callGap);
+        if (stats.samples.length >= 24) {
+          stats.samples.sort((a, b) => a - b);
+          const hz = 1e3 / stats.samples[5];
+          const known = [30, 50, 60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 300, 360, 480, 500];
+          const closest = known.reduce((a, b) => Math.abs(b - hz) < Math.abs(a - hz) ? b : a);
+          stats.refresh = Math.max(stats.refresh, closest);
+          stats.samples.length = 0;
+        }
+      }
+      if (!frameDue(v.frameClock, now, v.q.fps)) return false;
+      const started = performance.now();
+      const dtMs = v.last ? Math.max(0, now - v.last) : 16;
       v.last = now;
       const dt = Math.min(0.1, dtMs / 1e3);
-      if (v.dirtyStatic || !v.layers) {
+      const rebuilding = v.dirtyStatic || !v.layers;
+      if (rebuilding) {
         resize();
         buildStatic();
-      }
+      } else if (v.outputDpr !== v.dpr * v.budget.scale) resizeOutput();
       if (!v.layers || !v.cam) return false;
       v.t += dt;
-      const { ctx: c, W, H, dpr, cam, model: m } = v;
+      const { ctx: c, W, H, outputDpr: dpr, cam, model: m } = v;
       const calm = reduced() || !v.q.anim;
       const liveDir = (state == null ? void 0 : state.dir) || null;
       v.liveDir = liveDir;
@@ -28572,7 +28664,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       c.drawImage(v.layers.pitch, 0, 0, W, H);
       drawAds(c);
       c.drawImage(v.layers.front, 0, 0, W, H);
-      drawLights(c, m);
+      if (v.layers.lights && m.time !== "dia" && v.q.glow) c.drawImage(v.layers.lights, 0, 0, W, H);
       drawScreen(c, state);
       drawShow(c, dt);
       drawSmoke(c, dt);
@@ -28582,6 +28674,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawReplay(c);
       drawIntro(c, state);
+      const refresh = stats.refresh;
+      const target = Math.min(refresh, v.q.fps || refresh);
+      const expectedGap = Math.ceil(refresh / target - 1e-3) * 1e3 / refresh;
+      stats.work = performance.now() - started;
+      stats.gap = dtMs;
+      stats.target = target;
+      if (!rebuilding && dtMs < 250 && callGap >= 0) renderBudget(v.budget, now, stats.work, dtMs, target, expectedGap);
       return true;
     }
     function drawWorld(c, state, dt) {
@@ -28594,7 +28693,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         const e = v.empty || { home: 0, away: 0 }, leaving = e.home * (1 - m.awayShare) + e.away * m.awayShare;
         sim.update(Math.min(dt, 0.05), { minute: (dir == null ? void 0 : dir.intro) ? -1 : (state == null ? void 0 : state.minute) ?? 0, ended: !!(dir == null ? void 0 : dir.ended), leaving });
       }
-      if (!w.park || w.park.version !== sim.version && v.t - w.park.t > 0.45 || w.park.W !== v.W || w.park.H !== v.H) buildPark(w, sim, night);
+      if (!w.park || w.park.version !== sim.version && v.t - w.park.t > 0.45 || w.park.W !== v.W || w.park.H !== v.H || w.park.dpr !== v.ldpr) buildPark(w, sim, night);
       c.drawImage(w.park.canvas, 0, 0, v.W, v.H);
       if (lvl <= 0) return;
       const tv = v.tvNow || { x: v.W / 2, y: v.H / 2, z: 1 }, hw = v.W / 2 / tv.z + 40, hh = v.H / 2 / tv.z + 40;
@@ -28643,7 +28742,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.stroke();
       }
       const items = w.props || (w.props = worldProps(w.lay, m));
-      const list = [];
+      const list = w.drawList || (w.drawList = []);
+      list.length = 0;
       for (const it of items) {
         const pt = G3(it.cx, it.cy);
         if (seen(pt)) list.push(it);
@@ -28989,7 +29089,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     function buildPark(w, sim, night) {
       var _a;
       const { W, H, ldpr: dpr, model: m } = v, k = w.lay.k;
-      const cv = ((_a = w.park) == null ? void 0 : _a.canvas) && w.park.W === W && w.park.H === H ? w.park.canvas : off(W * dpr, H * dpr);
+      const cv = ((_a = w.park) == null ? void 0 : _a.canvas) && w.park.canvas.width === Math.round(W * dpr) && w.park.canvas.height === Math.round(H * dpr) ? w.park.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext("2d");
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, W, H);
@@ -29028,7 +29128,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.fillStyle = night ? "#6b5444" : "#b07d56";
         c.fillRect(pt[0] - bw * 0.35, pt[1] - h, bw * 0.7, h * 0.17);
       }
-      w.park = { canvas: cv, version: sim.version, t: v.t, W, H };
+      w.park = { canvas: cv, version: sim.version, t: v.t, W, H, dpr };
     }
     function drawBus(c, x, y, color, night, k) {
       const L = 12 * k, Wd = 2.55 * k, Hh = 3.3 * k;
@@ -29248,7 +29348,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       if (!e || e.home < 0.03 && e.away < 0.03 || !((_a = v.sectors) == null ? void 0 : _a.length)) return null;
       const key = Math.round(e.home * 20) + ":" + Math.round(e.away * 20) + ":" + v.W + "x" + v.H;
       if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
-      const { W, H, ldpr: dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const { W, H, ldpr: dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) && v.gaps.canvas.height === Math.round(H * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext("2d");
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, W, H);
@@ -29280,6 +29380,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
       const aval = v.aval && motion > 0 && v.t - v.aval.t0 < 2.4 ? v.aval : null, ola = v.ola && motion > 0 ? v.ola : null;
       const front = ola ? ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120) : 0;
+      let runX = 0, runW = 0, runFrame = 0, runDy = 0;
+      const flushRun = () => {
+        if (!runW) return;
+        c.drawImage(sp.frames[runFrame], runX * dpr, 0, runW * dpr, v.H * dpr, runX, runDy, runW, v.H);
+        runW = 0;
+      };
       for (const col of sp.cols) {
         const e = v.excite[col.side];
         let up = motion > 0 && Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion;
@@ -29292,8 +29398,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             up = true;
           }
         }
-        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, dy, col.w, v.H);
+        const frame = up ? 1 : 0;
+        if (runW && (frame !== runFrame || dy !== runDy || col.x !== runX + runW)) flushRun();
+        if (!runW) {
+          runX = col.x;
+          runFrame = frame;
+          runDy = dy;
+        }
+        runW += col.w;
       }
+      flushRun();
       drawMosaic(c);
       const gaps = emptyLayer();
       if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
@@ -29522,6 +29636,27 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.fillText(a.texts.list[(i + shift) % segs], x + w / segs / 2, a.y - a.h / 2, w / segs - 6);
       }
     }
+    function glowSprite(kind, color) {
+      const key = kind + ":" + color;
+      let sprite = v.glowSprites.get(key);
+      if (sprite) return sprite;
+      sprite = off(64, 64);
+      const g = sprite.getContext("2d"), radial = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      if (kind === "flare") {
+        radial.addColorStop(0, "rgba(255,240,200,1)");
+        radial.addColorStop(0.2, alpha(color, 0.7));
+      } else radial.addColorStop(0, alpha(color, 1));
+      radial.addColorStop(1, alpha(color, 0));
+      g.fillStyle = radial;
+      g.fillRect(0, 0, 64, 64);
+      if (v.glowSprites.size >= 32) v.glowSprites.delete(v.glowSprites.keys().next().value);
+      v.glowSprites.set(key, sprite);
+      return sprite;
+    }
+    function effectVisible(x, y, radius) {
+      const tv = v.tvNow;
+      return !tv || Math.abs(x - tv.x) <= v.W / (2 * tv.z) + radius && Math.abs(y - tv.y) <= v.H / (2 * tv.z) + radius;
+    }
     function drawSmoke(c, dt) {
       var _a;
       for (let i = v.smoke.length - 1; i >= 0; i--) {
@@ -29535,13 +29670,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           continue;
         }
         const k = s.age / s.life, a = Math.min(1, s.age * 3) * (1 - k) * 0.55;
-        const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-        g.addColorStop(0, alpha(s.color, a));
-        g.addColorStop(1, alpha(s.color, 0));
-        c.fillStyle = g;
-        c.beginPath();
-        c.arc(s.x, s.y, s.r, 0, 7);
-        c.fill();
+        if (!effectVisible(s.x, s.y, s.r)) continue;
+        const oldAlpha = c.globalAlpha;
+        c.globalAlpha = oldAlpha * a;
+        c.drawImage(glowSprite("smoke", s.color), s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+        c.globalAlpha = oldAlpha;
       }
     }
     function drawParticles(c, dt) {
@@ -29561,20 +29694,21 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             v.smoke.push({ x: p.x + (Math.random() - 0.5) * 4, y: p.y - 2, r: 5 + Math.random() * 3, life: 6 + Math.random() * 3, age: 0, color: q < 0.4 ? pal.primary : q < 0.75 ? pal.secondary || "#eee" : "#ddd6cf" });
           }
           const flick = 0.7 + Math.random() * 0.3, r = 2.5 + Math.random() * 1.5;
-          const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
-          g.addColorStop(0, "rgba(255,240,200," + flick + ")");
-          g.addColorStop(0.2, alpha(p.color, 0.7 * flick));
-          g.addColorStop(1, alpha(p.color, 0));
-          c.fillStyle = g;
-          c.fillRect(p.x - r * 6, p.y - r * 6, r * 12, r * 12);
+          if (!effectVisible(p.x, p.y, r * 6)) continue;
+          const oldAlpha = c.globalAlpha;
+          c.globalAlpha = oldAlpha * flick;
+          c.drawImage(glowSprite("flare", p.color), p.x - r * 6, p.y - r * 6, r * 12, r * 12);
+          c.globalAlpha = oldAlpha;
         } else {
           p.vy += 18 * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.vx *= 0.99;
           p.spin += dt * 8;
-          c.fillStyle = p.color;
-          c.fillRect(p.x, p.y, 2.4, 1.2 + Math.abs(Math.sin(p.spin)) * 1.6);
+          if (effectVisible(p.x, p.y, 4)) {
+            c.fillStyle = p.color;
+            c.fillRect(p.x, p.y, 2.4, 1.2 + Math.abs(Math.sin(p.spin)) * 1.6);
+          }
         }
       }
     }
@@ -31238,11 +31372,15 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       get lowDetail() {
         return v.lowDetail;
       },
+      get performance() {
+        return { target: v.frameStats.target, work: v.frameStats.work, gap: v.frameStats.gap, scale: v.budget.scale };
+      },
       destroy() {
         v.particles.length = 0;
         v.smoke.length = 0;
         v.layers = null;
         v.sprites = null;
+        v.glowSprites.clear();
       }
     };
   }
@@ -31334,6 +31472,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     stadiumFor,
     shortName,
     createView,
+    frameDue,
+    renderBudget,
     Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
     distinctMatches,
@@ -32500,7 +32640,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

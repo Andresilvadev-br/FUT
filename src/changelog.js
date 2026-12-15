@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    "version": "2.15.1",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Fluid Performance Hotfix",
+    "summary": "Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Cadência de quadros mais regular em diferentes frequências de monitor."
+    ],
+    "otimizacoes": [
+      "Cache de fumaça, sinalizadores e refletores; agrupamento de faixas da torcida; controle adaptativo da resolução interna."
+    ],
+    "correcoes": [
+      "Redução de realocações de canvas e correção do cache do estacionamento."
+    ]
+  },
+  {
     version: '2.15.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva',
