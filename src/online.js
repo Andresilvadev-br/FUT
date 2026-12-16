@@ -204,6 +204,8 @@ globalThis.BrasfcOnline = (() => {
     ui.form = {};
     if (data.recoveryCode) ui.recovery = data.recoveryCode;
     await load();
+    // Carreiras (e o convite por link que estava esperando o login).
+    await globalThis.BrasfcOnlineCareer?.refresh?.().catch(() => {});
   }
   async function upload(localId, force) {
     const save = (hooks.localSaves() || []).find(s => s.id === localId);

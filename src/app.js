@@ -789,7 +789,7 @@
     const { rank, league } = standing(club);
     const next = upcoming(club, 1)[0];
     const goals = objectives(club);
-    const offers = V2.marketOffers(career, club.id).length;
+    const offers = V2.marketOffers(career, club.id).length + ocOffers().length;
     let nextCard = '<div class="next-match muted">' + (career.complete ? 'Temporada encerrada.' : 'Sem jogo de liga marcado.') + '</div>';
     if (next) {
       const home = next.home === club.id, rival = career.clubs[home ? next.away : next.home];
@@ -1134,7 +1134,7 @@
         '<button type="button" class="mkf-reset" data-action="market-clear">Limpar tudo</button></div>' : '') +
       '</section>';
     const window = V2.marketWindow(career, club);
-    const tabs = [['busca', 'Buscar'], ['observados', 'Observados'], ['livres', 'Livres'], ['propostas', 'Propostas (' + V2.marketOffers(career, club.id).length + ')']].map(([id, label]) =>
+    const tabs = [['busca', 'Buscar'], ['observados', 'Observados'], ['livres', 'Livres'], ['propostas', 'Propostas (' + (V2.marketOffers(career, club.id).length + ocOffers().length) + ')']].map(([id, label]) =>
       btn(label, 'market-tab', id, 'subtab' + (id === marketTab ? ' on' : ''))).join('');
     const searching = marketTab === 'livres' ? '<input type="search" data-input="mk-q" aria-label="Buscar jogador livre" value="' + esc(market.q) + '">' : marketTab === 'propostas' ? '' : filters;
     return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + '</nav><small>' +
@@ -2849,6 +2849,16 @@
         (modal.message ? '<p class="notice">' + esc(modal.message) + '</p>' : '') + '<div class="actions spaced">' + btn('Enviar oferta', 'bid', '', 'primary', !appeal) +
           (player.releaseClause ? btn('Pagar multa', 'bid', 'clause', 'small', !appeal || player.releaseClause > club.budget) : '') + btn('Cancelar', 'close-modal') + '</div></div>';
       queueMicrotask(offerReadout);
+    } else if (modal.type === 'oc-counter') {
+      const offer = ocOffers().find(o => o.id === modal.id);
+      const player = offer && findPlayer(offer.from, offer.playerId);
+      if (!offer || !player) { modal = null; return ''; }
+      title = 'Contraproposta';
+      body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[offer.to], 'tiny') + '<b>' + esc(career.clubs[offer.to].name) + '</b> oferece <b class="positive">' + money(offer.price) + '</b></p>' +
+        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · valor ' + money(V2.playerPrice(player)) + '</small></div>' +
+        '<label class="field">Quanto você pede (R$)' + moneyField('oc-counter', Math.round(offer.price * 1.2 / 10000) * 10000) + '</label>' +
+        '<p class="muted">Uma contraproposta só. Depois, a decisão é de ' + esc(career.coaches[offer.buyer]?.name || 'quem comprou') + '.</p>' +
+        '<div class="actions spaced">' + btn('Enviar contraproposta', 'oc-offer', 'counter:' + offer.id, 'primary') + btn('Voltar', 'show-offer') + '</div></div>';
     } else if (modal.type === 'market-inbox') {
       title = 'Propostas de transferência';
       body = marketInbox(club, modal.playerId);
@@ -4549,8 +4559,9 @@
       const player = findPlayer(club.id, entry.playerId);
       return player ? ['<li><span>' + esc(player.name) + '</span>' + btn('Retirar da lista', 'market-delist', player.id, 'small') + '</li>'] : [];
     });
-    return (rows.length ? tableMarkup(['Jogador', 'Comprador', 'Valor', 'Prazo', ''], rows, 'grid-table compact') :
-      '<p class="muted">Nenhuma proposta pendente' + (playerId ? ' para este jogador' : '') + '.</p>') +
+    const humans = ocOffersPanel(playerId);
+    return humans + (rows.length ? tableMarkup(['Jogador', 'Comprador', 'Valor', 'Prazo', ''], rows, 'grid-table compact') :
+      humans ? '' : '<p class="muted">Nenhuma proposta pendente' + (playerId ? ' para este jogador' : '') + '.</p>') +
       (listed.length ? '<h3>À venda</h3><ul class="facts">' + listed.join('') + '</ul>' : '');
   }
   function maybeShowOffer() {
@@ -4558,6 +4569,9 @@
     const club = selectedClub();
     if (!club) return;
     const offers = V2.marketOffers(career, club.id);
+    // Online: proposta de outro treinador esperando a minha resposta abre a caixa uma vez.
+    const fresh = ocOffers().filter(o => ocMyTurn(o) && !online.seenOffers.has(o.id + o.status));
+    if (fresh.length) { fresh.forEach(o => online.seenOffers.add(o.id + o.status)); modal = { type: 'market-inbox' }; return; }
     if (!offers.some(offer => !offer.seen)) return;
     offers.forEach(offer => { offer.seen = true; });
     modal = { type: 'market-inbox' };
@@ -4962,7 +4976,7 @@
     leaveOnline();
     centre.reset();
     saveId = null; savedState = null; saveRevision = 0;
-    online = { id, index: got.index, engine: got.engine, queue: [], summary: null, socket: null, replaying: false, roundAt: null };
+    online = { id, index: got.index, engine: got.engine, queue: [], summary: null, socket: null, replaying: false, roundAt: null, seenOffers: new Set() };
     onlineAdopt(got);
     if (got.engine && got.engine !== ENGINE_HASH) announce('Atualize o jogo: o servidor está com uma versão mais nova do motor. As rodadas vão aparecer só como resultado.', true);
     document.documentElement.classList.add('online-career');
@@ -4992,7 +5006,13 @@
       if (modal?.type === 'online-wait') render();
       return;
     }
-    if (event.type === 'changed') { if (event.by !== online.index) onlineApplyRemote(event); return; }
+    if (event.type === 'changed') {
+      if (event.by !== online.index) onlineApplyRemote(event);
+      if (event.by === -1 && event.commands?.some(cmd => cmd.fn === 'fireCoach' && cmd.args[0] === online.index)) { announce('A diretoria te demitiu por ausência (três dias sem aparecer). Veja as propostas de emprego.', true); }
+      if (route === 'career' && !live) render();
+      return;
+    }
+    if (event.type === 'offers') { ocOffersEvent(event); return; }
     if (event.type === 'round') {
       // Fim da rodada ao vivo no servidor: o aparelho termina no próprio ritmo e confere com este resultado.
       if (online.live) { online.pendingSum = { sha: event.sha, version: event.version, lastRound: event.lastRound }; online.roundAt = event.lastRound?.at ?? null; if (online.live) online.live.horizon = 1e9; return; }
@@ -5012,12 +5032,53 @@
         for (const cmd of JSON.parse(JSON.stringify(event.commands))) {
           if (cmd.fn === 'tactic') applyTacticPatch(club, cmd.patch);
           else if (cmd.fn === 'nextSeason') V2.nextSeason(state);
+          else if (cmd.fn === 'fireCoach') V2.fireCoach(state, ...cmd.args);
           else if (ONLINE_ORIGINAL[cmd.fn]) ONLINE_ORIGINAL[cmd.fn](state, ...cmd.args);
           else throw Error('ação desconhecida');
         }
       }
       online.version = event.version;
     } catch (error) { console.info('[online] ação de outro treinador não encaixou:', error.message); online.dirty = true; }
+  }
+  /* ---------- transferências entre treinadores (Fase 07) ----------
+     A proposta fica na sala do servidor. Quem vende aceita, recusa ou pede mais (uma vez); quem compra aceita ou recusa
+     a contraproposta. A transferência é feita no servidor, que manda a mesma chamada do motor para todos os aparelhos. */
+  function ocOffers() { return online ? (online.summary?.offers || []).filter(o => o.buyer === online.index || o.seller === online.index) : []; }
+  const ocMyTurn = o => (o.seller === online.index && o.status === 'pending') || (o.buyer === online.index && o.status === 'countered');
+  async function ocOffer(body) {
+    await onlineSync(); // o que mexemos antes vai primeiro, na ordem
+    const out = await OC().offers(online.id, body);
+    if (online.summary) online.summary.offers = out.offers;
+    return out;
+  }
+  function ocOffersEvent(event) {
+    if (online.summary) online.summary.offers = event.offers;
+    const e = event.event, o = e?.offer;
+    if (o && (o.buyer === online.index || o.seller === online.index) && e.by !== online.index) {
+      const other = career.coaches[e.by]?.name || 'O outro treinador';
+      const text = { created: other + ' fez uma proposta de ' + money(o.price) + ' por ' + o.name + '.', countered: other + ' pede ' + money(o.counter) + ' por ' + o.name + '.',
+        accepted: 'Negócio fechado: ' + o.name + ' por ' + money(o.price) + '.', refused: other + ' recusou a negociação por ' + o.name + '.', cancelled: other + ' retirou a proposta por ' + o.name + '.',
+        failed: 'Negociação por ' + o.name + ' cancelada: ' + (e.reason || 'o motor recusou') + '.' }[e.kind];
+      if (text) announce(text, e.kind === 'failed');
+    }
+    if (route === 'career' && !live) render();
+  }
+  function ocOffersPanel(playerId) {
+    if (!online) return '';
+    const list = ocOffers().filter(o => !playerId || o.playerId === playerId);
+    if (!list.length) return '';
+    const rows = list.map(o => {
+      const selling = o.seller === online.index, other = career.clubs[selling ? o.to : o.from];
+      const value = o.status === 'countered' ? money(o.price) + ' → <b>' + money(o.counter) + '</b>' : '<b>' + money(o.price) + '</b>';
+      const actions = selling ? (o.status === 'pending' ? btn('Aceitar e vender', 'oc-offer', 'accept:' + o.id, 'small primary') + btn('Pedir mais', 'oc-offer', 'counter-open:' + o.id, 'small') + btn('Recusar', 'oc-offer', 'refuse:' + o.id, 'small')
+        : '<small class="muted">Esperando ' + esc(career.coaches[o.buyer]?.name || '') + '</small>' + btn('Desistir', 'oc-offer', 'refuse:' + o.id, 'small'))
+        : (o.status === 'countered' ? btn('Pagar ' + money(o.counter), 'oc-offer', 'accept:' + o.id, 'small primary') + btn('Recusar', 'oc-offer', 'refuse:' + o.id, 'small')
+          : '<small class="muted">Esperando ' + esc(career.coaches[o.seller]?.name || '') + '</small>' + btn('Retirar', 'oc-offer', 'refuse:' + o.id, 'small'));
+      return '<li class="oc-offer' + (ocMyTurn(o) ? ' my-turn' : '') + '"><span class="oc-dir">' + (selling ? 'Venda' : 'Compra') + '</span>' + (other ? crest(other, 'tiny') : '') +
+        '<span class="oc-what"><b>' + esc(o.name) + '</b><small>' + (selling ? 'para ' : 'do ') + esc(other?.name || '') + ' · ' + esc(career.coaches[selling ? o.buyer : o.seller]?.name || '') + '</small></span>' +
+        '<span class="oc-price">' + value + '</span><span class="oc-act">' + actions + '</span></li>';
+    });
+    return '<section class="oc-offers"><h3>Entre treinadores</h3><ul>' + rows.join('') + '</ul></section>';
   }
   // Mesmo efeito do comando "tactic" do servidor (server/src/career.js), aplicado ao clube do outro treinador.
   function applyTacticPatch(club, patch) {
@@ -5140,12 +5201,12 @@
   function onlineWaitModal() {
     const sum = online.summary || { coaches: [] }, agendado = sum.mode === 'agendado';
     const list = '<ol class="turn-order">' + sum.coaches.map(coach => {
-      const state = coach.ready ? 'done' : 'wait';
-      return '<li class="' + state + '"><i>' + (coach.ready ? '✓' : coach.index + 1) + '</i>' + esc(coach.name) + '<small>' + (coach.ready ? 'pronto' : 'escalando') + (coach.online ? ' · online' : '') + '</small></li>';
+      const state = coach.ready ? 'done' : coach.absent ? 'away' : 'wait';
+      return '<li class="' + state + '"><i>' + (coach.ready ? '✓' : coach.index + 1) + '</i>' + esc(coach.name) + '<small>' + (coach.ready ? 'pronto' : coach.absent ? 'ausente · o auxiliar escala' : coach.clubId ? 'escalando' : 'sem clube') + (coach.online ? ' · online' : '') + '</small></li>';
     }).join('') + '</ol>';
     const next = sum.nextRoundAt ? new Date(sum.nextRoundAt).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     return { title: agendado ? 'Time confirmado' : 'Aguardando os treinadores',
-      body: '<div class="handoff turn-handoff"><p class="who">' + (agendado ? 'A rodada será jogada <b>' + esc(next) + '</b>, com ou sem todos online.' : 'A rodada começa quando todos confirmarem.') + '</p>' + list +
+      body: '<div class="handoff turn-handoff"><p class="who">' + (agendado ? 'A rodada será jogada <b>' + esc(next) + '</b>, com ou sem todos online.' : 'A rodada começa quando todos confirmarem. Quem some por 48 h não trava a rodada; com 72 h, a diretoria demite.') + '</p>' + list +
         '<p class="muted">' + (online.connected === false ? 'Reconectando ao servidor… ' : '') + 'Para mudar o time, cancele o pronto.</p><div class="actions spaced">' + btn('Cancelar pronto', 'oc-unready', '', '') +
         (agendado && sum.me === 0 ? btn('Jogar a rodada agora', 'oc-play-now', '', 'primary') : '') + '</div></div>' };
   }
@@ -5298,6 +5359,7 @@
     return html + btn('Tela de jogo', 'screen-ui', '', 'small');
   }
   // Diagnóstico (só com BRASFC_ONLINE_DEBUG): estado da rodada ao vivo neste aparelho.
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => ({ tick: live?.tick, online: live?.online, subs: live?.subs, focus: live?.focus, speed: live?.speed, horizon: online?.live?.horizon,
     brk: online?.live?.brk, released: online?.live?.released, matches: live?.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean) }));
   window.BrasfcOnlineCareer?.setApp({
@@ -5850,11 +5912,18 @@
         const swapping = !isHuman(modal.from) && value !== 'clause' && modal.swap?.length;
         if (!Number.isSafeInteger(amount) || amount < 0 || (amount === 0 && !swapping)) throw Error('Informe um valor válido.');
         if (amount + modal.terms.bonus > club.budget) { modal.message = 'Saldo insuficiente para essa oferta.'; render(); break; }
+        if (value === 'clause' && online && isHuman(modal.from)) throw Error('Entre treinadores não há multa: faça uma proposta e ele responde.');
         if (value === 'clause') {
           const signed = V2.activateReleaseClause(career, modal.from, club.id, player.id, modal.terms);
           modal = null; selected = null; await remember(true); render(); announce(signed.player.name + ' contratado pela multa.'); break;
         }
-        if (isHuman(modal.from) && online) throw Error('Propostas a outro treinador ainda não estão no modo online: negocie com os clubes do computador.');
+        if (isHuman(modal.from) && online) {
+          // Online: a proposta vai para a sala; o outro treinador responde no aparelho dele e o servidor transfere.
+          const sent = await ocOffer({ action: 'create', from: modal.from, playerId: player.id, price: amount, terms: modal.terms });
+          modal = null; render();
+          announce('Proposta de ' + money(sent.event.offer.price) + ' por ' + player.name + ' enviada a ' + (coachOf(sent.event.offer.from)?.name || 'outro treinador') + '.');
+          break;
+        }
         if (isHuman(modal.from)) {
           // Proposta a outro treinador: a tela passa para ele responder e depois volta.
           career.offers ||= [];
@@ -6078,6 +6147,17 @@
         offers.forEach(offer => { offer.seen = true; });
         modal = { type: 'market-inbox', playerId: value };
         await remember(true); render(); break;
+      }
+      case 'oc-offer': {
+        const [verb, id] = value.split(':');
+        if (verb === 'counter-open') { modal = { type: 'oc-counter', id }; render(); break; }
+        const body = { action: verb, id };
+        if (verb === 'counter') body.counter = moneyOf('oc-counter');
+        const out = await ocOffer(body);
+        modal = verb === 'counter' ? { type: 'market-inbox' } : modal?.type === 'oc-counter' ? null : modal;
+        render();
+        if (verb === 'counter') announce('Contraproposta de ' + money(out.event.offer.counter) + ' enviada.');
+        break;
       }
       case 'negotiation-open': {
         if (career.negotiation.step === 'done') {
@@ -6726,6 +6806,8 @@
       } catch { /* sessão do navegador indisponível */ }
     }
     render();
+    // Convite por link (?convite=CÓDIGO, do WhatsApp): vai direto para a tela online, que entra na sala.
+    if (window.BrasfcOnlineCareer?.hasInvite?.()) setTimeout(() => dispatch('online').catch(fail), 0);
     const updated = /^atualizado=\d+\.\d+\.\d+$/.test(hash) ? hash.slice(11) : '';
     // Quem acabou de ver o pop-up completo (baixar → reiniciar) ganha só a vinheta curta; nos outros casos
     // (o app se atualizou sozinho ao abrir) a comemoração inteira toca em init(), depois da abertura.

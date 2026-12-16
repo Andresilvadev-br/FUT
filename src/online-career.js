@@ -16,11 +16,39 @@ globalThis.BrasfcOnlineCareer = (() => {
   const busy = (label, task) => O().busy(label, task);
   const field = name => document.querySelector('[data-online="' + name + '"]');
 
+  // Convite por link: https://brasfc.pages.dev/jogar/?convite=CÓDIGO. O código fica guardado até a pessoa entrar na
+  // conta (criar conta conta também) e então ela cai direto na sala.
+  const INVITE_KEY = 'brasfc-online:convite';
+  const PLAY_URL = 'https://brasfc.pages.dev/jogar/';
+  const inviteLink = code => PLAY_URL + '?convite=' + encodeURIComponent(code);
+  const pendingInvite = () => { try { return localStorage.getItem(INVITE_KEY) || ''; } catch { return ''; } };
+  try {
+    const url = new URL(location.href);
+    const code = (url.searchParams.get('convite') || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12);
+    if (code) {
+      localStorage.setItem(INVITE_KEY, code);
+      url.searchParams.delete('convite');
+      history.replaceState(null, '', url.pathname + url.search + url.hash);
+    }
+  } catch { /* sem localStorage: o código ainda pode ser digitado */ }
+  async function acceptInvite() {
+    const code = pendingInvite();
+    if (!code || !O().signedIn()) return;
+    try { localStorage.removeItem(INVITE_KEY); } catch { /* segue */ }
+    try {
+      const made = (await call('POST', '/v1/careers/join', { body: { code } })).data;
+      const list = await call('GET', '/v1/careers');
+      lobby.careers = list.data.careers;
+      if (made.status === 'running') app?.announce?.('Você já faz parte de "' + made.name + '". Toque em Jogar.');
+      else { await openLobby(made.id); app?.announce?.('Você entrou em "' + made.name + '". Escolha o seu clube.'); }
+    } catch (error) { app?.announce?.('Convite ' + code + ': ' + error.message, true); }
+  }
   async function refresh() {
     const [list, catalog] = await Promise.all([call('GET', '/v1/careers'), lobby.catalog ? null : call('GET', '/v1/careers/catalog').catch(() => null)]);
     lobby.careers = list.data.careers;
     if (catalog) lobby.catalog = catalog.data;
     lobby.loaded = true;
+    if (pendingInvite()) await acceptInvite();
     if (lobby.open) {
       const fresh = lobby.careers.find(c => c.id === lobby.open.id);
       if (fresh) lobby.open = fresh; else closeLobby();
@@ -106,7 +134,9 @@ globalThis.BrasfcOnlineCareer = (() => {
         button('Apagar lobby', 'online-oc-leave', 'me', 'small danger') : button('Sair do lobby', 'online-oc-leave', 'me', 'small danger'));
     return '<div class="group oc-lobby"><div class="group-head"><h2>' + esc(c.name) + '</h2><div class="actions">' + button('Voltar', 'online-oc-back', '', 'small') + '</div></div>' +
       '<p class="ol-hint">' + esc(modeText(c)) + ' · ' + esc(c.countries.map(countryName).join(', ')) + '</p>' +
-      (c.status === 'lobby' && c.inviteCode ? '<div class="oc-invite"><small>Código de convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b>' + button('Copiar convite', 'online-oc-copy', c.inviteCode, 'small') + '</div>' : '') +
+      (c.status === 'lobby' && c.inviteCode ? '<div class="oc-invite"><small>Código de convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b>' + '<div class="oc-share">' + button('Copiar link', 'online-oc-copy', inviteLink(c.inviteCode), 'small') +
+        '<a class="button small primary oc-wa" href="https://wa.me/?text=' + encodeURIComponent('Bora jogar BRASFC online comigo? Entra na minha carreira "' + c.name + '": ' + inviteLink(c.inviteCode)) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a>' +
+        button('Copiar código', 'online-oc-copy', c.inviteCode, 'small') + '</div><small class="ol-hint">Quem abrir o link cai direto nesta sala (se não tiver conta, cria na hora e entra).</small></div>' : '') +
       '<h3>Treinadores (' + c.coaches.length + '/' + c.maxCoaches + ')</h3><div class="save-list">' + coaches + '</div>' +
       (c.status === 'lobby' ? '<h3>' + (me?.clubId ? 'Trocar de clube' : 'Escolha seu clube') + '</h3><div class="ol-tabs">' + tabs + '</div><ul class="oc-clubs">' + clubs + '</ul>' : '') +
       '<div class="actions oc-actions">' + actions + '</div></div>';
@@ -131,7 +161,7 @@ globalThis.BrasfcOnlineCareer = (() => {
         await busy('Criando carreira…', async () => {
         const made = (await call('POST', '/v1/careers', { body })).data;
         await refresh(); await openLobby(made.id);
-        app?.announce?.('Carreira criada. Mande o código ' + made.inviteCode + ' para os seus amigos.');
+        app?.announce?.('Carreira criada. Mande o link do convite (WhatsApp) para os seus amigos.');
       }); return true; }
       case 'online-oc-join': { const body = { code: field('oc-code')?.value, coachName: field('oc-coach')?.value };
         await busy('Entrando…', async () => {
@@ -141,7 +171,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       }); return true; }
       case 'online-oc-lobby': await busy('Abrindo lobby…', () => openLobby(data)); return true;
       case 'online-oc-club': await busy('Escolhendo clube…', async () => { lobby.open = (await call('PUT', `/v1/careers/${lobby.open.id}/club`, { body: { clubId: data } })).data; }); return true;
-      case 'online-oc-copy': try { await navigator.clipboard.writeText(data); app?.announce?.('Código copiado.'); } catch { app?.announce?.('Copie o código: ' + data); } return true;
+      case 'online-oc-copy': { const what = data.startsWith('http') ? 'Link' : 'Código'; try { await navigator.clipboard.writeText(data); app?.announce?.(what + ' copiado.'); } catch { app?.announce?.('Copie: ' + data); } return true; }
       case 'online-oc-leave': await busy('Saindo…', async () => { await call('DELETE', `/v1/careers/${lobby.open.id}/members/${data}`); closeLobby(); await refresh(); }); return true;
       case 'online-oc-start': await busy('Montando a carreira no servidor…', async () => { await call('POST', `/v1/careers/${data}/start`); await refresh(); }); await app?.play?.(data); return true;
       case 'online-oc-play': closeLobby(); await app?.play?.(data); return true;
@@ -161,6 +191,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const commands = (id, list, baseVersion) => call('POST', `/v1/careers/${id}/commands`, { body: { commands: list, baseVersion } }).then(r => r.data);
   const ready = (id, on) => call('POST', `/v1/careers/${id}/ready`, { body: { ready: on } }).then(r => r.data);
   const playNow = id => call('POST', `/v1/careers/${id}/play-now`).then(r => r.data);
+  const offers = (id, body) => call('POST', `/v1/careers/${id}/offers`, { body }).then(r => r.data);
   async function sha256(text) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
     return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
@@ -213,12 +244,21 @@ globalThis.BrasfcOnlineCareer = (() => {
     css.textContent = `
 .oc-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.oc-chip{padding:7px 11px;border-radius:999px;border:1px solid var(--line-2,#2c5a43);background:transparent;color:inherit;font:inherit;font-size:.9em;cursor:pointer}
 .oc-chip small{opacity:.6}.oc-chip.on{background:var(--accent,#1f8a4c);border-color:transparent;color:#fff}.oc-countries{max-height:220px;overflow:auto}
-.oc-invite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}.oc-invite .ol-code{margin:0}.oc-invite small{opacity:.7}
+.oc-invite{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:6px 0 10px}.oc-share{display:flex;gap:8px;flex-wrap:wrap}.oc-wa{background:#25d366!important;color:#06240f!important;border-color:transparent!important;text-decoration:none}.oc-invite .ol-hint{flex-basis:100%}.oc-invite .ol-code{margin:0}.oc-invite small{opacity:.7}
 .oc-coach{display:flex;align-items:center;gap:10px}.oc-coach img,.oc-club img{width:28px;height:28px;object-fit:contain;flex:none}
 .oc-clubs{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:420px;overflow:auto}
 .oc-club{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#2c5a43)}.oc-club>span:first-of-type{flex:1;min-width:0}
 .oc-club b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oc-club small{opacity:.7}.oc-club.mine{border-color:#4cc38a;background:rgba(76,195,138,.08)}
 .oc-div{grid-column:1/-1;font-weight:700;opacity:.75;margin-top:6px}.oc-actions{margin-top:12px;align-items:center}.oc-lobby h3{margin:14px 0 6px}
+.oc-offers{margin:0 0 14px}.oc-offers h3{margin:0 0 8px}.oc-offers ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.oc-offer{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}
+.oc-offer.my-turn{border-color:var(--accent,#c5fb79);box-shadow:0 0 0 1px var(--accent,#c5fb79) inset;animation:ocPulse 2.4s ease-in-out infinite}
+@keyframes ocPulse{50%{box-shadow:0 0 0 1px var(--accent,#c5fb79) inset,0 0 18px rgba(197,251,121,.18)}}
+.oc-dir{font-size:.72em;text-transform:uppercase;letter-spacing:.08em;font-weight:800;opacity:.7}
+.oc-what{display:flex;flex-direction:column;min-width:0}.oc-what small{opacity:.7}.oc-price{white-space:nowrap}
+.oc-act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:flex-end}
+.turn-order li.away{opacity:.6}
+@media (prefers-reduced-motion:reduce){.oc-offer.my-turn{animation:none}}
 .ol-live-note{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:.85em;font-weight:650;white-space:nowrap}.ol-vote{display:inline-flex;gap:4px}.ol-vote .voted{box-shadow:inset 0 0 0 2px var(--accent,#c5fb79)}.ol-vote small{opacity:.75;margin-left:2px}
 .live-replay button[data-action="live-subs"],.live-replay button[data-action="live-advanced"],.live-replay button[data-action="live-tactic"],.live-replay [data-input="live-tactic"],.live-replay [data-input="live-assistant"]{display:none!important}
 .oc-join{margin-top:14px;grid-template-columns:1fr 1fr auto;align-items:end}
@@ -226,5 +266,5 @@ globalThis.BrasfcOnlineCareer = (() => {
     document.head.appendChild(css);
   }
 
-  return { section, act, refresh: () => refresh().then(rerender), setApp: hooks => { app = hooks; style(); }, download, summary, commands, ready, playNow, connect, sha256 };
+  return { section, act, refresh: () => refresh().then(rerender), setApp: hooks => { app = hooks; style(); }, download, summary, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
 })();

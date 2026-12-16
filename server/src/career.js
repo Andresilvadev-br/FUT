@@ -39,6 +39,10 @@ export const COMMANDS = {
   toggleCallup: { nation: 1 }, autoCallup: { nation: 1 },
 };
 const TACTIC_KEYS = ['formation', 'mentality', 'style', 'intensity', 'corridor'];
+// Ausência (Fase 07): sem sinal por 48 h o treinador fica "ausente" (o auxiliar escala e ele não trava a rodada); com
+// 72 h a diretoria demite. LIVE_ABSENT_MS encurta o prazo nos testes.
+const HOUR = 3600_000;
+const OFFERS_MAX = 40, OFFERS_PER_BUYER = 6;
 
 export class CareerRoom extends DurableObject {
   constructor(ctx, env) {
@@ -52,7 +56,11 @@ export class CareerRoom extends DurableObject {
   // Uma alteração por vez: o estado nunca vê dois comandos misturados.
   serial(task) { const run = this.queue.then(task, task); this.queue = run.catch(() => {}); return run; }
   key(part) { return `carreiras/${this.meta.id}/${part}.json.gz`; }
-  async loadMeta() { this.meta ||= await this.ctx.storage.get('meta'); return this.meta; }
+  async loadMeta() {
+    this.meta ||= await this.ctx.storage.get('meta');
+    if (this.meta) for (const c of this.meta.coaches) c.seen ||= Date.now(); // carreiras de antes da Fase 07
+    return this.meta;
+  }
   async saveMeta() { await this.ctx.storage.put('meta', this.meta); }
   async loadGame() {
     if (this.game) return this.game;
@@ -83,12 +91,13 @@ export class CareerRoom extends DurableObject {
     const m = this.meta;
     return { id: m.id, engine: ENGINE_HASH, status: m.status, mode: m.mode, version: m.version, year: m.year, week: m.week, complete: m.complete, bytes: m.bytes,
       sha: m.sha, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null,
-      coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game?.coaches?.[i]?.clubId ?? c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId) })),
-      lastRound: m.lastRound || null, live: this.live && !this.live.done ? this.live.snapshot(this.connected()) : null };
+      coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game ? this.game.coaches[i]?.clubId ?? null : c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId),
+        seenAt: c.seen || null, absent: this.absent(c) })),
+      offers: this.openOffers(), lastRound: m.lastRound || null, live: this.live && !this.live.done ? this.live.snapshot(this.connected()) : null };
   }
   // Índices dos treinadores conectados agora.
   connected() { const here = this.onlineSet(); return new Set(this.meta.coaches.map((c, i) => here.has(c.accountId) ? i : -1).filter(i => i >= 0)); }
-  onlineSet() { return new Set(this.ctx.getWebSockets().flatMap(ws => this.ctx.getTags(ws))); }
+  onlineSet() { return new Set(this.ctx.getWebSockets().filter(ws => ws !== this.closing).flatMap(ws => this.ctx.getTags(ws))); }
   broadcast(event) {
     const text = JSON.stringify(event);
     for (const ws of this.ctx.getWebSockets()) { try { ws.send(text); } catch { /* conexão caiu */ } }
@@ -101,7 +110,7 @@ export class CareerRoom extends DurableObject {
     const catalog = await loadCatalog(this.env.SAVES, catalogVersion, countries);
     const maxCoaches = Math.max(coaches.length, 5);
     this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(10, maxCoaches) });
-    this.meta = { id, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId })), ready: {}, rounds: 0 };
+    this.meta = { id, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [] };
     await this.persist();
     await this.armAlarm();
     return this.summary();
@@ -170,6 +179,7 @@ export class CareerRoom extends DurableObject {
       if (this.meta.status !== 'running') no(409, 'not_running', 'A carreira não está em andamento.');
       if (this.meta.roundRunning) no(409, 'round_running', 'A rodada está sendo jogada.');
       const index = this.coachOf(accountId);
+      this.touch(index);
       if (this.meta.ready[accountId]) no(409, 'already_ready', 'Você já confirmou. Cancele o "pronto" para mudar o time.');
       // O cliente aplica a mesma ação localmente (o motor é determinístico). Se outro treinador mexeu na carreira
       // desde a versão dele, avisamos para baixar o estado oficial.
@@ -202,14 +212,14 @@ export class CareerRoom extends DurableObject {
     return this.serial(async () => {
       await this.loadMeta(); await this.loadGame();
       if (this.meta.status !== 'running') no(409, 'not_running', 'A carreira não está em andamento.');
-      this.coachOf(accountId);
+      this.touch(this.coachOf(accountId));
       if (this.meta.roundRunning) no(409, 'round_running', 'A rodada está sendo jogada.');
       if (this.game.complete) no(409, 'season_over', 'A temporada terminou. Comece a próxima.');
       if (ready) this.meta.ready[accountId] = Date.now(); else delete this.meta.ready[accountId];
       await this.saveMeta();
       this.broadcast({ type: 'ready', coaches: this.summary().coaches });
-      const all = this.meta.coaches.every(c => this.meta.ready[c.accountId]);
-      if (all && this.meta.mode === 'classico') await this.playRound('todos prontos');
+      if (this.meta.mode === 'classico' && this.everyoneReady()) await this.playRound('todos prontos');
+      else await this.armAlarm();
       return this.summary(accountId);
     });
   }
@@ -247,6 +257,7 @@ export class CareerRoom extends DurableObject {
     } finally { this.meta.roundRunning = false; }
     this.meta.ready = {};
     this.meta.rounds++;
+    this.expireOffers();
     // As decisões ao vivo vão junto: quem chega depois refaz a rodada igualzinha.
     this.meta.lastRound = { year: before.year, week: before.week, at: Date.now(), reason, decisions };
     await this.persist(true);
@@ -368,9 +379,11 @@ export class CareerRoom extends DurableObject {
     return candidates.filter(t => t > now + 30_000).sort((a, b) => a - b)[0] || null;
   }
   async armAlarm() {
-    const at = this.nextAlarm();
-    this.meta.nextRoundAt = at;
+    const round = this.nextAlarm();
+    this.meta.nextRoundAt = round;
     await this.saveMeta();
+    if (this.live && !this.ending) return; // o vigia da rodada ao vivo cuida do alarme; closeRound rearma
+    const at = [round, this.nextSweep()].filter(Boolean).sort((a, b) => a - b)[0];
     if (at) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
   }
   async alarm() {
@@ -382,9 +395,134 @@ export class CareerRoom extends DurableObject {
     }
     await this.serial(async () => {
       await this.loadMeta(); await this.loadGame();
-      if (this.meta.status !== 'running' || this.meta.mode !== 'agendado') return;
-      if (this.game.complete) { V2.nextSeason(this.game); await this.persist(); }
-      await this.playRound('horário marcado');
+      if (this.meta.status !== 'running') return;
+      // Ausências: 48 h sem sinal não travam a rodada clássica; 72 h, a diretoria demite.
+      if (await this.sweep()) return;
+      const due = this.meta.mode === 'agendado' && this.meta.nextRoundAt && Date.now() >= this.meta.nextRoundAt - 2000;
+      if (due && !this.meta.roundRunning) {
+        if (this.game.complete) { V2.nextSeason(this.game); this.meta.offers = []; await this.persist(); this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: [{ fn: 'nextSeason', args: [] }] }); }
+        await this.playRound('horário marcado');
+      } else if (!this.live) await this.armAlarm();
+    });
+  }
+
+  // ---------- presença e ausência (Fase 07) ----------
+  absentMs() { return Math.max(1000, Number(this.env.ABSENT_MS) || 48 * HOUR); }
+  fireMs() { return Math.round(this.absentMs() * 1.5); } // 72 h
+  touch(index) { const c = this.meta.coaches[index]; if (c) c.seen = Date.now(); }
+  absent(c, now = Date.now()) { return !this.onlineSet().has(c.accountId) && now - (c.seen || now) >= this.absentMs(); }
+  // Rodada clássica: todos confirmaram, ou quem falta está ausente (pelo menos um presente confirmou).
+  everyoneReady() {
+    const m = this.meta;
+    return m.coaches.some(c => m.ready[c.accountId]) && m.coaches.every(c => m.ready[c.accountId] || this.absent(c));
+  }
+  // Próximo instante em que a ausência de alguém muda alguma coisa (vira ausente ou é demitido).
+  nextSweep(now = Date.now()) {
+    const here = this.onlineSet();
+    const times = [];
+    this.meta.coaches.forEach((c, i) => {
+      if (here.has(c.accountId)) return;
+      const seen = c.seen || now;
+      if (this.meta.mode === 'classico') times.push(seen + this.absentMs());
+      if (this.game?.coaches[i]?.clubId) times.push(seen + this.fireMs());
+    });
+    return times.filter(t => t > now).sort((a, b) => a - b)[0] || null;
+  }
+  // Demite quem passou de 72 h sem sinal e roda a rodada clássica que só esperava ausentes. true = a rodada começou.
+  async sweep() {
+    if (this.meta.roundRunning) return false;
+    const now = Date.now(), here = this.onlineSet();
+    const fired = this.meta.coaches.map((c, i) => !here.has(c.accountId) && this.game.coaches[i]?.clubId && now - (c.seen || now) >= this.fireMs() ? i : -1).filter(i => i >= 0);
+    if (fired.length) {
+      const commands = fired.map(i => ({ fn: 'fireCoach', args: [i, 'Três dias sem aparecer: a diretoria entregou o cargo a outro treinador.'] }));
+      for (const cmd of commands) V2.fireCoach(this.game, ...cmd.args);
+      this.expireOffers();
+      await this.persist();
+      this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands });
+      this.broadcast({ type: 'offers', offers: this.openOffers() });
+    }
+    if (this.meta.mode === 'classico' && !this.game.complete && this.everyoneReady()) { await this.playRound('ausentes não travam a rodada'); return true; }
+    return false;
+  }
+
+  // ---------- transferências entre treinadores (Fase 07) ----------
+  // A proposta fica na sala (fora do estado do jogo). Ao aceitar, o servidor refaz todas as conferências do motor e
+  // aplica a transferência de uma vez (serial: nada se mistura). Todos os aparelhos recebem a mesma chamada do motor.
+  openOffers() { return (this.meta?.offers || []).map(o => ({ ...o })); }
+  expireOffers() {
+    const game = this.game;
+    this.meta.offers = (this.meta.offers || []).filter(o => game && o.year === game.year && game.week - o.week <= 3 &&
+      game.coaches[o.seller]?.clubId === o.from && game.coaches[o.buyer]?.clubId === o.to &&
+      game.clubs[o.from]?.players.some(p => p.id === o.playerId));
+  }
+  async offers(accountId, body) {
+    return this.serial(async () => {
+      await this.loadMeta(); await this.loadGame();
+      if (this.meta.status !== 'running') no(409, 'not_running', 'A carreira não está em andamento.');
+      if (this.meta.roundRunning) no(409, 'round_running', 'A rodada está sendo jogada. Negocie depois do apito.');
+      const index = this.coachOf(accountId), game = this.game;
+      this.touch(index);
+      this.expireOffers();
+      const list = this.meta.offers;
+      const action = body?.action;
+      let transfer = null, event;
+      if (action === 'create') {
+        const mine = game.coaches[index].clubId;
+        if (!mine) no(409, 'no_club', 'Você está sem clube.');
+        if (game.complete) no(409, 'season_over', 'A janela reabre na próxima temporada.');
+        const from = String(body.from || ''), playerId = String(body.playerId || '');
+        const seller = game.coaches.findIndex(c => c.clubId && c.clubId === from);
+        if (seller < 0 || seller === index) no(400, 'not_human', 'Esse clube não é de outro treinador.');
+        const player = game.clubs[from].players.find(p => p.id === playerId) || no(409, 'player_gone', 'O jogador já saiu desse clube.');
+        if (player.loan || player.precontract || player.retiring) no(409, 'not_for_sale', 'Este jogador não pode ser negociado.');
+        const price = body.price;
+        if (!Number.isSafeInteger(price) || price <= 0 || price > 1e12) no(400, 'bad_price', 'Valor inválido.');
+        const t = body.terms || {};
+        const terms = { salary: t.salary, years: t.years, bonus: t.bonus || 0, clause: t.clause || 0, appearance: t.appearance || 0, minutes: t.minutes || 0 };
+        try { V2.assertTerms(terms); } catch (error) { no(400, 'bad_terms', error.message); }
+        if (game.clubs[mine].budget < price + terms.bonus) no(409, 'no_money', 'Saldo insuficiente para essa oferta.');
+        const rest = list.filter(o => !(o.buyer === index && o.playerId === playerId));
+        if (rest.length >= OFFERS_MAX || rest.filter(o => o.buyer === index).length >= OFFERS_PER_BUYER) no(429, 'too_many_offers', 'Propostas demais em aberto. Espere as respostas.');
+        const offer = { id: 'of_' + crypto.randomUUID().replaceAll('-', '').slice(0, 14), buyer: index, seller, to: mine, from, playerId, name: player.name,
+          price, terms, counter: null, status: 'pending', at: Date.now(), year: game.year, week: game.week };
+        this.meta.offers = [...rest, offer];
+        event = { kind: 'created', offer };
+      } else {
+        const offer = list.find(o => o.id === body?.id) || no(404, 'offer_missing', 'Proposta não encontrada: já foi respondida ou venceu.');
+        const isSeller = offer.seller === index, isBuyer = offer.buyer === index;
+        if (!isSeller && !isBuyer) no(403, 'not_your_offer', 'Esta proposta não é sua.');
+        const drop = () => { this.meta.offers = this.meta.offers.filter(o => o !== offer); };
+        if (action === 'accept') {
+          if (!(isSeller && offer.status === 'pending') && !(isBuyer && offer.status === 'countered')) no(409, 'not_your_turn', 'Agora a resposta é do outro treinador.');
+          const price = offer.status === 'countered' ? offer.counter : offer.price;
+          const args = [offer.from, offer.to, offer.playerId, true, price, offer.terms];
+          try { V2.transfer(game, ...args); } // o motor confere janela, elenco mínimo, limite de 35, saldo e situação do jogador
+          catch (error) {
+            drop(); await this.saveMeta();
+            this.broadcast({ type: 'offers', offers: this.openOffers(), event: { kind: 'failed', offer, by: index, reason: String(error.message).slice(0, 160) } });
+            no(409, 'transfer_failed', 'Negociação cancelada: ' + error.message);
+          }
+          transfer = { fn: 'transfer', args };
+          drop();
+          this.expireOffers(); // propostas pelo mesmo jogador caem
+          event = { kind: 'accepted', offer: { ...offer, price } };
+        } else if (action === 'refuse') {
+          drop();
+          event = { kind: isSeller && offer.status === 'pending' ? 'refused' : isBuyer && offer.status === 'pending' ? 'cancelled' : 'refused', offer, by: index };
+        } else if (action === 'counter') {
+          if (!isSeller || offer.status !== 'pending') no(409, 'not_your_turn', 'Só o vendedor faz contraproposta, uma vez.');
+          const counter = body.counter;
+          if (!Number.isSafeInteger(counter) || counter <= offer.price || counter > 1e12) no(400, 'bad_price', 'A contraproposta precisa ser maior que a oferta recebida.');
+          Object.assign(offer, { counter, status: 'countered', at: Date.now() });
+          event = { kind: 'countered', offer };
+        } else no(400, 'bad_action', 'Ação inválida.');
+      }
+      if (transfer) {
+        await this.persist();
+        this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: [transfer] });
+      } else await this.saveMeta();
+      this.broadcast({ type: 'offers', offers: this.openOffers(), event: { ...event, by: index } });
+      return { offers: this.openOffers(), version: this.meta.version, event };
     });
   }
 
@@ -409,7 +547,8 @@ export class CareerRoom extends DurableObject {
         this.tickets?.delete(url.searchParams.get('ticket') || '');
         if (!entry || entry.expires < Date.now()) no(401, 'bad_ticket', 'Bilhete do WebSocket inválido ou vencido.');
         const accountId = entry.accountId;
-        this.coachOf(accountId);
+        this.touch(this.coachOf(accountId));
+        await this.saveMeta();
         const pair = new WebSocketPair();
         this.ctx.acceptWebSocket(pair[1], [accountId]);
         pair[1].send(JSON.stringify({ type: 'hello', ...this.summary(accountId) }));
@@ -429,6 +568,7 @@ export class CareerRoom extends DurableObject {
         return new Response(body, { headers: { 'Content-Type': 'application/gzip', 'X-Career-Version': String(this.meta.version), 'X-Engine': ENGINE_HASH, 'X-Coach-Index': String(this.coachOf(accountId)) } });
       }
       if (url.pathname === '/commands' && req.method === 'POST') return reply(await this.command(accountId, await req.json()));
+      if (url.pathname === '/offers' && req.method === 'POST') return reply(await this.offers(accountId, await req.json()));
       if (url.pathname === '/ready' && req.method === 'POST') { const b = await req.json(); return reply(await this.setReady(accountId, !!b.ready)); }
       if (url.pathname === '/play-now' && req.method === 'POST') {
         // Dono da carreira no modo agendado: adiantar a rodada (todos avisados pelo WebSocket).
@@ -446,5 +586,15 @@ export class CareerRoom extends DurableObject {
     if (message === 'ping') return ws.send('pong');
     if (typeof message === 'string' && message.length <= 4000) await this.liveAction(ws, message);
   }
-  async webSocketClose() { this.broadcast({ type: 'presence', coaches: (await this.loadMeta()) ? this.summary().coaches : [] }); }
+  async webSocketClose(ws) {
+    if (!(await this.loadMeta())) return;
+    // Quem sai conta a ausência a partir daqui.
+    const accountId = this.ctx.getTags(ws)[0];
+    const i = this.meta.coaches.findIndex(c => c.accountId === accountId);
+    this.closing = ws;
+    try {
+      if (i >= 0) { this.touch(i); await this.serial(async () => { await this.loadGame().catch(() => {}); if (this.meta.status === 'running') await this.armAlarm(); }); }
+      this.broadcast({ type: 'presence', coaches: this.summary().coaches });
+    } finally { this.closing = null; }
+  }
 }

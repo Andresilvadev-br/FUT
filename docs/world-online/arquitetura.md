@@ -176,7 +176,7 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 | 04 | Multiplayer clássico: sala de prontos, todos confirmam (**concluída**) |
 | 05 | Multiplayer agendado: horários, Alarms, CPU assume quem faltar (**concluída**) |
 | 06 | Ultra Pitch Online: transmissão do motor, voto de velocidade, pausas, espectadores (**pronta**, §12) |
-| 07 | Transferências entre humanos (validação atômica), demissões, inatividade, várias temporadas |
+| 07 | Transferências entre humanos (validação atômica), demissões, inatividade, várias temporadas (**pronta**, §13) |
 | 08 | Ranking mundial, amigos, troféus e antifraude (só resultados gravados pelo servidor) |
 | 09 | Interface premium com Ultra Motion X, responsiva de verdade no celular |
 | 10 | Carga, concorrência e segurança com 2/4/8/16/20 treinadores; custos medidos |
@@ -342,4 +342,46 @@ Com jogo de treinador humano na rodada e alguém conectado, a rodada é jogada *
   - janela do intervalo nos dois e substituição de A;
   - "Segundo tempo!" com os dois prontos;
   - os dois terminam com o estado do servidor, sem baixar de novo.
+
+## 13. Fase 07 · Transferências entre treinadores, ausência e demissão
+
+**Propostas entre humanos.** `POST /v1/careers/{id}/offers` com `action`:
+
+| ação | quem | efeito |
+|---|---|---|
+| `create` `{from, playerId, price, terms}` | comprador | proposta pendente (uma por jogador; a nova substitui a anterior) |
+| `counter` `{id, counter}` | vendedor, uma vez | contraproposta maior que a oferta; a vez passa ao comprador |
+| `accept` `{id}` | vendedor (pendente) ou comprador (contraproposta) | transferência |
+| `refuse` `{id}` | qualquer um dos dois | recusa / retira |
+
+As propostas ficam no `meta` da sala (fora do estado do jogo, então não mudam o hash). No `create` o servidor confere: o
+clube vendedor é de outro treinador, o jogador está lá e pode ser negociado, o comprador tem o saldo (preço + luvas), os
+termos passam pelo `assertTerms` do motor, até 6 propostas abertas por treinador e 40 por carreira.
+
+**Aceite atômico.** O `accept` roda dentro da fila da sala (`serial`), então nada se mistura com outro comando. O
+servidor chama `V2.transfer(game, from, to, playerId, true, preço, termos)`; o motor refaz todas as conferências (janela,
+elenco mínimo do vendedor, limite de 35, saldo, empréstimo, pré-contrato) **antes** de mexer em qualquer coisa. Se recusar,
+nada mudou e a proposta cai (evento `failed`). Se aceitar, o estado é gravado e todos recebem
+`{type:'changed', by:-1, commands:[{fn:'transfer', args}]}`: cada aparelho (inclusive os dos dois treinadores) aplica a
+mesma chamada do motor e chega ao mesmo hash. Propostas pelo mesmo jogador, de clubes que mudaram de treinador, de mais de
+três rodadas ou de outra temporada vencem sozinhas. Compra direta (`transfer`, `activateReleaseClause`, troca) de clube de
+humano continua recusada (`human_club`): entre treinadores é sempre proposta.
+
+**Ausência.** Cada treinador tem `seen` (última ação, "pronto", conexão ou desconexão do WebSocket). Quem está conectado
+nunca fica ausente. Sem sinal por **48 h**, o treinador fica `absent` no resumo: no modo clássico ele deixa de travar a
+rodada (basta um presente confirmar e todos os outros estarem prontos ou ausentes); o auxiliar escala e substitui, como no
+agendado. Com **72 h**, a diretoria demite (`V2.fireCoach`, exportado agora pelo motor): o servidor transmite
+`{fn:'fireCoach', args:[índice, motivo]}` com `by:-1` e o treinador recebe propostas de emprego como qualquer demitido.
+O alarme do Durable Object é armado para o próximo desses instantes (junto com o horário do agendado e o vigia da rodada ao
+vivo). `ABSENT_MS` encurta o prazo nos testes (1,5 s → demissão em 2,25 s).
+
+**Várias temporadas.** No fim da temporada, `nextSeason` (comando de qualquer treinador no clássico, ou o alarme no
+agendado) vira o ano; o alarme agora também transmite a virada como `changed` para os aparelhos.
+
+**Convite por link.** O lobby mostra *Copiar link* e *Enviar no WhatsApp* com `https://brasfc.pages.dev/jogar/?convite=CÓDIGO`.
+Ao abrir, o jogo guarda o código, tira o parâmetro da barra de endereço e vai para a tela online; se a pessoa já tem conta
+entra na sala na hora, senão entra assim que criar a conta ou fizer login.
+
+Testes: `server/test/market.test.mjs` (recusas, contraproposta, aceite com hash igual ao do aparelho, proposta velha,
+limite) e `server/test/absence.test.mjs` (rodada clássica com ausente e demissão por ausência com o mesmo hash).
 
