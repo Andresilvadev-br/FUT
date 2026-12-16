@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.24.0',
+    date: '2026-12-16',
+    title: 'BRASFC World: carreira online com os amigos',
+    summary: 'Agora dá para jogar a mesma carreira com os amigos, cada um no seu aparelho. O servidor joga as rodadas e guarda tudo, as partidas dos treinadores são ao vivo para todos ao mesmo tempo, e dá para negociar jogadores entre vocês. Para chamar alguém, é só mandar o link no WhatsApp.',
+    highlights: [
+      { demo: 'steps', title: 'Convite pelo WhatsApp', text: 'Crie a carreira em Online, toque em Enviar no WhatsApp e mande para quem quiser. Quem abre o link cai direto na sala (se não tiver conta, cria na hora e entra), escolhe o clube e pronto.' },
+      { demo: 'steps', title: 'Rodada ao vivo para todos', text: 'Os jogos dos treinadores passam ao mesmo tempo em todos os aparelhos. A velocidade é votada, cada um tem duas pausas, e no intervalo todo mundo mexe no time antes do segundo tempo.' },
+      { demo: 'steps', title: 'Negociação entre treinadores', text: 'Faça uma proposta pelo jogador do seu amigo. Ele aceita, recusa ou pede mais; se você topar, o servidor faz a transferência na hora, igual para todos.' }
+    ],
+    novidades: [
+      'Carreiras online: modo Clássico (a rodada roda quando todos confirmam) e Agendado (1, 3, 5 ou 10 rodadas por dia, em horário de Brasília, com ou sem todos online).',
+      'Sala com convite por link e por código, escolha de clube e até 10 treinadores.',
+      'Propostas e contrapropostas entre treinadores, com a transferência conferida pelo servidor.',
+      'Quem some por 48 horas não trava a rodada (o auxiliar escala o time); com 72 horas a diretoria demite.'
+    ],
+    melhorias: [
+      'Telas online com visual novo: cartões das carreiras, sala com os assentos dos treinadores, escudo e força de cada clube e anel de prontos na espera.',
+      'Funciona no celular, deitado e em pé.'
+    ],
+    otimizacoes: ['O aparelho refaz a rodada com o mesmo motor do servidor e confere o resultado, sem baixar a carreira inteira a cada rodada.'],
+    correcoes: ['Os nomes dos times não somem mais na lista de jogos ao rever a rodada online.']
+  },
+  {
     version: '2.23.0',
     date: '2026-12-16',
     title: 'BRASFC World: conta online e carreiras na nuvem',

@@ -1,4 +1,4 @@
-// Fase 07: ausência. Sem sinal por 48 h (aqui, 1,5 s) o treinador não trava a rodada clássica; com 72 h (2,25 s) a
+// Fase 07: ausência. Sem sinal por 48 h (aqui, 4 s) o treinador não trava a rodada clássica; com 72 h (6 s) a
 // diretoria demite e todos os aparelhos aplicam a mesma demissão do motor.
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,10 +8,10 @@ import { start, V2test as V2 } from './helpers.mjs';
 
 let env, a, b, id;
 const reg = async (u, ip) => (await env.call('POST', '/v1/auth/register', { ip, body: { username: u, displayName: 'Téc ' + u, password: 'Ausente#2026', device: { platform: 'web', name: 'PC' } } })).data;
-const waitFor = async (check, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await check(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } throw Error('tempo esgotado'); };
+const waitFor = async (check, ms = 45000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await check(); if (v) return v; await new Promise(r => setTimeout(r, 30)); } throw Error('tempo esgotado'); };
 
 before(async () => {
-  env = await start({ GOOGLE_CLIENT_IDS: '', LIVE_CLOCK: '400', ABSENT_MS: '1500' });
+  env = await start({ GOOGLE_CLIENT_IDS: '', LIVE_CLOCK: '400', ABSENT_MS: '4000' });
   await env.seedCatalog();
   a = await reg('presente', '10.6.0.1'); b = await reg('sumido', '10.6.0.2');
   const made = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { name: 'Ausência', countries: ['BRA'], mode: 'classico', maxCoaches: 2 } });

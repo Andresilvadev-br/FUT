@@ -5198,6 +5198,11 @@
     if (!coach) return index === online.index ? 'você' : '—';
     return (index === online.index ? 'você · ' : '') + (coach.ready ? 'pronto' : 'escalando') + (coach.online ? ' · online' : '');
   }
+  // Anel de prontos da sala de espera (quantos confirmaram de quantos precisam; ausente conta como resolvido).
+  function ocwRing(coaches) {
+    const done = coaches.filter(coach => coach.ready).length, total = Math.max(1, coaches.length);
+    return '<div class="ocw-ring" style="--p:' + Math.round(done / total * 100) + '"><b>' + done + '/' + total + '</b><small>prontos</small></div>';
+  }
   function onlineWaitModal() {
     const sum = online.summary || { coaches: [] }, agendado = sum.mode === 'agendado';
     const list = '<ol class="turn-order">' + sum.coaches.map(coach => {
@@ -5206,7 +5211,7 @@
     }).join('') + '</ol>';
     const next = sum.nextRoundAt ? new Date(sum.nextRoundAt).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
     return { title: agendado ? 'Time confirmado' : 'Aguardando os treinadores',
-      body: '<div class="handoff turn-handoff"><p class="who">' + (agendado ? 'A rodada será jogada <b>' + esc(next) + '</b>, com ou sem todos online.' : 'A rodada começa quando todos confirmarem. Quem some por 48 h não trava a rodada; com 72 h, a diretoria demite.') + '</p>' + list +
+      body: '<div class="handoff turn-handoff ocw-wait">' + ocwRing(sum.coaches) + '<p class="who">' + (agendado ? 'A rodada será jogada <b>' + esc(next) + '</b>, com ou sem todos online.' : 'A rodada começa quando todos confirmarem. Quem some por 48 h não trava a rodada; com 72 h, a diretoria demite.') + '</p>' + list +
         '<p class="muted">' + (online.connected === false ? 'Reconectando ao servidor… ' : '') + 'Para mudar o time, cancele o pronto.</p><div class="actions spaced">' + btn('Cancelar pronto', 'oc-unready', '', '') +
         (agendado && sum.me === 0 ? btn('Jogar a rodada agora', 'oc-play-now', '', 'primary') : '') + '</div></div>' };
   }
@@ -5364,7 +5369,7 @@
     brk: online?.live?.brk, released: online?.live?.released, matches: live?.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean) }));
   window.BrasfcOnlineCareer?.setApp({
     play: id => playOnline(id).catch(fail),
-    crest: id => { const club = activeCatalog().clubs?.[id]; return club ? crest(club, 'small') : ''; },
+    crest: (id, info) => { const club = activeCatalog().clubs?.[id] || (info?.name ? info : null); return club ? crest(club, 'small') : ''; },
     announce: (message, error) => announce(message, error),
   });
   const onlineHooks = {

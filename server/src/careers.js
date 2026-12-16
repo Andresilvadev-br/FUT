@@ -22,7 +22,7 @@ async function countryClubs(env, version, code) {
   if (!clubCache.has(key)) {
     const list = await readGz(env.SAVES, catalogKey(version, 'pais-' + code));
     if (!list) fail(400, 'bad_country', 'País fora do banco online.');
-    const clubs = Object.values(list).filter(c => !c.guest).map(c => ({ id: c.id, name: c.name, division: c.division, strength: c.strength, state: c.state || null }));
+    const clubs = Object.values(list).filter(c => !c.guest).map(c => ({ id: c.id, name: c.name, division: c.division, strength: c.strength, state: c.state || null, color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : null }));
     if (clubCache.size > 12) clubCache.delete(clubCache.keys().next().value);
     clubCache.set(key, clubs);
   }

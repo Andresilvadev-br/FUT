@@ -178,7 +178,7 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 | 06 | Ultra Pitch Online: transmissão do motor, voto de velocidade, pausas, espectadores (**pronta**, §12) |
 | 07 | Transferências entre humanos (validação atômica), demissões, inatividade, várias temporadas (**pronta**, §13) |
 | 08 | Ranking mundial, amigos, troféus e antifraude (só resultados gravados pelo servidor) |
-| 09 | Interface premium com Ultra Motion X, responsiva de verdade no celular |
+| 09 | Interface premium com Ultra Motion X, responsiva de verdade no celular (**pronta**: cartões, sala, convite, anel de prontos) |
 | 10 | Carga, concorrência e segurança com 2/4/8/16/20 treinadores; custos medidos |
 
 ## 10. Fase 02 · Save na nuvem (pronta)
@@ -373,7 +373,7 @@ rodada (basta um presente confirmar e todos os outros estarem prontos ou ausente
 agendado. Com **72 h**, a diretoria demite (`V2.fireCoach`, exportado agora pelo motor): o servidor transmite
 `{fn:'fireCoach', args:[índice, motivo]}` com `by:-1` e o treinador recebe propostas de emprego como qualquer demitido.
 O alarme do Durable Object é armado para o próximo desses instantes (junto com o horário do agendado e o vigia da rodada ao
-vivo). `ABSENT_MS` encurta o prazo nos testes (1,5 s → demissão em 2,25 s).
+vivo). `ABSENT_MS` encurta o prazo nos testes (4 s → demissão em 6 s).
 
 **Várias temporadas.** No fim da temporada, `nextSeason` (comando de qualquer treinador no clássico, ou o alarme no
 agendado) vira o ano; o alarme agora também transmite a virada como `changed` para os aparelhos.
