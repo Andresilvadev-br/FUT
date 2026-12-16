@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.23.0",
+  "date": "2026-12-16",
+  "title": "BRASFC World: conta online e carreiras na nuvem",
+  "summary": "Chegou a primeira parte do BRASFC World Online: crie sua conta e guarde suas carreiras na nuvem para continuar de onde parou no computador, no celular ou no navegador. É a porta de entrada do multiplayer online, que vem nas próximas atualizações. O jogo continua funcionando 100% offline para quem não quiser conta.",
+  "items": [
+   "Item Online no menu principal e botão Nuvem na tela Carregar jogo.",
+   "Conta com nome de usuário e senha (mínimo de 8 caracteres, com maiúscula, número e caractere especial) e código de recuperação.",
+   "Até 10 carreiras na nuvem por conta, com cópia de segurança da versão anterior."
+  ]
+ },
+ {
   "version": "2.22.0",
   "date": "2026-12-16",
   "title": "Next Generation em movimento: todas as novidades com o estádio ao vivo",
@@ -28,17 +39,6 @@
   "items": [
    "Testes de compatibilidade da Next Generation (tests/nextgen-rules.test.cjs): 9 conferências, incluindo um save com o estádio no formato antigo passando pela validação e pela preparação do save.",
    "Números da atualização conferidos em teste: 20 arquiteturas, 15 entornos, 20 categorias de melhoria, 33 famílias de jogada e 15 comemorações."
-  ]
- },
- {
-  "version": "2.19.0",
-  "date": "2026-12-16",
-  "title": "Next Generation · Etapa 13 de 15: Validação e testes, e o jogo noturno 14x mais leve",
-  "summary": "Toda a Next Generation agora é conferida por um único comando, com o motor real e quadros reais, e gera um relatório. A validação achou dois problemas e os dois foram corrigidos: os refletores dos jogos noturnos pesavam cerca de 10 ms por quadro (agora 0,7 ms) e, no 8x, a bola voltava ao meio-campo depois do gol rápido demais.",
-  "items": [
-   "tools/validate-nextgen.cjs: roda testes, galeria das 20 arquiteturas, climas, torcida e beira do campo, auditoria de jogadas com o motor real e MultiView, e grava relatorio.md e relatorio.json.",
-   "Testes de regras da Next Generation: botão e 2.5D como padrão, 100% offline, motor como autoridade, nada de emoji no visual, preferências antigas preservadas, números reais e MultiView sem jogo repetido.",
-   "A bola volta ao ponto da saída depois do gol num arco mais natural, sem passar de velocidade real no 8x."
   ]
  }
 ]

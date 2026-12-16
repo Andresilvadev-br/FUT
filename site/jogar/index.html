@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1016">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com https://brasfc-world.andre-marciliodev-939.workers.dev; base-uri 'none'; form-action 'none'">
   <title>BRASFC V2 · Jogar</title>
   <meta name="description" content="BRASFC V2 no navegador: manager de futebol grátis para jogar no celular ou no computador.">
   <link rel="canonical" href="https://brasfc.pages.dev/jogar/">
@@ -19494,6 +19494,27 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.23.0",
+    date: "2026-12-16",
+    title: "BRASFC World: conta online e carreiras na nuvem",
+    summary: "Chegou a primeira parte do BRASFC World Online: crie sua conta e guarde suas carreiras na nuvem para continuar de onde parou no computador, no celular ou no navegador. É a porta de entrada do multiplayer online, que vem nas próximas atualizações. O jogo continua funcionando 100% offline para quem não quiser conta.",
+    highlights: [
+      { demo: "steps", title: "Sua conta online", text: "No menu principal, Online: crie a conta com nome de usuário e senha. Você recebe um código de recuperação, mostrado uma única vez, para voltar à conta se esquecer a senha." },
+      { demo: "steps", title: "Carreiras na nuvem", text: "Envie a carreira e baixe em outro aparelho. Cada carreira mostra se está igual à nuvem ou com alterações não enviadas, e o jogo nunca deixa um aparelho apagar o progresso de outro sem você escolher." }
+    ],
+    novidades: [
+      "Item Online no menu principal e botão Nuvem na tela Carregar jogo.",
+      "Conta com nome de usuário e senha (mínimo de 8 caracteres, com maiúscula, número e caractere especial) e código de recuperação.",
+      "Até 10 carreiras na nuvem por conta, com cópia de segurança da versão anterior.",
+      "Perfil (nome de exibição e bio), lista de aparelhos conectados com opção de desconectar, troca de senha e exclusão da conta."
+    ],
+    melhorias: [
+      "Se a mesma carreira mudou em dois aparelhos, o jogo mostra as duas versões (temporada, semana, aparelho e horário) para você escolher qual manter."
+    ],
+    otimizacoes: ["A carreira viaja comprimida: um save do Brasil completo cai de cerca de 9 MB para 5 MB."],
+    correcoes: []
+  },
+  {
     version: "2.22.0",
     date: "2026-12-16",
     title: "Next Generation em movimento: todas as novidades com o estádio ao vivo",
@@ -33477,6 +33498,387 @@ html[data-calm="1"] .ngt,html[data-calm="1"] .ngt *{transition:none!important;an
 })();
 if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour;
 </script>
+  <script>globalThis.BrasfcOnline = (() => {
+  const API = (globalThis.BRASFC_ONLINE_API || "https://brasfc-world.andre-marciliodev-939.workers.dev").replace(/\/$/, "");
+  const KEY = "brasfc-online:sessao", LINKS = "brasfc-online:nuvem";
+  const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const read = (key) => {
+    try {
+      return JSON.parse(localStorage.getItem(key) || "null");
+    } catch {
+      return null;
+    }
+  };
+  const write = (key, value2) => {
+    try {
+      value2 == null ? localStorage.removeItem(key) : localStorage.setItem(key, JSON.stringify(value2));
+    } catch {
+    }
+  };
+  const platform = () => globalThis.BRASFCAndroid ? "android" : globalThis.BRASFC_WEB ? "web" : /Android/i.test(navigator.userAgent) ? "android" : /Windows/i.test(navigator.userAgent) ? "windows" : "web";
+  const deviceName = () => ({ android: "Celular Android", windows: "Computador Windows", web: /iPhone|iPad/i.test(navigator.userAgent) ? "iPhone / iPad (navegador)" : "Navegador" })[platform()];
+  const device = () => ({ platform: platform(), name: deviceName() });
+  const when = (t) => new Date(t).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", year: "2-digit", hour: "2-digit", minute: "2-digit" });
+  const size = (n) => n >= 1048576 ? (n / 1048576).toFixed(1).replace(".", ",") + " MB" : Math.max(1, Math.round(n / 1024)) + " KB";
+  let session = read(KEY), hooks = null, refreshing = null;
+  const ui = { form: {}, tab: "entrar", busy: "", me: null, cloud: [], limits: null, devices: [], recovery: "", conflict: null, loaded: false, offline: false, confirmDelete: false };
+  function saveSession(data) {
+    session = data ? { accessToken: data.accessToken, refreshToken: data.refreshToken, accountId: data.accountId, expiresAt: Date.now() + (data.expiresIn - 60) * 1e3 } : null;
+    write(KEY, session);
+  }
+  async function raw(method, path, { body, binary, headers = {}, auth = true } = {}) {
+    const h = { ...headers };
+    if (auth && session) h.Authorization = "Bearer " + session.accessToken;
+    if (body !== void 0 && !binary) h["Content-Type"] = "application/json";
+    let res;
+    try {
+      res = await fetch(API + path, { method, headers: h, body: binary ?? (body === void 0 ? void 0 : JSON.stringify(body)) });
+    } catch {
+      ui.offline = true;
+      throw Error("Sem conexão com o servidor online. Confira a internet e tente de novo.");
+    }
+    ui.offline = false;
+    return res;
+  }
+  async function refresh() {
+    if (!(session == null ? void 0 : session.refreshToken)) throw Error("Entre na sua conta de novo.");
+    refreshing || (refreshing = (async () => {
+      const res = await raw("POST", "/v1/auth/refresh", { body: { refreshToken: session.refreshToken }, auth: false });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        saveSession(null);
+        ui.me = null;
+        throw Error(data.message || "Sua sessão terminou. Entre de novo.");
+      }
+      saveSession(data);
+    })().finally(() => {
+      refreshing = null;
+    }));
+    return refreshing;
+  }
+  async function call(method, path, options = {}) {
+    var _a;
+    if (options.auth !== false && session && Date.now() > session.expiresAt) await refresh();
+    let res = await raw(method, path, options);
+    if (res.status === 401 && options.auth !== false && session) {
+      const data2 = await res.clone().json().catch(() => ({}));
+      if (data2.error === "token_expired" || data2.error === "unauthenticated") {
+        await refresh();
+        res = await raw(method, path, options);
+      }
+    }
+    if (options.response) return res;
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401 && options.auth !== false) {
+      saveSession(null);
+      ui.me = null;
+    }
+    if (!res.ok && !((_a = options.allow) == null ? void 0 : _a.includes(res.status))) throw Error(data.message || "O servidor recusou o pedido.");
+    return { status: res.status, data };
+  }
+  async function gzip(text) {
+    if (typeof CompressionStream !== "function") throw Error("Este aparelho não consegue comprimir o save. Atualize o navegador ou o sistema.");
+    return new Response(new Blob([text]).stream().pipeThrough(new CompressionStream("gzip"))).arrayBuffer();
+  }
+  async function gunzip(stream) {
+    if (typeof DecompressionStream !== "function") throw Error("Este aparelho não consegue abrir saves da nuvem. Atualize o navegador ou o sistema.");
+    return new Response(stream.pipeThrough(new DecompressionStream("gzip"))).text();
+  }
+  const links = () => (read(LINKS) || {})[session == null ? void 0 : session.accountId] || {};
+  function link(localId, value2) {
+    var _a;
+    const all = read(LINKS) || {};
+    const mine = all[_a = session.accountId] || (all[_a] = {});
+    if (value2) mine[localId] = value2;
+    else delete mine[localId];
+    write(LINKS, all);
+  }
+  async function load() {
+    if (!session) {
+      ui.loaded = true;
+      return;
+    }
+    try {
+      const [me, cloud, devs] = await Promise.all([call("GET", "/v1/me"), call("GET", "/v1/saves"), call("GET", "/v1/auth/devices")]);
+      ui.me = me.data;
+      ui.cloud = cloud.data.saves;
+      ui.limits = cloud.data.limits;
+      ui.devices = devs.data.devices;
+    } catch (error) {
+      if (!ui.offline) throw error;
+    } finally {
+      ui.loaded = true;
+    }
+  }
+  const rerender = () => {
+    var _a;
+    return (_a = hooks == null ? void 0 : hooks.rerender) == null ? void 0 : _a.call(hooks);
+  };
+  function snapshot() {
+    if (typeof document === "undefined") return;
+    for (const el of document.querySelectorAll("[data-online]")) if ("value" in el && el.dataset.online !== "recovery-code") ui.form[el.dataset.online] = el.value;
+  }
+  const forget = (...names) => {
+    for (const n of names) delete ui.form[n];
+  };
+  async function busy(label, task) {
+    snapshot();
+    ui.busy = label;
+    rerender();
+    try {
+      return await task();
+    } finally {
+      ui.busy = "";
+      rerender();
+    }
+  }
+  const field = (name) => document.querySelector('[data-online="' + name + '"]');
+  const value = (name) => {
+    var _a;
+    return ((_a = field(name)) == null ? void 0 : _a.value) ?? "";
+  };
+  const button = (title, action, data = "", style2 = "", off = false) => '<button type="button" class="button ' + style2 + '" data-umx-press data-action="' + action + '" data-value="' + esc(data) + '"' + (off || ui.busy ? " disabled" : "") + ">" + title + "</button>";
+  const input = (label, name, attrs = "") => '<label class="field">' + label + '<input data-online="' + name + '" ' + (ui.form[name] !== void 0 && !/\bvalue=/.test(attrs) ? 'value="' + esc(ui.form[name]) + '" ' : "") + attrs + "></label>";
+  const RULES = "Mínimo de 8 caracteres, com letra maiúscula, número e caractere especial.";
+  function signedOut() {
+    const tabs = [["entrar", "Entrar"], ["criar", "Criar conta"], ["recuperar", "Esqueci a senha"]];
+    const forms = {
+      entrar: input("Nome de usuário", "user", 'autocomplete="username" autocapitalize="none" maxlength="20"') + input("Senha", "pass", 'type="password" autocomplete="current-password" maxlength="128"') + button("Entrar", "online-login", "", "primary"),
+      criar: input("Nome de usuário", "user", 'autocomplete="username" autocapitalize="none" maxlength="20" placeholder="letras minúsculas, números e _"') + input("Nome de exibição", "name", 'maxlength="32" placeholder="Como os outros treinadores vão te ver"') + input("Senha", "pass", 'type="password" autocomplete="new-password" maxlength="128"') + input("Repita a senha", "pass2", 'type="password" autocomplete="new-password" maxlength="128"') + '<p class="ol-hint">' + RULES + "</p>" + button("Criar conta", "online-register", "", "primary"),
+      recuperar: '<p class="ol-hint">Use o código de recuperação que apareceu quando você criou a conta.</p>' + input("Nome de usuário", "user", 'autocomplete="username" autocapitalize="none" maxlength="20"') + input("Código de recuperação", "code", 'autocapitalize="characters" maxlength="24" placeholder="XXXX-XXXX-XXXX-XXXX"') + input("Nova senha", "pass", 'type="password" autocomplete="new-password" maxlength="128"') + '<p class="ol-hint">' + RULES + "</p>" + button("Trocar a senha e entrar", "online-recover", "", "primary")
+    };
+    return '<div class="group ol-auth"><div class="ol-tabs" role="tablist">' + tabs.map(([id, label]) => '<button type="button" role="tab" class="ol-tab' + (ui.tab === id ? " on" : "") + '" data-action="online-tab" data-value="' + id + '">' + label + "</button>").join("") + '</div><form class="ol-form" data-online-form onsubmit="return false">' + forms[ui.tab] + '</form><p class="ol-note">A conta online guarda suas carreiras na nuvem para continuar em outro aparelho. Em breve: carreiras multiplayer online.</p></div>';
+  }
+  function recoveryBox() {
+    return '<div class="group ol-recovery"><h2>Guarde seu código de recuperação</h2><p>Se você esquecer a senha, este código é a <b>única</b> forma de recuperar a conta. Ele não aparece de novo.</p><div class="ol-code" data-online="recovery-code">' + esc(ui.recovery) + '</div><div class="actions">' + button("Copiar código", "online-copy-code", "", "small") + button("Já guardei", "online-recovery-ok", "", "primary") + "</div></div>";
+  }
+  function cloudSection() {
+    var _a, _b;
+    const local = ((_a = hooks == null ? void 0 : hooks.localSaves) == null ? void 0 : _a.call(hooks)) || [], map = links();
+    const byslot = new Map(ui.cloud.map((s) => [s.slot, s]));
+    const localRows = local.map((save) => {
+      const l = map[save.id], remote = l && byslot.get(l.slot);
+      const status = !l || !remote ? ["nunca", "Só neste aparelho"] : remote.version !== l.version ? ["conflito", "A nuvem tem outra versão"] : save.revision !== l.revision ? ["pendente", "Alterações não enviadas"] : ["ok", "Igual à nuvem"];
+      const act2 = status[0] === "ok" ? "" : button(status[0] === "nunca" ? "Enviar para a nuvem" : "Enviar alterações", "online-upload", save.id, "small primary");
+      return '<div class="save-row"><div><b>' + esc(save.label) + "</b><small>Temporada " + save.year + " · Semana " + save.week + ' · <span class="ol-st ol-' + status[0] + '">' + status[1] + '</span></small></div><div class="actions">' + act2 + "</div></div>";
+    }).join("");
+    const cloudRows = ui.cloud.map((s) => '<div class="save-row"><div><b>' + esc(s.label) + "</b><small>Temporada " + s.year + " · Semana " + s.week + " · " + size(s.size) + " · enviado de " + esc(s.device || "outro aparelho") + " em " + when(s.updatedAt) + '</small></div><div class="actions">' + button("Baixar e jogar", "online-download", s.slot, "small primary") + button("Apagar", "online-delete-save", s.slot, "small danger") + "</div></div>").join("");
+    return '<div class="group"><div class="group-head"><h2>Carreiras na nuvem</h2><div class="actions"><span class="ol-count">' + ui.cloud.length + " de " + (((_b = ui.limits) == null ? void 0 : _b.slots) || 10) + "</span>" + button("Atualizar", "online-refresh", "", "small") + "</div></div>" + (cloudRows ? '<div class="save-list">' + cloudRows + "</div>" : '<p class="empty">Nenhuma carreira na nuvem ainda.</p>') + '</div><div class="group"><div class="group-head"><h2>Carreiras deste aparelho</h2></div>' + (localRows ? '<div class="save-list">' + localRows + "</div>" : '<p class="empty">Nenhuma carreira salva neste aparelho.</p>') + "</div>";
+  }
+  function conflictBox() {
+    const c = ui.conflict, s = c.server;
+    return '<div class="group ol-conflict"><h2>Esta carreira mudou em outro aparelho</h2><p>Na nuvem: <b>temporada ' + s.year + ", semana " + s.week + "</b>, enviada de " + esc(s.device || "outro aparelho") + " em " + when(s.updatedAt) + ".<br>Neste aparelho: <b>temporada " + c.year + ", semana " + c.week + '</b>.</p><div class="actions">' + button("Manter a deste aparelho (substituir a da nuvem)", "online-force-upload", c.localId, "small danger") + button("Baixar a da nuvem", "online-download", s.slot, "small primary") + button("Cancelar", "online-cancel-conflict", "", "small") + "</div></div>";
+  }
+  function accountSection() {
+    const p = ui.me.profile;
+    const devs = ui.devices.map((d) => '<div class="save-row"><div><b>' + esc(d.name) + (d.current ? " · este aparelho" : "") + "</b><small>Último acesso " + when(d.lastSeenAt) + '</small></div><div class="actions">' + (d.current ? "" : button("Desconectar", "online-revoke", d.id, "small danger")) + "</div></div>").join("");
+    return '<div class="group"><div class="group-head"><h2>Perfil</h2></div><form class="ol-form" onsubmit="return false">' + input("Nome de exibição", "p-name", 'maxlength="32" value="' + esc(p.displayName) + '"') + '<label class="field">Bio<textarea data-online="p-bio" maxlength="280" rows="2">' + esc(p.bio) + "</textarea></label>" + button("Salvar perfil", "online-profile", "", "small primary") + '</form></div><div class="group"><div class="group-head"><h2>Aparelhos conectados</h2></div><div class="save-list">' + devs + '</div></div><div class="group"><div class="group-head"><h2>Segurança</h2></div><form class="ol-form" onsubmit="return false">' + input("Senha atual", "s-cur", 'type="password" autocomplete="current-password" maxlength="128"') + input("Nova senha", "s-new", 'type="password" autocomplete="new-password" maxlength="128"') + '<p class="ol-hint">' + RULES + '</p><div class="actions">' + button("Trocar senha", "online-password", "", "small") + button("Gerar novo código de recuperação", "online-new-code", "", "small") + '</div></form></div><div class="group"><div class="actions">' + button("Sair desta conta", "online-logout", "", "small") + (ui.confirmDelete ? '<span class="ol-hint">Digite <b>' + esc(p.username) + '</b> para confirmar:</span><input class="ol-inline" data-online="del-confirm" autocapitalize="none">' + button("Excluir definitivamente", "online-delete-account", "", "small danger") : button("Excluir conta", "online-delete-ask", "", "small danger")) + "</div></div>";
+  }
+  function page() {
+    style();
+    const status = ui.busy ? '<p class="ol-busy" role="status"><span class="ol-spin"></span>' + esc(ui.busy) + "</p>" : "";
+    if (!ui.loaded) return '<div class="ol-page">' + status + '<p class="empty">Conectando…</p></div>';
+    if (!session || !ui.me) return '<div class="ol-page">' + status + (ui.offline ? '<p class="empty">Sem conexão com o servidor online.</p>' : "") + signedOut() + "</div>";
+    const p = ui.me.profile;
+    return '<div class="ol-page">' + status + '<div class="ol-hero"><div class="ol-avatar">' + esc((p.displayName || "?").slice(0, 1).toUpperCase()) + "</div><div><b>" + esc(p.displayName) + "</b><small>@" + esc(p.username) + "</small></div></div>" + (ui.recovery ? recoveryBox() : "") + (ui.conflict ? conflictBox() : "") + cloudSection() + accountSection() + "</div>";
+  }
+  async function enter(path, body) {
+    const { data } = await call("POST", path, { body: { ...body, device: device() }, auth: false });
+    saveSession(data);
+    ui.form = {};
+    if (data.recoveryCode) ui.recovery = data.recoveryCode;
+    await load();
+  }
+  async function upload(localId, force) {
+    var _a, _b, _c;
+    const save = (hooks.localSaves() || []).find((s) => s.id === localId);
+    if (!save) throw Error("Carreira não encontrada neste aparelho.");
+    const { state, revision } = await hooks.readLocal(localId);
+    const l = links()[localId], slot = (l == null ? void 0 : l.slot) || localId.replace(/[^A-Za-z0-9_-]/g, "").slice(0, 64);
+    const base = force ? ((_b = (_a = ui.conflict) == null ? void 0 : _a.server) == null ? void 0 : _b.version) ?? 0 : (l == null ? void 0 : l.version) ?? 0;
+    const packed = await gzip(JSON.stringify(state));
+    const { status, data } = await call("PUT", "/v1/saves/" + encodeURIComponent(slot), { binary: packed, headers: { "Content-Type": "application/gzip", "X-Save-Base-Version": String(base) }, allow: [409] });
+    if (status === 409 && data.error === "save_conflict") {
+      ui.conflict = { localId, server: data.server, year: state.year, week: state.week };
+      return;
+    }
+    if (status === 409) throw Error(data.message);
+    link(localId, { slot, version: data.save.version, revision });
+    ui.conflict = null;
+    ui.cloud = [data.save, ...ui.cloud.filter((s) => s.slot !== slot)];
+    (_c = hooks.announce) == null ? void 0 : _c.call(hooks, "Carreira enviada para a nuvem.");
+  }
+  async function download(slot) {
+    var _a;
+    const res = await call("GET", "/v1/saves/" + encodeURIComponent(slot), { response: true });
+    if (!res.ok) throw Error((await res.json().catch(() => ({}))).message || "Não foi possível baixar o save.");
+    const version = Number(res.headers.get("X-Save-Version"));
+    let state;
+    try {
+      state = JSON.parse(await gunzip(res.body));
+    } catch {
+      throw Error("O save baixado veio corrompido. Tente de novo.");
+    }
+    const localId = await hooks.importState(state);
+    const { revision } = await hooks.readLocal(localId);
+    link(localId, { slot, version, revision });
+    ui.conflict = null;
+    (_a = hooks.announce) == null ? void 0 : _a.call(hooks, "Carreira baixada da nuvem. Ela já está na sua lista de jogos salvos.");
+    return localId;
+  }
+  async function act(action, data) {
+    var _a, _b, _c;
+    switch (action) {
+      case "online-tab":
+        snapshot();
+        ui.tab = data;
+        rerender();
+        break;
+      case "online-login":
+        await busy("Entrando…", () => enter("/v1/auth/login", { username: value("user"), password: value("pass") }));
+        break;
+      case "online-register":
+        if (value("pass") !== value("pass2")) throw Error("As duas senhas não são iguais.");
+        await busy("Criando conta…", () => enter("/v1/auth/register", { username: value("user"), displayName: value("name") || value("user"), password: value("pass") }));
+        break;
+      case "online-recover":
+        await busy("Recuperando…", () => enter("/v1/auth/recover", { username: value("user"), recoveryCode: value("code"), newPassword: value("pass") }));
+        break;
+      case "online-copy-code":
+        try {
+          await navigator.clipboard.writeText(ui.recovery);
+          (_a = hooks.announce) == null ? void 0 : _a.call(hooks, "Código copiado.");
+        } catch {
+          (_b = hooks.announce) == null ? void 0 : _b.call(hooks, "Copie o código manualmente.");
+        }
+        break;
+      case "online-recovery-ok":
+        ui.recovery = "";
+        rerender();
+        break;
+      case "online-refresh":
+        await busy("Atualizando…", load);
+        break;
+      case "online-upload":
+        await busy("Enviando carreira…", () => upload(data, false));
+        break;
+      case "online-force-upload":
+        await busy("Enviando carreira…", () => upload(data, true));
+        break;
+      case "online-cancel-conflict":
+        ui.conflict = null;
+        rerender();
+        break;
+      case "online-download": {
+        const id = await busy("Baixando carreira…", () => download(data));
+        if (id) await ((_c = hooks.play) == null ? void 0 : _c.call(hooks, id));
+        break;
+      }
+      case "online-delete-save": {
+        const s = ui.cloud.find((x) => x.slot === data);
+        if (!s || !confirm('Apagar "' + s.label + '" da nuvem? A cópia deste aparelho, se houver, continua.')) break;
+        await busy("Apagando…", async () => {
+          await call("DELETE", "/v1/saves/" + encodeURIComponent(s.slot) + "?version=" + s.version);
+          for (const [id, l] of Object.entries(links())) if (l.slot === s.slot) link(id, null);
+          await load();
+        });
+        break;
+      }
+      case "online-profile":
+        await busy("Salvando perfil…", async () => {
+          var _a2;
+          ui.me = (await call("PUT", "/v1/me/profile", { body: { displayName: value("p-name"), bio: value("p-bio") } })).data;
+          (_a2 = hooks.announce) == null ? void 0 : _a2.call(hooks, "Perfil salvo.");
+        });
+        break;
+      case "online-password":
+        await busy("Trocando senha…", async () => {
+          var _a2;
+          await call("PUT", "/v1/me/password", { body: { currentPassword: value("s-cur"), newPassword: value("s-new") } });
+          forget("s-cur", "s-new");
+          await load();
+          (_a2 = hooks.announce) == null ? void 0 : _a2.call(hooks, "Senha trocada. Os outros aparelhos foram desconectados.");
+        });
+        break;
+      case "online-new-code":
+        await busy("Gerando código…", async () => {
+          ui.recovery = (await call("POST", "/v1/me/recovery-code", { body: { password: value("s-cur") } })).data.recoveryCode;
+          forget("s-cur", "s-new");
+        });
+        break;
+      case "online-revoke":
+        await busy("Desconectando…", async () => {
+          await call("DELETE", "/v1/auth/devices/" + encodeURIComponent(data));
+          await load();
+        });
+        break;
+      case "online-logout":
+        await busy("Saindo…", async () => {
+          try {
+            await call("POST", "/v1/auth/logout");
+          } finally {
+            saveSession(null);
+            ui.me = null;
+            ui.cloud = [];
+            ui.form = {};
+          }
+        });
+        break;
+      case "online-delete-ask":
+        ui.confirmDelete = true;
+        rerender();
+        break;
+      case "online-delete-account":
+        if (value("del-confirm").trim().toLowerCase() !== ui.me.profile.username) throw Error("Digite o nome de usuário exatamente para confirmar.");
+        await busy("Excluindo conta…", async () => {
+          var _a2;
+          await call("DELETE", "/v1/me");
+          saveSession(null);
+          ui.me = null;
+          ui.cloud = [];
+          ui.confirmDelete = false;
+          (_a2 = hooks.announce) == null ? void 0 : _a2.call(hooks, "Conta excluída.");
+        });
+        break;
+      default:
+        return false;
+    }
+    return true;
+  }
+  async function open(appHooks) {
+    hooks = appHooks;
+    ui.loaded = !session;
+    ui.conflict = null;
+    ui.confirmDelete = false;
+    if (session) load().catch((error) => {
+      var _a;
+      return (_a = hooks.announce) == null ? void 0 : _a.call(hooks, error.message, true);
+    }).finally(rerender);
+  }
+  let styled = false;
+  function style() {
+    if (styled || typeof document === "undefined") return;
+    styled = true;
+    const css = document.createElement("style");
+    css.textContent = `
+.ol-auth{max-width:520px;margin:0 auto}.ol-tabs{display:flex;gap:6px;margin-bottom:14px;flex-wrap:wrap}
+.ol-tab{flex:1;min-width:110px;padding:10px 12px;border-radius:10px;border:1px solid var(--line,#2c5a43);background:transparent;color:inherit;font:inherit;font-weight:600;cursor:pointer;opacity:.75}
+.ol-tab.on{opacity:1;background:var(--accent,#1f8a4c);border-color:transparent;color:#fff}
+.ol-form{display:grid;gap:10px}.ol-form .button{justify-self:start}.ol-hint{margin:0;font-size:.85em;opacity:.75}.ol-note{margin:16px 0 0;font-size:.85em;opacity:.7}
+.ol-page{display:grid;gap:14px}.ol-page .group{margin:0}.ol-hero{display:flex;align-items:center;gap:14px;padding:16px 4px 2px}.ol-hero b{display:block;font-size:1.25em}.ol-hero small{opacity:.7}
+.ol-avatar{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;font-weight:800;font-size:1.4em;background:var(--accent,#1f8a4c);color:#fff;flex:none}
+.ol-recovery,.ol-conflict{border:2px solid #e3b341}.ol-code{font:700 1.5em/1.2 ui-monospace,Consolas,monospace;letter-spacing:.08em;padding:12px 14px;border-radius:10px;background:rgba(0,0,0,.25);margin:8px 0 12px;user-select:all;word-break:break-all}
+.ol-st{font-weight:600}.ol-ok{color:#4cc38a}.ol-pendente{color:#e3b341}.ol-conflito{color:#ff7b72}.ol-count{opacity:.7;font-size:.85em;align-self:center}
+.ol-busy{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-weight:600}.ol-spin{width:14px;height:14px;border-radius:50%;border:2px solid currentColor;border-right-color:transparent;animation:olspin .8s linear infinite}
+.ol-form textarea{width:100%;padding:6px 9px;border:1px solid var(--line-2);border-radius:8px;background:var(--bg-2);color:var(--ink);font:inherit;font-size:.88rem;resize:vertical}
+.ol-page .save-row .actions .button{white-space:nowrap;min-width:max-content}
+@keyframes olspin{to{transform:rotate(360deg)}}.ol-inline{padding:6px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink);font:inherit;max-width:180px}
+@media (max-width:600px){.ol-form .button{justify-self:stretch}.ol-page .save-row .actions{flex-wrap:wrap}.ol-tab{min-width:0;padding:9px 6px;font-size:.92em}.ol-code{font-size:1.15em}}`;
+    document.head.appendChild(css);
+  }
+  return { open, page, act, signedIn: () => !!session, api: API, _ui: ui };
+})();
+</script>
   <script>window.BrasfcCTArt = (() => {
   "use strict";
   let uid = 0;
@@ -34280,7 +34682,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.22.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.23.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -34401,6 +34803,15 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         title: count(saves.length, "jogo salvo", "jogos salvos"),
         text: "Retome qualquer carreira do ponto em que parou, ou importe um backup."
       },
+      ...window.BrasfcOnline ? [{
+        id: "online",
+        label: "Online",
+        action: "online",
+        value: "",
+        kicker: "BRASFC World",
+        title: BrasfcOnline.signedIn() ? "Sua conta online" : "Entre ou crie sua conta",
+        text: "Guarde suas carreiras na nuvem e continue de onde parou no computador, no celular ou no navegador. A conta online também é a porta de entrada do multiplayer online."
+      }] : [],
       {
         id: "packs",
         label: "Banco de dados",
@@ -34608,7 +35019,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return '<main class="menu-screen"><section class="dialog-page wide"><header class="dialog-head">' + logo() + "<h1>Configurações iniciais</h1>" + themeToggle() + '</header><div class="setup-grid"><div class="stack">' + databaseBox() + countries + '</div><div class="stack">' + coaches + competitions + summary + '</div></div><footer class="dialog-foot">' + btn("« Voltar ao início", "route", "home") + btn("Iniciar jogo »", "start", "", "primary") + "</footer></section></main>";
   }
   function saveList() {
-    return frame("Carregar jogo", '<div class="group"><div class="group-head"><h2>Jogos salvos neste aparelho</h2><div class="actions">' + btn("Importar backup", "choose-backup", "", "small") + btn("Novo jogo", "new", "", "small primary") + '</div></div><input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' + (saves.length ? '<div class="save-list">' + saves.map((save) => '<div class="save-row"><div><b>' + esc(save.label) + "</b><small>Temporada " + save.year + " · Semana " + save.week + " · " + count(save.coaches, "treinador", "treinadores") + " · " + esc(new Date(save.updated).toLocaleString("pt-BR")) + '</small></div><div class="actions">' + btn("Jogar", "load", save.id, "primary small") + btn("Exportar", "backup", save.id, "small") + btn("Excluir", "delete", save.id, "small danger") + "</div></div>").join("") + "</div>" : '<p class="empty">Nenhuma carreira salva neste computador.</p>') + "</div>");
+    return frame("Carregar jogo", '<div class="group"><div class="group-head"><h2>Jogos salvos neste aparelho</h2><div class="actions">' + btn("Importar backup", "choose-backup", "", "small") + (window.BrasfcOnline ? btn("Nuvem", "online", "", "small") : "") + btn("Novo jogo", "new", "", "small primary") + '</div></div><input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' + (saves.length ? '<div class="save-list">' + saves.map((save) => '<div class="save-row"><div><b>' + esc(save.label) + "</b><small>Temporada " + save.year + " · Semana " + save.week + " · " + count(save.coaches, "treinador", "treinadores") + " · " + esc(new Date(save.updated).toLocaleString("pt-BR")) + '</small></div><div class="actions">' + btn("Jogar", "load", save.id, "primary small") + btn("Exportar", "backup", save.id, "small") + btn("Excluir", "delete", save.id, "small danger") + "</div></div>").join("") + "</div>" : '<p class="empty">Nenhuma carreira salva neste computador.</p>') + "</div>");
   }
   function patches() {
     var _a2, _b2;
@@ -38474,7 +38885,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (route === "career" && (career == null ? void 0 : career.negotiation) && (!modal || !["handoff", "negotiation"].includes(modal.type)) && !live) modal = { type: "handoff" };
     if (route === "career" && career) careerEvent();
     if (route === "career" && career) maybeShowOffer();
-    const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage };
+    const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage, online: () => frame("Conta online", window.BrasfcOnline ? BrasfcOnline.page() : '<p class="empty">Indisponível.</p>') };
     const focus = ((_b2 = (_a2 = document.activeElement) == null ? void 0 : _a2.dataset) == null ? void 0 : _b2.input) === "bid" ? "bid" : "";
     const closing = !modal && app.querySelector(".modal-back");
     if (closing) cinema.closeGhost(closing);
@@ -38588,6 +38999,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const target = id();
     const record = await commit(target, state, () => null);
     setCareer(target, state, record);
+    return target;
   }
   function id() {
     return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + "-" + Math.random().toString(36).slice(2);
@@ -38766,8 +39178,28 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
     for (const [kind, data] of list) cinema.moment(kind, data);
   }
+  const onlineHooks = {
+    localSaves: () => saves,
+    readLocal: (target) => saveStore.load(target),
+    importState: async (value) => {
+      V2Saves.validate(value);
+      V2Packs.repairCareerPositions(value, imported);
+      V2Packs.seatCareerCoaches(value, imported);
+      V2Packs.repairCareerKits(value, imported);
+      return createSave(V2.prepareState(value));
+    },
+    play: (target) => loadCareer(target),
+    rerender: () => {
+      if (route === "online") render();
+    },
+    announce: (message, error) => announce(message, error)
+  };
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E;
+    var _a2, _b2, _c2, _d2, _e2, _f, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F;
+    if (action.startsWith("online-") && window.BrasfcOnline) {
+      await BrasfcOnline.act(action, value);
+      return;
+    }
     switch (action) {
       case "route":
         modal = null;
@@ -39146,6 +39578,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       case "nextgen-tour":
         await ((_j = window.BrasfcNextGenTour) == null ? void 0 : _j.show());
         break;
+      case "online":
+        modal = null;
+        stopLive();
+        await ((_k = window.BrasfcOnline) == null ? void 0 : _k.open(onlineHooks));
+        navigate("online");
+        break;
       case "graphics":
         await cinema.openSettings();
         break;
@@ -39221,7 +39659,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "preset-save": {
         const club = lineupTeam();
-        const preset = V2.saveLineupPreset(career, club.id, (_k = document.querySelector('[data-input="preset-name"]')) == null ? void 0 : _k.value);
+        const preset = V2.saveLineupPreset(career, club.id, (_l = document.querySelector('[data-input="preset-name"]')) == null ? void 0 : _l.value);
         await remember(true);
         render();
         announce('Escalação "' + preset.name + '" salva.');
@@ -39239,7 +39677,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "preset-delete": {
         const club = lineupTeam();
-        const preset = (_l = club.tactic.presets) == null ? void 0 : _l[Number(value)];
+        const preset = (_m = club.tactic.presets) == null ? void 0 : _m[Number(value)];
         if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
         V2.deleteLineupPreset(career, club.id, Number(value));
         await remember(true);
@@ -39249,9 +39687,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "advance": {
         swapPick = "";
-        const trainee = selectedClub(), seenReport = (_m = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _m.last;
+        const trainee = selectedClub(), seenReport = (_n = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _n.last;
         const outcome2 = V2.submitTurn(career, { live: true });
-        const report = ((_n = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _n.last) !== seenReport ? trainee.ct.last : null;
+        const report = ((_o = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _o.last) !== seenReport ? trainee.ct.last : null;
         const showWeek = (label) => centre.play(career, trainee, report, label);
         if ((outcome2 == null ? void 0 : outcome2.round) && !outcome2.round.entries.some((entry) => entry.match)) {
           const first = outcome2.round.week;
@@ -39333,7 +39771,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return;
       }
       case "live-focus":
-        if (live && ((_o = live.entries[Number(value)]) == null ? void 0 : _o.match)) {
+        if (live && ((_p = live.entries[Number(value)]) == null ? void 0 : _p.match)) {
           live.focus = Number(value);
           paintLive();
         }
@@ -39354,7 +39792,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           live.upXi = { ...live.upXi, [index]: side };
           const panel = document.querySelector('#live .upx[data-mm="' + index + '"]');
           panel == null ? void 0 : panel.querySelectorAll(".upx-xi .upx-ftabs button").forEach((button) => button.classList.toggle("on", button.dataset.value.endsWith("|" + side)));
-          const mm = (_p = live.mms) == null ? void 0 : _p.find((item) => item.index === Number(index));
+          const mm = (_q = live.mms) == null ? void 0 : _q.find((item) => item.index === Number(index));
           if (mm) {
             mm.xiKey = "";
             upXiPaint(mm);
@@ -39645,9 +40083,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.bid = modal.counter.money;
         modal.counter = null;
         modal.message = "";
-        const salary = digits((_q = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _q.value);
+        const salary = digits((_r = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _r.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_r = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _r.value) || modal.years || 3);
+        modal.years = Number(((_s = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _s.value) || modal.years || 3);
         render();
         break;
       }
@@ -39661,20 +40099,20 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.counter = null;
         const target = findPlayer(modal.from, modal.id);
         if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
-        const salary = digits((_s = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _s.value);
+        const salary = digits((_t = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _t.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_t = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _t.value) || modal.years || 3);
+        modal.years = Number(((_u = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _u.value) || modal.years || 3);
         render();
         break;
       }
       case "bid": {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
-        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_u = document.querySelector('[data-input="bid"]')) == null ? void 0 : _u.value);
+        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_v = document.querySelector('[data-input="bid"]')) == null ? void 0 : _v.value);
         if (!player) throw Error("O jogador já saiu desse clube.");
         modal.bid = amount;
-        modal.salary = Math.round(digits((_v = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _v.value) / 4);
-        modal.years = Number(((_w = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _w.value) || 3);
+        modal.salary = Math.round(digits((_w = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _w.value) / 4);
+        modal.years = Number(((_x = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _x.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
         const terms = dealTerms(player, modal.from);
         if (!terms.appeal) {
@@ -39689,7 +40127,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           break;
         }
         const asking = terms.asking;
-        const swapping = !isHuman(modal.from) && value !== "clause" && ((_x = modal.swap) == null ? void 0 : _x.length);
+        const swapping = !isHuman(modal.from) && value !== "clause" && ((_y = modal.swap) == null ? void 0 : _y.length);
         if (!Number.isSafeInteger(amount) || amount < 0 || amount === 0 && !swapping) throw Error("Informe um valor válido.");
         if (amount + modal.terms.bonus > club.budget) {
           modal.message = "Saldo insuficiente para essa oferta.";
@@ -39874,7 +40312,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           render();
           break;
         }
-        const label = ((_y = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _y.label) || "";
+        const label = ((_z = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _z.label) || "";
         const answer = pend.type === "press" ? V2.answerPress(career, index, value) : V2.answerBoard(career, index, value);
         modal = null;
         await remember(true);
@@ -39984,12 +40422,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "arena-arch": {
-        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_z = window.UltraStadium) == null ? void 0 : _z.spec(value).family);
+        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_A = window.UltraStadium) == null ? void 0 : _A.spec(value).family);
         arenaPreview = null;
         await remember(true);
         render();
         workStarted();
-        announce("Reforma iniciada: " + (((_A = window.UltraStadium) == null ? void 0 : _A.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
+        announce("Reforma iniciada: " + (((_B = window.UltraStadium) == null ? void 0 : _B.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
         break;
       }
       case "arena-style": {
@@ -40002,7 +40440,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "stadium-rename": {
-        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_B = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _B.value);
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_C = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _C.value);
         await remember(true);
         render();
         announce("Estádio renomeado: " + name + ".");
@@ -40010,7 +40448,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_C = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _C.value);
+        const price = V2.setTicket(career, club.id, (_D = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _D.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -40057,7 +40495,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_D = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _D.value), Number((_E = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _E.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_E = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _E.value), Number((_F = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _F.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
