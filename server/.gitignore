@@ -2,3 +2,4 @@ node_modules/
 .wrangler/
 .dev.vars
 src/engine.generated.js
+wrangler.deploy.toml

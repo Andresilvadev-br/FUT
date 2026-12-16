@@ -52,3 +52,27 @@ npx wrangler deploy
 ```
 
 Teste com `GET /v1/health`. O jogo só passa a usar o online depois da sua aprovação e de uma release.
+
+## 4. Como a implantação foi feita (16/12/2026)
+
+- **Arquivo de implantação:** os ids reais (banco D1 e endereço da API) ficam em `server/wrangler.deploy.toml`. Ele é gerado a partir de `wrangler.toml` e fica fora do git.
+- **Publicar:**
+
+  ```bash
+  npx wrangler deploy -c wrangler.deploy.toml
+  ```
+
+- **Migrações:**
+
+  ```bash
+  npx wrangler d1 migrations apply brasfc-world --remote -c wrangler.deploy.toml
+  ```
+
+- **Origens liberadas no CORS:**
+  - `https://brasfc.pages.dev` (site/PWA);
+  - `https://appassets.androidplatform.net` (APK);
+  - `null` (o exe abre o jogo via `file:///`).
+
+  Como a API só aceita token no cabeçalho `Authorization` e não usa cookies, o CORS não é a barreira de segurança: liberar `null` não dá acesso a conta de ninguém.
+- **Token da Cloudflare:** fica salvo só no ambiente de nuvem do Claude, como segredo de rede para `api.cloudflare.com`, nunca no repositório. Ele vale 90 dias: depois disso, crie outro com as mesmas permissões (Workers, D1 e R2 com Edit).
+- **Teste em produção:** foram verificados saúde da API, métodos de login, criação de conta, senha errada, login, `/v1/me`, exclusão de conta e CORS. A conta de teste foi apagada.
