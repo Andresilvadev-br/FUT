@@ -4684,7 +4684,7 @@
     const value = structuredClone(record.state);
     const fixedPositions = V2Packs.repairCareerPositions(value, imported);
     if (!value.sponsorDefs && imported?.catalog?.sponsors?.length && value.catalogName === imported.catalog.name) value.sponsorDefs = structuredClone(imported.catalog.sponsors);
-    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported);
+    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported) + V2Packs.repairCareerKits(value, imported);
     V2.prepareState(value);
     V2Saves.validate(value);
     const recovered = record.recovered;
@@ -4722,6 +4722,7 @@
     V2Saves.validate(value);
     V2Packs.repairCareerPositions(value, imported);
     V2Packs.seatCareerCoaches(value, imported);
+    V2Packs.repairCareerKits(value, imported);
     await createSave(V2.prepareState(value));
     navigate('saves');
     announce('Carreira importada.');
