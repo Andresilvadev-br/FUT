@@ -312,7 +312,8 @@ globalThis.V2 = (() => {
       const schedules = opponents.map((pool, poolIndex) => {
         // Sorteio por carreira, ano, competição e grupo: preserva turnos e mandos.
         const rng = random(state.seed + '|' + state.year + '|calendario|' + id + '|' + poolIndex);
-        const drawn = shuffled([...pool].sort(), rng);
+        // Preserve the original opening season and legacy replay fixtures; redraw on every rollover.
+        const drawn = state.year === YEAR ? pool : shuffled([...pool].sort(), rng);
         const rounds = [];
         for (let k = 0; k < repeat; k += 2) rounds.push(...roundRobin(drawn, k + 1 < repeat));
         return rounds;
