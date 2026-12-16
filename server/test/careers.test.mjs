@@ -12,10 +12,28 @@ const state = async (token, which = '') => {
   assert.equal(r.status, 200, String(r.data));
   return { game: JSON.parse(gunzipSync(r.data)), version: Number(r.headers.get('X-Career-Version')), index: Number(r.headers.get('X-Coach-Index')) };
 };
+// Refaz a rodada como o aparelho: mesmo motor, decisões ao vivo aplicadas no tick delas (ordem: tick, chegada).
+const replayRound = (prevGame, decisions = []) => {
+  const g = V2.prepareState(prevGame);
+  let out = null;
+  for (let i = 0; i <= g.coaches.length && !out?.round; i++) out = V2.submitTurn(g, { live: true });
+  out.round.entries.forEach((e, i) => {
+    if (!e.match) return;
+    for (const d of decisions.filter(x => x.entry === i).sort((x, y) => x.tick - y.tick || x.seq - y.seq)) {
+      while (!e.match.finished && e.match.tick < d.tick) e.match.step();
+      if (!e.match.finished && e.match.tick === d.tick) try { V2.liveDecide(e.match, d.side, structuredClone(d.change)); } catch { /* recusada igual no servidor */ }
+    }
+  });
+  const human = out.round.entries.some(e => e.match);
+  V2.finishRound(g, out.round);
+  if (!human && g.coaches.every(x => x.clubId || x.nation)) V2.skipQuietWeeks(g);
+  return g;
+};
+const waitFor = async (check, ms = 20000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await check(); if (v) return v; await new Promise(r => setTimeout(r, 50)); } throw Error('tempo esgotado'); };
 const cmd = (token, commands, baseVersion) => env.call('POST', `/v1/careers/${careerId}/commands`, { token, body: { commands, baseVersion } });
 
 before(async () => {
-  env = await start({ GOOGLE_CLIENT_IDS: '' });
+  env = await start({ GOOGLE_CLIENT_IDS: '', LIVE_CLOCK: '200' });
   await env.seedCatalog();
   a = await reg('dono_car', '10.9.0.1'); b = await reg('amigo_car', '10.9.0.2'); c = await reg('intruso_car', '10.9.0.3');
 });
@@ -99,18 +117,16 @@ test('rodada clássica: só roda quando todos confirmam; estado anterior serve o
   assert.equal((await cmd(a.accessToken, [{ fn: 'setTicket', args: ['bra-1-1', 60] }])).data.error, 'already_ready');
   const r2 = await env.call('POST', `/v1/careers/${careerId}/ready`, { token: b.accessToken, body: { ready: true } });
   assert.equal(r2.status, 200, JSON.stringify(r2.data));
+  // Com treinador conectado a rodada é ao vivo (relógio acelerado no teste): espera o fim.
+  await waitFor(() => events.some(e => e.type === 'round')).catch(e => { console.log('EVENTOS', JSON.stringify(events.map(x => x.type === 'live-clock' ? 'c' + x.h + (x.b ? 'B' : '') : x.type)).slice(-600)); throw e; });
   const after1 = await state(a.accessToken);
   assert.ok(after1.game.week > before.game.week || after1.game.year > before.game.year, 'a rodada rodou');
   assert.ok(after1.version > before.version);
   // O cliente refaz a rodada localmente a partir do estado anterior (motor determinístico) e chega no mesmo estado.
   const prev = await state(a.accessToken, '?which=anterior');
   assert.equal(prev.game.week, before.game.week);
-  const replay = V2.prepareState(prev.game);
-  let out = null;
-  for (let i = 0; i <= replay.coaches.length && !out?.round; i++) out = V2.submitTurn(replay, { live: true });
-  const human = out.round.entries.some(e => e.match);
-  V2.finishRound(replay, out.round);
-  if (!human && replay.coaches.every(x => x.clubId || x.nation)) V2.skipQuietWeeks(replay);
+  const summary0 = await env.call('GET', `/v1/careers/${careerId}/summary`, { token: a.accessToken });
+  const replay = replayRound(prev.game, summary0.data.lastRound.decisions);
   const { createHash } = await import('node:crypto');
   const summary = await env.call('GET', `/v1/careers/${careerId}/summary`, { token: a.accessToken });
   assert.equal(createHash('sha256').update(JSON.stringify(replay)).digest('hex'), summary.data.sha, 'o hash do replay confere com o do servidor');
@@ -126,6 +142,59 @@ test('rodada clássica: só roda quando todos confirmam; estado anterior serve o
   assert.ok(events.some(e => e.type === 'ready'));
   assert.ok(events.some(e => e.type === 'round'), JSON.stringify(events.map(e => e.type)));
   ws.close();
+});
+
+test('rodada ao vivo pelo WebSocket: pausa, decisão só no próprio time, votos e o mesmo estado no fim', async () => {
+  const sock = async token => {
+    const t = await env.call('POST', `/v1/careers/${careerId}/ws-ticket`, { token });
+    const res = await env.mf.dispatchFetch(`https://api.example/v1/careers/${careerId}/ws?ticket=${t.data.ticket}`, { headers: { Upgrade: 'websocket' } });
+    const ws = res.webSocket; ws.accept();
+    const events = [];
+    ws.addEventListener('message', e => { if (e.data !== 'pong') events.push(JSON.parse(e.data)); });
+    let n = 0;
+    const ask = async msg => { const id = ++n; ws.send(JSON.stringify({ ...msg, id })); return waitFor(() => events.find(e => e.type === 'ack' && e.id === id), 5000); };
+    return { ws, events, ask };
+  };
+  const A = await sock(a.accessToken), B = await sock(b.accessToken);
+  const pre = await state(a.accessToken);
+  // O lado de cada treinador na rodada que vai começar (mesmo motor, mesmo estado).
+  const probe = V2.prepareState(pre.game);
+  let out = null;
+  for (let i = 0; i <= probe.coaches.length && !out?.round; i++) out = V2.submitTurn(probe, { live: true });
+  const entry = out.round.entries.findIndex(e => e.match && [e.fixture.home, e.fixture.away].includes('bra-1-1'));
+  assert.ok(entry >= 0, 'o treinador A joga esta rodada');
+  const side = out.round.entries[entry].fixture.home === 'bra-1-1' ? 'home' : 'away';
+  const squad = V2.liveSquad(out.round.entries[entry].match, side);
+  const sub = { out: squad.onPitch.find(p => p.slotPos !== 'GOL').id, in: squad.bench[0].id };
+
+  assert.equal((await A.ask({ t: 'pause' })).ok, false, 'sem rodada ao vivo, nada para pausar');
+  await env.call('POST', `/v1/careers/${careerId}/ready`, { token: a.accessToken, body: { ready: true } });
+  await env.call('POST', `/v1/careers/${careerId}/ready`, { token: b.accessToken, body: { ready: true } });
+  const started = await waitFor(() => A.events.find(e => e.type === 'live-start'));
+  assert.deepEqual(started.live.participants.sort(), [0, 1].filter(i => started.live.participants.includes(i)));
+  const paused = await A.ask({ t: 'pause' });
+  assert.equal(paused.ok, true, JSON.stringify(paused));
+  assert.equal((await B.ask({ t: 'decide', entry, side, change: { sub } })).ok, false, 'B não mexe no time de A');
+  assert.equal((await B.ask({ t: 'resume' })).ok, false, 'só quem pausou retoma');
+  const mine = await A.ask({ t: 'decide', entry, side, change: { sub } });
+  assert.equal(mine.ok, true, JSON.stringify(mine));
+  assert.equal((await A.ask({ t: 'speed', v: 8 })).ok, true);
+  assert.equal((await A.ask({ t: 'decide', entry, side, change: { hack: true } })).ok, false);
+  await waitFor(() => B.events.some(e => e.type === 'live-decision' && e.d.seq === mine.d.seq));
+  assert.ok(B.events.some(e => e.type === 'live-clock' && e.p?.by === 0), 'B vê a pausa de A');
+  await A.ask({ t: 'resume' });
+  const done = await waitFor(() => B.events.find(e => e.type === 'round'));
+  const sum = (await env.call('GET', `/v1/careers/${careerId}/summary`, { token: b.accessToken })).data;
+  assert.equal(sum.live, null);
+  assert.ok(sum.lastRound.decisions.some(d => d.seq === mine.d.seq), 'a decisão entrou no registro');
+  const { createHash } = await import('node:crypto');
+  const prev = await state(b.accessToken, '?which=anterior');
+  assert.equal(prev.version, pre.version + 1);
+  const g = replayRound(prev.game, sum.lastRound.decisions);
+  assert.equal(createHash('sha256').update(JSON.stringify(g)).digest('hex'), done.sha, 'o aparelho chega ao estado oficial');
+  const without = replayRound(prev.game, sum.lastRound.decisions.filter(d => d.seq !== mine.d.seq));
+  assert.notEqual(createHash('sha256').update(JSON.stringify(without)).digest('hex'), done.sha, 'a substituição mudou o jogo');
+  A.ws.close(); B.ws.close();
 });
 
 test('modo agendado: horários de 1/3/5/10 rodadas por dia e só o dono adianta', async () => {

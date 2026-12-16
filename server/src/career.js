@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { V2, ENGINE_HASH } from './engine.generated.js';
 import { loadCatalog } from './catalog.js';
+import { LiveRound } from './live.js';
 
 const gz = async text => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 const ungz = async body => JSON.parse(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text());
@@ -45,6 +46,8 @@ export class CareerRoom extends DurableObject {
     this.game = null;           // estado do motor em memória
     this.packed = null;         // último estado gravado (gzip), para servir sem recomprimir
     this.queue = Promise.resolve();
+    this.live = null;           // rodada ao vivo em andamento (Fase 06)
+    this.loop = null;
   }
   // Uma alteração por vez: o estado nunca vê dois comandos misturados.
   serial(task) { const run = this.queue.then(task, task); this.queue = run.catch(() => {}); return run; }
@@ -81,8 +84,10 @@ export class CareerRoom extends DurableObject {
     return { id: m.id, engine: ENGINE_HASH, status: m.status, mode: m.mode, version: m.version, year: m.year, week: m.week, complete: m.complete, bytes: m.bytes,
       sha: m.sha, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null,
       coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game?.coaches?.[i]?.clubId ?? c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId) })),
-      lastRound: m.lastRound || null };
+      lastRound: m.lastRound || null, live: this.live && !this.live.done ? this.live.snapshot(this.connected()) : null };
   }
+  // Índices dos treinadores conectados agora.
+  connected() { const here = this.onlineSet(); return new Set(this.meta.coaches.map((c, i) => here.has(c.accountId) ? i : -1).filter(i => i >= 0)); }
   onlineSet() { return new Set(this.ctx.getWebSockets().flatMap(ws => this.ctx.getTags(ws))); }
   broadcast(event) {
     const text = JSON.stringify(event);
@@ -198,6 +203,7 @@ export class CareerRoom extends DurableObject {
       await this.loadMeta(); await this.loadGame();
       if (this.meta.status !== 'running') no(409, 'not_running', 'A carreira não está em andamento.');
       this.coachOf(accountId);
+      if (this.meta.roundRunning) no(409, 'round_running', 'A rodada está sendo jogada.');
       if (this.game.complete) no(409, 'season_over', 'A temporada terminou. Comece a próxima.');
       if (ready) this.meta.ready[accountId] = Date.now(); else delete this.meta.ready[accountId];
       await this.saveMeta();
@@ -209,30 +215,140 @@ export class CareerRoom extends DurableObject {
   }
   // Joga a rodada com o motor: cada treinador entrega o time na ordem, o último dispara a rodada. Quem não confirmou
   // (modo agendado) joga com o time como está: o auxiliar escala (o motor completa a escalação de quem não mexeu).
+  // Com treinador conectado e jogo de humano na rodada, ela é jogada ao vivo (Ultra Pitch Online); senão, de uma vez.
   async playRound(reason) {
+    if (this.meta.roundRunning) no(409, 'round_running', 'A rodada já está sendo jogada.');
     this.meta.roundRunning = true;
     this.broadcast({ type: 'round-start', reason });
     const before = { week: this.game.week, year: this.game.year };
-    // A rodada parte do estado exatamente como foi gravado (o mesmo que os clientes baixam como "anterior"), para o
-    // replay local dar o mesmo resultado lance a lance.
+    let round;
+    try { round = this.openRound(); }
+    catch (error) { this.meta.roundRunning = false; throw error; }
+    const human = round.entries.some(entry => entry.match);
+    if (human && this.connected().size) return this.startLive(round, reason, before);
+    await this.closeRound(round, reason, before, []);
+  }
+  // A rodada parte do estado exatamente como foi gravado (o mesmo que os clientes baixam), para o aparelho refazer
+  // a rodada lance a lance com o mesmo motor.
+  openRound() {
     this.game = V2.prepareState(JSON.parse(JSON.stringify(this.game)));
+    if (this.game.liveLog) delete this.game.liveLog;
+    let out = null;
+    for (let guard = 0; guard <= this.game.coaches.length && !out?.round; guard++) out = V2.submitTurn(this.game, { live: true });
+    if (!out?.round) throw Error('A rodada não abriu.');
+    return out.round;
+  }
+  async closeRound(round, reason, before, decisions) {
     try {
-      if (this.game.liveLog) delete this.game.liveLog;
-      // Igual ao jogo local: cada treinador entrega o time; o último abre a rodada. Rodada sem jogo de humano passa
-      // direto também as semanas seguintes sem jogo (pausas do calendário); com jogo de humano, para na rodada.
-      let out = null;
-      for (let guard = 0; guard <= this.game.coaches.length && !out?.round; guard++) out = V2.submitTurn(this.game, { live: true });
-      if (!out?.round) throw Error('A rodada não abriu.');
-      const human = out.round.entries.some(entry => entry.match);
-      V2.finishRound(this.game, out.round);
+      const human = round.entries.some(entry => entry.match);
+      V2.finishRound(this.game, round);
+      // Rodada sem jogo de humano passa direto também as semanas seguintes sem jogo (pausas do calendário).
       if (!human && this.game.coaches.every(c => c.clubId || c.nation)) V2.skipQuietWeeks(this.game);
     } finally { this.meta.roundRunning = false; }
     this.meta.ready = {};
     this.meta.rounds++;
-    this.meta.lastRound = { year: before.year, week: before.week, at: Date.now(), reason };
+    // As decisões ao vivo vão junto: quem chega depois refaz a rodada igualzinha.
+    this.meta.lastRound = { year: before.year, week: before.week, at: Date.now(), reason, decisions };
     await this.persist(true);
+    await this.ctx.storage.delete('live');
     await this.armAlarm();
     this.broadcast({ type: 'round', version: this.meta.version, sha: this.meta.sha, week: this.game.week, year: this.game.year, lastRound: this.meta.lastRound });
+  }
+
+  // ---------- Ultra Pitch Online (Fase 06) ----------
+  clock() { return Math.min(1000, Math.max(1, Number(this.env.LIVE_CLOCK) || 1)); }
+  async startLive(round, reason, before) {
+    const live = new LiveRound({ game: this.game, round, startedAt: Date.now(), participants: [], clock: this.clock() });
+    live.participants = this.meta.coaches.map((c, i) => i).filter(i => live.matchesOf(i).length);
+    // Quem está conectado comanda; quem faltou fica com o auxiliar (a CPU substitui e ajusta por ele).
+    const here = this.connected(), records = [];
+    for (const decision of V2.assistantOff(this.game, round)) {
+      const coach = live.participants.find(i => live.sideOf(i, decision.entry).includes(decision.side));
+      if (coach === undefined || here.has(coach)) records.push(decision);
+      else { V2.liveDecide(round.entries[decision.entry].match, decision.side, { assistant: true }); records.push({ ...decision, change: { assistant: true } }); }
+    }
+    live.initial(records);
+    this.live = live;
+    this.liveInfo = { reason, before };
+    await this.ctx.storage.put('live', { ...live.record(), reason, before });
+    await this.ctx.storage.setAlarm(Date.now() + 30_000); // vigia: se o servidor reiniciar, a rodada continua
+    this.broadcast({ type: 'live-start', live: live.snapshot(here), version: this.meta.version, reason });
+    this.runLoop();
+  }
+  runLoop() {
+    clearInterval(this.loop);
+    let saved = Date.now();
+    this.loop = setInterval(() => {
+      const live = this.live;
+      if (!live) return clearInterval(this.loop);
+      const here = this.connected();
+      try { live.tick(Date.now(), here); }
+      catch (error) { console.error('live tick', error?.stack || error); }
+      this.broadcast(live.clock(here));
+      if (live.done) {
+        clearInterval(this.loop);
+        this.serial(() => this.endLive()).catch(error => console.error('live end', error?.stack || error));
+      } else if (Date.now() - saved > 5000) {
+        saved = Date.now();
+        this.ctx.storage.put('live', { ...live.record(), ...this.liveInfo }).catch(() => {});
+      }
+    }, 250);
+  }
+  async endLive() {
+    const live = this.live;
+    if (!live || this.ending) return;
+    this.ending = true;
+    try {
+      await this.closeRound(live.round, this.liveInfo.reason, this.liveInfo.before, live.decisions);
+      this.live = null;
+    } finally { this.ending = false; }
+  }
+  // O servidor reiniciou no meio da rodada: refaz a rodada a partir do estado gravado e do registro das decisões.
+  async recoverLive() {
+    if (this.live) return this.live;
+    const saved = await this.ctx.storage.get('live');
+    if (!saved) return null;
+    await this.loadMeta();
+    this.game = null; await this.loadGame();
+    const round = this.openRound();
+    this.meta.roundRunning = true;
+    this.live = new LiveRound({ game: this.game, round, ...saved, clock: this.clock() });
+    this.liveInfo = { reason: saved.reason, before: saved.before };
+    this.runLoop();
+    return this.live;
+  }
+  async liveAction(ws, message) {
+    const accountId = this.ctx.getTags(ws)[0];
+    let data;
+    try { data = JSON.parse(message); } catch { return; }
+    if (!data || typeof data !== 'object') return;
+    const answer = (ok, extra = {}) => { try { ws.send(JSON.stringify({ type: 'ack', id: data.id ?? null, ok, ...extra })); } catch { /* caiu */ } };
+    // Limite simples: no máximo 20 ações por segundo por conexão.
+    const now = Date.now(), rate = this.rates ||= new Map(), slot = rate.get(ws) || { at: now, n: 0 };
+    if (now - slot.at > 1000) { slot.at = now; slot.n = 0; }
+    if (++slot.n > 20) return answer(false, { error: 'Calma: ações demais por segundo.' });
+    rate.set(ws, slot);
+    try {
+      await this.loadMeta();
+      const index = this.meta.coaches.findIndex(c => c.accountId === accountId);
+      if (index < 0) throw Error('Você não está nesta carreira.');
+      const live = this.live || await this.recoverLive();
+      if (!live || live.done) throw Error('Nenhuma rodada ao vivo agora.');
+      const here = this.connected();
+      if (data.t === 'decide') {
+        const record = live.decide(index, data);
+        this.broadcast({ type: 'live-decision', d: record });
+        this.ctx.storage.put('live', { ...live.record(), ...this.liveInfo }).catch(() => {});
+        return answer(true, { d: record });
+      }
+      if (data.t === 'speed') live.vote(index, Number(data.v));
+      else if (data.t === 'pause') live.pauseBy(index, now);
+      else if (data.t === 'resume') live.resumeBy(index);
+      else if (data.t === 'break-ready') live.breakReady(index);
+      else throw Error('Ação desconhecida.');
+      this.broadcast(live.clock(here));
+      answer(true);
+    } catch (error) { answer(false, { error: String(error?.message || error).slice(0, 200) }); }
   }
 
   // ---------- multiplayer agendado (Fase 05) ----------
@@ -258,6 +374,12 @@ export class CareerRoom extends DurableObject {
     if (at) await this.ctx.storage.setAlarm(at); else await this.ctx.storage.deleteAlarm();
   }
   async alarm() {
+    // Durante a rodada ao vivo o alarme é o vigia: reergue a rodada se o servidor reiniciou.
+    if (this.live || await this.ctx.storage.get('live')) {
+      await this.recoverLive();
+      await this.ctx.storage.setAlarm(Date.now() + 30_000);
+      return;
+    }
     await this.serial(async () => {
       await this.loadMeta(); await this.loadGame();
       if (this.meta.status !== 'running' || this.meta.mode !== 'agendado') return;
@@ -297,6 +419,7 @@ export class CareerRoom extends DurableObject {
       if (url.pathname === '/start' && req.method === 'POST') return reply(await this.start(await req.json()));
       await this.loadMeta();
       if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.');
+      if (!this.live) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo
       if (url.pathname === '/summary') return reply(this.summary(accountId));
       if (url.pathname === '/state') {
         this.coachOf(accountId);
@@ -319,8 +442,9 @@ export class CareerRoom extends DurableObject {
     }
   }
   async webSocketMessage(ws, message) {
-    // O cliente só manda "ping"; tudo que altera a carreira passa pela API autenticada.
-    if (message === 'ping') ws.send('pong');
+    // "ping" mantém a conexão; o resto são ações da rodada ao vivo (o WebSocket já foi autenticado pelo bilhete).
+    if (message === 'ping') return ws.send('pong');
+    if (typeof message === 'string' && message.length <= 4000) await this.liveAction(ws, message);
   }
   async webSocketClose() { this.broadcast({ type: 'presence', coaches: (await this.loadMeta()) ? this.summary().coaches : [] }); }
 }

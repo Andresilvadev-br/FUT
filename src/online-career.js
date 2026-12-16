@@ -167,20 +167,42 @@ globalThis.BrasfcOnlineCareer = (() => {
   }
   // WebSocket com bilhete de uso único; reconecta sozinho (com espera crescente) enquanto a carreira estiver aberta.
   function connect(id, onEvent) {
-    let socket = null, closed = false, wait = 1000, ping = null;
+    let socket = null, closed = false, wait = 1000, ping = null, seq = 0;
+    const waiting = new Map(); // ações da rodada ao vivo esperando a confirmação do servidor
     const open = async () => {
       if (closed) return;
       try {
         const { data } = await call('POST', `/v1/careers/${id}/ws-ticket`);
         socket = new WebSocket(O().api.replace(/^http/, 'ws') + `/v1/careers/${id}/ws?ticket=${encodeURIComponent(data.ticket)}`);
         socket.onopen = () => { wait = 1000; onEvent({ type: 'socket', online: true }); };
-        socket.onmessage = event => { if (event.data !== 'pong') try { onEvent(JSON.parse(event.data)); } catch { /* mensagem estranha */ } };
-        socket.onclose = () => { onEvent({ type: 'socket', online: false }); if (!closed) setTimeout(open, wait = Math.min(30000, wait * 2)); };
+        socket.onmessage = event => {
+          if (event.data === 'pong') return;
+          let data; try { data = JSON.parse(event.data); } catch { return; }
+          if (data.type === 'ack') { const done = waiting.get(data.id); if (done) { waiting.delete(data.id); done(data); } return; }
+          onEvent(data);
+        };
+        socket.onclose = () => {
+          for (const done of waiting.values()) done({ ok: false, error: 'Conexão caiu. Tente de novo.' });
+          waiting.clear();
+          onEvent({ type: 'socket', online: false }); if (!closed) setTimeout(open, wait = Math.min(30000, wait * 2));
+        };
       } catch { if (!closed) setTimeout(open, wait = Math.min(30000, wait * 2)); }
     };
     open();
     ping = setInterval(() => { if (socket?.readyState === 1) socket.send('ping'); }, 25000);
-    return { close() { closed = true; clearInterval(ping); try { socket?.close(); } catch { /* já fechado */ } } };
+    return {
+      close() { closed = true; clearInterval(ping); try { socket?.close(); } catch { /* já fechado */ } },
+      // Ação da rodada ao vivo (decisão, voto, pausa): resolve com a resposta do servidor ({ ok, error, d }).
+      ask(message) {
+        if (socket?.readyState !== 1) return Promise.resolve({ ok: false, error: 'Sem conexão com o servidor agora.' });
+        const id = ++seq;
+        return new Promise(resolve => {
+          const timer = setTimeout(() => { waiting.delete(id); resolve({ ok: false, error: 'O servidor não respondeu a tempo.' }); }, 8000);
+          waiting.set(id, data => { clearTimeout(timer); resolve(data); });
+          socket.send(JSON.stringify({ ...message, id }));
+        });
+      },
+    };
   }
 
   let styled = false;
@@ -197,6 +219,7 @@ globalThis.BrasfcOnlineCareer = (() => {
 .oc-club{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#2c5a43)}.oc-club>span:first-of-type{flex:1;min-width:0}
 .oc-club b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oc-club small{opacity:.7}.oc-club.mine{border-color:#4cc38a;background:rgba(76,195,138,.08)}
 .oc-div{grid-column:1/-1;font-weight:700;opacity:.75;margin-top:6px}.oc-actions{margin-top:12px;align-items:center}.oc-lobby h3{margin:14px 0 6px}
+.ol-live-note{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:.85em;font-weight:650;white-space:nowrap}.ol-vote{display:inline-flex;gap:4px}.ol-vote .voted{box-shadow:inset 0 0 0 2px var(--accent,#c5fb79)}.ol-vote small{opacity:.75;margin-left:2px}
 .live-replay button[data-action="live-subs"],.live-replay button[data-action="live-advanced"],.live-replay button[data-action="live-tactic"],.live-replay [data-input="live-tactic"],.live-replay [data-input="live-assistant"]{display:none!important}
 .oc-join{margin-top:14px;grid-template-columns:1fr 1fr auto;align-items:end}
 @media (max-width:600px){.oc-join{grid-template-columns:1fr}.oc-clubs{grid-template-columns:1fr;max-height:none}}`;

@@ -175,7 +175,7 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 | 03 | Carreira online em Durable Object, lobby, convite, escolha de clube, arquivamento de resultados (**concluída**) |
 | 04 | Multiplayer clássico: sala de prontos, todos confirmam (**concluída**) |
 | 05 | Multiplayer agendado: horários, Alarms, CPU assume quem faltar (**concluída**) |
-| 06 | Ultra Pitch Online: transmissão do motor, voto de velocidade, pausas, espectadores |
+| 06 | Ultra Pitch Online: transmissão do motor, voto de velocidade, pausas, espectadores (**pronta**, §12) |
 | 07 | Transferências entre humanos (validação atômica), demissões, inatividade, várias temporadas |
 | 08 | Ranking mundial, amigos, troféus e antifraude (só resultados gravados pelo servidor) |
 | 09 | Interface premium com Ultra Motion X, responsiva de verdade no celular |
@@ -240,7 +240,7 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 ### Rodada e replay
 
 - **Fluxo:** é o mesmo do jogo local. Cada treinador entrega o time e o último abre a rodada. Se não há jogo de humano, a rodada passa direto as semanas vazias.
-- **Replay:** o jogo refaz a rodada com o mesmo motor, a partir do estado anterior, e mostra os jogos na tela de partida (2.5D). Aqui o treinador só assiste: as mudanças durante o jogo online chegam na Fase 06. No fim, o hash do estado refeito é comparado com o do servidor; se for diferente, o jogo baixa o estado oficial.
+- **Replay:** o jogo refaz a rodada com o mesmo motor, a partir do estado anterior, e mostra os jogos na tela de partida (2.5D). Quem chega depois do fim assiste refeita com as decisões gravadas (ver §12). No fim, o hash do estado refeito é comparado com o do servidor; se for diferente, o jogo baixa o estado oficial.
 - **Motor determinístico entre plataformas:** o motor embaralhava os patrocinadores com `sort(() => rng() - .5)`. O resultado desse embaralhamento depende da implementação do `sort` de cada navegador e do servidor, e o teste pegou a diferença entre o Node e o workerd. Agora o embaralhamento é Fisher-Yates com o gerador da carreira.
 - **Impressão digital do motor** (`tools/engine-hash.mjs`): o jogo e o servidor calculam a mesma. Se forem diferentes (jogo desatualizado), o jogo só mostra o resultado oficial.
 - **Ações dos outros treinadores:** chegam pelo WebSocket (`changed`, com a lista de comandos) e são aplicadas no aparelho com o mesmo motor, na mesma ordem do servidor. Assim cada aparelho fica em dia sem baixar a carreira (cerca de 5 MB com o Brasil) a cada rodada. Se alguma ação não encaixar, a rodada parte do `anterior` oficial.
@@ -301,3 +301,45 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
   - WebSocket com bilhete de uso único;
   - modo agendado com horários e "adiantar" só para o dono.
 - **Ponta a ponta no navegador** contra a API publicada, com dois treinadores (PC 1366×820 e celular 390×844): criar a carreira, convite, entrar, escolher Flamengo e Palmeiras, começar, aceitar a meta da diretoria (comando real), os dois em "Estou pronto", rodada no servidor, replay ao vivo nos dois aparelhos com o mesmo hash, tela pós-jogo e rodada 2.
+
+## 12. Fase 06 · Ultra Pitch Online (rodada ao vivo)
+
+Com jogo de treinador humano na rodada e alguém conectado, a rodada é jogada **ao vivo** no servidor (`server/src/live.js`, classe `LiveRound`, dentro do `CareerRoom`). Sem ninguém conectado (agendado de madrugada, por exemplo), ela roda de uma vez como antes.
+
+### Por que todos veem o mesmo jogo
+- Cada partida depende só da semente e das decisões dos treinadores aplicadas **no tick exato** (o mesmo contrato do `V2.resumeRound`). O relógio não muda o jogo, só quando ele aparece.
+- O servidor anuncia o **horizonte** (até que tick as partidas podem andar) a cada 250 ms. O aparelho roda o mesmo motor e desenha o Ultra Pitch, sem passar de horizonte + `LEAD` (180 ticks = 2 minutos de jogo).
+- Uma decisão (substituição, troca de posição, mentalidade, estilo, formação, instruções, auxiliar) vai pelo WebSocket, é validada pelo servidor (só o próprio time, formatos conhecidos, substituições restantes) e marcada para o tick horizonte + `LEAD`, que nenhum aparelho passou ainda. No intervalo ela vale na hora, porque todos estão parados nele.
+- A ordem de aplicação é tick e depois chegada. No fim, o servidor fecha a rodada (`finishRound`), grava as decisões em `lastRound.decisions`, e o aparelho confere o hash do estado. Se diferir, baixa o oficial.
+
+### Regras
+| | |
+|---|---|
+| Velocidade | 1x = 90 s de jogo por segundo. Vale a mais votada entre os treinadores conectados que jogam; empate fica com a mais lenta. Sem ninguém conectado, 8x. |
+| Pausas | 2 por treinador por rodada, até 1 minuto cada. Só quem pausou retoma antes. |
+| Intervalo | Coletivo: quando todos os jogos em andamento chegam nele. Até 40 s, ou menos se todos os treinadores desses jogos tocarem em "Pronto". A janela de substituições abre sozinha no aparelho. |
+| Ausentes | Quem não está conectado no começo fica com o auxiliar (a CPU troca e ajusta pelo time). |
+| Espectadores | Os outros membros assistem a todos os jogos da rodada, sem botões de pausa ou voto. |
+| Entrar no meio | O `hello`/`summary` trazem a rodada em andamento; o aparelho monta a mesma rodada, aplica as decisões e pula direto para o horizonte. Aparelho muito atrás (aba escondida) também pula. |
+| Reinício do servidor | O registro (`live` no storage: decisões, horizonte, intervalos, votos, pausas) é gravado a cada 5 s e a cada decisão. Um alarme vigia a cada 30 s e, se o objeto reiniciou, refaz a rodada do estado gravado e continua. |
+| Limites | Até 20 ações por segundo por conexão; mudança até 2 KB. Comandos de gestão e "pronto" ficam bloqueados durante a rodada. |
+
+### Mensagens do WebSocket
+- **Do aparelho para o servidor:** `{t:'decide', entry, side, change}`, `{t:'speed', v}`, `{t:'pause'}`, `{t:'resume'}` e `{t:'break-ready'}`. Cada uma recebe `ack`.
+- **Do servidor para os aparelhos:** `live-start` (com o snapshot), `live-clock` a cada 250 ms (`h` horizonte, `s` velocidade, `p` pausa, `b` intervalo, `r` intervalos liberados, `v` votos, `u` pausas usadas, `pl`/`bl` tempo restante), `live-decision` e `round` no fim.
+
+### Testes
+- `server/test/live.test.mjs`:
+  - votação e limpeza das mudanças;
+  - rodada completa com decisão no tick marcado, pausa e limite, intervalo coletivo e decisão nele;
+  - reinício do servidor no meio do segundo tempo;
+  - replay pelo registro chegando ao mesmo estado (e diferente sem as decisões).
+- `server/test/careers.test.mjs`, no workerd: rodada ao vivo pelo WebSocket com pausa, recusa de decisão no time do outro, recusa de retomar a pausa alheia, voto e hash final igual ao do aparelho.
+- E2E em produção (PC + celular, 2 contas, banco real):
+  - rodada ao vivo aberta nos dois aparelhos;
+  - B vê a pausa de A;
+  - voto em 8x;
+  - janela do intervalo nos dois e substituição de A;
+  - "Segundo tempo!" com os dois prontos;
+  - os dois terminam com o estado do servidor, sem baixar de novo.
+

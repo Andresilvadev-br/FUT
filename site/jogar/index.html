@@ -34103,7 +34103,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
   }
   function connect(id, onEvent) {
-    let socket = null, closed = false, wait = 1e3, ping = null;
+    let socket = null, closed = false, wait = 1e3, ping = null, seq = 0;
+    const waiting = /* @__PURE__ */ new Map();
     const open = async () => {
       if (closed) return;
       try {
@@ -34114,12 +34115,26 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           onEvent({ type: "socket", online: true });
         };
         socket.onmessage = (event) => {
-          if (event.data !== "pong") try {
-            onEvent(JSON.parse(event.data));
+          if (event.data === "pong") return;
+          let data2;
+          try {
+            data2 = JSON.parse(event.data);
           } catch {
+            return;
           }
+          if (data2.type === "ack") {
+            const done = waiting.get(data2.id);
+            if (done) {
+              waiting.delete(data2.id);
+              done(data2);
+            }
+            return;
+          }
+          onEvent(data2);
         };
         socket.onclose = () => {
+          for (const done of waiting.values()) done({ ok: false, error: "Conexão caiu. Tente de novo." });
+          waiting.clear();
           onEvent({ type: "socket", online: false });
           if (!closed) setTimeout(open, wait = Math.min(3e4, wait * 2));
         };
@@ -34131,14 +34146,32 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     ping = setInterval(() => {
       if ((socket == null ? void 0 : socket.readyState) === 1) socket.send("ping");
     }, 25e3);
-    return { close() {
-      closed = true;
-      clearInterval(ping);
-      try {
-        socket == null ? void 0 : socket.close();
-      } catch {
+    return {
+      close() {
+        closed = true;
+        clearInterval(ping);
+        try {
+          socket == null ? void 0 : socket.close();
+        } catch {
+        }
+      },
+      // Ação da rodada ao vivo (decisão, voto, pausa): resolve com a resposta do servidor ({ ok, error, d }).
+      ask(message) {
+        if ((socket == null ? void 0 : socket.readyState) !== 1) return Promise.resolve({ ok: false, error: "Sem conexão com o servidor agora." });
+        const id2 = ++seq;
+        return new Promise((resolve) => {
+          const timer = setTimeout(() => {
+            waiting.delete(id2);
+            resolve({ ok: false, error: "O servidor não respondeu a tempo." });
+          }, 8e3);
+          waiting.set(id2, (data) => {
+            clearTimeout(timer);
+            resolve(data);
+          });
+          socket.send(JSON.stringify({ ...message, id: id2 }));
+        });
       }
-    } };
+    };
   }
   let styled = false;
   function style() {
@@ -34154,6 +34187,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
 .oc-club{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#2c5a43)}.oc-club>span:first-of-type{flex:1;min-width:0}
 .oc-club b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oc-club small{opacity:.7}.oc-club.mine{border-color:#4cc38a;background:rgba(76,195,138,.08)}
 .oc-div{grid-column:1/-1;font-weight:700;opacity:.75;margin-top:6px}.oc-actions{margin-top:12px;align-items:center}.oc-lobby h3{margin:14px 0 6px}
+.ol-live-note{display:inline-flex;align-items:center;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.08);font-size:.85em;font-weight:650;white-space:nowrap}.ol-vote{display:inline-flex;gap:4px}.ol-vote .voted{box-shadow:inset 0 0 0 2px var(--accent,#c5fb79)}.ol-vote small{opacity:.75;margin-left:2px}
 .live-replay button[data-action="live-subs"],.live-replay button[data-action="live-advanced"],.live-replay button[data-action="live-tactic"],.live-replay [data-input="live-tactic"],.live-replay [data-input="live-assistant"]{display:none!important}
 .oc-join{margin-top:14px;grid-template-columns:1fr 1fr auto;align-items:end}
 @media (max-width:600px){.oc-join{grid-template-columns:1fr}.oc-clubs{grid-template-columns:1fr;max-height:none}}`;
@@ -37466,11 +37500,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   const humanSidesOf = (entry) => ["home", "away"].filter((side) => isHuman(entry.fixture[side]));
   const coachIndexOf = (teamId) => career.coaches.findIndex((coach) => coach.clubId === teamId || coach.nation && "sel:" + coach.nation === teamId);
-  const coachSides = (entry) => humanSidesOf(entry).sort((a, b) => coachIndexOf(entry.fixture[a]) - coachIndexOf(entry.fixture[b]));
+  const coachSides = (entry) => humanSidesOf(entry).filter((side) => !online || coachIndexOf(entry.fixture[side]) === online.index).sort((a, b) => coachIndexOf(entry.fixture[a]) - coachIndexOf(entry.fixture[b]));
   const coachOfSide = (entry, side) => career.coaches[coachIndexOf(entry.fixture[side])] || null;
   const REASONS = { half: "Intervalo", extra: "Prorrogação", "extra-half": "Intervalo da prorrogação", red: "Cartão vermelho", injury: "Jogador lesionado" };
   function queueIntervention(index, side, reason) {
-    if (live.replay) return;
+    if (live.replay || live.online) return;
     const coach = coachIndexOf(live.entries[index].fixture[side]);
     if (coach < 0) return;
     const same = live.queue.find((item) => item.entry === index && item.side === side);
@@ -37518,6 +37552,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return true;
   }
   function closeSubs() {
+    var _a2;
     const done = live.batch.find((item) => !item.done && item.entry === live.subs && item.side === live.actor);
     if (live.forced && done) done.done = true;
     live.pick = null;
@@ -37528,8 +37563,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       saveLiveProgress(true);
       return;
     }
-    const resume = live.forced ? false : Boolean(live.resumePaused);
+    const resume = live.forced || live.online ? false : Boolean(live.resumePaused);
+    const breakEntry = live.online ? live.entries[live.subs] : null;
     Object.assign(live, { subs: null, actor: null, reason: null, forced: false, batch: [], paused: resume });
+    if (breakEntry && ((_a2 = online.live) == null ? void 0 : _a2.brk) && onlineHeld(breakEntry.match, live.entries.indexOf(breakEntry))) onlineAsk({ t: "break-ready" }, "Pronto para o segundo tempo. Esperando os outros treinadores.");
     saveLiveProgress(true);
   }
   const stageCoaches = (panel) => [...new Set(panel.matches.flatMap((index) => humanSidesOf(live.entries[index]).flatMap((side) => coachesOf(live.entries[index].fixture[side]).map((coach) => coach.name))))].join(", ");
@@ -38600,7 +38637,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
     const onScreen = screensRunning();
-    const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
+    const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : live.online ? onlineControls() : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
     return controls;
   }
   function liveMarkup() {
@@ -38792,25 +38829,38 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return true;
   }
   function liveTick(paint = true, pacedTicks = null) {
-    var _a2, _b2;
-    if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
+    var _a2, _b2, _c2;
+    if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null && !live.online) return;
     if (live.introWait || ((_a2 = live.mms) == null ? void 0 : _a2.some((mm) => mm.root.isConnected && mm.dir.intro))) return;
-    if (pacedTicks == null && animBehind()) return;
-    const step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
+    const behind = live.online ? online.live.horizon - live.tick : 0;
+    if (live.online && behind > 2700) onlineJump();
+    if (pacedTicks == null && behind < 600 && animBehind()) return;
+    let step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed() * (behind > 600 ? 3 : 1);
+    const sequential = isSequential();
+    if (live.online) {
+      const cap = onlineCap();
+      if (live.tick >= cap) {
+        if (paint) paintLive();
+        return;
+      }
+      step = Math.min(step, cap - live.tick);
+    }
     live.tick += step;
     live.panels.forEach((panel, n) => {
       if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step;
     });
     for (const [index, entry] of live.activeEntries) {
       if (sequential && entry.panel !== live.stage) continue;
-      const until = ((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick;
-      const stopAtBreak = () => entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
+      const until = live.online ? Math.min(((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick, onlineCap()) : ((_c2 = live.panels[entry.panel]) == null ? void 0 : _c2.tick) ?? live.tick;
+      const stopAtBreak = () => live.online ? onlineHeld(entry.match, index) : entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
       const needsCoach = (event) => !entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === "red" || event.type === "injury" && !entry.match.teams[event.side].ai);
       const held = live.queue.some((item) => item.entry === index);
       let budget = step * 2;
+      onlineDue(index, entry);
       while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak() && budget-- > 0) {
         const count2 = entry.match.events.length;
         entry.match.step();
+        onlineDue(index, entry);
         let intervene = false;
         for (let i = count2; i < entry.match.events.length; i++) if (needsCoach(entry.match.events[i])) {
           intervene = true;
@@ -38831,7 +38881,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         if (needsCoach(event)) queueIntervention(index, event.side, event.type);
       }
       entry.checkedEvents = events.length;
-      if (stopAtBreak()) {
+      if (live.online) {
+        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period) {
+          entry.onlineBreak = entry.match.period;
+          onlineBreakOpen(index);
+        }
+      } else if (stopAtBreak()) {
         entry.breakPeriod = entry.match.period;
         for (const side of coachSides(entry)) queueIntervention(index, side, entry.match.period === 2 ? "extra" : entry.match.period === 3 ? "extra-half" : "half");
       }
@@ -38949,7 +39004,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
   });
   async function decide(entry, side, change) {
-    if (live == null ? void 0 : live.replay) throw Error("Esta é a rodada oficial do servidor: as mudanças durante o jogo online chegam com o Ultra Pitch Online.");
+    if (live == null ? void 0 : live.replay) throw Error("Esta rodada já foi jogada no servidor: aqui você assiste.");
+    if (live == null ? void 0 : live.online) return onlineDecide(entry, side, change);
     await progressWrite;
     if (!live || !career.liveLog || live.entries[live.subs] !== entry) throw Error("Abra as substituições para ajustar o time.");
     if (!["home", "away"].includes(side) || !isHuman(entry.fixture[side])) throw Error("Este lado é controlado pelo computador.");
@@ -39034,7 +39090,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (!live || ldrag) return;
     const node = document.querySelector("#live");
     if (!node) return;
-    const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? "u" + upMatches().join(",") + "|" + live.upFeature + "|" + (document.documentElement.dataset.mob || "") : ""].join("|") : "";
+    const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, live.online ? onlineKey() : "", upLive() ? "u" + upMatches().join(",") + "|" + live.upFeature + "|" + (document.documentElement.dataset.mob || "") : ""].join("|") : "";
     const current = node.querySelector(".live");
     const layoutKey = live.subs === null && upLive() && mobileFocus() >= 0 ? [upMatches().join(","), live.upFeature, live.expanded, document.documentElement.dataset.mob || ""].join("|") : "";
     if (current && node.dataset.controls && layoutKey && node.dataset.upLayout === layoutKey && live.mm && node.dataset.controls !== controls) {
@@ -39659,6 +39715,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     render();
   }
   async function onlineEvent(event) {
+    var _a2, _b2;
     if (!online) return;
     if (globalThis.BRASFC_ONLINE_DEBUG) console.info("[online] evento", event.type, event.version ?? "", event.by ?? "", event.online ?? "");
     if (event.type === "socket") {
@@ -39669,7 +39726,20 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (event.type === "hello") {
       online.summary = event;
       if ((modal == null ? void 0 : modal.type) === "online-wait") render();
-      onlineCatchUp();
+      if (((_a2 = event.live) == null ? void 0 : _a2.active) && !live) onlineLiveStart({ ...event.live, version: event.version });
+      else if (!(live == null ? void 0 : live.online)) onlineCatchUp();
+      return;
+    }
+    if (event.type === "live-start") {
+      onlineLiveStart({ ...event.live, version: event.version });
+      return;
+    }
+    if (event.type === "live-clock") {
+      onlineClock(event);
+      return;
+    }
+    if (event.type === "live-decision") {
+      onlineDecision(event.d);
       return;
     }
     if (event.type === "ready" || event.type === "presence") {
@@ -39681,7 +39751,15 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       if (event.by !== online.index) onlineApplyRemote(event);
       return;
     }
-    if (event.type === "round") onlineCatchUp();
+    if (event.type === "round") {
+      if (online.live) {
+        online.pendingSum = { sha: event.sha, version: event.version, lastRound: event.lastRound };
+        online.roundAt = ((_b2 = event.lastRound) == null ? void 0 : _b2.at) ?? null;
+        if (online.live) online.live.horizon = 1e9;
+        return;
+      }
+      onlineCatchUp();
+    }
   }
   function onlineApplyRemote(event) {
     if (online.replaying || online.inflight || online.queue.length || !event.commands || event.base !== online.version || live) {
@@ -39734,11 +39812,13 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   let catching = null;
   function onlineCatchUp() {
     catching || (catching = (async () => {
-      var _a2;
+      var _a2, _b2;
       try {
         const sum = await OC().summary(online.id);
         online.summary = sum;
-        if ((((_a2 = sum.lastRound) == null ? void 0 : _a2.at) ?? null) !== online.roundAt) await onlineRound(sum);
+        if (live == null ? void 0 : live.online) return;
+        if ((_a2 = sum.live) == null ? void 0 : _a2.active) await onlineLiveStart({ ...sum.live, version: sum.version });
+        else if ((((_b2 = sum.lastRound) == null ? void 0 : _b2.at) ?? null) !== online.roundAt) await onlineRound(sum);
         else if ((modal == null ? void 0 : modal.type) === "online-wait") render();
       } catch (error) {
         fail(error);
@@ -39749,7 +39829,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return catching;
   }
   async function onlineRound(sum) {
-    var _a2, _b2;
+    var _a2, _b2, _c2, _d2;
     if (live) return;
     const id2 = online.id, missed = sum.lastRound && sum.lastRound.week !== career.week;
     online.roundAt = ((_a2 = sum.lastRound) == null ? void 0 : _a2.at) ?? null;
@@ -39784,18 +39864,35 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       await preloadRoundKits(out.round);
       startLive(out.round);
       live.replay = true;
+      live.queues = onlineQueues((_c2 = sum.lastRound) == null ? void 0 : _c2.decisions);
       document.documentElement.classList.add("live-replay");
       render();
       announce("Rodada jogada no servidor. Assista aos seus jogos.");
       return;
     }
+    onlineAdvance(out.round, onlineQueues((_d2 = sum.lastRound) == null ? void 0 : _d2.decisions), Infinity, () => false);
     V2.finishRound(career, out.round);
     if (career.coaches.every((coach) => coach.clubId || coach.nation)) V2.skipQuietWeeks(career);
     await onlineFinish(before, null);
   }
   async function onlineFinish(before, played) {
+    var _a2, _b2, _c2;
+    for (let i = 0; !online.pendingSum && i < 30; i++) {
+      const sum2 = await OC().summary(online.id).catch(() => null);
+      if (sum2 && !sum2.live && (((_a2 = sum2.lastRound) == null ? void 0 : _a2.at) ?? null) !== (((_b2 = online.live) == null ? void 0 : _b2.roundAt) ?? null)) {
+        online.pendingSum = sum2;
+        online.roundAt = ((_c2 = sum2.lastRound) == null ? void 0 : _c2.at) ?? null;
+      } else await new Promise((resolve) => setTimeout(resolve, 1e3));
+    }
     const sum = online.pendingSum;
     online.pendingSum = null;
+    online.live = null;
+    document.documentElement.classList.remove("live-online");
+    if (!sum) {
+      online.replaying = false;
+      await onlineReload("Rodada encerrada no servidor: carreira atualizada.");
+      return;
+    }
     const sha = await OC().sha256(JSON.stringify(career));
     online.replaying = false;
     if (sha !== sum.sha) {
@@ -39803,9 +39900,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       if (globalThis.BRASFC_ONLINE_DEBUG) {
         const mine = JSON.parse(JSON.stringify(career)), official = (await OC().download(online.id)).state;
         const diff = (x, y, path = "") => {
-          var _a2, _b2;
+          var _a3, _b3;
           if (JSON.stringify(x) === JSON.stringify(y)) return null;
-          if (!x || !y || typeof x !== "object" || typeof y !== "object") return path + ": " + ((_a2 = JSON.stringify(x)) == null ? void 0 : _a2.slice(0, 120)) + " ≠ " + ((_b2 = JSON.stringify(y)) == null ? void 0 : _b2.slice(0, 120));
+          if (!x || !y || typeof x !== "object" || typeof y !== "object") return path + ": " + ((_a3 = JSON.stringify(x)) == null ? void 0 : _a3.slice(0, 120)) + " ≠ " + ((_b3 = JSON.stringify(y)) == null ? void 0 : _b3.slice(0, 120));
           for (const k of /* @__PURE__ */ new Set([...Object.keys(x), ...Object.keys(y)])) {
             const d = diff(x[k], y[k], path + "." + k);
             if (d) return d;
@@ -39865,6 +39962,225 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       body: '<div class="handoff turn-handoff"><p class="who">' + (agendado ? "A rodada será jogada <b>" + esc(next) + "</b>, com ou sem todos online." : "A rodada começa quando todos confirmarem.") + "</p>" + list + '<p class="muted">' + (online.connected === false ? "Reconectando ao servidor… " : "") + 'Para mudar o time, cancele o pronto.</p><div class="actions spaced">' + btn("Cancelar pronto", "oc-unready", "", "") + (agendado && sum.me === 0 ? btn("Jogar a rodada agora", "oc-play-now", "", "primary") : "") + "</div></div>"
     };
   }
+  const onlineCap = () => online.live.horizon + (online.live.lead || 180);
+  const onlineHeld = (match, index) => {
+    var _a2, _b2;
+    return match.phase === "half_time" && (((_b2 = (_a2 = online.live) == null ? void 0 : _a2.released) == null ? void 0 : _b2[index]) || 0) < match.period;
+  };
+  const byTick = (a, b) => a.tick - b.tick || a.seq - b.seq;
+  function onlineQueues(decisions) {
+    var _a2;
+    const queues = {};
+    for (const d of decisions || []) (queues[_a2 = d.entry] || (queues[_a2] = [])).push(d);
+    for (const queue of Object.values(queues)) queue.sort(byTick);
+    return queues;
+  }
+  function onlineDue(index, entry) {
+    var _a2;
+    const queue = (_a2 = live == null ? void 0 : live.queues) == null ? void 0 : _a2[index];
+    while ((queue == null ? void 0 : queue.length) && queue[0].tick <= entry.match.tick) {
+      const d = queue.shift();
+      if (d.tick < entry.match.tick) {
+        online.dirty = true;
+        continue;
+      }
+      if (!entry.match.finished) try {
+        V2.liveDecide(entry.match, d.side, structuredClone(d.change));
+      } catch {
+      }
+    }
+  }
+  function onlineAdvance(round, queues, target, held) {
+    round.entries.forEach((entry, index) => {
+      if (!entry.match) return;
+      const due = () => {
+        const queue = queues[index];
+        while ((queue == null ? void 0 : queue.length) && queue[0].tick <= entry.match.tick) {
+          const d = queue.shift();
+          if (d.tick === entry.match.tick && !entry.match.finished) try {
+            V2.liveDecide(entry.match, d.side, structuredClone(d.change));
+          } catch {
+          }
+        }
+      };
+      due();
+      while (!entry.match.finished && entry.match.tick < target && !held(entry.match, index)) {
+        entry.match.step();
+        due();
+      }
+    });
+  }
+  function onlineJump() {
+    const target = online.live.horizon;
+    onlineAdvance(live.round, live.queues, target, onlineHeld);
+    for (const entry of live.entries) if (entry.match) {
+      entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
+      entry.goalCursor = entry.checkedEvents = entry.match.events.length;
+    }
+    live.tick = target;
+    live.panels.forEach((panel) => {
+      panel.tick = target;
+    });
+    live.dirty = true;
+  }
+  async function onlineLiveStart(snap) {
+    if (!online || live || online.liveStarting || !(snap == null ? void 0 : snap.active)) return;
+    online.liveStarting = true;
+    const id2 = online.id;
+    try {
+      let base = online.base;
+      if (online.dirty || online.queue.length || snap.version != null && snap.version !== online.version) {
+        const got = await OC().download(id2);
+        base = V2.prepareState(got.state);
+        online.version = got.version;
+      }
+      if (!online || online.id !== id2 || live) return;
+      if ((modal == null ? void 0 : modal.type) === "online-wait") modal = null;
+      clearInterval(online.poll);
+      career = base;
+      online.replaying = true;
+      let out = null;
+      for (let i = 0; i <= career.coaches.length && !(out == null ? void 0 : out.round); i++) out = V2.submitTurn(career, { live: true });
+      if (!(out == null ? void 0 : out.round)) throw Error("A rodada não abriu aqui.");
+      const queues = onlineQueues(snap.decisions);
+      online.live = {
+        horizon: snap.horizon,
+        lead: snap.lead,
+        released: snap.released || {},
+        pause: snap.pause,
+        brk: snap.brk,
+        votes: snap.votes || {},
+        used: snap.pausesUsed || {},
+        perCoach: snap.pausesPerCoach || 2,
+        participants: snap.participants || [],
+        seen: new Set((snap.decisions || []).map((d) => d.seq)),
+        roundAt: online.roundAt,
+        pl: 0,
+        bl: 0
+      };
+      onlineAdvance(out.round, queues, snap.horizon, onlineHeld);
+      await preloadRoundKits(out.round);
+      startLive(out.round);
+      live.online = true;
+      live.queues = queues;
+      const mine = live.entries.findIndex((entry) => entry.match && coachSides(entry).length);
+      if (mine >= 0) {
+        live.focus = mine;
+        const panel = live.panels.findIndex((item) => item.matches.includes(mine));
+        if (panel >= 0) live.stage = panel;
+      }
+      live.speed = snap.speed || 1;
+      if (snap.horizon > 0) {
+        live.tick = snap.horizon;
+        live.panels.forEach((panel) => {
+          panel.tick = snap.horizon;
+        });
+        live.introWait = false;
+      }
+      document.documentElement.classList.add("live-online");
+      render();
+      const playing = online.live.participants.includes(online.index);
+      announce(playing ? "Rodada ao vivo! Substituições e tática valem na hora, para todos." : "Rodada ao vivo. Você está assistindo.");
+    } catch (error) {
+      online.replaying = false;
+      fail(error);
+    } finally {
+      if (online) online.liveStarting = false;
+    }
+  }
+  function onlineClock(event) {
+    var _a2;
+    const state = online == null ? void 0 : online.live;
+    if (!state) return;
+    const pausedBefore = state.pause, brkBefore = state.brk;
+    Object.assign(state, { horizon: event.h, pause: event.p, brk: event.b, released: event.r || {}, votes: event.v || {}, used: event.u || {}, pl: event.pl || 0, bl: event.bl || 0, at: performance.now() });
+    if (live == null ? void 0 : live.online) {
+      live.speed = event.s || live.speed;
+      if (!pausedBefore && event.p) announce(event.p.by === online.index ? "Jogo pausado por você (até 1 minuto)." : "Jogo pausado por " + (((_a2 = career.coaches[event.p.by]) == null ? void 0 : _a2.name) || "um treinador") + ".");
+      if (brkBefore && !event.b) announce("Segundo tempo!");
+      live.dirty = true;
+    }
+  }
+  function onlineDecision(d) {
+    var _a2, _b2;
+    const state = online == null ? void 0 : online.live;
+    if (!state || !d || state.seen.has(d.seq)) return;
+    state.seen.add(d.seq);
+    if (!(live == null ? void 0 : live.online)) return;
+    const queue = (_a2 = live.queues)[_b2 = d.entry] || (_a2[_b2] = []);
+    queue.push(d);
+    queue.sort(byTick);
+    const entry = live.entries[d.entry];
+    if (entry == null ? void 0 : entry.match) onlineDue(d.entry, entry);
+    live.dirty = true;
+  }
+  async function onlineDecide(entry, side, change) {
+    if (coachIndexOf(entry.fixture[side]) !== online.index) throw Error("Você só mexe no seu time.");
+    const index = live.entries.indexOf(entry);
+    const res = await online.socket.ask({ t: "decide", entry: index, side, change });
+    if (!res.ok) throw Error(res.error || "O servidor recusou a mudança.");
+    onlineDecision(res.d);
+    if (res.d.tick > entry.match.tick) announce("Mudança enviada: vale em instantes, no mesmo lance para todos.");
+  }
+  async function onlineAsk(message, done) {
+    var _a2;
+    const res = await ((_a2 = online == null ? void 0 : online.socket) == null ? void 0 : _a2.ask(message));
+    if (!(res == null ? void 0 : res.ok)) {
+      announce((res == null ? void 0 : res.error) || "Sem resposta do servidor.", true);
+      return false;
+    }
+    if (done) announce(done);
+    return true;
+  }
+  function onlineBreakOpen(index) {
+    const entry = live.entries[index], sides = coachSides(entry);
+    if (!sides.length || live.subs !== null) return;
+    Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
+    announce("Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa com todos prontos ou no fim do intervalo.");
+  }
+  const seconds = (ms) => Math.max(0, Math.ceil(ms / 1e3)) + "s";
+  function onlineKey() {
+    var _a2;
+    const state = online == null ? void 0 : online.live;
+    if (!state) return "";
+    const since = state.at ? performance.now() - state.at : 0;
+    return JSON.stringify([state.pause, (_a2 = state.brk) == null ? void 0 : _a2.ready, !!state.brk, state.used, state.votes, state.myVote, state.pause ? Math.ceil((state.pl - since) / 1e3) : 0, state.brk ? Math.ceil((state.bl - since) / 1e3) : 0]);
+  }
+  function onlineControls() {
+    const state = online.live, me = online.index, playing = state.participants.includes(me);
+    const since = state.at ? performance.now() - state.at : 0;
+    const name = (index) => {
+      var _a2;
+      return esc(((_a2 = career.coaches[index]) == null ? void 0 : _a2.name) || "Treinador");
+    };
+    let html = "";
+    if (state.brk) html += '<span class="ol-live-note">Intervalo · ' + seconds(state.bl - since) + "</span>" + (playing && !state.brk.ready.includes(me) && state.brk.coaches.includes(me) ? btn("Pronto para o 2º tempo", "oc-break-ready", "", "small primary") : "");
+    else if (state.pause) html += '<span class="ol-live-note">Pausado por ' + name(state.pause.by) + " · " + seconds(state.pl - since) + "</span>" + (state.pause.by === me ? btn(icon("play", 15) + " Continuar", "live-pause", "", "small primary") : "");
+    else if (playing) {
+      const left = state.perCoach - (state.used[me] || 0);
+      html += left > 0 ? btn("❚❚ Pausar <small>(" + left + ")</small>", "live-pause", "", "small") : '<span class="ol-live-note">Sem pausas</span>';
+    }
+    if (playing) html += '<span class="ol-vote" role="group" aria-label="Voto de velocidade">' + [1, 2, 4, 8].map((speed) => {
+      const votes = Object.entries(state.votes).filter(([, v]) => v === speed).length;
+      return btn(speed + "x" + (votes ? " <small>" + votes + "</small>" : ""), "live-speed", speed, "small" + (live.speed === speed ? " primary" : "") + ((state.votes[me] ?? state.myVote) === speed ? " voted" : ""));
+    }).join("") + "</span>";
+    else html += '<span class="ol-live-note">Assistindo · ' + live.speed + "x</span>";
+    return html + btn("Tela de jogo", "screen-ui", "", "small");
+  }
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => {
+    var _a2, _b2, _c2;
+    return {
+      tick: live == null ? void 0 : live.tick,
+      online: live == null ? void 0 : live.online,
+      subs: live == null ? void 0 : live.subs,
+      focus: live == null ? void 0 : live.focus,
+      speed: live == null ? void 0 : live.speed,
+      horizon: (_a2 = online == null ? void 0 : online.live) == null ? void 0 : _a2.horizon,
+      brk: (_b2 = online == null ? void 0 : online.live) == null ? void 0 : _b2.brk,
+      released: (_c2 = online == null ? void 0 : online.live) == null ? void 0 : _c2.released,
+      matches: live == null ? void 0 : live.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean)
+    };
+  });
   (_f = window.BrasfcOnlineCareer) == null ? void 0 : _f.setApp({
     play: (id2) => playOnline(id2).catch(fail),
     crest: (id2) => {
@@ -39891,7 +40207,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     announce: (message, error) => announce(message, error)
   };
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F;
+    var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F, _G;
     if (action.startsWith("online-") && window.BrasfcOnline) {
       await BrasfcOnline.act(action, value);
       return;
@@ -40438,6 +40754,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "live-speed":
+        if (live == null ? void 0 : live.online) {
+          onlineAsk({ t: "speed", v: Number(value) });
+          online.live.myVote = Number(value);
+          paintLive();
+          return;
+        }
         if (live) {
           live.speed = Number(value);
           live.paused = false;
@@ -40459,11 +40781,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return;
       }
       case "live-pause":
+        if (live == null ? void 0 : live.online) {
+          onlineAsk({ t: ((_p = online.live.pause) == null ? void 0 : _p.by) === online.index ? "resume" : "pause" });
+          return;
+        }
         if (live) {
           live.paused = !live.paused;
           if (live.paused) saveLiveProgress(true);
           paintLive();
         }
+        return;
+      case "oc-break-ready":
+        if (live == null ? void 0 : live.online) onlineAsk({ t: "break-ready" }, "Pronto para o segundo tempo. Esperando os outros treinadores.");
         return;
       case "advanced-tactics":
         modal = { type: "advanced-tactics", playerId: null };
@@ -40485,7 +40814,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return;
       }
       case "live-focus":
-        if (live && ((_p = live.entries[Number(value)]) == null ? void 0 : _p.match)) {
+        if (live && ((_q = live.entries[Number(value)]) == null ? void 0 : _q.match)) {
           live.focus = Number(value);
           paintLive();
         }
@@ -40506,7 +40835,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           live.upXi = { ...live.upXi, [index]: side };
           const panel = document.querySelector('#live .upx[data-mm="' + index + '"]');
           panel == null ? void 0 : panel.querySelectorAll(".upx-xi .upx-ftabs button").forEach((button) => button.classList.toggle("on", button.dataset.value.endsWith("|" + side)));
-          const mm = (_q = live.mms) == null ? void 0 : _q.find((item) => item.index === Number(index));
+          const mm = (_r = live.mms) == null ? void 0 : _r.find((item) => item.index === Number(index));
           if (mm) {
             mm.xiKey = "";
             upXiPaint(mm);
@@ -40642,7 +40971,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         if (!(live == null ? void 0 : live.done) || screensRunning()) return;
         const before = snapshot();
         const played = career.results.length, mineClub = selectedClub();
-        if (online && live.replay) {
+        if (online && (live.replay || live.online)) {
           V2.finishRound(career, live.round);
           stopLive();
           await onlineFinish(before, played);
@@ -40814,9 +41143,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.bid = modal.counter.money;
         modal.counter = null;
         modal.message = "";
-        const salary = digits((_r = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _r.value);
+        const salary = digits((_s = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _s.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_s = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _s.value) || modal.years || 3);
+        modal.years = Number(((_t = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _t.value) || modal.years || 3);
         render();
         break;
       }
@@ -40830,20 +41159,20 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.counter = null;
         const target = findPlayer(modal.from, modal.id);
         if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
-        const salary = digits((_t = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _t.value);
+        const salary = digits((_u = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _u.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_u = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _u.value) || modal.years || 3);
+        modal.years = Number(((_v = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _v.value) || modal.years || 3);
         render();
         break;
       }
       case "bid": {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
-        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_v = document.querySelector('[data-input="bid"]')) == null ? void 0 : _v.value);
+        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_w = document.querySelector('[data-input="bid"]')) == null ? void 0 : _w.value);
         if (!player) throw Error("O jogador já saiu desse clube.");
         modal.bid = amount;
-        modal.salary = Math.round(digits((_w = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _w.value) / 4);
-        modal.years = Number(((_x = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _x.value) || 3);
+        modal.salary = Math.round(digits((_x = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _x.value) / 4);
+        modal.years = Number(((_y = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _y.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
         const terms = dealTerms(player, modal.from);
         if (!terms.appeal) {
@@ -40858,7 +41187,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           break;
         }
         const asking = terms.asking;
-        const swapping = !isHuman(modal.from) && value !== "clause" && ((_y = modal.swap) == null ? void 0 : _y.length);
+        const swapping = !isHuman(modal.from) && value !== "clause" && ((_z = modal.swap) == null ? void 0 : _z.length);
         if (!Number.isSafeInteger(amount) || amount < 0 || amount === 0 && !swapping) throw Error("Informe um valor válido.");
         if (amount + modal.terms.bonus > club.budget) {
           modal.message = "Saldo insuficiente para essa oferta.";
@@ -41044,7 +41373,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           render();
           break;
         }
-        const label = ((_z = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _z.label) || "";
+        const label = ((_A = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _A.label) || "";
         const answer = pend.type === "press" ? V2.answerPress(career, index, value) : V2.answerBoard(career, index, value);
         modal = null;
         await remember(true);
@@ -41154,12 +41483,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "arena-arch": {
-        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_A = window.UltraStadium) == null ? void 0 : _A.spec(value).family);
+        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_B = window.UltraStadium) == null ? void 0 : _B.spec(value).family);
         arenaPreview = null;
         await remember(true);
         render();
         workStarted();
-        announce("Reforma iniciada: " + (((_B = window.UltraStadium) == null ? void 0 : _B.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
+        announce("Reforma iniciada: " + (((_C = window.UltraStadium) == null ? void 0 : _C.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
         break;
       }
       case "arena-style": {
@@ -41172,7 +41501,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "stadium-rename": {
-        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_C = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _C.value);
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_D = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _D.value);
         await remember(true);
         render();
         announce("Estádio renomeado: " + name + ".");
@@ -41180,7 +41509,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_D = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _D.value);
+        const price = V2.setTicket(career, club.id, (_E = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _E.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -41227,7 +41556,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_E = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _E.value), Number((_F = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _F.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_F = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _F.value), Number((_G = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _G.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
