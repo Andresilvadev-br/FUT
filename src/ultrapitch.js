@@ -635,8 +635,13 @@ globalThis.UltraPitch = (() => {
       v.layers = { back, pitch, front };
       buildCrowdFrames();
       v.flags = buildFlags();
-      // Os refletores não mudam durante a partida: rasteriza uma vez, em vez de gerar gradientes a cada frame.
-      if (model.time !== 'dia' && model.time !== 'manha' && v.q.glow) { const [lights, lc] = layer(); drawLights(lc, model); v.layers.lights = lights; }
+      // Brilho dos refletores: rasterizado uma vez, nunca por quadro. Uma camada a mais, inteira e quase transparente,
+      // custava ~9 ms por quadro para compor; agora o brilho vai junto da camada da frente. No jogo de fim de tarde
+      // (refletores que acendem durante o jogo) há duas versões da camada da frente, apagada e acesa.
+      if (model.time !== 'dia' && model.time !== 'manha' && v.q.glow && v.lights?.length) {
+        if (model.time === 'tarde') { const [lit, lc] = layer(); lc.drawImage(front, 0, 0, W, H); drawLights(lc, model); v.layers.frontLit = lit; }
+        else drawLights(f, model);
+      }
       v.glowSprites.clear();
     }
     // Ponto do anel em volta do campo (metros): lado 0 = lado de lá, 2 = direita, 4 = lado de cá, 6 = esquerda;
@@ -1715,11 +1720,10 @@ globalThis.UltraPitch = (() => {
       drawWear(c, state);
       drawWet(c);
       drawAds(c);
-      c.drawImage(v.layers.front, 0, 0, W, H);
+      c.drawImage(v.atmo.light >= .5 && v.layers.frontLit ? v.layers.frontLit : v.layers.front, 0, 0, W, H);
       // fim de tarde: o céu escurece durante o jogo e os refletores acendem no segundo tempo
       const ak = v.atmo;
       if (ak.dusk > 0) { c.fillStyle = 'rgba(18,22,48,' + (.3 * ak.dusk).toFixed(3) + ')'; c.fillRect(-W, -H, W * 3, H * 3); }
-      if (v.layers.lights && ak.light > 0 && v.q.glow) { c.globalAlpha = ak.light; c.drawImage(v.layers.lights, 0, 0, W, H); c.globalAlpha = 1; }
       drawScreen(c, state);
       drawShow(c, dt);
       drawSmoke(c, dt);

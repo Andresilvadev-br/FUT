@@ -293,7 +293,7 @@
     // cobrança ela volta pelo ar, como a reposição do gandula ou o toque de um jogador (só o desenho; a jogada usa o ponto).
     function place(x, y, glide = true) {
       const far = meters(d.ball.x, d.ball.y, x, y);
-      d.glide = glide && far > 1.2 && d.ended == null ? { fx: d.ball.x, fy: d.ball.y, fz: d.ball.z || 0, t: 0, dur: clamp(.22 + far / 38, .3, .85), h: Math.min(3.2, .4 + far / 9) } : null;
+      d.glide = glide && far > 1.2 && d.ended == null ? { fx: d.ball.x, fy: d.ball.y, fz: d.ball.z || 0, t: 0, dur: clamp(.25 + far / 26, .3, 1.2), h: Math.min(3.6, .4 + far / 8) } : null;
       d.ball.x = x; d.ball.y = y; d.ball.z = 0; d.flight = null; d.owner = null; d.drib = null;
     }
     function giveTo(p) {
@@ -1938,5 +1938,7 @@
       'drible-corte', 'arrancada', 'giro', 'tabelinha', 'tabela-dupla', 'enfiada', 'cobertura', 'diagonal', 'toque-toque', 'triangulacao', 'contra-ataque', 'contra-lancamento', 'contra-conducao']),
     link: Object.freeze(['tabela', 'inversao', 'recuo', 'conducao', 'parede', 'entre-linhas', 'apoio-lateral', 'protecao', 'saida-rapida', 'ligacao-direta']),
   });
-  window.BrasfcPitch = { create, FAMILIES, tickCredit, visualPressure, visualDelta };
+  // As 15 comemorações de gol (Ultra Celebration), na ordem em que aparecem em goalPlay.
+  const CELEBRATIONS = ['slide', 'crowd', 'arms', 'bench', 'badge', 'fetch', 'airplane', 'flip', 'knees', 'shush', 'dance', 'pile', 'heart', 'cradle', 'assist'];
+  window.BrasfcPitch = { create, FAMILIES, CELEBRATIONS, tickCredit, visualPressure, visualDelta };
 })();

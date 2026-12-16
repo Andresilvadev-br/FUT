@@ -19494,6 +19494,30 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.19.0",
+    date: "2026-12-16",
+    title: "Next Generation · Etapa 13 de 15: Validação e testes, e o jogo noturno 14x mais leve",
+    summary: "Toda a Next Generation agora é conferida por um único comando, com o motor real e quadros reais, e gera um relatório. A validação achou dois problemas e os dois foram corrigidos: os refletores dos jogos noturnos pesavam cerca de 10 ms por quadro (agora 0,7 ms) e, no 8x, a bola voltava ao meio-campo depois do gol rápido demais.",
+    highlights: [
+      { demo: "steps", title: "Noite tão leve quanto o dia", text: "O brilho dos refletores passou a ser desenhado uma vez junto da arquibancada, em vez de uma camada de tela inteira por quadro: de cerca de 10 ms para 0,7 ms por quadro nas 20 arquiteturas, com a mesma imagem." },
+      { demo: "steps", title: "Validação completa", text: "231 testes, 20 estádios, 7 climas, torcida, 12 partidas com o motor real em 1x, 4x e 8x (82 mil quadros, nenhum jogador fora do campo, nenhum desfecho escondido) e MultiView com até 8 painéis sem quadro lento." }
+    ],
+    novidades: [
+      "tools/validate-nextgen.cjs: roda testes, galeria das 20 arquiteturas, climas, torcida e beira do campo, auditoria de jogadas com o motor real e MultiView, e grava relatorio.md e relatorio.json.",
+      "Testes de regras da Next Generation: botão e 2.5D como padrão, 100% offline, motor como autoridade, nada de emoji no visual, preferências antigas preservadas, números reais e MultiView sem jogo repetido."
+    ],
+    melhorias: [
+      "A bola volta ao ponto da saída depois do gol num arco mais natural, sem passar de velocidade real no 8x."
+    ],
+    otimizacoes: [
+      "Refletores de jogo noturno e de fim de tarde embutidos na camada da arquibancada: média de 0,61 ms por quadro nas 20 arquiteturas à noite (antes cerca de 10 ms).",
+      "MultiView medido: 1 jogo 0,7 ms, 4 jogos 3,1 ms (32 MB), 8 painéis 4,5 ms (63 MB), nenhum quadro lento."
+    ],
+    correcoes: [
+      "Bola que parecia teletransportar para o meio-campo depois do gol em 8x."
+    ]
+  },
+  {
     version: "2.18.0",
     date: "2026-12-16",
     title: "Next Generation · Etapa 12 de 15: Ultra Performance, MultiView mais leve",
@@ -20845,7 +20869,7 @@ var UltraMotionX = (() => {
     { title: "Ultra Cinematic", text: "Abertura da transmissão: tomada aérea do estádio e do entorno com selo AO VIVO, ônibus das delegações chegando com batedores, entrada pelo túnel com as escalações na tela e replays em três ângulos (câmera principal, plano aberto e atrás do gol). Configurável e com pulo por toque.", done: "2.16.0" },
     { title: "Ultra Atmosphere", text: "Jogos de manhã com sol baixo, fim de tarde que escurece durante a partida com refletores acendendo no segundo tempo, chuva que começa, aperta e alivia inclinada pelo vento, gramado que vai molhando com poças, neblina passando e o gramado gastando nas áreas ao longo do jogo.", done: "2.17.0" },
     { title: "Ultra Performance", text: "Fluidez: quadros no ritmo do monitor e resolução adaptativa (hotfixes 2.15.x), cache de camadas, MultiView 21% mais leve em memória, painéis fora da tela que param de desenhar e um benchmark de MultiView com quadros reais.", done: "2.18.0" },
-    { title: "Validação e testes", text: "Testes automáticos, visuais e de desempenho para arquiteturas, climas, jogadas, velocidades, MultiView e saves antigos." },
+    { title: "Validação e testes", text: "Validação completa num comando só (tools/validate-nextgen.cjs): 231 testes, as 20 arquiteturas à noite com lotação máxima, 7 climas e horários, torcida e beira do campo, 12 partidas com o motor real em 1x, 4x e 8x e MultiView com 1, 4 e 8 painéis. De quebra, o jogo noturno ficou 14 vezes mais leve.", done: "2.19.0" },
     { title: "Regras e compatibilidade", text: "Conferência final: jogadores de botão, 2.5D, 100% offline, saves antigos, multiplayer local, MultiView, pacotes gráficos e o motor como autoridade." },
     { title: "Entrega", text: "Relatório completo da atualização, números reais (arquiteturas, jogadas, benchmarks) e o changelog de todas as etapas." }
   ];
@@ -23602,7 +23626,7 @@ globalThis.SponsorArt = (() => {
     }
     function place(x, y, glide = true) {
       const far = meters(d.ball.x, d.ball.y, x, y);
-      d.glide = glide && far > 1.2 && d.ended == null ? { fx: d.ball.x, fy: d.ball.y, fz: d.ball.z || 0, t: 0, dur: clamp(0.22 + far / 38, 0.3, 0.85), h: Math.min(3.2, 0.4 + far / 9) } : null;
+      d.glide = glide && far > 1.2 && d.ended == null ? { fx: d.ball.x, fy: d.ball.y, fz: d.ball.z || 0, t: 0, dur: clamp(0.25 + far / 26, 0.3, 1.2), h: Math.min(3.6, 0.4 + far / 8) } : null;
       d.ball.x = x;
       d.ball.y = y;
       d.ball.z = 0;
@@ -25814,7 +25838,8 @@ globalThis.SponsorArt = (() => {
     ]),
     link: Object.freeze(["tabela", "inversao", "recuo", "conducao", "parede", "entre-linhas", "apoio-lateral", "protecao", "saida-rapida", "ligacao-direta"])
   });
-  window.BrasfcPitch = { create, FAMILIES, tickCredit, visualPressure, visualDelta };
+  const CELEBRATIONS = ["slide", "crowd", "arms", "bench", "badge", "fetch", "airplane", "flip", "knees", "shush", "dance", "pile", "heart", "cradle", "assist"];
+  window.BrasfcPitch = { create, FAMILIES, CELEBRATIONS, tickCredit, visualPressure, visualDelta };
 })();
 </script>
   <script>globalThis.UltraStadium = (() => {
@@ -27560,6 +27585,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return [c, g];
     }
     function buildStatic() {
+      var _a2;
       v.dirtyStatic = false;
       v.perf.static++;
       const { W, H, model } = v;
@@ -27583,10 +27609,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.layers = { back, pitch, front };
       buildCrowdFrames();
       v.flags = buildFlags();
-      if (model.time !== "dia" && model.time !== "manha" && v.q.glow) {
-        const [lights, lc] = layer();
-        drawLights(lc, model);
-        v.layers.lights = lights;
+      if (model.time !== "dia" && model.time !== "manha" && v.q.glow && ((_a2 = v.lights) == null ? void 0 : _a2.length)) {
+        if (model.time === "tarde") {
+          const [lit, lc] = layer();
+          lc.drawImage(front, 0, 0, W, H);
+          drawLights(lc, model);
+          v.layers.frontLit = lit;
+        } else drawLights(f, model);
       }
       v.glowSprites.clear();
     }
@@ -29350,16 +29379,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       drawWear(c, state);
       drawWet(c);
       drawAds(c);
-      c.drawImage(v.layers.front, 0, 0, W, H);
+      c.drawImage(v.atmo.light >= 0.5 && v.layers.frontLit ? v.layers.frontLit : v.layers.front, 0, 0, W, H);
       const ak = v.atmo;
       if (ak.dusk > 0) {
         c.fillStyle = "rgba(18,22,48," + (0.3 * ak.dusk).toFixed(3) + ")";
         c.fillRect(-W, -H, W * 3, H * 3);
-      }
-      if (v.layers.lights && ak.light > 0 && v.q.glow) {
-        c.globalAlpha = ak.light;
-        c.drawImage(v.layers.lights, 0, 0, W, H);
-        c.globalAlpha = 1;
       }
       drawScreen(c, state);
       drawShow(c, dt);
@@ -33624,7 +33648,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.18.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.19.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

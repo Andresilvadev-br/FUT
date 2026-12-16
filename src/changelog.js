@@ -3,6 +3,30 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.19.0',
+    date: '2026-12-16',
+    title: 'Next Generation · Etapa 13 de 15: Validação e testes, e o jogo noturno 14x mais leve',
+    summary: 'Toda a Next Generation agora é conferida por um único comando, com o motor real e quadros reais, e gera um relatório. A validação achou dois problemas e os dois foram corrigidos: os refletores dos jogos noturnos pesavam cerca de 10 ms por quadro (agora 0,7 ms) e, no 8x, a bola voltava ao meio-campo depois do gol rápido demais.',
+    highlights: [
+      { demo: 'steps', title: 'Noite tão leve quanto o dia', text: 'O brilho dos refletores passou a ser desenhado uma vez junto da arquibancada, em vez de uma camada de tela inteira por quadro: de cerca de 10 ms para 0,7 ms por quadro nas 20 arquiteturas, com a mesma imagem.' },
+      { demo: 'steps', title: 'Validação completa', text: '231 testes, 20 estádios, 7 climas, torcida, 12 partidas com o motor real em 1x, 4x e 8x (82 mil quadros, nenhum jogador fora do campo, nenhum desfecho escondido) e MultiView com até 8 painéis sem quadro lento.' }
+    ],
+    novidades: [
+      'tools/validate-nextgen.cjs: roda testes, galeria das 20 arquiteturas, climas, torcida e beira do campo, auditoria de jogadas com o motor real e MultiView, e grava relatorio.md e relatorio.json.',
+      'Testes de regras da Next Generation: botão e 2.5D como padrão, 100% offline, motor como autoridade, nada de emoji no visual, preferências antigas preservadas, números reais e MultiView sem jogo repetido.'
+    ],
+    melhorias: [
+      'A bola volta ao ponto da saída depois do gol num arco mais natural, sem passar de velocidade real no 8x.'
+    ],
+    otimizacoes: [
+      'Refletores de jogo noturno e de fim de tarde embutidos na camada da arquibancada: média de 0,61 ms por quadro nas 20 arquiteturas à noite (antes cerca de 10 ms).',
+      'MultiView medido: 1 jogo 0,7 ms, 4 jogos 3,1 ms (32 MB), 8 painéis 4,5 ms (63 MB), nenhum quadro lento.'
+    ],
+    correcoes: [
+      'Bola que parecia teletransportar para o meio-campo depois do gol em 8x.'
+    ]
+  },
+  {
     version: '2.18.0',
     date: '2026-12-16',
     title: 'Next Generation · Etapa 12 de 15: Ultra Performance, MultiView mais leve',
