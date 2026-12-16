@@ -886,7 +886,7 @@
         '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num col-side">' + a.side + '</td>' +
-        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b></td>' +
+        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b>' + (options.own && V2.formBoost(club,player) ? ' <small class="positive" title="Bônus temporário de boa fase">+' + V2.formBoost(club,player) + '</small>' : '') + (options.own && player.devYear===career.year && player.devGain ? ' <small class="muted" title="Evolução permanente nesta temporada">↑' + player.devGain + '</small>' : '') + '</td>' +
         '<td class="num energy" aria-label="' + player.fitness + '%"><span class="energy-meter">' + bar(player.fitness) +
         '<small>' + player.fitness + '%</small></span></td>' +
         '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
@@ -1852,41 +1852,56 @@
   // Camisa com os patrocinadores nos espaços: peito (master), material esportivo, manga e costas.
   const logoSrc = deal => { const def = deal?.sponsorId && V2.sponsorDef(career, deal.sponsorId); return def?.logo || (deal ? SponsorArt.logo(deal.name, deal.kind) : ''); };
   // Cores e listras da camisa lidas da imagem do banco (pequena demais para ampliar): a camisa é redesenhada nítida.
-  const kitLook = new Map();
+  // Cache por identidade do objeto, não por ID: patches/saves diferentes podem ter a mesma equipe.
+  const kitLook = new WeakMap();
+  function decodeKit(src) {
+    if (!/^data:image\/png;base64,/.test(src || '')) return Promise.resolve(null);
+    return new Promise(resolve => {
+      const image = new Image();
+      image.onerror = () => resolve(null);
+      image.onload = () => {
+        try {
+          const w = image.naturalWidth, h = image.naturalHeight;
+          if (!w || !h) return resolve(null);
+          const canvas = document.createElement('canvas');
+          canvas.width = w; canvas.height = h;
+          const ctx = canvas.getContext('2d'); ctx.drawImage(image,0,0);
+          resolve(UltraPitch.sampleKit(ctx.getImageData(0,0,w,h).data,w,h));
+        } catch { resolve(null); }
+      };
+      image.src = src;
+    });
+  }
+  function loadKitColors(club) {
+    if (!club) return Promise.resolve(null);
+    const sources = [club.kit,club.kit2,club.kit3];
+    const old = kitLook.get(club);
+    if (old && sources.every((src,i)=>src===old.sources[i])) return old.promise;
+    const record = { sources, look: null, ready: false };
+    kitLook.set(club,record);
+    record.promise = Promise.all(sources.map(decodeKit)).then(([first,second,third]) => {
+      record.look = first ? { ...first, alternates:[second&&{...second,number:2},third&&{...third,number:3}].filter(Boolean) } :
+        { a: club.color, b: club.colors?.[1] || '', stripes:'', alternates:[second&&{...second,number:2},third&&{...third,number:3}].filter(Boolean) };
+      record.ready = true;
+      return record.look;
+    });
+    return record.promise;
+  }
   function kitColors(club) {
-    if (kitLook.has(club.id)) return kitLook.get(club.id);
-    if (!/^data:image\/png;base64,/.test(club.kit || '')) return null;
-    kitLook.set(club.id, null);
-    const image = new Image();
-    image.onload = () => {
-      try {
-        const w = image.naturalWidth, h = image.naturalHeight, canvas = document.createElement('canvas');
-        canvas.width = w; canvas.height = h;
-        const ctx = canvas.getContext('2d'); ctx.drawImage(image, 0, 0);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const at = (x, y) => { const i = (Math.round(y) * w + Math.round(x)) * 4; return data[i + 3] > 200 ? [data[i], data[i + 1], data[i + 2]] : null; };
-        const buckets = new Map();
-        for (let y = h * .3; y < h * .9; y++) for (let x = w * .32; x < w * .68; x++) {
-          const c = at(x, y); if (!c) continue;
-          const key = c.map(v => v >> 5).join();
-          const b = buckets.get(key) || { n: 0, sum: [0, 0, 0] }; b.n++; c.forEach((v, i) => { b.sum[i] += v; }); buckets.set(key, b);
-        }
-        const ranked = [...buckets.values()].sort((x, y) => y.n - x.n).map(b => b.sum.map(v => Math.round(v / b.n)));
-        const dist = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-        const a = ranked[0], b = ranked.find(c => dist(c, a) > 90) || null;
-        if (!a) return;
-        const hex = c => '#' + c.map(v => v.toString(16).padStart(2, '0')).join('');
-        const runs = list => list.reduce((n, c, i) => n + (i && c !== list[i - 1] ? 1 : 0), 0);
-        const side = c => !b ? 0 : dist(c, a) <= dist(c, b) ? 0 : 1;
-        const column = [], line = [];
-        for (let y = h * .3; y < h * .9; y++) { const c = at(w / 2, y); if (c) column.push(side(c)); }
-        for (let x = w * .32; x < w * .68; x++) { const c = at(x, h * .6); if (c) line.push(side(c)); }
-        kitLook.set(club.id, { a: hex(a), b: b ? hex(b) : '', stripes: b && runs(column) >= 3 ? 'h' : b && runs(line) >= 3 ? 'v' : '' });
-        if ((route === 'career' && view === 'finances' && financeTab === 'patrocinio') || route === 'home') render();
-      } catch { /* imagem ilegível: fica a cor do clube */ }
-    };
-    image.src = club.kit;
+    if (!club) return null;
+    const record = kitLook.get(club);
+    if (record && [club.kit,club.kit2,club.kit3].every((src,i)=>src===record.sources[i])) return record.look;
+    if (!club.kit && !club.kit2 && !club.kit3) return null;
+    loadKitColors(club).then(() => {
+      if (!live && (route === 'home' || route === 'career' && view === 'finances' && financeTab === 'patrocinio')) render();
+      else if (!live && document.querySelector('[data-stadium-canvas]')) mountStadiumHero();
+    });
     return null;
+  }
+  async function preloadRoundKits(round) {
+    // Decodificação fora do loop de renderização, incluindo todos os painéis do MultiView.
+    const ids = new Set(round.entries.filter(entry=>entry.match).flatMap(entry=>[entry.fixture.home,entry.fixture.away]));
+    await Promise.all([...ids].map(id=>loadKitColors(teamOf(id))));
   }
   function kitShowcase(club) {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
@@ -3720,7 +3735,7 @@
     mm = live?.mms?.find(item => item.index === mm.index) || mm;
     if (!mm?.root.isConnected || !mm.el.lower) return;
     const entry = live.entries[mm.index], team = side ? teamOf(entry.fixture[side]) : null, kit = team ? kitColors(team) : null;
-    const el = mm.el.lower, color = kit?.primary || (side === 'away' ? '#e7e9ee' : '#c5fb79');
+    const el = mm.el.lower, color = mm.model?.kits?.[side] || kit?.a || (side === 'away' ? '#e7e9ee' : '#c5fb79');
     el.style.setProperty('--lc', color);
     el.innerHTML = '<b>' + esc(label) + '</b>' + (team ? '<span class="mm-lt-team">' + esc(shortName(team.name)) + '</span>' : '') + '<div class="mm-lt-body">' + body + '</div>';
     el.className = 'mm-lower show';
@@ -3739,7 +3754,7 @@
     const body = '<p class="lt-plantao">' + tag(home, 'home') + '<strong>' + sc.home + ' × ' + sc.away + '</strong>' + tag(away, 'away') + '</p><p>' + [minute, who].filter(Boolean).map(esc).join(' · ') + '</p>';
     for (const mm of others) {
       const el = mm.el.lower;
-      el.style.setProperty('--lc', kit?.primary || '#c5fb79');
+      el.style.setProperty('--lc', from.model?.kits?.[side] || kit?.a || '#c5fb79');
       el.innerHTML = '<b>Plantão · Gol</b><span class="mm-lt-team">' + esc(shortName(scorer.name)) + '</span><div class="mm-lt-body">' + body + '</div>';
       el.className = 'mm-lower show plantao';
       clearTimeout(mm.lowerTimer);
@@ -4644,7 +4659,7 @@
         stopLive();
         career = V2.prepareState(structuredClone(savedState));
         const round = career.liveLog && V2.resumeRound(career, career.liveLog);
-        if (round) startLive(round, career.liveLog.tick);
+        if (round) { await preloadRoundKits(round); startLive(round, career.liveLog.tick); }
         if (wasLive && live) live.focus = wasLive.focus;
         modal = null;
         if (route === 'career') render();
@@ -4669,7 +4684,7 @@
     const value = structuredClone(record.state);
     const fixedPositions = V2Packs.repairCareerPositions(value, imported);
     if (!value.sponsorDefs && imported?.catalog?.sponsors?.length && value.catalogName === imported.catalog.name) value.sponsorDefs = structuredClone(imported.catalog.sponsors);
-    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported);
+    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported) + V2Packs.repairCareerKits(value, imported);
     V2.prepareState(value);
     V2Saves.validate(value);
     const recovered = record.recovered;
@@ -4680,6 +4695,7 @@
     const coach = career.coaches[0], club = coach && career.clubs[coach.clubId];
     if (!career.liveLog) cinema.moment('load', { club, label: saves.find(save => save.id === target)?.label || club?.name || '', when: 'Temporada ' + career.year + ' · ' + dateOf(career.week) });
     if (round) {
+      await preloadRoundKits(round);
       startLive(round, career.liveLog.tick);
       render();
       announce('Rodada retomada no minuto ' + Math.min(90, Math.floor(career.liveLog.tick / 60) + 1) + '.');
@@ -4706,6 +4722,7 @@
     V2Saves.validate(value);
     V2Packs.repairCareerPositions(value, imported);
     V2Packs.seatCareerCoaches(value, imported);
+    V2Packs.repairCareerKits(value, imported);
     await createSave(V2.prepareState(value));
     navigate('saves');
     announce('Carreira importada.');
@@ -5076,6 +5093,7 @@
           await remember();
           await showWeek('Ir para o jogo');
           modal = null;
+          await preloadRoundKits(outcome.round);
           startLive(outcome.round);
           render();
           break;

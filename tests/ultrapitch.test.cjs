@@ -218,3 +218,37 @@ test('cadência próxima ao VSync não descarta frames de 59,94 Hz nem oscila em
   for(let i=0;i<36000;i++) if(UP.frameDue(clock, i*1000/59.94, UP.presentationCap(60,60))) frames++;
   assert.equal(frames,36000);
 });
+
+test('cores de uniformes: extração antes do jogo e reserva real para visitantes de cores semelhantes', () => {
+  const pixels=(a,b=null,vertical=false)=>{
+    const w=48,h=48,data=new Uint8ClampedArray(w*h*4);
+    for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+      if(x<10||x>37||y<9||y>43)continue;
+      const c=b&&Math.floor((vertical?x:y)/5)%2===0?b:a;
+      data.set([...c,255],(y*w+x)*4);
+    }
+    return UP.sampleKit(data,w,h);
+  };
+  const red=pixels([193,20,25],[15,15,15]), green=pixels([0,100,55]), blue=pixels([12,125,190],[15,15,15],true);
+  const yellow=pixels([245,201,20]), white=pixels([242,242,242]), black=pixels([15,15,15]);
+  assert.equal(red.a,'#c11419');
+  assert.equal(red.b,'#0f0f0f');
+  assert.equal(green.a,'#006437');
+  assert.equal(blue.a,'#0c7dbe');
+  const generic=(id)=>({id,name:id,color:'#ffffff',colors:['#ffffff','#000000']});
+  const flamengo=generic('bra/flamengo'),sport=generic('bra/sport');
+  const model=UP.stadiumFor(flamengo,sport,{homeLook:{...red,alternates:[white]},awayLook:{...red,alternates:[yellow,white]}});
+  assert.equal(model.home.primary,red.a);
+  assert.equal(model.away.primary,red.a,'torcida visitante mantém as cores do clube');
+  assert.equal(model.kits.home,red.a);
+  assert.equal(model.kits.away,yellow.a);
+  const reversed=UP.stadiumFor(sport,flamengo,{homeLook:{...red,alternates:[yellow]},awayLook:{...red,alternates:[white]}});
+  assert.equal(reversed.kits.home,red.a);
+  assert.equal(reversed.kits.away,white.a);
+  const third=UP.kitPair(UP.palette(flamengo,red),UP.palette(sport,{...red,alternates:[black,yellow]}));
+  assert.equal(third.away,yellow.a);
+  const distinct=UP.kitPair(UP.palette(flamengo,red),UP.palette(generic('bra/palmeiras'),green));
+  assert.equal(distinct.away,green.a);
+  const fallback=UP.kitPair(UP.palette(flamengo,red),UP.palette(sport,red));
+  assert.notEqual(fallback.away,red.a);
+});

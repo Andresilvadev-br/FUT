@@ -419,6 +419,7 @@ globalThis.V2Packs = (() => {
         stadium: safeString(config.stadium?.name, ''), state: /^[A-Z]{2}$/.test(config.state) ? config.state : '', strength, color, players,
         ...(youth.length ? { youth } : {}),
         ...(Number.isInteger(capacity) && capacity >= 1000 && capacity <= 120000 ? { capacity } : {}),
+        colors: Array.isArray(config.colors) ? config.colors.filter(c=>/^#[0-9a-f]{6}$/i.test(c)).slice(0,3) : [color],
         crest: png(merged.get(folder + 'crest.png')), kit: png(merged.get(folder + 'kit.png')),
         kit2: png(merged.get(folder + 'kit2.png')), kit3: png(merged.get(folder + 'kit3.png')) };
       (byCountry[code] ||= []).push(club);
@@ -608,5 +609,19 @@ globalThis.V2Packs = (() => {
     return corrected;
   }
 
-  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, seatCareerCoaches, playerPosition };
+  // Recupera uniformes ausentes em carreiras anteriores, sem sobrescrever personalizações.
+  function repairCareerKits(state, pack) {
+    if (!pack?.catalog || state.catalogName !== pack.catalog.name) return 0;
+    let fixed=0;
+    for (const club of Object.values(state.clubs || {})) {
+      const source=pack.catalog.clubs?.[club.id] || pack.catalog.reserves?.[club.id];
+      if (!source) continue;
+      for(const key of ['kit','kit2','kit3','colors']) {
+        if (!club[key] && source[key]) { club[key]=source[key]; fixed++; }
+      }
+    }
+    return fixed;
+  }
+
+  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, repairCareerKits, seatCareerCoaches, playerPosition };
 })();
