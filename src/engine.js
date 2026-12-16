@@ -17,8 +17,9 @@ globalThis.V2 = (() => {
   const CALM_CARDS = 'v2-football-9';
   // Revisão 10: igual à 9, com acréscimos na medida do futebol real (não mais 5 a 8 minutos em todo jogo).
   const SHORT_STOPPAGE = 'v2-football-10';
-  const FOOTBALL_VERSION = 'v2-football-11';
-  const fastCore = revision => revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
+  const SHOT_REALISM = 'v2-football-11';
+  const FOOTBALL_VERSION = 'v2-football-12';
+  const fastCore = revision => revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = revision => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
@@ -981,7 +982,15 @@ globalThis.V2 = (() => {
   // Tática avançada desativada: instruções finas, funções, ordens individuais e liberdade guardadas em saves antigos
   // deixam de valer; o time joga com formação, mentalidade, estilo, marcação e corredor de ataque.
   const ADVANCED_TACTICS = globalThis.BRASFC_ADVANCED_TACTICS === true;
-  function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false, human = false) {
+  // Boa fase: bônus exclusivamente temporário, não altera valor de mercado ou força permanente.
+  function formBoost(club, player) {
+    const run = club.formRun || [];
+    if (run.length < 3 || player.injury || player.rehab || player.fitness < 60) return 0;
+    const points = run.reduce((a,b)=>a+b,0), share = points / (run.length * 3);
+    if (share < .65 || (player.confidence || 0) < 0 || (player.formApps || 0) < 2) return 0;
+    return Math.min(3, 99 - player.skill, Math.max(0, 1 + Number(share >= .8) + Number(share >= .93 && player.confidence >= 2)));
+  }
+  function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false, human = false, boostedForm = false) {
     const all = eligible || club.players.filter(player => available(player, fixture));
     const squad = all.map((player, index) => squadPlayer(player, index, positionAware));
     const base = instructionsFor(club.tactic);
@@ -1003,6 +1012,10 @@ globalThis.V2 = (() => {
       players: squad.map((player, index) => {
         const retained = ready?.[index];
         const attributes = retained ? { ...player.attributes } : player.attributes;
+        if (retained && human && boostedForm) {
+          const bonus = formBoost(club, all[index]);
+          if (bonus > 0) for (const key of Object.keys(attributes)) attributes[key] = clamp(attributes[key] + bonus, 1, 99);
+        }
         if (retained) {
           // Confiança, experiência e regularidade modulam leitura e controle, sem mudar a força do cadastro.
           attributes.decisoes = clamp(attributes.decisoes + retained.experience * .25 + retained.consistency * .24, 1, 99);
@@ -1075,7 +1088,7 @@ globalThis.V2 = (() => {
     const alternate = context.equilibrium !== false;
     if (human) {
       const lineup = lineUp(club, fixture, alternate);
-      return { lineup, setup: lineup.length === 11 ? teamSetup(club, fixture, lineup, shortRest, true, undefined, context.positionAware, true) : null };
+      return { lineup, setup: lineup.length === 11 ? teamSetup(club, fixture, lineup, shortRest, true, undefined, context.positionAware, true, context.formBoost && !club.nation) : null };
     }
     const profile = M.COACH_PROFILES[club.tactic.coach] || clubProfile(club);
     const players = club.players.filter(player => available(player, fixture));
@@ -2993,7 +3006,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {}), ...(revision === FOOTBALL_VERSION ? { realisticShots: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM ? { realisticShots: true } : {}), ...(revision === FOOTBALL_VERSION ? { formBoost: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -3100,6 +3113,26 @@ globalThis.V2 = (() => {
     if (state.complete || round.week !== state.week || round.year !== state.year) throw Error('Esta rodada já foi encerrada.');
     const healing = new Set(Object.values(state.clubs).flatMap(club => club.players.filter(player => player.injury > 0).map(player => player.id)));
     const results = round.entries.map(entry => settleFixture(state, entry));
+    const managed = new Set(state.coaches.map(coach => coach.clubId));
+    for (const result of results) {
+      if (result.forfeit) continue;
+      const rows = resultPlayers(result) || {};
+      for (const side of ['home','away']) {
+        const club = state.clubs[result[side]];
+        if (!club || !managed.has(club.id)) continue;
+        const points = result.hg === result.ag ? 1 : (side === 'home' ? result.hg > result.ag : result.ag > result.hg) ? 3 : 0;
+        club.formRun = [...(club.formRun || []), points].slice(-5);
+        for (const player of club.players) {
+          const minutes = rows[player.id]?.min || 0;
+          player.formApps = minutes >= 20 ? Math.min(5,(player.formApps || 0)+1) : Math.max(0,(player.formApps || 0)-1);
+          if (minutes > 0) {
+            const quality = clamp(.8 + ((rows[player.id].rating || 6.5)-6)*.12,.75,1.2);
+            const games = clamp(state.lastWeek*.65,16,42);
+            humanDevelopment(state,player,5.8/games * Math.min(1,minutes/90) * quality * developmentAge(player.age));
+          }
+        }
+      }
+    }
     for (const result of results) if (!result.cup && !result.forfeit) { const invasion = pitchInvasion(state, result, result.hg, result.ag); if (invasion) result.invasion = invasion; }
     for (const result of results) if (!result.cup) updateTable(state, result);
     applyCupResults(state, results);
@@ -3542,6 +3575,7 @@ globalThis.V2 = (() => {
     pruneFreeAgents(state);
     for (const club of Object.values(state.clubs)) {
       club.lastTrainingWeek = 0;
+      delete club.formRun;
       for (const player of club.players) {
         if (player.apps) {
           player.record ||= { goals: 0, assists: 0, seasons: 0, bestGoals: 0 };
@@ -3551,7 +3585,9 @@ globalThis.V2 = (() => {
           player.record.bestGoals = Math.max(player.record.bestGoals, player.goals);
         }
         player.age++;
-        player.skill = clamp(player.skill + seasonGrowth(state, player), 32, Math.max(player.skill, 96));
+        const growth = seasonGrowth(state, player);
+        player.skill = clamp(player.skill + (player.devYear === state.year ? Math.min(0,growth) : growth), 32, Math.max(player.skill, 96));
+        delete player.devYear; delete player.devGain; delete player.devXP; delete player.formApps;
         player.fitness = 100;
         delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
@@ -3868,6 +3904,23 @@ globalThis.V2 = (() => {
     for (let next = week; next <= last; next++) club.ct.plan[next] = [...days];
     return last - week;
   }
+  const developmentAge = age => age <= 25 ? 1 : age <= 29 ? .9 : age <= 32 ? .65 : .35;
+  // XP fracionário persistido no save; limite anual por atleta, mesmo após transferências.
+  function humanDevelopment(state, player, amount) {
+    if (player.devYear !== state.year) {
+      player.devYear = state.year;
+      player.devGain = Math.min(9, player.tg || 0);
+      player.devXP = 0;
+    }
+    const before = player.skill;
+    player.devXP = Math.min(9 - player.devGain, (player.devXP || 0) + Math.max(0,amount));
+    while (player.devXP >= 1 && player.devGain < 9 && player.skill < 96) {
+      player.devXP -= 1; player.devGain++; player.skill++;
+      player.peak = Math.max(player.peak || 0, player.skill);
+    }
+    if (player.skill >= 96 || player.devGain >= 9) player.devXP = 0;
+    return player.skill - before;
+  }
   function trainClub(state, club, human = false) {
     if (!club?.ct || club.guest || state.complete || club.lastTrainingWeek === state.week) return null;
     const ct = club.ct, benefits = staffBenefits(club), plan = weekPlan(state, club, state.week, human);
@@ -3892,6 +3945,12 @@ globalThis.V2 = (() => {
         player.matchLoad = clamp((player.matchLoad || 0) + (info.load > 0 ? info.load * careful : info.load) * unit, 0, 100);
         const weight = info.skill?.[engineProfile(player).pos] || 0;
         if (!weight) continue;
+        if (human && state.coaches.some(coach=>coach.clubId===club.id)) {
+          const gain = 2.3 / Math.max(1,state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? .5 : 1);
+          trained++; gained += gain*100;
+          if (humanDevelopment(state,player,gain)) up.push([player.id,player.name,player.skill]);
+          continue;
+        }
         const gain = pace * weight * unit * benefits.training * trainingAge(player.age) * clamp((100 - player.skill) / 25, .3, 1.2) * careful * (energy < 60 ? .5 : 1);
         trained++;
         gained += gain;
@@ -5923,7 +5982,7 @@ globalThis.V2 = (() => {
     return Object.values(state.clubs).flatMap(club => club.players.filter(player => player.loan?.from === clubId).map(player => ({ player, club })));
   }
 
-  return { resultPlayers, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
+  return { resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
