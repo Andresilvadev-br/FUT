@@ -1,0 +1,52 @@
+name: Validar UltraPitch em 4x e 8x
+on:
+  push:
+    branches: ['fix/ultrapitch-high-speed-pacing']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ultrapitch-high-speed-validation
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar motor de referência
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Validar código, testes e build web
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm ci
+          node --check src/app.js
+          node --check src/pitch2d.js
+          npm test
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+          npm run build
+      - name: Preparar comparação do aplicativo
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          git fetch --depth=1 origin 863976fd341dc7ced0a3a485940f68c4b5df3c79
+          git worktree add --detach /tmp/highspeed-base FETCH_HEAD
+          cd /tmp/highspeed-base
+          npm ci
+          npm run build
+      - name: Medir 4x e 8x antes e depois
+        run: |
+          node tools/benchmark-highspeed.cjs /tmp/highspeed-base/dist/BRASFC-V2.html /tmp/highspeed-before.json
+          node tools/benchmark-highspeed.cjs dist/BRASFC-V2.html /tmp/highspeed-after.json
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: highspeed-results
+          path: /tmp/highspeed-*.json

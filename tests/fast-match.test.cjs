@@ -119,3 +119,48 @@ test('goleiro não finaliza em jogada e só bate pênalti se for batedor de verd
   }
   assert.ok(penalties > 20, 'houve pênaltis: ' + penalties);
 });
+
+test('calibração territorial reduz gols de fora sem suprimir gols na área ou penalidades', () => {
+  const teams = setups(career());
+  const measure = realisticShots => {
+    const total = { shots: 0, outsideShots: 0, goals: 0, outsideGoals: 0, insideGoals: 0, penalties: 0 };
+    for (let seed=1;seed<=1000;seed++) {
+      const match=new M.FastMatch({...teams, seed, context:{positionAware:true,calmCards:true,shortStoppage:true,realisticShots}});
+      match.runToEnd();
+      let shot=null;
+      for(const event of match.events) {
+        if(event.type==='shot') {
+          const look=event.visual?.look;
+          shot={side:event.side,penalty:event.data?.penalty,outside:!!look && (look.x<105-16.5 || Math.abs(look.y-34)>40.3/2)};
+          total.shots++;
+          if(shot.outside) total.outsideShots++;
+        } else if(event.type==='goal' && shot && shot.side===event.side && !event.data?.ownGoal) {
+          total.goals++;
+          if(shot.penalty) total.penalties++;
+          else if(shot.outside) total.outsideGoals++;
+          else total.insideGoals++;
+          shot=null;
+        }
+      }
+    }
+    return total;
+  };
+  const before=measure(false), after=measure(true);
+  console.log('SHOT_REALISM '+JSON.stringify({matches:1000,before,after,goalsPerOutsideGoal:after.goals/after.outsideGoals}));
+  assert.ok(after.outsideShots/after.shots < before.outsideShots/before.shots);
+  assert.ok(after.outsideGoals/after.goals < before.outsideGoals/before.goals);
+  assert.ok(after.outsideGoals > 0, 'gols de fora continuam possíveis');
+  assert.ok(after.outsideGoals/after.goals >= .023 && after.outsideGoals/after.goals <= .043, 'meta de aproximadamente 1 a cada 30 gols: '+after.outsideGoals+'/'+after.goals);
+  assert.ok(after.insideGoals >= before.insideGoals*.85, 'preserva chances na área');
+  assert.ok(after.goals >= before.goals*.80 && after.goals <= before.goals*1.25, 'não desequilibra o total');
+  assert.ok(after.penalties>0);
+});
+test('rodada em andamento na revisão 10 mantém calibração antiga ao carregar', () => {
+  const state=career();
+  const old=V.beginRound(state,'v2-football-10');
+  const fresh=V.beginRound(state);
+  assert.equal(old.engine,'v2-football-10');
+  assert.equal(fresh.engine,'v2-football-11');
+  assert.ok(old.entries.filter(e=>e.match).every(e=>!e.match.options.context.realisticShots));
+  assert.ok(fresh.entries.filter(e=>e.match).every(e=>e.match.options.context.realisticShots));
+});

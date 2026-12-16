@@ -1,46 +1,38 @@
 [
  {
-  "version": "2.15.0",
+  "version": "2.15.7",
   "date": "2026-12-15",
-  "title": "Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva",
-  "summary": "Em volta do gramado agora tem gente trabalhando o jogo inteiro: os dois bandeirinhas correm pela lateral na altura do penúltimo defensor e levantam a bandeira no impedimento, fotógrafos agachados atrás dos gols disparam flashes nas chances e nos gols, seguranças de colete laranja vigiam a torcida, um cinegrafista acompanha a bola num trilho e a equipe médica fica de plantão perto do banco. Técnicos, auxiliares, reservas aquecendo e gandulas continuam lá.",
+  "title": "Football Realism · Finalizações",
+  "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
   "items": [
-   "Bandeirinhas nas duas laterais acompanhando a linha de impedimento e levantando a bandeira quando o impedimento é marcado.",
-   "Fotógrafos agachados com câmera atrás dos dois gols, disparando flashes no gol e nas chances do lado deles.",
-   "Seguranças de colete laranja de costas para o campo, na frente da arquibancada e nas cabeceiras."
+   "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
   ]
  },
  {
-  "version": "2.14.0",
+  "version": "2.15.6",
   "date": "2026-12-15",
-  "title": "Next Generation · Etapa 8 de 15: Ultra Crowd, a torcida viva",
-  "summary": "A arquibancada agora tem roteiro: o estádio enche aos poucos até os 15 minutos, o mosaico sobe em etapas antes do jogo e na volta do intervalo, bandeirões passam por cima da torcida, a ola dá a volta quando o time da casa está tranquilo e o gol provoca avalanche. Os sinalizadores, as vaias, o abandono na goleada e a saída no fim continuam lá.",
+  "title": "UltraPitch 2D · Lightweight Checkpoint",
+  "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
   "items": [
-   "Entrada aos poucos: no aquecimento ainda tem lugar vazio e o estádio enche até os 15 minutos (a fila das catracas lá fora continua até os 30).",
-   "Mosaico em etapas antes do jogo e na volta do intervalo, em vez de ficar parado o jogo inteiro.",
-   "Bandeirões cobrindo vários setores seguidos, com as cores do clube (e um no setor visitante quando o gol é deles)."
+   "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
   ]
  },
  {
-  "version": "2.13.0",
+  "version": "2.15.5",
   "date": "2026-12-15",
-  "title": "Next Generation · Etapa 7 de 15: Ultra Celebration",
-  "summary": "Gol agora tem personalidade: 15 comemorações diferentes escolhidas pelo placar, reações de verdade de quem sofreu, apito final com o vencedor vibrando e o vencido no chão, e, quando a final é decidida no jogo, o capitão ergue a taça no meio-campo e o time dá a volta olímpica. Os jogadores continuam botões: só ganham braços enquanto comemoram.",
+  "title": "UltraPitch 2D · Background Save",
+  "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
   "items": [
-   "Comemorações novas: aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio (só fora de casa), apontar e abraçar o garçom.",
-   "O tom do placar escolhe a comemoração: empate ou virada explode, goleada é contida, quem ainda perde busca a bola no gol. A mesma não se repete em seguida.",
-   "Quem sofreu o gol reage: o defensor mais perto senta no gramado, dois põem as mãos na cabeça, o resto fica cabisbaixo e o capitão bate palmas para chamar o time."
+   "Salvamento do progresso em segundo plano com proteção de revisão e backup."
   ]
  },
  {
-  "version": "2.12.0",
+  "version": "2.15.4",
   "date": "2026-12-15",
-  "title": "Next Generation · Etapa 6 de 15: Football Motion, 33 famílias de jogada",
-  "summary": "A partida 2.5D ganhou repertório: cada lance que o motor cria (cruzamento, infiltração, contra-ataque, jogada individual, tabelinha, troca de passes) agora pode ser desenhado de várias formas, e o jogo corrido entre os lances ganhou novas jogadas de ligação. São 23 famílias de finalização e 10 de ligação. Quem finaliza, quem dá o passe, quem cruza e onde sai o chute continuam sendo os do motor.",
+  "title": "UltraPitch 2D · Anti-Stutter Audit",
+  "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
   "items": [
-   "Finalizações: construção, chute de fora, pivô, terceiro homem, sobra, cruzamento da linha de fundo, antecipado, recuado, inversão com cruzamento, ultrapassagem, drible e corte, arrancada por dois marcadores, giro de costas, tabelinha, tabela dupla, enfiada, cobertura, bola em diagonal, toque-toque, triangulação, contra-ataque, contra-ataque por lançamento e contra-ataque em condução.",
-   "Jogo corrido: tabela, inversão, recuo ao goleiro, condução do zagueiro, parede, passe entre linhas, apoio do lateral por fora, proteção de bola sob pressão, saída rápida e ligação direta.",
-   "A tática pesa na escolha: amplitude e laterais puxam inversões e ultrapassagens, passe curto puxa tabelas, passe longo puxa coberturas e lançamentos."
+   "Estatísticas incrementais e reaproveitamento dos quadros de replay."
   ]
  }
 ]

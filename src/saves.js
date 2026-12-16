@@ -1,6 +1,9 @@
 'use strict';
 
 globalThis.V2Saves = (() => {
+  // O HTML offline contém este script completo. O worker usa exatamente o mesmo
+  // validador, transações e formato de save; não duplica regras nem cria outro banco.
+  const source = globalThis.document?.currentScript?.textContent || '';
   const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
   const integer = (value, min) => Number.isSafeInteger(value) && value >= min;
   const has = (map, id) => typeof id === 'string' && Object.hasOwn(map, id);
@@ -29,6 +32,7 @@ globalThis.V2Saves = (() => {
   const indexKey = 'saves';
   const keyFor = id => 'save:' + id;
   const backupKey = id => 'save-backup:' + id;
+  const journalKey = id => 'save-live:' + id;
   const format = 2;
 
   function checkData(value, depth = 0, seen = new Set()) {
@@ -154,12 +158,16 @@ globalThis.V2Saves = (() => {
         invalid('histórico de temporadas');
       }
     }
-    const log = value.liveLog;
+    validateLiveLog(value.liveLog, value.year, value.week);
+    return value;
+  }
+
+  function validateLiveLog(log, year, week) {
     const interventionReasons = ['half', 'extra', 'extra-half', 'red', 'injury'];
-    if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 120000 ||
+    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 120000 ||
         !list(log.decisions, entry => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) &&
           entry.tick <= log.tick && ['home', 'away'].includes(entry.side) && object(entry.change)) ||
-        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4', 'v2-football-5', 'v2-football-6', 'v2-football-7', 'v2-football-8', 'v2-football-9', 'v2-football-10'].includes(log.engine)) ||
+        (log.engine !== undefined && !['0.5.3', 'v2-football-1', 'v2-football-2', 'v2-football-3', 'v2-football-4', 'v2-football-5', 'v2-football-6', 'v2-football-7', 'v2-football-8', 'v2-football-9', 'v2-football-10', 'v2-football-11'].includes(log.engine)) ||
         (log.stage !== undefined && !integer(log.stage, 0)) ||
         (log.panelTicks !== undefined && !list(log.panelTicks, tick => integer(tick, 0) && tick <= 10000 && tick <= log.tick)) ||
         (log.entryTicks !== undefined && (!object(log.entryTicks) || !Object.values(log.entryTicks).every(tick => integer(tick, 0) && tick <= 10000))) ||
@@ -173,8 +181,7 @@ globalThis.V2Saves = (() => {
         (log.reason != null && !interventionReasons.includes(log.reason)) ||
         (log.resumePaused !== undefined && typeof log.resumePaused !== 'boolean') ||
         (log.queue !== undefined && (!list(log.queue, item => object(item) && integer(item.entry, 0) && ['home', 'away'].includes(item.side) &&
-          interventionReasons.includes(item.reason)) || log.queue.length > 40)))) invalid('rodada ao vivo');
-    return value;
+          interventionReasons.includes(item.reason)) || log.queue.length > 40)))) throw Error('Carreira inválida: rodada ao vivo.');
   }
 
   function revision(record) {
@@ -213,6 +220,16 @@ globalThis.V2Saves = (() => {
     return { records, revision: next, saves: records[1][1] };
   }
 
+  // Checkpoint separado: nenhuma leitura, validação ou serialização do universo
+  // inteiro enquanto a partida roda. A revisão lógica continua monotônica.
+  function applyJournal(current, journal) {
+    if (!current || !journal || current.format !== format || revision(current) !== journal.baseRevision) return current;
+    const state = current.state, log = journal.log;
+    if (!state?.liveLog || !log || state.liveLog.engine !== log.engine ||
+        !integer(journal.revision, journal.baseRevision + 1)) throw Error('Registro de progresso incompatível.');
+    validateLiveLog(log, state.year, state.week);
+    return { ...current, revision: journal.revision, state: { ...state, liveLog: log } };
+  }
   function indexed(db) {
     function run(mode, keys, apply) {
       return new Promise((resolve, reject) => {
@@ -231,22 +248,132 @@ globalThis.V2Saves = (() => {
     return {
       list: () => run('readonly', [indexKey], (_, index) => Array.isArray(index) ? index : []),
       load: async id => {
-        try { return await run('readonly', [keyFor(id)], (_, current) => recover(current)); }
-        catch { return run('readonly', [keyFor(id), backupKey(id)], (_, current, backup) => recover(current, backup)); }
+        try { return await run('readonly', [keyFor(id), journalKey(id)], (_, current, journal) => recover(applyJournal(current, journal))); }
+        catch { return run('readonly', [keyFor(id), journalKey(id), backupKey(id)], (_, current, journal, backup) => {
+          try { return recover(applyJournal(current, journal), backup); }
+          catch (error) {
+            if (!journal || revision(current) !== journal.baseRevision) throw error;
+            const recovered = recover(current, backup);
+            return { ...recovered, revision: journal.revision, recovered: true };
+          }
+        }); }
       },
-      save: (id, state, summary, expected) => run('readwrite', [keyFor(id), indexKey], (store, current, index) => {
-        const result = updatedRecords(id, state, summary, expected, current, index);
+      checkpoint: (id, log, summary, expected) => run('readwrite', [indexKey, journalKey(id)], (store, index, previous) => {
+        const entries = Array.isArray(index) ? index : [];
+        const record = entries.find(item => item.id === id);
+        if (!record || record.revision !== expected || !integer(expected, 1)) throw Error('Esta carreira mudou em outra janela. Abra-a novamente.');
+        if (!log || record.year !== log.year || record.week !== log.week) throw Error('Registro de progresso incompatível.');
+        validateLiveLog(log, record.year, record.week);
+        const next = expected + 1;
+        const baseRevision = previous?.revision === expected ? previous.baseRevision : expected;
+        const saves = [{ ...summary, revision: next }, ...entries.filter(item => item.id !== id)];
+        store.put({ baseRevision, revision: next, log }, journalKey(id));
+        store.put(saves, indexKey);
+        return { revision: next, saves };
+      }),
+      save: (id, state, summary, expected) => run('readwrite', [keyFor(id), journalKey(id), indexKey], (store, current, journal, index) => {
+        let effective;
+        try { effective = applyJournal(current, journal); }
+        catch (error) {
+          if (!journal || revision(current) !== journal.baseRevision || expected !== journal.revision) throw error;
+          effective = { ...current, revision: expected }; // recovery from last full snapshot
+        }
+        const result = updatedRecords(id, state, summary, expected, effective, index);
         for (const [key, value] of result.records) store.put(value, key);
+        store.delete(journalKey(id));
         return result;
       }),
-      remove: (id, expected) => run('readwrite', [keyFor(id), indexKey], (store, current, index) => {
-        requireRevision(current, expected);
+      remove: (id, expected) => run('readwrite', [keyFor(id), journalKey(id), indexKey], (store, current, journal, index) => {
+        let effective;
+        try { effective = applyJournal(current, journal); }
+        catch (error) {
+          if (!journal || revision(current) !== journal.baseRevision || expected !== journal.revision) throw error;
+          effective = { ...current, revision: expected };
+        }
+        requireRevision(effective, expected);
         const saves = (Array.isArray(index) ? index : []).filter(entry => entry.id !== id);
         store.put(saves, indexKey);
         store.delete(keyFor(id));
         store.delete(backupKey(id));
+        store.delete(journalKey(id));
         return saves;
       })
+    };
+  }
+
+  // Executado no worker: lê a última carreira no IndexedDB, troca somente o
+  // registro da rodada e grava com a revisão esperada e backup habituais.
+  function workerMain() {
+    if (!Array.prototype.at) Object.defineProperty(Array.prototype, 'at', { value: function (i) { return this[i < 0 ? this.length + i : i]; }, configurable: true });
+    if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    let store;
+    try {
+      const open = indexedDB.open('BRASFC V2', 1);
+      open.onupgradeneeded = () => open.transaction.abort(); // nunca criar uma base paralela
+      open.onerror = open.onblocked = () => postMessage({ type: 'unavailable' });
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains('storage')) { db.close(); postMessage({ type: 'unavailable' }); return; }
+        store = globalThis.V2Saves.indexed(db);
+        db.onversionchange = () => { db.close(); store = null; postMessage({ type: 'unavailable' }); };
+        postMessage({ type: 'ready' });
+      };
+    } catch (error) { postMessage({ type: 'unavailable' }); }
+    globalThis.onmessage = async event => {
+      const { id, target, log, summary, expected } = event.data;
+      try {
+        if (!store) throw Error('Armazenamento em segundo plano indisponível.');
+        const record = await store.load(target);
+        const state = record.state;
+        if (record.recovered || record.revision !== expected || !state.liveLog ||
+            state.year !== log.year || state.week !== log.week || state.liveLog.engine !== log.engine) {
+          throw Error('O registro da rodada mudou. Use a gravação normal.');
+        }
+        state.liveLog = log;
+        const result = await store.save(target, state, summary, expected);
+        postMessage({ type: 'saved', id, revision: result.revision, saves: result.saves });
+      } catch (error) { postMessage({ type: 'error', id, message: String(error.message || error) }); }
+    };
+  }
+  function background() {
+    if (!source || typeof Worker !== 'function' || !globalThis.indexedDB) return null;
+    let worker, url, ready = false, closed = false, serial = 0;
+    const requests = new Map();
+    try {
+      url = URL.createObjectURL(new Blob([source, '\n;(', workerMain.toString(), ')();'], { type: 'text/javascript' }));
+      worker = new Worker(url);
+    } catch (error) { if (url) URL.revokeObjectURL(url); return null; }
+    const revoke = () => { if (url) { URL.revokeObjectURL(url); url = null; } };
+    const close = () => {
+      if (closed) return;
+      ready = false; closed = true; revoke(); worker.terminate();
+      for (const item of requests.values()) item.reject(Error('Worker de salvamento indisponível.'));
+      requests.clear();
+    };
+    worker.onerror = event => { event.preventDefault(); close(); };
+    worker.onmessageerror = close;
+    worker.onmessage = event => {
+      const data = event.data;
+      if (data.type === 'ready') { ready = true; revoke(); return; }
+      if (data.type === 'unavailable') { close(); return; }
+      const item = requests.get(data.id);
+      if (!item) return;
+      requests.delete(data.id);
+      if (data.type === 'saved') item.resolve(data);
+      else item.reject(Error(data.message || 'Falha no salvamento em segundo plano.'));
+    };
+    return {
+      get ready() { return ready && !closed; },
+      checkpoint(target, log, summary, expected) {
+        if (!ready || closed) return Promise.reject(Error('Worker de salvamento indisponível.'));
+        return new Promise((resolve, reject) => {
+          const id = ++serial;
+          requests.set(id, { resolve, reject });
+          try { worker.postMessage({ id, target, log, summary, expected }); }
+          catch (error) { requests.delete(id); reject(error); }
+        });
+      },
+      close
     };
   }
 
@@ -291,5 +418,5 @@ globalThis.V2Saves = (() => {
     };
   }
 
-  return { validate, indexed, local };
+  return { validate, indexed, local, background };
 })();

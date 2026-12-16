@@ -158,3 +158,63 @@ test('Next Generation etapa 4: melhorias e obras aparecem no modelo do estádio'
   const own = UP.stadiumFor(home, away, { capacity: 20000, arena: { ...base, architecture: 'ferradura' } });
   assert.equal(own.architecture, 'ferradura');
 });
+
+
+test('frame pacing mantém a taxa em monitores divisíveis e não divisíveis pelo limite', () => {
+  for (const [hz, cap] of [[60, 60], [90, 60], [120, 60], [144, 120], [165, 120], [240, 120], [500, 120], [60, 30], [60, 120], [144, 0]]) {
+    const clock = {}, frames = [];
+    for (let i = 0; i < hz * 10; i++) {
+      const now = 1 + i * 1000 / hz;
+      if (UP.frameDue(clock, now, cap)) frames.push(now);
+    }
+    const expected = Math.min(hz, cap || hz) * 10;
+    assert.ok(Math.abs(frames.length - expected) <= 1, hz + ' Hz / ' + cap + ' FPS: ' + frames.length);
+    for (let i = 1; i < frames.length; i++) {
+      const maxGap = Math.ceil(hz / Math.min(hz, cap || hz)) * 1000 / hz + .01;
+      assert.ok(frames[i] - frames[i - 1] <= maxGap, 'intervalo inesperado');
+    }
+  }
+});
+
+test('frame pacing não acumula quadros após pausa nem após trocar o perfil', () => {
+  const clock = {};
+  assert.equal(UP.frameDue(clock, 0, 60), true);
+  assert.equal(UP.frameDue(clock, 8, 60), false);
+  assert.equal(UP.frameDue(clock, 400, 60), true);
+  assert.equal(UP.frameDue(clock, 401, 60), false);
+  assert.equal(UP.frameDue(clock, 402, 120), true);
+  assert.equal(UP.frameDue(clock, 403, 120), false);
+  assert.equal(UP.frameDue(clock, 404, 0), true);
+  assert.equal(UP.frameDue(clock, 405, 0), true);
+});
+
+
+test('render budget reduces pixel load before sustained drops, with slow recovery', () => {
+  const b = {};
+  for (let i = 0; i < 4; i++) UP.renderBudget(b, i * 17, 14, 17, 60, 1000 / 60);
+  assert.equal(b.scale, .88);
+  for (let i = 0; i < 20; i++) UP.renderBudget(b, 100 + i * 17, 20, 33, 60, 1000 / 60);
+  assert.equal(b.scale, .88, 'no repeated reallocations during cooldown');
+  for (let i = 0; i < 120; i++) UP.renderBudget(b, 600 + i * 17, 20, 33, 60, 1000 / 60);
+  assert.equal(b.scale, .65, 'quality has a lower bound');
+  for (let i = 0; i < 300; i++) UP.renderBudget(b, 3000 + i * 17, 2, 17, 60, 1000 / 60);
+  assert.equal(b.scale, .71, 'recovers only after five seconds of headroom');
+});
+
+test('render budget does not mistake normal non-divisible refresh cadence for stalls', () => {
+  const b = {};
+  for (let i = 0; i < 1000; i++) UP.renderBudget(b, i * 10, 2, i % 5 === 0 ? 1000 / 72 : 1000 / 144, 120, 1000 / 72);
+  assert.equal(b.scale, 1);
+});
+
+test('cadência próxima ao VSync não descarta frames de 59,94 Hz nem oscila em divisores estáveis', () => {
+  assert.equal(UP.presentationCap(60,60),0);
+  assert.equal(UP.presentationCap(60,59.94),0);
+  assert.equal(UP.presentationCap(120,120),0);
+  assert.equal(UP.presentationCap(120,240),120);
+  assert.equal(UP.presentationCap(120,500),125);
+  assert.equal(UP.presentationCap(60,120),60);
+  const clock = {}; let frames = 0;
+  for(let i=0;i<36000;i++) if(UP.frameDue(clock, i*1000/59.94, UP.presentationCap(60,60))) frames++;
+  assert.equal(frames,36000);
+});

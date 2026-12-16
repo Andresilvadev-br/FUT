@@ -16,8 +16,9 @@ globalThis.V2 = (() => {
   // Revisão 9: mesmo motor rápido da 8, com expulsões na frequência do futebol real.
   const CALM_CARDS = 'v2-football-9';
   // Revisão 10: igual à 9, com acréscimos na medida do futebol real (não mais 5 a 8 minutos em todo jogo).
-  const FOOTBALL_VERSION = 'v2-football-10';
-  const fastCore = revision => revision === FOOTBALL_VERSION || revision === CALM_CARDS || revision === UNIFIED_FAST;
+  const SHORT_STOPPAGE = 'v2-football-10';
+  const FOOTBALL_VERSION = 'v2-football-11';
+  const fastCore = revision => revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = revision => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ['GOL', 'DEF', 'MEI', 'ATA'];
   // Formações, mentalidades e estilos são os do motor original (com as posições de cada slot).
@@ -2967,7 +2968,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION ? { shortStoppage: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {}), ...(revision === FOOTBALL_VERSION ? { realisticShots: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -3194,23 +3195,47 @@ globalThis.V2 = (() => {
     return { label, half: match.half, period, progress: match.finished ? 1 : Math.min(1, match.elapsedMinute / end) };
   }
   const matchViews = new WeakMap();
+  // O histórico do motor cresce durante a partida. Agrega apenas os eventos novos.
+  // Mantém xG bruto separado para reproduzir exatamente o arredondamento do motor.
+  function liveEventStats(match, cached) {
+    const events = match.events;
+    if (!cached || cached.source !== events || cached.count > events.length ||
+        (cached.count && cached.last !== events[cached.count - 1])) {
+      cached = { source: events, count: 0, last: null, stats: M.teamStatsFromEvents([]), xg: { home: 0, away: 0 } };
+    }
+    if (cached.count === events.length) return cached;
+    const delta = events.slice(cached.count);
+    const stats = M.teamStatsFromEvents(delta);
+    for (const e of delta) if (e.type === 'shot' && (e.side === 'home' || e.side === 'away')) cached.xg[e.side] += Number(e.data?.xg ?? 0);
+    for (const side of ['home', 'away']) {
+      for (const key of Object.keys(stats[side])) if (key !== 'xg') cached.stats[side][key] += stats[side][key];
+      cached.stats[side].xg = Math.round(cached.xg[side] * 100) / 100;
+    }
+    cached.count = events.length; cached.last = events.at(-1);
+    return cached;
+  }
   function liveView(match) {
     const cached = matchViews.get(match);
-    if (cached?.tick === match.tick && cached.events === match.events.length) return cached.view;
-    const stats = M.teamStatsFromEvents(match.events);
+    if (cached?.tick === match.tick && cached.source === match.events && cached.events === match.events.length && cached.last === match.events.at(-1)) return cached.view;
+    const aggregates = liveEventStats(match, cached?.aggregates), stats = aggregates.stats;
     const total = match.possession.home + match.possession.away;
     const halfEnd = match.periodStarts?.[1] || 0;
     const extra = match.periodStarts?.slice(2) || [];
     const side = key => ({ goals: match.score[key], possession: total ? Math.round(match.possession[key] / total * 100) : 50, shots: stats[key].shots, onTarget: stats[key].shotsOnTarget,
       offTarget: Math.max(0, stats[key].shots - stats[key].shotsOnTarget), tackles: stats[key].tackles, passErrors: stats[key].passes - stats[key].passesCompleted,
       xg: stats[key].xg, corners: stats[key].corners, fouls: stats[key].fouls, yellows: stats[key].yellows, reds: stats[key].reds });
-    const highlights = match.events.filter(event => highlightTypes.has(event.type) && event.side).map(event => {
+    const periodKey = [halfEnd, ...extra].join('|');
+    const reusable = cached?.source === match.events && cached.events <= match.events.length &&
+      (!cached.events || cached.last === match.events[cached.events - 1]) && cached.periodKey === periodKey;
+    const previous = reusable ? cached.view.highlights : [];
+    const additions = match.events.slice(reusable ? cached.events : 0).filter(event => highlightTypes.has(event.type) && event.side).map(event => {
       const when = clockOf(event.tick, halfEnd, extra);
       return { type: event.type, side: event.side, minute: when.minute, label: when.label, half: when.half || (!halfEnd || event.tick < halfEnd ? 1 : 2), name: (match.player(event.player)?.name || '') + (event.data?.ownGoal ? ' (contra)' : ''), other: event.other ? match.player(event.other)?.name || '' : '' };
     });
+    const highlights = additions.length ? previous.concat(additions) : previous;
     const view = { clock: liveClock(match), home: side('home'), away: side('away'),
       possession: total ? Math.round(match.possession.home / total * 100) : 50, highlights };
-    matchViews.set(match, { tick: match.tick, events: match.events.length, view });
+    matchViews.set(match, { tick: match.tick, events: match.events.length, source: match.events, last: match.events.at(-1), periodKey, aggregates, view });
     return view;
   }
   // Atletas em campo e no banco de um lado, com a energia do momento (tela de substituição).

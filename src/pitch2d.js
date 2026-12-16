@@ -31,6 +31,21 @@
     return list[list.length - 1];
   }
 
+  // Relógio 2.5D: 9 ticks a cada 250 ms em 1x, repartidos por quadro.
+  // O crédito é limitado: depois de uma interrupção não dispara uma rajada de cálculos.
+  function tickCredit(credit, elapsed, speed, pressure = 1) {
+    const rate = 36 * Math.max(1, speed) * Math.max(0, Math.min(1, pressure));
+    return Math.min(Math.max(2, rate * .12), Math.max(0, credit || 0) + Math.min(50, Math.max(0, elapsed)) * rate / 1000);
+  }
+  // Reduz o ritmo da simulação de forma contínua antes de a fila visual ficar enorme.
+  function visualPressure(lag, backlog) {
+    const load = Math.max(0, (lag - 65) / 155, (backlog - 5) / 20);
+    return Math.max(.12, 1 - Math.min(.88, load));
+  }
+  // Física visual não deve receber um salto de vários décimos de segundo em 8x.
+  function visualDelta(elapsed, scale) {
+    return Math.min(.12, Math.max(0, elapsed) / 1000 * Math.max(0, Math.min(6, scale)));
+  }
   function create() {
     const d = {
       players: new Map(), ball: { x: 50, y: 50, z: 0 }, owner: null, poss: 'home', flight: null,
@@ -855,7 +870,8 @@
       const header = Boolean(shot?.data?.header || outcome?.data?.header);
       const build = shot?.data?.buildup || outcome?.data?.buildup || null;
       const steps = [];
-      // Bola já no último terço com o time atacando (cruzamento, falta): finaliza direto.
+      const target = build?.at ? shotSpot(side, header, false, build.at) : null;
+      // Bola já no último terço: só finaliza direto se o ponto do motor for respeitado.
       const ready = () => d.poss === side && ballU(side) >= 62 && ownerP()?.side === side;
       steps.push(S(0, () => fire(shot)));
       // Gol anulado por impedimento: a jogada mostra o finalizador recebendo à frente da linha da zaga.
@@ -865,9 +881,23 @@
         if (ready()) {
           const own = ownerP();
           if (own === shooter) return [];
-          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
+          return [passTo(shooter, () => target || [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
         }
         return buildPlay(side, shooter, assist, header, build);
+      }));
+      if (!offside && target) steps.push(lazy(() => {
+        // Não transforma uma chance de dentro da área em um chute de 25 metros.
+        // O atacante conduz até o ponto, sem teleportar bola/jogador nem congelar a defesa.
+        const carry = lazy(() => {
+          const distance = meters(shooter.x, shooter.y, target[0], target[1]);
+          if (distance < 1.2 && atBall(shooter)) return [];
+          return [reach(shooter), S(Math.max(.65, distance / 6 + .7), () => { giveTo(shooter); d.drib = { x: target[0], y: target[1] }; }, {
+            pace: 1.2, done: () => d.stepT > .15 && meters(shooter.x, shooter.y, target[0], target[1]) < .8, end: () => { d.drib = null; }
+          })];
+        });
+        if (ownerP() === shooter) return [carry];
+        if (ownerP()?.side === side) return [passTo(shooter, () => target, { speed: 34, loft: header ? 6 : 0 }), carry];
+        return [winBall(side), lazy(() => ownerP() === shooter ? [carry] : [passTo(shooter, () => target, { speed: 34 }), carry])];
       }));
       steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
@@ -917,8 +947,12 @@
     function shotSpot(side, header, far = false, at = null) {
       // Ponto real do chute no motor (dentro de limites seguros para a trajetória).
       if (at) {
-        const u = clamp(U(side, at[0]), header ? 86 : 70, 95), v = clamp(V(side, at[1]), header ? 38 : 18, header ? 62 : 82);
-        return [X(side, u), Y(side, v)];
+        // Coordenadas percentuais do campo de 105 × 68 m. A área começa em 84,29%.
+        const rawU = U(side, at[0]), rawV = V(side, at[1]);
+        const boxU = 100 - 16.5 / 105 * 100, boxV = 40.32 / 68 * 50;
+        const inside = rawU >= boxU && Math.abs(rawV - 50) <= boxV;
+        const u = clamp(rawU, inside ? boxU + 2 : 64, 95), v = clamp(rawV, inside ? 50 - boxV + 2 : 5, inside ? 50 + boxV - 2 : 95);
+        return [X(side, !inside && Math.abs(v - 50) <= boxV ? Math.min(u, boxU - 2) : u), Y(side, v)];
       }
       return header ? [X(side, rand(87, 93)), Y(side, rand(40, 60))] : far ? [X(side, rand(73, 79)), Y(side, rand(36, 64))] : [X(side, rand(80, 89)), Y(side, rand(33, 67))];
     }
@@ -1550,7 +1584,8 @@
       const owner = ownerP();
       // Pressão: quantos vão na bola depende da tática de quem defende (e da altura da bola no campo);
       // logo depois de perder a bola, quem "pressiona após perder" fecha em três.
-      const pressers = new Set();
+      const pressers = d.presserSet || (d.presserSet = new Set());
+      pressers.clear();
       // Também durante uma jogada coreografada: quem não tem papel no lance continua marcando.
       if (d.press && owner && d.ended == null) {
         const def = other(owner.side), t = T(def), deep = U(def, ball.x);
@@ -1562,7 +1597,7 @@
         d.pressCount = n;
       }
       // altura da última linha de quem defende: média dos zagueiros e laterais (para a linha subir e descer junta)
-      d.lineU = { home: null, away: null };
+      d.lineU ||= { home: null, away: null }; d.lineU.home = d.lineU.away = null;
       if (owner) { const def = other(owner.side), backs = field(def).filter(p => p.f < .3 && !d.over?.(p)); if (backs.length >= 2) d.lineU[def] = backs.reduce((sum, p) => sum + U(def, p.x), 0) / backs.length; }
       const loose = !owner && !d.flight && d.ended == null;
       const chaser = loose && !d.over ? nearest(field(d.poss), ball.x, ball.y) : null;
@@ -1675,13 +1710,15 @@
     const SEP_MATE = 1.5, SEP_RIVAL = 1.1;
     function separate(dt) {
       if (d.intro || d.ended != null) return;
-      const list = [];
+      const list = d.separateList || (d.separateList = []); list.length = 0;
       for (const p of d.players.values()) if (!p.stretcher && !(p.pose && p.poseUntil > d.t) && p.id !== d.owner && p.id !== d.flight?.to) list.push(p);
       const k = Math.min(1, dt * 6);
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], want = a.side === b.side ? SEP_MATE : SEP_RIVAL;
-        const dx = (b.x - a.x) * MX, dy = (b.y - a.y) * MY, dist = Math.hypot(dx, dy);
-        if (dist >= want) continue;
+        const dx = (b.x - a.x) * MX, dy = (b.y - a.y) * MY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= want * want) continue;
+        const dist = Math.sqrt(d2);
         const nx = dist > .01 ? dx / dist : Math.cos(a.seed - b.seed), ny = dist > .01 ? dy / dist : Math.sin(a.seed - b.seed);
         const push = (want - dist) * .5 * k, wa = a.keeper ? .2 : 1, wb = b.keeper ? .2 : 1, tot = wa + wb;
         a.x -= nx * push * 2 * wa / tot / MX; a.y -= ny * push * 2 * wa / tot / MY;
@@ -1715,7 +1752,9 @@
       const r = d.replay, rec = r?.frames || d.rec;
       if (!r || !rec?.length) return null;
       const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
-      let i = rec.findIndex(f => f.t > at); if (i < 0) i = rec.length - 1;
+      // Busca binária do quadro gravado, preservando a interpolação e a ordem dos frames.
+      let lo = 0, hi = rec.length; while (lo < hi) { const mid = (lo + hi) >>> 1; if (rec[mid].t > at) hi = mid; else lo = mid + 1; }
+      const i = Math.min(lo, rec.length - 1);
       const b = rec[i], a = rec[Math.max(0, i - 1)], k = b.t > a.t ? clamp((at - a.t) / (b.t - a.t), 0, 1) : 1;
       const lerp = (u, w) => u + (w - u) * k, players = new Map(), before = new Map(a.players.map(p => [p.id, p]));
       for (const q of b.players) { const o = before.get(q.id) || q; players.set(q.id, { ...q, x: lerp(o.x, q.x), y: lerp(o.y, q.y) }); }
@@ -1843,10 +1882,13 @@
         // trave, fora), pênaltis, substituições e expulsões nunca são pulados: aparecem quando acontecem na tela.
         // O lance pulado continua na fila na sua vez: o texto só aparece quando a tela chega nele, nunca antes de um
         // lance anterior que ainda está sendo mostrado.
-        while (d.queue.filter(item => !item.textOnly).length > 7) {
-          const i = d.queue.findIndex(item => !item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
-          if (i < 0) break;
-          d.queue[i].textOnly = true;
+        let animated = 0;
+        for (const item of d.queue) if (!item.textOnly) animated++;
+        if (animated > 7) for (const item of d.queue) {
+          if (!item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
+            item.textOnly = true;
+            if (--animated <= 7) break;
+          }
         }
       },
       update,
@@ -1878,7 +1920,14 @@
       invasion(kind) { d.invasion = { kind, t: d.t }; if (d.ended == null) d.ended = d.t; },
       get intro() { return !!d.intro; },
       // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
-      get replay() { return d.replay ? replayFrame() : null; }, get replayCount() { return d.replayN || 0; },
+      get replayActive() { return !!d.replay; }, get replayHighlight() { return d.replay?.hl != null; },
+      get replay() {
+        if (!d.replay) { d.replayCache = null; return null; }
+        if (d.replayCache?.replay !== d.replay || d.replayCache.time !== d.t) {
+          d.replayCache = { replay: d.replay, time: d.t, frame: replayFrame() };
+        }
+        return d.replayCache.frame;
+      }, get replayCount() { return d.replayN || 0; },
       skipReplay() { if (d.replay) d.replaySkip = true; }, set replays(on) { d.replays = on !== false; }, set replayMode(m) { d.replayMode = m; }, set highlights(on) { d.hlOn = Boolean(on); }, get clips() { return d.clips?.length || 0; }, get party() { return d.party && d.party.until > d.t ? d.party : null; },
     };
     return api;
@@ -1889,5 +1938,5 @@
       'drible-corte', 'arrancada', 'giro', 'tabelinha', 'tabela-dupla', 'enfiada', 'cobertura', 'diagonal', 'toque-toque', 'triangulacao', 'contra-ataque', 'contra-lancamento', 'contra-conducao']),
     link: Object.freeze(['tabela', 'inversao', 'recuo', 'conducao', 'parede', 'entre-linhas', 'apoio-lateral', 'protecao', 'saida-rapida', 'ligacao-direta']),
   });
-  window.BrasfcPitch = { create, FAMILIES };
+  window.BrasfcPitch = { create, FAMILIES, tickCredit, visualPressure, visualDelta };
 })();

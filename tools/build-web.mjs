@@ -23,7 +23,7 @@ const swap = (from, to) => {
   html = html.replace(from, () => to);
 };
 // Service worker, manifesto e ícones vêm do próprio site.
-swap("img-src data:;", "img-src data: 'self'; worker-src 'self'; manifest-src 'self';");
+swap("img-src data:; worker-src blob:;", "img-src data: 'self'; worker-src 'self' blob:; manifest-src 'self';");
 swap('<title>BRASFC V2</title>', [
   '<title>BRASFC V2 · Jogar</title>',
   '  <meta name="description" content="BRASFC V2 no navegador: manager de futebol grátis para jogar no celular ou no computador.">',

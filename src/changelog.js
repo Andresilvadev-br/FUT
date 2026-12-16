@@ -30,6 +30,125 @@ window.BRASFC_CHANGELOG = [
     correcoes: []
   },
   {
+    "version": "2.15.7",
+    "date": "2026-12-15",
+    "title": "Football Realism · Finalizações",
+    "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
+    ],
+    "otimizacoes": [
+      "Prioriza infiltrações e preserva a probabilidade original das finalizações dentro da área."
+    ],
+    "correcoes": [
+      "Preserva a revisão do motor das partidas em andamento e as otimizações de salvamento da 2.15.6."
+    ]
+  },
+  {
+    "version": "2.15.6",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Lightweight Checkpoint",
+    "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
+    ],
+    "otimizacoes": [
+      "Remove a leitura, validação e gravação repetidas da carreira inteira durante o jogo corrido."
+    ],
+    "correcoes": [
+      "Gravação completa nas paradas e na saída; elimina fallback pesado durante a animação. Fluidez ainda em homologação."
+    ]
+  },
+  {
+    "version": "2.15.5",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Background Save",
+    "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Salvamento do progresso em segundo plano com proteção de revisão e backup."
+    ],
+    "otimizacoes": [
+      "Sincronização de quadros próxima à frequência nativa e menos trabalho repetitivo do motor e do áudio."
+    ],
+    "correcoes": [
+      "Compatibilidade com saves anteriores e fallback de gravação normal; fluidez ainda em homologação."
+    ]
+  },
+  {
+    "version": "2.15.4",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Anti-Stutter Audit",
+    "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Estatísticas incrementais e reaproveitamento dos quadros de replay."
+    ],
+    "otimizacoes": [
+      "Colisões do entorno mais eficientes, cache de cores e descarte de faixas da torcida fora da câmera."
+    ],
+    "correcoes": [
+      "Evita reconstruções desnecessárias do canvas e instrumenta picos de processamento; fluidez ainda em homologação."
+    ]
+  },
+  {
+    "version": "2.15.3",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · High Speed Optimization",
+    "summary": "Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Movimentação com passos visuais limitados e controle gradual de atraso."
+    ],
+    "otimizacoes": [
+      "Microlotes de até dois ticks, colisões mais baratas e HUD com cadência independente."
+    ],
+    "correcoes": [
+      "Evita rajadas de recuperação de atraso em 4x e 8x; sob sobrecarga o ritmo efetivo pode diminuir."
+    ]
+  },
+  {
+    "version": "2.15.2",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Match Loop Hotfix",
+    "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Preserva o estádio e os canvases ao alterar controles da partida."
+    ],
+    "otimizacoes": [
+      "Menos trabalho repetitivo no histórico de eventos e salvamento periódico fora do callback gráfico."
+    ],
+    "correcoes": [
+      "Limita lotes de recuperação de atraso no modo 2.5D e libera recursos de painéis desmontados."
+    ]
+  },
+  {
+    "version": "2.15.1",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Fluid Performance Hotfix",
+    "summary": "Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Cadência de quadros mais regular em diferentes frequências de monitor."
+    ],
+    "otimizacoes": [
+      "Cache de fumaça, sinalizadores e refletores; agrupamento de faixas da torcida; controle adaptativo da resolução interna."
+    ],
+    "correcoes": [
+      "Redução de realocações de canvas e correção do cache do estacionamento."
+    ]
+  },
+  {
     version: '2.15.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva',

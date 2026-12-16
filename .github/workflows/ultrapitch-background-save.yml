@@ -1,0 +1,78 @@
+name: UltraPitch - salvar sem bloquear e medir fluidez
+on:
+  push:
+    branches: ['fix/ultrapitch-background-save']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ultrapitch-background-save
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar motor de referência
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Testes funcionais e builds
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm ci
+          node --check src/app.js
+          node --check src/saves.js
+          node --check src/ultrapitch.js
+          npm test
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+          npm run build
+      - name: Preparar Chromium
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+      - name: Validar salvamento offline e HTTP
+        run: node tools/audit-background-save.cjs
+      - name: Compilar cenários reais da versão publicada e candidata
+        run: |
+          git fetch --depth=1 origin e47e34cd55c171fc5ea515e6ddcc486e9b0dfb59
+          git worktree add --detach /tmp/brasfc-stutter-base FETCH_HEAD
+          (cd /tmp/brasfc-stutter-base && npm ci)
+          node tools/build-audit-game.cjs /tmp/brasfc-stutter-base
+          node tools/build-audit-game.cjs .
+      - name: Medir versão candidata - 4x e 8x
+        run: BENCH_SPEEDS=4,8 BENCH_VERSION=2.15.4 node tools/benchmark-highspeed.cjs dist/audit-game.html /tmp/stutter-after.json
+      - name: Medir versão publicada - 4x e 8x
+        if: success() || failure()
+        run: BENCH_SPEEDS=4,8 BENCH_VERSION=2.15.4 node tools/benchmark-highspeed.cjs /tmp/brasfc-stutter-base/dist/audit-game.html /tmp/stutter-before.json
+      - name: Validar 8x com quatro treinadores
+        if: success() || failure()
+        run: BENCH_SPEEDS=8 BENCH_COACHES=4 BENCH_VERSION=2.15.4 node tools/benchmark-highspeed.cjs dist/audit-game.html /tmp/stutter-multiview.json
+      - name: Comparação de fluidez
+        if: success() || failure()
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const before=JSON.parse(fs.readFileSync('/tmp/stutter-before.json')), after=JSON.parse(fs.readFileSync('/tmp/stutter-after.json'));
+          if(before.length!==2 || after.length!==2) throw Error('Medições incompletas');
+          let failed=false;
+          for(const a of after) {
+            const b=before.find(x=>x.speed===a.speed);
+            const pass=a.renderedFps>=50 && a.renderStalls===0 && a.longTasks===0 && a.workerSaves>0 && a.ticks/a.duration>=.9*b.ticks/b.duration;
+            console.log(JSON.stringify({speed:a.speed,before:b,after:a,pass}));
+            if(!pass) failed=true;
+          }
+          if(failed) process.exitCode=1;
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stutter-telemetry
+          path: /tmp/stutter-*.json

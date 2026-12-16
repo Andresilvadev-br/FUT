@@ -14,6 +14,7 @@ export interface FixtureContext {
   /** Revisão 9: expulsões na frequência do futebol real (menos vermelho direto; o amarelado se cuida). */
   calmCards?: boolean;
   shortStoppage?: boolean;
+  realisticShots?: boolean;
   projection?: 'initial' | 'measured' | 'territorial';
   country?: string;
   tier?: number;
@@ -208,10 +209,10 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
           const counter = rng.next() < clamp(.20 + (instructions.aoRecuperar === 'contra-ataque' ? .09 : 0) +
             (marking.instructions.laterais - 2) * .035 + sign * balance * .11, .07, .42);
           const attack = projectPossession(rng, finish, marking, counter, start >= 60 ? goalDiff : 0,
-            record ? outcome => emit({ type: outcome, minute: start + minutes, side }) : undefined);
+            record ? outcome => emit({ type: outcome, minute: start + minutes, side }) : undefined, !!context.realisticShots);
           if (attack) {
             const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((setups[side].familiarity?.setPieces ?? 60) - 60) * .008 : 1;
-            chances.push({ xg: chanceAt(attack.x, attack.y, attack.pressure, tuning.conversion * setPieces, false), offside: attack.offside,
+            chances.push({ xg: chanceAt(attack.x, attack.y, attack.pressure, tuning.conversion * setPieces, false, !!context.realisticShots), offside: attack.offside,
                 // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
                 look: { x: attack.x, y: attack.y, wide: attack.wide, counter: attack.transition, passes: attack.passes, pressure: attack.pressure } });
           }

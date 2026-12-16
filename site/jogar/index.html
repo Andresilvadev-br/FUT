@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#0b1016">
   <meta name="color-scheme" content="dark light">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self'; worker-src 'self'; manifest-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data: 'self'; worker-src 'self' blob:; manifest-src 'self'; connect-src https://raw.githubusercontent.com https://api.github.com; base-uri 'none'; form-action 'none'">
   <title>BRASFC V2 · Jogar</title>
   <meta name="description" content="BRASFC V2 no navegador: manager de futebol grátis para jogar no celular ou no computador.">
   <link rel="canonical" href="https://brasfc.pages.dev/jogar/">
@@ -5761,14 +5761,17 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
     const gain2 = 0.38 + Math.max(0, progress) * 0.024 + (1 - cap(distanceToGoal / 55, 0, 1)) * 0.39 + space * 0.018;
     return probability * gain2 - (1 - probability) * (distanceToGoal > 65 ? 0.58 : 0.19);
   }
-  function chanceAt(x, y, pressure, conversion, headed) {
-    return opportunity(
+  function chanceAt(x, y, pressure, conversion, headed, realisticShots = false) {
+    const original = opportunity(
       baseXg(x, y) * (headed ? 0.62 : 1) + 8e-3,
       conversion,
       -0.25 - 1.15 * pressure
     );
+    if (!realisticShots || inBox(x, y)) return original;
+    const distance = Math.hypot(PITCH.length - x, y - PITCH.width / 2);
+    return 0.65 * Math.min(original, 0.065 * Math.exp(-0.085 * Math.max(0, distance - PITCH.boxDepth)));
   }
-  function projectPossession(rng, own, rival, transition, lead, observe) {
+  function projectPossession(rng, own, rival, transition, lead, observe, realisticShots = false) {
     const a = own.instructions, d = rival.instructions;
     const lateRisk = lead < 0 ? 0.1 : lead > 0 ? -0.03 : 0;
     const wide = rng.next() < cap(0.29 + (a.amplitude - 3) * 0.065 + (a.corredor - 2) * 0.075, 0.14, 0.62);
@@ -5789,7 +5792,9 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
       pressure = fieldPressure(press, coverage, transition && !step);
       const near = PITCH.length - x;
       const danger = baseXg(x, y);
-      if (near < 36 && rng.next() < cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92)) return { x, y, pressure, wide, transition, passes: step };
+      const appetite = cap(0.16 + danger * 1.8 + lateRisk + (a.presencaArea - 3) * 0.047, 0.07, 0.92);
+      const shoot = realisticShots && !inBox(x, y) ? appetite * cap(0.72 - Math.max(0, near - PITCH.boxDepth) * 0.025, 0.25, 0.72) : appetite;
+      if (near < 36 && rng.next() < shoot) return { x, y, pressure, wide, transition, passes: step };
       const distance = cap(13 + 3 * (a.profundidade - 3) + (transition && !step ? 7 : 0) + rng.next() * 13, 9, 33);
       const support = cap((own.support - 3.5) * 0.036 + (wide ? (own.outlets - 1.5) * 0.037 : 0), -0.1, 0.12);
       const control = (own.control - 1) * 0.5 + (a.construcao === 1 ? 0.026 : 0);
@@ -6036,12 +6041,13 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
               marking,
               counter,
               start >= 60 ? goalDiff : 0,
-              record ? (outcome) => emit({ type: outcome, minute: start + minutes, side }) : void 0
+              record ? (outcome) => emit({ type: outcome, minute: start + minutes, side }) : void 0,
+              !!context.realisticShots
             );
             if (attack2) {
               const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((((_b = setups[side].familiarity) == null ? void 0 : _b.setPieces) ?? 60) - 60) * 8e-3 : 1;
               chances.push({
-                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false),
+                xg: chanceAt(attack2.x, attack2.y, attack2.pressure, tuning.conversion * setPieces, false, !!context.realisticShots),
                 offside: attack2.offside,
                 // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
                 look: { x: attack2.x, y: attack2.y, wide: attack2.wide, counter: attack2.transition, passes: attack2.passes, pressure: attack2.pressure }
@@ -9009,8 +9015,9 @@ globalThis.V2 = (() => {
   const POSITIONAL_FOOTBALL = "v2-football-7";
   const UNIFIED_FAST = "v2-football-8";
   const CALM_CARDS = "v2-football-9";
-  const FOOTBALL_VERSION = "v2-football-10";
-  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === CALM_CARDS || revision === UNIFIED_FAST;
+  const SHORT_STOPPAGE = "v2-football-10";
+  const FOOTBALL_VERSION = "v2-football-11";
+  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = (revision) => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ["GOL", "DEF", "MEI", "ATA"];
   const formations = Object.fromEntries(M.FORMATION_IDS.map((id) => {
@@ -12744,8 +12751,9 @@ globalThis.V2 = (() => {
         ...fixtureContext(state, fixture, home, away, schedule.lateFrom),
         equilibrium,
         positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL,
-        ...revision === FOOTBALL_VERSION || revision === CALM_CARDS ? { calmCards: true } : {},
-        ...revision === FOOTBALL_VERSION ? { shortStoppage: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {},
+        ...revision === FOOTBALL_VERSION ? { realisticShots: true } : {},
         projection: territorial(revision) ? "territorial" : revision === EARLY_EQUILIBRIUM ? "initial" : "measured"
       } : null;
       const seed = matchSeed(state, fixture);
@@ -12988,11 +12996,29 @@ globalThis.V2 = (() => {
     return { label, half: match.half, period, progress: match.finished ? 1 : Math.min(1, match.elapsedMinute / end) };
   }
   const matchViews = /* @__PURE__ */ new WeakMap();
+  function liveEventStats(match, cached) {
+    var _a;
+    const events = match.events;
+    if (!cached || cached.source !== events || cached.count > events.length || cached.count && cached.last !== events[cached.count - 1]) {
+      cached = { source: events, count: 0, last: null, stats: M.teamStatsFromEvents([]), xg: { home: 0, away: 0 } };
+    }
+    if (cached.count === events.length) return cached;
+    const delta = events.slice(cached.count);
+    const stats = M.teamStatsFromEvents(delta);
+    for (const e of delta) if (e.type === "shot" && (e.side === "home" || e.side === "away")) cached.xg[e.side] += Number(((_a = e.data) == null ? void 0 : _a.xg) ?? 0);
+    for (const side of ["home", "away"]) {
+      for (const key of Object.keys(stats[side])) if (key !== "xg") cached.stats[side][key] += stats[side][key];
+      cached.stats[side].xg = Math.round(cached.xg[side] * 100) / 100;
+    }
+    cached.count = events.length;
+    cached.last = events.at(-1);
+    return cached;
+  }
   function liveView(match) {
     var _a, _b;
     const cached = matchViews.get(match);
-    if ((cached == null ? void 0 : cached.tick) === match.tick && cached.events === match.events.length) return cached.view;
-    const stats = M.teamStatsFromEvents(match.events);
+    if ((cached == null ? void 0 : cached.tick) === match.tick && cached.source === match.events && cached.events === match.events.length && cached.last === match.events.at(-1)) return cached.view;
+    const aggregates = liveEventStats(match, cached == null ? void 0 : cached.aggregates), stats = aggregates.stats;
     const total = match.possession.home + match.possession.away;
     const halfEnd = ((_a = match.periodStarts) == null ? void 0 : _a[1]) || 0;
     const extra = ((_b = match.periodStarts) == null ? void 0 : _b.slice(2)) || [];
@@ -13010,11 +13036,15 @@ globalThis.V2 = (() => {
       yellows: stats[key].yellows,
       reds: stats[key].reds
     });
-    const highlights = match.events.filter((event) => highlightTypes.has(event.type) && event.side).map((event) => {
+    const periodKey = [halfEnd, ...extra].join("|");
+    const reusable = (cached == null ? void 0 : cached.source) === match.events && cached.events <= match.events.length && (!cached.events || cached.last === match.events[cached.events - 1]) && cached.periodKey === periodKey;
+    const previous = reusable ? cached.view.highlights : [];
+    const additions = match.events.slice(reusable ? cached.events : 0).filter((event) => highlightTypes.has(event.type) && event.side).map((event) => {
       var _a2, _b2, _c;
       const when = clockOf(event.tick, halfEnd, extra);
       return { type: event.type, side: event.side, minute: when.minute, label: when.label, half: when.half || (!halfEnd || event.tick < halfEnd ? 1 : 2), name: (((_a2 = match.player(event.player)) == null ? void 0 : _a2.name) || "") + (((_b2 = event.data) == null ? void 0 : _b2.ownGoal) ? " (contra)" : ""), other: event.other ? ((_c = match.player(event.other)) == null ? void 0 : _c.name) || "" : "" };
     });
+    const highlights = additions.length ? previous.concat(additions) : previous;
     const view = {
       clock: liveClock(match),
       home: side("home"),
@@ -13022,7 +13052,7 @@ globalThis.V2 = (() => {
       possession: total ? Math.round(match.possession.home / total * 100) : 50,
       highlights
     };
-    matchViews.set(match, { tick: match.tick, events: match.events.length, view });
+    matchViews.set(match, { tick: match.tick, events: match.events.length, source: match.events, last: match.events.at(-1), periodKey, aggregates, view });
     return view;
   }
   const liveRatings = /* @__PURE__ */ new WeakMap();
@@ -16967,7 +16997,9 @@ globalThis.V2Packs = (() => {
 })();
 </script>
   <script>"use strict";
-globalThis.V2Saves = /* @__PURE__ */ (() => {
+globalThis.V2Saves = (() => {
+  var _a, _b;
+  const source = ((_b = (_a = globalThis.document) == null ? void 0 : _a.currentScript) == null ? void 0 : _b.textContent) || "";
   const object = (value) => value !== null && typeof value === "object" && !Array.isArray(value);
   const integer = (value, min) => Number.isSafeInteger(value) && value >= min;
   const has = (map, id) => typeof id === "string" && Object.hasOwn(map, id);
@@ -16986,6 +17018,7 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
   const indexKey = "saves";
   const keyFor = (id) => "save:" + id;
   const backupKey = (id) => "save-backup:" + id;
+  const journalKey = (id) => "save-live:" + id;
   const format = 2;
   function checkData(value, depth = 0, seen = /* @__PURE__ */ new Set()) {
     if (typeof value === "number") return Number.isFinite(value);
@@ -17004,8 +17037,8 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     const { clubs, countries, definitions, leagues, cups, coaches, nations = {} } = value;
     if (!object(clubs) || !object(definitions) || !object(leagues) || !object(cups) || !object(nations) || !integer(value.year, 1) || !integer(value.week, 1) || !integer(value.lastWeek, value.week) || !["string", "number"].includes(typeof value.seed) || !checkData(value)) invalid("estrutura");
     if (!list(countries, (code) => {
-      var _a;
-      return has(definitions, code) && list((_a = definitions[code]) == null ? void 0 : _a.divisions, (division) => object(division) && integer(division.number, 1));
+      var _a2;
+      return has(definitions, code) && list((_a2 = definitions[code]) == null ? void 0 : _a2.divisions, (division) => object(division) && integer(division.number, 1));
     }) || !countries.length || !distinct(countries)) invalid("países");
     const players = /* @__PURE__ */ new Set();
     const player = (entry) => {
@@ -17048,11 +17081,13 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
         invalid("histórico de temporadas");
       }
     }
-    const log = value.liveLog;
-    const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
-    if (log && (!object(log) || log.year !== value.year || log.week !== value.week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
-    log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) invalid("rodada ao vivo");
+    validateLiveLog(value.liveLog, value.year, value.week);
     return value;
+  }
+  function validateLiveLog(log, year, week) {
+    const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
+    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10", "v2-football-11"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
+    log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) throw Error("Carreira inválida: rodada ao vivo.");
   }
   function revision(record) {
     if (!record) return null;
@@ -17064,11 +17099,11 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     return validate(record.format === format ? record.state : record);
   }
   function recover(current, backup) {
-    var _a;
+    var _a2;
     try {
       return { state: unpack(current), revision: revision(current), recovered: false };
     } catch (error) {
-      if ((current == null ? void 0 : current.format) > format || ((_a = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a.schema) > 1) throw error;
+      if ((current == null ? void 0 : current.format) > format || ((_a2 = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a2.schema) > 1) throw error;
       try {
         return { state: unpack(backup), revision: revision(current), recovered: true };
       } catch {
@@ -17077,8 +17112,8 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
     }
   }
   function requireRevision(current, expected) {
-    var _a;
-    if ((current == null ? void 0 : current.format) > format || ((_a = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a.schema) > 1) throw Error("Esta carreira requer uma versão mais recente do jogo.");
+    var _a2;
+    if ((current == null ? void 0 : current.format) > format || ((_a2 = (current == null ? void 0 : current.state) || current) == null ? void 0 : _a2.schema) > 1) throw Error("Esta carreira requer uma versão mais recente do jogo.");
     const actual = revision(current);
     if (actual !== expected) throw Error("Esta carreira mudou em outra janela. Abra-a novamente.");
     return actual;
@@ -17099,6 +17134,13 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
       }
     }
     return { records, revision: next, saves: records[1][1] };
+  }
+  function applyJournal(current, journal) {
+    if (!current || !journal || current.format !== format || revision(current) !== journal.baseRevision) return current;
+    const state = current.state, log = journal.log;
+    if (!(state == null ? void 0 : state.liveLog) || !log || state.liveLog.engine !== log.engine || !integer(journal.revision, journal.baseRevision + 1)) throw Error("Registro de progresso incompatível.");
+    validateLiveLog(log, state.year, state.week);
+    return { ...current, revision: journal.revision, state: { ...state, liveLog: log } };
   }
   function indexed(db) {
     function run(mode, keys, apply) {
@@ -17123,24 +17165,174 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
       list: () => run("readonly", [indexKey], (_, index) => Array.isArray(index) ? index : []),
       load: async (id) => {
         try {
-          return await run("readonly", [keyFor(id)], (_, current) => recover(current));
+          return await run("readonly", [keyFor(id), journalKey(id)], (_, current, journal) => recover(applyJournal(current, journal)));
         } catch {
-          return run("readonly", [keyFor(id), backupKey(id)], (_, current, backup) => recover(current, backup));
+          return run("readonly", [keyFor(id), journalKey(id), backupKey(id)], (_, current, journal, backup) => {
+            try {
+              return recover(applyJournal(current, journal), backup);
+            } catch (error) {
+              if (!journal || revision(current) !== journal.baseRevision) throw error;
+              const recovered = recover(current, backup);
+              return { ...recovered, revision: journal.revision, recovered: true };
+            }
+          });
         }
       },
-      save: (id, state, summary, expected) => run("readwrite", [keyFor(id), indexKey], (store, current, index) => {
-        const result = updatedRecords(id, state, summary, expected, current, index);
+      checkpoint: (id, log, summary, expected) => run("readwrite", [indexKey, journalKey(id)], (store, index, previous) => {
+        const entries = Array.isArray(index) ? index : [];
+        const record = entries.find((item) => item.id === id);
+        if (!record || record.revision !== expected || !integer(expected, 1)) throw Error("Esta carreira mudou em outra janela. Abra-a novamente.");
+        if (!log || record.year !== log.year || record.week !== log.week) throw Error("Registro de progresso incompatível.");
+        validateLiveLog(log, record.year, record.week);
+        const next = expected + 1;
+        const baseRevision = (previous == null ? void 0 : previous.revision) === expected ? previous.baseRevision : expected;
+        const saves = [{ ...summary, revision: next }, ...entries.filter((item) => item.id !== id)];
+        store.put({ baseRevision, revision: next, log }, journalKey(id));
+        store.put(saves, indexKey);
+        return { revision: next, saves };
+      }),
+      save: (id, state, summary, expected) => run("readwrite", [keyFor(id), journalKey(id), indexKey], (store, current, journal, index) => {
+        let effective;
+        try {
+          effective = applyJournal(current, journal);
+        } catch (error) {
+          if (!journal || revision(current) !== journal.baseRevision || expected !== journal.revision) throw error;
+          effective = { ...current, revision: expected };
+        }
+        const result = updatedRecords(id, state, summary, expected, effective, index);
         for (const [key, value] of result.records) store.put(value, key);
+        store.delete(journalKey(id));
         return result;
       }),
-      remove: (id, expected) => run("readwrite", [keyFor(id), indexKey], (store, current, index) => {
-        requireRevision(current, expected);
+      remove: (id, expected) => run("readwrite", [keyFor(id), journalKey(id), indexKey], (store, current, journal, index) => {
+        let effective;
+        try {
+          effective = applyJournal(current, journal);
+        } catch (error) {
+          if (!journal || revision(current) !== journal.baseRevision || expected !== journal.revision) throw error;
+          effective = { ...current, revision: expected };
+        }
+        requireRevision(effective, expected);
         const saves = (Array.isArray(index) ? index : []).filter((entry) => entry.id !== id);
         store.put(saves, indexKey);
         store.delete(keyFor(id));
         store.delete(backupKey(id));
+        store.delete(journalKey(id));
         return saves;
       })
+    };
+  }
+  function workerMain() {
+    if (!Array.prototype.at) Object.defineProperty(Array.prototype, "at", { value: function(i) {
+      return this[i < 0 ? this.length + i : i];
+    }, configurable: true });
+    if (!Object.hasOwn) Object.hasOwn = (o, k) => Object.prototype.hasOwnProperty.call(o, k);
+    let store;
+    try {
+      const open = indexedDB.open("BRASFC V2", 1);
+      open.onupgradeneeded = () => open.transaction.abort();
+      open.onerror = open.onblocked = () => postMessage({ type: "unavailable" });
+      open.onsuccess = () => {
+        const db = open.result;
+        if (!db.objectStoreNames.contains("storage")) {
+          db.close();
+          postMessage({ type: "unavailable" });
+          return;
+        }
+        store = globalThis.V2Saves.indexed(db);
+        db.onversionchange = () => {
+          db.close();
+          store = null;
+          postMessage({ type: "unavailable" });
+        };
+        postMessage({ type: "ready" });
+      };
+    } catch (error) {
+      postMessage({ type: "unavailable" });
+    }
+    globalThis.onmessage = async (event) => {
+      const { id, target, log, summary, expected } = event.data;
+      try {
+        if (!store) throw Error("Armazenamento em segundo plano indisponível.");
+        const record = await store.load(target);
+        const state = record.state;
+        if (record.recovered || record.revision !== expected || !state.liveLog || state.year !== log.year || state.week !== log.week || state.liveLog.engine !== log.engine) {
+          throw Error("O registro da rodada mudou. Use a gravação normal.");
+        }
+        state.liveLog = log;
+        const result = await store.save(target, state, summary, expected);
+        postMessage({ type: "saved", id, revision: result.revision, saves: result.saves });
+      } catch (error) {
+        postMessage({ type: "error", id, message: String(error.message || error) });
+      }
+    };
+  }
+  function background() {
+    if (!source || typeof Worker !== "function" || !globalThis.indexedDB) return null;
+    let worker, url, ready = false, closed = false, serial = 0;
+    const requests = /* @__PURE__ */ new Map();
+    try {
+      url = URL.createObjectURL(new Blob([source, "\n;(", workerMain.toString(), ")();"], { type: "text/javascript" }));
+      worker = new Worker(url);
+    } catch (error) {
+      if (url) URL.revokeObjectURL(url);
+      return null;
+    }
+    const revoke = () => {
+      if (url) {
+        URL.revokeObjectURL(url);
+        url = null;
+      }
+    };
+    const close = () => {
+      if (closed) return;
+      ready = false;
+      closed = true;
+      revoke();
+      worker.terminate();
+      for (const item of requests.values()) item.reject(Error("Worker de salvamento indisponível."));
+      requests.clear();
+    };
+    worker.onerror = (event) => {
+      event.preventDefault();
+      close();
+    };
+    worker.onmessageerror = close;
+    worker.onmessage = (event) => {
+      const data = event.data;
+      if (data.type === "ready") {
+        ready = true;
+        revoke();
+        return;
+      }
+      if (data.type === "unavailable") {
+        close();
+        return;
+      }
+      const item = requests.get(data.id);
+      if (!item) return;
+      requests.delete(data.id);
+      if (data.type === "saved") item.resolve(data);
+      else item.reject(Error(data.message || "Falha no salvamento em segundo plano."));
+    };
+    return {
+      get ready() {
+        return ready && !closed;
+      },
+      checkpoint(target, log, summary, expected) {
+        if (!ready || closed) return Promise.reject(Error("Worker de salvamento indisponível."));
+        return new Promise((resolve, reject) => {
+          const id = ++serial;
+          requests.set(id, { resolve, reject });
+          try {
+            worker.postMessage({ id, target, log, summary, expected });
+          } catch (error) {
+            requests.delete(id);
+            reject(error);
+          }
+        });
+      },
+      close
     };
   }
   function local(storage, prefix, locks) {
@@ -17187,7 +17379,7 @@ globalThis.V2Saves = /* @__PURE__ */ (() => {
       }, true)
     };
   }
-  return { validate, indexed, local };
+  return { validate, indexed, local, background };
 })();
 </script>
   <script>/*! ULTRA MOTION X 1.3.0 — motor de movimento sem dependências */
@@ -19190,6 +19382,125 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    "version": "2.15.7",
+    "date": "2026-12-15",
+    "title": "Football Realism · Finalizações",
+    "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
+    ],
+    "otimizacoes": [
+      "Prioriza infiltrações e preserva a probabilidade original das finalizações dentro da área."
+    ],
+    "correcoes": [
+      "Preserva a revisão do motor das partidas em andamento e as otimizações de salvamento da 2.15.6."
+    ]
+  },
+  {
+    "version": "2.15.6",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Lightweight Checkpoint",
+    "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
+    ],
+    "otimizacoes": [
+      "Remove a leitura, validação e gravação repetidas da carreira inteira durante o jogo corrido."
+    ],
+    "correcoes": [
+      "Gravação completa nas paradas e na saída; elimina fallback pesado durante a animação. Fluidez ainda em homologação."
+    ]
+  },
+  {
+    "version": "2.15.5",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Background Save",
+    "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Salvamento do progresso em segundo plano com proteção de revisão e backup."
+    ],
+    "otimizacoes": [
+      "Sincronização de quadros próxima à frequência nativa e menos trabalho repetitivo do motor e do áudio."
+    ],
+    "correcoes": [
+      "Compatibilidade com saves anteriores e fallback de gravação normal; fluidez ainda em homologação."
+    ]
+  },
+  {
+    "version": "2.15.4",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Anti-Stutter Audit",
+    "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Estatísticas incrementais e reaproveitamento dos quadros de replay."
+    ],
+    "otimizacoes": [
+      "Colisões do entorno mais eficientes, cache de cores e descarte de faixas da torcida fora da câmera."
+    ],
+    "correcoes": [
+      "Evita reconstruções desnecessárias do canvas e instrumenta picos de processamento; fluidez ainda em homologação."
+    ]
+  },
+  {
+    "version": "2.15.3",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · High Speed Optimization",
+    "summary": "Distribuição contínua da simulação em 4x e 8x, com prioridade para a renderização e controle gradual da carga.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Movimentação com passos visuais limitados e controle gradual de atraso."
+    ],
+    "otimizacoes": [
+      "Microlotes de até dois ticks, colisões mais baratas e HUD com cadência independente."
+    ],
+    "correcoes": [
+      "Evita rajadas de recuperação de atraso em 4x e 8x; sob sobrecarga o ritmo efetivo pode diminuir."
+    ]
+  },
+  {
+    "version": "2.15.2",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Match Loop Hotfix",
+    "summary": "Otimizações do loop da partida, preservando o renderizador publicado em 2.15.1.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Preserva o estádio e os canvases ao alterar controles da partida."
+    ],
+    "otimizacoes": [
+      "Menos trabalho repetitivo no histórico de eventos e salvamento periódico fora do callback gráfico."
+    ],
+    "correcoes": [
+      "Limita lotes de recuperação de atraso no modo 2.5D e libera recursos de painéis desmontados."
+    ]
+  },
+  {
+    "version": "2.15.1",
+    "date": "2026-12-15",
+    "title": "UltraPitch 2D · Fluid Performance Hotfix",
+    "summary": "Correções de cadência e otimizações de renderização 2.5D, preservando as animações. Controle adaptativo da resolução interna e novo benchmark de estabilidade.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Cadência de quadros mais regular em diferentes frequências de monitor."
+    ],
+    "otimizacoes": [
+      "Cache de fumaça, sinalizadores e refletores; agrupamento de faixas da torcida; controle adaptativo da resolução interna."
+    ],
+    "correcoes": [
+      "Redução de realocações de canvas e correção do cache do estacionamento."
+    ]
+  },
   {
     version: "2.15.0",
     date: "2026-12-15",
@@ -22696,6 +23007,17 @@ globalThis.SponsorArt = (() => {
     for (let i = 0; i < list.length; i++) if ((roll -= w[i]) < 0) return list[i];
     return list[list.length - 1];
   }
+  function tickCredit(credit, elapsed, speed, pressure = 1) {
+    const rate = 36 * Math.max(1, speed) * Math.max(0, Math.min(1, pressure));
+    return Math.min(Math.max(2, rate * 0.12), Math.max(0, credit || 0) + Math.min(50, Math.max(0, elapsed)) * rate / 1e3);
+  }
+  function visualPressure(lag, backlog) {
+    const load = Math.max(0, (lag - 65) / 155, (backlog - 5) / 20);
+    return Math.max(0.12, 1 - Math.min(0.88, load));
+  }
+  function visualDelta(elapsed, scale) {
+    return Math.min(0.12, Math.max(0, elapsed) / 1e3 * Math.max(0, Math.min(6, scale)));
+  }
   function create() {
     const d = {
       players: /* @__PURE__ */ new Map(),
@@ -23786,6 +24108,7 @@ globalThis.SponsorArt = (() => {
       const header = Boolean(((_d = shot == null ? void 0 : shot.data) == null ? void 0 : _d.header) || ((_e = outcome == null ? void 0 : outcome.data) == null ? void 0 : _e.header));
       const build = ((_f = shot == null ? void 0 : shot.data) == null ? void 0 : _f.buildup) || ((_g = outcome == null ? void 0 : outcome.data) == null ? void 0 : _g.buildup) || null;
       const steps = [];
+      const target2 = (build == null ? void 0 : build.at) ? shotSpot(side, header, false, build.at) : null;
       const ready = () => {
         var _a2;
         return d.poss === side && ballU(side) >= 62 && ((_a2 = ownerP()) == null ? void 0 : _a2.side) === side;
@@ -23797,9 +24120,29 @@ globalThis.SponsorArt = (() => {
         if (ready()) {
           const own = ownerP();
           if (own === shooter) return [];
-          return [passTo(shooter, () => [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
+          return [passTo(shooter, () => target2 || [shooter.x, shooter.y], { speed: 34, loft: header ? 6 : 0 })];
         }
         return buildPlay(side, shooter, assist, header, build);
+      }));
+      if (!offside && target2) steps.push(lazy(() => {
+        var _a2;
+        const carry = lazy(() => {
+          const distance = meters(shooter.x, shooter.y, target2[0], target2[1]);
+          if (distance < 1.2 && atBall(shooter)) return [];
+          return [reach(shooter), S(Math.max(0.65, distance / 6 + 0.7), () => {
+            giveTo(shooter);
+            d.drib = { x: target2[0], y: target2[1] };
+          }, {
+            pace: 1.2,
+            done: () => d.stepT > 0.15 && meters(shooter.x, shooter.y, target2[0], target2[1]) < 0.8,
+            end: () => {
+              d.drib = null;
+            }
+          })];
+        });
+        if (ownerP() === shooter) return [carry];
+        if (((_a2 = ownerP()) == null ? void 0 : _a2.side) === side) return [passTo(shooter, () => target2, { speed: 34, loft: header ? 6 : 0 }), carry];
+        return [winBall(side), lazy(() => ownerP() === shooter ? [carry] : [passTo(shooter, () => target2, { speed: 34 }), carry])];
       }));
       steps.push(strike(side, shooter, outcome, { shot }));
       return steps;
@@ -23852,8 +24195,11 @@ globalThis.SponsorArt = (() => {
     }
     function shotSpot(side, header, far = false, at = null) {
       if (at) {
-        const u = clamp(U(side, at[0]), header ? 86 : 70, 95), v = clamp(V(side, at[1]), header ? 38 : 18, header ? 62 : 82);
-        return [X(side, u), Y(side, v)];
+        const rawU = U(side, at[0]), rawV = V(side, at[1]);
+        const boxU = 100 - 16.5 / 105 * 100, boxV = 40.32 / 68 * 50;
+        const inside = rawU >= boxU && Math.abs(rawV - 50) <= boxV;
+        const u = clamp(rawU, inside ? boxU + 2 : 64, 95), v = clamp(rawV, inside ? 50 - boxV + 2 : 5, inside ? 50 + boxV - 2 : 95);
+        return [X(side, !inside && Math.abs(v - 50) <= boxV ? Math.min(u, boxU - 2) : u), Y(side, v)];
       }
       return header ? [X(side, rand(87, 93)), Y(side, rand(40, 60))] : far ? [X(side, rand(73, 79)), Y(side, rand(36, 64))] : [X(side, rand(80, 89)), Y(side, rand(33, 67))];
     }
@@ -24670,7 +25016,8 @@ globalThis.SponsorArt = (() => {
         }
       }
       const owner = ownerP();
-      const pressers = /* @__PURE__ */ new Set();
+      const pressers = d.presserSet || (d.presserSet = /* @__PURE__ */ new Set());
+      pressers.clear();
       if (d.press && owner && d.ended == null) {
         const def = other(owner.side), t = T(def), deep = U(def, ball.x);
         let n = t.pressao >= 5 ? 3 : t.pressao >= 4 ? 2 : 1;
@@ -24683,7 +25030,8 @@ globalThis.SponsorArt = (() => {
         for (const p of order.slice(0, n)) pressers.add(p);
         d.pressCount = n;
       }
-      d.lineU = { home: null, away: null };
+      d.lineU || (d.lineU = { home: null, away: null });
+      d.lineU.home = d.lineU.away = null;
       if (owner) {
         const def = other(owner.side), backs = field(def).filter((p) => {
           var _a2;
@@ -24815,13 +25163,16 @@ globalThis.SponsorArt = (() => {
     function separate(dt) {
       var _a;
       if (d.intro || d.ended != null) return;
-      const list = [];
+      const list = d.separateList || (d.separateList = []);
+      list.length = 0;
       for (const p of d.players.values()) if (!p.stretcher && !(p.pose && p.poseUntil > d.t) && p.id !== d.owner && p.id !== ((_a = d.flight) == null ? void 0 : _a.to)) list.push(p);
       const k = Math.min(1, dt * 6);
       for (let i = 0; i < list.length; i++) for (let j = i + 1; j < list.length; j++) {
         const a = list[i], b = list[j], want = a.side === b.side ? SEP_MATE : SEP_RIVAL;
-        const dx = (b.x - a.x) * MX, dy = (b.y - a.y) * MY, dist = Math.hypot(dx, dy);
-        if (dist >= want) continue;
+        const dx = (b.x - a.x) * MX, dy = (b.y - a.y) * MY;
+        const d2 = dx * dx + dy * dy;
+        if (d2 >= want * want) continue;
+        const dist = Math.sqrt(d2);
         const nx = dist > 0.01 ? dx / dist : Math.cos(a.seed - b.seed), ny = dist > 0.01 ? dy / dist : Math.sin(a.seed - b.seed);
         const push = (want - dist) * 0.5 * k, wa = a.keeper ? 0.2 : 1, wb = b.keeper ? 0.2 : 1, tot = wa + wb;
         a.x -= nx * push * 2 * wa / tot / MX;
@@ -24856,8 +25207,13 @@ globalThis.SponsorArt = (() => {
       const r = d.replay, rec = (r == null ? void 0 : r.frames) || d.rec;
       if (!r || !(rec == null ? void 0 : rec.length)) return null;
       const at = Math.min(r.t1, r.t0 + (d.t - r.start) * r.rate);
-      let i = rec.findIndex((f) => f.t > at);
-      if (i < 0) i = rec.length - 1;
+      let lo = 0, hi = rec.length;
+      while (lo < hi) {
+        const mid = lo + hi >>> 1;
+        if (rec[mid].t > at) hi = mid;
+        else lo = mid + 1;
+      }
+      const i = Math.min(lo, rec.length - 1);
       const b = rec[i], a = rec[Math.max(0, i - 1)], k = b.t > a.t ? clamp((at - a.t) / (b.t - a.t), 0, 1) : 1;
       const lerp = (u, w) => u + (w - u) * k, players = /* @__PURE__ */ new Map(), before = new Map(a.players.map((p) => [p.id, p]));
       for (const q of b.players) {
@@ -25096,10 +25452,13 @@ globalThis.SponsorArt = (() => {
       push(ev) {
         d.queue.push(ev);
         if (ev.type === "sub" || ev.type === "red") (d.roster || (d.roster = /* @__PURE__ */ new Set())).add(ev);
-        while (d.queue.filter((item) => !item.textOnly).length > 7) {
-          const i = d.queue.findIndex((item) => !item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type));
-          if (i < 0) break;
-          d.queue[i].textOnly = true;
+        let animated = 0;
+        for (const item of d.queue) if (!item.textOnly) animated++;
+        if (animated > 7) for (const item of d.queue) {
+          if (!item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
+            item.textOnly = true;
+            if (--animated <= 7) break;
+          }
         }
       },
       update,
@@ -25161,8 +25520,23 @@ globalThis.SponsorArt = (() => {
         return !!d.intro;
       },
       // Replay do gol: quadro gravado (interpolado) para a tela desenhar no lugar do ao vivo; tocar na tela pula.
+      get replayActive() {
+        return !!d.replay;
+      },
+      get replayHighlight() {
+        var _a;
+        return ((_a = d.replay) == null ? void 0 : _a.hl) != null;
+      },
       get replay() {
-        return d.replay ? replayFrame() : null;
+        var _a;
+        if (!d.replay) {
+          d.replayCache = null;
+          return null;
+        }
+        if (((_a = d.replayCache) == null ? void 0 : _a.replay) !== d.replay || d.replayCache.time !== d.t) {
+          d.replayCache = { replay: d.replay, time: d.t, frame: replayFrame() };
+        }
+        return d.replayCache.frame;
       },
       get replayCount() {
         return d.replayN || 0;
@@ -25217,7 +25591,7 @@ globalThis.SponsorArt = (() => {
     ]),
     link: Object.freeze(["tabela", "inversao", "recuo", "conducao", "parede", "entre-linhas", "apoio-lateral", "protecao", "saida-rapida", "ligacao-direta"])
   });
-  window.BrasfcPitch = { create, FAMILIES };
+  window.BrasfcPitch = { create, FAMILIES, tickCredit, visualPressure, visualDelta };
 })();
 </script>
   <script>globalThis.UltraStadium = (() => {
@@ -25706,10 +26080,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
       const hx = Math.cos(c.heading), hy = Math.sin(c.heading);
       return [[c.x - hx * carHalf, c.y - hy * carHalf], [c.x + hx * carHalf, c.y + hy * carHalf]];
     }
-    function segDist(p, a, b) {
+    function segDist2(p, a, b) {
       const vx = b[0] - a[0], vy = b[1] - a[1], l2 = vx * vx + vy * vy || 1e-9;
       const t = clamp(((p[0] - a[0]) * vx + (p[1] - a[1]) * vy) / l2, 0, 1);
-      return Math.hypot(p[0] - a[0] - vx * t, p[1] - a[1] - vy * t);
+      const dx = p[0] - a[0] - vx * t, dy = p[1] - a[1] - vy * t;
+      return dx * dx + dy * dy;
     }
     function along(c, from, to, rear = true) {
       const pts = [];
@@ -25763,7 +26138,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
           const s = order.find((x) => x.state === 0);
           if (s) spawnCar(s, false);
         } else if (parked() > want && r() < dt * (ended ? 4 : 1.2)) {
-          const s = [...order].reverse().find((x) => x.state === 2);
+          const s = order.findLast((x) => x.state === 2);
           if (s) spawnCar(s, true);
         }
       }
@@ -25774,17 +26149,20 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         for (let i = 0; i < cars.length; i++) {
           if (cars[i] === skip) continue;
           const [a0, a1] = bodies[i];
-          for (const p of pts) if (segDist(p, a0, a1) < clear) return cars[i];
+          for (const p of pts) if (segDist2(p, a0, a1) < clear * clear) return cars[i];
         }
         if (bodiesOnly) return null;
         for (const o of cars) {
           if (o === skip) continue;
           const cl = claims.get(o) || o.claim || [];
-          for (const p of pts) for (const q of cl) if (Math.hypot(p[0] - q[0], p[1] - q[1]) < CLEAR) return o;
+          for (const p of pts) for (const q of cl) {
+            const dx = p[0] - q[0], dy = p[1] - q[1];
+            if (dx * dx + dy * dy < CLEAR * CLEAR) return o;
+          }
         }
         return null;
       };
-      for (const c of [...cars].sort((x, y) => x.id - y.id)) {
+      for (const c of cars) {
         const man = c.out ? c.seg === 0 : c.seg === c.path.length - 2, onRoad = c.out ? c.seg === c.path.length - 2 : c.seg === 0;
         const speed = DRIVE * (man ? 0.45 : onRoad ? 1.6 : 1), look = HALF + 1.2 * k + speed * dt * 2;
         const ahead = along(c, HALF * 0.6, look);
@@ -25796,7 +26174,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraStadium;
         c.blocker = blocker;
         c.yield = false;
         if (!blocker && (c.walkWait || 0) < 2) for (const w of walkers) {
-          if (ahead.some((p) => Math.hypot(w.x - p[0], w.y - p[1]) < 0.9 * k)) {
+          if (ahead.some((p) => {
+            const dx = w.x - p[0], dy = w.y - p[1];
+            return dx * dx + dy * dy < 0.81 * k * k;
+          })) {
             c.yield = true;
             break;
           }
@@ -26023,6 +26404,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
 </script>
   <script>globalThis.UltraPitch = (() => {
   "use strict";
+  var _a;
   const clamp = (v, a, b) => v < a ? a : v > b ? b : v;
   const LIMBS = { airplane: 1, knees: 1, trophy: 1, point: 1, shush: 2, heart: 1, cradle: 2, dance: 1, head: 1, clap: 1 };
   const mix = (a, b, t) => a + (b - a) * t;
@@ -26039,7 +26421,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return h >>> 0;
   }
   const isHex = (v) => typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v);
-  const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const rgbCache = /* @__PURE__ */ new Map();
+  const rgb = (hex) => {
+    let color = rgbCache.get(hex);
+    if (!color) {
+      color = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      if (rgbCache.size >= 512) rgbCache.clear();
+      rgbCache.set(hex, color);
+    }
+    return color;
+  };
   const toHex = (c) => "#" + c.map((v) => clamp(Math.round(v), 0, 255).toString(16).padStart(2, "0")).join("");
   const shade = (hex, f) => toHex(rgb(hex).map((v) => f < 0 ? v * (1 + f) : v + (255 - v) * f));
   const blend = (a, b, t) => {
@@ -26222,8 +26613,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     }
   }
   const isMobile = () => {
-    var _a, _b;
-    return Boolean((_b = (_a = globalThis.document) == null ? void 0 : _a.documentElement) == null ? void 0 : _b.dataset.mob);
+    var _a2, _b;
+    return Boolean((_b = (_a2 = globalThis.document) == null ? void 0 : _a2.documentElement) == null ? void 0 : _b.dataset.mob);
   };
   const active = () => isMobile() || get().mode === "ultrapitch";
   function quality() {
@@ -26236,9 +26627,10 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return "media";
     }
   }
+  const motionQuery = (_a = globalThis.matchMedia) == null ? void 0 : _a.call(globalThis, "(prefers-reduced-motion: reduce)");
   const reduced = () => {
-    var _a, _b, _c;
-    return ((_b = (_a = globalThis.document) == null ? void 0 : _a.documentElement) == null ? void 0 : _b.dataset.calm) === "1" || !!((_c = globalThis.matchMedia) == null ? void 0 : _c.call(globalThis, "(prefers-reduced-motion: reduce)").matches);
+    var _a2, _b;
+    return ((_b = (_a2 = globalThis.document) == null ? void 0 : _a2.documentElement) == null ? void 0 : _b.dataset.calm) === "1" || !!(motionQuery == null ? void 0 : motionQuery.matches);
   };
   const MODEL_STYLES = ["modesto", "popular", "classico", "europeu", "arena"], SCENERIES = LW.SURROUNDINGS;
   const PACK_DB = "brasfc-v2-graficos", PACK_STORE = "pacotes";
@@ -26274,7 +26666,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return Object.keys(look).length ? look : null;
   }
   function validatePack(data, size = 0) {
-    var _a;
+    var _a2;
     if (size > MAX_PACK) throw Error("Pacote grande demais (máximo 24 MB).");
     if (!data || data.format !== "brasfc-pacote-grafico") throw Error('Arquivo não é um pacote gráfico do BRASFC (format: "brasfc-pacote-grafico").');
     if (data.version !== 1) throw Error("Versão de pacote não suportada (use version: 1).");
@@ -26302,7 +26694,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       else problems.push('clube "' + key + '": nada aproveitável');
     }
     const sounds = {};
-    for (const key of ["goal", "crowd", "whistle", "boo"]) if (typeof ((_a = data.sounds) == null ? void 0 : _a[key]) === "string" && assetRe.test(data.sounds[key]) && /^data:audio/.test(data.sounds[key])) sounds[key] = data.sounds[key];
+    for (const key of ["goal", "crowd", "whistle", "boo"]) if (typeof ((_a2 = data.sounds) == null ? void 0 : _a2[key]) === "string" && assetRe.test(data.sounds[key]) && /^data:audio/.test(data.sounds[key])) sounds[key] = data.sounds[key];
     const theme = data.theme && typeof data.theme === "object" && isHex(data.theme.accent) ? { accent: data.theme.accent.toLowerCase() } : null;
     return { pack: {
       format: data.format,
@@ -26400,8 +26792,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return img.complete && img.naturalWidth ? img : null;
   }
   function palette(club, look) {
-    var _a;
-    const fromPack = (_a = packLook(club)) == null ? void 0 : _a.colors;
+    var _a2;
+    const fromPack = (_a2 = packLook(club)) == null ? void 0 : _a2.colors;
     if (fromPack == null ? void 0 : fromPack.length) {
       const [a, b = luma(fromPack[0]) > 0.55 ? "#151515" : "#f2f2f2", c = luma(b) > 0.5 ? "#111111" : "#f5f5f5"] = fromPack;
       return { primary: a, secondary: b, tertiary: c };
@@ -26439,7 +26831,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return { key, stand: key === "estrutura" || STAND_WORKS.includes(key), progress: 1 - left / total };
   }
   function stadiumFor(home, away, info = {}) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a2, _b, _c, _d, _e, _f, _g, _h;
     const cfg = get(), look = packLook(home) || {}, seed = hash((home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const capacity = Math.max(1500, info.capacity || 15e3), crowd = clamp(info.crowd ?? capacity * 0.6, 0, capacity);
     const variant = seed % 3;
@@ -26447,7 +26839,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const known = (style) => MODEL_STYLES.includes(style) || US.ARCHITECTURES.includes(style);
     const arena = info.arena && known(info.arena.style) ? info.arena : null;
     const own = (arena == null ? void 0 : arena.architecture) && US.ARCHITECTURES.includes(arena.architecture) && (!MODEL_STYLES.includes(arena.style) || US.spec(arena.architecture).family === arena.style) ? arena.architecture : null;
-    const named = [(_a = look.stadium) == null ? void 0 : _a.architecture, own, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
+    const named = [(_a2 = look.stadium) == null ? void 0 : _a2.architecture, own, arena && !MODEL_STYLES.includes(arena.style) ? arena.style : null].find((a) => US.ARCHITECTURES.includes(a));
     const family = named ? US.spec(named).family : arena ? arena.style : auto;
     const architecture = named || US.pick(family, (home == null ? void 0 : home.id) || (home == null ? void 0 : home.name) || "x");
     const spec = US.spec(architecture);
@@ -26523,7 +26915,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     };
   }
   const Audio = (() => {
-    let ac = null, master = null, crowdGain = null, crowdFilter = null, noise = null, level = 0.25, enabled = false, unlocked = false;
+    let ac = null, master = null, crowdGain = null, crowdFilter = null, noise = null, level = 0.25, enabled = false, unlocked = false, crowdAt = -Infinity;
     const vol = () => {
       const a = get().audio;
       return a.master;
@@ -26575,6 +26967,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       level = target;
       if (!enabled || !ensure()) return;
       const a = get().audio, now = ac.currentTime;
+      if (now - crowdAt < 0.05 && now >= crowdAt) return;
+      crowdAt = now;
       master.gain.setTargetAtTime(a.master, now, 0.1);
       crowdGain.gain.setTargetAtTime((0.04 + target * 0.3) * a.crowd * (0.4 + a.ambience * 0.6), now, 0.35);
       crowdFilter.frequency.setTargetAtTime(500 + target * 900, now, 0.4);
@@ -26606,8 +27000,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const packBuffers = /* @__PURE__ */ new Map();
     function packSound(kind) {
       const pack = packs.find((item) => {
-        var _a;
-        return item.enabled && ((_a = item.sounds) == null ? void 0 : _a[kind]);
+        var _a2;
+        return item.enabled && ((_a2 = item.sounds) == null ? void 0 : _a2[kind]);
       });
       if (!pack || !ac) return null;
       const id = pack.id + "|" + kind;
@@ -26758,6 +27152,53 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     };
   }
+  function frameDue(clock, now, fps) {
+    if (!fps) {
+      clock.fps = 0;
+      clock.next = null;
+      clock.last = now;
+      return true;
+    }
+    const step = 1e3 / fps, tolerance = Math.min(1, step * 0.1);
+    if (clock.fps !== fps || clock.next == null || now < clock.last || now - clock.last > 250) {
+      clock.fps = fps;
+      clock.next = now + step;
+      clock.last = now;
+      return true;
+    }
+    clock.last = now;
+    if (now + tolerance < clock.next) return false;
+    clock.next += step * Math.max(1, Math.floor((now + tolerance - clock.next) / step) + 1);
+    return true;
+  }
+  function presentationCap(fps, refresh) {
+    if (!fps || fps >= refresh * 0.97) return 0;
+    const divisor = Math.max(1, Math.round(refresh / fps)), aligned = refresh / divisor;
+    return Math.abs(aligned - fps) <= 10 ? aligned : fps;
+  }
+  function renderBudget(b, now, work, gap, target, expectedGap) {
+    const ms = 1e3 / target;
+    b.scale ?? (b.scale = 1);
+    b.changed ?? (b.changed = -Infinity);
+    b.hot ?? (b.hot = 0);
+    b.cool ?? (b.cool = 0);
+    const slow = gap > Math.max(expectedGap + 1.5, 1e3 / Math.max(1, target - 10));
+    const hot = slow || work > ms * 0.75;
+    b.hot = hot ? b.hot + (slow ? 2 : 1) : Math.max(0, b.hot - 1);
+    b.cool = !slow && work < ms * 0.43 ? b.cool + 1 : 0;
+    if (b.hot >= 4 && now - b.changed >= 500 && b.scale > 0.65) {
+      b.scale = Math.max(0.65, Math.round((b.scale - 0.12) * 100) / 100);
+      b.changed = now;
+      b.hot = 0;
+      b.cool = 0;
+    } else if (b.cool >= target * 5 && now - b.changed >= 5e3 && b.scale < 1) {
+      b.scale = Math.min(1, Math.round((b.scale + 0.06) * 100) / 100);
+      b.changed = now;
+      b.hot = 0;
+      b.cool = 0;
+    }
+    return b.scale;
+  }
   function createView(canvas, opts = {}) {
     const ctx = canvas.getContext("2d");
     const v = {
@@ -26789,13 +27230,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       mine: new Set(opts.mine || []),
       lowDetail: false,
       dirtyStatic: true,
-      frameGap: 0,
+      frameClock: {},
       title: opts.title || "",
-      ballTrail: []
+      ballTrail: [],
+      budget: { scale: 1 },
+      frameStats: { lastCall: null, samples: [], refresh: 60, work: 0, gap: 0 },
+      glowSprites: /* @__PURE__ */ new Map()
     };
     function setup(model) {
-      var _a;
-      if (((_a = v.model) == null ? void 0 : _a.seed) !== (model == null ? void 0 : model.seed)) {
+      var _a2;
+      if (((_a2 = v.model) == null ? void 0 : _a2.seed) !== (model == null ? void 0 : model.seed)) {
         v.kickoffs = 0;
         v.mosT = null;
         v.arrived = false;
@@ -26823,9 +27267,15 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.H = H;
       v.dpr = dpr;
       v.ldpr = ldpr;
-      canvas.width = Math.round(W * dpr);
-      canvas.height = Math.round(H * dpr);
+      v.deviceDpr = globalThis.devicePixelRatio || 1;
+      resizeOutput();
       v.dirtyStatic = true;
+    }
+    function resizeOutput() {
+      const pixelW = Math.round(v.W * v.dpr * v.budget.scale), pixelH = Math.round(v.H * v.dpr * v.budget.scale);
+      if (canvas.width !== pixelW) canvas.width = pixelW;
+      if (canvas.height !== pixelH) canvas.height = pixelH;
+      v.outputDpr = v.dpr * v.budget.scale;
     }
     function off(w, h) {
       const c = document.createElement("canvas");
@@ -26859,6 +27309,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.layers = { back, pitch, front };
       buildCrowdFrames();
       v.flags = buildFlags();
+      if (model.time !== "dia" && v.q.glow) {
+        const [lights, lc] = layer();
+        drawLights(lc, model);
+        v.layers.lights = lights;
+      }
+      v.glowSprites.clear();
     }
     function ringPt(side, f, d) {
       switch (side) {
@@ -26889,8 +27345,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function P(side, f, d, h) {
-      var _a;
-      const k = ((_a = v.plan) == null ? void 0 : _a.k) ?? 1, [x, y] = ringPt(side, f, d * k);
+      var _a2;
+      const k = ((_a2 = v.plan) == null ? void 0 : _a2.k) ?? 1, [x, y] = ringPt(side, f, d * k);
       return v.cam.p(x / 1.05, y / 0.68, h * k);
     }
     const MODELS = {
@@ -26906,10 +27362,10 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       modesto: { ring: false, tiers: [[4, 15, 0.6, 6.5]], roof: [6, 16, 9.5], roofOnly: [0], endTiers: [[5, 11, 0.4, 3.5]], structure: "#8a8174", masts: true, track: false, small: true }
     };
     function designStadium(m, cam, H) {
-      var _a, _b;
+      var _a2, _b;
       const spec = US.spec(m.architecture), base = MODELS[m.architecture];
       const mat = US.MATERIALS[m.material] || null;
-      const structure = m.structure || (base == null ? void 0 : base.structure) || (m.material === "pintado" || !mat ? shade(blend(((_a = m.home) == null ? void 0 : _a.primary) || "#59595f", "#3a3d42", 0.55), -0.15) : mat);
+      const structure = m.structure || (base == null ? void 0 : base.structure) || (m.material === "pintado" || !mat ? shade(blend(((_a2 = m.home) == null ? void 0 : _a2.primary) || "#59595f", "#3a3d42", 0.55), -0.15) : mat);
       const arch = { ...spec, ...base || {}, structure, masts: base ? base.masts : !!spec.masts, track: base ? base.track : !!spec.track };
       const sv = m.services || {};
       if (sv.vip >= 2) arch.cabins = true;
@@ -26928,13 +27384,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       const mainTiers = chain(arch.tiers), endTiers = arch.endTiers ? chain(arch.endTiers) : mainTiers;
       const pieces = [], omit = arch.omit || [], grass = arch.grass || [], building = arch.building || [];
       const tiersFor = (side) => {
-        var _a2;
-        return ((_a2 = arch.sideTiers) == null ? void 0 : _a2[side]) ? chain(arch.sideTiers[side]) : side % 2 ? arch.cornerTiers ? chain(arch.cornerTiers) : mainTiers : side % 4 === 0 ? mainTiers : endTiers;
+        var _a3;
+        return ((_a3 = arch.sideTiers) == null ? void 0 : _a3[side]) ? chain(arch.sideTiers[side]) : side % 2 ? arch.cornerTiers ? chain(arch.cornerTiers) : mainTiers : side % 4 === 0 ? mainTiers : endTiers;
       };
       const add = (side, f0, f1, tiers) => {
-        var _a2;
+        var _a3;
         if (omit.includes(side)) return;
-        const span = (_a2 = arch.span) == null ? void 0 : _a2[side];
+        const span = (_a3 = arch.span) == null ? void 0 : _a3[side];
         pieces.push({ side, f0: span ? span[0] : f0, f1: span ? span[1] : f1, tiers: side === 4 ? tiers.slice(0, 1) : tiers, grass: grass.includes(side), building: building.includes(side) });
       };
       if (arch.ring) for (let side = 0; side < 8; side++) add(side, 0, 1, tiersFor(side));
@@ -27361,7 +27817,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawGround(b) {
-      var _a, _b, _c;
+      var _a2, _b, _c;
       const { W, H, model: m } = v, y0 = horizon(), night = m.time === "noite", dusk = m.time === "tarde";
       const sp = LW.spec(m.scenery), rural = !!sp.rural, roofPal = LW.ROOFS[sp.roofs] || LW.ROOFS.misto, red = sp.ground === "terra";
       const g = b.createLinearGradient(0, y0, 0, H);
@@ -27421,7 +27877,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         b.fillStyle = "rgba(255,150,70,.07)";
         b.fillRect(0, y0, W, H - y0);
       }
-      const plan = v.plan, outer = Math.max(...plan.pieces.flatMap((pc) => pc.tiers.map((t) => t[1])), ((_a = plan.roof) == null ? void 0 : _a.d1) || 0) + 8;
+      const plan = v.plan, outer = Math.max(...plan.pieces.flatMap((pc) => pc.tiers.map((t) => t[1])), ((_a2 = plan.roof) == null ? void 0 : _a2.d1) || 0) + 8;
       const ringPoly = (d) => {
         const pts = [];
         for (let side = 0; side < 8; side++) for (let i = 0; i <= (side % 2 ? 6 : 1); i++) pts.push(P(side, i / (side % 2 ? 6 : 1), d, 0));
@@ -27827,8 +28283,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.sprites = { frames, cols };
     }
     function seatColor(tier, i, side = 0) {
-      var _a, _b;
-      const m = v.model, look = (_a = m.look.stadium) == null ? void 0 : _a.seats;
+      var _a2, _b;
+      const m = v.model, look = (_a2 = m.look.stadium) == null ? void 0 : _a2.seats;
       if (look) return look;
       if (m.standColors === "concreto") return i % 3 ? "#8e8a82" : "#86827a";
       if (((_b = v.plan) == null ? void 0 : _b.arch.sectorColors) && side % 2 === 0) return side === 0 ? m.home.primary : side === 2 ? luma(m.home.secondary) > 0.85 ? "#4a515c" : m.home.secondary : side === 6 ? "#3a4048" : m.home.primary;
@@ -27837,7 +28293,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return tier % 2 ? m.home.secondary === "#f6f6f6" || m.home.secondary === "#f1f1f1" ? shade(m.home.primary, -0.35) : m.home.secondary : m.home.primary;
     }
     function drawRoofs(c) {
-      var _a;
+      var _a2;
       const roof0 = v.plan.roof, m = v.model, night = m.time === "noite";
       if (!roof0) return;
       const type = roof0.type || "flat", membrane = type === "ring" || type === "translucent" || type === "retractable";
@@ -27924,7 +28380,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
               }
             }
           }
-          const solar = ((_a = m.services) == null ? void 0 : _a.solar) || 0;
+          const solar = ((_a2 = m.services) == null ? void 0 : _a2.solar) || 0;
           if (solar && type !== "retractable" && (solar >= 2 || i % 2 === 0)) {
             const u = (a, z, t) => lerp2(a, z, t), q0 = u(top[0], top[3], 0.18), q1 = u(top[1], top[2], 0.18), q2 = u(top[1], top[2], 0.78), q3 = u(top[0], top[3], 0.78);
             const pan = [u(q0, q1, 0.08), u(q0, q1, 0.92), u(q3, q2, 0.92), u(q3, q2, 0.08)];
@@ -28187,7 +28643,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return list;
     }
     function react(type, side) {
-      var _a, _b;
+      var _a2, _b;
       const m = v.model;
       if (!m) return;
       const fan = side || "home", rival = fan === "home" ? "away" : "home";
@@ -28210,7 +28666,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             fx("avalanche");
           }
           bigFlags(fan);
-          ((_a = touch()).photo || (_a.photo = {}))[fan === "home" ? "r" : "l"] = v.t + 2.2;
+          ((_a2 = touch()).photo || (_a2.photo = {}))[fan === "home" ? "r" : "l"] = v.t + 2.2;
           if (fan === "away" && type !== "goal-mine") {
             Audio.burst("groan");
             Audio.burst("chance");
@@ -28504,8 +28960,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       fx("mosaico");
     }
     function bigFlags(side) {
-      var _a, _b;
-      if (!v.cfg.flags || !((_a = v.sectors) == null ? void 0 : _a.length)) return;
+      var _a2, _b;
+      if (!v.cfg.flags || !((_a2 = v.sectors) == null ? void 0 : _a2.length)) return;
       const runs = [], sorted = v.sectors.filter((s) => side === "away" === Boolean(s.away) && s.kind !== "near").sort((a, b) => a.side - b.side || a.tier - b.tier || a.seg - b.seg);
       for (const s of sorted) {
         const last = (_b = runs.at(-1)) == null ? void 0 : _b.at(-1);
@@ -28521,20 +28977,40 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       fx("bandeirao");
     }
     function draw(state, now = performance.now()) {
-      var _a, _b;
+      var _a2, _b;
       if (!canvas.isConnected) return false;
-      const gap = v.q.fps ? 1e3 / v.q.fps : 0;
-      const dtMs = v.last ? now - v.last : 16;
-      if (gap && dtMs < gap - 2) return false;
+      const stats = v.frameStats;
+      const callGap = stats.lastCall == null ? 0 : now - stats.lastCall;
+      stats.lastCall = now;
+      if (callGap < 0) {
+        stats.samples.length = 0;
+        stats.refresh = 60;
+      }
+      if (callGap >= 1.8 && callGap <= 40) {
+        stats.samples.push(callGap);
+        if (stats.samples.length >= 24) {
+          stats.samples.sort((a, b) => a - b);
+          const hz = 1e3 / stats.samples[5];
+          const known = [30, 50, 60, 75, 90, 100, 120, 144, 165, 180, 200, 240, 280, 300, 360, 480, 500];
+          const closest = known.reduce((a, b) => Math.abs(b - hz) < Math.abs(a - hz) ? b : a);
+          stats.refresh = Math.max(stats.refresh, closest);
+          stats.samples.length = 0;
+        }
+      }
+      const cap = presentationCap(v.q.fps, stats.refresh);
+      if (!frameDue(v.frameClock, now, cap)) return false;
+      const started = performance.now();
+      const dtMs = v.last ? Math.max(0, now - v.last) : 16;
       v.last = now;
       const dt = Math.min(0.1, dtMs / 1e3);
-      if (v.dirtyStatic || !v.layers) {
+      const rebuilding = v.dirtyStatic || !v.layers;
+      if (rebuilding) {
         resize();
         buildStatic();
-      }
+      } else if (v.outputDpr !== v.dpr * v.budget.scale) resizeOutput();
       if (!v.layers || !v.cam) return false;
       v.t += dt;
-      const { ctx: c, W, H, dpr, cam, model: m } = v;
+      const { ctx: c, W, H, outputDpr: dpr, cam, model: m } = v;
       const calm = reduced() || !v.q.anim;
       const liveDir = (state == null ? void 0 : state.dir) || null;
       v.liveDir = liveDir;
@@ -28542,7 +29018,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       const rf = (liveDir == null ? void 0 : liveDir.replay) || null;
       if (Boolean(rf) !== Boolean(v.replay)) {
         v.ballTrail.length = 0;
-        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_a = v.replay) == null ? void 0 : _a.side) };
+        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_a2 = v.replay) == null ? void 0 : _a2.side) };
         v.tvCut = true;
       }
       v.replay = rf;
@@ -28572,7 +29048,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       c.drawImage(v.layers.pitch, 0, 0, W, H);
       drawAds(c);
       c.drawImage(v.layers.front, 0, 0, W, H);
-      drawLights(c, m);
+      if (v.layers.lights && m.time !== "dia" && v.q.glow) c.drawImage(v.layers.lights, 0, 0, W, H);
       drawScreen(c, state);
       drawShow(c, dt);
       drawSmoke(c, dt);
@@ -28582,6 +29058,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawReplay(c);
       drawIntro(c, state);
+      const refresh = stats.refresh;
+      const target = Math.min(refresh, cap || refresh);
+      const expectedGap = Math.ceil(refresh / target - 1e-3) * 1e3 / refresh;
+      stats.work = performance.now() - started;
+      stats.gap = dtMs;
+      stats.target = target;
+      if (!rebuilding && dtMs < 250 && callGap >= 0) renderBudget(v.budget, now, stats.work, dtMs, target, expectedGap);
       return true;
     }
     function drawWorld(c, state, dt) {
@@ -28594,7 +29077,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         const e = v.empty || { home: 0, away: 0 }, leaving = e.home * (1 - m.awayShare) + e.away * m.awayShare;
         sim.update(Math.min(dt, 0.05), { minute: (dir == null ? void 0 : dir.intro) ? -1 : (state == null ? void 0 : state.minute) ?? 0, ended: !!(dir == null ? void 0 : dir.ended), leaving });
       }
-      if (!w.park || w.park.version !== sim.version && v.t - w.park.t > 0.45 || w.park.W !== v.W || w.park.H !== v.H) buildPark(w, sim, night);
+      if (!w.park || w.park.version !== sim.version && v.t - w.park.t > 0.45 || w.park.W !== v.W || w.park.H !== v.H || w.park.dpr !== v.ldpr) buildPark(w, sim, night);
       c.drawImage(w.park.canvas, 0, 0, v.W, v.H);
       if (lvl <= 0) return;
       const tv = v.tvNow || { x: v.W / 2, y: v.H / 2, z: 1 }, hw = v.W / 2 / tv.z + 40, hh = v.H / 2 / tv.z + 40;
@@ -28643,15 +29126,25 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.stroke();
       }
       const items = w.props || (w.props = worldProps(w.lay, m));
-      const list = [];
+      const list = w.drawList || (w.drawList = []), pool = w.walkerPool || (w.walkerPool = []);
+      list.length = 0;
       for (const it of items) {
         const pt = G3(it.cx, it.cy);
         if (seen(pt)) list.push(it);
       }
+      let count = 0;
       for (const p of sim.walkers) {
         const pt = G3(p.x, p.y);
-        if (seen(pt)) list.push({ y: p.y, walker: p, pt });
+        if (seen(pt)) {
+          const item = pool[count] || (pool[count] = {});
+          count++;
+          item.y = p.y;
+          item.walker = p;
+          item.pt = pt;
+          list.push(item);
+        }
       }
+      pool.length = count;
       list.sort((a, b2) => a.y - b2.y);
       for (const it of list) {
         if (it.walker) {
@@ -28736,7 +29229,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         } });
         const ya = L[0].y - 0.9 * k, yb = L[L.length - 1].y + 0.9 * k, px = g.x + o * 0.2 * k;
         out2.push({ y: yb, cx: px, cy: g.y, draw(c, night) {
-          var _a;
+          var _a2;
           const col = night ? shade(home, -0.45) : home;
           for (const y of [ya, yb]) {
             const b0 = G3(px, y, 0), b1 = G3(px, y, 3.2 * k);
@@ -28748,7 +29241,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           poly(c, [t0, t1, t2, t3]);
           c.fill();
           label(c, "PORTÃO " + (Math.floor(gi / 2) + (g.side === 2 ? 4 : 1)), px, g.y, 3.55 * k, 0.62 * k, night ? "#f4e9c8" : "#ffffff");
-          if ((((_a = m.services) == null ? void 0 : _a.security) || 0) >= 1) for (const y of [ya, yb]) {
+          if ((((_a2 = m.services) == null ? void 0 : _a2.security) || 0) >= 1) for (const y of [ya, yb]) {
             const cm = G3(px, y, 3.25 * k), sz = Math.max(1.5, 0.35 * k * v.cam.wn / 105 * cm[2]);
             c.fillStyle = night ? "#9aa1a8" : "#2b2f35";
             c.beginPath();
@@ -28987,9 +29480,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function buildPark(w, sim, night) {
-      var _a;
+      var _a2;
       const { W, H, ldpr: dpr, model: m } = v, k = w.lay.k;
-      const cv = ((_a = w.park) == null ? void 0 : _a.canvas) && w.park.W === W && w.park.H === H ? w.park.canvas : off(W * dpr, H * dpr);
+      const cv = ((_a2 = w.park) == null ? void 0 : _a2.canvas) && w.park.canvas.width === Math.round(W * dpr) && w.park.canvas.height === Math.round(H * dpr) ? w.park.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext("2d");
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, W, H);
@@ -29028,7 +29521,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.fillStyle = night ? "#6b5444" : "#b07d56";
         c.fillRect(pt[0] - bw * 0.35, pt[1] - h, bw * 0.7, h * 0.17);
       }
-      w.park = { canvas: cv, version: sim.version, t: v.t, W, H };
+      w.park = { canvas: cv, version: sim.version, t: v.t, W, H, dpr };
     }
     function drawBus(c, x, y, color, night, k) {
       const L = 12 * k, Wd = 2.55 * k, Hh = 3.3 * k;
@@ -29130,7 +29623,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return [(x - tv.x) * tv.z + v.W / 2, (y - tv.y) * tv.z + v.H / 2];
     };
     function drawReplay(c) {
-      var _a, _b;
+      var _a2, _b;
       const { W, H } = v, m = v.model, w = v.wipe, rf = v.replay;
       if (rf) {
         const k = clamp((v.t - ((w == null ? void 0 : w.into) ? w.t : 0)) / 0.35, 0, 1), bar = H * 0.055 * k;
@@ -29146,7 +29639,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.save();
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         c.textBaseline = "middle";
-        const hl = rf.hl != null, who = rf.scorer && ((_b = (_a = v.rlabels) == null ? void 0 : _a.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
+        const hl = rf.hl != null, who = rf.scorer && ((_b = (_a2 = v.rlabels) == null ? void 0 : _a2.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
         const label2 = hl ? "MELHORES MOMENTOS" : "REPLAY", sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
         c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
         const sw = sub ? c.measureText(sub).width : 0;
@@ -29207,8 +29700,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawIntro(c, state) {
-      var _a, _b;
-      const intro = !!((_a = state == null ? void 0 : state.dir) == null ? void 0 : _a.intro);
+      var _a2, _b;
+      const intro = !!((_a2 = state == null ? void 0 : state.dir) == null ? void 0 : _a2.intro);
       if (intro && !v.intro) {
         v.excite.home = Math.max(v.excite.home, 1.1);
         v.excite.away = Math.max(v.excite.away, 0.8);
@@ -29243,12 +29736,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return (h >>> 0) % 1e3 / 1e3;
     }
     function emptyLayer() {
-      var _a, _b;
+      var _a2, _b;
       const e = v.empty;
-      if (!e || e.home < 0.03 && e.away < 0.03 || !((_a = v.sectors) == null ? void 0 : _a.length)) return null;
+      if (!e || e.home < 0.03 && e.away < 0.03 || !((_a2 = v.sectors) == null ? void 0 : _a2.length)) return null;
       const key = Math.round(e.home * 20) + ":" + Math.round(e.away * 20) + ":" + v.W + "x" + v.H;
       if (v.gaps && v.gaps.key === key) return v.gaps.canvas;
-      const { W, H, ldpr: dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
+      const { W, H, ldpr: dpr } = v, cv = ((_b = v.gaps) == null ? void 0 : _b.canvas) && v.gaps.canvas.width === Math.round(W * dpr) && v.gaps.canvas.height === Math.round(H * dpr) ? v.gaps.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext("2d");
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       c.clearRect(0, 0, W, H);
@@ -29280,7 +29773,15 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.wave += dt * (1.2 + Math.max(v.excite.home, v.excite.away) * 3);
       const aval = v.aval && motion > 0 && v.t - v.aval.t0 < 2.4 ? v.aval : null, ola = v.ola && motion > 0 ? v.ola : null;
       const front = ola ? ola.dir > 0 ? -60 + (v.t - ola.t0) / ola.dur * (W + 120) : W + 60 - (v.t - ola.t0) / ola.dur * (W + 120) : 0;
+      const tv = v.tvNow || { x: W / 2, z: 1 }, left = tv.x - W / (2 * tv.z) - 4, right = tv.x + W / (2 * tv.z) + 4;
+      let runX = 0, runW = 0, runFrame = 0, runDy = 0;
+      const flushRun = () => {
+        if (!runW) return;
+        c.drawImage(sp.frames[runFrame], runX * dpr, 0, runW * dpr, v.H * dpr, runX, runDy, runW, v.H);
+        runW = 0;
+      };
       for (const col of sp.cols) {
+        if (col.x + col.w < left || col.x > right) continue;
         const e = v.excite[col.side];
         let up = motion > 0 && Math.sin(v.wave * (2 + e * 4) + col.phase) > 1 - e * 1.1 * motion;
         if (ola && Math.abs(col.x + col.w / 2 - front) < 34) up = true;
@@ -29292,8 +29793,16 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             up = true;
           }
         }
-        c.drawImage(sp.frames[up ? 1 : 0], col.x * dpr, 0, col.w * dpr, v.H * dpr, col.x, dy, col.w, v.H);
+        const frame = up ? 1 : 0;
+        if (runW && (frame !== runFrame || dy !== runDy || col.x !== runX + runW)) flushRun();
+        if (!runW) {
+          runX = col.x;
+          runFrame = frame;
+          runDy = dy;
+        }
+        runW += col.w;
       }
+      flushRun();
       drawMosaic(c);
       const gaps = emptyLayer();
       if (gaps) c.drawImage(gaps, 0, 0, v.W, v.H);
@@ -29434,14 +29943,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawShow(c, dt) {
-      var _a, _b;
+      var _a2, _b;
       if (!(v.show > 0)) return;
       v.show -= dt;
       const m = v.model, a = Math.min(1, v.show / 1.2) * (m.time === "noite" ? 0.5 : 0.22), cols = [m.home.primary, m.home.secondary, "#ffffff"];
       c.save();
       c.globalCompositeOperation = "lighter";
       for (let i = 0; i < 6; i++) {
-        const [x, y] = P(0, (i + 0.5) / 6, (((_a = v.plan.roof) == null ? void 0 : _a.d1) || 30) - 2, ((_b = v.plan.roof) == null ? void 0 : _b.h) || 20), ang = Math.PI / 2 + Math.sin(v.t * 2.2 + i * 1.3) * 0.7, len = v.H * 0.9;
+        const [x, y] = P(0, (i + 0.5) / 6, (((_a2 = v.plan.roof) == null ? void 0 : _a2.d1) || 30) - 2, ((_b = v.plan.roof) == null ? void 0 : _b.h) || 20), ang = Math.PI / 2 + Math.sin(v.t * 2.2 + i * 1.3) * 0.7, len = v.H * 0.9;
         const g = c.createLinearGradient(x, y, x + Math.cos(ang) * len, y + Math.sin(ang) * len);
         g.addColorStop(0, alpha(cols[i % 3], a));
         g.addColorStop(1, alpha(cols[i % 3], 0));
@@ -29487,7 +29996,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawAds(c) {
-      var _a;
+      var _a2;
       const a = v.ads;
       if (!a) return;
       const w = a.x1 - a.x0, segs = a.texts.list.length, night = v.model.time === "noite";
@@ -29499,7 +30008,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
       const painted = (v.model.screen ?? 1) === 0, shift = reduced() || painted ? 0 : Math.floor(v.t / 5) % segs;
       const key = shift + "|" + a.x0 + "|" + a.y + "|" + w + "|" + a.h + "|" + v.ldpr + "|" + night + "|" + v.model.seed + "|" + v.cfg.accent;
-      if (((_a = v.adsCache) == null ? void 0 : _a.key) !== key) {
+      if (((_a2 = v.adsCache) == null ? void 0 : _a2.key) !== key) {
         const off2 = document.createElement("canvas");
         off2.width = Math.max(1, Math.ceil(w * v.ldpr));
         off2.height = Math.max(1, Math.ceil(a.h * v.ldpr));
@@ -29522,10 +30031,31 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.fillText(a.texts.list[(i + shift) % segs], x + w / segs / 2, a.y - a.h / 2, w / segs - 6);
       }
     }
+    function glowSprite(kind, color) {
+      const key = kind + ":" + color;
+      let sprite = v.glowSprites.get(key);
+      if (sprite) return sprite;
+      sprite = off(64, 64);
+      const g = sprite.getContext("2d"), radial = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+      if (kind === "flare") {
+        radial.addColorStop(0, "rgba(255,240,200,1)");
+        radial.addColorStop(0.2, alpha(color, 0.7));
+      } else radial.addColorStop(0, alpha(color, 1));
+      radial.addColorStop(1, alpha(color, 0));
+      g.fillStyle = radial;
+      g.fillRect(0, 0, 64, 64);
+      if (v.glowSprites.size >= 32) v.glowSprites.delete(v.glowSprites.keys().next().value);
+      v.glowSprites.set(key, sprite);
+      return sprite;
+    }
+    function effectVisible(x, y, radius) {
+      const tv = v.tvNow;
+      return !tv || Math.abs(x - tv.x) <= v.W / (2 * tv.z) + radius && Math.abs(y - tv.y) <= v.H / (2 * tv.z) + radius;
+    }
     function drawSmoke(c, dt) {
-      var _a;
+      var _a2;
       for (let i = v.smoke.length - 1; i >= 0; i--) {
-        const s = v.smoke[i], wind = v.wind ?? (v.wind = ((((_a = v.model) == null ? void 0 : _a.seed) || 1) % 7 - 3) * 2.2);
+        const s = v.smoke[i], wind = v.wind ?? (v.wind = ((((_a2 = v.model) == null ? void 0 : _a2.seed) || 1) % 7 - 3) * 2.2);
         s.age += dt;
         s.r += dt * (8 + s.age * 2);
         s.y -= dt * (7 - s.age * 0.6);
@@ -29535,13 +30065,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           continue;
         }
         const k = s.age / s.life, a = Math.min(1, s.age * 3) * (1 - k) * 0.55;
-        const g = c.createRadialGradient(s.x, s.y, 0, s.x, s.y, s.r);
-        g.addColorStop(0, alpha(s.color, a));
-        g.addColorStop(1, alpha(s.color, 0));
-        c.fillStyle = g;
-        c.beginPath();
-        c.arc(s.x, s.y, s.r, 0, 7);
-        c.fill();
+        if (!effectVisible(s.x, s.y, s.r)) continue;
+        const oldAlpha = c.globalAlpha;
+        c.globalAlpha = oldAlpha * a;
+        c.drawImage(glowSprite("smoke", s.color), s.x - s.r, s.y - s.r, s.r * 2, s.r * 2);
+        c.globalAlpha = oldAlpha;
       }
     }
     function drawParticles(c, dt) {
@@ -29561,20 +30089,21 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             v.smoke.push({ x: p.x + (Math.random() - 0.5) * 4, y: p.y - 2, r: 5 + Math.random() * 3, life: 6 + Math.random() * 3, age: 0, color: q < 0.4 ? pal.primary : q < 0.75 ? pal.secondary || "#eee" : "#ddd6cf" });
           }
           const flick = 0.7 + Math.random() * 0.3, r = 2.5 + Math.random() * 1.5;
-          const g = c.createRadialGradient(p.x, p.y, 0, p.x, p.y, r * 6);
-          g.addColorStop(0, "rgba(255,240,200," + flick + ")");
-          g.addColorStop(0.2, alpha(p.color, 0.7 * flick));
-          g.addColorStop(1, alpha(p.color, 0));
-          c.fillStyle = g;
-          c.fillRect(p.x - r * 6, p.y - r * 6, r * 12, r * 12);
+          if (!effectVisible(p.x, p.y, r * 6)) continue;
+          const oldAlpha = c.globalAlpha;
+          c.globalAlpha = oldAlpha * flick;
+          c.drawImage(glowSprite("flare", p.color), p.x - r * 6, p.y - r * 6, r * 12, r * 12);
+          c.globalAlpha = oldAlpha;
         } else {
           p.vy += 18 * dt;
           p.x += p.vx * dt;
           p.y += p.vy * dt;
           p.vx *= 0.99;
           p.spin += dt * 8;
-          c.fillStyle = p.color;
-          c.fillRect(p.x, p.y, 2.4, 1.2 + Math.abs(Math.sin(p.spin)) * 1.6);
+          if (effectVisible(p.x, p.y, 4)) {
+            c.fillStyle = p.color;
+            c.fillRect(p.x, p.y, 2.4, 1.2 + Math.abs(Math.sin(p.spin)) * 1.6);
+          }
         }
       }
     }
@@ -29615,7 +30144,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawMatch(c, state, dt, calm) {
-      var _a, _b;
+      var _a2, _b;
       const { cam, model: m, cfg } = v, dir = state.dir, kits = state.kits || m.kits;
       const players = v.plist || (v.plist = []);
       players.length = 0;
@@ -29795,7 +30324,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           c.stroke();
         }
         if (cfg.showNumbers && r >= 4.2) {
-          const label2 = (_a = state.labels) == null ? void 0 : _a.get(p.id);
+          const label2 = (_a2 = state.labels) == null ? void 0 : _a2.get(p.id);
           c.fillStyle = ink;
           c.font = "800 " + Math.round(r * 1.05) + "px system-ui, sans-serif";
           c.textAlign = "center";
@@ -30183,8 +30712,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const BENCH_X = { home: 67, away: 33 }, AREA_Y = 101.7, SEAT_Y = 104.3;
     const out = (side) => side === "home" ? 1 : -1;
     function temper(side) {
-      var _a, _b;
-      const h = hash(String(((_b = (_a = v.model) == null ? void 0 : _a.coaches) == null ? void 0 : _b[side]) || side));
+      var _a2, _b;
+      const h = hash(String(((_b = (_a2 = v.model) == null ? void 0 : _a2.coaches) == null ? void 0 : _b[side]) || side));
       return { heat: h % 100 / 100, flair: (h >>> 8) % 100 / 100 };
     }
     function touch() {
@@ -30220,12 +30749,12 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       return b;
     }
     const coolerAt = (side) => {
-      var _a, _b;
-      return [(((_b = (_a = v.coaches) == null ? void 0 : _a[side]) == null ? void 0 : _b.bx) ?? BENCH_X[side]) + 4.7 * out(side), SEAT_Y - 0.2];
+      var _a2, _b;
+      return [(((_b = (_a2 = v.coaches) == null ? void 0 : _a2[side]) == null ? void 0 : _b.bx) ?? BENCH_X[side]) + 4.7 * out(side), SEAT_Y - 0.2];
     };
     function coachPose(side, pose, dur, chance = 1, force = false) {
-      var _a;
-      if (!((_a = v.model) == null ? void 0 : _a.coaches)) return;
+      var _a2;
+      if (!((_a2 = v.model) == null ? void 0 : _a2.coaches)) return;
       const co = coachState(side);
       if (!force && v.t < co.cool || Math.random() > chance) return;
       if (co.task && !force) return;
@@ -30272,8 +30801,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       co.ty = SEAT_Y - 0.15;
     }
     function coachReact(type, fan, rival) {
-      var _a;
-      if (!((_a = v.model) == null ? void 0 : _a.coaches)) return;
+      var _a2;
+      if (!((_a2 = v.model) == null ? void 0 : _a2.coaches)) return;
       const t = touch(), me = temper(fan);
       switch (type) {
         case "goal":
@@ -30370,7 +30899,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     }
     function drawTouchline(c, dir, base, dt, calm, kits) {
-      var _a, _b, _c, _d;
+      var _a2, _b, _c, _d;
       const m = v.model, names = m == null ? void 0 : m.coaches;
       if (!names) return;
       v.coachHit = [];
@@ -30501,7 +31030,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
             }
           }
         }
-        const moving = walkTo(co, dir.ended || dir.intro ? 4.5 : co.pose === "celebrate" || ((_a = co.task) == null ? void 0 : _a.kind) === "kick" ? 5 : 1.6, dt) > 0.15 && !calm;
+        const moving = walkTo(co, dir.ended || dir.intro ? 4.5 : co.pose === "celebrate" || ((_a2 = co.task) == null ? void 0 : _a2.kind) === "kick" ? 5 : 1.6, dt) > 0.15 && !calm;
         if (calm) {
           co.x = co.tx;
           co.y = co.ty;
@@ -30555,9 +31084,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         st.ph += dt * (stMoving ? 9 : 0);
         const stFade = st.y > 105.5 ? clamp(1 - (st.y - 105.5) / 4, 0, 1) : 1;
         if (stFade > 0 && !dir.intro) items.push({ y: st.y, draw: () => {
-          var _a2, _b2;
+          var _a3, _b2;
           const [x, y0, sc] = v.cam.p(st.x, Math.min(st.y, 109)), r = base * sc * 0.88;
-          const carry = ((_a2 = st.task) == null ? void 0 : _a2.kind) === "fetch" && st.task.has;
+          const carry = ((_a3 = st.task) == null ? void 0 : _a3.kind) === "fetch" && st.task.has;
           drawFigure(c, x, y0, r, { jacket: shade((side === "home" ? m.home : m.away).secondary || "#ddd", -0.05), trim: (side === "home" ? m.home : m.away).primary, pants: "#2a3038", seed: hash(side + "aux"), pose: ((_b2 = st.task) == null ? void 0 : _b2.kind) === "hug" ? "celebrate" : st.pose || (carry ? "carry" : ""), moving: stMoving, ph: st.ph, calm, fade: stFade, side });
         } });
         const boy = boyState(side, dir.intro);
@@ -30741,9 +31270,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       drawTouchline(c, dir, base, dt, calm, kits);
     }
     function crew(c, dir, t, items, base, dt, calm) {
-      var _a, _b, _c, _d, _e;
+      var _a2, _b, _c, _d, _e;
       const ball = dir.ball, list = [...dir.players.values()].filter((p) => !p.medic && !p.ref && p.y < 100.5 && p.y > -0.5);
-      const n = t.crewN = { bandeirinhas: 2, fotografos: 8, segurancas: 8, cinegrafista: 1, medicos: dir.medics ? 0 : 2, bandeira: ((_a = t.crewN) == null ? void 0 : _a.bandeira) || 0, flashes: ((_b = t.crewN) == null ? void 0 : _b.flashes) || 0 };
+      const n = t.crewN = { bandeirinhas: 2, fotografos: 8, segurancas: 8, cinegrafista: 1, medicos: dir.medics ? 0 : 2, bandeira: ((_a2 = t.crewN) == null ? void 0 : _a2.bandeira) || 0, flashes: ((_b = t.crewN) == null ? void 0 : _b.flashes) || 0 };
       if (t.flag && v.t < t.flag.until && t.flag.seen !== t.flag.until) {
         t.flag.seen = t.flag.until;
         n.bandeira++;
@@ -30781,9 +31310,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
       for (const [i, [sx, sy]] of [[8, 106], [22, 106.2], [78, 106.2], [92, 106], [-6, 14], [-6, 86], [106, 14], [106, 86]].entries()) {
         items.push({ y: sy, draw: () => {
-          var _a2, _b2;
+          var _a3, _b2;
           const [x, y0, sc] = v.cam.p(sx, sy), r = base * sc * 0.82;
-          drawFigure(c, x, y0, r, { jacket: "#ff7a1a", trim: "#e8eef5", pants: "#1b1f27", seed: 500 + i * 11, pose: ((_a2 = t.cheer) == null ? void 0 : _a2.home) > v.t || ((_b2 = t.cheer) == null ? void 0 : _b2.away) > v.t ? "calm" : "hips", moving: false, ph: i, calm, fade: 1, side: sx < 50 ? "home" : "away", vest: true });
+          drawFigure(c, x, y0, r, { jacket: "#ff7a1a", trim: "#e8eef5", pants: "#1b1f27", seed: 500 + i * 11, pose: ((_a3 = t.cheer) == null ? void 0 : _a3.home) > v.t || ((_b2 = t.cheer) == null ? void 0 : _b2.away) > v.t ? "calm" : "hips", moving: false, ph: i, calm, fade: 1, side: sx < 50 ? "home" : "away", vest: true });
         } });
       }
       const cam = t.tvcam || (t.tvcam = { x: 50, y: -2.6, tx: 50, ty: -2.6, ph: 0 });
@@ -31082,8 +31611,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       drawFigure(c, x, y0, r, { jacket: pal.primary, trim: tracksuit ? "#ffffff" : pal.secondary || "#fff", pants: tracksuit ? shade(pal.primary, -0.45) : "#1d222b", seed, pose: co.pose, moving, ph: co.ph, calm, fade, side });
     }
     function coachAt(ev) {
-      var _a, _b;
-      const box = canvas.getBoundingClientRect(), [px, py] = toWorld(ev.clientX - box.left, ev.clientY - box.top), z = ((_a = v.tv) == null ? void 0 : _a.z) || 1;
+      var _a2, _b;
+      const box = canvas.getBoundingClientRect(), [px, py] = toWorld(ev.clientX - box.left, ev.clientY - box.top), z = ((_a2 = v.tv) == null ? void 0 : _a2.z) || 1;
       return ((_b = (v.coachHit || []).find((h) => Math.hypot(px - h.x, py - h.y) < Math.max(14 / z, h.r))) == null ? void 0 : _b.side) || null;
     }
     if (canvas.addEventListener) {
@@ -31097,9 +31626,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         if (v.tip && v.tip.until == null) v.tip = null;
       });
       canvas.addEventListener("pointerdown", (ev) => {
-        var _a, _b;
+        var _a2, _b;
         if (v.replay) {
-          (_b = (_a = v.liveDir) == null ? void 0 : _a.skipReplay) == null ? void 0 : _b.call(_a);
+          (_b = (_a2 = v.liveDir) == null ? void 0 : _a2.skipReplay) == null ? void 0 : _b.call(_a2);
           return;
         }
         const side = coachAt(ev);
@@ -31173,7 +31702,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return {
       setup,
       resize() {
-        v.dirtyStatic = true;
+        const box = canvas.getBoundingClientRect();
+        if (Math.max(120, Math.round(box.width)) !== v.W || Math.max(80, Math.round(box.height)) !== v.H || (globalThis.devicePixelRatio || 1) !== v.deviceDpr) v.dirtyStatic = true;
       },
       draw,
       react,
@@ -31205,9 +31735,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       },
       get coachHit() {
         return (v.coachHit || []).map((h) => {
-          var _a;
+          var _a2;
           const [x, y] = toScreen(h.x, h.y);
-          return { ...h, x, y, r: h.r * (((_a = v.tv) == null ? void 0 : _a.z) || 1) };
+          return { ...h, x, y, r: h.r * (((_a2 = v.tv) == null ? void 0 : _a2.z) || 1) };
         });
       },
       get tv() {
@@ -31238,11 +31768,17 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       get lowDetail() {
         return v.lowDetail;
       },
+      get performance() {
+        return { target: v.frameStats.target, work: v.frameStats.work, gap: v.frameStats.gap, scale: v.budget.scale };
+      },
       destroy() {
         v.particles.length = 0;
         v.smoke.length = 0;
         v.layers = null;
         v.sprites = null;
+        v.world = null;
+        v.gaps = null;
+        v.glowSprites.clear();
       }
     };
   }
@@ -31334,6 +31870,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     stadiumFor,
     shortName,
     createView,
+    frameDue,
+    presentationCap,
+    renderBudget,
     Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
     distinctMatches,
@@ -32500,7 +33039,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.7", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -34718,7 +35257,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   const matchMinute = (match) => match.finished ? match.period > 2 ? 120 : 90 : Math.min(match.period > 2 ? 120 : 90, match.elapsedMinute);
   function roundMinute() {
     var _a2, _b2;
-    const featured = ((_a2 = live.entries[live.focus]) == null ? void 0 : _a2.match) || ((_b2 = live.entries.find((entry) => entry.match)) == null ? void 0 : _b2.match);
+    const featured = ((_a2 = live.entries[live.focus]) == null ? void 0 : _a2.match) || ((_b2 = live.activeEntries[0]) == null ? void 0 : _b2[1].match);
     return featured ? matchMinute(featured) : Math.min(90, Math.floor(live.tick / 60));
   }
   const liveLayout = () => (career == null ? void 0 : career.liveLayout) === "sequencial" && !upLive() ? "sequencial" : "dividida";
@@ -35142,7 +35681,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function upMatches() {
     var _a2;
-    const list = UltraPitch.distinctMatches(live.entries.map((entry) => entry.match ? entry : null), humanTeams());
+    const list = live.upDistinct || (live.upDistinct = UltraPitch.distinctMatches(live.entries.map((entry) => entry.match ? entry : null), humanTeams()));
     if (document.documentElement.dataset.mob && list.length > 1) return [list.includes(live.focus) ? live.focus : list[0]];
     const order = ((_a2 = live.upOrder) == null ? void 0 : _a2.filter((index) => list.includes(index))) || [];
     return [...order, ...list.filter((index) => !order.includes(index))];
@@ -35222,6 +35761,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       mm.xiKey = "";
       mm.stats = "";
       mm.feedLen = -1;
+      mm.avoidAt = 0;
       mobilePaintOne(mm);
     }
   }
@@ -35332,8 +35872,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     return '<div class="upx-grid n' + list.length + (portrait ? " port" : "") + '" style="--cols:' + layout.cols + ";--rows:" + layout.rows + '">' + ordered.map((index, i) => upPanelMarkup(index, layout.areas[i])).join("") + "</div>";
   }
   function mobileMount() {
+    var _a2, _b2;
     const roots = [...document.querySelectorAll("#live .upx")];
     if (!live) return;
+    for (const old of live.mms || []) {
+      (_b2 = (_a2 = old.view).destroy) == null ? void 0 : _b2.call(_a2);
+      for (const timer of ["bubbleTimer", "lowerTimer", "goalTimer", "scoreTimer"]) clearTimeout(old[timer]);
+    }
+    live.upViews = {};
     if (!roots.length) {
       live.mm = null;
       live.mms = [];
@@ -35345,7 +35891,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.mmFeed || (live.mmFeed = {});
     live.upViews || (live.upViews = {});
     live.mms = roots.map((root) => {
-      var _a2;
+      var _a3;
       const index = Number(root.dataset.mm), entry = live.entries[index];
       let dir = live.mmDir[index], fresh = false;
       if (!dir) {
@@ -35361,7 +35907,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       const mm = { index, root, dir, view: view2, el, model, key: dir.rosterKey || "", list: dir.rosterList, labels: dir.rosterLabels || (dir.rosterLabels = /* @__PURE__ */ new Map()), feedLen: -1, stats: "", share: 0.5, flash: null, t: 0 };
       if (live.slow && performance.now() < live.slow.until) {
         root.classList.add("slowmo");
-        (_a2 = root.querySelector(".upx-stage")) == null ? void 0 : _a2.setAttribute("data-slow", "1x · " + live.slow.label);
+        (_a3 = root.querySelector(".upx-stage")) == null ? void 0 : _a3.setAttribute("data-slow", "1x · " + live.slow.label);
       }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
@@ -35486,8 +36032,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
   }
   function upClock(mm, match, clock) {
     const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
-    mm.minute = lagTick != null ? V2.eventClock(match, lagTick).minute : live.done || match.finished ? 90 : (clock || V2.liveClock(match)).minute ?? mm.minute;
-    const label = lagTick != null ? V2.eventClock(match, lagTick).label + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
+    const visualClock = lagTick != null ? V2.eventClock(match, lagTick) : null;
+    mm.minute = visualClock ? visualClock.minute : live.done || match.finished ? 90 : Math.floor((clock || V2.liveClock(match)).progress * (match.period > 2 ? 120 : 90));
+    const label = visualClock ? visualClock.label + "'" : live.done || match.finished ? "Fim" : match.phase === "half_time" ? "Int." : (clock || V2.liveClock(match)).label;
     if (mm.el.clock.textContent !== label) mm.el.clock.textContent = label;
   }
   function mobilePaintOne(mm) {
@@ -35514,7 +36061,8 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
     }
     upClock(mm, match, clock);
-    mm.el.progress.style.width = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
+    const progress = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
+    if (mm.el.progress.style.width !== progress) mm.el.progress.style.width = progress;
     if (!((_a2 = mm.el.stats.closest(".upx-float")) == null ? void 0 : _a2.hidden)) {
       const stats2 = mobileStats(view2);
       if (stats2 !== mm.stats) {
@@ -35656,10 +36204,9 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     el.className = "mm-banner show " + side + " " + view2;
     const cell = mm.root.querySelector(".upx-team." + side);
     if (cell) {
-      cell.classList.remove("scored");
-      void cell.offsetWidth;
       cell.classList.add("scored");
-      setTimeout(() => cell.classList.remove("scored"), 3200);
+      clearTimeout(mm.scoreTimer);
+      mm.scoreTimer = setTimeout(() => cell.classList.remove("scored"), 3200);
     }
     mm.root.classList.add("goal-" + side);
     clearTimeout(mm.goalTimer);
@@ -36030,10 +36577,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     var _a2;
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
+    const auditStart = perfAudit ? performance.now() : 0;
     if (match.events.length > dir.seen) {
-      for (const event of match.events.slice(Math.max(0, dir.seen))) mobileEvent(event, entry, mm);
-      dir.seen = match.events.length;
+      const end = match.events.length;
+      for (let i = Math.max(0, dir.seen); i < end; i++) mobileEvent(match.events[i], entry, mm);
+      dir.seen = end;
     }
+    if (perfAudit) perfSample("eventIntake", performance.now() - auditStart);
+    const visualStart = perfAudit ? performance.now() : 0;
     const frozen = pending || live.paused || live.subs !== null || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
     const behindTick = dir.paceTick ?? dir.lagTick;
@@ -36041,25 +36592,34 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, 0.9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
     if ((match.finished || live.done) && !dir.ended) {
-      (_a2 = dir.hurry) == null ? void 0 : _a2.call(dir);
+      if (!mm.hurried) {
+        mm.hurried = true;
+        (_a2 = dir.hurry) == null ? void 0 : _a2.call(dir);
+      }
       scale *= 2.5;
-      upClock(mm, match);
     } else if (dir.ended) scale = Math.min(scale, 1.6);
     const sp = live.speed || 1;
     let replayMode = sp <= 2 ? "full" : sp <= 4 || slowmoOn() ? "short" : "off";
     if (replayMode === "full" && live.mms.length > 1) replayMode = "short";
     dir.replayMode = replayMode;
     dir.highlights = true;
-    const rp = dir.replay;
-    if (rp && rp.hl == null) {
+    if (dir.replayActive && !dir.replayHighlight) {
       if (match.finished || live.done) dir.skipReplay();
       else scale = Math.min(scale, 1.8);
     }
-    const real = Math.min(0.1, elapsed / 1e3);
-    mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * Math.min(1, real * 2.6);
-    const dt = frozen || snap ? 0 : real * mm.scale;
-    dir.update(dt, { running, share: mm.share });
+    const real = Math.min(0.05, Math.max(0, elapsed / 1e3));
+    scale = Math.min(6, scale);
+    mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * (1 - Math.exp(-real * 4));
+    const dt = frozen || snap ? 0 : BrasfcPitch.visualDelta(elapsed, mm.scale);
+    const ctx = mm.updateContext || (mm.updateContext = {});
+    ctx.running = running;
+    ctx.share = mm.share;
+    if (dt > 0.06) {
+      dir.update(dt / 2, ctx);
+      dir.update(dt / 2, ctx);
+    } else dir.update(dt, ctx);
     mm.t += dt;
+    if (perfAudit) perfSample("director", performance.now() - visualStart);
     if (dir.ended && !mm.endSeen) {
       mm.endSeen = true;
       live.dirty = true;
@@ -36069,7 +36629,13 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       live.dirty = true;
     }
     const flash = mm.flash && mm.flash.until > performance.now() ? mm.flash.ids : null;
-    mm.view.draw({ dir, labels: mm.labels, flash, running: running && !frozen, minute: mm.minute, clockOf: mm.clockOf || (mm.clockOf = (tick) => V2.eventClock(match, tick).label) });
+    const renderState = mm.renderState || (mm.renderState = { dir, labels: mm.labels, clockOf: (tick) => V2.eventClock(match, tick).label });
+    renderState.flash = flash;
+    renderState.running = running && !frozen;
+    renderState.minute = mm.minute;
+    const drawStart = perfAudit ? performance.now() : 0;
+    const drawn = mm.view.draw(renderState, live.last ?? performance.now());
+    if (perfAudit && drawn) perfSample("canvas", performance.now() - drawStart);
   }
   function screensRunning() {
     if (!(live == null ? void 0 : live.done) || !upLive() || document.hidden) return 0;
@@ -36077,17 +36643,53 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (performance.now() - live.doneAt > 45e3) return 0;
     return (live.mms || []).filter((mm) => mm.root.isConnected && !mm.dir.ended).length;
   }
-  function liveMarkup() {
+  function liveControls() {
     if (!live) return "";
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
     const onScreen = screensRunning();
     const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
+    return controls;
+  }
+  function liveMarkup() {
+    if (!live) return "";
     const mode = live.subs !== null ? " subs-mode" : upLive() && mobileFocus() >= 0 ? " mm-mode up-mode" : splitView() ? " split-mode" : "";
-    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + controls + "</footer></section></div>";
+    return '<div class="live-back"><section class="live bf' + mode + '" aria-live="polite"><div class="live-main">' + liveMain() + '</div><footer class="actions spaced">' + liveControls() + "</footer></section></div>";
   }
   const SIM_STEP = 100;
-  const MOBILE_STEP = 250;
   const liveStats = { steps: 0, simMs: 0, paints: 0, paintMs: 0, frames: 0, maxStepMs: 0 };
+  let perfAudit = null;
+  function perfSample(key2, ms) {
+    if (!perfAudit) return;
+    const series = perfAudit[key2] || (perfAudit[key2] = { count: 0, sum: 0, max: 0, over8: 0, over16: 0, samples: [] });
+    series.sum += ms;
+    series.max = Math.max(series.max, ms);
+    if (ms > 8) series.over8++;
+    if (ms > 16.67) series.over16++;
+    series.samples[series.count++ % 2048] = ms;
+  }
+  window.__brasfcPerf = (command) => {
+    if (command === "start") {
+      perfAudit = {};
+      return true;
+    }
+    if (command === "stop") {
+      perfAudit = null;
+      return true;
+    }
+    if (!perfAudit) return null;
+    return Object.fromEntries(Object.entries(perfAudit).map(([key2, s]) => {
+      const values = s.samples.slice().sort((a, b) => a - b);
+      return [key2, {
+        count: s.count,
+        avg: s.sum / s.count,
+        max: s.max,
+        over8: s.over8,
+        over16: s.over16,
+        p95: values[Math.floor((values.length - 1) * 0.95)],
+        p99: values[Math.floor((values.length - 1) * 0.99)]
+      }];
+    }));
+  };
   window.__brasfcPitch = () => {
     var _a2;
     return ((_a2 = live == null ? void 0 : live.mm) == null ? void 0 : _a2.dir) || null;
@@ -36121,20 +36723,79 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     },
     results: () => (career == null ? void 0 : career.results.map((r) => [r.home, r.away, r.hg, r.ag].join(":"))) || []
   };
-  window.__brasfcLive = () => ({ ...liveStats, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
+  window.__brasfcLive = () => ({ ...liveStats, saveWorkerReady: !!(saveStore == null ? void 0 : saveStore.checkpoint), workerSaves, workerFallbacks, tickCredit: (live == null ? void 0 : live.tickCredit) || 0, pacePressure: (live == null ? void 0 : live.pacePressure) ?? 1, timers: live ? 1 : 0, queue: (live == null ? void 0 : live.queue.length) ?? 0, subs: (live == null ? void 0 : live.subs) ?? null, actor: (live == null ? void 0 : live.actor) ?? null, stop: (live == null ? void 0 : live.batchId) ?? 0 });
   function liveFrame(now) {
+    var _a2;
     if (!live) return;
     const current = live;
     current.frame = requestAnimationFrame(liveFrame);
     liveStats.frames++;
-    const elapsed = current.last == null ? 0 : Math.min(1e3, now - current.last);
+    const elapsed = current.last == null ? 0 : Math.max(0, Math.min(1e3, now - current.last));
     current.last = now;
     const running = !(pending || document.hidden || current.paused || current.waiting || current.done || current.subs !== null);
+    if (current.mm) {
+      const start = performance.now();
+      mobileFrame(elapsed);
+      const urgentBefore = [current.subs, current.done, current.waiting, current.paused, current.screenTimeout].join("|");
+      current.acc = 0;
+      if (running && live === current) {
+        let pressure = 1;
+        for (const mm of current.mms) {
+          const match = (_a2 = current.entries[mm.index]) == null ? void 0 : _a2.match, dir = mm.dir;
+          if (!match || match.finished) continue;
+          const at = dir.paceTick ?? dir.lagTick;
+          pressure = Math.min(pressure, BrasfcPitch.visualPressure(at == null ? 0 : Math.max(0, match.tick - at), dir.backlog));
+        }
+        current.pacePressure = (current.pacePressure ?? 1) + (pressure - (current.pacePressure ?? 1)) * (1 - Math.exp(-Math.min(50, elapsed) / 300));
+        const speed = liveSpeed();
+        if (current.creditSpeed !== speed) {
+          current.tickCredit = 0;
+          current.creditSpeed = speed;
+        }
+        current.tickCredit = BrasfcPitch.tickCredit(current.tickCredit, elapsed, speed, current.pacePressure);
+        const frameMs = Math.max(4, Math.min(16.67, elapsed || 16.67));
+        const simStart = performance.now(), deadline = simStart + Math.max(0.65, Math.min(2.5, frameMs * 0.16));
+        const limit = Math.min(deadline, start + frameMs * 0.82);
+        let count2 = 0;
+        while (live === current && current.tickCredit >= 1 && count2 < 12 && (performance.now() < limit || count2 === 0 && now - (current.lastSimAt ?? -Infinity) >= 34)) {
+          const ticks = Math.min(2, Math.floor(current.tickCredit), 12 - count2);
+          const at = performance.now();
+          if (!liveTick(false, ticks)) {
+            current.tickCredit = 0;
+            break;
+          }
+          current.tickCredit -= ticks;
+          count2 += ticks;
+          current.lastSimAt = now;
+          const spent = performance.now() - at;
+          liveStats.steps++;
+          liveStats.simMs += spent;
+          liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
+          if (perfAudit) perfSample("simulation", spent);
+          if (current.paused || current.waiting || current.done || current.subs !== null) break;
+        }
+      } else {
+        current.tickCredit = 0;
+        current.pacePressure = 1;
+      }
+      const urgent = urgentBefore !== [current.subs, current.done, current.waiting, current.paused, current.screenTimeout].join("|") || current.lastPaintAt == null;
+      if (live === current && current.dirty && (urgent || now - current.lastPaintAt >= 100)) {
+        current.dirty = false;
+        current.lastPaintAt = now;
+        const at = performance.now();
+        paintLive();
+        liveStats.paints++;
+        liveStats.paintMs += performance.now() - at;
+        if (perfAudit) perfSample("hud", performance.now() - at);
+      }
+      return;
+    }
+    current.tickCredit = 0;
+    current.pacePressure = 1;
     current.acc = running ? current.acc + elapsed : 0;
     let steps = 0;
-    const stepMs = current.mm ? MOBILE_STEP : SIM_STEP;
-    while (live === current && current.acc >= stepMs && steps < 8) {
-      current.acc -= stepMs;
+    while (live === current && current.acc >= SIM_STEP && steps < 8) {
+      current.acc -= SIM_STEP;
       steps++;
       const start = performance.now();
       liveTick(false);
@@ -36151,7 +36812,6 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       liveStats.paints++;
       liveStats.paintMs += performance.now() - start;
     }
-    if (live === current && current.mm) mobileFrame(elapsed);
   }
   const SYNC_TICKS = 120;
   function animBehind() {
@@ -36178,34 +36838,43 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     live.syncWait = (live.syncWait || 0) + 1;
     return true;
   }
-  function liveTick(paint = true) {
+  function liveTick(paint = true, pacedTicks = null) {
     var _a2, _b2;
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null) return;
     if (live.introWait || ((_a2 = live.mms) == null ? void 0 : _a2.some((mm) => mm.root.isConnected && mm.dir.intro))) return;
-    if (animBehind()) return;
-    const step = TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
+    if (pacedTicks == null && animBehind()) return;
+    const step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed(), sequential = isSequential();
     live.tick += step;
     live.panels.forEach((panel, n) => {
       if ((!sequential || n === live.stage) && !panelOver(panel)) panel.tick += step;
     });
-    for (const entry of live.entries) {
-      if (!entry.match || sequential && entry.panel !== live.stage) continue;
+    for (const [index, entry] of live.activeEntries) {
+      if (sequential && entry.panel !== live.stage) continue;
       const until = ((_b2 = live.panels[entry.panel]) == null ? void 0 : _b2.tick) ?? live.tick;
       const stopAtBreak = () => entry.match.phase === "half_time" && (entry.breakPeriod || 0) < entry.match.period && ["home", "away"].some((side) => isHuman(entry.fixture[side]));
       const needsCoach = (event) => !entry.match.finished && isHuman(entry.fixture[event.side]) && (event.type === "red" || event.type === "injury" && !entry.match.teams[event.side].ai);
-      const held = live.queue.some((item) => item.entry === live.entries.indexOf(entry));
+      const held = live.queue.some((item) => item.entry === index);
       let budget = step * 2;
       while (!held && !entry.match.finished && entry.match.tick < until && !stopAtBreak() && budget-- > 0) {
         const count2 = entry.match.events.length;
         entry.match.step();
-        if (entry.match.events.length > count2 && entry.match.events.slice(count2).some(needsCoach)) break;
+        let intervene = false;
+        for (let i = count2; i < entry.match.events.length; i++) if (needsCoach(entry.match.events[i])) {
+          intervene = true;
+          break;
+        }
+        if (intervene) break;
       }
-      const index = live.entries.indexOf(entry);
-      const goals = entry.match.events.filter((event) => event.type === "goal").length;
+      const events = entry.match.events;
+      let goals = entry.goalsSeen || 0;
+      const goalCursor = entry.goalCursor ?? 0;
+      if (goalCursor > events.length) goals = 0;
+      for (let i = goalCursor > events.length ? 0 : goalCursor; i < events.length; i++) if (events[i].type === "goal") goals++;
       if (goals > (entry.goalsSeen || 0)) entry.goalTick = live.tick;
       entry.goalsSeen = goals;
-      const events = entry.match.events;
-      for (const event of events.slice(entry.checkedEvents || 0)) {
+      entry.goalCursor = events.length;
+      for (let i = entry.checkedEvents || 0; i < events.length; i++) {
+        const event = events[i];
         if (needsCoach(event)) queueIntervention(index, event.side, event.type);
       }
       entry.checkedEvents = events.length;
@@ -36216,11 +36885,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
     if (live.subs === null && live.queue.length && interventionReady()) openIntervention();
     if (sequential && live.subs === null && panelOver(live.panels[live.stage]) && nextStage() >= 0) live.waiting = true;
-    const running = live.entries.some((entry) => entry.match && !entry.match.finished);
+    const running = live.activeEntries.some(([, entry]) => !entry.match.finished);
     if (!running && roundMinute() >= 90 && live.tick >= 90 * 60) live.done = true;
-    saveLiveProgress(live.paused || live.waiting || live.done);
+    const forceSave = live.paused || live.waiting || live.done;
+    if (forceSave || !live.mm) saveLiveProgress(forceSave);
+    else scheduleLiveProgress();
     if (paint) paintLive();
     else live.dirty = true;
+    return true;
   }
   function recordLiveProgress() {
     const log = career.liveLog;
@@ -36244,15 +36916,60 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     log.queue = live.queue.map(({ entry, side, reason }) => ({ entry, side, reason }));
   }
   let progressWrite;
+  function scheduleLiveProgress() {
+    if (!live || live.saveScheduled || progressWrite || !career.liveLog || Date.now() - (live.savedAt || 0) < 4e3) return;
+    const current = live;
+    current.saveScheduled = true;
+    const run = () => {
+      current.saveScheduled = false;
+      if (live === current) saveLiveProgress();
+    };
+    if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 1e3 });
+    else setTimeout(run, 0);
+  }
+  async function writeLiveCheckpoint() {
+    const target = saveId, base = savedState, log = structuredClone(career.liveLog);
+    if (!saveStore.checkpoint || !(base == null ? void 0 : base.liveLog) || base.year !== log.year || base.week !== log.week || base.liveLog.engine !== log.engine) {
+      workerFallbacks++;
+      return;
+    }
+    const summary = saveSummary(target, career);
+    const writing = writeTail.then(async () => {
+      const started = performance.now();
+      const result = await saveStore.checkpoint(target, log, summary, saveRevision);
+      if (target !== saveId) throw Error("A carreira ativa mudou durante o salvamento.");
+      saves = result.saves;
+      savedState = { ...savedState, liveLog: log };
+      saveRevision = result.revision;
+      workerSaves++;
+      if (perfAudit) perfSample("liveCheckpoint", performance.now() - started);
+    });
+    writeTail = writing.catch(() => {
+    });
+    try {
+      await writing;
+    } catch (error) {
+      workerFallbacks++;
+      if (live && target === saveId && !live.checkpointWarning) {
+        live.checkpointWarning = true;
+        announce("Não foi possível salvar o progresso automático. Pause para salvar.", true);
+      }
+    }
+  }
   function saveLiveProgress(force = false) {
     if (!live || !career.liveLog || pending || !force && Date.now() - (live.savedAt || 0) < 4e3) return;
     if (progressWrite) {
-      if (force) progressWrite.then(() => saveLiveProgress(true));
+      if (force) {
+        const current = live;
+        progressWrite.then(() => {
+          if (live === current) saveLiveProgress(true);
+        });
+      }
       return;
     }
     live.savedAt = Date.now();
     recordLiveProgress();
-    progressWrite = remember(true).catch(fail).finally(() => {
+    progressWrite = (force ? remember(true) : writeLiveCheckpoint()).catch(fail).finally(() => {
       progressWrite = null;
     });
   }
@@ -36296,12 +37013,16 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const focus = ((_a2 = panels[0]) == null ? void 0 : _a2.matches[0]) ?? -1;
     const anyHuman = entries.some((entry) => entry.match);
     live = { round, week: round.week, entries, panels, stage: 0, waiting: false, expanded: null, focus: focus >= 0 ? focus : entries.findIndex((entry) => entry.match), tick: 0, speed: anyHuman ? 1 : 8, paused: false, done: false, subs: null, actor: null, forced: false, queue: [], batch: [], pick: null, pickSide: null, filter: "pais", acc: 0, dirty: true };
+    live.activeEntries = [...entries.entries()].filter(([, entry]) => !!entry.match);
     if (!anyHuman) {
       live.filter = ((_b2 = liveGroups()[0]) == null ? void 0 : _b2.comp) || "todos";
     }
     if (!entries.length) live.done = true;
     live.introWait = resumeAt === null && upLive() && window.UltraPitch.get().entrance && !window.UltraPitch.reduced();
-    for (const entry of entries) if (entry.match) entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
+    for (const entry of entries) if (entry.match) {
+      entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
+      entry.goalCursor = entry.match.events.length;
+    }
     if (resumeAt !== null) {
       live.tick = resumeAt;
       live.paused = true;
@@ -36361,6 +37082,15 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (!node) return;
     const controls = live ? [live.done, screensRunning(), live.speed, live.paused, live.subs, live.waiting, live.stage, live.expanded, liveLayout(), live.panels.length, upLive() ? "u" + upMatches().join(",") + "|" + live.upFeature + "|" + (document.documentElement.dataset.mob || "") : ""].join("|") : "";
     const current = node.querySelector(".live");
+    const layoutKey = live.subs === null && upLive() && mobileFocus() >= 0 ? [upMatches().join(","), live.upFeature, live.expanded, document.documentElement.dataset.mob || ""].join("|") : "";
+    if (current && node.dataset.controls && layoutKey && node.dataset.upLayout === layoutKey && live.mm && node.dataset.controls !== controls) {
+      const footer = current.querySelector("footer.actions");
+      if (footer) {
+        const html = liveControls();
+        if (footer.innerHTML !== html) footer.innerHTML = html;
+      }
+      node.dataset.controls = controls;
+    }
     if (!current || node.dataset.controls !== controls) {
       if (current && !current.classList.contains("subs-mode")) {
         live.listScroll = ((_a2 = current.querySelector(".live-main")) == null ? void 0 : _a2.scrollTop) || 0;
@@ -36368,6 +37098,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       node.innerHTML = liveMarkup();
       node.dataset.controls = controls;
+      node.dataset.upLayout = layoutKey;
       if (live) {
         live.parts = null;
         live.mainHtml = live.subs !== null ? liveMain() : null;
@@ -36550,13 +37281,21 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     };
   }
   let saveStore, savedState, saveRevision = 0, writeTail = Promise.resolve();
+  let workerSaves = 0, workerFallbacks = 0;
   function remember(quiet = false) {
     const writing = write();
     return quiet ? writing : cinema.saving(writing);
   }
   function commit(target, state, expected) {
+    const cloneAt = perfAudit ? performance.now() : 0;
     const copy = structuredClone(state);
-    const writing = writeTail.then(() => saveStore.save(target, copy, saveSummary(target, copy), expected()));
+    if (perfAudit) perfSample("saveClone", performance.now() - cloneAt);
+    const writing = writeTail.then(() => {
+      const at = perfAudit ? performance.now() : 0;
+      const saving = saveStore.save(target, copy, saveSummary(target, copy), expected());
+      if (perfAudit) perfSample("saveSubmit", performance.now() - at);
+      return saving;
+    });
     writeTail = writing.catch(() => {
     });
     return writing.then((result) => {
@@ -36700,7 +37439,14 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     if (draft.coaches.some((coach) => !coach.name.trim() || !coach.clubId)) throw Error("Preencha o nome e escolha o clube de cada treinador.");
   }
   function stopLive() {
-    if (live) cancelAnimationFrame(live.frame);
+    var _a2, _b2;
+    if (live) {
+      cancelAnimationFrame(live.frame);
+      for (const mm of live.mms || []) {
+        (_b2 = (_a2 = mm.view).destroy) == null ? void 0 : _b2.call(_a2);
+        for (const timer of ["bubbleTimer", "lowerTimer", "goalTimer", "scoreTimer"]) clearTimeout(mm[timer]);
+      }
+    }
     live = null;
     cinema.gameActive(false);
   }

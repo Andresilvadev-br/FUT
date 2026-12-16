@@ -1,0 +1,71 @@
+name: Auditoria completa de fluidez UltraPitch
+on:
+  push:
+    branches: ['fix/ultrapitch-stutter-audit']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ultrapitch-stutter-audit
+  cancel-in-progress: true
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preparar motor de referência
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Testes funcionais e compilação
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm ci
+          for f in src/app.js src/pitch2d.js src/engine.js src/living-world.js src/ultrapitch.js tools/benchmark-highspeed.cjs; do node --check "$f"; done
+          npm test
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+          npm run build
+      - name: Preparar navegador e referência
+        run: |
+          npm install --no-save --package-lock=false playwright
+          npx playwright install --with-deps chromium
+          git fetch --depth=1 origin 73409031dcc3a84bb241c598b6df6f35fddacc18
+          git worktree add --detach /tmp/audit-baseline FETCH_HEAD
+          cd /tmp/audit-baseline
+          npm ci
+          npm run build
+      - name: Medir versão candidata nas quatro velocidades
+        run: |
+          BENCH_VERSION=2.15.3 node tools/benchmark-highspeed.cjs dist/BRASFC-V2.html /tmp/audit-after.json
+      - name: Medir versão publicada nas quatro velocidades
+        if: success() || failure()
+        run: |
+          BENCH_VERSION=2.15.3 node tools/benchmark-highspeed.cjs /tmp/audit-baseline/dist/BRASFC-V2.html /tmp/audit-before.json
+      - name: Comparar resultados e exigir meta de fluidez
+        if: success() || failure()
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const before = JSON.parse(fs.readFileSync('/tmp/audit-before.json','utf8')), after = JSON.parse(fs.readFileSync('/tmp/audit-after.json','utf8'));
+          if(before.length !== 4 || after.length !== 4) throw Error('Auditoria incompleta');
+          let failed = false;
+          for(const a of after) {
+            const b = before.find(x=>x.speed===a.speed);
+            const pass = a.renderedFps >= 50 && a.renderStalls === 0 && a.longTasks === 0 && a.ticks / a.duration >= .9*b.ticks/b.duration;
+            console.log(JSON.stringify({speed:a.speed,before:b,after:a,pass}));
+            if (!pass) failed=true;
+          }
+          if(failed) process.exitCode=1;
+          NODE
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: stutter-audit
+          path: /tmp/audit-*.json

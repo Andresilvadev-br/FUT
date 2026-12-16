@@ -468,3 +468,47 @@ test('Ultra Celebration: comemorações variadas, reação de quem sofreu e volt
   assert.ok(lap > 20, 'volta olímpica perto da torcida: ' + lap);
   assert.ok(sitting > 20, 'vice cabisbaixo no gramado');
 });
+
+test('relógio 2.5D distribui 1x, 2x, 4x e 8x sem perder velocidade quando há orçamento', () => {
+  const { tickCredit } = window.BrasfcPitch;
+  for (const hz of [30, 60, 90, 120, 144, 165, 240, 500]) for (const speed of [1, 2, 4, 8]) {
+    let credit = 0, ticks = 0;
+    for (let frame = 0; frame < hz * 10; frame++) {
+      credit = tickCredit(credit, 1000 / hz, speed);
+      const n = Math.min(12, Math.floor(credit));
+      credit -= n; ticks += n;
+    }
+    assert.ok(Math.abs(ticks - 360 * speed) <= 1, hz + 'Hz, ' + speed + 'x: ' + ticks);
+  }
+});
+test('8x não recupera uma pausa longa com rajada de cálculos nem salto visual', () => {
+  const { tickCredit, visualDelta, visualPressure } = window.BrasfcPitch;
+  assert.ok(tickCredit(0, 10000, 8) <= 15);
+  assert.ok(tickCredit(9999, 10000, 8) <= 35);
+  assert.equal(visualDelta(1000, 32), .12);
+  assert.equal(visualDelta(-50, 8), 0);
+  assert.ok(visualDelta(1000 / 60, 8) <= .101);
+  assert.equal(visualPressure(0, 0), 1);
+  assert.ok(visualPressure(120, 10) < 1);
+  assert.ok(visualPressure(400, 50) >= .12);
+});
+
+test('ponto de finalização do motor mantém gol dentro ou fora da área para os dois lados', t => {
+  const inside = (x,y) => x >= 100-16.5/105*100 && Math.abs(y-50)<=40.3/68*50;
+  let seed=41; const real=Math.random; Math.random=()=> (seed=seed*16807%2147483647)/2147483647;
+  t.after(()=>{Math.random=real;});
+  for(const side of ['home','away']) for(const [u,v] of [[89,48],[91,70],[74,50],[91,10]]) {
+    const dir=window.BrasfcPitch.create(); dir.sync(squad()); dir.start(side);
+    run(dir,5);
+    const at=side==='home'?[u,v]:[100-u,100-v];
+    dir.push({type:'shot',side,player:side+'9',tick:500,data:{xg:.12,buildup:{kind:'build',passes:[],at}}});
+    dir.push({type:'goal',side,player:side+'9',tick:500});
+    let found=null;
+    for(let i=0;i<2400;i++) {
+      dir.update(1/60,{});
+      if(dir.flight?.shot) { const {fx,fy}=dir.flight; found=side==='home'?[fx,fy]:[100-fx,100-fy]; break; }
+    }
+    assert.ok(found,side+' finalizou');
+    assert.equal(inside(...found),inside(u,v),side+' '+u+','+v+' => '+found);
+  }
+});
