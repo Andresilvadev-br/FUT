@@ -575,7 +575,7 @@ globalThis.UltraPitch = (() => {
   function createView(canvas, opts = {}) {
     const ctx = canvas.getContext('2d');
     const v = {
-      canvas, ctx, W: 0, H: 0, dpr: 1, cam: null, model: null, layers: null, crowd: [], sprites: null, q: QUALITY.media, cfg: get(),
+      canvas, ctx, W: 0, H: 0, dpr: 1, cam: null, model: null, layers: null, crowd: [], sprites: null, q: QUALITY.media, cfg: opts.cfg ? { ...get(), ...opts.cfg } : get(),
       t: 0, last: 0, kickoffs: 0, excite: { home: .25, away: .25 }, mood: { home: 0, away: 0 }, wave: 0, particles: [], smoke: [], rain: [], flashes: [],
       flags: [], focus: { x: 50, y: 50, s: 1 }, names: new Map(), mine: new Set(opts.mine || []), lowDetail: false, dirtyStatic: true, frameClock: {},
       title: opts.title || '', ballTrail: [], perf: { static: 0, park: 0, skipped: 0 }, budget: { scale: 1 }, frameStats: { lastCall: null, samples: [], refresh: 60, work: 0, gap: 0 }, glowSprites: new Map(),
@@ -588,7 +588,7 @@ globalThis.UltraPitch = (() => {
     function resize() {
       const box = canvas.getBoundingClientRect();
       const W = Math.max(120, Math.round(box.width)), H = Math.max(80, Math.round(box.height));
-      v.cfg = get(); v.q = QUALITY[quality()] || QUALITY.media;
+      v.cfg = opts.cfg ? { ...get(), ...opts.cfg } : get(); v.q = QUALITY[quality()] || QUALITY.media;
       // Painéis pequenos (MultiView com 4-5 jogos, celular) ganham menos detalhe automaticamente.
       // No celular a tela é uma só e tem alta densidade (2x-3x): desenha na resolução da tela, sem cortar detalhe.
       const phone = isMobile() && !opts.multi;
@@ -2099,7 +2099,7 @@ globalThis.UltraPitch = (() => {
     // Grafismos da transmissão: na tomada aérea, selo AO VIVO com o estádio e o confronto (e o aviso de que um toque
     // pula); na entrada pelo túnel, as duas escalações nas laterais da tela, nas cores dos clubes.
     function drawBroadcast(c, state) {
-      const dir = state?.dir, m = v.model; if (!dir || !m || opts.multi) { v.lineT = null; return; }
+      const dir = state?.dir, m = v.model; if (!dir || !m || opts.multi || v.cfg.broadcast === false) { v.lineT = null; return; }
       const { W, H } = v, size = clamp(W / 52, 10, 18);
       if (v.aerial && v.openDur) {
         const a = clamp((v.openT - .5) / .5, 0, 1) * clamp((v.openDur - v.openT) / .4, 0, 1); if (a <= 0) return;

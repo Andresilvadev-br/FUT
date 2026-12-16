@@ -3,6 +3,26 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.22.0',
+    date: '2026-12-16',
+    title: 'Next Generation em movimento: todas as novidades com o estádio ao vivo',
+    summary: 'Uma tela de novidades que não é uma lista: são 15 capítulos, um para cada etapa da Next Generation, cada um com o estádio de verdade rodando e mostrando a novidade acontecendo. As arquiteturas se revezam, os entornos aparecem da vista aérea, a obra sobe no estádio, as jogadas e as comemorações ganham nome na tela e o clima muda na sua frente.',
+    highlights: [
+      { demo: 'steps', title: '15 capítulos ao vivo', text: 'Ultra Stadium troca de arquitetura a cada poucos segundos, Living World passa pelos entornos vistos do alto, Football Motion e Ultra Celebration mostram o nome da jogada e da comemoração enquanto acontecem, e Ultra Atmosphere vai da manhã à chuva com neblina.' },
+      { demo: 'steps', title: 'Do seu jeito', text: 'Avança sozinha ou pelas setas, pelo teclado e deslizando no celular; dá para pausar e pular para qualquer etapa. Abre sozinha uma vez, e depois fica no menu (Next Generation) e no aviso da atualização (Ver tudo em movimento).' }
+    ],
+    novidades: [
+      'Tela Next Generation em movimento: um capítulo por etapa, com o estádio da UltraPitch 2D ao vivo, legenda do que está acontecendo e os números de cada etapa.',
+      'No capítulo Ultra Performance, o custo de cada quadro medido no seu próprio aparelho.'
+    ],
+    melhorias: [
+      'O item Next Generation do menu abre a tela em movimento; o aviso da atualização ganhou o botão Ver tudo em movimento.',
+      'Relatório da Next Generation: as medições de desempenho agora dizem em que tamanho de tela foram feitas (960×540) e o que muda em telas maiores.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '2.21.0',
     date: '2026-12-16',
     title: 'Next Generation · 15 de 15: atualização concluída',

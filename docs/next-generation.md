@@ -24,6 +24,9 @@ cópia de cada um) e nunca muda placar, minuto ou desfecho. O equilíbrio da sim
 | 14 | Regras e compatibilidade | 2.20.0 | `tests/nextgen-rules.test.cjs`: regras do projeto e saves antigos conferidos automaticamente. |
 | 15 | Entrega | 2.21.0 | Este relatório e o aviso de atualização concluída. |
 
+Depois da entrega, a versão 2.22.0 trouxe a tela **Next Generation em movimento**: um capítulo por etapa, com o
+estádio ao vivo mostrando cada novidade. Ela abre sozinha uma vez e depois fica no menu e no aviso da atualização.
+
 Entre as etapas 9 e 10 também saíram os hotfixes 2.15.1 a 2.15.8, com ritmo de quadros, resolução adaptativa e
 gravação em segundo plano.
 
@@ -53,7 +56,7 @@ Todos estes números são conferidos em teste (`tests/nextgen-rules.test.cjs`), 
 ## Validação e desempenho
 
 Comando: `node tools/validate-nextgen.cjs [pasta]`. Ele grava `relatorio.md` e `relatorio.json`. Os resultados abaixo
-foram medidos com Chromium sem janela, num servidor em nuvem.
+foram medidos com Chromium sem janela, num servidor em nuvem e sem placa de vídeo, numa tela de 960×540.
 
 | Conferência | Resultado |
 |---|---|
@@ -80,7 +83,11 @@ O teste confere cada uma destas regras em toda versão:
 ## Limitações conhecidas
 
 - As 33 famílias de jogada dependem dos lances que o motor gera. Numa amostra de 12 partidas aparecem cerca de 25. Todas as 33 são cobertas uma a uma em `tests/pitch2d.test.cjs`.
-- Os tempos de quadro foram medidos num servidor. Em celulares modestos o custo é maior, e a resolução adaptativa reduz a carga sozinha.
+- Os tempos de quadro foram medidos num servidor, a 960×540. No mesmo servidor, a partir de 1100 px de largura com a câmera
+  de TV ligada, desenhar a torcida passa a custar de 8 a 10 ms por quadro (cerca de 25 ms em 1920×1080). Sem a câmera de TV
+  cai para cerca de 1,3 ms. A causa ainda não foi isolada: o navegador de teste roda sem placa de vídeo, então pode não
+  valer para o seu aparelho. A resolução adaptativa reduz a carga sozinha, e o capítulo Ultra Performance da tela Next
+  Generation em movimento mostra o custo medido no seu próprio aparelho.
 - A abertura da transmissão (vista aérea) aparece só com um jogo na tela. No MultiView a partida começa direto pela entrada dos times.
 - Clima, horário, torcida e entorno são só visuais. Não mudam o resultado das partidas, para não alterar o equilíbrio da simulação.
 - A auditoria ainda registra raros saltos de posição: 2 em 82 mil quadros.

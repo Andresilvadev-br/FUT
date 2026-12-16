@@ -355,7 +355,10 @@
       { id: 'packs', label: 'Banco de dados', action: 'route', value: 'packs', kicker: imported ? 'Banco completo ativo' : 'Times e ligas de verdade', title: catalog.name,
         text: fmt(countries) + ' países, ' + fmt(clubs) + ' clubes e ' + fmt(players) + ' jogadores. Atualize o banco ou importe patches.' },
       { id: 'news', label: 'Novidades', action: 'news', value: '', kicker: 'Versão ' + APP_VERSION, title: news?.title || 'Novidades', text: news?.summary || '' },
-      ...(window.BrasfcNextGen ? [{ id: 'nextgen', label: 'Next Generation', action: 'nextgen', value: '', kicker: 'Grande atualização · ' + BrasfcNextGen.done() + ' de ' + BrasfcNextGen.total + ' etapas',
+      ...(window.BrasfcNextGen ? [BrasfcNextGen.done() === BrasfcNextGen.total && window.BrasfcNextGenTour
+        ? { id: 'nextgen', label: 'Next Generation', action: 'nextgen-tour', value: '', kicker: 'Atualização concluída · ' + BrasfcNextGen.total + ' de ' + BrasfcNextGen.total + ' etapas',
+          title: 'Next Generation em movimento', text: 'Reveja tudo o que chegou, etapa por etapa, com o estádio ao vivo: 20 arquiteturas, 15 entornos, 33 famílias de jogada, 15 comemorações, torcida, transmissão e clima.' }
+        : { id: 'nextgen', label: 'Next Generation', action: 'nextgen', value: '', kicker: 'Grande atualização · ' + BrasfcNextGen.done() + ' de ' + BrasfcNextGen.total + ' etapas',
         title: 'Ultra Pitch 2D: Next Generation', text: 'A maior atualização da partida 2.5D, em ' + BrasfcNextGen.total + ' etapas: estádios, entorno vivo, jogadas, torcida, beira do campo, transmissão e desempenho. Veja o que já chegou e o que vem a seguir.' }] : []),
       { id: 'graphics', label: 'Gráficos', action: 'graphics', value: '', kicker: 'Gráficos e animações', title: 'Do Econômico ao Ultra Cinematic',
         text: 'Ajuste partículas, efeitos e a cena do estádio para o seu computador.' },
@@ -5005,6 +5008,7 @@
       case 'fullscreen': await window.BRASFCMobile?.fullscreen(); render(); break;
       case 'news': await cinema.whatsNew({ history: true }); break;
       case 'nextgen': await window.BrasfcNextGen?.show({ fresh: 0 }); break;
+      case 'nextgen-tour': await window.BrasfcNextGenTour?.show(); break;
       case 'graphics': await cinema.openSettings(); break;
       case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;
@@ -6185,6 +6189,8 @@
     if (cinema.pendingNews()) await cinema.whatsNew();
     // Grande atualização em etapas: avisa quando uma etapa nova ficou pronta (Etapa X de 15).
     if (window.BrasfcNextGen?.pending()) await window.BrasfcNextGen.show();
+    // Next Generation concluída: a tela de novidades em movimento abre sozinha uma vez (depois, pelo aviso ou pelo menu).
+    else if (window.BrasfcNextGenTour?.pending() && BrasfcNextGen.done() === BrasfcNextGen.total) await window.BrasfcNextGenTour.show();
   }
   async function load() {
     db = await connectStorage();

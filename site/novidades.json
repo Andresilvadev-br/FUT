@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.22.0",
+  "date": "2026-12-16",
+  "title": "Next Generation em movimento: todas as novidades com o estádio ao vivo",
+  "summary": "Uma tela de novidades que não é uma lista: são 15 capítulos, um para cada etapa da Next Generation, cada um com o estádio de verdade rodando e mostrando a novidade acontecendo. As arquiteturas se revezam, os entornos aparecem da vista aérea, a obra sobe no estádio, as jogadas e as comemorações ganham nome na tela e o clima muda na sua frente.",
+  "items": [
+   "Tela Next Generation em movimento: um capítulo por etapa, com o estádio da UltraPitch 2D ao vivo, legenda do que está acontecendo e os números de cada etapa.",
+   "No capítulo Ultra Performance, o custo de cada quadro medido no seu próprio aparelho.",
+   "O item Next Generation do menu abre a tela em movimento; o aviso da atualização ganhou o botão Ver tudo em movimento."
+  ]
+ },
+ {
   "version": "2.21.0",
   "date": "2026-12-16",
   "title": "Next Generation · 15 de 15: atualização concluída",
@@ -28,17 +39,6 @@
    "tools/validate-nextgen.cjs: roda testes, galeria das 20 arquiteturas, climas, torcida e beira do campo, auditoria de jogadas com o motor real e MultiView, e grava relatorio.md e relatorio.json.",
    "Testes de regras da Next Generation: botão e 2.5D como padrão, 100% offline, motor como autoridade, nada de emoji no visual, preferências antigas preservadas, números reais e MultiView sem jogo repetido.",
    "A bola volta ao ponto da saída depois do gol num arco mais natural, sem passar de velocidade real no 8x."
-  ]
- },
- {
-  "version": "2.18.0",
-  "date": "2026-12-16",
-  "title": "Next Generation · Etapa 12 de 15: Ultra Performance, MultiView mais leve",
-  "summary": "Com o ritmo de quadros e a resolução adaptativa já entregues nos hotfixes 2.15.x, esta etapa ataca o que sobrava: o MultiView. Cada painel agora guarda as camadas do estádio no tamanho que a câmera dele realmente usa (21% menos memória com 4 jogos) e painéis fora da tela param de desenhar até voltarem a aparecer.",
-  "items": [
-   "Ferramenta tools/benchmark-multiview.cjs: mede N painéis com quadros reais (custo, quadros lentos, telas criadas e memória) e falha se algum quadro passar de 34 ms.",
-   "Contadores de desempenho por painel (montagens do estádio, do estacionamento e quadros pulados) para os testes.",
-   "Painéis do MultiView fora da tela não desenham (o jogo e o relógio continuam normalmente)."
   ]
  }
 ]

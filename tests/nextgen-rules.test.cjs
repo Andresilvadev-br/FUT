@@ -105,3 +105,15 @@ test('tela Clássica do PC continua disponível e é o padrão no PC', () => {
   assert.equal(UP.sanitize({ mode: 'ultrapitch' }).mode, 'ultrapitch');
   assert.equal(UP.sanitize({ mode: 'qualquer' }).mode, 'classico');
 });
+
+test('Next Generation em movimento: um capítulo por etapa, com nomes para todas as jogadas e comemorações', () => {
+  globalThis.localStorage ||= { getItem() { return null; }, setItem() {} };
+  const NG = require('../src/nextgen.js'), TOUR = require('../src/nextgen-tour.js');
+  assert.equal(TOUR.CHAPTERS.length, NG.STAGES.length);
+  TOUR.CHAPTERS.forEach((ch, i) => { assert.equal(ch.k, NG.STAGES[i].title); assert.equal(ch.v, NG.STAGES[i].done, ch.k + ': versão'); });
+  const F = globalThis.BrasfcPitch.FAMILIES;
+  for (const fam of [...F.finish, ...F.link]) assert.ok(TOUR.FAMILY_LABEL[fam], 'família sem nome: ' + fam);
+  for (const c of globalThis.BrasfcPitch.CELEBRATIONS) assert.ok(TOUR.CELEB_LABEL[c], 'comemoração sem nome: ' + c);
+  const src = read('src/nextgen-tour.js');
+  assert.doesNotMatch(src, /UP\(\)\.set\(/, 'o tour não muda as preferências do jogador');
+});

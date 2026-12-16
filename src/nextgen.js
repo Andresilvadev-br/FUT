@@ -75,8 +75,11 @@ globalThis.BrasfcNextGen = (() => {
 .ng-foot small{color:#7f8e7a;max-width:600px}
 .ng-go{appearance:none;border:0;border-radius:12px;background:#c5fb79;color:#0b1408;font:inherit;font-weight:900;font-size:16px;padding:13px 22px;cursor:pointer;box-shadow:0 10px 30px rgba(197,251,121,.25)}
 .ng-go:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.ng-acts{display:flex;gap:10px;flex-wrap:wrap}
+.ng-tour{appearance:none;border:1px solid rgba(197,251,121,.55);border-radius:12px;background:rgba(197,251,121,.08);color:#c5fb79;font:inherit;font-weight:900;font-size:16px;padding:12px 18px;cursor:pointer}
+.ng-tour:focus-visible{outline:3px solid #fff;outline-offset:3px}
 @media (max-width:860px){.ng-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media (max-width:560px){.ng-foot small{display:none}.ng-list{grid-template-columns:1fr}.ng-list p{display:none}.ng-list li.c p,.ng-list li.n p{display:block}.ng-bar{gap:2px}.ng-go{width:100%}}
+@media (max-width:560px){.ng-acts{width:100%}.ng-acts button{flex:1}.ng-foot small{display:none}.ng-list{grid-template-columns:1fr}.ng-list p{display:none}.ng-list li.c p,.ng-list li.n p{display:block}.ng-bar{gap:2px}.ng-go{width:100%}}
 html[data-calm="1"] .ng-full,html[data-calm="1"] .ng,html[data-calm="1"] .ng-list li{transition:none}
 @media (prefers-reduced-motion:reduce){.ng-full,.ng,.ng-list li{transition:none}.ng-bar i.c::after{animation:none}}`;
     document.head.appendChild(style);
@@ -98,7 +101,7 @@ html[data-calm="1"] .ng-full,html[data-calm="1"] .ng,html[data-calm="1"] .ng-lis
       '<div class="ng-progress"><span class="ng-count">' + done + '/' + total + '<small>etapas concluídas</small></span><span class="ng-pct">' + Math.round(done / total * 100) + '% da atualização</span></div>' +
       '<div class="ng-bar" aria-hidden="true">' + bar + '</div>' +
       '<ol class="ng-list">' + items + '</ol>' +
-      '<div class="ng-foot"><small>Os jogadores de botão, a perspectiva 2.5D, o jogo 100% offline e os seus saves continuam iguais.</small><button type="button" class="ng-go">Continuar</button></div>' +
+      '<div class="ng-foot"><small>Os jogadores de botão, a perspectiva 2.5D, o jogo 100% offline e os seus saves continuam iguais.</small><span class="ng-acts">' + (globalThis.BrasfcNextGenTour ? '<button type="button" class="ng-tour">Ver tudo em movimento</button>' : '') + '<button type="button" class="ng-go">Continuar</button></span></div>' +
       '</div></div>';
   }
 
@@ -122,6 +125,7 @@ html[data-calm="1"] .ng-full,html[data-calm="1"] .ng,html[data-calm="1"] .ng-lis
       const onKey = event => { if (event.key === 'Escape' || event.key === 'Enter') { event.preventDefault(); close(); } };
       addEventListener('keydown', onKey, true);
       button.addEventListener('click', close);
+      host.querySelector('.ng-tour')?.addEventListener('click', () => { removeEventListener('keydown', onKey, true); host.remove(); globalThis.BrasfcNextGenTour.show().then(resolve); });
       host.addEventListener('click', event => { if (event.target === host) close(); });
     });
   }
