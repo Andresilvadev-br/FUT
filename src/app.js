@@ -886,7 +886,7 @@
         '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num col-side">' + a.side + '</td>' +
-        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b></td>' +
+        '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b>' + (options.own && V2.formBoost(club,player) ? ' <small class="positive" title="Bônus temporário de boa fase">+' + V2.formBoost(club,player) + '</small>' : '') + (options.own && player.devYear===career.year && player.devGain ? ' <small class="muted" title="Evolução permanente nesta temporada">↑' + player.devGain + '</small>' : '') + '</td>' +
         '<td class="num energy" aria-label="' + player.fitness + '%"><span class="energy-meter">' + bar(player.fitness) +
         '<small>' + player.fitness + '%</small></span></td>' +
         '<td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + esc(t) + '</span>').join('') + '</td>' +
