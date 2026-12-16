@@ -19494,6 +19494,23 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.21.0",
+    date: "2026-12-16",
+    title: "Next Generation · 15 de 15: atualização concluída",
+    summary: "A Ultra Pitch 2D Next Generation está completa. Em 15 etapas a partida 2.5D ganhou 20 arquiteturas de estádio, 15 entornos vivos, 20 categorias de melhoria, 33 famílias de jogada, 15 comemorações, torcida e beira do campo vivas, abertura de transmissão e clima que muda durante o jogo, sem mexer no motor nem no equilíbrio das partidas.",
+    highlights: [
+      { demo: "steps", title: "15 etapas entregues", text: "Da auditoria da 2.7.0 até aqui, cada etapa saiu numa versão própria e validada. O aviso da atualização agora mostra 15/15 e o resumo do que chegou." },
+      { demo: "steps", title: "Relatório de entrega", text: "Problemas corrigidos, números reais, medições (0,6 ms por quadro nas 20 arquiteturas à noite, 4 jogos no MultiView em 3,1 ms), regras preservadas e limitações conhecidas, tudo num lugar só." }
+    ],
+    novidades: [
+      "Relatório da Next Generation (docs/next-generation.md).",
+      "Aviso da atualização com o estado final: atualização concluída e os números do que foi entregue."
+    ],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: "2.20.0",
     date: "2026-12-16",
     title: "Next Generation · Etapa 14 de 15: Regras e compatibilidade",
@@ -20889,7 +20906,7 @@ var UltraMotionX = (() => {
     { title: "Ultra Performance", text: "Fluidez: quadros no ritmo do monitor e resolução adaptativa (hotfixes 2.15.x), cache de camadas, MultiView 21% mais leve em memória, painéis fora da tela que param de desenhar e um benchmark de MultiView com quadros reais.", done: "2.18.0" },
     { title: "Validação e testes", text: "Validação completa num comando só (tools/validate-nextgen.cjs): 231 testes, as 20 arquiteturas à noite com lotação máxima, 7 climas e horários, torcida e beira do campo, 12 partidas com o motor real em 1x, 4x e 8x e MultiView com 1, 4 e 8 painéis. De quebra, o jogo noturno ficou 14 vezes mais leve.", done: "2.19.0" },
     { title: "Regras e compatibilidade", text: "Conferência automática das regras: botões e 2.5D como padrão, tela Clássica no PC, 100% offline, o motor como autoridade (a animação só lê), nada de emoji no estádio, preferências e saves de antes da Next Generation carregando sem mudar a economia, multiplayer local, MultiView sem jogo repetido e pacotes gráficos.", done: "2.20.0" },
-    { title: "Entrega", text: "Relatório completo da atualização, números reais (arquiteturas, jogadas, benchmarks) e o changelog de todas as etapas." }
+    { title: "Entrega", text: "Relatório completo da atualização (docs/next-generation.md): as 15 etapas, os problemas corrigidos, números reais conferidos em teste, medições de desempenho, regras preservadas e limitações conhecidas, com o changelog de cada versão.", done: "2.21.0" }
   ];
   const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
   const doneCount = () => STAGES.filter((s) => s.done).length;
@@ -20969,7 +20986,7 @@ html[data-calm="1"] .ng-full,html[data-calm="1"] .ng,html[data-calm="1"] .ng-lis
       return '<li class="' + state + (isNew ? " n" : "") + '" style="--k:' + i + '"><span class="n">' + (s.done ? CHECK : i + 1) + "</span><div><b>" + esc(s.title) + '<span class="ng-tag">' + tag + "</span></b><p>" + esc(s.text) + "</p></div></li>";
     }).join("");
     const bar = STAGES.map((s, i) => '<i class="' + (s.done ? "d" : i === current ? "c" : "") + (s.done && i >= done - fresh ? " n" : "") + '"></i>').join("");
-    return '<div class="ng-full" role="dialog" aria-modal="true" aria-label="Grande atualização: Ultra Pitch 2D Next Generation"><div class="ng"><span class="ng-kicker">Grande atualização</span><h1>Ultra Pitch 2D <b>Next Generation</b></h1><p class="ng-sub">A maior atualização da história da partida 2.5D, entregue em etapas. Cada etapa pronta chega numa versão nova, sem esperar o resto.</p><div class="ng-progress"><span class="ng-count">' + done + "/" + total + '<small>etapas concluídas</small></span><span class="ng-pct">' + Math.round(done / total * 100) + '% da atualização</span></div><div class="ng-bar" aria-hidden="true">' + bar + '</div><ol class="ng-list">' + items + '</ol><div class="ng-foot"><small>Os jogadores de botão, a perspectiva 2.5D, o jogo 100% offline e os seus saves continuam iguais.</small><button type="button" class="ng-go">Continuar</button></div></div></div>';
+    return '<div class="ng-full" role="dialog" aria-modal="true" aria-label="Grande atualização: Ultra Pitch 2D Next Generation"><div class="ng"><span class="ng-kicker">' + (done === total ? "Atualização concluída" : "Grande atualização") + '</span><h1>Ultra Pitch 2D <b>Next Generation</b></h1><p class="ng-sub">' + (done === total ? "As " + total + " etapas foram entregues: 20 arquiteturas de estádio, 15 entornos vivos, 20 categorias de melhoria, 33 famílias de jogada e 15 comemorações, com o motor de sempre decidindo cada lance." : "A maior atualização da história da partida 2.5D, entregue em etapas. Cada etapa pronta chega numa versão nova, sem esperar o resto.") + '</p><div class="ng-progress"><span class="ng-count">' + done + "/" + total + '<small>etapas concluídas</small></span><span class="ng-pct">' + Math.round(done / total * 100) + '% da atualização</span></div><div class="ng-bar" aria-hidden="true">' + bar + '</div><ol class="ng-list">' + items + '</ol><div class="ng-foot"><small>Os jogadores de botão, a perspectiva 2.5D, o jogo 100% offline e os seus saves continuam iguais.</small><button type="button" class="ng-go">Continuar</button></div></div></div>';
   }
   function show({ fresh = Math.max(0, doneCount() - seen()) } = {}) {
     css();
@@ -33666,7 +33683,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.20.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.21.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

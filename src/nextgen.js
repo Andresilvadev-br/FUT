@@ -22,7 +22,7 @@ globalThis.BrasfcNextGen = (() => {
     { title: 'Ultra Performance', text: 'Fluidez: quadros no ritmo do monitor e resolução adaptativa (hotfixes 2.15.x), cache de camadas, MultiView 21% mais leve em memória, painéis fora da tela que param de desenhar e um benchmark de MultiView com quadros reais.', done: '2.18.0' },
     { title: 'Validação e testes', text: 'Validação completa num comando só (tools/validate-nextgen.cjs): 231 testes, as 20 arquiteturas à noite com lotação máxima, 7 climas e horários, torcida e beira do campo, 12 partidas com o motor real em 1x, 4x e 8x e MultiView com 1, 4 e 8 painéis. De quebra, o jogo noturno ficou 14 vezes mais leve.', done: '2.19.0' },
     { title: 'Regras e compatibilidade', text: 'Conferência automática das regras: botões e 2.5D como padrão, tela Clássica no PC, 100% offline, o motor como autoridade (a animação só lê), nada de emoji no estádio, preferências e saves de antes da Next Generation carregando sem mudar a economia, multiplayer local, MultiView sem jogo repetido e pacotes gráficos.', done: '2.20.0' },
-    { title: 'Entrega', text: 'Relatório completo da atualização, números reais (arquiteturas, jogadas, benchmarks) e o changelog de todas as etapas.' },
+    { title: 'Entrega', text: 'Relatório completo da atualização (docs/next-generation.md): as 15 etapas, os problemas corrigidos, números reais conferidos em teste, medições de desempenho, regras preservadas e limitações conhecidas, com o changelog de cada versão.', done: '2.21.0' },
   ];
   const esc = text => String(text ?? '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]);
   const doneCount = () => STAGES.filter(s => s.done).length;
@@ -92,9 +92,9 @@ html[data-calm="1"] .ng-full,html[data-calm="1"] .ng,html[data-calm="1"] .ng-lis
     }).join('');
     const bar = STAGES.map((s, i) => '<i class="' + (s.done ? 'd' : i === current ? 'c' : '') + (s.done && i >= done - fresh ? ' n' : '') + '"></i>').join('');
     return '<div class="ng-full" role="dialog" aria-modal="true" aria-label="Grande atualização: Ultra Pitch 2D Next Generation"><div class="ng">' +
-      '<span class="ng-kicker">Grande atualização</span>' +
+      '<span class="ng-kicker">' + (done === total ? 'Atualização concluída' : 'Grande atualização') + '</span>' +
       '<h1>Ultra Pitch 2D <b>Next Generation</b></h1>' +
-      '<p class="ng-sub">A maior atualização da história da partida 2.5D, entregue em etapas. Cada etapa pronta chega numa versão nova, sem esperar o resto.</p>' +
+      '<p class="ng-sub">' + (done === total ? 'As ' + total + ' etapas foram entregues: 20 arquiteturas de estádio, 15 entornos vivos, 20 categorias de melhoria, 33 famílias de jogada e 15 comemorações, com o motor de sempre decidindo cada lance.' : 'A maior atualização da história da partida 2.5D, entregue em etapas. Cada etapa pronta chega numa versão nova, sem esperar o resto.') + '</p>' +
       '<div class="ng-progress"><span class="ng-count">' + done + '/' + total + '<small>etapas concluídas</small></span><span class="ng-pct">' + Math.round(done / total * 100) + '% da atualização</span></div>' +
       '<div class="ng-bar" aria-hidden="true">' + bar + '</div>' +
       '<ol class="ng-list">' + items + '</ol>' +

@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.21.0",
+  "date": "2026-12-16",
+  "title": "Next Generation · 15 de 15: atualização concluída",
+  "summary": "A Ultra Pitch 2D Next Generation está completa. Em 15 etapas a partida 2.5D ganhou 20 arquiteturas de estádio, 15 entornos vivos, 20 categorias de melhoria, 33 famílias de jogada, 15 comemorações, torcida e beira do campo vivas, abertura de transmissão e clima que muda durante o jogo, sem mexer no motor nem no equilíbrio das partidas.",
+  "items": [
+   "Relatório da Next Generation (docs/next-generation.md).",
+   "Aviso da atualização com o estado final: atualização concluída e os números do que foi entregue."
+  ]
+ },
+ {
   "version": "2.20.0",
   "date": "2026-12-16",
   "title": "Next Generation · Etapa 14 de 15: Regras e compatibilidade",
@@ -29,17 +39,6 @@
    "Ferramenta tools/benchmark-multiview.cjs: mede N painéis com quadros reais (custo, quadros lentos, telas criadas e memória) e falha se algum quadro passar de 34 ms.",
    "Contadores de desempenho por painel (montagens do estádio, do estacionamento e quadros pulados) para os testes.",
    "Painéis do MultiView fora da tela não desenham (o jogo e o relógio continuam normalmente)."
-  ]
- },
- {
-  "version": "2.17.0",
-  "date": "2026-12-16",
-  "title": "Next Generation · Etapa 11 de 15: Ultra Atmosphere, o tempo muda durante o jogo",
-  "summary": "O clima e a luz deixaram de ser uma foto parada: no jogo de fim de tarde o céu escurece ao longo da partida e os refletores acendem piscando no segundo tempo, a chuva pode começar num jogo nublado e varia de intensidade com o vento, o gramado vai molhando e junta poças, a neblina passa em bancos e o gramado gasta nas áreas conforme a bola passa. E agora tem jogo de manhã, com sol baixo e sombras longas.",
-  "items": [
-   "Fim de tarde dinâmico: escurece durante o jogo e os refletores acendem no segundo tempo.",
-   "Jogos de manhã (parte dos jogos de dia): céu claro, luz morna de lado e sombras longas para o outro lado.",
-   "Chuva variável: intensidade oscila, gotas inclinadas pelo vento, e jogos nublados podem virar chuva num minuto sorteado."
   ]
  }
 ]

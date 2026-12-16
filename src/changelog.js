@@ -3,6 +3,23 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.21.0',
+    date: '2026-12-16',
+    title: 'Next Generation · 15 de 15: atualização concluída',
+    summary: 'A Ultra Pitch 2D Next Generation está completa. Em 15 etapas a partida 2.5D ganhou 20 arquiteturas de estádio, 15 entornos vivos, 20 categorias de melhoria, 33 famílias de jogada, 15 comemorações, torcida e beira do campo vivas, abertura de transmissão e clima que muda durante o jogo, sem mexer no motor nem no equilíbrio das partidas.',
+    highlights: [
+      { demo: 'steps', title: '15 etapas entregues', text: 'Da auditoria da 2.7.0 até aqui, cada etapa saiu numa versão própria e validada. O aviso da atualização agora mostra 15/15 e o resumo do que chegou.' },
+      { demo: 'steps', title: 'Relatório de entrega', text: 'Problemas corrigidos, números reais, medições (0,6 ms por quadro nas 20 arquiteturas à noite, 4 jogos no MultiView em 3,1 ms), regras preservadas e limitações conhecidas, tudo num lugar só.' }
+    ],
+    novidades: [
+      'Relatório da Next Generation (docs/next-generation.md).',
+      'Aviso da atualização com o estado final: atualização concluída e os números do que foi entregue.'
+    ],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '2.20.0',
     date: '2026-12-16',
     title: 'Next Generation · Etapa 14 de 15: Regras e compatibilidade',
