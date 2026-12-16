@@ -58,9 +58,9 @@ test('reajuste comercial dos quatro espaços migra contratos ativos uma única v
   const values=club=>V2.sponsorsOf(first,club).map(s=>[s.name,s.perRound,s.winBonus,s.until]);
   for(const id of ids) {
     const club=first.clubs[id];
-    assert.deepEqual(values(club),[['Master',179000,35000,state.year+1],['Material',52000,45000,state.year+1],['Manga',53000,0,state.year+1],['Costas',48000,0,state.year+1]]);
+    assert.deepEqual(values(club),[['Master',179000,35000,state.year+1],['Material',53000,45000,state.year+1],['Manga',53000,0,state.year+1],['Costas',48000,0,state.year+1]]);
     assert.equal(club.budget,balances[id]);
-    assert.ok(V2.financeProjection(first,club).income >= 332000);
+    assert.ok(V2.financeProjection(first,club).income >= 333000);
   }
   const again=V2.prepareState(V2Saves.validate(JSON.parse(JSON.stringify(first))));
   for(const id of ids) assert.deepEqual(again.clubs[id].sponsor,first.clubs[id].sponsor);
