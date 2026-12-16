@@ -3,6 +3,27 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.23.0',
+    date: '2026-12-16',
+    title: 'BRASFC World: conta online e carreiras na nuvem',
+    summary: 'Chegou a primeira parte do BRASFC World Online: crie sua conta e guarde suas carreiras na nuvem para continuar de onde parou no computador, no celular ou no navegador. É a porta de entrada do multiplayer online, que vem nas próximas atualizações. O jogo continua funcionando 100% offline para quem não quiser conta.',
+    highlights: [
+      { demo: 'steps', title: 'Sua conta online', text: 'No menu principal, Online: crie a conta com nome de usuário e senha. Você recebe um código de recuperação, mostrado uma única vez, para voltar à conta se esquecer a senha.' },
+      { demo: 'steps', title: 'Carreiras na nuvem', text: 'Envie a carreira e baixe em outro aparelho. Cada carreira mostra se está igual à nuvem ou com alterações não enviadas, e o jogo nunca deixa um aparelho apagar o progresso de outro sem você escolher.' }
+    ],
+    novidades: [
+      'Item Online no menu principal e botão Nuvem na tela Carregar jogo.',
+      'Conta com nome de usuário e senha (mínimo de 8 caracteres, com maiúscula, número e caractere especial) e código de recuperação.',
+      'Até 10 carreiras na nuvem por conta, com cópia de segurança da versão anterior.',
+      'Perfil (nome de exibição e bio), lista de aparelhos conectados com opção de desconectar, troca de senha e exclusão da conta.'
+    ],
+    melhorias: [
+      'Se a mesma carreira mudou em dois aparelhos, o jogo mostra as duas versões (temporada, semana, aparelho e horário) para você escolher qual manter.'
+    ],
+    otimizacoes: ['A carreira viaja comprimida: um save do Brasil completo cai de cerca de 9 MB para 5 MB.'],
+    correcoes: []
+  },
+  {
     version: '2.22.0',
     date: '2026-12-16',
     title: 'Next Generation em movimento: todas as novidades com o estádio ao vivo',
