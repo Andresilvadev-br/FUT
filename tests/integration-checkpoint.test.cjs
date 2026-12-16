@@ -114,3 +114,40 @@ test('calendário é sorteado a cada temporada, preserva mandos e é determinís
   }
   V2Saves.validate(JSON.parse(JSON.stringify(state)));
 });
+
+test('boa fase humana entra nos atributos da nova rodada sem aumentar força base nem alterar replay antigo', () => {
+  const state=career(), club=state.clubs['bra-1-1'];
+  const fixture=state.fixtures.find(f=>f.home===club.id||f.away===club.id);
+  club.formRun=[3,3,3,3,3];
+  for(const p of club.players){p.formApps=5;p.confidence=3;p.fitness=100;p.injury=0;delete p.rehab;}
+  const opts={human:true,shortRest:false,context:{positionAware:true,equilibrium:true,formBoost:false}};
+  const old=V2.prepareSide(club,fixture,opts).setup;
+  const before=club.players.map(p=>p.skill);
+  const current=V2.prepareSide(club,fixture,{...opts,context:{...opts.context,formBoost:true}}).setup;
+  assert.ok(current.players.some((p,i)=>Object.keys(p.attributes).some(k=>p.attributes[k]>old.players[i].attributes[k])));
+  assert.deepEqual(club.players.map(p=>p.skill),before);
+  assert.ok(club.players.every(p=>V2.formBoost(club,p)<=3));
+  club.formRun=[0,0,1,0,3];
+  const cooled=V2.prepareSide(club,fixture,{...opts,context:{...opts.context,formBoost:true}}).setup;
+  assert.deepEqual(cooled.players.map(p=>p.attributes),old.players.map(p=>p.attributes));
+});
+test('treinos humanos geram XP de evolução permanente sem duplicar a mesma semana', () => {
+  const state=career(), club=state.clubs['bra-1-1'], cpu=state.clubs['bra-1-2'];
+  const player=club.players.find(p=>p.position==='ATA');
+  const cpuPlayer=cpu.players[0];
+  player.age=21;player.skill=65;player.injury=0;player.fitness=100;
+  const before=player.skill;
+  for(let week=1;week<=Math.min(12,state.lastWeek);week++){
+    state.week=week;
+    player.fitness=100;
+    for(let day=0;day<V2.roundDays(state)-1;day++)V2.setTraining(state,club.id,week,day,'finalizacao');
+    V2.train(state,club.id);
+    const xp=player.devXP, skill=player.skill;
+    assert.throws(()=>V2.train(state,club.id),/já foram feitos/);
+    assert.equal(player.devXP,xp);assert.equal(player.skill,skill);
+  }
+  assert.ok(player.skill>before);
+  assert.ok(player.devGain<=9);
+  assert.equal(cpuPlayer.devYear,undefined);
+  V2Saves.validate(JSON.parse(JSON.stringify(state)));
+});
