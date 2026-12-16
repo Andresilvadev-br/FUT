@@ -4962,10 +4962,14 @@ globalThis.V2 = (() => {
       const need = () => Object.entries(SQUAD_MIN).find(([position, count]) => club.players.filter(player => player.position === position).length < count)?.[0];
       for (let guard = 0; guard < 30; guard++) {
         let position = need();
-        if (!position && (human || club.players.length >= 22)) break;
+        const mandatory = Boolean(position);
+        if (!mandatory && (human || club.players.length >= 22)) break;
         if (!position) position = ['DEF', 'MEI', 'ATA', 'MEI', 'DEF'][club.players.length % 5];
         const junior = !human && club.youth.filter(player => player.position === position && player.age >= 16).sort((a, b) => b.skill - a.skill)[0];
         if (junior) { promoteAcademyPlayer(club, junior); continue; }
+        // Reposição gratuita só para o mínimo obrigatório, igualmente para humanos e CPU.
+        // Para ampliar o elenco, a IA usa a base ou o mercado (com custos e contratos normais).
+        if (!mandatory) break;
         const player = freeAgent(state, club, position, added++);
         club.players.push(player);
         if (human) state.news.unshift({ week: 1, text: player.name + ' (' + position + ') chegou sem custo para completar o elenco do ' + club.name + '.' });
