@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.20.0",
+  "date": "2026-12-16",
+  "title": "Next Generation · Etapa 14 de 15: Regras e compatibilidade",
+  "summary": "Nada do que já existia foi perdido no caminho: um conjunto de testes confere em toda versão as regras do projeto. Os jogadores de botão e a vista 2.5D continuam o padrão, a tela Clássica do PC segue disponível, o jogo é 100% offline, a animação nunca mexe no resultado do motor e os saves de antes da Next Generation abrem com o estádio de sempre e a mesma economia.",
+  "items": [
+   "Testes de compatibilidade da Next Generation (tests/nextgen-rules.test.cjs): 9 conferências, incluindo um save com o estádio no formato antigo passando pela validação e pela preparação do save.",
+   "Números da atualização conferidos em teste: 20 arquiteturas, 15 entornos, 20 categorias de melhoria, 33 famílias de jogada e 15 comemorações."
+  ]
+ },
+ {
   "version": "2.19.0",
   "date": "2026-12-16",
   "title": "Next Generation · Etapa 13 de 15: Validação e testes, e o jogo noturno 14x mais leve",
@@ -30,17 +40,6 @@
    "Fim de tarde dinâmico: escurece durante o jogo e os refletores acendem no segundo tempo.",
    "Jogos de manhã (parte dos jogos de dia): céu claro, luz morna de lado e sombras longas para o outro lado.",
    "Chuva variável: intensidade oscila, gotas inclinadas pelo vento, e jogos nublados podem virar chuva num minuto sorteado."
-  ]
- },
- {
-  "version": "2.16.0",
-  "date": "2026-12-16",
-  "title": "Next Generation · Etapa 10 de 15: Ultra Cinematic, a abertura da transmissão",
-  "summary": "Antes da bola rolar, o jogo agora abre como uma transmissão de TV: uma tomada aérea mostra o estádio inteiro com a esplanada, o estacionamento e as ruas (que as arquibancadas grandes escondiam), os ônibus das duas delegações descem a avenida com batedores e um selo AO VIVO apresenta o estádio e o confronto. Depois os times saem do túnel com as escalações na tela, e os replays dos gols variam o ângulo.",
-  "items": [
-   "Abertura da transmissão (cerca de 8 segundos) antes da entrada dos times: tomada aérea do estádio e do entorno, com aproximação lenta.",
-   "Chegada das delegações: os ônibus dos dois clubes descem a avenida escoltados por viaturas e encostam na baía.",
-   "Selo AO VIVO com o nome do estádio e o confronto, nas cores dos clubes."
   ]
  }
 ]

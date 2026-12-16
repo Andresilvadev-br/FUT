@@ -81,3 +81,27 @@ test('MultiView: até 5 partidas distintas, sem repetir jogo', () => {
   const picked = UP.distinctMatches(round, ['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
   assert.ok(picked.length <= 6 && new Set(picked).size === picked.length);
 });
+
+test('save de antes da Next Generation: estádio antigo carrega, ganha as categorias novas sem mudar a economia', () => {
+  require('../src/engine.js'); require('../src/saves.js');
+  const state = V2.createCareer(V2.defaultCatalog(), ['BRA'], [{ name: 'A', clubId: 'bra-1-1' }], 'compat-ng');
+  const CORE = ['style', 'roof', 'seats', 'lights', 'screen', 'access', 'pitch'];
+  const clubs = Object.values(state.clubs).slice(0, 40);
+  const before = clubs.map(c => [V2.arenaPull(c), V2.arenaIncome(c), V2.arenaSaving(c)]);
+  // formato antigo: só as 6 melhorias originais (sem as categorias novas, sem arquitetura, sem "start")
+  for (const club of clubs) { const a = V2.arenaOf(club); club.arena = Object.fromEntries(CORE.map(k => [k, a[k]])); }
+  const loaded = V2.prepareState(V2Saves.validate(JSON.parse(JSON.stringify(state))));
+  clubs.forEach((old, i) => {
+    const club = loaded.clubs[old.id], a = V2.arenaOf(club);
+    for (const key of Object.keys(V2.ARENA_UPGRADES)) assert.ok(Number.isInteger(a[key]), club.name + ': ' + key);
+    assert.deepEqual([V2.arenaPull(club), V2.arenaIncome(club), V2.arenaSaving(club)], before[i], club.name + ': economia igual');
+    const st = UP.stadiumFor({ id: club.id, name: club.name, color: '#225533' }, { id: 'x', name: 'X' }, { capacity: V2.capacityOf(club), arena: { ...club.arena, custom: true } });
+    assert.ok(UP.STADIUM_FAMILIES[st.family].includes(st.architecture), club.name + ': arquitetura da família');
+  });
+});
+
+test('tela Clássica do PC continua disponível e é o padrão no PC', () => {
+  assert.equal(UP.DEFAULTS.mode, 'classico');
+  assert.equal(UP.sanitize({ mode: 'ultrapitch' }).mode, 'ultrapitch');
+  assert.equal(UP.sanitize({ mode: 'qualquer' }).mode, 'classico');
+});

@@ -3,6 +3,24 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.20.0',
+    date: '2026-12-16',
+    title: 'Next Generation · Etapa 14 de 15: Regras e compatibilidade',
+    summary: 'Nada do que já existia foi perdido no caminho: um conjunto de testes confere em toda versão as regras do projeto. Os jogadores de botão e a vista 2.5D continuam o padrão, a tela Clássica do PC segue disponível, o jogo é 100% offline, a animação nunca mexe no resultado do motor e os saves de antes da Next Generation abrem com o estádio de sempre e a mesma economia.',
+    highlights: [
+      { demo: 'steps', title: 'Seu save de antes continua igual', text: 'Um estádio salvo antes da Next Generation ganha as 14 categorias novas no nível de fábrica do porte dele, escolhe a arquitetura da própria família e mantém exatamente o mesmo público, renda e economia.' },
+      { demo: 'steps', title: 'Regras que não podem quebrar', text: 'Botões, 2.5D, Clássico no PC, offline, motor como autoridade, sem emoji, preferências antigas, multiplayer local, MultiView e pacotes gráficos: tudo conferido automaticamente.' }
+    ],
+    novidades: [
+      'Testes de compatibilidade da Next Generation (tests/nextgen-rules.test.cjs): 9 conferências, incluindo um save com o estádio no formato antigo passando pela validação e pela preparação do save.'
+    ],
+    melhorias: [
+      'Números da atualização conferidos em teste: 20 arquiteturas, 15 entornos, 20 categorias de melhoria, 33 famílias de jogada e 15 comemorações.'
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '2.19.0',
     date: '2026-12-16',
     title: 'Next Generation · Etapa 13 de 15: Validação e testes, e o jogo noturno 14x mais leve',

@@ -19494,6 +19494,24 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.20.0",
+    date: "2026-12-16",
+    title: "Next Generation · Etapa 14 de 15: Regras e compatibilidade",
+    summary: "Nada do que já existia foi perdido no caminho: um conjunto de testes confere em toda versão as regras do projeto. Os jogadores de botão e a vista 2.5D continuam o padrão, a tela Clássica do PC segue disponível, o jogo é 100% offline, a animação nunca mexe no resultado do motor e os saves de antes da Next Generation abrem com o estádio de sempre e a mesma economia.",
+    highlights: [
+      { demo: "steps", title: "Seu save de antes continua igual", text: "Um estádio salvo antes da Next Generation ganha as 14 categorias novas no nível de fábrica do porte dele, escolhe a arquitetura da própria família e mantém exatamente o mesmo público, renda e economia." },
+      { demo: "steps", title: "Regras que não podem quebrar", text: "Botões, 2.5D, Clássico no PC, offline, motor como autoridade, sem emoji, preferências antigas, multiplayer local, MultiView e pacotes gráficos: tudo conferido automaticamente." }
+    ],
+    novidades: [
+      "Testes de compatibilidade da Next Generation (tests/nextgen-rules.test.cjs): 9 conferências, incluindo um save com o estádio no formato antigo passando pela validação e pela preparação do save."
+    ],
+    melhorias: [
+      "Números da atualização conferidos em teste: 20 arquiteturas, 15 entornos, 20 categorias de melhoria, 33 famílias de jogada e 15 comemorações."
+    ],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: "2.19.0",
     date: "2026-12-16",
     title: "Next Generation · Etapa 13 de 15: Validação e testes, e o jogo noturno 14x mais leve",
@@ -20870,7 +20888,7 @@ var UltraMotionX = (() => {
     { title: "Ultra Atmosphere", text: "Jogos de manhã com sol baixo, fim de tarde que escurece durante a partida com refletores acendendo no segundo tempo, chuva que começa, aperta e alivia inclinada pelo vento, gramado que vai molhando com poças, neblina passando e o gramado gastando nas áreas ao longo do jogo.", done: "2.17.0" },
     { title: "Ultra Performance", text: "Fluidez: quadros no ritmo do monitor e resolução adaptativa (hotfixes 2.15.x), cache de camadas, MultiView 21% mais leve em memória, painéis fora da tela que param de desenhar e um benchmark de MultiView com quadros reais.", done: "2.18.0" },
     { title: "Validação e testes", text: "Validação completa num comando só (tools/validate-nextgen.cjs): 231 testes, as 20 arquiteturas à noite com lotação máxima, 7 climas e horários, torcida e beira do campo, 12 partidas com o motor real em 1x, 4x e 8x e MultiView com 1, 4 e 8 painéis. De quebra, o jogo noturno ficou 14 vezes mais leve.", done: "2.19.0" },
-    { title: "Regras e compatibilidade", text: "Conferência final: jogadores de botão, 2.5D, 100% offline, saves antigos, multiplayer local, MultiView, pacotes gráficos e o motor como autoridade." },
+    { title: "Regras e compatibilidade", text: "Conferência automática das regras: botões e 2.5D como padrão, tela Clássica no PC, 100% offline, o motor como autoridade (a animação só lê), nada de emoji no estádio, preferências e saves de antes da Next Generation carregando sem mudar a economia, multiplayer local, MultiView sem jogo repetido e pacotes gráficos.", done: "2.20.0" },
     { title: "Entrega", text: "Relatório completo da atualização, números reais (arquiteturas, jogadas, benchmarks) e o changelog de todas as etapas." }
   ];
   const esc = (text) => String(text ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
@@ -33648,7 +33666,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.19.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.20.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
