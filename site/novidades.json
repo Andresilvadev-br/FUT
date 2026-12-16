@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.17.0",
+  "date": "2026-12-16",
+  "title": "Next Generation · Etapa 11 de 15: Ultra Atmosphere, o tempo muda durante o jogo",
+  "summary": "O clima e a luz deixaram de ser uma foto parada: no jogo de fim de tarde o céu escurece ao longo da partida e os refletores acendem piscando no segundo tempo, a chuva pode começar num jogo nublado e varia de intensidade com o vento, o gramado vai molhando e junta poças, a neblina passa em bancos e o gramado gasta nas áreas conforme a bola passa. E agora tem jogo de manhã, com sol baixo e sombras longas.",
+  "items": [
+   "Fim de tarde dinâmico: escurece durante o jogo e os refletores acendem no segundo tempo.",
+   "Jogos de manhã (parte dos jogos de dia): céu claro, luz morna de lado e sombras longas para o outro lado.",
+   "Chuva variável: intensidade oscila, gotas inclinadas pelo vento, e jogos nublados podem virar chuva num minuto sorteado."
+  ]
+ },
+ {
   "version": "2.16.0",
   "date": "2026-12-16",
   "title": "Next Generation · Etapa 10 de 15: Ultra Cinematic, a abertura da transmissão",
@@ -26,15 +37,6 @@
   "summary": "Finalizações de longa distância mais raras e animações coerentes com a região real do chute.",
   "items": [
    "Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas."
-  ]
- },
- {
-  "version": "2.15.6",
-  "date": "2026-12-15",
-  "title": "UltraPitch 2D · Lightweight Checkpoint",
-  "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
-  "items": [
-   "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
   ]
  }
 ]

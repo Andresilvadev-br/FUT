@@ -3,6 +3,34 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.17.0',
+    date: '2026-12-16',
+    title: 'Next Generation · Etapa 11 de 15: Ultra Atmosphere, o tempo muda durante o jogo',
+    summary: 'O clima e a luz deixaram de ser uma foto parada: no jogo de fim de tarde o céu escurece ao longo da partida e os refletores acendem piscando no segundo tempo, a chuva pode começar num jogo nublado e varia de intensidade com o vento, o gramado vai molhando e junta poças, a neblina passa em bancos e o gramado gasta nas áreas conforme a bola passa. E agora tem jogo de manhã, com sol baixo e sombras longas.',
+    highlights: [
+      { demo: 'steps', title: 'Luz que muda', text: 'Fim de tarde: o estádio escurece do minuto 35 até o apito final, as sombras esticam e os refletores acendem entre o minuto 52 e o 60, piscando como de verdade. Jogo de manhã com luz morna vinda de lado.' },
+      { demo: 'steps', title: 'Chuva, gramado e neblina', text: 'A chuva aperta e alivia, inclinada pelo vento, e pode cair no meio de um jogo nublado. O gramado molha aos poucos (brilho e poças), gasta nas áreas e no círculo central, e a neblina passa em bancos.' }
+    ],
+    novidades: [
+      'Fim de tarde dinâmico: escurece durante o jogo e os refletores acendem no segundo tempo.',
+      'Jogos de manhã (parte dos jogos de dia): céu claro, luz morna de lado e sombras longas para o outro lado.',
+      'Chuva variável: intensidade oscila, gotas inclinadas pelo vento, e jogos nublados podem virar chuva num minuto sorteado.',
+      'Gramado molhado: brilho e poças que aparecem conforme a chuva acumula, e secam devagar quando ela para.',
+      'Neblina em bancos que atravessam o estádio com o vento.',
+      'Desgaste ao vivo: marcas de grama batida nas áreas e no meio-campo surgem ao longo da partida, mais escuras com o campo molhado.',
+      'Ferramenta tools/check-atmosphere.cjs: desenha sete climas e horários, salva as imagens e falha se algum efeito não aparecer.'
+    ],
+    melhorias: [
+      'As sombras dos jogadores esticam no fim de tarde e mudam de lado no jogo de manhã.',
+      'O clima é só visual: o motor e o resultado da partida não mudam.'
+    ],
+    otimizacoes: [
+      'Gramado molhado e desgaste ficam em camadas em cache: a cada meio minuto só a marca nova é carimbada.',
+      'Custo medido: 0,75 ms por quadro num estádio de 30 mil lugares, 60 fps sem quedas.'
+    ],
+    correcoes: []
+  },
+  {
     version: '2.16.0',
     date: '2026-12-16',
     title: 'Next Generation · Etapa 10 de 15: Ultra Cinematic, a abertura da transmissão',

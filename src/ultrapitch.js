@@ -362,7 +362,8 @@ globalThis.UltraPitch = (() => {
     const big = Boolean(info.big);
     const r = rng(seed ^ (info.week || 1) * 2654435761);
     const night = info.time ? info.time === 'noite' : r() < .45;
-    const time = info.time || (night ? 'noite' : r() < .5 ? 'tarde' : 'dia');
+    // jogo de manhã (11h): parte dos jogos diurnos, escolhida pela semente
+    const time = info.time || (night ? 'noite' : r() < .5 ? 'tarde' : (seed >>> 0) % 4 === 1 ? 'manha' : 'dia');
     const weather = info.weather || (r() < .12 ? 'chuva' : r() < .08 ? 'neblina' : r() < .25 ? 'nublado' : 'limpo');
     const occupancy = clamp(crowd / capacity, 0, 1);
     return {
@@ -581,7 +582,7 @@ globalThis.UltraPitch = (() => {
     };
     function setup(model) {
       // Partida nova (outro estádio/semente): a torcida recomeça do zero (chegada, mosaico, ola, bandeirões).
-      if (v.model?.seed !== model?.seed) { v.kickoffs = 0; v.mosT = null; v.arrived = false; v.ola = null; v.olaLast = null; v.banderas = []; v.aval = null; v.empty = null; }
+      if (v.model?.seed !== model?.seed) { v.kickoffs = 0; v.mosT = null; v.arrived = false; v.ola = null; v.olaLast = null; v.banderas = []; v.aval = null; v.empty = null; v.atmo = null; v.scuffs = []; v.wearCv = null; }
       v.model = model; v.dirtyStatic = true;
     }
     function resize() {
@@ -620,6 +621,7 @@ globalThis.UltraPitch = (() => {
       if (!model) return;
       // Vista aérea (abertura da transmissão): a planta do estádio sai da câmera normal (mesma escala, o entorno
       // vivo não recomeça); só o enquadramento muda.
+      v.camGen = (v.camGen || 0) + 1; // camadas do clima (molhado, desgaste) se refazem quando a câmera muda
       v.cam = camera(W, H, v.cfg.zoom);
       v.lights = []; v.horizonY = null;
       v.plan = designStadium(model, v.cam, H);
@@ -634,7 +636,7 @@ globalThis.UltraPitch = (() => {
       buildCrowdFrames();
       v.flags = buildFlags();
       // Os refletores não mudam durante a partida: rasteriza uma vez, em vez de gerar gradientes a cada frame.
-      if (model.time !== 'dia' && v.q.glow) { const [lights, lc] = layer(); drawLights(lc, model); v.layers.lights = lights; }
+      if (model.time !== 'dia' && model.time !== 'manha' && v.q.glow) { const [lights, lc] = layer(); drawLights(lc, model); v.layers.lights = lights; }
       v.glowSprites.clear();
     }
     // Ponto do anel em volta do campo (metros): lado 0 = lado de lá, 2 = direita, 4 = lado de cá, 6 = esquerda;
@@ -729,6 +731,7 @@ globalThis.UltraPitch = (() => {
       const g = b.createLinearGradient(0, 0, 0, H * .5);
       if (night) { g.addColorStop(0, '#03050b'); g.addColorStop(1, '#101a2b'); }
       else if (dusk) { g.addColorStop(0, grey ? '#6d6a74' : '#3d5d8a'); g.addColorStop(.55, grey ? '#a7958a' : '#f0a465'); g.addColorStop(1, grey ? '#b9a99a' : '#ffd29a'); }
+      else if (m.time === 'manha') { g.addColorStop(0, grey ? '#8a93a0' : '#6aa6dc'); g.addColorStop(.7, grey ? '#c4c6c6' : '#cfe2ef'); g.addColorStop(1, grey ? '#d6d0c6' : '#f6dfb8'); }
       else { g.addColorStop(0, grey ? '#7d8895' : '#3f86d6'); g.addColorStop(1, grey ? '#b8c0c8' : '#a9d3f5'); }
       b.fillStyle = g; b.fillRect(0, 0, W, H);
       const r = rng(m.seed + 11);
@@ -1706,9 +1709,15 @@ globalThis.UltraPitch = (() => {
       drawFlags(c, calm);
       drawBanderas(c, calm);
       c.drawImage(v.layers.pitch, 0, 0, W, H);
+      atmosphere(state, dt);
+      drawWear(c, state);
+      drawWet(c);
       drawAds(c);
       c.drawImage(v.layers.front, 0, 0, W, H);
-      if (v.layers.lights && m.time !== 'dia' && v.q.glow) c.drawImage(v.layers.lights, 0, 0, W, H);
+      // fim de tarde: o céu escurece durante o jogo e os refletores acendem no segundo tempo
+      const ak = v.atmo;
+      if (ak.dusk > 0) { c.fillStyle = 'rgba(18,22,48,' + (.3 * ak.dusk).toFixed(3) + ')'; c.fillRect(-W, -H, W * 3, H * 3); }
+      if (v.layers.lights && ak.light > 0 && v.q.glow) { c.globalAlpha = ak.light; c.drawImage(v.layers.lights, 0, 0, W, H); c.globalAlpha = 1; }
       drawScreen(c, state);
       drawShow(c, dt);
       drawSmoke(c, dt);
@@ -2274,7 +2283,7 @@ globalThis.UltraPitch = (() => {
       }
     }
     function drawLights(c, m) {
-      if (!v.lights || m.time === 'dia') return;
+      if (!v.lights || m.time === 'dia' || m.time === 'manha') return;
       const night = m.time === 'noite', k = v.q.glow * (night ? 1 : .4) * [.5, .85, 1, 1.15][m.lights ?? 2];
       if (!k) return;
       for (const [x, y] of v.lights) {
@@ -2397,19 +2406,102 @@ globalThis.UltraPitch = (() => {
         }
       }
     }
+    // ---------- Ultra Atmosphere ----------
+    // Estado do tempo ao longo do jogo (só visual; o motor não sabe de clima): luz do fim de tarde, refletores,
+    // chuva que começa, aperta e alivia, vento, gramado que vai molhando e neblina que passa.
+    function atmosphere(state, dt) {
+      const m = v.model, seed = (m.seed >>> 0) || 1, a = v.atmo ||= { rain: m.weather === 'chuva' ? .8 : 0, wet: m.weather === 'chuva' ? .55 : 0, light: m.time === 'noite' ? 1 : 0, dusk: 0, wind: ((seed % 7) - 3) * 2.2, fog: 0 };
+      const min = Math.max(0, state?.minute ?? 0), on = state?.dir?.ended ? 1 : 0;
+      v.wind = a.wind;
+      // luz: no fim de tarde escurece do minuto 35 ao fim; refletores acendem piscando entre o 52 e o 60
+      if (m.time === 'tarde') {
+        a.dusk = clamp((min - 35) / 55, 0, 1) * .85;
+        const k = Math.max(on * .6, clamp((min - 52) / 8, 0, 1));
+        a.light = k >= 1 || k <= 0 ? k : k * (Math.sin(v.t * 37 + Math.floor(k * 9)) > -.2 ? 1 : .35);
+        if (k > 0 && !a.lit) { a.lit = true; a.litT = v.t; }
+      } else if (m.time === 'noite') { a.light = 1; a.dusk = 0; } else { a.light = 0; a.dusk = 0; }
+      // chuva: dia de chuva oscila (aperta e alivia); nublado pode virar chuva num minuto sorteado
+      let target = 0;
+      if (m.weather === 'chuva') target = .78 + .32 * Math.sin(v.t * .05 + seed % 13) * Math.sin(v.t * .013 + 1);
+      else if (m.weather === 'nublado' && seed % 3 === 0) target = min >= 25 + seed % 45 ? .62 : 0;
+      if (v.forceRain != null) target = v.forceRain;
+      a.rain += (target - a.rain) * Math.min(1, dt * .18);
+      a.wet = clamp(a.wet + dt * (a.rain * .02 - .0015), 0, 1);
+      a.fog = m.weather === 'neblina' ? 1 : 0;
+    }
     function drawWeather(c, dt, m) {
-      if (m.weather === 'chuva' && v.q.particles) {
-        const n = Math.round(90 * v.q.particles * (v.lowDetail ? .5 : 1));
+      const a = v.atmo || { rain: 0, wind: 0, fog: 0 };
+      if (a.rain > .02 && v.q.particles) {
+        const n = Math.round(110 * a.rain * v.q.particles * (v.lowDetail ? .5 : 1)), slant = -.12 - a.wind * .035;
         while (v.rain.length < n) v.rain.push({ x: Math.random() * v.W, y: Math.random() * v.H, s: .6 + Math.random() * .6 });
-        c.strokeStyle = 'rgba(200,215,235,.35)'; c.lineWidth = 1; c.beginPath();
-        for (const d of v.rain) { d.y += dt * 520 * d.s; d.x -= dt * 60 * d.s; if (d.y > v.H) { d.y = -10; d.x = Math.random() * v.W; } c.moveTo(d.x, d.y); c.lineTo(d.x - 2, d.y + 9 * d.s); }
+        if (v.rain.length > n) v.rain.length = n;
+        c.strokeStyle = 'rgba(200,215,235,' + (.22 + a.rain * .16).toFixed(3) + ')'; c.lineWidth = 1; c.beginPath();
+        for (const d of v.rain) { d.y += dt * 520 * d.s; d.x += dt * 520 * d.s * slant; if (d.y > v.H) { d.y = -10; d.x = Math.random() * v.W; } if (d.x < -10) d.x += v.W + 20; else if (d.x > v.W + 10) d.x -= v.W + 20; c.moveTo(d.x, d.y); c.lineTo(d.x - 9 * d.s * slant, d.y + 9 * d.s); }
         c.stroke();
-        c.fillStyle = 'rgba(40,55,75,.12)'; c.fillRect(0, 0, v.W, v.H);
-      } else if (m.weather === 'neblina') {
-        const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, 'rgba(210,215,222,.5)'); g.addColorStop(.6, 'rgba(210,215,222,.18)'); g.addColorStop(1, 'rgba(210,215,222,.05)');
+        c.fillStyle = 'rgba(40,55,75,' + (.13 * a.rain).toFixed(3) + ')'; c.fillRect(0, 0, v.W, v.H);
+      }
+      if (a.fog) {
+        const g = c.createLinearGradient(0, 0, 0, v.H); g.addColorStop(0, 'rgba(210,215,222,.42)'); g.addColorStop(.6, 'rgba(210,215,222,.12)'); g.addColorStop(1, 'rgba(210,215,222,.04)');
         c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+        // bancos de neblina passando com o vento
+        if (v.q.particles) for (let i = 0; i < 4; i++) {
+          const span = v.W * 1.6, x = ((i * span / 4 + v.t * (6 + Math.abs(a.wind) * 3) * (a.wind < 0 ? -1 : 1)) % span + span) % span - v.W * .3, y = v.H * (.22 + i * .14), r = v.W * (.22 + (i % 2) * .08);
+          const fg = c.createRadialGradient(x, y, 0, x, y, r); fg.addColorStop(0, 'rgba(225,229,234,.2)'); fg.addColorStop(1, 'rgba(225,229,234,0)');
+          c.fillStyle = fg; c.beginPath(); c.ellipse(x, y, r, r * .32, 0, 0, 7); c.fill();
+        }
       } else if (m.weather === 'nublado') { c.fillStyle = 'rgba(60,70,85,.08)'; c.fillRect(0, 0, v.W, v.H); }
-      if (m.time === 'tarde') { c.fillStyle = 'rgba(255,150,60,.06)'; c.fillRect(0, 0, v.W, v.H); }
+      if (m.time === 'tarde') { c.fillStyle = 'rgba(255,150,60,' + (.06 * (1 - (a.dusk || 0))).toFixed(3) + ')'; c.fillRect(0, 0, v.W, v.H); }
+      if (m.time === 'manha') {
+        // sol baixo da manhã: luz morna vinda da esquerda e névoa leve no horizonte
+        const g = c.createLinearGradient(0, 0, v.W, 0); g.addColorStop(0, 'rgba(255,214,150,.12)'); g.addColorStop(.6, 'rgba(255,214,150,0)');
+        c.fillStyle = g; c.fillRect(0, 0, v.W, v.H);
+      }
+    }
+    // Gramado molhado: brilho por cima do campo e poças que aparecem conforme molha (camada em cache, só a opacidade muda).
+    function drawWet(c) {
+      const a = v.atmo; if (!a || a.wet < .03) return;
+      const key = v.W + 'x' + v.H + ':' + v.ldpr + ':' + v.camGen;
+      if (!v.wetCv || v.wetCv.key !== key) {
+        const cv = off(v.W * v.ldpr, v.H * v.ldpr), g = cv.getContext('2d'); g.setTransform(v.ldpr, 0, 0, v.ldpr, 0, 0);
+        const cam = v.cam, q = [cam.p(0, 0), cam.p(100, 0), cam.p(100, 100), cam.p(0, 100)];
+        const sh = g.createLinearGradient(0, q[0][1], 0, q[2][1]); sh.addColorStop(0, 'rgba(230,240,255,.16)'); sh.addColorStop(.5, 'rgba(230,240,255,.05)'); sh.addColorStop(1, 'rgba(230,240,255,.1)');
+        g.fillStyle = sh; poly(g, q); g.fill();
+        const r = rng((v.model.seed >>> 0) + 991);
+        for (let i = 0; i < 14; i++) {
+          const fx = [6, 12, 50, 88, 94][i % 5] + (r() - .5) * 8, fy = 30 + r() * 40, [x, y, sc] = cam.p(fx, fy), rx = cam.wn / 105 * sc * (2 + r() * 3.5);
+          g.fillStyle = 'rgba(120,140,160,.28)'; g.beginPath(); g.ellipse(x, y, rx, rx * .3, 0, 0, 7); g.fill();
+          g.fillStyle = 'rgba(235,242,255,.32)'; g.beginPath(); g.ellipse(x - rx * .25, y - rx * .06, rx * .45, rx * .09, 0, 0, 7); g.fill();
+        }
+        v.wetCv = { key, cv };
+      }
+      c.globalAlpha = Math.min(1, a.wet * 1.2); c.drawImage(v.wetCv.cv, 0, 0, v.W, v.H); c.globalAlpha = 1;
+    }
+    // Desgaste do gramado durante o jogo: a cada meio minuto de partida com a bola nas áreas ou no meio, uma marca
+    // de grama batida fica onde ela está (camada em cache; só a marca nova é carimbada).
+    function drawWear(c, state) {
+      const dir = state?.dir, min = state?.minute ?? 0;
+      v.scuffs ||= [];
+      if (dir && state.running && !dir.intro && !dir.ended && !v.replay) {
+        const step = Math.floor(min * 2);
+        if (v.scStep == null || step < v.scStep) v.scStep = step;
+        if (step > v.scStep && v.scuffs.length < 260) {
+          v.scStep = step;
+          const b = dir.ball, hot = (b.x < 19 || b.x > 81) && b.y > 18 && b.y < 82 || Math.hypot((b.x - 50) * 1.05, (b.y - 50) * .68) < 9;
+          if (hot) { const r = rng((v.model.seed >>> 0) + step * 31); v.scuffs.push({ x: clamp(b.x + (r() - .5) * 3, 1, 99), y: clamp(b.y + (r() - .5) * 4, 1, 99), s: .7 + r() * .8, w: (v.atmo?.wet || 0) > .3 }); }
+        }
+      }
+      if (!v.scuffs.length) return;
+      const key = v.W + 'x' + v.H + ':' + v.ldpr + ':' + v.camGen;
+      if (!v.wearCv || v.wearCv.key !== key) { const cv = off(v.W * v.ldpr, v.H * v.ldpr); v.wearCv = { key, cv, n: 0 }; }
+      const wc = v.wearCv;
+      if (wc.n < v.scuffs.length) {
+        const g = wc.cv.getContext('2d'); g.setTransform(v.ldpr, 0, 0, v.ldpr, 0, 0);
+        for (; wc.n < v.scuffs.length; wc.n++) {
+          const sc = v.scuffs[wc.n], [x, y, s] = v.cam.p(sc.x, sc.y), rx = v.cam.wn / 105 * s * 1.3 * sc.s;
+          g.fillStyle = sc.w ? 'rgba(86,66,40,.2)' : 'rgba(128,112,72,.16)'; g.beginPath(); g.ellipse(x, y, rx, rx * .36, 0, 0, 7); g.fill();
+        }
+      }
+      c.drawImage(wc.cv, 0, 0, v.W, v.H);
     }
     // Jogadores, bola, redes e marcas (ordenados pela profundidade para quem está mais perto ficar na frente).
     function drawMatch(c, state, dt, calm) {
@@ -2452,7 +2544,7 @@ globalThis.UltraPitch = (() => {
       // sombras
       if (cfg.shadows > 0) {
         c.fillStyle = 'rgba(0,0,0,' + (.32 * cfg.shadows) + ')';
-        const night = m.time === 'noite', dx = m.time === 'tarde' ? 4 : night ? 0 : 2;
+        const night = m.time === 'noite', dx = m.time === 'tarde' ? 4 + (v.duskK || 0) * 3 : m.time === 'manha' ? -4.5 : night ? 0 : 2;
         for (const p of players) {
           if (p.y > 108) continue;
           const [x, y, s] = cam.p(p.x, Math.min(p.y, 106));
@@ -3233,6 +3325,8 @@ globalThis.UltraPitch = (() => {
       // testes: provoca reações da beira do campo sem depender do lance
       set aerialTest(a) { v.aerial = a; v.dirtyStatic = true; if (v.world) { v.world.park = null; v.world.props = null; } },
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5), ola: () => { v.ola = { t0: v.t, dur: 9, dir: 1 }; fx('ola'); }, mosaic: () => startMosaic(), bandeirao: side => bigFlags(side || 'home') },
+      get atmosphere() { const a = v.atmo || {}; return { light: a.light || 0, dusk: a.dusk || 0, rain: a.rain || 0, wet: a.wet || 0, fog: a.fog || 0, scuffs: (v.scuffs || []).length, time: v.model?.time, weather: v.model?.weather }; },
+      set forceRain(k) { v.forceRain = k; },
       get crew() { return { ...(touch().crewN || {}) }; },
       get crowdFx() { return { ...(v.crowdFx || {}) }; }, get mosaicReady() { return Boolean(v.mosaic && v.mosaic.box[2] > v.mosaic.box[0]); },
       get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
