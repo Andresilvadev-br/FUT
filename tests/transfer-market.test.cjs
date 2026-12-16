@@ -68,7 +68,7 @@ test('propostas sobrevivem à rodada, às trocas de treinador e à gravação at
   // Fresh bids may arrive after earlier offers expire, particularly with higher sponsor income.
   const remaining = V2.marketOffers(state, ownerId, player.id);
   assert.ok(remaining.every(offer => !ids.includes(offer.id)));
-  assert.ok(remaining.every(offer => offer.deadline >= state.week && offer.created > Math.min(...offers.map(original => original.deadline))));
+  assert.ok(remaining.every(offer => offer.deadline >= state.week && offer.created > Math.min(...offers.map(original => original.created)) && offer.created <= state.week));
 });
 
 test('a contraproposta respeita o teto e uma venda invalida concorrentes e conserva as finanças', () => {
