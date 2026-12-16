@@ -1,4 +1,4 @@
-name: Preparar hotfix UltraPitch 2.15.7
+name: Preparar hotfix UltraPitch 2.15.8
 
 on:
   push:
@@ -11,7 +11,7 @@ permissions:
   actions: write
 
 concurrency:
-  group: ultrapitch-hotfix-2-15-7
+  group: ultrapitch-hotfix-2-15-8
   cancel-in-progress: false
 
 jobs:
@@ -30,26 +30,26 @@ jobs:
         run: |
           set -euo pipefail
           version="$(node -p "require('./package.json').version")"
-          if [[ "$version" != "2.15.6" && "$version" != "2.15.7" ]]; then
+          if [[ "$version" != "2.15.7" && "$version" != "2.15.8" ]]; then
             echo "::error::Versão inesperada ($version); não sobrescrever outra atualização."
             exit 1
           fi
-          if [[ "$version" == "2.15.6" ]]; then
-            npm version 2.15.7 --no-git-tag-version --ignore-scripts
+          if [[ "$version" == "2.15.7" ]]; then
+            npm version 2.15.8 --no-git-tag-version --ignore-scripts
           fi
           node <<'NODE'
           const fs = require('node:fs');
           const path = 'src/changelog.js';
           let source = fs.readFileSync(path, 'utf8');
-          if (!/["']?version["']?\s*:\s*["']2\.15\.7["']/.test(source)) {
+          if (!/["']?version["']?\s*:\s*["']2\.15\.8["']/.test(source)) {
             const entry = {
-              version: '2.15.7', date: '2026-12-15',
-              title: 'Football Realism · Finalizações',
-              summary: 'Finalizações de longa distância mais raras e animações coerentes com a região real do chute.',
+              version: '2.15.8', date: '2026-12-15',
+              title: 'Evolução, economia e identidade dos clubes',
+              summary: 'Evolução por treino e partidas, boa fase, patrocínios valorizados, calendário anual e uniformes.',
               highlights: [], novidades: [],
-              melhorias: ['Calibração de chutes de fora da área: 72 de 2806 gols na amostra de mil partidas.'],
-              otimizacoes: ['Prioriza infiltrações e preserva a probabilidade original das finalizações dentro da área.'],
-              correcoes: ['Preserva a revisão do motor das partidas em andamento e as otimizações de salvamento da 2.15.6.']
+              melhorias: ['Evolução permanente e bônus temporário de boa fase; receitas de patrocínio ampliadas.'],
+              otimizacoes: ['Sorteio de confrontos nas temporadas seguintes e preservação dos calendários existentes.'],
+              correcoes: ['Uniformes contrastantes, cores das torcidas e compatibilidade com partidas salvas.']
             };
             const marker = 'window.BRASFC_CHANGELOG = [';
             if (!source.includes(marker)) throw Error('Manifesto de novidades inesperado');
@@ -76,7 +76,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add package.json package-lock.json src/changelog.js site/jogar/index.html site/novidades.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore(release): regenerate web build for UltraPitch hotfix 2.15.7"
+            git commit -m "chore(release): regenerate web build for atualização comercial e esportiva 2.15.8"
             git push origin HEAD:main
           fi
           git fetch origin main
