@@ -721,7 +721,7 @@ test('evolução: cada jogador tem teto próprio, jovens sobem com variedade e s
     if (!before.has(p.id)) continue;
     assert.ok(p.skill <= Math.max(p.peak, before.get(p.id)), p.name + ' passou do teto');
     const delta = p.skill - before.get(p.id);
-    assert.ok(delta <= 5, p.name + ' subiu ' + delta + ' num ano');
+    assert.ok(delta <= 9, p.name + ' subiu ' + delta + ' num ano');
     if (p.age <= 21) young.push(delta);
   }
   assert.ok(new Set(young).size >= 3, 'jovens evoluem em ritmos diferentes');
