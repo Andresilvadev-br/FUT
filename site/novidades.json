@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.16.0",
+  "date": "2026-12-16",
+  "title": "Next Generation · Etapa 10 de 15: Ultra Cinematic, a abertura da transmissão",
+  "summary": "Antes da bola rolar, o jogo agora abre como uma transmissão de TV: uma tomada aérea mostra o estádio inteiro com a esplanada, o estacionamento e as ruas (que as arquibancadas grandes escondiam), os ônibus das duas delegações descem a avenida com batedores e um selo AO VIVO apresenta o estádio e o confronto. Depois os times saem do túnel com as escalações na tela, e os replays dos gols variam o ângulo.",
+  "items": [
+   "Abertura da transmissão (cerca de 8 segundos) antes da entrada dos times: tomada aérea do estádio e do entorno, com aproximação lenta.",
+   "Chegada das delegações: os ônibus dos dois clubes descem a avenida escoltados por viaturas e encostam na baía.",
+   "Selo AO VIVO com o nome do estádio e o confronto, nas cores dos clubes."
+  ]
+ },
+ {
   "version": "2.15.8",
   "date": "2026-12-15",
   "title": "Evolução, economia e identidade dos clubes",
@@ -24,15 +35,6 @@
   "summary": "Durante as partidas, grava apenas o progresso da rodada em vez de regravar toda a carreira.",
   "items": [
    "Checkpoint leve com proteção contra conflitos de revisão e recuperação de backup."
-  ]
- },
- {
-  "version": "2.15.5",
-  "date": "2026-12-15",
-  "title": "UltraPitch 2D · Background Save",
-  "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
-  "items": [
-   "Salvamento do progresso em segundo plano com proteção de revisão e backup."
   ]
  }
 ]

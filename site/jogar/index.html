@@ -19494,6 +19494,33 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.16.0",
+    date: "2026-12-16",
+    title: "Next Generation · Etapa 10 de 15: Ultra Cinematic, a abertura da transmissão",
+    summary: "Antes da bola rolar, o jogo agora abre como uma transmissão de TV: uma tomada aérea mostra o estádio inteiro com a esplanada, o estacionamento e as ruas (que as arquibancadas grandes escondiam), os ônibus das duas delegações descem a avenida com batedores e um selo AO VIVO apresenta o estádio e o confronto. Depois os times saem do túnel com as escalações na tela, e os replays dos gols variam o ângulo.",
+    highlights: [
+      { demo: "steps", title: "Tomada aérea com AO VIVO", text: "Câmera alta e afastada que se aproxima devagar do estádio: dá para ver a praça, o estacionamento, a cidade e os ônibus das delegações chegando. Um toque na tela pula; dá para desligar em Personalizar." },
+      { demo: "steps", title: "Escalações e replays em ângulos", text: "Na entrada pelo túnel, as duas escalações aparecem nas laterais com número e nome, nas cores dos clubes. Cada replay usa um ângulo diferente do anterior: câmera principal, plano aberto ou atrás do gol." }
+    ],
+    novidades: [
+      "Abertura da transmissão (cerca de 8 segundos) antes da entrada dos times: tomada aérea do estádio e do entorno, com aproximação lenta.",
+      "Chegada das delegações: os ônibus dos dois clubes descem a avenida escoltados por viaturas e encostam na baía.",
+      "Selo AO VIVO com o nome do estádio e o confronto, nas cores dos clubes.",
+      "Quadro das escalações (número e nome) nas laterais durante a entrada pelo túnel.",
+      "Replays em três ângulos que se revezam: câmera principal, plano aberto e atrás do gol, com o nome do ângulo no selo.",
+      'Nova opção em Personalizar: "Abertura da transmissão (vista aérea, chegada e escalações)".'
+    ],
+    melhorias: [
+      "Um toque na tela pula a abertura e vai direto para a entrada dos times; o relógio da partida só começa depois, como já era na entrada.",
+      "A abertura só aparece na tela de um jogo; no MultiView os jogos começam pela entrada, como antes."
+    ],
+    otimizacoes: [
+      "A vista aérea reaproveita a planta do estádio da câmera normal: o entorno vivo (carros e torcedores chegando) não recomeça na troca de câmera.",
+      "As camadas paradas são refeitas só duas vezes (ao entrar e ao sair da tomada aérea), escondidas pela faixa de transição."
+    ],
+    correcoes: []
+  },
+  {
     "version": "2.15.8",
     "date": "2026-12-15",
     "title": "Evolução, economia e identidade dos clubes",
@@ -20764,7 +20791,7 @@ var UltraMotionX = (() => {
     { title: "Ultra Celebration", text: "15 comemorações (carrinho, aviãozinho, de joelhos, mortal, dancinha, montinho, coração, embalar, silêncio para a torcida rival, festa com o banco...), reações de quem sofreu, apito final com vencedor e vencido e, em final decidida, taça erguida e volta olímpica.", done: "2.13.0" },
     { title: "Ultra Crowd", text: "Torcida viva: entrada aos poucos até os 15 minutos, mosaico em etapas antes do jogo e na volta do intervalo, bandeirões, ola, avalanche no gol, sinalizadores, vaias, abandono na goleada e saída no fim.", done: "2.14.0" },
     { title: "Living Touchline", text: "Beira do campo viva: bandeirinhas acompanhando a linha de impedimento e levantando a bandeira, oito fotógrafos atrás dos gols com flash nas chances, seguranças de colete, cinegrafista no trilho seguindo a bola e médicos de plantão, junto dos técnicos, reservas aquecendo e gandulas.", done: "2.15.0" },
-    { title: "Ultra Cinematic", text: "Transmissão completa: estádio por fora, chegada das delegações, túnel, escalações, placar no gramado, replays variados e cerimônias." },
+    { title: "Ultra Cinematic", text: "Abertura da transmissão: tomada aérea do estádio e do entorno com selo AO VIVO, ônibus das delegações chegando com batedores, entrada pelo túnel com as escalações na tela e replays em três ângulos (câmera principal, plano aberto e atrás do gol). Configurável e com pulo por toque.", done: "2.16.0" },
     { title: "Ultra Atmosphere", text: "Do amanhecer à noite, chuva, neblina, vento, gramado molhado, sombras, refletores acendendo e desgaste do gramado." },
     { title: "Ultra Performance", text: "Fluidez máxima: quadros independentes do monitor, qualidade adaptativa, cache de camadas, menos memória e MultiView mais leve." },
     { title: "Validação e testes", text: "Testes automáticos, visuais e de desempenho para arquiteturas, climas, jogadas, velocidades, MultiView e saves antigos." },
@@ -24170,7 +24197,7 @@ globalThis.SponsorArt = (() => {
         })
       ];
     }
-    function entrance(side) {
+    function entrance(side, opening = 0) {
       const order = /* @__PURE__ */ new Map();
       const lineup = (s) => [...d.players.values()].filter((p) => p.side === s).sort((a, b) => (b.keeper ? 1 : 0) - (a.keeper ? 1 : 0) || a.bu - b.bu);
       const spot = (p) => {
@@ -24190,7 +24217,16 @@ globalThis.SponsorArt = (() => {
             p.y = 104 + i * 2.2;
             p.vx = p.vy = 0;
           });
+          if (opening > 0) d.opening = { dur: opening, t0: d.t, skip: false };
         }),
+        // Abertura da transmissão (opcional): vista aérea do estádio e do entorno, chegada das delegações.
+        // Os jogadores seguem no vestiário; um toque na tela pula.
+        ...opening > 0 ? [S(opening, null, { pace: 0.2, over: (p) => [p.x, p.y], done: () => {
+          var _a;
+          return (_a = d.opening) == null ? void 0 : _a.skip;
+        }, end: () => {
+          d.opening = null;
+        } })] : [],
         S(9, null, { pace: 0.5, over: spot, done: () => d.stepT > 2 && arrived(spot) }),
         S(1.8, () => {
           for (const p of d.players.values()) pose(p, "wave", 1.8);
@@ -25619,12 +25655,20 @@ globalThis.SponsorArt = (() => {
         }
       },
       // opts.entrance: os times entram pelo túnel antes da saída de bola.
+      // opts.opening: segundos de abertura da transmissão (vista aérea) antes da entrada.
       start(side = "home", opts = {}) {
         d.kickSide = side;
-        d.steps = opts.entrance ? entrance(side) : kickoff(side, 0.01);
+        d.opening = null;
+        d.steps = opts.entrance ? entrance(side, opts.opening || 0) : kickoff(side, 0.01);
         d.step = null;
         d.intro = !!opts.entrance;
         if (d.intro) nextStep();
+      },
+      get opening() {
+        return d.opening ? { t: d.t - d.opening.t0, dur: d.opening.dur } : null;
+      },
+      skipOpening() {
+        if (d.opening) d.opening.skip = true;
       },
       // Instruções táticas de cada time (as do motor): { home, away }.
       tactics(tac) {
@@ -26625,6 +26669,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     particles: 1,
     ads: true,
     entrance: true,
+    broadcast: true,
     // Áudio
     audio: { master: 0.6, crowd: 0.7, effects: 0.7, whistle: 0.6, ambience: 0.6, celebration: 0.8 }
   });
@@ -26649,7 +26694,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     crowdMotion: [0, 1],
     particles: [0, 1.5]
   };
-  const BOOLS = ["tvCamera", "replays", "showStats", "showFeed", "showNames", "showNumbers", "showPossession", "flags", "banners", "mosaics", "flares", "ads", "entrance"];
+  const BOOLS = ["tvCamera", "replays", "showStats", "showFeed", "showNames", "showNumbers", "showPossession", "flags", "banners", "mosaics", "flares", "ads", "entrance", "broadcast"];
   function sanitize(raw) {
     const out = JSON.parse(JSON.stringify(DEFAULTS));
     if (!raw || typeof raw !== "object") return out;
@@ -27292,11 +27337,11 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     };
   })();
-  function camera(W, H, zoom = 1) {
-    const far = 0.7, tilt = 0.5;
+  function camera(W, H, zoom = 1, view = null) {
+    const far = (view == null ? void 0 : view.far) ?? 0.7, tilt = (view == null ? void 0 : view.tilt) ?? 0.5;
     const aspect = W / H;
     let wn = W * (aspect < 1.4 ? 0.94 : 0.8) * zoom, depth = wn * 68 / 105 * tilt;
-    const top = H * (aspect > 2.1 ? 0.3 : 0.36), bottom = H * 0.1, room = H - top - bottom;
+    const top = H * ((view == null ? void 0 : view.top) ?? (aspect > 2.1 ? 0.3 : 0.36)), bottom = H * ((view == null ? void 0 : view.bottom) ?? 0.1), room = H - top - bottom;
     if (depth > room) {
       const k = room / depth;
       wn *= k;
@@ -27322,6 +27367,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
     };
   }
+  const AERIAL = { zoom: 0.42, tilt: 0.95, far: 0.8, top: 0.18, bottom: 0.18 };
   function frameDue(clock, now, fps) {
     if (!fps) {
       clock.fps = 0;
@@ -27466,6 +27512,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.lights = [];
       v.horizonY = null;
       v.plan = designStadium(model, v.cam, H);
+      if (v.aerial) v.cam = camera(W, H, v.aerial.zoom, v.aerial);
       const [back, b] = layer();
       drawSky(b);
       drawScenery(b);
@@ -29147,7 +29194,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       fx("bandeirao");
     }
     function draw(state, now = performance.now()) {
-      var _a2, _b;
+      var _a2, _b, _c;
       if (!canvas.isConnected) return false;
       const stats = v.frameStats;
       const callGap = stats.lastCall == null ? 0 : now - stats.lastCall;
@@ -29173,6 +29220,19 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       const dtMs = v.last ? Math.max(0, now - v.last) : 16;
       v.last = now;
       const dt = Math.min(0.1, dtMs / 1e3);
+      const op = !opts.multi && ((_a2 = state == null ? void 0 : state.dir) == null ? void 0 : _a2.opening);
+      if (Boolean(op) !== Boolean(v.aerial)) {
+        v.aerial = op ? AERIAL : null;
+        v.dirtyStatic = true;
+        v.tvCut = true;
+        if (v.world) {
+          v.world.park = null;
+          v.world.props = null;
+        }
+        if (!op) v.wipe = { t: v.t, into: false, side: "home" };
+      }
+      v.openT = op ? op.t : null;
+      v.openDur = op ? op.dur : 0;
       const rebuilding = v.dirtyStatic || !v.layers;
       if (rebuilding) {
         resize();
@@ -29186,9 +29246,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       v.liveDir = liveDir;
       if (liveDir) liveDir.replays = v.cfg.replays;
       const rf = (liveDir == null ? void 0 : liveDir.replay) || null;
+      if (rf && !v.replay) {
+        v.replayN = (v.replayN || 0) + 1;
+        v.replayAngle = rf.hl != null ? "perto" : ["perto", "aberto", "gol"][v.replayN % 3];
+      }
       if (Boolean(rf) !== Boolean(v.replay)) {
         v.ballTrail.length = 0;
-        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_a2 = v.replay) == null ? void 0 : _a2.side) };
+        v.wipe = { t: v.t, into: Boolean(rf), side: (rf == null ? void 0 : rf.side) || ((_b = v.replay) == null ? void 0 : _b.side) };
         v.tvCut = true;
       }
       v.replay = rf;
@@ -29210,7 +29274,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         v.mood[s] = mix(v.mood[s], rest * 0.35, Math.min(1, dt * 0.25));
       }
       Audio.crowd(Math.max(v.excite.home, v.excite.away));
-      if ((state == null ? void 0 : state.running) && v.mood.home > -0.45 && !((_b = state == null ? void 0 : state.dir) == null ? void 0 : _b.ended)) Audio.drums(v.excite.home * (1 + v.mood.home * 0.3));
+      if ((state == null ? void 0 : state.running) && v.mood.home > -0.45 && !((_c = state == null ? void 0 : state.dir) == null ? void 0 : _c.ended)) Audio.drums(v.excite.home * (1 + v.mood.home * 0.3));
       else Audio.drums(0);
       drawCrowd(c, dt, calm);
       drawFlags(c, calm);
@@ -29228,6 +29292,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       c.setTransform(dpr, 0, 0, dpr, 0, 0);
       drawReplay(c);
       drawIntro(c, state);
+      drawBroadcast(c, state);
       const refresh = stats.refresh;
       const target = Math.min(refresh, cap || refresh);
       const expectedGap = Math.ceil(refresh / target - 1e-3) * 1e3 / refresh;
@@ -29263,6 +29328,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
           drawCar(c, pc.x, pc.y, pc.heading, "#1d2b4a", night, k, true, "policia", pc.light);
         }
       }
+      if (v.aerial && v.openDur) w.lay.busBay.forEach((b, i) => {
+        const kk = clamp((v.openT - i * 0.9) / (v.openDur * 0.62), 0, 1), e = 1 - (1 - kk) ** 3, y = mix(-30, b.y, e);
+        drawBus(c, b.x, y, i ? m.away.primary : m.home.primary, night, k);
+        if (kk < 1) for (const d of [9.5, 14.5]) {
+          const py = y + d * k;
+          drawCar(c, b.x, py, Math.PI / 2, "#1d2b4a", night, k, true, "policia", Math.floor(v.t * 6 + i) % 2);
+        }
+      });
       const amb = w.lay.ambulance, ap = G3(amb.x, amb.y);
       if (seen(ap) && ((dir == null ? void 0 : dir.medics) || Math.floor(v.t * 1.2) % 9 === 0)) {
         const on = Math.floor(v.t * 6) % 2;
@@ -29663,7 +29736,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
       }
       w.lay.busBay.forEach((b, i) => {
         const col = i ? m.away.primary : m.home.primary;
-        drawBus(c, b.x, b.y, col, night, k);
+        if (!v.aerial) drawBus(c, b.x, b.y, col, night, k);
         drawBus(c, b.x, b.y + 15 * k, i ? shade(m.away.primary, -0.2) : "#f1f1ee", night, k);
       });
       drawCar(c, w.lay.ambulance.x, w.lay.ambulance.y, Math.PI / 2, "#f3f4f2", night, k, false, "ambulancia");
@@ -29761,6 +29834,24 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         const portrait = v.W / v.H < 1.15;
         tz = (opts.multi ? 1.22 : portrait ? 1.3 : 1.45) * (v.replay ? 1.12 : party ? 0.92 : 1);
         rate = v.replay ? 3.2 : 2.1;
+        if (v.replay && v.replayAngle === "aberto") {
+          tz = opts.multi ? 1.05 : 1.12;
+          rate = 1.6;
+        } else if (v.replay && v.replayAngle === "gol") {
+          const gx = v.replay.side === "away" ? 0 : 100, [gsx, gsy] = v.cam.p(mix(gx, fx2, 0.35), mix(50, fy, 0.35));
+          tx = gsx;
+          ty = gsy - v.H * 0.02;
+          tz = opts.multi ? 1.4 : 1.75;
+          rate = 2.4;
+        }
+      }
+      if (v.aerial && v.openDur) {
+        const k2 = clamp(v.openT / v.openDur, 0, 1), e = k2 * k2 * (3 - 2 * k2);
+        const [sx, sy] = v.cam.p(50, 50);
+        tx = mix(v.W / 2, sx, e);
+        ty = mix(v.H / 2, sy, e);
+        tz = 1 + 0.3 * e;
+        rate = 6;
       }
       const cine = typeof v.cine === "function" ? v.cine(state, v.t) : v.cine;
       if (cine) {
@@ -29810,7 +29901,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
         c.textBaseline = "middle";
         const hl = rf.hl != null, who = rf.scorer && ((_b = (_a2 = v.rlabels) == null ? void 0 : _a2.get(rf.scorer)) == null ? void 0 : _b.name), when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : "";
-        const label2 = hl ? "MELHORES MOMENTOS" : "REPLAY", sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
+        const label2 = hl ? "MELHORES MOMENTOS" : "REPLAY · " + ({ perto: "CÂMERA PRINCIPAL", aberto: "PLANO ABERTO", gol: "ATRÁS DO GOL" }[v.replayAngle] || "CÂMERA PRINCIPAL"), sub = hl ? ["Gol " + (rf.hl + 1) + " de " + rf.total, who, when && when + "'"].filter(Boolean).join(" · ") : "";
         c.font = "700 " + Math.round(size * 0.78) + "px system-ui, sans-serif";
         const sw = sub ? c.measureText(sub).width : 0;
         c.font = "900 " + Math.round(size) + "px system-ui, sans-serif";
@@ -29869,8 +29960,95 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         c.restore();
       }
     }
+    function drawBroadcast(c, state) {
+      var _a2;
+      const dir = state == null ? void 0 : state.dir, m = v.model;
+      if (!dir || !m || opts.multi) {
+        v.lineT = null;
+        return;
+      }
+      const { W, H } = v, size = clamp(W / 52, 10, 18);
+      if (v.aerial && v.openDur) {
+        const a = clamp((v.openT - 0.5) / 0.5, 0, 1) * clamp((v.openDur - v.openT) / 0.4, 0, 1);
+        if (a <= 0) return;
+        c.save();
+        c.globalAlpha = a;
+        c.textBaseline = "middle";
+        const name = m.stadiumName || "Estádio do " + shortName(m.homeName), x = size * 1.4, y = H - size * 6.2;
+        c.font = "900 " + Math.round(size * 1.35) + "px system-ui, sans-serif";
+        const nw = c.measureText(name).width;
+        c.font = "800 " + Math.round(size * 0.95) + "px system-ui, sans-serif";
+        const match = shortName(m.homeName) + "  ×  " + shortName(m.awayName), mw = c.measureText(match).width, bw = Math.max(nw, mw + size * 1.6) + size * 2.2;
+        c.fillStyle = "rgba(8,12,18,.86)";
+        roundRect(c, x, y, bw, size * 4.3, size * 0.4);
+        c.fill();
+        c.fillStyle = "#e0242b";
+        roundRect(c, x + size * 1.1, y - size * 0.7, size * 5.4, size * 1.4, size * 0.3);
+        c.fill();
+        c.fillStyle = "#fff";
+        c.font = "900 " + Math.round(size * 0.8) + "px system-ui, sans-serif";
+        c.fillText("AO VIVO", x + size * 1.55, y);
+        if (Math.sin(v.t * 5) > -0.3) {
+          c.beginPath();
+          c.arc(x + size * 5.95, y, size * 0.22, 0, 7);
+          c.fill();
+        }
+        c.font = "900 " + Math.round(size * 1.35) + "px system-ui, sans-serif";
+        c.fillText(name, x + size * 1.1, y + size * 1.65);
+        c.fillStyle = m.home.primary;
+        c.fillRect(x + size * 1.1, y + size * 2.8, size * 0.5, size);
+        c.fillStyle = m.away.primary;
+        c.fillRect(x + size * 1.75, y + size * 2.8, size * 0.5, size);
+        c.font = "800 " + Math.round(size * 0.95) + "px system-ui, sans-serif";
+        c.fillStyle = "rgba(255,255,255,.86)";
+        c.fillText(match, x + size * 2.7, y + size * 3.3);
+        c.font = "700 " + Math.round(size * 0.75) + "px system-ui, sans-serif";
+        c.textAlign = "right";
+        c.fillStyle = "rgba(255,255,255,.75)";
+        c.fillText("Toque para pular", W - size * 1.2, H - size * 1.2);
+        c.restore();
+        return;
+      }
+      if (!dir.intro || !((_a2 = state.labels) == null ? void 0 : _a2.size)) {
+        v.lineT = null;
+        return;
+      }
+      v.lineT ?? (v.lineT = v.t);
+      const k = clamp((v.t - v.lineT) / 0.5, 0, 1), e = 1 - (1 - k) ** 3, labels = state.labels;
+      const rows = (side) => [...dir.players.values()].filter((p) => p.side === side && !p.medic && !p.ref).sort((a, b) => (b.keeper ? 1 : 0) - (a.keeper ? 1 : 0) || a.bu - b.bu || a.bv - b.bv).map((p) => labels.get(p.id)).filter(Boolean);
+      const fs = clamp(Math.min(W / 70, H / 30), 8, 14), lh = fs * 1.55, cw = fs * 13;
+      for (const side of ["home", "away"]) {
+        const list = rows(side);
+        if (!list.length) continue;
+        const pal = side === "home" ? m.home : m.away, ch = lh * (list.length + 1.6), y = clamp(H * 0.5 - ch / 2, fs * 5, H - ch - fs);
+        const x = side === "home" ? mix(-cw, fs, e) : mix(W, W - cw - fs, e);
+        c.save();
+        c.textBaseline = "middle";
+        c.fillStyle = "rgba(8,12,18,.84)";
+        roundRect(c, x, y, cw, ch, fs * 0.4);
+        c.fill();
+        c.fillStyle = pal.primary;
+        roundRect(c, x, y, cw, lh * 1.3, fs * 0.4);
+        c.fill();
+        c.fillStyle = pal.secondary && pal.secondary !== pal.primary ? pal.secondary : "#fff";
+        c.font = "900 " + Math.round(fs) + "px system-ui, sans-serif";
+        c.fillText(shortName(side === "home" ? m.homeName : m.awayName).toUpperCase(), x + fs * 0.7, y + lh * 0.66, cw - fs * 1.4);
+        list.forEach((it, i) => {
+          const ry = y + lh * (1.9 + i);
+          c.font = "900 " + Math.round(fs * 0.9) + "px system-ui, sans-serif";
+          c.fillStyle = pal.primary === "#ffffff" ? "#ddd" : pal.primary;
+          c.textAlign = "right";
+          c.fillText(String(it.number || ""), x + fs * 2.1, ry);
+          c.textAlign = "left";
+          c.font = "700 " + Math.round(fs * 0.9) + "px system-ui, sans-serif";
+          c.fillStyle = "rgba(255,255,255,.92)";
+          c.fillText(it.name || "", x + fs * 2.7, ry, cw - fs * 3.2);
+        });
+        c.restore();
+      }
+    }
     function drawIntro(c, state) {
-      var _a2, _b;
+      var _a2, _b, _c;
       const intro = !!((_a2 = state == null ? void 0 : state.dir) == null ? void 0 : _a2.intro);
       if (intro && !v.intro) {
         v.excite.home = Math.max(v.excite.home, 1.1);
@@ -29882,7 +30060,8 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         Audio.burst("chance");
       }
       v.intro = intro;
-      if (!intro) return;
+      if (!intro || v.aerial) return;
+      if (!opts.multi && ((_c = state == null ? void 0 : state.labels) == null ? void 0 : _c.size)) return;
       v.excite.home = Math.max(v.excite.home, 0.8);
       v.excite.away = Math.max(v.excite.away, 0.6);
       const size = clamp(v.W / 46, 11, 22);
@@ -30315,6 +30494,7 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     }
     function drawMatch(c, state, dt, calm) {
       var _a2, _b;
+      if (v.aerial) return;
       const { cam, model: m, cfg } = v, dir = state.dir, kits = state.kits || m.kits;
       const players = v.plist || (v.plist = []);
       players.length = 0;
@@ -31796,9 +31976,13 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         if (v.tip && v.tip.until == null) v.tip = null;
       });
       canvas.addEventListener("pointerdown", (ev) => {
-        var _a2, _b;
+        var _a2, _b, _c, _d;
+        if (v.aerial) {
+          (_b = (_a2 = v.liveDir) == null ? void 0 : _a2.skipOpening) == null ? void 0 : _b.call(_a2);
+          return;
+        }
         if (v.replay) {
-          (_b = (_a2 = v.liveDir) == null ? void 0 : _a2.skipReplay) == null ? void 0 : _b.call(_a2);
+          (_d = (_c = v.liveDir) == null ? void 0 : _c.skipReplay) == null ? void 0 : _d.call(_c);
           return;
         }
         const side = coachAt(ev);
@@ -31888,6 +32072,14 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
         v.avoid = rects;
       },
       // testes: provoca reações da beira do campo sem depender do lance
+      set aerialTest(a) {
+        v.aerial = a;
+        v.dirtyStatic = true;
+        if (v.world) {
+          v.world.park = null;
+          v.world.props = null;
+        }
+      },
       touchTest: { kick: (side) => coachKick(side), sit: (side) => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => {
         v.emptyForce = home == null ? null : { home, away: away ?? 0 };
       }, flares: (side) => flares(side, 1.5), ola: () => {
@@ -32096,6 +32288,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       ["check", "flares", "Sinalizadores"],
       ["check", "ads", "Placas publicitárias"],
       ["check", "entrance", "Entrada dos times pelo túnel"],
+      ["check", "broadcast", "Abertura da transmissão (vista aérea, chegada e escalações)"],
       ["text", "bannerText", "Texto da sua faixa", 28]
     ],
     audio: [
@@ -33211,7 +33404,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.8", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.16.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -36082,7 +36275,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map((item) => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
-      if (fresh && entry.match.tick < 60) dir.start("home", { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
+      if (fresh && entry.match.tick < 60) {
+        const entrance = UltraPitch.get().entrance && !UltraPitch.reduced();
+        dir.start("home", { entrance, opening: entrance && UltraPitch.get().broadcast && roots.length === 1 ? 8 : 0 });
+      }
       dir.snap();
       return mm;
     });
