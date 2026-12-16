@@ -30,6 +30,23 @@ window.BRASFC_CHANGELOG = [
     correcoes: []
   },
   {
+    "version": "2.15.8",
+    "date": "2026-12-15",
+    "title": "Evolução, economia e identidade dos clubes",
+    "summary": "Evolução por treino e partidas, boa fase, patrocínios valorizados, calendário anual e uniformes.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Evolução permanente e bônus temporário de boa fase; receitas de patrocínio ampliadas."
+    ],
+    "otimizacoes": [
+      "Sorteio de confrontos nas temporadas seguintes e preservação dos calendários existentes."
+    ],
+    "correcoes": [
+      "Uniformes contrastantes, cores das torcidas e compatibilidade com partidas salvas."
+    ]
+  },
+  {
     "version": "2.15.7",
     "date": "2026-12-15",
     "title": "Football Realism · Finalizações",

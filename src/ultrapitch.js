@@ -248,24 +248,55 @@ globalThis.UltraPitch = (() => {
   }
 
   /* ======================= Cores do clube ======================= */
-  // Três cores por clube: a principal, a segunda (camisa lida do uniforme ou um contraste) e a terceira (preto/branco).
-  // `look` vem do app (cores lidas da camisa: { a, b }). Pacotes gráficos podem definir as três.
-  function palette(club, look) {
-    const fromPack = packLook(club)?.colors;
-    if (fromPack?.length) {
-      const [a, b = luma(fromPack[0]) > .55 ? '#151515' : '#f2f2f2', c = luma(b) > .5 ? '#111111' : '#f5f5f5'] = fromPack;
-      return { primary: a, secondary: b, tertiary: c };
+  // Extrai as cores do tecido, evitando transparência, contorno e pequenos detalhes de patrocínio.
+  function sampleKit(data,w,h) {
+    const at=(x,y)=>{const i=(Math.min(h-1,Math.round(y))*w+Math.min(w-1,Math.round(x)))*4;return data[i+3]>200?[data[i],data[i+1],data[i+2]]:null;};
+    const buckets=new Map(); let total=0;
+    for(let y=Math.ceil(h*.30);y<h*.86;y++) for(let x=Math.ceil(w*.30);x<w*.70;x++){
+      const c=at(x,y);if(!c)continue;
+      const key=c.map(v=>v>>5).join(','), b=buckets.get(key)||{n:0,sum:[0,0,0]};
+      b.n++;total++;c.forEach((v,i)=>b.sum[i]+=v);buckets.set(key,b);
     }
-    const primary = isHex(look?.a) ? look.a : isHex(club?.color) ? club.color : '#1c7f6c';
-    let secondary = isHex(look?.b) && dist(look.b, primary) > 70 ? look.b : '';
-    if (!secondary) secondary = luma(primary) > .55 ? '#141414' : luma(primary) < .18 ? '#f1f1f1' : '#f6f6f6';
-    const tertiary = [ '#111111', '#f5f5f5', shade(primary, -.45) ].find(c => dist(c, primary) > 80 && dist(c, secondary) > 80) || shade(primary, -.5);
-    return { primary, secondary, tertiary };
+    const ranked=[...buckets.values()].map(b=>({n:b.n,c:b.sum.map(v=>Math.round(v/b.n))})).sort((a,b)=>b.n-a.n);
+    if(!ranked.length)return null;
+    const distance=(a,b)=>Math.hypot(...a.map((v,i)=>v-b[i]));
+    const saturation=c=>Math.max(...c)-Math.min(...c);
+    const hex=c=>'#'+c.map(v=>v.toString(16).padStart(2,'0')).join('');
+    let primary=ranked[0];
+    // Camisa listrada escura: uma cor cromática relevante identifica melhor o clube.
+    if(saturation(primary.c)<36 && Math.max(...primary.c)<120){
+      const vivid=ranked.find(b=>saturation(b.c)>65 && ranked.filter(q=>distance(q.c,b.c)<80).reduce((sum,q)=>sum+q.n,0)>=total*.19);
+      if(vivid)primary=vivid;
+    }
+    const a=primary.c, second=ranked.find(b=>distance(a,b.c)>90 && ranked.filter(q=>distance(q.c,b.c)<65).reduce((sum,q)=>sum+q.n,0)>=total*.12);
+    const b=second?.c;
+    const runs=list=>list.reduce((n,c,i)=>n+(i&&c!==list[i-1]?1:0),0);
+    const side=c=>!b?0:distance(c,a)<=distance(c,b)?0:1;
+    const column=[],line=[];
+    for(let y=Math.ceil(h*.30);y<h*.86;y++){const c=at(w/2,y);if(c)column.push(side(c));}
+    for(let x=Math.ceil(w*.30);x<w*.70;x++){const c=at(x,h*.60);if(c)line.push(side(c));}
+    return {a:hex(a),b:b?hex(b):'',stripes:b&&runs(column)>=3?'h':b&&runs(line)>=3?'v':''};
   }
-  // Cor do visitante no campo: se parecer com a do mandante, usa a segunda cor (ou um uniforme reserva neutro).
-  function kitPair(home, away) {
-    const awayKit = dist(home.primary, away.primary) < 90 ? (dist(home.primary, away.secondary) >= 90 ? away.secondary : luma(home.primary) > .5 ? '#253b78' : '#f0f0f0') : away.primary;
-    return { home: home.primary, away: awayKit };
+  // Identidade da torcida/estádio permanece a do uniforme principal, mesmo como visitante.
+  function palette(club, look) {
+    const fromPack=packLook(club)?.colors;
+    const primary=isHex(fromPack?.[0])?fromPack[0]:isHex(look?.a)?look.a:isHex(club?.color)?club.color:'#1c7f6c';
+    let secondary=isHex(fromPack?.[1])?fromPack[1]:isHex(look?.b)&&dist(look.b,primary)>70?look.b:isHex(club?.colors?.[1])&&dist(club.colors[1],primary)>70?club.colors[1]:'';
+    if(!secondary)secondary=luma(primary)>.55?'#141414':'#f6f6f6';
+    const tertiary=isHex(fromPack?.[2])?fromPack[2]:['#111111','#f5f5f5',shade(primary,-.45)].find(c=>dist(c,primary)>80&&dist(c,secondary)>80)||shade(primary,-.5);
+    const uniforms=[{a:primary,b:look?.b||secondary,stripes:look?.stripes||''},...(look?.alternates||[]).filter(k=>isHex(k?.a))];
+    return {primary,secondary,tertiary,uniforms};
+  }
+  // Mandante usa o primeiro uniforme. Visitante tenta 1, 2 e 3, nessa ordem.
+  // O contraste é entre as cores predominantes; o segundo uniforme não é a segunda cor da camisa titular.
+  function kitPair(home,away) {
+    const homeKit=home.uniforms[0], candidates=away.uniforms;
+    const contrast=k=>dist(homeKit.a,k.a)>=110 && (!homeKit.stripes || !isHex(homeKit.b) || dist(homeKit.b,k.a)>=90);
+    const picked=candidates.find(contrast);
+    const fallback=['#f5f5f5','#151515','#f4d03f','#2856c6','#d82979'].sort((a,b)=>
+      Math.min(dist(b,homeKit.a),homeKit.stripes&&isHex(homeKit.b)?dist(b,homeKit.b):Infinity)-Math.min(dist(a,homeKit.a),homeKit.stripes&&isHex(homeKit.b)?dist(a,homeKit.b):Infinity))[0];
+    const visitor=picked||{a:fallback,b:'',stripes:''};
+    return {home:homeKit.a,away:visitor.a,homeLook:homeKit,awayLook:visitor,awayIndex:picked?(picked.number||candidates.indexOf(picked)+1):0};
   }
 
   /* ======================= Modelo do estádio ======================= */
@@ -3267,7 +3298,7 @@ globalThis.UltraPitch = (() => {
     QUALITY, DEFAULTS, get, set, reset, sanitize, onChange(fn) { listeners.add(fn); return () => listeners.delete(fn); },
     exportProfile, importProfile, profiles, saveProfile, loadProfile, deleteProfile,
     active, isMobile, quality, reduced,
-    palette, stadiumFor, shortName, createView, frameDue, presentationCap, renderBudget, Audio,
+    sampleKit, palette, kitPair, stadiumFor, shortName, createView, frameDue, presentationCap, renderBudget, Audio,
     packs: { load: loadPacks, install: installPack, remove: removePack, toggle: togglePack, validate: validatePack, list: () => packs.slice(), look: packLook },
     distinctMatches, gridLayout, camera, ARCHITECTURES: US.ARCHITECTURES, STADIUM_FAMILIES: US.FAMILIES,
   };
