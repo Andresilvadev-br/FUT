@@ -9016,8 +9016,9 @@ globalThis.V2 = (() => {
   const UNIFIED_FAST = "v2-football-8";
   const CALM_CARDS = "v2-football-9";
   const SHORT_STOPPAGE = "v2-football-10";
-  const FOOTBALL_VERSION = "v2-football-11";
-  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
+  const SHOT_REALISM = "v2-football-11";
+  const FOOTBALL_VERSION = "v2-football-12";
+  const fastCore = (revision) => revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE || revision === CALM_CARDS || revision === UNIFIED_FAST;
   const territorial = (revision) => fastCore(revision) || revision === POSITIONAL_FOOTBALL || revision === TERRITORIAL_FAIR || revision === TERRITORIAL_WITH_EDGE || revision === TERRITORIAL;
   const positions = ["GOL", "DEF", "MEI", "ATA"];
   const formations = Object.fromEntries(M.FORMATION_IDS.map((id) => {
@@ -9430,9 +9431,11 @@ globalThis.V2 = (() => {
       }
       const repeat = division.roundCount > 0 ? division.roundCount : division.twoRounds === false ? 1 : 2;
       const opponents = G && G % 2 === 0 && division.gamesWithinGroup === false ? pools.slice(0, G / 2).map((pool, i) => [...pool, ...pools[i + G / 2]]) : pools;
-      const schedules = opponents.map((pool) => {
+      const schedules = opponents.map((pool, poolIndex) => {
+        const rng = random(state.seed + "|" + state.year + "|calendario|" + id + "|" + poolIndex);
+        const drawn = state.year === YEAR ? pool : shuffled([...pool].sort(), rng);
         const rounds = [];
-        for (let k = 0; k < repeat; k += 2) rounds.push(...roundRobin(pool, k + 1 < repeat));
+        for (let k = 0; k < repeat; k += 2) rounds.push(...roundRobin(drawn, k + 1 < repeat));
         return rounds;
       });
       for (const rounds of schedules) {
@@ -9768,6 +9771,7 @@ globalThis.V2 = (() => {
       team.tactic.style = "posse";
       if (!team.tactic.corridor) team.tactic.corridor = 3;
     }
+    migrateSponsorEconomy(state);
     const fresh = !state.peneira;
     ensureCareerFields(state);
     seatManagers(state);
@@ -10159,7 +10163,14 @@ globalThis.V2 = (() => {
     return out;
   }
   const ADVANCED_TACTICS = globalThis.BRASFC_ADVANCED_TACTICS === true;
-  function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false, human = false) {
+  function formBoost(club, player) {
+    const run = club.formRun || [];
+    if (run.length < 3 || player.injury || player.rehab || player.fitness < 60) return 0;
+    const points = run.reduce((a, b) => a + b, 0), share = points / (run.length * 3);
+    if (share < 0.65 || (player.confidence || 0) < 0 || (player.formApps || 0) < 2) return 0;
+    return Math.min(3, 99 - player.skill, Math.max(0, 1 + Number(share >= 0.8) + Number(share >= 0.93 && player.confidence >= 2)));
+  }
+  function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false, human = false, boostedForm = false) {
     var _a;
     const all = eligible || club.players.filter((player) => available(player, fixture));
     const squad = all.map((player, index) => squadPlayer(player, index, positionAware));
@@ -10185,6 +10196,10 @@ globalThis.V2 = (() => {
         var _a2;
         const retained = ready == null ? void 0 : ready[index];
         const attributes2 = retained ? { ...player.attributes } : player.attributes;
+        if (retained && human && boostedForm) {
+          const bonus = formBoost(club, all[index]);
+          if (bonus > 0) for (const key of Object.keys(attributes2)) attributes2[key] = clamp(attributes2[key] + bonus, 1, 99);
+        }
         if (retained) {
           attributes2.decisoes = clamp(attributes2.decisoes + retained.experience * 0.25 + retained.consistency * 0.24, 1, 99);
           attributes2.compostura = clamp(attributes2.compostura + retained.confidence * 0.21, 1, 99);
@@ -10284,7 +10299,7 @@ globalThis.V2 = (() => {
     const alternate = context.equilibrium !== false;
     if (human) {
       const lineup2 = lineUp(club, fixture, alternate);
-      return { lineup: lineup2, setup: lineup2.length === 11 ? teamSetup(club, fixture, lineup2, shortRest, true, void 0, context.positionAware, true) : null };
+      return { lineup: lineup2, setup: lineup2.length === 11 ? teamSetup(club, fixture, lineup2, shortRest, true, void 0, context.positionAware, true, context.formBoost && !club.nation) : null };
     }
     const profile = M.COACH_PROFILES[club.tactic.coach] || clubProfile(club);
     const players = club.players.filter((player) => available(player, fixture));
@@ -11128,10 +11143,34 @@ globalThis.V2 = (() => {
       return { name, scope, kind };
     });
   }
+  const SPONSOR_MASTER_FACTOR = 3.5;
+  const LEGACY_SPONSOR_SHARES = { material: 0.14, manga: 0.1, costas: 0.08 };
+  function migrateSponsorEconomy(state) {
+    var _a;
+    if (state.sponsorEdition === 3) return;
+    const priorFactor = state.sponsorEdition === 2 ? 1.8 : 1;
+    const priorShares = state.sponsorEdition === 2 ? { material: 0.22, manga: 0.18, costas: 0.16 } : LEGACY_SPONSOR_SHARES;
+    const round = (n) => n > 0 ? Math.max(1e3, Math.round(n / 1e3) * 1e3) : 0;
+    for (const club of Object.values(state.clubs)) {
+      const upgrade = (deal, factor) => {
+        if (!deal || deal.until < state.year) return;
+        deal.perRound = round(deal.perRound * factor);
+        deal.winBonus = round((deal.winBonus || 0) * factor);
+      };
+      upgrade(club.sponsor, SPONSOR_MASTER_FACTOR / priorFactor);
+      for (const [slot, info] of Object.entries(SPONSOR_SLOTS)) {
+        upgrade((_a = club.slotSponsors) == null ? void 0 : _a[slot], SPONSOR_MASTER_FACTOR * info.share / (priorFactor * priorShares[slot]));
+      }
+    }
+    state.sponsorEdition = 3;
+  }
   function sponsorBase(state, club) {
     const league = state.leagues[club.country + "-" + club.division];
     const tv = (league == null ? void 0 : league.tv) || leagueTv(state, league || { table: { [club.id]: {} } });
-    return Math.round(Math.max(tv * 0.3, Math.max(typicalPayroll(club), wagesOf(club)) * (club.division === 1 ? 0.35 : 0.38) * clamp(0.9 + 0.06 * audience(state, club), 1, 1.4)) / 1e3) * 1e3;
+    const typical = typicalPayroll(club);
+    const commercialPayroll = clamp(wagesOf(club), typical, typical * 1.25);
+    const exposure = clamp(0.9 + 0.06 * audience(state, club), 1, 1.3);
+    return Math.round(Math.max(tv * 0.3, commercialPayroll * (club.division === 1 ? 0.35 : 0.38) * exposure) * SPONSOR_MASTER_FACTOR / 1e3) * 1e3;
   }
   function sponsorOffers(state, club) {
     var _a;
@@ -11183,7 +11222,7 @@ globalThis.V2 = (() => {
     club.sponsor = { name: offer.name, scope: offer.scope, ...offer.kind ? { kind: offer.kind } : {}, ...offer.sponsorId ? { sponsorId: offer.sponsorId } : {}, perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
     return club.sponsor;
   }
-  const SPONSOR_SLOTS = { material: { label: "Material esportivo", share: 0.14 }, manga: { label: "Manga", share: 0.1 }, costas: { label: "Costas", share: 0.08 } };
+  const SPONSOR_SLOTS = { material: { label: "Material esportivo", share: 0.3 }, manga: { label: "Manga", share: 0.25 }, costas: { label: "Costas", share: 0.22 } };
   const SPONSORS_KIT = [["Ritmo Sport", "esporte"], ["Trama Esportes", "esporte"], ["Ataque Uniformes", "esporte"], ["Kanguru Sport", "esporte"], ["Arena Têxtil", "esporte"]];
   const slotActive = (state, club, slot) => {
     var _a;
@@ -12751,9 +12790,10 @@ globalThis.V2 = (() => {
         ...fixtureContext(state, fixture, home, away, schedule.lateFrom),
         equilibrium,
         positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL,
-        ...revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {},
-        ...revision === FOOTBALL_VERSION || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {},
-        ...revision === FOOTBALL_VERSION ? { realisticShots: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {},
+        ...revision === FOOTBALL_VERSION || revision === SHOT_REALISM ? { realisticShots: true } : {},
+        ...revision === FOOTBALL_VERSION ? { formBoost: true } : {},
         projection: territorial(revision) ? "territorial" : revision === EARLY_EQUILIBRIUM ? "initial" : "measured"
       } : null;
       const seed = matchSeed(state, fixture);
@@ -12870,10 +12910,30 @@ globalThis.V2 = (() => {
     return round;
   }
   function finishRound(state, round) {
-    var _a, _b, _c, _d;
+    var _a, _b, _c, _d, _e;
     if (state.complete || round.week !== state.week || round.year !== state.year) throw Error("Esta rodada já foi encerrada.");
     const healing = new Set(Object.values(state.clubs).flatMap((club) => club.players.filter((player) => player.injury > 0).map((player) => player.id)));
     const results = round.entries.map((entry) => settleFixture(state, entry));
+    const managed = new Set(state.coaches.map((coach) => coach.clubId));
+    for (const result of results) {
+      if (result.forfeit) continue;
+      const rows = resultPlayers(result) || {};
+      for (const side of ["home", "away"]) {
+        const club = state.clubs[result[side]];
+        if (!club || !managed.has(club.id)) continue;
+        const points = result.hg === result.ag ? 1 : (side === "home" ? result.hg > result.ag : result.ag > result.hg) ? 3 : 0;
+        club.formRun = [...club.formRun || [], points].slice(-5);
+        for (const player of club.players) {
+          const minutes = ((_a = rows[player.id]) == null ? void 0 : _a.min) || 0;
+          player.formApps = minutes >= 20 ? Math.min(5, (player.formApps || 0) + 1) : Math.max(0, (player.formApps || 0) - 1);
+          if (minutes > 0) {
+            const quality = clamp(0.8 + ((rows[player.id].rating || 6.5) - 6) * 0.12, 0.75, 1.2);
+            const games = clamp(state.lastWeek * 0.65, 16, 42);
+            humanDevelopment(state, player, 5.8 / games * Math.min(1, minutes / 90) * quality * developmentAge(player.age));
+          }
+        }
+      }
+    }
     for (const result of results) if (!result.cup && !result.forfeit) {
       const invasion = pitchInvasion(state, result, result.hg, result.ag);
       if (invasion) result.invasion = invasion;
@@ -12886,14 +12946,14 @@ globalThis.V2 = (() => {
       const next = cup.teams.slice(0, bracketSize - cup.teams.length);
       for (const result of results) if (result.comp === cup.id) {
         next.push(result.winner);
-        const prize = Math.round((((_a = state.leagues[state.clubs[result.winner].country + "-1"]) == null ? void 0 : _a.tv) || 3e5) * (cup.id === "MUN" ? 2 : 0.5) * 2 ** Math.min(cup.stage, 5) / 1e3) * 1e3;
+        const prize = Math.round((((_b = state.leagues[state.clubs[result.winner].country + "-1"]) == null ? void 0 : _b.tv) || 3e5) * (cup.id === "MUN" ? 2 : 0.5) * 2 ** Math.min(cup.stage, 5) / 1e3) * 1e3;
         cash(state.clubs[result.winner], state.week, "Copa · classificação (" + cup.name + ")", prize, "premios");
       }
       cup.stage++;
       cup.teams = next;
       if (next.length === 1) {
         cup.champion = next[0];
-        cash(state.clubs[cup.champion], state.week, "Título · " + cup.name, Math.round((((_b = state.leagues[state.clubs[cup.champion].country + "-1"]) == null ? void 0 : _b.tv) || 3e5) * (cup.id === "MUN" ? 15 : 6) / 1e3) * 1e3, "premios");
+        cash(state.clubs[cup.champion], state.week, "Título · " + cup.name, Math.round((((_c = state.leagues[state.clubs[cup.champion].country + "-1"]) == null ? void 0 : _c.tv) || 3e5) * (cup.id === "MUN" ? 15 : 6) / 1e3) * 1e3, "premios");
       }
     }
     for (const result of results) {
@@ -12955,7 +13015,7 @@ globalThis.V2 = (() => {
     state.activeCoach = 0;
     if (state.week === state.lastWeek) {
       payLeaguePrizes(state);
-      for (const club of Object.values(state.clubs)) if ((_c = club.cashflow) == null ? void 0 : _c.length) club.cashflow[club.cashflow.length - 1].budget = club.budget;
+      for (const club of Object.values(state.clubs)) if ((_d = club.cashflow) == null ? void 0 : _d.length) club.cashflow[club.cashflow.length - 1].budget = club.budget;
       state.complete = true;
       state.awards = { year: state.year, leagues: seasonAwards(state) };
     } else {
@@ -12964,7 +13024,7 @@ globalThis.V2 = (() => {
       startPhases(state);
       if (state.cups.WC && state.week === nationOfferWeek(state)) state.coaches.forEach((coach, index) => offerNations(state, index));
     }
-    if ((_d = state.offers) == null ? void 0 : _d.length) refreshMarketOffers(state);
+    if ((_e = state.offers) == null ? void 0 : _e.length) refreshMarketOffers(state);
     if (state.news.length > 12) state.news.length = 12;
     return state.latest;
   }
@@ -13375,6 +13435,7 @@ globalThis.V2 = (() => {
     pruneFreeAgents(state);
     for (const club of Object.values(state.clubs)) {
       club.lastTrainingWeek = 0;
+      delete club.formRun;
       for (const player of club.players) {
         if (player.apps) {
           player.record || (player.record = { goals: 0, assists: 0, seasons: 0, bestGoals: 0 });
@@ -13384,7 +13445,12 @@ globalThis.V2 = (() => {
           player.record.bestGoals = Math.max(player.record.bestGoals, player.goals);
         }
         player.age++;
-        player.skill = clamp(player.skill + seasonGrowth(state, player), 32, Math.max(player.skill, 96));
+        const growth = seasonGrowth(state, player);
+        player.skill = clamp(player.skill + (player.devYear === state.year ? Math.min(0, growth) : growth), 32, Math.max(player.skill, 96));
+        delete player.devYear;
+        delete player.devGain;
+        delete player.devXP;
+        delete player.formApps;
         player.fitness = 100;
         delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
@@ -13729,6 +13795,24 @@ globalThis.V2 = (() => {
     for (let next = week; next <= last; next++) club.ct.plan[next] = [...days];
     return last - week;
   }
+  const developmentAge = (age) => age <= 25 ? 1 : age <= 29 ? 0.9 : age <= 32 ? 0.65 : 0.35;
+  function humanDevelopment(state, player, amount) {
+    if (player.devYear !== state.year) {
+      player.devYear = state.year;
+      player.devGain = Math.min(9, player.tg || 0);
+      player.devXP = 0;
+    }
+    const before = player.skill;
+    player.devXP = Math.min(9 - player.devGain, (player.devXP || 0) + Math.max(0, amount));
+    while (player.devXP >= 1 && player.devGain < 9 && player.skill < 96) {
+      player.devXP -= 1;
+      player.devGain++;
+      player.skill++;
+      player.peak = Math.max(player.peak || 0, player.skill);
+    }
+    if (player.skill >= 96 || player.devGain >= 9) player.devXP = 0;
+    return player.skill - before;
+  }
   function trainClub(state, club, human = false) {
     var _a;
     if (!(club == null ? void 0 : club.ct) || club.guest || state.complete || club.lastTrainingWeek === state.week) return null;
@@ -13754,6 +13838,13 @@ globalThis.V2 = (() => {
         player.matchLoad = clamp((player.matchLoad || 0) + (info.load > 0 ? info.load * careful : info.load) * unit, 0, 100);
         const weight = ((_a = info.skill) == null ? void 0 : _a[engineProfile(player).pos]) || 0;
         if (!weight) continue;
+        if (human && state.coaches.some((coach) => coach.clubId === club.id)) {
+          const gain2 = 2.3 / Math.max(1, state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? 0.5 : 1);
+          trained++;
+          gained += gain2 * 100;
+          if (humanDevelopment(state, player, gain2)) up.push([player.id, player.name, player.skill]);
+          continue;
+        }
         const gain = pace * weight * unit * benefits.training * trainingAge(player.age) * clamp((100 - player.skill) / 25, 0.3, 1.2) * careful * (energy < 60 ? 0.5 : 1);
         trained++;
         gained += gain;
@@ -14877,13 +14968,15 @@ globalThis.V2 = (() => {
       };
       for (let guard = 0; guard < 30; guard++) {
         let position = need();
-        if (!position && (human || club.players.length >= 22)) break;
+        const mandatory = Boolean(position);
+        if (!mandatory && (human || club.players.length >= 22)) break;
         if (!position) position = ["DEF", "MEI", "ATA", "MEI", "DEF"][club.players.length % 5];
         const junior = !human && club.youth.filter((player2) => player2.position === position && player2.age >= 16).sort((a, b) => b.skill - a.skill)[0];
         if (junior) {
           promoteAcademyPlayer(club, junior);
           continue;
         }
+        if (!mandatory) break;
         const player = freeAgent(state, club, position, added++);
         club.players.push(player);
         if (human) state.news.unshift({ week: 1, text: player.name + " (" + position + ") chegou sem custo para completar o elenco do " + club.name + "." });
@@ -15977,6 +16070,7 @@ globalThis.V2 = (() => {
   }
   return {
     resultPlayers,
+    formBoost,
     staffRoles,
     staffBenefits,
     staffCost,
@@ -16796,6 +16890,7 @@ globalThis.V2Packs = (() => {
         players,
         ...youth.length ? { youth } : {},
         ...Number.isInteger(capacity) && capacity >= 1e3 && capacity <= 12e4 ? { capacity } : {},
+        colors: Array.isArray(config.colors) ? config.colors.filter((c) => /^#[0-9a-f]{6}$/i.test(c)).slice(0, 3) : [color],
         crest: png(merged.get(folder + "crest.png")),
         kit: png(merged.get(folder + "kit.png")),
         kit2: png(merged.get(folder + "kit2.png")),
@@ -16993,7 +17088,23 @@ globalThis.V2Packs = (() => {
     if (corrected) V2.invalidateNationalSquads(state);
     return corrected;
   }
-  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, seatCareerCoaches, playerPosition };
+  function repairCareerKits(state, pack) {
+    var _a, _b;
+    if (!(pack == null ? void 0 : pack.catalog) || state.catalogName !== pack.catalog.name) return 0;
+    let fixed = 0;
+    for (const club of Object.values(state.clubs || {})) {
+      const source = ((_a = pack.catalog.clubs) == null ? void 0 : _a[club.id]) || ((_b = pack.catalog.reserves) == null ? void 0 : _b[club.id]);
+      if (!source) continue;
+      for (const key of ["kit", "kit2", "kit3", "colors"]) {
+        if (!club[key] && source[key]) {
+          club[key] = source[key];
+          fixed++;
+        }
+      }
+    }
+    return fixed;
+  }
+  return { parseToml, csvRows, fromFiles, fetchOfficial, catalogFromFiles, upgradePositions, upgradeCoaches, repairCareerPositions, repairCareerKits, seatCareerCoaches, playerPosition };
 })();
 </script>
   <script>"use strict";
@@ -17086,7 +17197,7 @@ globalThis.V2Saves = (() => {
   }
   function validateLiveLog(log, year, week) {
     const interventionReasons = ["half", "extra", "extra-half", "red", "injury"];
-    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10", "v2-football-11"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
+    if (log && (!object(log) || log.year !== year || log.week !== week || !integer(log.tick, 0) || log.tick > 12e4 || !list(log.decisions, (entry) => object(entry) && integer(entry.entry, 0) && integer(entry.tick, 0) && entry.tick <= log.tick && ["home", "away"].includes(entry.side) && object(entry.change)) || log.engine !== void 0 && !["0.5.3", "v2-football-1", "v2-football-2", "v2-football-3", "v2-football-4", "v2-football-5", "v2-football-6", "v2-football-7", "v2-football-8", "v2-football-9", "v2-football-10", "v2-football-11", "v2-football-12"].includes(log.engine) || log.stage !== void 0 && !integer(log.stage, 0) || log.panelTicks !== void 0 && !list(log.panelTicks, (tick) => integer(tick, 0) && tick <= 1e4 && tick <= log.tick) || log.entryTicks !== void 0 && (!object(log.entryTicks) || !Object.values(log.entryTicks).every((tick) => integer(tick, 0) && tick <= 1e4)) || log.progress !== void 0 && !list(log.progress, (entry) => object(entry) && integer(entry.tick, 0) && entry.tick <= 1e4 && entry.tick <= log.tick && (entry.checkedEvents === void 0 || integer(entry.checkedEvents, 0)) && (entry.breakPeriod === void 0 || integer(entry.breakPeriod, 0) && entry.breakPeriod <= 3)) || // Fase 05: janela do treinador da vez e fila de intervenções pendentes (intervalos, expulsões e lesões).
     log.subs !== void 0 && log.subs !== null && !integer(log.subs, 0) || log.actor !== void 0 && log.actor !== null && !["home", "away"].includes(log.actor) || log.forced !== void 0 && typeof log.forced !== "boolean" || log.reason != null && !interventionReasons.includes(log.reason) || log.resumePaused !== void 0 && typeof log.resumePaused !== "boolean" || log.queue !== void 0 && (!list(log.queue, (item) => object(item) && integer(item.entry, 0) && ["home", "away"].includes(item.side) && interventionReasons.includes(item.reason)) || log.queue.length > 40))) throw Error("Carreira inválida: rodada ao vivo.");
   }
   function revision(record) {
@@ -19382,6 +19493,23 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    "version": "2.15.8",
+    "date": "2026-12-15",
+    "title": "Evolução, economia e identidade dos clubes",
+    "summary": "Evolução por treino e partidas, boa fase, patrocínios valorizados, calendário anual e uniformes.",
+    "highlights": [],
+    "novidades": [],
+    "melhorias": [
+      "Evolução permanente e bônus temporário de boa fase; receitas de patrocínio ampliadas."
+    ],
+    "otimizacoes": [
+      "Sorteio de confrontos nas temporadas seguintes e preservação dos calendários existentes."
+    ],
+    "correcoes": [
+      "Uniformes contrastantes, cores das torcidas e compatibilidade com partidas salvas."
+    ]
+  },
   {
     "version": "2.15.7",
     "date": "2026-12-15",
@@ -26791,22 +26919,64 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     const img = images.get(key);
     return img.complete && img.naturalWidth ? img : null;
   }
-  function palette(club, look) {
-    var _a2;
-    const fromPack = (_a2 = packLook(club)) == null ? void 0 : _a2.colors;
-    if (fromPack == null ? void 0 : fromPack.length) {
-      const [a, b = luma(fromPack[0]) > 0.55 ? "#151515" : "#f2f2f2", c = luma(b) > 0.5 ? "#111111" : "#f5f5f5"] = fromPack;
-      return { primary: a, secondary: b, tertiary: c };
+  function sampleKit(data, w, h) {
+    const at = (x, y) => {
+      const i = (Math.min(h - 1, Math.round(y)) * w + Math.min(w - 1, Math.round(x))) * 4;
+      return data[i + 3] > 200 ? [data[i], data[i + 1], data[i + 2]] : null;
+    };
+    const buckets = /* @__PURE__ */ new Map();
+    let total = 0;
+    for (let y = Math.ceil(h * 0.3); y < h * 0.86; y++) for (let x = Math.ceil(w * 0.3); x < w * 0.7; x++) {
+      const c = at(x, y);
+      if (!c) continue;
+      const key = c.map((v) => v >> 5).join(","), b2 = buckets.get(key) || { n: 0, sum: [0, 0, 0] };
+      b2.n++;
+      total++;
+      c.forEach((v, i) => b2.sum[i] += v);
+      buckets.set(key, b2);
     }
-    const primary = isHex(look == null ? void 0 : look.a) ? look.a : isHex(club == null ? void 0 : club.color) ? club.color : "#1c7f6c";
-    let secondary = isHex(look == null ? void 0 : look.b) && dist(look.b, primary) > 70 ? look.b : "";
-    if (!secondary) secondary = luma(primary) > 0.55 ? "#141414" : luma(primary) < 0.18 ? "#f1f1f1" : "#f6f6f6";
-    const tertiary = ["#111111", "#f5f5f5", shade(primary, -0.45)].find((c) => dist(c, primary) > 80 && dist(c, secondary) > 80) || shade(primary, -0.5);
-    return { primary, secondary, tertiary };
+    const ranked = [...buckets.values()].map((b2) => ({ n: b2.n, c: b2.sum.map((v) => Math.round(v / b2.n)) })).sort((a2, b2) => b2.n - a2.n);
+    if (!ranked.length) return null;
+    const distance = (a2, b2) => Math.hypot(...a2.map((v, i) => v - b2[i]));
+    const saturation = (c) => Math.max(...c) - Math.min(...c);
+    const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
+    let primary = ranked[0];
+    if (saturation(primary.c) < 36 && Math.max(...primary.c) < 120) {
+      const vivid = ranked.find((b2) => saturation(b2.c) > 65 && ranked.filter((q) => distance(q.c, b2.c) < 80).reduce((sum, q) => sum + q.n, 0) >= total * 0.19);
+      if (vivid) primary = vivid;
+    }
+    const a = primary.c, second = ranked.find((b2) => distance(a, b2.c) > 90 && ranked.filter((q) => distance(q.c, b2.c) < 65).reduce((sum, q) => sum + q.n, 0) >= total * 0.12);
+    const b = second == null ? void 0 : second.c;
+    const runs = (list) => list.reduce((n, c, i) => n + (i && c !== list[i - 1] ? 1 : 0), 0);
+    const side = (c) => !b ? 0 : distance(c, a) <= distance(c, b) ? 0 : 1;
+    const column = [], line = [];
+    for (let y = Math.ceil(h * 0.3); y < h * 0.86; y++) {
+      const c = at(w / 2, y);
+      if (c) column.push(side(c));
+    }
+    for (let x = Math.ceil(w * 0.3); x < w * 0.7; x++) {
+      const c = at(x, h * 0.6);
+      if (c) line.push(side(c));
+    }
+    return { a: hex(a), b: b ? hex(b) : "", stripes: b && runs(column) >= 3 ? "h" : b && runs(line) >= 3 ? "v" : "" };
+  }
+  function palette(club, look) {
+    var _a2, _b;
+    const fromPack = (_a2 = packLook(club)) == null ? void 0 : _a2.colors;
+    const primary = isHex(fromPack == null ? void 0 : fromPack[0]) ? fromPack[0] : isHex(look == null ? void 0 : look.a) ? look.a : isHex(club == null ? void 0 : club.color) ? club.color : "#1c7f6c";
+    let secondary = isHex(fromPack == null ? void 0 : fromPack[1]) ? fromPack[1] : isHex(look == null ? void 0 : look.b) && dist(look.b, primary) > 70 ? look.b : isHex((_b = club == null ? void 0 : club.colors) == null ? void 0 : _b[1]) && dist(club.colors[1], primary) > 70 ? club.colors[1] : "";
+    if (!secondary) secondary = luma(primary) > 0.55 ? "#141414" : "#f6f6f6";
+    const tertiary = isHex(fromPack == null ? void 0 : fromPack[2]) ? fromPack[2] : ["#111111", "#f5f5f5", shade(primary, -0.45)].find((c) => dist(c, primary) > 80 && dist(c, secondary) > 80) || shade(primary, -0.5);
+    const uniforms = [{ a: primary, b: (look == null ? void 0 : look.b) || secondary, stripes: (look == null ? void 0 : look.stripes) || "" }, ...((look == null ? void 0 : look.alternates) || []).filter((k) => isHex(k == null ? void 0 : k.a))];
+    return { primary, secondary, tertiary, uniforms };
   }
   function kitPair(home, away) {
-    const awayKit = dist(home.primary, away.primary) < 90 ? dist(home.primary, away.secondary) >= 90 ? away.secondary : luma(home.primary) > 0.5 ? "#253b78" : "#f0f0f0" : away.primary;
-    return { home: home.primary, away: awayKit };
+    const homeKit = home.uniforms[0], candidates = away.uniforms;
+    const contrast = (k) => dist(homeKit.a, k.a) >= 110 && (!homeKit.stripes || !isHex(homeKit.b) || dist(homeKit.b, k.a) >= 90);
+    const picked = candidates.find(contrast);
+    const fallback = ["#f5f5f5", "#151515", "#f4d03f", "#2856c6", "#d82979"].sort((a, b) => Math.min(dist(b, homeKit.a), homeKit.stripes && isHex(homeKit.b) ? dist(b, homeKit.b) : Infinity) - Math.min(dist(a, homeKit.a), homeKit.stripes && isHex(homeKit.b) ? dist(a, homeKit.b) : Infinity))[0];
+    const visitor = picked || { a: fallback, b: "", stripes: "" };
+    return { home: homeKit.a, away: visitor.a, homeLook: homeKit, awayLook: visitor, awayIndex: picked ? picked.number || candidates.indexOf(picked) + 1 : 0 };
   }
   const NICK_CHANTS = ["Vamos, {c}!", "Até o fim", "Nossa paixão", "Raça e amor", "Sempre {c}", "Aqui é {c}", "Pra cima deles", "Ninguém cala", "A maior torcida", "Juntos somos mais"];
   function shortName(name) {
@@ -31866,7 +32036,9 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     isMobile,
     quality,
     reduced,
+    sampleKit,
     palette,
+    kitPair,
     stadiumFor,
     shortName,
     createView,
@@ -33039,7 +33211,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.15.7", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.15.8", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -33606,7 +33778,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
       var _a2;
       const a = attrs(player);
       const pick = (selected == null ? void 0 : selected.club) === club.id && (selected == null ? void 0 : selected.id) === player.id;
-      return '<tr class="pos-' + player.position + (pick ? " picked" : "") + '" data-action="pick" data-value="' + esc(club.id + "|" + player.id) + '" tabindex="0"><td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td><td class="num col-side">' + a.side + '</td><td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? "ouro" : player.skill >= 65 ? "prata" : "bronze") + '">' + F(player.skill) + '</b></td><td class="num energy" aria-label="' + player.fitness + '%"><span class="energy-meter">' + bar(player.fitness) + "<small>" + player.fitness + '%</small></span></td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(" / ")) + '">' + a.traitsShort.map((t) => '<span class="trait">' + esc(t) + "</span>").join("") + '</td><td class="num">' + player.age + '</td><td class="num">' + player.goals + "</td>" + (options.own ? "<td>" + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(((_a2 = career.clubs[player.loan.from]) == null ? void 0 : _a2.name) || "") + '">Emprestado</span> ' : "") + (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : "") + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + "</span>" : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') + (domesticYellows(player) ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + domesticYellows(player) + "</span>" : "") + "</td>" : "") + "</tr>";
+      return '<tr class="pos-' + player.position + (pick ? " picked" : "") + '" data-action="pick" data-value="' + esc(club.id + "|" + player.id) + '" tabindex="0"><td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td><td class="num col-side">' + a.side + '</td><td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? "ouro" : player.skill >= 65 ? "prata" : "bronze") + '">' + F(player.skill) + "</b>" + (options.own && V2.formBoost(club, player) ? ' <small class="positive" title="Bônus temporário de boa fase">+' + V2.formBoost(club, player) + "</small>" : "") + (options.own && player.devYear === career.year && player.devGain ? ' <small class="muted" title="Evolução permanente nesta temporada">↑' + player.devGain + "</small>" : "") + '</td><td class="num energy" aria-label="' + player.fitness + '%"><span class="energy-meter">' + bar(player.fitness) + "<small>" + player.fitness + '%</small></span></td><td class="num">' + short(V2.playerPrice(player)) + '</td><td class="traits-cell col-traits" title="' + esc(a.traits.join(" / ")) + '">' + a.traitsShort.map((t) => '<span class="trait">' + esc(t) + "</span>").join("") + '</td><td class="num">' + player.age + '</td><td class="num">' + player.goals + "</td>" + (options.own ? "<td>" + (player.loan ? '<span class="chip loan" title="Emprestado pelo ' + esc(((_a2 = career.clubs[player.loan.from]) == null ? void 0 : _a2.name) || "") + '">Emprestado</span> ' : "") + (player.retiring ? '<span class="chip warn" title="Vai se aposentar no fim da temporada">Aposenta</span> ' : "") + (statusOf(player) ? '<span class="chip out">' + statusOf(player).text + "</span>" : lineup.has(player.id) ? '<span class="chip on">Titular</span>' : '<span class="chip">Reserva</span>') + (domesticYellows(player) ? ' <span class="card-mark" title="Cartões amarelos acumulados">' + domesticYellows(player) + "</span>" : "") + "</td>" : "") + "</tr>";
     }).join("");
     return '<div class="table-wrap squad-wrap" style="--n:' + players.length + '"><table class="squad-table"><thead><tr>' + head + "</tr></thead><tbody>" + body + "</tbody></table></div>";
   }
@@ -34400,59 +34572,58 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const def = (deal == null ? void 0 : deal.sponsorId) && V2.sponsorDef(career, deal.sponsorId);
     return (def == null ? void 0 : def.logo) || (deal ? SponsorArt.logo(deal.name, deal.kind) : "");
   };
-  const kitLook = /* @__PURE__ */ new Map();
+  const kitLook = /* @__PURE__ */ new WeakMap();
+  function decodeKit(src) {
+    if (!/^data:image\/png;base64,/.test(src || "")) return Promise.resolve(null);
+    return new Promise((resolve) => {
+      const image = new Image();
+      image.onerror = () => resolve(null);
+      image.onload = () => {
+        try {
+          const w = image.naturalWidth, h = image.naturalHeight;
+          if (!w || !h) return resolve(null);
+          const canvas = document.createElement("canvas");
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext("2d");
+          ctx.drawImage(image, 0, 0);
+          resolve(UltraPitch.sampleKit(ctx.getImageData(0, 0, w, h).data, w, h));
+        } catch {
+          resolve(null);
+        }
+      };
+      image.src = src;
+    });
+  }
+  function loadKitColors(club) {
+    if (!club) return Promise.resolve(null);
+    const sources = [club.kit, club.kit2, club.kit3];
+    const old = kitLook.get(club);
+    if (old && sources.every((src, i) => src === old.sources[i])) return old.promise;
+    const record = { sources, look: null, ready: false };
+    kitLook.set(club, record);
+    record.promise = Promise.all(sources.map(decodeKit)).then(([first, second, third]) => {
+      var _a2;
+      record.look = first ? { ...first, alternates: [second && { ...second, number: 2 }, third && { ...third, number: 3 }].filter(Boolean) } : { a: club.color, b: ((_a2 = club.colors) == null ? void 0 : _a2[1]) || "", stripes: "", alternates: [second && { ...second, number: 2 }, third && { ...third, number: 3 }].filter(Boolean) };
+      record.ready = true;
+      return record.look;
+    });
+    return record.promise;
+  }
   function kitColors(club) {
-    if (kitLook.has(club.id)) return kitLook.get(club.id);
-    if (!/^data:image\/png;base64,/.test(club.kit || "")) return null;
-    kitLook.set(club.id, null);
-    const image = new Image();
-    image.onload = () => {
-      try {
-        const w = image.naturalWidth, h = image.naturalHeight, canvas = document.createElement("canvas");
-        canvas.width = w;
-        canvas.height = h;
-        const ctx = canvas.getContext("2d");
-        ctx.drawImage(image, 0, 0);
-        const data = ctx.getImageData(0, 0, w, h).data;
-        const at = (x, y) => {
-          const i = (Math.round(y) * w + Math.round(x)) * 4;
-          return data[i + 3] > 200 ? [data[i], data[i + 1], data[i + 2]] : null;
-        };
-        const buckets = /* @__PURE__ */ new Map();
-        for (let y = h * 0.3; y < h * 0.9; y++) for (let x = w * 0.32; x < w * 0.68; x++) {
-          const c = at(x, y);
-          if (!c) continue;
-          const key2 = c.map((v) => v >> 5).join();
-          const b2 = buckets.get(key2) || { n: 0, sum: [0, 0, 0] };
-          b2.n++;
-          c.forEach((v, i) => {
-            b2.sum[i] += v;
-          });
-          buckets.set(key2, b2);
-        }
-        const ranked = [...buckets.values()].sort((x, y) => y.n - x.n).map((b2) => b2.sum.map((v) => Math.round(v / b2.n)));
-        const dist = (x, y) => Math.hypot(x[0] - y[0], x[1] - y[1], x[2] - y[2]);
-        const a = ranked[0], b = ranked.find((c) => dist(c, a) > 90) || null;
-        if (!a) return;
-        const hex = (c) => "#" + c.map((v) => v.toString(16).padStart(2, "0")).join("");
-        const runs = (list) => list.reduce((n, c, i) => n + (i && c !== list[i - 1] ? 1 : 0), 0);
-        const side = (c) => !b ? 0 : dist(c, a) <= dist(c, b) ? 0 : 1;
-        const column = [], line = [];
-        for (let y = h * 0.3; y < h * 0.9; y++) {
-          const c = at(w / 2, y);
-          if (c) column.push(side(c));
-        }
-        for (let x = w * 0.32; x < w * 0.68; x++) {
-          const c = at(x, h * 0.6);
-          if (c) line.push(side(c));
-        }
-        kitLook.set(club.id, { a: hex(a), b: b ? hex(b) : "", stripes: b && runs(column) >= 3 ? "h" : b && runs(line) >= 3 ? "v" : "" });
-        if (route === "career" && view === "finances" && financeTab === "patrocinio" || route === "home") render();
-      } catch {
-      }
-    };
-    image.src = club.kit;
+    if (!club) return null;
+    const record = kitLook.get(club);
+    if (record && [club.kit, club.kit2, club.kit3].every((src, i) => src === record.sources[i])) return record.look;
+    if (!club.kit && !club.kit2 && !club.kit3) return null;
+    loadKitColors(club).then(() => {
+      if (!live && (route === "home" || route === "career" && view === "finances" && financeTab === "patrocinio")) render();
+      else if (!live && document.querySelector("[data-stadium-canvas]")) mountStadiumHero();
+    });
     return null;
+  }
+  async function preloadRoundKits(round) {
+    const ids = new Set(round.entries.filter((entry) => entry.match).flatMap((entry) => [entry.fixture.home, entry.fixture.away]));
+    await Promise.all([...ids].map((id2) => loadKitColors(teamOf(id2))));
   }
   function kitShowcase(club) {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
@@ -36150,11 +36321,11 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     }
   }
   function mobileLower(mm, side, label, body, ms = 3200) {
-    var _a2;
+    var _a2, _b2, _c2;
     mm = ((_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2.find((item) => item.index === mm.index)) || mm;
     if (!(mm == null ? void 0 : mm.root.isConnected) || !mm.el.lower) return;
     const entry = live.entries[mm.index], team = side ? teamOf(entry.fixture[side]) : null, kit = team ? kitColors(team) : null;
-    const el = mm.el.lower, color = (kit == null ? void 0 : kit.primary) || (side === "away" ? "#e7e9ee" : "#c5fb79");
+    const el = mm.el.lower, color = ((_c2 = (_b2 = mm.model) == null ? void 0 : _b2.kits) == null ? void 0 : _c2[side]) || (kit == null ? void 0 : kit.a) || (side === "away" ? "#e7e9ee" : "#c5fb79");
     el.style.setProperty("--lc", color);
     el.innerHTML = "<b>" + esc(label) + "</b>" + (team ? '<span class="mm-lt-team">' + esc(shortName(team.name)) + "</span>" : "") + '<div class="mm-lt-body">' + body + "</div>";
     el.className = "mm-lower show";
@@ -36162,7 +36333,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     mm.lowerTimer = setTimeout(() => el.classList.remove("show"), ms / Math.sqrt((live == null ? void 0 : live.speed) || 1));
   }
   function mobilePlantao(from, entry, side, event) {
-    var _a2, _b2;
+    var _a2, _b2, _c2, _d2;
     const others = ((live == null ? void 0 : live.mms) || []).filter((item) => item.index !== from.index && item.root.isConnected && item.el.lower);
     if (!others.length) return;
     const home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sc = from.dir.score || { home: 0, away: 0 };
@@ -36172,7 +36343,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const body = '<p class="lt-plantao">' + tag(home2, "home") + "<strong>" + sc.home + " × " + sc.away + "</strong>" + tag(away, "away") + "</p><p>" + [minute, who].filter(Boolean).map(esc).join(" · ") + "</p>";
     for (const mm of others) {
       const el = mm.el.lower;
-      el.style.setProperty("--lc", (kit == null ? void 0 : kit.primary) || "#c5fb79");
+      el.style.setProperty("--lc", ((_d2 = (_c2 = from.model) == null ? void 0 : _c2.kits) == null ? void 0 : _d2[side]) || (kit == null ? void 0 : kit.a) || "#c5fb79");
       el.innerHTML = '<b>Plantão · Gol</b><span class="mm-lt-team">' + esc(shortName(scorer.name)) + '</span><div class="mm-lt-body">' + body + "</div>";
       el.className = "mm-lower show plantao";
       clearTimeout(mm.lowerTimer);
@@ -37322,7 +37493,10 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
         stopLive();
         career = V2.prepareState(structuredClone(savedState));
         const round = career.liveLog && V2.resumeRound(career, career.liveLog);
-        if (round) startLive(round, career.liveLog.tick);
+        if (round) {
+          await preloadRoundKits(round);
+          startLive(round, career.liveLog.tick);
+        }
         if (wasLive && live) live.focus = wasLive.focus;
         modal = null;
         if (route === "career") render();
@@ -37361,7 +37535,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const value = structuredClone(record.state);
     const fixedPositions = V2Packs.repairCareerPositions(value, imported);
     if (!value.sponsorDefs && ((_b2 = (_a2 = imported == null ? void 0 : imported.catalog) == null ? void 0 : _a2.sponsors) == null ? void 0 : _b2.length) && value.catalogName === imported.catalog.name) value.sponsorDefs = structuredClone(imported.catalog.sponsors);
-    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported);
+    const repaired = fixedPositions + V2Packs.seatCareerCoaches(value, imported) + V2Packs.repairCareerKits(value, imported);
     V2.prepareState(value);
     V2Saves.validate(value);
     const recovered = record.recovered;
@@ -37372,6 +37546,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     const coach = career.coaches[0], club = coach && career.clubs[coach.clubId];
     if (!career.liveLog) cinema.moment("load", { club, label: ((_c2 = saves.find((save) => save.id === target)) == null ? void 0 : _c2.label) || (club == null ? void 0 : club.name) || "", when: "Temporada " + career.year + " · " + dateOf(career.week) });
     if (round) {
+      await preloadRoundKits(round);
       startLive(round, career.liveLog.tick);
       render();
       announce("Rodada retomada no minuto " + Math.min(90, Math.floor(career.liveLog.tick / 60) + 1) + ".");
@@ -37403,6 +37578,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
     V2Saves.validate(value);
     V2Packs.repairCareerPositions(value, imported);
     V2Packs.seatCareerCoaches(value, imported);
+    V2Packs.repairCareerKits(value, imported);
     await createSave(V2.prepareState(value));
     navigate("saves");
     announce("Carreira importada.");
@@ -38013,6 +38189,7 @@ if (typeof module !== "undefined") module.exports = globalThis.UltraPitch;
           await remember();
           await showWeek("Ir para o jogo");
           modal = null;
+          await preloadRoundKits(outcome2.round);
           startLive(outcome2.round);
           render();
           break;

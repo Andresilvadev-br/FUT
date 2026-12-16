@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.15.8",
+  "date": "2026-12-15",
+  "title": "Evolução, economia e identidade dos clubes",
+  "summary": "Evolução por treino e partidas, boa fase, patrocínios valorizados, calendário anual e uniformes.",
+  "items": [
+   "Evolução permanente e bônus temporário de boa fase; receitas de patrocínio ampliadas."
+  ]
+ },
+ {
   "version": "2.15.7",
   "date": "2026-12-15",
   "title": "Football Realism · Finalizações",
@@ -24,15 +33,6 @@
   "summary": "Salvamento periódico em thread dedicada, cadência gráfica e otimização do processamento de partidas.",
   "items": [
    "Salvamento do progresso em segundo plano com proteção de revisão e backup."
-  ]
- },
- {
-  "version": "2.15.4",
-  "date": "2026-12-15",
-  "title": "UltraPitch 2D · Anti-Stutter Audit",
-  "summary": "Redução de trabalho repetitivo no estádio, nas estatísticas e nos replays, com diagnóstico de desempenho.",
-  "items": [
-   "Estatísticas incrementais e reaproveitamento dos quadros de replay."
   ]
  }
 ]
