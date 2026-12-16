@@ -22,10 +22,12 @@ export function googleToken(claims = {}, { kid = KID, key = privateKey } = {}) {
 }
 export const otherKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
 
+execFileSync(process.execPath, [here + 'scripts/bundle-engine.mjs']);
+
 export async function start(extra = {}) {
   const mf = new Miniflare({
     modules: true, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], modulesRoot: here, scriptPath: here + 'src/index.js', compatibilityDate: '2025-09-01',
-    d1Databases: ['DB'], r2Buckets: ['MEDIA'],
+    d1Databases: ['DB'], r2Buckets: ['MEDIA', 'SAVES'],
     bindings: { GOOGLE_CLIENT_IDS: CLIENT_ID + ',outro-android.apps.googleusercontent.com', GOOGLE_CLIENT_ID_WEB: CLIENT_ID, ALLOWED_ORIGINS: 'https://jogo.example', PUBLIC_URL: 'https://api.example', ...extra },
     outboundService: req => {
       if (new URL(req.url).href === 'https://www.googleapis.com/oauth2/v3/certs') { counters.jwks++; return new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'Cache-Control': 'public, max-age=3600', 'Content-Type': 'application/json' } }); }
@@ -37,13 +39,13 @@ export async function start(extra = {}) {
     const sql = readFileSync(here + 'migrations/' + f, 'utf8').replace(/--[^\n]*/g, '');
     for (const stmt of sql.split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(stmt).run();
   }
-  const call = async (method, path, { body, token, headers = {}, ip = '10.0.0.1', raw } = {}) => {
+  const call = async (method, path, { body, token, headers = {}, ip = '10.0.0.1', raw, binary } = {}) => {
     const h = { 'CF-Connecting-IP': ip, ...headers };
     if (token) h.Authorization = 'Bearer ' + token;
     if (body !== undefined && !raw) h['Content-Type'] = 'application/json';
     const res = await mf.dispatchFetch('https://api.example' + path, { method, headers: h, body: raw ?? (body === undefined ? undefined : JSON.stringify(body)) });
     const type = res.headers.get('Content-Type') || '';
-    return { status: res.status, headers: res.headers, data: type.includes('json') ? await res.json() : await res.text() };
+    return { status: res.status, headers: res.headers, data: type.includes('json') ? await res.json() : binary ? Buffer.from(await res.arrayBuffer()) : await res.text() };
   };
   return { mf, db, call };
 }

@@ -6,6 +6,10 @@ main = "src/index.js"
 compatibility_date = "2025-09-01"
 workers_dev = true
 
+# Gera src/saves.generated.js (validador de saves do jogo) antes de cada deploy/dev.
+[build]
+command = "node scripts/bundle-engine.mjs"
+
 [vars]
 # Client IDs OAuth do Google aceitos (web, Android, desktop), separados por vírgula. Client ID não é segredo.
 GOOGLE_CLIENT_IDS = ""
@@ -23,6 +27,11 @@ migrations_dir = "migrations"
 [[r2_buckets]]
 binding = "MEDIA"
 bucket_name = "brasfc-world-media"
+
+# Saves na nuvem: privado, só o servidor lê e grava.
+[[r2_buckets]]
+binding = "SAVES"
+bucket_name = "brasfc-world-saves"
 
 [triggers]
 crons = ["17 4 * * *"]

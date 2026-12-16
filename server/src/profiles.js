@@ -1,5 +1,6 @@
 // Perfil do treinador: nome de usuário único, nome de exibição, bio, clube favorito, nacionalidade, foto e banner.
 import { fail, now, audit, sha256 } from './http.js';
+import { purgeSaves } from './cloudsaves.js';
 
 const USERNAME = /^[a-z0-9_]{3,20}$/;
 const RESERVED = new Set(['admin', 'administrador', 'brasfc', 'brasfc_oficial', 'suporte', 'moderador', 'moderacao', 'sistema', 'system', 'root', 'cpu', 'servidor', 'oficial', 'staff', 'anonimo', 'null', 'undefined']);
@@ -134,6 +135,7 @@ export async function serveMedia(env, key) {
 export async function deleteAccount(env, auth) {
   const profile = await env.DB.prepare('SELECT avatar_key, banner_key FROM profiles WHERE account_id = ?').bind(auth.accountId).first();
   for (const key of [profile?.avatar_key, profile?.banner_key]) if (key) await env.MEDIA.delete(key);
+  await purgeSaves(env, auth.accountId);
   await env.DB.batch([
     env.DB.prepare('DELETE FROM profiles WHERE account_id = ?').bind(auth.accountId),
     env.DB.prepare("UPDATE sessions SET revoked_at = ?, revoke_reason = 'account_deleted' WHERE account_id = ? AND revoked_at IS NULL").bind(now(), auth.accountId),

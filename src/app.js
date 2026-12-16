@@ -352,6 +352,8 @@
         text: 'Escolha o clube, monte o elenco e leve o time do túnel até a taça. Até 5 treinadores no mesmo computador, cada um na sua vez.' },
       { id: 'load', label: 'Carregar jogo', action: 'route', value: 'saves', kicker: 'Suas carreiras', title: count(saves.length, 'jogo salvo', 'jogos salvos'),
         text: 'Retome qualquer carreira do ponto em que parou, ou importe um backup.' },
+      ...(window.BrasfcOnline ? [{ id: 'online', label: 'Online', action: 'online', value: '', kicker: 'BRASFC World', title: BrasfcOnline.signedIn() ? 'Sua conta online' : 'Entre ou crie sua conta',
+        text: 'Guarde suas carreiras na nuvem e continue de onde parou no computador, no celular ou no navegador. A conta online também é a porta de entrada do multiplayer online.' }] : []),
       { id: 'packs', label: 'Banco de dados', action: 'route', value: 'packs', kicker: imported ? 'Banco completo ativo' : 'Times e ligas de verdade', title: catalog.name,
         text: fmt(countries) + ' países, ' + fmt(clubs) + ' clubes e ' + fmt(players) + ' jogadores. Atualize o banco ou importe patches.' },
       { id: 'news', label: 'Novidades', action: 'news', value: '', kicker: 'Versão ' + APP_VERSION, title: news?.title || 'Novidades', text: news?.summary || '' },
@@ -586,7 +588,7 @@
   }
   function saveList() {
     return frame('Carregar jogo', '<div class="group"><div class="group-head"><h2>Jogos salvos neste aparelho</h2><div class="actions">' +
-      btn('Importar backup', 'choose-backup', '', 'small') + btn('Novo jogo', 'new', '', 'small primary') + '</div></div>' +
+      btn('Importar backup', 'choose-backup', '', 'small') + (window.BrasfcOnline ? btn('Nuvem', 'online', '', 'small') : '') + btn('Novo jogo', 'new', '', 'small primary') + '</div></div>' +
       '<input type="file" id="backup" data-input="backup" accept=".json,application/json" hidden>' +
       (saves.length ? '<div class="save-list">' + saves.map(save =>
         '<div class="save-row"><div><b>' + esc(save.label) + '</b><small>Temporada ' + save.year + ' · Semana ' + save.week + ' · ' +
@@ -4578,7 +4580,7 @@
     if (route === 'career' && career?.negotiation && (!modal || !['handoff', 'negotiation'].includes(modal.type)) && !live) modal = { type: 'handoff' };
     if (route === 'career' && career) careerEvent();
     if (route === 'career' && career) maybeShowOffer();
-    const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage };
+    const pages = { home, setup: creation, saves: saveList, packs: patches, career: careerPage, online: () => frame('Conta online', window.BrasfcOnline ? BrasfcOnline.page() : '<p class="empty">Indisponível.</p>') };
     const focus = document.activeElement?.dataset?.input === 'bid' ? 'bid' : '';
     const closing = !modal && app.querySelector('.modal-back');
     if (closing) cinema.closeGhost(closing);
@@ -4675,6 +4677,7 @@
     const target = id();
     const record = await commit(target, state, () => null);
     setCareer(target, state, record);
+    return target;
   }
   function id() { return crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + '-' + Math.random().toString(36).slice(2); }
   function enterCareer() {
@@ -4827,7 +4830,23 @@
   }
 
   /* ---------- ações ---------- */
+  // Conta online e save na nuvem (World Online): a tela é do online.js, os saves continuam os deste aparelho.
+  const onlineHooks = {
+    localSaves: () => saves,
+    readLocal: target => saveStore.load(target),
+    importState: async value => {
+      V2Saves.validate(value);
+      V2Packs.repairCareerPositions(value, imported);
+      V2Packs.seatCareerCoaches(value, imported);
+      V2Packs.repairCareerKits(value, imported);
+      return createSave(V2.prepareState(value));
+    },
+    play: target => loadCareer(target),
+    rerender: () => { if (route === 'online') render(); },
+    announce: (message, error) => announce(message, error),
+  };
   async function dispatch(action, value) {
+    if (action.startsWith('online-') && window.BrasfcOnline) { await BrasfcOnline.act(action, value); return; }
     switch (action) {
       case 'route': modal = null; stopLive(); navigate(value); break;
       case 'menu': modal = null; navigate('home'); break;
@@ -5009,6 +5028,7 @@
       case 'news': await cinema.whatsNew({ history: true }); break;
       case 'nextgen': await window.BrasfcNextGen?.show({ fresh: 0 }); break;
       case 'nextgen-tour': await window.BrasfcNextGenTour?.show(); break;
+      case 'online': modal = null; stopLive(); await window.BrasfcOnline?.open(onlineHooks); navigate('online'); break;
       case 'graphics': await cinema.openSettings(); break;
       case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;

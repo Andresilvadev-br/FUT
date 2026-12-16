@@ -48,6 +48,7 @@ for (const [placeholder, name] of Object.entries({
   APP_SCREENUI: 'screen-ui.js',
   // Next Generation em movimento: tela de novidades com o estádio ao vivo, um capítulo por etapa.
   APP_NGTOUR: 'nextgen-tour.js',
+  APP_ONLINE: 'online.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');

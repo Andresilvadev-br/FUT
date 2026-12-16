@@ -4,6 +4,7 @@ import * as auth from './auth.js';
 import * as profiles from './profiles.js';
 import { loginPage } from './login-page.js';
 import * as password from './password.js';
+import * as cloud from './cloudsaves.js';
 
 const routes = [
   ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', time: Date.now() })],
@@ -28,6 +29,10 @@ const routes = [
   ['GET', /^\/v1\/usernames\/([^/]+)$/, async (req, env, m) => json(await profiles.usernameAvailable(env, decodeURIComponent(m[1])))],
   ['GET', /^\/v1\/profiles\/([a-z0-9_]{1,20})$/, async (req, env, m) => json(await profiles.profileByUsername(env, m[1]))],
   ['GET', /^\/v1\/media\/(.+)$/, async (req, env, m) => profiles.serveMedia(env, decodeURIComponent(m[1]))],
+  ['GET', /^\/v1\/saves$/, async (req, env) => json(await cloud.listSaves(env, await auth.authenticate(req, env)))],
+  ['PUT', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => { const r = await cloud.uploadSave(req, env, await auth.authenticate(req, env), m[1]); return r.conflict ? json({ error: 'save_conflict', message: 'Este save foi atualizado em outro aparelho.', server: r.server }, 409) : json(r); }],
+  ['GET', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => cloud.downloadSave(env, await auth.authenticate(req, env), m[1])],
+  ['DELETE', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => json(await cloud.deleteSave(req, env, await auth.authenticate(req, env), m[1]))],
   ['GET', /^\/entrar$/, async (req, env) => loginPage(req, env)],
 ];
 

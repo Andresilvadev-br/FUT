@@ -19,4 +19,9 @@ ${parts[2]}
 export const V2 = globalThis.V2, V2Saves = globalThis.V2Saves, ENGINE_HASH = ${JSON.stringify(hash)};
 `;
 await writeFile(new URL('../src/engine.generated.js', import.meta.url), out);
+// Só o validador de saves (sem o motor): usado pelo save na nuvem para recusar arquivos que o jogo não abriria.
+await writeFile(new URL('../src/saves.generated.js', import.meta.url), `// GERADO por server/scripts/bundle-engine.mjs a partir de src/saves.js. Não edite.
+${parts[2]}
+export const V2Saves = globalThis.V2Saves;
+`);
 console.log('motor empacotado', hash, (out.length / 1024 | 0) + ' KB');

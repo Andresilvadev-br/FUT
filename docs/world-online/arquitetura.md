@@ -1,6 +1,6 @@
 # BRASFC World Online · Arquitetura (Fase 01)
 
-Status: **Fase 01 em desenvolvimento** na branch `claude/brasfc-world-online`. Nada foi publicado, não há merge na `main` e não há release.
+Status: **Fases 01 e 02 prontas e publicadas na API** (o jogo com a tela de conta ainda não saiu em release) na branch `claude/brasfc-world-online`. Nada foi publicado, não há merge na `main` e não há release.
 
 ## 1. Princípios
 
@@ -171,7 +171,7 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 | Fase | Entrega |
 |---|---|
 | 01 | Servidor, contas com usuário e senha (Google opcional), sessões, perfis, testes, arquitetura (**esta**) |
-| 02 | Save na nuvem (R2, versões, conflito entre aparelhos) e tela de conta no jogo |
+| 02 | Save na nuvem (R2, versões, conflito entre aparelhos) e tela de conta no jogo (**concluída**) |
 | 03 | Carreira online em Durable Object, lobby, convite, escolha de clube com o seletor atual, arquivamento de resultados |
 | 04 | Multiplayer clássico: sala de prontos, todos confirmam |
 | 05 | Multiplayer agendado: horários, Alarms, CPU assume quem faltar |
@@ -180,3 +180,30 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 | 08 | Ranking mundial, amigos, troféus e antifraude (só resultados gravados pelo servidor) |
 | 09 | Interface premium com Ultra Motion X, responsiva de verdade no celular |
 | 10 | Carga, concorrência e segurança com 2/4/8/16/20 treinadores; custos medidos |
+
+## 10. Fase 02 · Save na nuvem (pronta)
+
+- **Rotas:**
+
+  | Método | Rota | Uso |
+  |---|---|---|
+  | GET | `/v1/saves` | lista |
+  | PUT | `/v1/saves/:id` | envio, com `X-Save-Base-Version` |
+  | GET | `/v1/saves/:id` | download, devolve `X-Save-Version` |
+  | DELETE | `/v1/saves/:id?version=` | apagar |
+
+- **Formato e validação:** o arquivo vai em gzip e é descomprimido com limite de 200 MB, o que barra bombas de descompressão. Ele é conferido com o mesmo `src/saves.js` do jogo, então um save que o jogo não abriria é recusado.
+- **Conflito entre aparelhos:** cada envio diz em que versão se baseou. Se outro aparelho enviou antes, a resposta é 409 e o jogo mostra as duas versões (temporada, semana, aparelho e hora) para o jogador escolher qual manter. A gravação no índice é condicional, então dois envios simultâneos não se atropelam.
+- **Limites:** 10 carreiras por conta, 40 MB comprimidos por carreira. A versão anterior fica guardada como cópia de segurança.
+- **Exclusão da conta:** apaga todos os saves.
+- **Jogo:** item **Online** no menu principal e botão **Nuvem** em "Carregar jogo". Pela tela o jogador pode:
+  - criar a conta (o código de recuperação aparece uma vez), entrar e recuperar a senha;
+  - enviar e baixar carreiras e ver o status de cada uma (só neste aparelho, igual à nuvem, alterações não enviadas, outra versão na nuvem);
+  - editar o perfil, ver e desconectar aparelhos, trocar a senha, sair e excluir a conta.
+- **Testes:**
+  - 24 testes do servidor (workerd);
+  - 4 testes do cliente em `tests/online.test.cjs`;
+  - ponta a ponta contra a API publicada, com dois aparelhos (PC 1280×720 e celular 390×844): criar conta, senha fraca recusada sem apagar o formulário, enviar, entrar no celular, baixar e abrir a carreira, ver 2 aparelhos e excluir a conta.
+- **Defeitos que o teste no navegador pegou e já estão corrigidos:**
+  - o formulário era apagado quando o servidor recusava;
+  - o CORS não permitia o cabeçalho `X-Save-Base-Version`.
