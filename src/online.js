@@ -194,7 +194,7 @@ globalThis.BrasfcOnline = (() => {
     if (!session || !ui.me) return '<div class="ol-page">' + status + (ui.offline ? '<p class="empty">Sem conexão com o servidor online.</p>' : '') + signedOut() + '</div>';
     const p = ui.me.profile;
     return '<div class="ol-page">' + status + '<div class="ol-hero"><div class="ol-avatar">' + esc((p.displayName || '?').slice(0, 1).toUpperCase()) + '</div><div><b>' + esc(p.displayName) + '</b><small>@' + esc(p.username) + '</small></div></div>' +
-      (ui.recovery ? recoveryBox() : '') + (ui.conflict ? conflictBox() : '') + cloudSection() + accountSection() + '</div>';
+      (ui.recovery ? recoveryBox() : '') + (ui.conflict ? conflictBox() : '') + (globalThis.BrasfcOnlineCareer?.section() || '') + cloudSection() + accountSection() + '</div>';
   }
 
   // ---------- ações ----------
@@ -270,7 +270,7 @@ globalThis.BrasfcOnline = (() => {
         if (value('del-confirm').trim().toLowerCase() !== ui.me.profile.username) throw Error('Digite o nome de usuário exatamente para confirmar.');
         await busy('Excluindo conta…', async () => { await call('DELETE', '/v1/me'); saveSession(null); ui.me = null; ui.cloud = []; ui.confirmDelete = false; hooks.announce?.('Conta excluída.'); });
         break;
-      default: return false;
+      default: return globalThis.BrasfcOnlineCareer ? globalThis.BrasfcOnlineCareer.act(action, data) : false;
     }
     return true;
   }
@@ -278,7 +278,7 @@ globalThis.BrasfcOnline = (() => {
   async function open(appHooks) {
     hooks = appHooks;
     ui.loaded = !session; ui.conflict = null; ui.confirmDelete = false;
-    if (session) load().catch(error => hooks.announce?.(error.message, true)).finally(rerender);
+    if (session) load().then(() => globalThis.BrasfcOnlineCareer?.refresh()).catch(error => hooks.announce?.(error.message, true)).finally(rerender);
   }
 
   let styled = false;
@@ -303,5 +303,5 @@ globalThis.BrasfcOnline = (() => {
     document.head.appendChild(css);
   }
 
-  return { open, page, act, signedIn: () => !!session, api: API, _ui: ui };
+  return { open, page, act, signedIn: () => !!session, api: API, _ui: ui, call, gunzip, esc, button, busy: (label, task) => busy(label, task), rerender: () => rerender(), me: () => ui.me, accessToken: async () => { if (session && Date.now() > session.expiresAt) await refresh(); return session?.accessToken; } };
 })();

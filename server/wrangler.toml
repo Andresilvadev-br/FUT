@@ -38,3 +38,13 @@ crons = ["17 4 * * *"]
 
 [observability]
 enabled = true
+
+# Carreiras online: uma sala (Durable Object com SQLite) por carreira. Guarda o jogo, roda as rodadas e avisa os
+# treinadores por WebSocket (com hibernação: sala sem ninguém conectado não gasta CPU).
+[[durable_objects.bindings]]
+name = "CAREERS"
+class_name = "CareerRoom"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["CareerRoom"]

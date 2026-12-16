@@ -23,11 +23,15 @@ export function googleToken(claims = {}, { kid = KID, key = privateKey } = {}) {
 export const otherKey = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
 
 execFileSync(process.execPath, [here + 'scripts/bundle-engine.mjs']);
+import { createRequire } from 'node:module';
+const requireCjs = createRequire(import.meta.url);
+requireCjs('../../src/motor-brasfc.js'); requireCjs('../../src/engine.js');
+export const V2test = globalThis.V2;
 
 export async function start(extra = {}) {
   const mf = new Miniflare({
     modules: true, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], modulesRoot: here, scriptPath: here + 'src/index.js', compatibilityDate: '2025-09-01',
-    d1Databases: ['DB'], r2Buckets: ['MEDIA', 'SAVES'],
+    d1Databases: ['DB'], r2Buckets: ['MEDIA', 'SAVES'], durableObjects: { CAREERS: 'CareerRoom' },
     bindings: { GOOGLE_CLIENT_IDS: CLIENT_ID + ',outro-android.apps.googleusercontent.com', GOOGLE_CLIENT_ID_WEB: CLIENT_ID, ALLOWED_ORIGINS: 'https://jogo.example', PUBLIC_URL: 'https://api.example', ...extra },
     outboundService: req => {
       if (new URL(req.url).href === 'https://www.googleapis.com/oauth2/v3/certs') { counters.jwks++; return new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'Cache-Control': 'public, max-age=3600', 'Content-Type': 'application/json' } }); }
@@ -47,7 +51,17 @@ export async function start(extra = {}) {
     const type = res.headers.get('Content-Type') || '';
     return { status: res.status, headers: res.headers, data: type.includes('json') ? await res.json() : binary ? Buffer.from(await res.arrayBuffer()) : await res.text() };
   };
-  return { mf, db, call };
+  // Banco online de teste: as partes geradas do banco fictício que vem no jogo (mesmo formato do banco publicado).
+  const seedCatalog = async () => {
+    const { buildParts, gz } = await import('../scripts/build-catalog.mjs');
+    const { base, perCountry, manifest } = buildParts(V2test.defaultCatalog());
+    const bucket = await mf.getR2Bucket('SAVES');
+    await bucket.put(`catalogo/${manifest.version}/base.json.gz`, gz(base));
+    for (const [code, clubs] of Object.entries(perCountry)) await bucket.put(`catalogo/${manifest.version}/pais-${code}.json.gz`, gz(clubs));
+    await bucket.put('catalogo/manifest-atual.json', JSON.stringify(manifest));
+    return manifest;
+  };
+  return { mf, db, call, seedCatalog };
 }
 
 export async function login(call, claims = {}, device = { platform: 'web', name: 'Teste' }) {

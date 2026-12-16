@@ -13,7 +13,7 @@ export function cors(req, env) {
   const ok = origin && (allowed.includes('*') || allowed.includes(origin));
   return ok ? {
     'Access-Control-Allow-Origin': origin, 'Vary': 'Origin',
-    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, X-Save-Base-Version', 'Access-Control-Expose-Headers': 'X-Save-Version, X-Save-Sha256',
+    'Access-Control-Allow-Headers': 'Authorization, Content-Type, Idempotency-Key, X-Save-Base-Version', 'Access-Control-Expose-Headers': 'X-Save-Version, X-Save-Sha256, X-Career-Version, X-Coach-Index, X-Engine',
     'Access-Control-Allow-Methods': 'GET, POST, PUT, PATCH, DELETE, OPTIONS', 'Access-Control-Max-Age': '600',
   } : {};
 }

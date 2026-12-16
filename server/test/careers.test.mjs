@@ -1,0 +1,154 @@
+// Carreira online de ponta a ponta no workerd real: lobby, convite, escolha de clube, início, comandos autorizados,
+// recusa do que não é seu, rodada só quando todos confirmam, estado anterior para o replay e aviso por WebSocket.
+import { test, before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { gunzipSync } from 'node:zlib';
+import { start, V2test as V2 } from './helpers.mjs';
+
+let env, a, b, c, careerId, invite;
+const reg = async (u, ip) => (await env.call('POST', '/v1/auth/register', { ip, body: { username: u, displayName: 'Téc ' + u, password: 'Carreira#2026', device: { platform: 'web', name: 'PC' } } })).data;
+const state = async (token, which = '') => {
+  const r = await env.call('GET', `/v1/careers/${careerId}/state${which}`, { token, binary: true });
+  assert.equal(r.status, 200, String(r.data));
+  return { game: JSON.parse(gunzipSync(r.data)), version: Number(r.headers.get('X-Career-Version')), index: Number(r.headers.get('X-Coach-Index')) };
+};
+const cmd = (token, commands, baseVersion) => env.call('POST', `/v1/careers/${careerId}/commands`, { token, body: { commands, baseVersion } });
+
+before(async () => {
+  env = await start({ GOOGLE_CLIENT_IDS: '' });
+  await env.seedCatalog();
+  a = await reg('dono_car', '10.9.0.1'); b = await reg('amigo_car', '10.9.0.2'); c = await reg('intruso_car', '10.9.0.3');
+});
+after(async () => { await env.mf.dispose(); });
+
+test('lobby: criar, convidar, escolher clube (sem repetir) e só o dono começa', async () => {
+  const bad = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { name: 'X', countries: ['ZZZ'], mode: 'classico', maxCoaches: 2 } });
+  assert.equal(bad.status, 400);
+  const made = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { name: 'Liga dos Amigos', countries: ['BRA'], mode: 'classico', maxCoaches: 2, coachName: 'André' } });
+  assert.equal(made.status, 201, JSON.stringify(made.data));
+  careerId = made.data.id; invite = made.data.inviteCode;
+  assert.match(invite, /^[A-Z0-9]{8}$/);
+  assert.equal((await env.call('GET', `/v1/careers/${careerId}`, { token: c.accessToken })).status, 403, 'quem não entrou não vê');
+  const joined = await env.call('POST', '/v1/careers/join', { token: b.accessToken, body: { code: invite.toLowerCase(), coachName: 'Bia' } });
+  assert.equal(joined.status, 200, JSON.stringify(joined.data));
+  assert.equal(joined.data.coaches.length, 2);
+  assert.equal((await env.call('POST', '/v1/careers/join', { token: c.accessToken, body: { code: invite } })).data.error, 'career_full');
+  const clubs = await env.call('GET', `/v1/careers/${careerId}/clubs?country=BRA`, { token: a.accessToken });
+  assert.ok(clubs.data.clubs.some(x => x.id === 'bra-1-1'));
+  assert.equal((await env.call('PUT', `/v1/careers/${careerId}/club`, { token: a.accessToken, body: { clubId: 'eng-1-1' } })).data.error, 'bad_club');
+  assert.equal((await env.call('PUT', `/v1/careers/${careerId}/club`, { token: a.accessToken, body: { clubId: 'bra-1-1' } })).status, 200);
+  assert.equal((await env.call('PUT', `/v1/careers/${careerId}/club`, { token: b.accessToken, body: { clubId: 'bra-1-1' } })).data.error, 'club_taken');
+  assert.equal((await env.call('POST', `/v1/careers/${careerId}/start`, { token: a.accessToken })).data.error, 'missing_clubs');
+  assert.equal((await env.call('PUT', `/v1/careers/${careerId}/club`, { token: b.accessToken, body: { clubId: 'bra-1-2' } })).status, 200);
+  assert.equal((await env.call('POST', `/v1/careers/${careerId}/start`, { token: b.accessToken })).data.error, 'not_owner');
+  const go = await env.call('POST', `/v1/careers/${careerId}/start`, { token: a.accessToken });
+  assert.equal(go.status, 200, JSON.stringify(go.data));
+  assert.equal(go.data.status, 'running');
+  assert.equal((await env.call('POST', `/v1/careers/${careerId}/start`, { token: a.accessToken })).data.error, 'already_started');
+  assert.equal((await env.call('GET', '/v1/careers', { token: b.accessToken })).data.careers[0].id, careerId);
+});
+
+test('a carreira do servidor é a mesma que o motor cria com o banco completo', async () => {
+  const { game, index } = await state(a.accessToken);
+  assert.equal(index, 0);
+  const row = await env.db.prepare('SELECT seed FROM online_careers WHERE id = ?').bind(careerId).first();
+  const local = V2.createCareer(V2.defaultCatalog(), ['BRA'], [{ name: 'André', clubId: 'bra-1-1' }, { name: 'Bia', clubId: 'bra-1-2' }], row.seed, { maxCoaches: 5 });
+  assert.equal(JSON.stringify(V2.prepareState(game)), JSON.stringify(V2.prepareState(JSON.parse(JSON.stringify(local)))));
+  assert.equal((await env.call('GET', `/v1/careers/${careerId}/state`, { token: c.accessToken })).status, 403);
+});
+
+test('comandos: o treinador mexe só no próprio clube; preço de compra conferido no servidor', async () => {
+  let { game, version } = await state(a.accessToken);
+  const ok = await cmd(a.accessToken, [{ fn: 'setTicket', args: ['bra-1-1', 55] }, { fn: 'tactic', patch: { mentality: 'ofensiva', style: 'pressao', intensity: 'Alta', corridor: 3 } }], version);
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(ok.data.stale, false);
+  assert.equal(ok.data.version, version + 1);
+  assert.equal((await cmd(a.accessToken, [{ fn: 'setTicket', args: ['bra-1-2', 1] }])).data.error, 'not_your_club');
+  assert.equal((await cmd(a.accessToken, [{ fn: 'finishRound', args: [] }])).data.error, 'command_not_allowed');
+  assert.equal((await cmd(a.accessToken, [{ fn: 'tactic', patch: { mentality: 'kamikaze' } }])).data.error, 'bad_tactic');
+  assert.equal((await cmd(a.accessToken, [{ fn: 'tactic', patch: { bench: ['jogador-de-outro-clube'] } }])).data.error, 'bad_tactic');
+  // Compra de clube da IA: abaixo do pedido o servidor recusa; no pedido, o motor transfere.
+  ({ game } = await state(a.accessToken));
+  const sellerId = 'bra-1-3', target = game.clubs[sellerId].players.at(-1);
+  const asking = V2.askingPrice(V2.prepareState(game), target, sellerId);
+  assert.equal((await cmd(a.accessToken, [{ fn: 'transfer', args: [sellerId, 'bra-1-1', target.id, false, 1] }])).data.error, 'price_refused');
+  assert.equal((await cmd(a.accessToken, [{ fn: 'transfer', args: ['bra-1-2', 'bra-1-1', game.clubs['bra-1-2'].players[0].id, false, 10 ** 9] }])).data.error, 'human_club');
+  const bought = await cmd(a.accessToken, [{ fn: 'transfer', args: [sellerId, 'bra-1-1', target.id, false, asking] }]);
+  assert.equal(bought.status, 200, JSON.stringify(bought.data));
+  ({ game } = await state(b.accessToken));
+  assert.ok(game.clubs['bra-1-1'].players.some(p => p.id === target.id));
+  assert.equal(game.clubs['bra-1-1'].ticketPrice ?? game.clubs['bra-1-1'].ticket, 55);
+  assert.equal(game.clubs['bra-1-1'].tactic.mentality, 'ofensiva');
+});
+
+test('rodada clássica: só roda quando todos confirmam; estado anterior serve o replay; WebSocket avisa', async () => {
+  const ticket = await env.call('POST', `/v1/careers/${careerId}/ws-ticket`, { token: b.accessToken });
+  assert.ok(ticket.data.ticket);
+  const res = await env.mf.dispatchFetch(`https://api.example/v1/careers/${careerId}/ws?ticket=${ticket.data.ticket}`, { headers: { Upgrade: 'websocket' } });
+  assert.equal(res.status, 101);
+  const ws = res.webSocket; ws.accept();
+  const events = [];
+  ws.addEventListener('message', e => events.push(JSON.parse(e.data)));
+  const reuse = await env.mf.dispatchFetch(`https://api.example/v1/careers/${careerId}/ws?ticket=${ticket.data.ticket}`, { headers: { Upgrade: 'websocket' } });
+  assert.equal(reuse.status, 401, 'bilhete é de uso único');
+
+  const before = await state(a.accessToken);
+  const r1 = await env.call('POST', `/v1/careers/${careerId}/ready`, { token: a.accessToken, body: { ready: true } });
+  assert.equal(r1.status, 200, JSON.stringify(r1.data));
+  assert.equal((await state(a.accessToken)).game.week, before.game.week, 'um pronto não roda a rodada');
+  assert.equal((await cmd(a.accessToken, [{ fn: 'setTicket', args: ['bra-1-1', 60] }])).data.error, 'already_ready');
+  const r2 = await env.call('POST', `/v1/careers/${careerId}/ready`, { token: b.accessToken, body: { ready: true } });
+  assert.equal(r2.status, 200, JSON.stringify(r2.data));
+  const after1 = await state(a.accessToken);
+  assert.ok(after1.game.week > before.game.week || after1.game.year > before.game.year, 'a rodada rodou');
+  assert.ok(after1.version > before.version);
+  // O cliente refaz a rodada localmente a partir do estado anterior (motor determinístico) e chega no mesmo estado.
+  const prev = await state(a.accessToken, '?which=anterior');
+  assert.equal(prev.game.week, before.game.week);
+  const replay = V2.prepareState(prev.game);
+  let out = null;
+  for (let i = 0; i <= replay.coaches.length && !out?.round; i++) out = V2.submitTurn(replay, { live: true });
+  const human = out.round.entries.some(e => e.match);
+  V2.finishRound(replay, out.round);
+  if (!human && replay.coaches.every(x => x.clubId || x.nation)) V2.skipQuietWeeks(replay);
+  const { createHash } = await import('node:crypto');
+  const summary = await env.call('GET', `/v1/careers/${careerId}/summary`, { token: a.accessToken });
+  assert.equal(createHash('sha256').update(JSON.stringify(replay)).digest('hex'), summary.data.sha, 'o hash do replay confere com o do servidor');
+  const diff = (x, y, path = '') => {
+    if (JSON.stringify(x) === JSON.stringify(y)) return null;
+    if (!x || !y || typeof x !== 'object' || typeof y !== 'object') return path + ': ' + JSON.stringify(x)?.slice(0, 80) + ' ≠ ' + JSON.stringify(y)?.slice(0, 80);
+    for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = diff(x[k], y[k], path + '.' + k); if (d) return d; }
+    return path;
+  };
+  assert.equal(diff(JSON.parse(JSON.stringify(replay)), after1.game), null);
+  await new Promise(r => setTimeout(r, 100));
+  assert.ok(events.some(e => e.type === 'hello'));
+  assert.ok(events.some(e => e.type === 'ready'));
+  assert.ok(events.some(e => e.type === 'round'), JSON.stringify(events.map(e => e.type)));
+  ws.close();
+});
+
+test('modo agendado: horários de 1/3/5/10 rodadas por dia e só o dono adianta', async () => {
+  assert.equal((await env.call('POST', '/v1/careers', { token: a.accessToken, body: { countries: ['BRA'], mode: 'agendado', roundsPerDay: 4, maxCoaches: 2 } })).data.error, 'bad_schedule');
+  const made = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { countries: ['BRA', 'ARG'], mode: 'agendado', roundsPerDay: 3, maxCoaches: 2 } });
+  assert.equal(made.status, 201);
+  assert.deepEqual(made.data.schedule.times, ['12:00', '18:00', '22:00']);
+  const id = made.data.id;
+  await env.call('POST', '/v1/careers/join', { token: b.accessToken, body: { code: made.data.inviteCode } });
+  await env.call('PUT', `/v1/careers/${id}/club`, { token: a.accessToken, body: { clubId: 'arg-1-1' } });
+  await env.call('PUT', `/v1/careers/${id}/club`, { token: b.accessToken, body: { clubId: 'bra-1-4' } });
+  const go = await env.call('POST', `/v1/careers/${id}/start`, { token: a.accessToken });
+  assert.equal(go.status, 200, JSON.stringify(go.data));
+  assert.ok(go.data.room.nextRoundAt > Date.now(), 'próxima rodada marcada');
+  const sum = await env.call('GET', `/v1/careers/${id}/summary`, { token: b.accessToken });
+  assert.equal(sum.data.mode, 'agendado');
+  // No agendado, confirmar não roda: a rodada é no horário, com ou sem gente online.
+  await env.call('POST', `/v1/careers/${id}/ready`, { token: a.accessToken, body: { ready: true } });
+  await env.call('POST', `/v1/careers/${id}/ready`, { token: b.accessToken, body: { ready: true } });
+  assert.equal((await env.call('GET', `/v1/careers/${id}/summary`, { token: b.accessToken })).data.week, sum.data.week);
+  assert.equal((await env.call('POST', `/v1/careers/${id}/play-now`, { token: b.accessToken })).data.error, 'not_owner');
+  const now = await env.call('POST', `/v1/careers/${id}/play-now`, { token: a.accessToken });
+  assert.equal(now.status, 200, JSON.stringify(now.data));
+  assert.ok(now.data.week > sum.data.week);
+  assert.equal(now.data.coaches.every(x => !x.ready), true, 'rodada nova começa sem ninguém pronto');
+});

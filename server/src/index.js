@@ -5,6 +5,8 @@ import * as profiles from './profiles.js';
 import { loginPage } from './login-page.js';
 import * as password from './password.js';
 import * as cloud from './cloudsaves.js';
+import * as careers from './careers.js';
+export { CareerRoom } from './career.js';
 
 const routes = [
   ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', time: Date.now() })],
@@ -33,11 +35,29 @@ const routes = [
   ['PUT', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => { const r = await cloud.uploadSave(req, env, await auth.authenticate(req, env), m[1]); return r.conflict ? json({ error: 'save_conflict', message: 'Este save foi atualizado em outro aparelho.', server: r.server }, 409) : json(r); }],
   ['GET', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => cloud.downloadSave(env, await auth.authenticate(req, env), m[1])],
   ['DELETE', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => json(await cloud.deleteSave(req, env, await auth.authenticate(req, env), m[1]))],
+  ['GET', /^\/v1\/careers$/, async (req, env) => json(await careers.list(env, await auth.authenticate(req, env)))],
+  ['POST', /^\/v1\/careers$/, async (req, env) => json(await careers.create(req, env, await auth.authenticate(req, env), await body(req, 8 * 1024)), 201)],
+  ['GET', /^\/v1\/careers\/catalog$/, async (req, env) => json(await careers.catalogInfo(env))],
+  ['POST', /^\/v1\/careers\/join$/, async (req, env) => json(await careers.join(req, env, await auth.authenticate(req, env), await body(req, 8 * 1024)))],
+  ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)$/, async (req, env, m) => json(await careers.get(env, await auth.authenticate(req, env), m[1]))],
+  ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/clubs$/, async (req, env, m) => json(await careers.clubs(env, await auth.authenticate(req, env), m[1], new URL(req.url).searchParams.get('country') || ''))],
+  ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/club$/, async (req, env, m) => json(await careers.pickClub(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
+  ['DELETE', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/members\/(me|acc_[A-Za-z0-9_-]+)$/, async (req, env, m) => { const a = await auth.authenticate(req, env); return json(await careers.leave(env, a, m[1], m[2] === 'me' ? null : m[2])); }],
+  ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/start$/, async (req, env, m) => json(await careers.start(env, await auth.authenticate(req, env), m[1]))],
+  ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/(summary|state)$/, async (req, env, m) => careers.room(req, env, await auth.authenticate(req, env), m[1], '/' + m[2])],
+  ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/(commands|ready|play-now)$/, async (req, env, m) => careers.room(req, env, await auth.authenticate(req, env), m[1], '/' + m[2])],
+  ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/ws-ticket$/, async (req, env, m) => json(await careers.wsTicket(env, await auth.authenticate(req, env), m[1]))],
   ['GET', /^\/entrar$/, async (req, env) => loginPage(req, env)],
 ];
 
 export async function handle(req, env) {
   const url = new URL(req.url), headers = cors(req, env);
+  // WebSocket da carreira: a resposta 101 segue sem passar pelo embrulho de CORS (o bilhete já autentica).
+  const ws = url.pathname.match(/^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/ws$/);
+  if (ws && req.method === 'GET') {
+    try { return await careers.socket(req, env, ws[1]); }
+    catch (error) { return json({ error: error.code || 'internal', message: error.message }, error.status || 500); }
+  }
   if (req.method === 'OPTIONS') return new Response(null, { status: headers['Access-Control-Allow-Origin'] ? 204 : 403, headers });
   let res;
   try {

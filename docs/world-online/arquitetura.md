@@ -172,9 +172,9 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 |---|---|
 | 01 | Servidor, contas com usuário e senha (Google opcional), sessões, perfis, testes, arquitetura (**esta**) |
 | 02 | Save na nuvem (R2, versões, conflito entre aparelhos) e tela de conta no jogo (**concluída**) |
-| 03 | Carreira online em Durable Object, lobby, convite, escolha de clube com o seletor atual, arquivamento de resultados |
-| 04 | Multiplayer clássico: sala de prontos, todos confirmam |
-| 05 | Multiplayer agendado: horários, Alarms, CPU assume quem faltar |
+| 03 | Carreira online em Durable Object, lobby, convite, escolha de clube, arquivamento de resultados (**concluída**) |
+| 04 | Multiplayer clássico: sala de prontos, todos confirmam (**concluída**) |
+| 05 | Multiplayer agendado: horários, Alarms, CPU assume quem faltar (**concluída**) |
 | 06 | Ultra Pitch Online: transmissão do motor, voto de velocidade, pausas, espectadores |
 | 07 | Transferências entre humanos (validação atômica), demissões, inatividade, várias temporadas |
 | 08 | Ranking mundial, amigos, troféus e antifraude (só resultados gravados pelo servidor) |
@@ -207,3 +207,97 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 - **Defeitos que o teste no navegador pegou e já estão corrigidos:**
   - o formulário era apagado quando o servidor recusava;
   - o CORS não permitia o cabeçalho `X-Save-Base-Version`.
+
+## 11. Fases 03, 04 e 05 · Carreira online, modo clássico e modo agendado
+
+### Banco de times no servidor
+
+- **O problema:** o banco completo do jogo (Brasfoot Next 2027, 42 MB) ocupa 138 MB de memória depois de lido. Um Durable Object tem limite de 128 MB.
+- **A solução:** o servidor guarda o banco em partes no R2 (`catalogo/<versão>/base` + `pais-<CÓDIGO>`). Uma carreira só precisa de:
+  - os clubes completos dos países escolhidos;
+  - os convidados das copas;
+  - um resumo dos demais clubes.
+- **Garantia:** `server/scripts/build-catalog.mjs` monta as partes e confere que o recorte gera **exatamente** a mesma carreira que o banco completo. A conferência cobre 6 combinações de países com 2 sementes e clubes diferentes.
+- **Tamanho:** 49 países ocupam 22,6 MB comprimidos.
+
+### Carreira = um Durable Object (`CareerRoom`)
+
+- **Estado:** fica na memória e é gravado em gzip no R2 a cada mudança. Há duas cópias:
+  - `estado`, o atual;
+  - `anterior`, o de antes da última rodada, usado para o replay.
+- **Hash:** cada versão leva o SHA-256 do estado.
+- **Fila única:** as mudanças passam uma a uma por uma fila, então dois comandos nunca se misturam.
+- **Comandos:** o jogo manda as mesmas funções do motor que a interface chama (`setTicket`, `answerBoard`, `transfer`…). O servidor confere cada uma antes de aplicar:
+  - **lista fechada:** função fora dela é recusada;
+  - **clube:** o treinador só mexe no próprio clube;
+  - **treinador:** só decide por si mesmo (coletiva, diretoria);
+  - **propostas e seleção:** só aceita proposta de emprego que é dele e só convoca a própria seleção;
+  - **compra de clube do computador:** o preço precisa cobrir o que o vendedor pede (`askingPrice`), calculado no servidor;
+  - **negociação entre treinadores humanos:** fica para a Fase 07;
+  - **tática:** formação, mentalidade, estilo, marcação, corredor, escalação (11 posições com goleiro, só jogadores do elenco), banco (até 12, do elenco) e instruções (normalizadas pelo motor).
+- **Nada de resultado vem do cliente.** A rodada roda no servidor com o motor oficial, empacotado sem alteração.
+
+### Rodada e replay
+
+- **Fluxo:** é o mesmo do jogo local. Cada treinador entrega o time e o último abre a rodada. Se não há jogo de humano, a rodada passa direto as semanas vazias.
+- **Replay:** o jogo refaz a rodada com o mesmo motor, a partir do estado anterior, e mostra os jogos na tela de partida (2.5D). Aqui o treinador só assiste: as mudanças durante o jogo online chegam na Fase 06. No fim, o hash do estado refeito é comparado com o do servidor; se for diferente, o jogo baixa o estado oficial.
+- **Motor determinístico entre plataformas:** o motor embaralhava os patrocinadores com `sort(() => rng() - .5)`. O resultado desse embaralhamento depende da implementação do `sort` de cada navegador e do servidor, e o teste pegou a diferença entre o Node e o workerd. Agora o embaralhamento é Fisher-Yates com o gerador da carreira.
+- **Impressão digital do motor** (`tools/engine-hash.mjs`): o jogo e o servidor calculam a mesma. Se forem diferentes (jogo desatualizado), o jogo só mostra o resultado oficial.
+- **Ações dos outros treinadores:** chegam pelo WebSocket (`changed`, com a lista de comandos) e são aplicadas no aparelho com o mesmo motor, na mesma ordem do servidor. Assim cada aparelho fica em dia sem baixar a carreira (cerca de 5 MB com o Brasil) a cada rodada. Se alguma ação não encaixar, a rodada parte do `anterior` oficial.
+
+### Modos
+
+- **Clássico:** a rodada roda quando todos confirmam ("Estou pronto"). O pronto pode ser cancelado para mudar o time.
+- **Agendado:**
+  - **horários:** 1, 3, 5 ou 10 rodadas por dia (horário de Brasília);
+  - **rodada no horário:** um Alarm do Durable Object roda a rodada mesmo sem ninguém online. Quem não confirmou joga com o time como está, e o auxiliar faz as substituições;
+  - **adiantar:** o dono pode jogar a rodada antes do horário;
+  - **virada de temporada:** no agendado também é automática.
+- **WebSocket com hibernação:** a sala sem conexões não gasta CPU. O navegador não manda cabeçalho de autorização no WebSocket, então o jogo pede um bilhete de uso único de 30 s e conecta com ele. Se o socket cair, o jogo consulta o resumo de tempos em tempos.
+
+### Lobby
+
+- **Criar:** nome, modo, rodadas por dia, de 2 a 10 treinadores e de 1 a 8 países.
+- **Convite:** código de 8 caracteres.
+- **Escolher clube:** clubes dos países da carreira, por divisão e força. Dois treinadores não pegam o mesmo clube (índice único no D1).
+- **Começar:** só o dono começa, e só com todos de clube escolhido.
+- **Sair:** o dono saindo apaga o lobby.
+- **Rotas:**
+
+  | Método | Rota |
+  |---|---|
+  | GET/POST | `/v1/careers` |
+  | GET | `/v1/careers/catalog` |
+  | POST | `/v1/careers/join` |
+  | GET | `/v1/careers/:id` |
+  | GET | `/v1/careers/:id/clubs?country=` |
+  | PUT | `/v1/careers/:id/club` |
+  | DELETE | `/v1/careers/:id/members/me` |
+  | POST | `/v1/careers/:id/start` |
+  | GET | `/v1/careers/:id/summary` |
+  | GET | `/v1/careers/:id/state[?which=anterior]` |
+  | POST | `/v1/careers/:id/commands` |
+  | POST | `/v1/careers/:id/ready` |
+  | POST | `/v1/careers/:id/play-now` |
+  | POST | `/v1/careers/:id/ws-ticket` |
+  | GET | `/v1/careers/:id/ws` |
+
+### Medido em produção (banco real, Brasil, 2 treinadores)
+
+| Medida | Resultado |
+|---|---|
+| Começar a carreira | 1,8 s |
+| Estado | 4,86 MB comprimidos (download em 0,5 s) |
+| Rodada no servidor | 2,2 s |
+
+### Testes
+
+- **29 testes do servidor** no workerd. Cobrem:
+  - lobby, convite, clube repetido e começo só pelo dono;
+  - a carreira do servidor é igual à criada pelo motor;
+  - comandos recusados fora do próprio clube e preço de compra conferido;
+  - rodada só com todos prontos;
+  - replay com o mesmo hash;
+  - WebSocket com bilhete de uso único;
+  - modo agendado com horários e "adiantar" só para o dono.
+- **Ponta a ponta no navegador** contra a API publicada, com dois treinadores (PC 1366×820 e celular 390×844): criar a carreira, convite, entrar, escolher Flamengo e Palmeiras, começar, aceitar a meta da diretoria (comando real), os dois em "Estou pronto", rodada no servidor, replay ao vivo nos dois aparelhos com o mesmo hash, tela pós-jogo e rodada 2.

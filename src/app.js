@@ -191,6 +191,7 @@
     });
   }
   function announce(message, error = false) {
+    if (globalThis.BRASFC_ONLINE_DEBUG) console.info('[online] aviso', message);
     toast.textContent = message;
     toast.classList.toggle('error', error);
     clearTimeout(toastTimer);
@@ -766,7 +767,7 @@
   }
   function toolbar(club, navigation) {
     const ready = career.ready.length;
-    const label = career.complete ? 'Nova temporada' : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
+    const label = career.complete ? 'Nova temporada' : online ? (online.summary?.mode === 'agendado' ? 'Confirmar time' : 'Estou pronto') : ready + 1 < career.coaches.length ? 'Passar a vez' : club ? 'Jogar rodada' : 'Simular rodada';
     return '<header class="toolbar"><button type="button" class="tool-brand" data-action="menu" aria-label="Menu principal" data-tip="Menu principal"><span class="mark">B</span></button>' +
       // Celular: o painel do clube vira uma gaveta aberta por este botão.
       (club ? '<button type="button" class="tool-club" data-action="drawer" aria-label="Painel do clube" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' + crest(club, 'small') + '<span><b>' + esc(club.name) + '</b><small>' + short(club.budget) + '</small></span></button>' :
@@ -853,7 +854,7 @@
       '</dd><dt>Mais valioso</dt><dd>' + esc(valuable?.name || '—') + '</dd><dt>Melhor força</dt><dd>' + esc(best?.name || '—') + (best ? ' (' + F(best.skill) + ')' : '') + '</dd></dl></section>' +
       (career.coaches.length > 1 ? '<section><h3>Treinadores</h3><ul class="coach-list">' + career.coaches.map((entry, index) =>
         '<li class="' + (index === career.activeCoach && !career.complete ? 'now' : '') + '"><b>' + esc(entry.name) + '</b><small>' + esc(clubName(entry)) + ' · ' +
-        (career.complete ? 'encerrado' : V2.turnDone(career, index) ? 'pronto' : index === career.activeCoach ? 'na vez' : 'aguarda') + '</small></li>').join('') + '</ul></section>' : '') +
+        (online ? onlineCoachState(index) : career.complete ? 'encerrado' : V2.turnDone(career, index) ? 'pronto' : index === career.activeCoach ? 'na vez' : 'aguarda') + '</small></li>').join('') + '</ul></section>' : '') +
       (career.news?.length ? '<section><h3>Notícias</h3><ul class="news">' + career.news.slice(0, 4).map(item => '<li><small>R' + item.week + '</small> ' + esc(item.text) + '</li>').join('') + '</ul></section>' : '') +
       '</aside>';
   }
@@ -2485,7 +2486,7 @@
   }
   // Janelas da carreira, na vez do treinador: demissão, ultimato, propostas de emprego, aposentadoria e peneira.
   // Com a temporada encerrada, as propostas de fim de temporada aparecem para todos os treinadores.
-  const lockedModals = new Set(['retire']);
+  const lockedModals = new Set(['retire', 'online-wait']);
   function careerEvent() {
     if (modal || live || route !== 'career' || career.negotiation) return;
     // Fim de temporada: a votação dos melhores do campeonato abre uma vez, na liga do primeiro treinador.
@@ -2750,6 +2751,8 @@
       body = '<div class="handoff"><p class="who">' + (weeks.length > 1 ? 'De ' + dateOf(weeks[0]) + ' a ' + dateOf(weeks.at(-1)) : 'Dia ' + dateOf(weeks[0])) + '<small>Nenhum treinador jogou: os jogos foram simulados direto.</small></p>' +
         '<ul class="skip-list">' + lines + '</ul><p class="muted">' + (career.complete ? 'A temporada terminou.' : 'Os resultados estão em Competições e na Agenda.') + '</p>' +
         '<div class="actions spaced">' + btn('Ver competições', 'skip-tables', '', '') + btn('Continuar', 'skip-close', '', 'primary') + '</div></div>';
+    } else if (modal.type === 'online-wait') {
+      ({ title, body } = onlineWaitModal());
     } else if (modal.type === 'turn') {
       const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
       title = 'Próximo treinador';
@@ -2881,7 +2884,7 @@
   // Com index, o time é de um treinador humano: clicar nele abre a tela de substituições daquele jogo.
   function teamBar(club, side, extra = '', index = null) {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    const action = index === null ? '' : ' data-action="live-subs" data-value="' + index + '|' + side + '" role="button" tabindex="0" title="' + (isHuman(club.id) ? 'Substituições e tática' : 'Ver escalação') + '"';
+    const action = index === null || live?.replay ? '' : ' data-action="live-subs" data-value="' + index + '|' + side + '" role="button" tabindex="0" title="' + (isHuman(club.id) ? 'Substituições e tática' : 'Ver escalação') + '"';
     return '<span class="bf-team ' + side + extra + (action ? ' mine' : '') + '"' + action + ' style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' + crest(club, 'tiny') + '<span>' + esc(club.name) + '</span></span>';
   }
   function compTitle(fixture) {
@@ -3174,6 +3177,7 @@
      (ordem de criação), numa janela só dele; a partida segue parada até a última confirmação. */
   const REASONS = { half: 'Intervalo', extra: 'Prorrogação', 'extra-half': 'Intervalo da prorrogação', red: 'Cartão vermelho', injury: 'Jogador lesionado' };
   function queueIntervention(index, side, reason) {
+    if (live.replay) return; // rodada online refeita: o auxiliar decide, como no servidor
     const coach = coachIndexOf(live.entries[index].fixture[side]);
     if (coach < 0) return;
     const same = live.queue.find(item => item.entry === index && item.side === side);
@@ -4363,6 +4367,7 @@
     finally { window.chrome.webview.postMessage('fechar'); }
   });
   async function decide(entry, side, change) {
+    if (live?.replay) throw Error('Esta é a rodada oficial do servidor: as mudanças durante o jogo online chegam com o Ultra Pitch Online.');
     await progressWrite;
     if (!live || !career.liveLog || live.entries[live.subs] !== entry) throw Error('Abra as substituições para ajustar o time.');
     if (!['home', 'away'].includes(side) || !isHuman(entry.fixture[side])) throw Error('Este lado é controlado pelo computador.');
@@ -4564,7 +4569,7 @@
   // Liga o banco de dados à carreira: os clubes das ligas não escolhidas aparecem no Mercado (só para contratar).
   const worldTried = new WeakSet();
   function linkWorld() {
-    if (!career || worldTried.has(career)) return;
+    if (!career || online || worldTried.has(career)) return;
     worldTried.add(career);
     V2.attachWorld(career, activeCatalog());
   }
@@ -4647,6 +4652,7 @@
     });
   }
   function setCareer(target, state, record) {
+    leaveOnline();
     if (target !== saveId) centre.reset();
     saveId = target;
     career = state;
@@ -4654,6 +4660,7 @@
     saveRevision = record.revision;
   }
   async function write() {
+    if (online) return onlineSync();
     const target = saveId;
     try {
       const record = await commit(target, career, () => saveRevision);
@@ -4764,6 +4771,7 @@
     if (draft.coaches.some(coach => !coach.name.trim() || !coach.clubId)) throw Error('Preencha o nome e escolha o clube de cada treinador.');
   }
   function stopLive() {
+    document.documentElement.classList.remove('live-replay');
     if (live) {
       cancelAnimationFrame(live.frame);
       for (const mm of live.mms || []) {
@@ -4831,6 +4839,274 @@
 
   /* ---------- ações ---------- */
   // Conta online e save na nuvem (World Online): a tela é do online.js, os saves continuam os deste aparelho.
+  /* ---------- Carreira online (BRASFC World) ----------
+     O estado oficial fica no servidor. O jogo baixa a carreira, mostra tudo com as mesmas telas e manda ao servidor
+     cada decisão do treinador (as mesmas funções do motor, conferidas lá). A rodada roda no servidor; aqui ela é
+     refeita com o mesmo motor, a partir do mesmo estado, só para mostrar os jogos, e o hash confere com o oficial. */
+  const ONLINE_FNS = ['moveInGrid', 'applyShape', 'autoGrid', 'saveLineupPreset', 'loadLineupPreset', 'deleteLineupPreset', 'setTraining', 'autoTraining', 'copyTraining',
+    'train', 'setTicket', 'setAcademy', 'expandStadium', 'renameStadium', 'upgradeArena', 'restyleArena', 'rebuildArchitecture', 'takeLoan', 'repayLoan', 'toggleWatch',
+    'listMarketPlayer', 'unlistMarketPlayer', 'releasePlayer', 'releaseYouth', 'promoteYouth', 'signProspect', 'negotiateSponsor', 'chooseSponsor', 'chooseSlotSponsor',
+    'chooseTv', 'renewContract', 'convinceToStay', 'acceptRetirement', 'hireStaff', 'fireStaff', 'hireFreeAgent', 'exerciseLoanOption', 'actMarketOffer', 'setAutoRenew',
+    'setAssistantSubs', 'leaveNation', 'answerPress', 'answerBoard', 'swapOffer', 'signPrecontract', 'activateReleaseClause', 'requestLoan', 'transfer', 'acceptJob',
+    'declineJob', 'toggleCallup', 'autoCallup'];
+  const ONLINE_TACTIC = ['formation', 'mentality', 'style', 'intensity', 'corridor', 'grid', 'bench', 'starters', 'instructions', 'freedom', 'roles', 'orders'];
+  let online = null;
+  // Trocado na montagem (tools/build.mjs) pela impressão digital do motor; o servidor manda a dele.
+  const ENGINE_HASH = '__BRASFC_ENGINE__';
+  const OC = () => window.BrasfcOnlineCareer;
+  const onlineClub = () => career?.clubs[career.coaches[online.index]?.clubId];
+  const tacticSnap = () => { const club = onlineClub(); return club ? JSON.stringify(ONLINE_TACTIC.map(key => club.tactic[key] ?? null)) : ''; };
+  function tacticPatch() {
+    const t = onlineClub().tactic;
+    const grid = t.grid && Object.keys(t.grid).length === 11 ? t.grid : null;
+    return { formation: t.formation, mentality: t.mentality, style: t.style, intensity: t.intensity, corridor: Number(t.corridor) || 0, grid, bench: Array.isArray(t.bench) ? t.bench : null,
+      ...(grid ? {} : { starters: t.starters || [] }), instructions: t.instructions || null, ...([1, 2, 3].includes(t.freedom) ? { freedom: t.freedom } : {}), roles: t.roles || null, orders: t.orders || null };
+  }
+  // Cada função do motor que muda a carreira, chamada pela interface, também vai para o servidor (na mesma ordem).
+  const ONLINE_ORIGINAL = {};
+  (function wrapOnline() {
+    for (const fn of ONLINE_FNS) {
+      const original = ONLINE_ORIGINAL[fn] = V2[fn];
+      if (typeof original !== 'function') continue;
+      V2[fn] = function (state, ...args) {
+        const out = original.call(this, state, ...args);
+        if (online && state === career && !online.replaying) {
+          const copy = JSON.parse(JSON.stringify(args));
+          online.queue.push({ fn, args: copy });
+          // A cópia oficial recebe só o que vai ao servidor (marcas de tela, como "já vi", ficam na cópia da interface).
+          try { original.call(this, online.base, ...JSON.parse(JSON.stringify(copy))); } catch { online.dirty = true; }
+        }
+        return out;
+      };
+    }
+  })();
+  async function onlineSync() {
+    if (!online || online.replaying) return;
+    const task = async () => {
+      const list = online.queue.splice(0), snap = tacticSnap();
+      if (onlineClub() && snap !== online.snap && !career.complete) {
+        const patch = tacticPatch();
+        list.push({ fn: 'tactic', patch });
+        try { applyTacticPatch(online.base.clubs[onlineClub().id], JSON.parse(JSON.stringify(patch))); } catch { online.dirty = true; }
+      }
+      if (!list.length) return;
+      online.inflight = true;
+      try {
+        const res = await OC().commands(online.id, list, online.version);
+        online.snap = snap;
+        online.version = res.version;
+        // Outro treinador mexeu na carreira desde a nossa versão: o servidor aplicou as nossas ações por cima; a cópia
+        // daqui fica um pouco atrás (clubes dos outros) até a próxima rodada, que parte do estado oficial.
+        if (res.stale) online.dirty = true;
+        online.inflight = false;
+      } catch (error) {
+        if (globalThis.BRASFC_ONLINE_DEBUG) console.info('[online] comando recusado', error.message, JSON.stringify(list).slice(0, 300));
+        online.inflight = false;
+        await onlineReload();
+        throw error;
+      }
+    };
+    online.syncing = (online.syncing || Promise.resolve()).catch(() => {}).then(task);
+    return online.syncing;
+  }
+  function onlineAdopt(got) {
+    online.base = V2.prepareState(structuredClone(got.state));
+    const value = V2.prepareState(got.state);
+    online.version = got.version;
+    value.activeCoach = online.index; value.ready = [];
+    career = value;
+    online.snap = tacticSnap();
+    online.dirty = false;
+    online.queue = [];
+  }
+  async function onlineReload(message) {
+    if (!online) return;
+    const got = await OC().download(online.id);
+    onlineAdopt(got);
+    if (route === 'career') render();
+    if (message) announce(message);
+  }
+  function leaveOnline() {
+    if (!online) return;
+    clearInterval(online.poll);
+    online.socket?.close();
+    online = null;
+    document.documentElement.classList.remove('online-career');
+  }
+  async function playOnline(id) {
+    await writeTail;
+    const got = await OC().download(id);
+    stopLive();
+    leaveOnline();
+    centre.reset();
+    saveId = null; savedState = null; saveRevision = 0;
+    online = { id, index: got.index, engine: got.engine, queue: [], summary: null, socket: null, replaying: false, roundAt: null };
+    onlineAdopt(got);
+    if (got.engine && got.engine !== ENGINE_HASH) announce('Atualize o jogo: o servidor está com uma versão mais nova do motor. As rodadas vão aparecer só como resultado.', true);
+    document.documentElement.classList.add('online-career');
+    enterCareer();
+    try {
+      online.summary = await OC().summary(id);
+      online.roundAt = online.summary.lastRound?.at ?? null;
+    } catch { /* o WebSocket traz o resumo */ }
+    online.socket = OC().connect(id, onlineEvent);
+    render();
+  }
+  async function onlineEvent(event) {
+    if (!online) return;
+    if (globalThis.BRASFC_ONLINE_DEBUG) console.info('[online] evento', event.type, event.version ?? '', event.by ?? '', event.online ?? '');
+    if (event.type === 'socket') { online.connected = event.online; if (event.online) onlineCatchUp(); return; }
+    if (event.type === 'hello') { online.summary = event; if (modal?.type === 'online-wait') render(); onlineCatchUp(); return; }
+    if (event.type === 'ready' || event.type === 'presence') {
+      if (online.summary) online.summary.coaches = event.coaches;
+      if (modal?.type === 'online-wait') render();
+      return;
+    }
+    if (event.type === 'changed') { if (event.by !== online.index) onlineApplyRemote(event); return; }
+    if (event.type === 'round') onlineCatchUp();
+  }
+  // Ações de outro treinador: aplicadas aqui com o mesmo motor, na mesma ordem do servidor. Se algo não encaixar
+  // (ação nossa a caminho, versão pulada, erro), a cópia fica marcada e a rodada parte do estado oficial.
+  function onlineApplyRemote(event) {
+    if (online.replaying || online.inflight || online.queue.length || !event.commands || event.base !== online.version || live) {
+      console.info('[online] ações de outro treinador ficam para o estado oficial', { inflight: online.inflight, fila: online.queue.length, base: event.base, versao: online.version });
+      online.dirty = true; return;
+    }
+    try {
+      for (const state of [online.base, career]) {
+        const coach = state.coaches[event.by], club = coach && state.clubs[coach.clubId];
+        for (const cmd of JSON.parse(JSON.stringify(event.commands))) {
+          if (cmd.fn === 'tactic') applyTacticPatch(club, cmd.patch);
+          else if (cmd.fn === 'nextSeason') V2.nextSeason(state);
+          else if (ONLINE_ORIGINAL[cmd.fn]) ONLINE_ORIGINAL[cmd.fn](state, ...cmd.args);
+          else throw Error('ação desconhecida');
+        }
+      }
+      online.version = event.version;
+    } catch (error) { console.info('[online] ação de outro treinador não encaixou:', error.message); online.dirty = true; }
+  }
+  // Mesmo efeito do comando "tactic" do servidor (server/src/career.js), aplicado ao clube do outro treinador.
+  function applyTacticPatch(club, patch) {
+    const t = club.tactic;
+    for (const key of ['formation', 'mentality', 'style', 'intensity', 'corridor']) if (patch[key] !== undefined) t[key] = patch[key];
+    if (patch.grid !== undefined) { if (patch.grid === null) delete t.grid; else V2.saveGrid(club, patch.grid); }
+    if (patch.bench !== undefined) { if (patch.bench === null) delete t.bench; else t.bench = patch.bench; }
+    if (patch.instructions !== undefined) { if (patch.instructions === null) delete t.instructions; else t.instructions = V2.motor.sanitizeInstructions(patch.instructions, V2.motor.presetInstructions(t.mentality, t.style)); }
+    if (patch.freedom !== undefined) t.freedom = patch.freedom;
+    if (patch.roles !== undefined) { if (patch.roles === null) delete t.roles; else t.roles = patch.roles; }
+    if (patch.orders !== undefined) { if (patch.orders === null) delete t.orders; else t.orders = patch.orders; }
+    if (patch.starters !== undefined && !patch.grid) t.starters = patch.starters;
+  }
+  // Houve rodada desde a última vista? Mostra (replay) e adota o estado oficial.
+  let catching = null;
+  function onlineCatchUp() {
+    catching ||= (async () => {
+      try {
+        const sum = await OC().summary(online.id);
+        online.summary = sum;
+        if ((sum.lastRound?.at ?? null) !== online.roundAt) await onlineRound(sum);
+        else if (modal?.type === 'online-wait') render();
+      } catch (error) { fail(error); }
+    })().finally(() => { catching = null; });
+    return catching;
+  }
+  async function onlineRound(sum) {
+    if (live) return; // já mostrando uma rodada: a próxima entra quando ela fechar
+    const id = online.id, missed = sum.lastRound && sum.lastRound.week !== career.week;
+    online.roundAt = sum.lastRound?.at ?? null;
+    if (modal?.type === 'online-wait') modal = null;
+    // Ficou para trás (mais de uma rodada, outro treinador mexeu ou motor diferente): só adota o estado oficial.
+    if (missed || sum.engine !== ENGINE_HASH) { await onlineReload('Rodadas jogadas enquanto você estava fora: carreira atualizada.'); view = 'squad'; render(); return; }
+    let base = online.base;
+    if (online.dirty || online.version + 1 !== sum.version) {
+      console.info('[online] replay a partir do estado anterior do servidor', online.dirty, online.version, sum.version);
+      const prev = await OC().download(id, 'anterior');
+      base = V2.prepareState(prev.state);
+    }
+    if (!online || online.id !== id) return;
+    const before = snapshot();
+    career = base;
+    online.replaying = true;
+    let out = null;
+    try { for (let i = 0; i <= career.coaches.length && !out?.round; i++) out = V2.submitTurn(career, { live: true }); }
+    catch { online.replaying = false; await onlineReload(); render(); return; }
+    online.pendingSum = sum;
+    if (out?.round?.entries.some(entry => entry.match)) {
+      await preloadRoundKits(out.round);
+      startLive(out.round);
+      live.replay = true;
+      document.documentElement.classList.add('live-replay');
+      render();
+      announce('Rodada jogada no servidor. Assista aos seus jogos.');
+      return;
+    }
+    V2.finishRound(career, out.round);
+    if (career.coaches.every(coach => coach.clubId || coach.nation)) V2.skipQuietWeeks(career);
+    await onlineFinish(before, null);
+  }
+  // Fecha a rodada refeita: confere o hash com o servidor; se não bater, baixa o oficial.
+  async function onlineFinish(before, played) {
+    const sum = online.pendingSum;
+    online.pendingSum = null;
+    const sha = await OC().sha256(JSON.stringify(career));
+    online.replaying = false;
+    if (sha !== sum.sha) {
+      console.warn('[online] rodada refeita diferente da oficial; usando o estado do servidor');
+      if (globalThis.BRASFC_ONLINE_DEBUG) {
+        const mine = JSON.parse(JSON.stringify(career)), official = (await OC().download(online.id)).state;
+        const diff = (x, y, path = '') => { if (JSON.stringify(x) === JSON.stringify(y)) return null; if (!x || !y || typeof x !== 'object' || typeof y !== 'object') return path + ': ' + JSON.stringify(x)?.slice(0, 120) + ' ≠ ' + JSON.stringify(y)?.slice(0, 120); for (const k of new Set([...Object.keys(x), ...Object.keys(y)])) { const d = diff(x[k], y[k], path + '.' + k); if (d) return d; } return path; };
+        console.info('[online] diferença', diff(mine, official));
+      }
+      await onlineReload();
+    }
+    else {
+      online.version = sum.version;
+      online.base = structuredClone(career);
+      career.activeCoach = online.index; career.ready = [];
+      online.snap = tacticSnap(); online.dirty = false;
+    }
+    const club = selectedClub();
+    const last = played !== null && club && career.results.slice(played).findLast(result => result.home === club.id || result.away === club.id);
+    postGame = last ? { id: last.id, week: last.week, club: club.id } : null; postMore = false; postFresh = true;
+    view = last ? 'postgame' : 'squad'; selected = null; swapPick = '';
+    render();
+    if (career.complete) announce('Temporada encerrada! Veja as tabelas e comece a próxima.');
+    moments(before);
+  }
+  async function onlineReady(on) {
+    await onlineSync();
+    online.summary = { ...online.summary, ...(await OC().ready(online.id, on)) };
+    modal = on ? { type: 'online-wait' } : null;
+    render();
+    // Confere já (quem confirmou por último dispara a rodada) e, enquanto espera, de tempos em tempos: se o WebSocket
+    // cair (rede instável, proxy), a rodada aparece mesmo assim.
+    if (on) onlineCatchUp();
+    clearInterval(online.poll);
+    if (on) online.poll = setInterval(() => { if (!online || modal?.type !== 'online-wait') return clearInterval(online?.poll); if (!online.connected) onlineCatchUp(); }, 6000);
+  }
+  // Painel "Treinadores" no online: você, quem confirmou o time e quem está conectado agora.
+  function onlineCoachState(index) {
+    const coach = online.summary?.coaches?.[index];
+    if (!coach) return index === online.index ? 'você' : '—';
+    return (index === online.index ? 'você · ' : '') + (coach.ready ? 'pronto' : 'escalando') + (coach.online ? ' · online' : '');
+  }
+  function onlineWaitModal() {
+    const sum = online.summary || { coaches: [] }, agendado = sum.mode === 'agendado';
+    const list = '<ol class="turn-order">' + sum.coaches.map(coach => {
+      const state = coach.ready ? 'done' : 'wait';
+      return '<li class="' + state + '"><i>' + (coach.ready ? '✓' : coach.index + 1) + '</i>' + esc(coach.name) + '<small>' + (coach.ready ? 'pronto' : 'escalando') + (coach.online ? ' · online' : '') + '</small></li>';
+    }).join('') + '</ol>';
+    const next = sum.nextRoundAt ? new Date(sum.nextRoundAt).toLocaleString('pt-BR', { weekday: 'short', hour: '2-digit', minute: '2-digit' }) : '';
+    return { title: agendado ? 'Time confirmado' : 'Aguardando os treinadores',
+      body: '<div class="handoff turn-handoff"><p class="who">' + (agendado ? 'A rodada será jogada <b>' + esc(next) + '</b>, com ou sem todos online.' : 'A rodada começa quando todos confirmarem.') + '</p>' + list +
+        '<p class="muted">' + (online.connected === false ? 'Reconectando ao servidor… ' : '') + 'Para mudar o time, cancele o pronto.</p><div class="actions spaced">' + btn('Cancelar pronto', 'oc-unready', '', '') +
+        (agendado && sum.me === 0 ? btn('Jogar a rodada agora', 'oc-play-now', '', 'primary') : '') + '</div></div>' };
+  }
+  window.BrasfcOnlineCareer?.setApp({
+    play: id => playOnline(id).catch(fail),
+    crest: id => { const club = activeCatalog().clubs?.[id]; return club ? crest(club, 'small') : ''; },
+    announce: (message, error) => announce(message, error),
+  });
   const onlineHooks = {
     localSaves: () => saves,
     readLocal: target => saveStore.load(target),
@@ -4847,6 +5123,7 @@
   };
   async function dispatch(action, value) {
     if (action.startsWith('online-') && window.BrasfcOnline) { await BrasfcOnline.act(action, value); return; }
+    if (live?.replay && ['live-subs', 'live-advanced', 'live-assistant', 'live-tactic'].includes(action)) { announce('Rodada oficial do servidor: aqui você assiste. Mudanças durante o jogo online chegam com o Ultra Pitch Online.'); return; }
     switch (action) {
       case 'route': modal = null; stopLive(); navigate(value); break;
       case 'menu': modal = null; navigate('home'); break;
@@ -5032,6 +5309,8 @@
       case 'graphics': await cinema.openSettings(); break;
       case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;
+      case 'oc-unready': if (online) await onlineReady(false); break;
+      case 'oc-play-now': if (online) { modal = null; await OC().playNow(online.id); await onlineCatchUp(); } break;
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
@@ -5095,6 +5374,7 @@
       }
       case 'advance': {
         swapPick = '';
+        if (online) { await onlineReady(true); break; }
         // O treino da semana é aplicado e salvo junto com a vez; a animação só mostra o relatório pronto.
         const trainee = selectedClub(), seenReport = trainee?.ct?.last;
         const outcome = V2.submitTurn(career, { live: true });
@@ -5239,6 +5519,12 @@
         if (!live?.done || screensRunning()) return;
         const before = snapshot();
         const played = career.results.length, mineClub = selectedClub();
+        if (online && live.replay) {
+          V2.finishRound(career, live.round);
+          stopLive();
+          await onlineFinish(before, played);
+          break;
+        }
         V2.finishRound(career, live.round);
         delete career.liveLog;
         V2Packs.repairCareerPositions(career, imported);
@@ -5257,6 +5543,12 @@
       case 'postgame-done': postGame = null; postMore = false; view = 'lineup'; render(); break;
       case 'postgame-more': postMore = !postMore; render(); break;
       case 'next-season': {
+        if (online) {
+          // A virada de temporada é do servidor: o primeiro treinador que pedir vira para todos.
+          await onlineSync();
+          try { await OC().commands(online.id, [{ fn: 'nextSeason' }], online.version); } catch (error) { if (!/não terminou/.test(error.message)) throw error; }
+          await onlineReload('Temporada ' + career.year + ' iniciada.'); currentCompetition = ''; break;
+        }
         const before = snapshot();
         V2.nextSeason(career); currentCompetition = ''; await remember(true); render(); announce('Temporada ' + career.year + ' iniciada.');
         moments(before);
@@ -5363,6 +5655,7 @@
           const signed = V2.activateReleaseClause(career, modal.from, club.id, player.id, modal.terms);
           modal = null; selected = null; await remember(true); render(); announce(signed.player.name + ' contratado pela multa.'); break;
         }
+        if (isHuman(modal.from) && online) throw Error('Propostas a outro treinador ainda não estão no modo online: negocie com os clubes do computador.');
         if (isHuman(modal.from)) {
           // Proposta a outro treinador: a tela passa para ele responder e depois volta.
           career.offers ||= [];

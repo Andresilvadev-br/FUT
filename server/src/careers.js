@@ -1,0 +1,211 @@
+// Lobby das carreiras online (Fase 03): criar, convidar, entrar, escolher clube e começar. Depois do início, cada
+// carreira é um Durable Object (CareerRoom) que guarda o jogo e roda as rodadas; aqui o Worker só confere quem pode.
+import { fail, newId, now, rateLimit, clientIp, audit } from './http.js';
+import { readGz, catalogKey } from './catalog.js';
+
+const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const inviteCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
+const MODES = ['classico', 'agendado'];
+export const ROUNDS_PER_DAY = { 1: ['20:00'], 3: ['12:00', '18:00', '22:00'], 5: ['10:00', '13:00', '16:00', '19:00', '22:00'], 10: ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30', '17:00', '18:30', '20:00', '21:30'] };
+
+let manifestCache = null, manifestAt = 0;
+export async function manifest(env) {
+  if (manifestCache && now() - manifestAt < 300_000) return manifestCache;
+  const obj = await env.SAVES.get('catalogo/manifest-atual.json');
+  if (!obj) fail(503, 'catalog_missing', 'O banco de times online ainda não foi publicado.');
+  manifestCache = await obj.json(); manifestAt = now();
+  return manifestCache;
+}
+const clubCache = new Map();
+async function countryClubs(env, version, code) {
+  const key = version + ':' + code;
+  if (!clubCache.has(key)) {
+    const list = await readGz(env.SAVES, catalogKey(version, 'pais-' + code));
+    if (!list) fail(400, 'bad_country', 'País fora do banco online.');
+    const clubs = Object.values(list).filter(c => !c.guest).map(c => ({ id: c.id, name: c.name, division: c.division, strength: c.strength, state: c.state || null }));
+    if (clubCache.size > 12) clubCache.delete(clubCache.keys().next().value);
+    clubCache.set(key, clubs);
+  }
+  return clubCache.get(key);
+}
+const cleanName = (value, fallback) => {
+  const text = String(value ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32);
+  return text || fallback;
+};
+async function usernameOf(env, accountId) {
+  const row = await env.DB.prepare('SELECT username, display_name FROM profiles WHERE account_id = ?').bind(accountId).first();
+  return row || { username: '', display_name: 'Treinador' };
+}
+async function careerRow(env, id) {
+  const row = await env.DB.prepare('SELECT * FROM online_careers WHERE id = ?').bind(id).first();
+  if (!row) fail(404, 'career_not_found', 'Carreira não encontrada.');
+  return row;
+}
+async function members(env, id) {
+  const { results } = await env.DB.prepare('SELECT m.account_id, m.coach_name, m.club_id, m.joined_at, p.username FROM career_members m LEFT JOIN profiles p ON p.account_id = m.account_id WHERE m.career_id = ? ORDER BY m.joined_at').bind(id).all();
+  return results;
+}
+function view(row, list, accountId) {
+  return {
+    id: row.id, name: row.name, status: row.status, mode: row.mode, schedule: row.schedule ? JSON.parse(row.schedule) : null,
+    countries: JSON.parse(row.countries), maxCoaches: row.max_coaches, catalogVersion: row.catalog_version,
+    owner: row.owner_id === accountId, inviteCode: list.some(m => m.account_id === accountId) ? row.invite_code : undefined,
+    createdAt: row.created_at, startedAt: row.started_at,
+    coaches: list.map(m => ({ name: m.coach_name, username: m.username || '', clubId: m.club_id, owner: m.account_id === row.owner_id, me: m.account_id === accountId })),
+  };
+}
+export async function requireMember(env, id, accountId) {
+  const row = await careerRow(env, id);
+  const me = await env.DB.prepare('SELECT 1 FROM career_members WHERE career_id = ? AND account_id = ?').bind(id, accountId).first();
+  if (!me) fail(403, 'not_member', 'Você não está nesta carreira.');
+  return row;
+}
+
+export async function catalogInfo(env) { return manifest(env); }
+export async function clubs(env, auth, id, code) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (!JSON.parse(row.countries).includes(code)) fail(400, 'bad_country', 'Este país não está na carreira.');
+  return { country: code, clubs: await countryClubs(env, row.catalog_version, code) };
+}
+
+export async function create(req, env, auth, input) {
+  await rateLimit(env, 'career-create:' + auth.accountId, 10, 86_400_000);
+  const info = await manifest(env);
+  const codes = new Set(info.countries.map(c => c.code));
+  const countries = [...new Set(Array.isArray(input.countries) ? input.countries : [])];
+  if (!countries.length || countries.length > 8 || !countries.every(c => codes.has(c))) fail(400, 'bad_countries', 'Escolha de 1 a 8 países do banco.');
+  const mode = MODES.includes(input.mode) ? input.mode : fail(400, 'bad_mode', 'Modo inválido.');
+  let schedule = null;
+  if (mode === 'agendado') {
+    const times = ROUNDS_PER_DAY[input.roundsPerDay];
+    if (!times) fail(400, 'bad_schedule', 'Escolha 1, 3, 5 ou 10 rodadas por dia.');
+    schedule = { roundsPerDay: Number(input.roundsPerDay), times };
+  }
+  const max = Number(input.maxCoaches);
+  if (!Number.isInteger(max) || max < 2 || max > 10) fail(400, 'bad_max', 'De 2 a 10 treinadores.');
+  const { results } = await env.DB.prepare("SELECT COUNT(*) AS n FROM online_careers WHERE owner_id = ? AND status != 'ended'").bind(auth.accountId).all();
+  if (results[0].n >= 5) fail(409, 'too_many_careers', 'Você já tem 5 carreiras online abertas.');
+  const id = newId('car_'), t = now(), profile = await usernameOf(env, auth.accountId);
+  const seed = crypto.getRandomValues(new Uint32Array(1))[0] % 2_000_000_000;
+  const name = cleanName(input.name, 'Carreira de ' + profile.display_name);
+  const coachName = cleanName(input.coachName, profile.display_name);
+  for (let attempt = 0; ; attempt++) {
+    try {
+      await env.DB.batch([
+        env.DB.prepare('INSERT INTO online_careers (id, name, owner_id, status, mode, schedule, countries, max_coaches, invite_code, catalog_version, seed, created_at, updated_at) VALUES (?, ?, ?, \'lobby\', ?, ?, ?, ?, ?, ?, ?, ?, ?)')
+          .bind(id, name, auth.accountId, mode, schedule && JSON.stringify(schedule), JSON.stringify(countries), max, inviteCode(), info.version, seed, t, t),
+        env.DB.prepare('INSERT INTO career_members (career_id, account_id, coach_name, joined_at) VALUES (?, ?, ?, ?)').bind(id, auth.accountId, coachName, t),
+      ]);
+      break;
+    } catch (error) { if (attempt > 3 || !/UNIQUE/.test(String(error))) throw error; }
+  }
+  await audit(env, auth.accountId, 'career.create', { id, mode, countries });
+  return get(env, auth, id);
+}
+export async function list(env, auth) {
+  const { results } = await env.DB.prepare('SELECT c.* FROM online_careers c JOIN career_members m ON m.career_id = c.id WHERE m.account_id = ? ORDER BY c.updated_at DESC LIMIT 50').bind(auth.accountId).all();
+  const out = [];
+  for (const row of results) out.push(view(row, await members(env, row.id), auth.accountId));
+  return { careers: out };
+}
+export async function get(env, auth, id) {
+  const row = await requireMember(env, id, auth.accountId);
+  return view(row, await members(env, id), auth.accountId);
+}
+export async function join(req, env, auth, input) {
+  await rateLimit(env, 'career-join:' + clientIp(req), 30, 3_600_000);
+  const code = String(input.code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+  const row = await env.DB.prepare('SELECT * FROM online_careers WHERE invite_code = ?').bind(code).first();
+  if (!row) fail(404, 'bad_invite', 'Convite não encontrado. Confira o código.');
+  const list = await members(env, row.id);
+  if (list.some(m => m.account_id === auth.accountId)) return view(row, list, auth.accountId);
+  if (row.status !== 'lobby') fail(409, 'already_started', 'Esta carreira já começou.');
+  if (list.length >= row.max_coaches) fail(409, 'career_full', 'A carreira está cheia.');
+  const profile = await usernameOf(env, auth.accountId);
+  await env.DB.batch([
+    env.DB.prepare('INSERT INTO career_members (career_id, account_id, coach_name, joined_at) VALUES (?, ?, ?, ?)').bind(row.id, auth.accountId, cleanName(input.coachName, profile.display_name), now()),
+    env.DB.prepare('UPDATE online_careers SET updated_at = ? WHERE id = ?').bind(now(), row.id),
+  ]);
+  return get(env, auth, row.id);
+}
+export async function pickClub(env, auth, id, input) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.status !== 'lobby') fail(409, 'already_started', 'A carreira já começou: o clube muda pelo mercado de técnicos.');
+  const clubId = input.clubId === null ? null : String(input.clubId || '');
+  if (clubId !== null) {
+    const countries = JSON.parse(row.countries);
+    let found = false;
+    for (const code of countries) if ((await countryClubs(env, row.catalog_version, code)).some(c => c.id === clubId)) { found = true; break; }
+    if (!found) fail(400, 'bad_club', 'Clube fora dos países da carreira.');
+  }
+  try {
+    await env.DB.prepare('UPDATE career_members SET club_id = ?, coach_name = COALESCE(?, coach_name) WHERE career_id = ? AND account_id = ?')
+      .bind(clubId, input.coachName ? cleanName(input.coachName, 'Treinador') : null, id, auth.accountId).run();
+  } catch (error) {
+    if (/UNIQUE/.test(String(error))) fail(409, 'club_taken', 'Outro treinador já escolheu este clube.');
+    throw error;
+  }
+  return get(env, auth, id);
+}
+export async function leave(env, auth, id, target) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.status !== 'lobby') fail(409, 'already_started', 'Depois do início, a saída é pelo pedido de demissão no jogo.');
+  const who = target || auth.accountId;
+  if (who !== auth.accountId && row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Só o dono remove treinadores.');
+  if (who === row.owner_id) {
+    // O dono saindo apaga o lobby inteiro.
+    await env.DB.prepare('DELETE FROM online_careers WHERE id = ?').bind(id).run();
+    return { deleted: true };
+  }
+  await env.DB.prepare('DELETE FROM career_members WHERE career_id = ? AND account_id = ?').bind(id, who).run();
+  return { left: true };
+}
+export async function start(env, auth, id) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Só quem criou a carreira pode começar.');
+  if (row.status !== 'lobby') fail(409, 'already_started', 'Esta carreira já começou.');
+  const list = await members(env, id);
+  if (list.some(m => !m.club_id)) fail(409, 'missing_clubs', 'Todos os treinadores precisam escolher um clube.');
+  // Marca como iniciando antes de criar a sala: dois cliques não criam duas carreiras.
+  const claimed = await env.DB.prepare("UPDATE online_careers SET status = 'running', started_at = ?, updated_at = ? WHERE id = ? AND status = 'lobby'").bind(now(), now(), id).run();
+  if (!claimed.meta.changes) fail(409, 'already_started', 'Esta carreira já começou.');
+  const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+  const res = await stub.fetch('https://sala/start', { method: 'POST', body: JSON.stringify({
+    id, countries: JSON.parse(row.countries), seed: row.seed, catalogVersion: row.catalog_version, mode: row.mode, schedule: row.schedule ? JSON.parse(row.schedule) : null,
+    coaches: list.map(m => ({ accountId: m.account_id, name: m.coach_name, username: m.username || '', clubId: m.club_id })),
+  }) });
+  if (!res.ok) {
+    await env.DB.prepare("UPDATE online_careers SET status = 'lobby', started_at = NULL WHERE id = ?").bind(id).run();
+    const err = await res.json().catch(() => ({}));
+    fail(res.status === 409 ? 409 : 500, err.error || 'start_failed', err.message || 'Não foi possível começar a carreira.');
+  }
+  await audit(env, auth.accountId, 'career.start', { id });
+  return { ...(await get(env, auth, id)), room: await res.json() };
+}
+// Repassa para a sala (Durable Object) depois de conferir que a conta participa da carreira.
+export async function room(req, env, auth, id, path) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.status === 'lobby') fail(409, 'not_started', 'A carreira ainda não começou.');
+  if (path === '/play-now' && (row.owner_id !== auth.accountId || row.mode !== 'agendado')) fail(403, 'not_owner', 'Só o dono adianta a rodada, no modo agendado.');
+  const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+  const url = new URL(req.url);
+  const init = { method: req.method, headers: { 'X-Account': auth.accountId } };
+  if (req.method === 'POST') init.body = await req.text();
+  if (init.body && init.body.length > 64 * 1024) fail(413, 'too_large', 'Pedido grande demais.');
+  const res = await stub.fetch('https://sala' + path + url.search, init);
+  await env.DB.prepare('UPDATE online_careers SET updated_at = ? WHERE id = ?').bind(now(), id).run();
+  return res;
+}
+// WebSocket: o navegador não manda cabeçalho Authorization no WebSocket, então o cliente pede antes um bilhete de uso
+// único (30 s) com o token normal, e abre o socket com ele.
+export async function wsTicket(env, auth, id) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.status === 'lobby') fail(409, 'not_started', 'A carreira ainda não começou.');
+  const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+  return (await stub.fetch('https://sala/ticket', { method: 'POST', headers: { 'X-Account': auth.accountId } })).json();
+}
+export async function socket(req, env, id) {
+  if (req.headers.get('Upgrade') !== 'websocket') fail(426, 'upgrade_required', 'Use WebSocket.');
+  const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+  return stub.fetch('https://sala/ws' + new URL(req.url).search, { headers: { Upgrade: 'websocket' } });
+}

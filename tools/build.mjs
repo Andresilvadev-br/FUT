@@ -49,6 +49,7 @@ for (const [placeholder, name] of Object.entries({
   // Next Generation em movimento: tela de novidades com o estádio ao vivo, um capítulo por etapa.
   APP_NGTOUR: 'nextgen-tour.js',
   APP_ONLINE: 'online.js',
+  APP_ONLINE_CAREER: 'online-career.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');
@@ -57,6 +58,9 @@ for (const [placeholder, name] of Object.entries({
 // Versão do jogo e repositório de onde vêm as atualizações (o mesmo usado pelo BRASFC-V2.exe).
 const { version } = JSON.parse(await readFile(root + 'package.json', 'utf8'));
 const repo = process.env.BRASFC_UPDATE_REPO || 'Andresilvadev-br/FUT';
+const { engineParts, engineHash } = await import('./engine-hash.mjs');
+const await_parts = await engineParts(new URL('../src/', import.meta.url));
+html = html.replace("'__BRASFC_ENGINE__'", () => JSON.stringify(engineHash(await_parts)));
 html = html.replace("'__BRASFC_VERSION__'", JSON.stringify(version)).replace("'__BRASFC_REPO__'", JSON.stringify(repo));
 // Sintaxe nova (||=, ??=, campos e blocos estáticos de classe) rebaixada para Chrome 80 / Safari 14:
 // o APK roda em WebViews desatualizados e o site em iPhones com iOS 14 e 15. As funções novas vêm do compat.js.

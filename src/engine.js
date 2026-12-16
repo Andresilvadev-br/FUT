@@ -1586,12 +1586,12 @@ globalThis.V2 = (() => {
     const used = new Set();
     const local = club.city || STATE_NAMES[club.state] || countryName(club.country);
     const fictional = {
-      internacional: [...SPONSORS_GLOBAL].sort(() => rng() - .5),
-      nacional: [...(club.country === 'BRA' ? SPONSORS_BRA : SPONSORS)].sort(() => rng() - .5),
-      regional: [...SPONSORS_LOCAL].sort(() => rng() - .5).map(([word, kind]) => [word + ' ' + local, kind])
+      internacional: shuffled(SPONSORS_GLOBAL, rng),
+      nacional: shuffled(club.country === 'BRA' ? SPONSORS_BRA : SPONSORS, rng),
+      regional: shuffled(SPONSORS_LOCAL, rng).map(([word, kind]) => [word + ' ' + local, kind])
     };
     return sponsorScopes(club).map(scope => {
-      const licensed = licensedFor(state, club, scope).filter(def => !used.has(def.name)).sort(() => rng() - .5)[0];
+      const licensed = shuffled(licensedFor(state, club, scope).filter(def => !used.has(def.name)), rng)[0];
       if (licensed) { used.add(licensed.name); return { name: licensed.name, scope, sponsorId: licensed.id }; }
       const [name, kind] = fictional[scope].find(([entry]) => !used.has(entry)) || SPONSORS.find(([entry]) => !used.has(entry));
       used.add(name);
@@ -1695,11 +1695,11 @@ globalThis.V2 = (() => {
     };
     const k = value => Math.max(1000, Math.round(value / 1000) * 1000);
     return [scopes[0], scopes[1]].map((scope, id) => {
-      const licensed = slot === 'material' ? null : licensedFor(state, club, scope).filter(def => !used.has(def.name)).sort(() => rng() - .5)[0];
+      const licensed = slot === 'material' ? null : shuffled(licensedFor(state, club, scope).filter(def => !used.has(def.name)), rng)[0];
       let brand;
       if (licensed) brand = { name: licensed.name, scope, sponsorId: licensed.id };
       else {
-        const [name, kind] = [...pools[scope]].sort(() => rng() - .5).find(([entry]) => !used.has(entry)) || SPONSORS_KIT.find(([entry]) => !used.has(entry)) || ['Parceiro ' + local, 'grupo'];
+        const [name, kind] = shuffled(pools[scope], rng).find(([entry]) => !used.has(entry)) || SPONSORS_KIT.find(([entry]) => !used.has(entry)) || ['Parceiro ' + local, 'grupo'];
         brand = { name, scope, kind };
       }
       used.add(brand.name);
