@@ -1,0 +1,31 @@
+# BRASFC World Online · API. Nenhum identificador de conta nem segredo fica aqui:
+#  - account_id vem de `wrangler login` (ou CLOUDFLARE_ACCOUNT_ID no ambiente do dono);
+#  - database_id do D1 é preenchido pelo dono depois de `wrangler d1 create brasfc-world` (ver docs/world-online/implantacao.md).
+name = "brasfc-world"
+main = "src/index.js"
+compatibility_date = "2025-09-01"
+workers_dev = true
+
+[vars]
+# Client IDs OAuth do Google aceitos (web, Android, desktop), separados por vírgula. Client ID não é segredo.
+GOOGLE_CLIENT_IDS = ""
+GOOGLE_CLIENT_ID_WEB = ""
+# Origens do jogo que podem chamar a API (site oficial, app Android, exe do Windows).
+ALLOWED_ORIGINS = ""
+PUBLIC_URL = ""
+
+[[d1_databases]]
+binding = "DB"
+database_name = "brasfc-world"
+database_id = "PREENCHER_PELO_DONO"
+migrations_dir = "migrations"
+
+[[r2_buckets]]
+binding = "MEDIA"
+bucket_name = "brasfc-world-media"
+
+[triggers]
+crons = ["17 4 * * *"]
+
+[observability]
+enabled = true
