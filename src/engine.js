@@ -626,6 +626,8 @@ globalThis.V2 = (() => {
       team.tactic.style = 'posse';
       if (!team.tactic.corridor) team.tactic.corridor = 3;
     }
+    // Reajuste comercial de contratos ativos: somente parcelas futuras, sem crédito retroativo.
+    migrateSponsorEconomy(state);
     // Base, aposentadoria, emprego e empréstimos (saves antigos recebem os campos e a primeira peneira).
     const fresh = !state.peneira;
     ensureCareerFields(state);
@@ -1579,11 +1581,34 @@ globalThis.V2 = (() => {
       return { name, scope, kind };
     });
   }
-  // Patrocínio master: proporcional ao tamanho do clube (folha típica do nível dele), um pouco mais na elite.
+  // Revisão comercial: master 80% maior, espaços secundários mais valorizados.
+  // O porte estrutural e a exposição dão valor à marca; inflar salários não cria receita ilimitada.
+  const SPONSOR_MASTER_FACTOR = 1.8;
+  const LEGACY_SPONSOR_SHARES = { material: .14, manga: .1, costas: .08 };
+  function migrateSponsorEconomy(state) {
+    if (state.sponsorEdition === 2) return;
+    const round = n => n > 0 ? Math.max(1000, Math.round(n / 1000) * 1000) : 0;
+    for (const club of Object.values(state.clubs)) {
+      const upgrade = (deal, factor) => {
+        if (!deal || deal.until < state.year) return;
+        deal.perRound = round(deal.perRound * factor);
+        deal.winBonus = round((deal.winBonus || 0) * factor);
+      };
+      upgrade(club.sponsor, SPONSOR_MASTER_FACTOR);
+      for (const [slot, info] of Object.entries(SPONSOR_SLOTS)) {
+        upgrade(club.slotSponsors?.[slot], SPONSOR_MASTER_FACTOR * info.share / LEGACY_SPONSOR_SHARES[slot]);
+      }
+    }
+    state.sponsorEdition = 2;
+  }
+  // Patrocínio master: porte, divisão, exposição e folha dentro de limites sustentáveis.
   function sponsorBase(state, club) {
     const league = state.leagues[club.country + '-' + club.division];
     const tv = league?.tv || leagueTv(state, league || { table: { [club.id]: {} } });
-    return Math.round(Math.max(tv * .3, Math.max(typicalPayroll(club), wagesOf(club)) * (club.division === 1 ? .35 : .38) * clamp(.9 + .06 * audience(state, club), 1, 1.4)) / 1000) * 1000;
+    const typical = typicalPayroll(club);
+    const commercialPayroll = clamp(wagesOf(club), typical, typical * 1.25);
+    const exposure = clamp(.9 + .06 * audience(state, club), 1, 1.3);
+    return Math.round(Math.max(tv * .3, commercialPayroll * (club.division === 1 ? .35 : .38) * exposure) * SPONSOR_MASTER_FACTOR / 1000) * 1000;
   }
   function sponsorOffers(state, club) {
     const base = sponsorBase(state, club);
@@ -1633,7 +1658,7 @@ globalThis.V2 = (() => {
   }
   // Outros espaços da camisa: material esportivo, manga e costas. Cada um tem duas propostas por temporada
   // (fixo maior ou fixo menor + bônus por vitória) e vale uma fração do master.
-  const SPONSOR_SLOTS = { material: { label: 'Material esportivo', share: .14 }, manga: { label: 'Manga', share: .1 }, costas: { label: 'Costas', share: .08 } };
+  const SPONSOR_SLOTS = { material: { label: 'Material esportivo', share: .22 }, manga: { label: 'Manga', share: .18 }, costas: { label: 'Costas', share: .16 } };
   const SPONSORS_KIT = [['Ritmo Sport', 'esporte'], ['Trama Esportes', 'esporte'], ['Ataque Uniformes', 'esporte'], ['Kanguru Sport', 'esporte'], ['Arena Têxtil', 'esporte']];
   const slotActive = (state, club, slot) => club.slotSponsors?.[slot] && club.slotSponsors[slot].until >= state.year ? club.slotSponsors[slot] : null;
   function slotOffers(state, club, slot) {
