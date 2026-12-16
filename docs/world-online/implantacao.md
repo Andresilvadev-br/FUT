@@ -31,7 +31,7 @@ Nenhuma credencial fica no repositório. Estes passos são feitos pelo dono, na 
    npx wrangler d1 migrations apply brasfc-world --remote
    ```
 
-## 2. Google (console.cloud.google.com → APIs e serviços → Credenciais)
+## 2. Google (opcional: as contas com usuário e senha já funcionam sem isto)
 
 1. Configure a tela de consentimento OAuth com o nome BRASFC, os escopos `openid`, `email` e `profile`, e a política de privacidade.
 2. Crie um **ID do cliente OAuth do tipo "Aplicativo da Web"**:
@@ -40,8 +40,10 @@ Nenhuma credencial fica no repositório. Estes passos são feitos pelo dono, na 
 3. Preencha em `wrangler.toml`. Client ID não é segredo:
    - `GOOGLE_CLIENT_IDS = "<id-web>"`
    - `GOOGLE_CLIENT_ID_WEB = "<id-web>"`
-   - `ALLOWED_ORIGINS = "https://brasfc.pages.dev"`
-   - `PUBLIC_URL = "https://<sua-api>"`
+
+Sempre preencha também:
+- `ALLOWED_ORIGINS = "https://brasfc.pages.dev"`
+- `PUBLIC_URL = "https://<sua-api>"`
 
 ## 3. Publicar a API
 

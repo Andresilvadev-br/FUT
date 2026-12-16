@@ -12,10 +12,16 @@ export function normalizeUsername(raw) {
   return u;
 }
 
+export function cleanDisplayName(raw) {
+  const name = clean(raw, 32);
+  if (name.length < 2) fail(400, 'bad_display_name', 'O nome de exibição precisa de pelo menos 2 letras.');
+  return name;
+}
+
 function profileFields(input, current) {
   const out = {};
   if (input.username !== undefined) out.username = normalizeUsername(input.username);
-  if (input.displayName !== undefined) { out.display_name = clean(input.displayName, 32); if (out.display_name.length < 2) fail(400, 'bad_display_name', 'O nome de exibição precisa de pelo menos 2 letras.'); }
+  if (input.displayName !== undefined) out.display_name = cleanDisplayName(input.displayName);
   if (input.bio !== undefined) out.bio = clean(input.bio, 280);
   if (input.favoriteClub !== undefined) {
     const v = input.favoriteClub === null ? null : String(input.favoriteClub);
@@ -131,7 +137,7 @@ export async function deleteAccount(env, auth) {
   await env.DB.batch([
     env.DB.prepare('DELETE FROM profiles WHERE account_id = ?').bind(auth.accountId),
     env.DB.prepare("UPDATE sessions SET revoked_at = ?, revoke_reason = 'account_deleted' WHERE account_id = ? AND revoked_at IS NULL").bind(now(), auth.accountId),
-    env.DB.prepare("UPDATE accounts SET status = 'deleted', email = NULL WHERE id = ?").bind(auth.accountId),
+    env.DB.prepare("UPDATE accounts SET status = 'deleted', email = NULL, password_hash = NULL, password_salt = NULL, recovery_hash = NULL WHERE id = ?").bind(auth.accountId),
   ]);
   await audit(env, auth.accountId, 'account_deleted');
   return { ok: true };

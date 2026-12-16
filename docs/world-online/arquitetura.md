@@ -47,7 +47,32 @@ Bundle do servidor: 633 KiB, 165 KiB comprimido. O limite é 10 MB no plano pago
    - **Até lá, o servidor limita** o tamanho das carreiras online (países e treinadores) a valores medidos. Não presumimos que caibam.
 3. **A CPU é aceitável.** A rodada agendada roda num Alarm do Durable Object, sem ninguém online. Jogo ao vivo (Ultra Pitch Online) simula e transmite os eventos; os clientes só desenham.
 
-## 4. Login com Google
+## 4. Contas: usuário e senha (padrão) e Google (opcional)
+
+### Usuário e senha (ativo)
+
+- **Criar conta:** `POST /v1/auth/register {username, displayName, password, device}`. A conta e o perfil nascem juntos, já com a sessão do aparelho.
+- **Regras da senha:**
+  - pelo menos 8 caracteres;
+  - uma letra maiúscula;
+  - um número;
+  - um caractere especial;
+  - no máximo 128 caracteres;
+  - não pode conter o nome de usuário.
+- **Armazenamento:** a senha nunca é guardada. O servidor guarda só o PBKDF2-SHA256 dela, com 100 mil iterações (o máximo aceito pelo runtime dos Workers) e um sal aleatório por conta. A comparação é feita em tempo constante.
+- **Entrar:** `POST /v1/auth/login`. Senha errada e usuário inexistente dão a mesma resposta, no mesmo tempo, para não revelar quem tem conta. Há limite de tentativas por IP e também por usuário, então trocar de IP não ajuda a adivinhar.
+- **Esqueci a senha:** não há e-mail, então na criação da conta o jogador recebe um **código de recuperação**, mostrado uma única vez (16 caracteres, cerca de 80 bits). Com `POST /v1/auth/recover`:
+  - a senha é trocada;
+  - todos os aparelhos são desconectados;
+  - um código novo é gerado.
+- **Trocar a senha:** `PUT /v1/me/password` exige a senha atual e desconecta os outros aparelhos.
+- **Novo código de recuperação:** `POST /v1/me/recovery-code` exige a senha.
+- **Excluir a conta:** apaga senha, código, perfil e imagens, e libera o nome de usuário.
+
+### Login com Google (pronto, desligado)
+
+Fica ativo quando `GOOGLE_CLIENT_IDS` é preenchido. `GET /v1/auth/methods` diz ao jogo quais formas de entrar estão ligadas.
+
 
 - A identidade é o `sub` do Google: um `sub` corresponde a uma conta BRASFC em qualquer aparelho. O e-mail é guardado só se o Google o confirmou, e nunca aparece em perfis.
 - O servidor verifica o ID token sem bibliotecas (`server/src/google.js`):
@@ -89,7 +114,10 @@ Quem só vê a URL (por exemplo, no histórico do navegador) não consegue resga
 | Método | Rota | Autenticação |
 |---|---|---|
 | GET | `/v1/health` | — |
-| POST | `/v1/auth/google` | — |
+| POST | `/v1/auth/register`, `/v1/auth/login`, `/v1/auth/recover` | — |
+| GET | `/v1/auth/methods` | — |
+| PUT, POST | `/v1/me/password`, `/v1/me/recovery-code` | Bearer |
+| POST | `/v1/auth/google` (se ligado) | — |
 | POST | `/v1/auth/link`, `/v1/auth/link/complete`, `/v1/auth/link/claim` | — |
 | GET | `/entrar?ticket=` (página de login) | — |
 | POST | `/v1/auth/refresh` | — |
@@ -103,9 +131,10 @@ Erros têm sempre a forma `{error: "codigo_estavel", message: "texto em portugu�
 
 ## 7. Testes (`cd server && npm test`)
 
-O Worker real roda no workerd com D1 e R2 locais. Só a borda do Google é simulada: um par RSA gerado no teste assina ID tokens no formato do Google, e o JWKS é servido por `outboundService`. Os 12 testes cobrem:
+O Worker real roda no workerd com D1 e R2 locais. Só a borda do Google é simulada: um par RSA gerado no teste assina ID tokens no formato do Google, e o JWKS é servido por `outboundService`. Os 19 testes cobrem:
 
-- conta única por `sub` e vários aparelhos;
+- regras da senha, criação de conta, nome único, resposta igual para usuário inexistente, limite de tentativas por usuário e por IP, recuperação por código, troca de senha;
+- conta única por `sub` do Google e vários aparelhos;
 - tokens falsos, adulterados, de outro app, vencidos ou de outro emissor;
 - rotação e reuso de token de renovação;
 - logout e remoção de aparelho, inclusive a tentativa de remover aparelho de outra conta;
@@ -141,7 +170,7 @@ O custo inicial realista é **US$ 5/mês**, e cresce de forma linear e previsív
 
 | Fase | Entrega |
 |---|---|
-| 01 | Servidor, Google, contas, sessões, perfis, testes, arquitetura (**esta**) |
+| 01 | Servidor, contas com usuário e senha (Google opcional), sessões, perfis, testes, arquitetura (**esta**) |
 | 02 | Save na nuvem (R2, versões, conflito entre aparelhos) e tela de conta no jogo |
 | 03 | Carreira online em Durable Object, lobby, convite, escolha de clube com o seletor atual, arquivamento de resultados |
 | 04 | Multiplayer clássico: sala de prontos, todos confirmam |

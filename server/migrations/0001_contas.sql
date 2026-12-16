@@ -1,10 +1,14 @@
 -- BRASFC World Online · Fase 01: contas, perfis, sessões e auditoria (Cloudflare D1 / SQLite).
--- A identidade é a conta Google (sub, permanente): um sub = uma conta BRASFC, em qualquer aparelho.
+-- Entrada por nome de usuário + senha. Login Google opcional (desligado enquanto GOOGLE_CLIENT_IDS estiver vazio).
 
 CREATE TABLE accounts (
   id            TEXT PRIMARY KEY,               -- identificador interno (acc_...)
-  google_sub    TEXT NOT NULL UNIQUE,           -- identidade permanente do Google
-  email         TEXT,                           -- só para contato/recuperação; nunca público
+  google_sub    TEXT UNIQUE,                    -- identidade do Google, quando a conta usa login Google
+  email         TEXT,                           -- só do Google; nunca público
+  password_hash TEXT,                           -- PBKDF2-SHA256 (nunca a senha)
+  password_salt TEXT,
+  password_iter INTEGER,
+  recovery_hash TEXT,                           -- SHA-256 do código de recuperação (mostrado uma vez ao jogador)
   created_at    INTEGER NOT NULL,
   last_login_at INTEGER NOT NULL,
   status        TEXT NOT NULL DEFAULT 'active'  -- active | suspended | deleted

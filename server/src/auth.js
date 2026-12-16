@@ -6,7 +6,7 @@ import { verifyGoogleIdToken } from './google.js';
 const ACCESS_MS = 60 * 60 * 1000, REFRESH_MS = 60 * 24 * 60 * 60 * 1000, TICKET_MS = 10 * 60 * 1000;
 const PLATFORMS = new Set(['windows', 'android', 'web']);
 
-function device(input) {
+export function device(input) {
   const platform = PLATFORMS.has(input?.platform) ? input.platform : fail(400, 'bad_platform', 'Plataforma desconhecida.');
   const name = String(input?.name || '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, 60) || ({ windows: 'Computador', android: 'Celular', web: 'Navegador' })[platform];
   return { platform, name };
@@ -22,7 +22,7 @@ async function accountFor(env, google) {
   return row.id;
 }
 
-async function openSession(env, accountId, dev) {
+export async function openSession(env, accountId, dev) {
   const t = now(), id = newId('ses_'), access = randomToken('bat_'), refresh = randomToken('brt_');
   await env.DB.prepare(`INSERT INTO sessions (id, account_id, access_hash, access_expires, refresh_hash, refresh_expires, device_name, platform, created_at, last_seen_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).bind(id, accountId, await sha256(access), t + ACCESS_MS, await sha256(refresh), t + REFRESH_MS, dev.name, dev.platform, t, t).run();
@@ -30,13 +30,17 @@ async function openSession(env, accountId, dev) {
   return { sessionId: id, accessToken: access, refreshToken: refresh, expiresIn: ACCESS_MS / 1000 };
 }
 
-async function sessionPayload(env, accountId, tokens) {
+export async function sessionPayload(env, accountId, tokens) {
   const profile = await env.DB.prepare('SELECT username FROM profiles WHERE account_id = ?').bind(accountId).first();
   return { ...tokens, accountId, needsProfile: !profile };
 }
 
 // Web (site/PWA): o botão do Google roda na própria página e entrega o ID token direto.
+const googleOn = env => !!(env.GOOGLE_CLIENT_IDS || '').trim();
+const requireGoogle = env => googleOn(env) || fail(404, 'google_disabled', 'O login com Google não está ativo.');
+
 export async function loginWithGoogle(req, env, input) {
+  requireGoogle(env);
   await rateLimit(env, 'login:' + clientIp(req), 20, 60_000);
   const google = await verifyGoogleIdToken(input.idToken, env);
   const accountId = await accountFor(env, google);
@@ -46,6 +50,7 @@ export async function loginWithGoogle(req, env, input) {
 // Windows e Android: o Google não permite login dentro do WebView. O app cria um ticket guardando um segredo só dele
 // (verifier), abre o navegador do sistema na página de login e depois resgata o ticket provando que conhece o segredo.
 export async function createTicket(req, env, input) {
+  requireGoogle(env);
   await rateLimit(env, 'ticket:' + clientIp(req), 20, 60_000);
   if (typeof input.challenge !== 'string' || !/^[a-f0-9]{64}$/.test(input.challenge)) fail(400, 'bad_challenge', 'Desafio inválido.');
   const dev = device(input.device), id = randomToken('lnk_', 24), t = now();
@@ -56,6 +61,7 @@ export async function createTicket(req, env, input) {
 
 // A página de login (navegador do sistema) confirma o ticket com o ID token do Google.
 export async function completeTicket(req, env, input) {
+  requireGoogle(env);
   await rateLimit(env, 'complete:' + clientIp(req), 20, 60_000);
   const google = await verifyGoogleIdToken(input.idToken, env);
   const ticket = await env.DB.prepare('SELECT * FROM login_tickets WHERE id = ?').bind(String(input.ticket || '')).first();
@@ -69,6 +75,7 @@ export async function completeTicket(req, env, input) {
 
 // O app consulta até o Google confirmar; o ticket só vira sessão uma vez e só para quem tem o segredo.
 export async function claimTicket(req, env, input) {
+  requireGoogle(env);
   await rateLimit(env, 'claim:' + clientIp(req), 120, 60_000);
   const ticket = await env.DB.prepare('SELECT * FROM login_tickets WHERE id = ?').bind(String(input.ticket || '')).first();
   if (!ticket || ticket.expires_at < now()) fail(410, 'ticket_expired', 'O login expirou. Tente de novo.');

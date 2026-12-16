@@ -3,9 +3,16 @@ import { ApiError, cors, json, body, fail } from './http.js';
 import * as auth from './auth.js';
 import * as profiles from './profiles.js';
 import { loginPage } from './login-page.js';
+import * as password from './password.js';
 
 const routes = [
   ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', time: Date.now() })],
+  ['POST', /^\/v1\/auth\/register$/, async (req, env) => json(await password.register(req, env, await body(req, 8 * 1024)), 201)],
+  ['POST', /^\/v1\/auth\/login$/, async (req, env) => json(await password.login(req, env, await body(req, 8 * 1024)))],
+  ['POST', /^\/v1\/auth\/recover$/, async (req, env) => json(await password.recover(req, env, await body(req, 8 * 1024)))],
+  ['PUT', /^\/v1\/me\/password$/, async (req, env) => json(await password.changePassword(env, await auth.authenticate(req, env), await body(req, 8 * 1024)))],
+  ['POST', /^\/v1\/me\/recovery-code$/, async (req, env) => json(await password.newRecoveryCode(env, await auth.authenticate(req, env), await body(req, 8 * 1024)))],
+  ['GET', /^\/v1\/auth\/methods$/, async (req, env) => json({ password: true, google: !!(env.GOOGLE_CLIENT_IDS || '').trim() })],
   ['POST', /^\/v1\/auth\/google$/, async (req, env) => json(await auth.loginWithGoogle(req, env, await body(req)))],
   ['POST', /^\/v1\/auth\/link$/, async (req, env) => json(await auth.createTicket(req, env, await body(req)), 201)],
   ['POST', /^\/v1\/auth\/link\/complete$/, async (req, env) => json(await auth.completeTicket(req, env, await body(req)))],
