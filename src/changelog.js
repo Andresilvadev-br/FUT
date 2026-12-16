@@ -3,6 +3,33 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.16.0',
+    date: '2026-12-16',
+    title: 'Next Generation · Etapa 10 de 15: Ultra Cinematic, a abertura da transmissão',
+    summary: 'Antes da bola rolar, o jogo agora abre como uma transmissão de TV: uma tomada aérea mostra o estádio inteiro com a esplanada, o estacionamento e as ruas (que as arquibancadas grandes escondiam), os ônibus das duas delegações descem a avenida com batedores e um selo AO VIVO apresenta o estádio e o confronto. Depois os times saem do túnel com as escalações na tela, e os replays dos gols variam o ângulo.',
+    highlights: [
+      { demo: 'steps', title: 'Tomada aérea com AO VIVO', text: 'Câmera alta e afastada que se aproxima devagar do estádio: dá para ver a praça, o estacionamento, a cidade e os ônibus das delegações chegando. Um toque na tela pula; dá para desligar em Personalizar.' },
+      { demo: 'steps', title: 'Escalações e replays em ângulos', text: 'Na entrada pelo túnel, as duas escalações aparecem nas laterais com número e nome, nas cores dos clubes. Cada replay usa um ângulo diferente do anterior: câmera principal, plano aberto ou atrás do gol.' }
+    ],
+    novidades: [
+      'Abertura da transmissão (cerca de 8 segundos) antes da entrada dos times: tomada aérea do estádio e do entorno, com aproximação lenta.',
+      'Chegada das delegações: os ônibus dos dois clubes descem a avenida escoltados por viaturas e encostam na baía.',
+      'Selo AO VIVO com o nome do estádio e o confronto, nas cores dos clubes.',
+      'Quadro das escalações (número e nome) nas laterais durante a entrada pelo túnel.',
+      'Replays em três ângulos que se revezam: câmera principal, plano aberto e atrás do gol, com o nome do ângulo no selo.',
+      'Nova opção em Personalizar: "Abertura da transmissão (vista aérea, chegada e escalações)".'
+    ],
+    melhorias: [
+      'Um toque na tela pula a abertura e vai direto para a entrada dos times; o relógio da partida só começa depois, como já era na entrada.',
+      'A abertura só aparece na tela de um jogo; no MultiView os jogos começam pela entrada, como antes.'
+    ],
+    otimizacoes: [
+      'A vista aérea reaproveita a planta do estádio da câmera normal: o entorno vivo (carros e torcedores chegando) não recomeça na troca de câmera.',
+      'As camadas paradas são refeitas só duas vezes (ao entrar e ao sair da tomada aérea), escondidas pela faixa de transição.'
+    ],
+    correcoes: []
+  },
+  {
     version: '2.15.0',
     date: '2026-12-15',
     title: 'Next Generation · Etapa 9 de 15: Living Touchline, a beira do campo viva',

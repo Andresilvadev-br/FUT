@@ -3508,7 +3508,8 @@
       if (live.slow && performance.now() < live.slow.until) { root.classList.add('slowmo'); root.querySelector('.upx-stage')?.setAttribute('data-slow', '1x · ' + live.slow.label); }
       if (!live.mmFeed[index]) live.mmFeed[index] = V2.liveView(entry.match).highlights.slice(-24).reverse().map(item => ({ min: item.label, type: item.type, side: item.side, text: highlightText(item) }));
       mobilePaintOne(mm);
-      if (fresh && entry.match.tick < 60) dir.start('home', { entrance: UltraPitch.get().entrance && !UltraPitch.reduced() });
+      // Abertura da transmissão (vista aérea e chegada das delegações) só na tela de um jogo; um toque pula.
+      if (fresh && entry.match.tick < 60) { const entrance = UltraPitch.get().entrance && !UltraPitch.reduced(); dir.start('home', { entrance, opening: entrance && UltraPitch.get().broadcast && roots.length === 1 ? 8 : 0 }); }
       dir.snap();
       return mm;
     });

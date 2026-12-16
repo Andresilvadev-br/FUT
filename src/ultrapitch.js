@@ -50,7 +50,7 @@ globalThis.UltraPitch = (() => {
     // Campo e jogadores
     camera: 'cinematic', tvCamera: true, replays: true, zoom: 1, playerSize: 1, playerStyle: 'disco', grass: 'listras', shadows: .7, light: .8,
     // Torcida e efeitos (o estádio em si é o do clube: menu Estádio da carreira)
-    crowdDensity: 1, crowdMotion: 1, flags: true, banners: true, bannerText: '', mosaics: true, flares: true, particles: 1, ads: true, entrance: true,
+    crowdDensity: 1, crowdMotion: 1, flags: true, banners: true, bannerText: '', mosaics: true, flares: true, particles: 1, ads: true, entrance: true, broadcast: true,
     // Áudio
     audio: { master: .6, crowd: .7, effects: .7, whistle: .6, ambience: .6, celebration: .8 },
   });
@@ -60,7 +60,7 @@ globalThis.UltraPitch = (() => {
   };
   const RANGES = { uiScale: [.8, 1.3], panelOpacity: [.4, 1], fontScale: [.85, 1.3], zoom: [.85, 1.4], playerSize: [.7, 1.5], shadows: [0, 1], light: [.3, 1],
     crowdDensity: [0, 1], crowdMotion: [0, 1], particles: [0, 1.5] };
-  const BOOLS = ['tvCamera', 'replays', 'showStats', 'showFeed', 'showNames', 'showNumbers', 'showPossession', 'flags', 'banners', 'mosaics', 'flares', 'ads', 'entrance'];
+  const BOOLS = ['tvCamera', 'replays', 'showStats', 'showFeed', 'showNames', 'showNumbers', 'showPossession', 'flags', 'banners', 'mosaics', 'flares', 'ads', 'entrance', 'broadcast'];
   // Normaliza qualquer objeto vindo do armazenamento ou de um arquivo importado (valores fora do esperado viram o padrão).
   function sanitize(raw) {
     const out = JSON.parse(JSON.stringify(DEFAULTS));
@@ -467,12 +467,12 @@ globalThis.UltraPitch = (() => {
   /* ======================= Projeção 2.5D ======================= */
   // Campo: x = comprimento 0..100 (gol do mandante à esquerda), y = largura 0..100 (0 = lado de lá, 100 = lado de cá/bancos).
   // Câmera cinematográfica: o lado de cá do campo é mais largo que o de lá; alturas sobem na tela (arquibancadas, traves).
-  function camera(W, H, zoom = 1) {
-    const far = .7, tilt = .5;
+  function camera(W, H, zoom = 1, view = null) {
+    const far = view?.far ?? .7, tilt = view?.tilt ?? .5;
     // painéis estreitos (celular em pé): o campo usa quase toda a largura; muito largos: sobra menos céu
     const aspect = W / H;
     let wn = W * (aspect < 1.4 ? .94 : .8) * zoom, depth = wn * 68 / 105 * tilt;
-    const top = H * (aspect > 2.1 ? .3 : .36), bottom = H * .1, room = H - top - bottom;
+    const top = H * (view?.top ?? (aspect > 2.1 ? .3 : .36)), bottom = H * (view?.bottom ?? .1), room = H - top - bottom;
     if (depth > room) { const k = room / depth; wn *= k; depth *= k; }
     const cx = W / 2, ty = top + (room - depth) * .55, by = ty + depth, z0 = 1 / far;
     return {
@@ -485,6 +485,9 @@ globalThis.UltraPitch = (() => {
       },
     };
   }
+  // Enquadramento da tomada aérea: câmera mais alta e mais longe, para o entorno (esplanada, estacionamento, ruas)
+  // aparecer mesmo atrás das arquibancadas grandes.
+  const AERIAL = { zoom: .42, tilt: .95, far: .8, top: .18, bottom: .18 };
   /* ======================= Painel de partida (View) ======================= */
   function createView(canvas, opts = {}) {
     const ctx = canvas.getContext('2d');
@@ -526,9 +529,12 @@ globalThis.UltraPitch = (() => {
       v.dirtyStatic = false;
       const { W, H, model } = v;
       if (!model) return;
+      // Vista aérea (abertura da transmissão): a planta do estádio sai da câmera normal (mesma escala, o entorno
+      // vivo não recomeça); só o enquadramento muda.
       v.cam = camera(W, H, v.cfg.zoom);
       v.lights = []; v.horizonY = null;
       v.plan = designStadium(model, v.cam, H);
+      if (v.aerial) v.cam = camera(W, H, v.aerial.zoom, v.aerial);
       const [back, b] = layer();
       drawSky(b); drawScenery(b); drawGround(b); drawFacades(b); drawMasts(b, false);
       const [pitch, p] = layer();
@@ -1545,6 +1551,14 @@ globalThis.UltraPitch = (() => {
       if (gap && dtMs < gap - 2) return false; // limite de FPS do perfil (a simulação não depende disto)
       v.last = now;
       const dt = Math.min(.1, dtMs / 1000);
+      // Abertura da transmissão: vista aérea enquanto o diretor estiver nela (só na tela de um jogo).
+      const op = !opts.multi && state?.dir?.opening;
+      if (Boolean(op) !== Boolean(v.aerial)) {
+        v.aerial = op ? AERIAL : null; v.dirtyStatic = true; v.tvCut = true;
+        if (v.world) { v.world.park = null; v.world.props = null; }
+        if (!op) v.wipe = { t: v.t, into: false, side: 'home' };
+      }
+      v.openT = op ? op.t : null; v.openDur = op ? op.dur : 0;
       if (v.dirtyStatic || !v.layers) { resize(); buildStatic(); }
       if (!v.layers || !v.cam) return false;
       v.t += dt;
@@ -1555,6 +1569,8 @@ globalThis.UltraPitch = (() => {
       v.liveDir = liveDir;
       if (liveDir) liveDir.replays = v.cfg.replays;
       const rf = liveDir?.replay || null;
+      // Cada replay ganha um ângulo diferente do anterior: fechado na bola, aberto na jogada ou atrás do gol.
+      if (rf && !v.replay) { v.replayN = (v.replayN || 0) + 1; v.replayAngle = rf.hl != null ? 'perto' : ['perto', 'aberto', 'gol'][v.replayN % 3]; }
       if (Boolean(rf) !== Boolean(v.replay)) { v.ballTrail.length = 0; v.wipe = { t: v.t, into: Boolean(rf), side: rf?.side || v.replay?.side }; v.tvCut = true; }
       v.replay = rf;
       if (rf) { v.rlabels = state?.labels; v.clockOf = state?.clockOf; state = { ...state, dir: replayDir(liveDir, rf) }; }
@@ -1590,6 +1606,7 @@ globalThis.UltraPitch = (() => {
       c.setTransform(dpr, 0, 0, dpr, 0, 0); // daqui em diante: grafismos da transmissão, fora do zoom
       drawReplay(c);
       drawIntro(c, state);
+      drawBroadcast(c, state);
       return true;
     }
     // ---------- entorno vivo (src/living-world.js) ----------
@@ -1613,6 +1630,12 @@ globalThis.UltraPitch = (() => {
       const k = w.lay.k;
       for (const car of sim.cars) { const pt = G3(car.x, car.y); if (seen(pt)) drawCar(c, car.x, car.y, car.heading, car.color, night, k, true); }
       if (sim.police) { const pc = sim.police, pt = G3(pc.x, pc.y); if (seen(pt)) { drawCar(c, pc.x, pc.y, pc.heading, '#1d2b4a', night, k, true, 'policia', pc.light); } }
+      // chegada das delegações: os dois ônibus descem a avenida e encostam na baía (com batedores na frente)
+      if (v.aerial && v.openDur) w.lay.busBay.forEach((b, i) => {
+        const kk = clamp((v.openT - i * .9) / (v.openDur * .62), 0, 1), e = 1 - (1 - kk) ** 3, y = mix(-30, b.y, e);
+        drawBus(c, b.x, y, i ? m.away.primary : m.home.primary, night, k);
+        if (kk < 1) for (const d of [9.5, 14.5]) { const py = y + d * k; drawCar(c, b.x, py, Math.PI / 2, '#1d2b4a', night, k, true, 'policia', Math.floor(v.t * 6 + i) % 2); }
+      });
       // ambulância: giroflex quando há atendimento em campo
       const amb = w.lay.ambulance, ap = G3(amb.x, amb.y);
       if (seen(ap) && (dir?.medics || Math.floor(v.t * 1.2) % 9 === 0)) { const on = Math.floor(v.t * 6) % 2; c.fillStyle = on ? '#ff3b30' : '#ffffff'; const tp = G3(amb.x, amb.y, 2.6 * k); c.fillRect(tp[0] - 2, tp[1] - 2, 4, 3); if (night) { c.fillStyle = 'rgba(255,60,48,.18)'; c.beginPath(); c.arc(tp[0], tp[1], 12, 0, 7); c.fill(); } }
@@ -1802,7 +1825,8 @@ globalThis.UltraPitch = (() => {
       const rc = rng(m.seed + 77), colors = ['#c8352f', '#f1f1ee', '#2f63c0', '#1d2024', '#a7adb4', '#e0b53a', '#3a7d4a', '#7a2f3a', '#f1f1ee', '#a7adb4'];
       for (const s of sim.slots) { const col = colors[Math.floor(rc() * colors.length)]; if (s.state === 2) drawCar(c, s.x, s.y, s.half ? Math.PI : 0, col, night, k, false); }
       // ônibus das delegações (cores dos clubes) na beira da avenida
-      w.lay.busBay.forEach((b, i) => { const col = i ? m.away.primary : m.home.primary; drawBus(c, b.x, b.y, col, night, k); drawBus(c, b.x, b.y + 15 * k, i ? shade(m.away.primary, -.2) : '#f1f1ee', night, k); });
+      // (na abertura da transmissão o ônibus de cada delegação ainda está chegando: é desenhado andando em drawWorld)
+      w.lay.busBay.forEach((b, i) => { const col = i ? m.away.primary : m.home.primary; if (!v.aerial) drawBus(c, b.x, b.y, col, night, k); drawBus(c, b.x, b.y + 15 * k, i ? shade(m.away.primary, -.2) : '#f1f1ee', night, k); });
       drawCar(c, w.lay.ambulance.x, w.lay.ambulance.y, Math.PI / 2, '#f3f4f2', night, k, false, 'ambulancia');
       // ambulantes: carrinho com guarda-sol
       w.lay.vendors.forEach((p, i) => {
@@ -1861,6 +1885,17 @@ globalThis.UltraPitch = (() => {
         const portrait = v.W / v.H < 1.15;
         tz = (opts.multi ? 1.22 : portrait ? 1.3 : 1.45) * (v.replay ? 1.12 : party ? .92 : 1);
         rate = v.replay ? 3.2 : 2.1;
+        if (v.replay && v.replayAngle === 'aberto') { tz = opts.multi ? 1.05 : 1.12; rate = 1.6; }
+        else if (v.replay && v.replayAngle === 'gol') {
+          // câmera parada na boca do gol de quem sofreu: a bola chega até ela
+          const gx = v.replay.side === 'away' ? 0 : 100, [gsx, gsy] = v.cam.p(mix(gx, fx, .35), mix(50, fy, .35));
+          tx = gsx; ty = gsy - v.H * .02; tz = (opts.multi ? 1.4 : 1.75); rate = 2.4;
+        }
+      }
+      if (v.aerial && v.openDur) {
+        // tomada aérea: aproximação lenta e contínua em direção ao estádio
+        const k = clamp(v.openT / v.openDur, 0, 1), e = k * k * (3 - 2 * k);
+        const [sx, sy] = v.cam.p(50, 50); tx = mix(v.W / 2, sx, e); ty = mix(v.H / 2, sy, e); tz = 1 + .3 * e; rate = 6;
       }
       // Câmera dirigida (opcional, só para gravações: vídeos e capturas). Não mexe na partida, só no enquadramento.
       const cine = typeof v.cine === 'function' ? v.cine(state, v.t) : v.cine;
@@ -1893,7 +1928,7 @@ globalThis.UltraPitch = (() => {
         c.save(); c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textBaseline = 'middle';
         // Melhores momentos (fim de jogo): qual gol, de quem e em que minuto.
         const hl = rf.hl != null, who = rf.scorer && v.rlabels?.get(rf.scorer)?.name, when = rf.tick != null && v.clockOf ? v.clockOf(rf.tick) : '';
-        const label = hl ? 'MELHORES MOMENTOS' : 'REPLAY', sub = hl ? ['Gol ' + (rf.hl + 1) + ' de ' + rf.total, who, when && when + "'"].filter(Boolean).join(' · ') : '';
+        const label = hl ? 'MELHORES MOMENTOS' : 'REPLAY · ' + ({ perto: 'CÂMERA PRINCIPAL', aberto: 'PLANO ABERTO', gol: 'ATRÁS DO GOL' }[v.replayAngle] || 'CÂMERA PRINCIPAL'), sub = hl ? ['Gol ' + (rf.hl + 1) + ' de ' + rf.total, who, when && when + "'"].filter(Boolean).join(' · ') : '';
         c.font = '700 ' + Math.round(size * .78) + 'px system-ui, sans-serif'; const sw = sub ? c.measureText(sub).width : 0;
         c.font = '900 ' + Math.round(size) + 'px system-ui, sans-serif';
         const tw = Math.max(c.measureText(label).width, sw), bw = tw + size * 2.6, bh = size * (sub ? 3.1 : 2);
@@ -1921,6 +1956,51 @@ globalThis.UltraPitch = (() => {
         c.restore();
       }
     }
+    // Grafismos da transmissão: na tomada aérea, selo AO VIVO com o estádio e o confronto (e o aviso de que um toque
+    // pula); na entrada pelo túnel, as duas escalações nas laterais da tela, nas cores dos clubes.
+    function drawBroadcast(c, state) {
+      const dir = state?.dir, m = v.model; if (!dir || !m || opts.multi) { v.lineT = null; return; }
+      const { W, H } = v, size = clamp(W / 52, 10, 18);
+      if (v.aerial && v.openDur) {
+        const a = clamp((v.openT - .5) / .5, 0, 1) * clamp((v.openDur - v.openT) / .4, 0, 1); if (a <= 0) return;
+        c.save(); c.globalAlpha = a; c.textBaseline = 'middle';
+        const name = m.stadiumName || 'Estádio do ' + shortName(m.homeName), x = size * 1.4, y = H - size * 6.2;
+        c.font = '900 ' + Math.round(size * 1.35) + 'px system-ui, sans-serif'; const nw = c.measureText(name).width;
+        c.font = '800 ' + Math.round(size * .95) + 'px system-ui, sans-serif';
+        const match = shortName(m.homeName) + '  ×  ' + shortName(m.awayName), mw = c.measureText(match).width, bw = Math.max(nw, mw + size * 1.6) + size * 2.2;
+        c.fillStyle = 'rgba(8,12,18,.86)'; roundRect(c, x, y, bw, size * 4.3, size * .4); c.fill();
+        c.fillStyle = '#e0242b'; roundRect(c, x + size * 1.1, y - size * .7, size * 5.4, size * 1.4, size * .3); c.fill();
+        c.fillStyle = '#fff'; c.font = '900 ' + Math.round(size * .8) + 'px system-ui, sans-serif'; c.fillText('AO VIVO', x + size * 1.55, y);
+        if (Math.sin(v.t * 5) > -.3) { c.beginPath(); c.arc(x + size * 5.95, y, size * .22, 0, 7); c.fill(); }
+        c.font = '900 ' + Math.round(size * 1.35) + 'px system-ui, sans-serif'; c.fillText(name, x + size * 1.1, y + size * 1.65);
+        c.fillStyle = m.home.primary; c.fillRect(x + size * 1.1, y + size * 2.8, size * .5, size); c.fillStyle = m.away.primary; c.fillRect(x + size * 1.75, y + size * 2.8, size * .5, size);
+        c.font = '800 ' + Math.round(size * .95) + 'px system-ui, sans-serif'; c.fillStyle = 'rgba(255,255,255,.86)'; c.fillText(match, x + size * 2.7, y + size * 3.3);
+        c.font = '700 ' + Math.round(size * .75) + 'px system-ui, sans-serif'; c.textAlign = 'right'; c.fillStyle = 'rgba(255,255,255,.75)';
+        c.fillText('Toque para pular', W - size * 1.2, H - size * 1.2);
+        c.restore(); return;
+      }
+      if (!dir.intro || !state.labels?.size) { v.lineT = null; return; }
+      v.lineT ??= v.t;
+      const k = clamp((v.t - v.lineT) / .5, 0, 1), e = 1 - (1 - k) ** 3, labels = state.labels;
+      const rows = side => [...dir.players.values()].filter(p => p.side === side && !p.medic && !p.ref).sort((a, b) => (b.keeper ? 1 : 0) - (a.keeper ? 1 : 0) || a.bu - b.bu || a.bv - b.bv).map(p => labels.get(p.id)).filter(Boolean);
+      const fs = clamp(Math.min(W / 70, H / 30), 8, 14), lh = fs * 1.55, cw = fs * 13;
+      for (const side of ['home', 'away']) {
+        const list = rows(side); if (!list.length) continue;
+        const pal = side === 'home' ? m.home : m.away, ch = lh * (list.length + 1.6), y = clamp(H * .5 - ch / 2, fs * 5, H - ch - fs);
+        const x = side === 'home' ? mix(-cw, fs, e) : mix(W, W - cw - fs, e);
+        c.save(); c.textBaseline = 'middle';
+        c.fillStyle = 'rgba(8,12,18,.84)'; roundRect(c, x, y, cw, ch, fs * .4); c.fill();
+        c.fillStyle = pal.primary; roundRect(c, x, y, cw, lh * 1.3, fs * .4); c.fill();
+        c.fillStyle = pal.secondary && pal.secondary !== pal.primary ? pal.secondary : '#fff';
+        c.font = '900 ' + Math.round(fs) + 'px system-ui, sans-serif'; c.fillText(shortName(side === 'home' ? m.homeName : m.awayName).toUpperCase(), x + fs * .7, y + lh * .66, cw - fs * 1.4);
+        list.forEach((it, i) => {
+          const ry = y + lh * (1.9 + i);
+          c.font = '900 ' + Math.round(fs * .9) + 'px system-ui, sans-serif'; c.fillStyle = pal.primary === '#ffffff' ? '#ddd' : pal.primary; c.textAlign = 'right'; c.fillText(String(it.number || ''), x + fs * 2.1, ry);
+          c.textAlign = 'left'; c.font = '700 ' + Math.round(fs * .9) + 'px system-ui, sans-serif'; c.fillStyle = 'rgba(255,255,255,.92)'; c.fillText(it.name || '', x + fs * 2.7, ry, cw - fs * 3.2);
+        });
+        c.restore();
+      }
+    }
     // Entrada dos times: a torcida levanta, sobe fumaça nos jogos grandes e aparece a legenda.
     function drawIntro(c, state) {
       const intro = !!state?.dir?.intro;
@@ -1930,7 +2010,8 @@ globalThis.UltraPitch = (() => {
         Audio.burst('chance');
       }
       v.intro = intro;
-      if (!intro) return;
+      if (!intro || v.aerial) return;
+      if (!opts.multi && state?.labels?.size) return; // na tela de um jogo o quadro das escalações faz o papel da legenda
       v.excite.home = Math.max(v.excite.home, .8); v.excite.away = Math.max(v.excite.away, .6);
       const size = clamp(v.W / 46, 11, 22);
       c.save(); c.font = '800 ' + Math.round(size) + 'px system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
@@ -2171,6 +2252,7 @@ globalThis.UltraPitch = (() => {
     }
     // Jogadores, bola, redes e marcas (ordenados pela profundidade para quem está mais perto ficar na frente).
     function drawMatch(c, state, dt, calm) {
+      if (v.aerial) return; // tomada aérea: os times ainda estão no vestiário
       const { cam, model: m, cfg } = v, dir = state.dir, kits = state.kits || m.kits;
       // Lista reaproveitada (sem criar array novo a cada quadro) e ordenada pela profundidade.
       const players = v.plist || (v.plist = []);
@@ -2948,7 +3030,7 @@ globalThis.UltraPitch = (() => {
     if (canvas.addEventListener) {
       canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; const side = coachAt(ev); v.tip = side ? { side } : null; canvas.style.cursor = side ? 'help' : ''; });
       canvas.addEventListener('pointerleave', () => { if (v.tip && v.tip.until == null) v.tip = null; });
-      canvas.addEventListener('pointerdown', ev => { if (v.replay) { v.liveDir?.skipReplay?.(); return; } const side = coachAt(ev); if (side) v.tip = { side, until: performance.now() + 2600 }; });
+      canvas.addEventListener('pointerdown', ev => { if (v.aerial) { v.liveDir?.skipOpening?.(); return; } if (v.replay) { v.liveDir?.skipReplay?.(); return; } const side = coachAt(ev); if (side) v.tip = { side, until: performance.now() + 2600 }; });
     }
     function drawBall(c, ball, bx, by, bs, base) {
       const lift = ball.z * v.cam.wn / 105 * bs * .9;
@@ -2985,6 +3067,7 @@ globalThis.UltraPitch = (() => {
       setMine(list) { v.mine = new Set(list || []); },
       setAvoid(rects) { v.avoid = rects; },
       // testes: provoca reações da beira do campo sem depender do lance
+      set aerialTest(a) { v.aerial = a; v.dirtyStatic = true; if (v.world) { v.world.park = null; v.world.props = null; } },
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5), ola: () => { v.ola = { t0: v.t, dur: 9, dir: 1 }; fx('ola'); }, mosaic: () => startMosaic(), bandeirao: side => bigFlags(side || 'home') },
       get crew() { return { ...(touch().crewN || {}) }; },
       get crowdFx() { return { ...(v.crowdFx || {}) }; }, get mosaicReady() { return Boolean(v.mosaic && v.mosaic.box[2] > v.mosaic.box[0]); },

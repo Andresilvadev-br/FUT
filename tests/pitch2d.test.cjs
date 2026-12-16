@@ -14,6 +14,27 @@ function squad() {
 }
 const run = (dir, secs, ctx = {}) => { for (let t = 0; t < secs; t += .05) dir.update(.05, ctx); };
 
+test('Ultra Cinematic: abertura da transmissão (vista aérea) antes da entrada, com pulo por toque', () => {
+  const dir = window.BrasfcPitch.create();
+  dir.sync(squad());
+  dir.start('home', { entrance: true, opening: 8 });
+  assert.ok(dir.opening && dir.opening.dur === 8, 'abertura ativa');
+  run(dir, 3);
+  assert.ok(dir.opening.t > 2.5 && dir.opening.t < 3.5, 'o relógio da abertura anda');
+  assert.ok([...dir.players.values()].every(p => p.y > 100), 'na tomada aérea os times seguem no túnel');
+  dir.skipOpening(); run(dir, .2);
+  assert.equal(dir.opening, null, 'um toque pula a abertura');
+  assert.equal(dir.intro, true, 'depois vem a entrada pelo túnel');
+  run(dir, 16);
+  assert.equal(dir.intro, false, 'entrada termina');
+  // sem pulo: a abertura termina sozinha no tempo dela
+  const d2 = window.BrasfcPitch.create(); d2.sync(squad()); d2.start('home', { entrance: true, opening: 6 });
+  run(d2, 6.4); assert.equal(d2.opening, null); assert.equal(d2.intro, true);
+  // sem abertura pedida: nada muda
+  const d3 = window.BrasfcPitch.create(); d3.sync(squad()); d3.start('home', { entrance: true });
+  assert.equal(d3.opening, null);
+});
+
 test('entrada pelo túnel: saem do vestiário, fazem a fila no meio-campo e só depois vem a saída de bola', () => {
   const dir = window.BrasfcPitch.create();
   dir.sync(squad());

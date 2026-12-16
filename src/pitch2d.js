@@ -810,7 +810,7 @@
     }
     // Entrada pelo túnel: os dois times saem em fila da lateral de cá, param lado a lado no meio-campo,
     // acenam para a torcida e só então vão para a saída de bola.
-    function entrance(side) {
+    function entrance(side, opening = 0) {
       const order = new Map();
       const lineup = s => [...d.players.values()].filter(p => p.side === s).sort((a, b) => (b.keeper ? 1 : 0) - (a.keeper ? 1 : 0) || a.bu - b.bu);
       // Fila de frente para a câmera, paralela à lateral: o primeiro a sair vai mais longe do meio.
@@ -819,7 +819,11 @@
         S(.01, () => {
           place(50, 50, false); d.owner = null; d.drib = null; d.flight = null; d.intro = true;
           for (const s of ['home', 'away']) lineup(s).forEach((p, i) => { order.set(p.id, i); p.x = 50 + (s === 'home' ? -1.4 : 1.4); p.y = 104 + i * 2.2; p.vx = p.vy = 0; });
+          if (opening > 0) d.opening = { dur: opening, t0: d.t, skip: false };
         }),
+        // Abertura da transmissão (opcional): vista aérea do estádio e do entorno, chegada das delegações.
+        // Os jogadores seguem no vestiário; um toque na tela pula.
+        ...(opening > 0 ? [S(opening, null, { pace: .2, over: p => [p.x, p.y], done: () => d.opening?.skip, end: () => { d.opening = null; } })] : []),
         S(9, null, { pace: .5, over: spot, done: () => d.stepT > 2 && arrived(spot) }),
         S(1.8, () => { for (const p of d.players.values()) pose(p, 'wave', 1.8); }, { pace: .3, over: spot }),
         S(.01, () => { d.intro = false; }),
@@ -1862,7 +1866,10 @@
         const own = ownerP(); if (own) { d.ball.x = own.x + (own.side === 'home' ? 1 : -1); d.ball.y = own.y; }
       },
       // opts.entrance: os times entram pelo túnel antes da saída de bola.
-      start(side = 'home', opts = {}) { d.kickSide = side; d.steps = opts.entrance ? entrance(side) : kickoff(side, .01); d.step = null; d.intro = !!opts.entrance; if (d.intro) nextStep(); },
+      // opts.opening: segundos de abertura da transmissão (vista aérea) antes da entrada.
+      start(side = 'home', opts = {}) { d.kickSide = side; d.opening = null; d.steps = opts.entrance ? entrance(side, opts.opening || 0) : kickoff(side, .01); d.step = null; d.intro = !!opts.entrance; if (d.intro) nextStep(); },
+      get opening() { return d.opening ? { t: d.t - d.opening.t0, dur: d.opening.dur } : null; },
+      skipOpening() { if (d.opening) d.opening.skip = true; },
       // Instruções táticas de cada time (as do motor): { home, away }.
       tactics(tac) { d.tac = { home: tac?.home ? { ...NEUTRAL, ...tac.home } : null, away: tac?.away ? { ...NEUTRAL, ...tac.away } : null }; },
       get flight() { return d.flight; },

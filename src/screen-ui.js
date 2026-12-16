@@ -35,7 +35,7 @@ globalThis.UltraPitchUI = (() => {
       ['range', 'crowdDensity', 'Densidade da torcida', [0, 1, .05, '%']],
       ['range', 'crowdMotion', 'Intensidade das animações da torcida', [0, 1, .05, '%']],
       ['range', 'particles', 'Partículas (papel picado, fumaça)', [0, 1.5, .05, '%']],
-      ['check', 'flags', 'Bandeiras'], ['check', 'banners', 'Faixas'], ['check', 'mosaics', 'Mosaicos em clássicos e finais'], ['check', 'flares', 'Sinalizadores'], ['check', 'ads', 'Placas publicitárias'], ['check', 'entrance', 'Entrada dos times pelo túnel'],
+      ['check', 'flags', 'Bandeiras'], ['check', 'banners', 'Faixas'], ['check', 'mosaics', 'Mosaicos em clássicos e finais'], ['check', 'flares', 'Sinalizadores'], ['check', 'ads', 'Placas publicitárias'], ['check', 'entrance', 'Entrada dos times pelo túnel'], ['check', 'broadcast', 'Abertura da transmissão (vista aérea, chegada e escalações)'],
       ['text', 'bannerText', 'Texto da sua faixa', 28],
     ],
     audio: [
