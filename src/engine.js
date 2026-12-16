@@ -309,9 +309,12 @@ globalThis.V2 = (() => {
       const repeat = division.roundCount > 0 ? division.roundCount : division.twoRounds === false ? 1 : 2;
       const opponents = G && G % 2 === 0 && division.gamesWithinGroup === false ?
         pools.slice(0, G / 2).map((pool, i) => [...pool, ...pools[i + G / 2]]) : pools;
-      const schedules = opponents.map(pool => {
+      const schedules = opponents.map((pool, poolIndex) => {
+        // Sorteio por carreira, ano, competição e grupo: preserva turnos e mandos.
+        const rng = random(state.seed + '|' + state.year + '|calendario|' + id + '|' + poolIndex);
+        const drawn = shuffled([...pool].sort(), rng);
         const rounds = [];
-        for (let k = 0; k < repeat; k += 2) rounds.push(...roundRobin(pool, k + 1 < repeat));
+        for (let k = 0; k < repeat; k += 2) rounds.push(...roundRobin(drawn, k + 1 < repeat));
         return rounds;
       });
       for (const rounds of schedules) {
