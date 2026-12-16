@@ -3,6 +3,29 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.18.0',
+    date: '2026-12-16',
+    title: 'Next Generation · Etapa 12 de 15: Ultra Performance, MultiView mais leve',
+    summary: 'Com o ritmo de quadros e a resolução adaptativa já entregues nos hotfixes 2.15.x, esta etapa ataca o que sobrava: o MultiView. Cada painel agora guarda as camadas do estádio no tamanho que a câmera dele realmente usa (21% menos memória com 4 jogos) e painéis fora da tela param de desenhar até voltarem a aparecer.',
+    highlights: [
+      { demo: 'steps', title: 'MultiView mais leve', text: 'Quatro jogos ao mesmo tempo: cerca de 3 ms por quadro para os quatro juntos, nenhum quadro acima de 34 ms e a memória das telas caindo de 42 MB para 33 MB.' },
+      { demo: 'steps', title: 'Só desenha o que aparece', text: 'Painel rolado para fora da tela não gasta processamento; volta a desenhar assim que aparece, sem refazer o estádio.' }
+    ],
+    novidades: [
+      'Ferramenta tools/benchmark-multiview.cjs: mede N painéis com quadros reais (custo, quadros lentos, telas criadas e memória) e falha se algum quadro passar de 34 ms.',
+      'Contadores de desempenho por painel (montagens do estádio, do estacionamento e quadros pulados) para os testes.'
+    ],
+    melhorias: [
+      'Painéis do MultiView fora da tela não desenham (o jogo e o relógio continuam normalmente).',
+      'Ao fechar a tela da partida, as camadas do clima e do mosaico também são liberadas.'
+    ],
+    otimizacoes: [
+      'Folga de resolução das camadas no MultiView ajustada ao zoom real da câmera dos painéis: 4 jogos de 42 MB para 33 MB.',
+      'Medido: 1 jogo 0,7 ms por quadro; 4 jogos 3,2 ms; 8 painéis (2 fora da tela) 4,5 ms, sem quadros lentos.'
+    ],
+    correcoes: []
+  },
+  {
     version: '2.17.0',
     date: '2026-12-16',
     title: 'Next Generation · Etapa 11 de 15: Ultra Atmosphere, o tempo muda durante o jogo',

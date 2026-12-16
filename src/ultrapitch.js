@@ -578,7 +578,7 @@ globalThis.UltraPitch = (() => {
       canvas, ctx, W: 0, H: 0, dpr: 1, cam: null, model: null, layers: null, crowd: [], sprites: null, q: QUALITY.media, cfg: get(),
       t: 0, last: 0, kickoffs: 0, excite: { home: .25, away: .25 }, mood: { home: 0, away: 0 }, wave: 0, particles: [], smoke: [], rain: [], flashes: [],
       flags: [], focus: { x: 50, y: 50, s: 1 }, names: new Map(), mine: new Set(opts.mine || []), lowDetail: false, dirtyStatic: true, frameClock: {},
-      title: opts.title || '', ballTrail: [], budget: { scale: 1 }, frameStats: { lastCall: null, samples: [], refresh: 60, work: 0, gap: 0 }, glowSprites: new Map(),
+      title: opts.title || '', ballTrail: [], perf: { static: 0, park: 0, skipped: 0 }, budget: { scale: 1 }, frameStats: { lastCall: null, samples: [], refresh: 60, work: 0, gap: 0 }, glowSprites: new Map(),
     };
     function setup(model) {
       // Partida nova (outro estádio/semente): a torcida recomeça do zero (chegada, mosaico, ola, bandeirões).
@@ -597,7 +597,7 @@ globalThis.UltraPitch = (() => {
       const dpr = Math.min(globalThis.devicePixelRatio || 1, phone ? phoneDpr : v.lowDetail ? Math.min(1.5, v.q.dpr) : v.q.dpr);
       // Câmera de TV: as camadas paradas (estádio, gramado, torcida) são desenhadas com folga de resolução para o zoom
       // não borrar (limitado a 4096 px e menos no celular, para não pesar na memória).
-      const lz = v.cfg.tvCamera ? Math.min(phone ? 1.3 : Math.max(1.45, opts.cineZoom || 0), 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
+      const lz = v.cfg.tvCamera ? Math.min(phone || opts.multi ? 1.3 : Math.max(1.45, opts.cineZoom || 0), 4096 / (W * dpr), 4096 / (H * dpr)) : 1, ldpr = dpr * Math.max(1, lz);
       if (W === v.W && H === v.H && dpr === v.dpr && ldpr === v.ldpr && !v.dirtyStatic) return;
       v.W = W; v.H = H; v.dpr = dpr; v.ldpr = ldpr; v.deviceDpr = globalThis.devicePixelRatio || 1;
       resizeOutput();
@@ -616,7 +616,7 @@ globalThis.UltraPitch = (() => {
     function off(w, h) { const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(w)); c.height = Math.max(1, Math.round(h)); return c; }
     function layer() { const c = off(v.W * v.ldpr, v.H * v.ldpr), g = c.getContext('2d'); g.scale(v.ldpr, v.ldpr); return [c, g]; }
     function buildStatic() {
-      v.dirtyStatic = false;
+      v.dirtyStatic = false; v.perf.static++;
       const { W, H, model } = v;
       if (!model) return;
       // Vista aérea (abertura da transmissão): a planta do estádio sai da câmera normal (mesma escala, o entorno
@@ -1641,6 +1641,8 @@ globalThis.UltraPitch = (() => {
     }
     function draw(state, now = performance.now()) {
       if (!canvas.isConnected) return false;
+      // Painel fora da tela (MultiView rolado, aba escondida atrás de outra): não desenha até voltar a aparecer.
+      if (v.offscreen) { v.last = 0; v.perf.skipped++; return false; }
       const stats = v.frameStats;
       const callGap = stats.lastCall == null ? 0 : now - stats.lastCall;
       stats.lastCall = now;
@@ -1952,6 +1954,7 @@ globalThis.UltraPitch = (() => {
     }
     // camada em cache: carros parados, ônibus das delegações e de torcida, ambulância, ambulantes e policiais
     function buildPark(w, sim, night) {
+      v.perf.park++;
       const { W, H, ldpr: dpr, model: m } = v, k = w.lay.k;
       const cv = w.park?.canvas && w.park.canvas.width === Math.round(W * dpr) && w.park.canvas.height === Math.round(H * dpr) ? w.park.canvas : off(W * dpr, H * dpr);
       const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); c.clearRect(0, 0, W, H);
@@ -2022,7 +2025,7 @@ globalThis.UltraPitch = (() => {
         else if (v.replay && v.replayAngle === 'gol') {
           // câmera parada na boca do gol de quem sofreu: a bola chega até ela
           const gx = v.replay.side === 'away' ? 0 : 100, [gsx, gsy] = v.cam.p(mix(gx, fx, .35), mix(50, fy, .35));
-          tx = gsx; ty = gsy - v.H * .02; tz = (opts.multi ? 1.4 : 1.75); rate = 2.4;
+          tx = gsx; ty = gsy - v.H * .02; tz = (opts.multi ? 1.3 : 1.75); rate = 2.4;
         }
       }
       if (v.aerial && v.openDur) {
@@ -3283,6 +3286,10 @@ globalThis.UltraPitch = (() => {
     if (canvas.addEventListener) {
       canvas.addEventListener('pointermove', ev => { if (ev.pointerType !== 'mouse') return; const side = coachAt(ev); v.tip = side ? { side } : null; canvas.style.cursor = side ? 'help' : ''; });
       canvas.addEventListener('pointerleave', () => { if (v.tip && v.tip.until == null) v.tip = null; });
+      if (typeof IntersectionObserver === 'function') {
+        v.io = new IntersectionObserver(list => { for (const e of list) v.offscreen = !e.isIntersecting; });
+        v.io.observe(canvas);
+      }
       canvas.addEventListener('pointerdown', ev => { if (v.aerial) { v.liveDir?.skipOpening?.(); return; } if (v.replay) { v.liveDir?.skipReplay?.(); return; } const side = coachAt(ev); if (side) v.tip = { side, until: performance.now() + 2600 }; });
     }
     function drawBall(c, ball, bx, by, bs, base) {
@@ -3327,12 +3334,13 @@ globalThis.UltraPitch = (() => {
       touchTest: { kick: side => coachKick(side), sit: side => coachSit(side, 6), pose: (side, pose) => coachPose(side, pose, 2.5, 1, true), empty: (home, away) => { v.emptyForce = home == null ? null : { home, away: away ?? 0 }; }, flares: side => flares(side, 1.5), ola: () => { v.ola = { t0: v.t, dur: 9, dir: 1 }; fx('ola'); }, mosaic: () => startMosaic(), bandeirao: side => bigFlags(side || 'home') },
       get atmosphere() { const a = v.atmo || {}; return { light: a.light || 0, dusk: a.dusk || 0, rain: a.rain || 0, wet: a.wet || 0, fog: a.fog || 0, scuffs: (v.scuffs || []).length, time: v.model?.time, weather: v.model?.weather }; },
       set forceRain(k) { v.forceRain = k; },
+      get perf() { return { ...v.perf }; },
       get crew() { return { ...(touch().crewN || {}) }; },
       get crowdFx() { return { ...(v.crowdFx || {}) }; }, get mosaicReady() { return Boolean(v.mosaic && v.mosaic.box[2] > v.mosaic.box[0]); },
       get coachHit() { return (v.coachHit || []).map(h => { const [x, y] = toScreen(h.x, h.y); return { ...h, x, y, r: h.r * (v.tv?.z || 1) }; }); }, get tv() { return v.tv || null; }, set cine(f) { v.cine = f || null; }, project(x, y) { if (!v.cam) return null; const [px, py] = v.cam.p(x, y); return toScreen(px, py); }, get replay() { return v.replay || null; }, get coaches() { return v.coaches || {}; },
       refresh() { v.cfg = get(); v.dirtyStatic = true; v.flags = []; },
       get model() { return v.model; }, get lowDetail() { return v.lowDetail; }, get performance() { return { target: v.frameStats.target, work: v.frameStats.work, gap: v.frameStats.gap, scale: v.budget.scale }; },
-      destroy() { v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; v.world = null; v.gaps = null; v.glowSprites.clear(); },
+      destroy() { v.io?.disconnect(); v.particles.length = 0; v.smoke.length = 0; v.layers = null; v.sprites = null; v.world = null; v.gaps = null; v.wetCv = null; v.wearCv = null; v.mosaic = null; v.glowSprites.clear(); },
     };
   }
   // ---------- geometria auxiliar ----------
