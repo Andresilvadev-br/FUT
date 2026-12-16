@@ -1880,8 +1880,8 @@
     const record = { sources, look: null, ready: false };
     kitLook.set(club,record);
     record.promise = Promise.all(sources.map(decodeKit)).then(([first,second,third]) => {
-      record.look = first ? { ...first, alternates:[second,third].filter(Boolean) } :
-        { a: club.color, b: club.colors?.[1] || '', stripes:'', alternates:[second,third].filter(Boolean) };
+      record.look = first ? { ...first, alternates:[second&&{...second,number:2},third&&{...third,number:3}].filter(Boolean) } :
+        { a: club.color, b: club.colors?.[1] || '', stripes:'', alternates:[second&&{...second,number:2},third&&{...third,number:3}].filter(Boolean) };
       record.ready = true;
       return record.look;
     });
@@ -3735,7 +3735,7 @@
     mm = live?.mms?.find(item => item.index === mm.index) || mm;
     if (!mm?.root.isConnected || !mm.el.lower) return;
     const entry = live.entries[mm.index], team = side ? teamOf(entry.fixture[side]) : null, kit = team ? kitColors(team) : null;
-    const el = mm.el.lower, color = kit?.a || (side === 'away' ? '#e7e9ee' : '#c5fb79');
+    const el = mm.el.lower, color = mm.model?.kits?.[side] || kit?.a || (side === 'away' ? '#e7e9ee' : '#c5fb79');
     el.style.setProperty('--lc', color);
     el.innerHTML = '<b>' + esc(label) + '</b>' + (team ? '<span class="mm-lt-team">' + esc(shortName(team.name)) + '</span>' : '') + '<div class="mm-lt-body">' + body + '</div>';
     el.className = 'mm-lower show';
@@ -3754,7 +3754,7 @@
     const body = '<p class="lt-plantao">' + tag(home, 'home') + '<strong>' + sc.home + ' × ' + sc.away + '</strong>' + tag(away, 'away') + '</p><p>' + [minute, who].filter(Boolean).map(esc).join(' · ') + '</p>';
     for (const mm of others) {
       const el = mm.el.lower;
-      el.style.setProperty('--lc', kit?.a || '#c5fb79');
+      el.style.setProperty('--lc', from.model?.kits?.[side] || kit?.a || '#c5fb79');
       el.innerHTML = '<b>Plantão · Gol</b><span class="mm-lt-team">' + esc(shortName(scorer.name)) + '</span><div class="mm-lt-body">' + body + '</div>';
       el.className = 'mm-lower show plantao';
       clearTimeout(mm.lowerTimer);
