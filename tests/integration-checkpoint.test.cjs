@@ -90,3 +90,27 @@ test('CPU não recebe jogadores seniores gratuitos para ultrapassar a cobertura 
   assert.ok(!club.players.some(p=>p.id.startsWith(club.id+':l'+state.year+'-')), 'não cria seniores para completar 22');
   for(const [pos,n] of Object.entries(required)) assert.ok(club.players.filter(p=>p.position===pos).length>=n);
 });
+
+test('calendário é sorteado a cada temporada, preserva mandos e é determinístico', () => {
+  const create=()=>career();
+  const state=create(), twin=create();
+  const schedule=s=>s.fixtures.filter(f=>f.comp==='BRA-1').sort((a,b)=>a.week-b.week);
+  const signature=s=>schedule(s).map(f=>[f.week,f.home,f.away]);
+  const initial=signature(state);
+  assert.deepEqual(signature(twin),initial);
+  // Isola o sorteio da mudança de divisão: mantém os mesmos participantes.
+  for(const league of Object.values(state.leagues)) {league.relegated=0;league.relegatedDirect=0;}
+  for(const league of Object.values(twin.leagues)) {league.relegated=0;league.relegatedDirect=0;}
+  endOfSeason(state);endOfSeason(twin);
+  V2.nextSeason(state);V2.nextSeason(twin);
+  assert.deepEqual(signature(state),signature(twin));
+  assert.notDeepEqual(signature(state).map(r=>r.slice(1)),initial.map(r=>r.slice(1)));
+  const pairs=list=>list.map(r=>r[1]+'|'+r[2]).sort();
+  assert.deepEqual(pairs(signature(state)),pairs(initial));
+  for(const id of Object.keys(state.leagues['BRA-1'].table)) {
+    const games=schedule(state).filter(f=>f.home===id||f.away===id);
+    assert.equal(games.filter(f=>f.home===id).length,games.filter(f=>f.away===id).length);
+    assert.equal(new Set(games.map(f=>f.week)).size,games.length);
+  }
+  V2Saves.validate(JSON.parse(JSON.stringify(state)));
+});
