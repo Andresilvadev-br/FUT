@@ -1597,12 +1597,14 @@ globalThis.V2 = (() => {
       return { name, scope, kind };
     });
   }
-  // Revisão comercial: master 80% maior, espaços secundários mais valorizados.
+  // Revisão comercial: receitas relevantes para reforços, com espaços secundários valorizados.
   // O porte estrutural e a exposição dão valor à marca; inflar salários não cria receita ilimitada.
-  const SPONSOR_MASTER_FACTOR = 1.8;
+  const SPONSOR_MASTER_FACTOR = 3.5;
   const LEGACY_SPONSOR_SHARES = { material: .14, manga: .1, costas: .08 };
   function migrateSponsorEconomy(state) {
-    if (state.sponsorEdition === 2) return;
+    if (state.sponsorEdition === 3) return;
+    const priorFactor = state.sponsorEdition === 2 ? 1.8 : 1;
+    const priorShares = state.sponsorEdition === 2 ? { material: .22, manga: .18, costas: .16 } : LEGACY_SPONSOR_SHARES;
     const round = n => n > 0 ? Math.max(1000, Math.round(n / 1000) * 1000) : 0;
     for (const club of Object.values(state.clubs)) {
       const upgrade = (deal, factor) => {
@@ -1610,12 +1612,12 @@ globalThis.V2 = (() => {
         deal.perRound = round(deal.perRound * factor);
         deal.winBonus = round((deal.winBonus || 0) * factor);
       };
-      upgrade(club.sponsor, SPONSOR_MASTER_FACTOR);
+      upgrade(club.sponsor, SPONSOR_MASTER_FACTOR / priorFactor);
       for (const [slot, info] of Object.entries(SPONSOR_SLOTS)) {
-        upgrade(club.slotSponsors?.[slot], SPONSOR_MASTER_FACTOR * info.share / LEGACY_SPONSOR_SHARES[slot]);
+        upgrade(club.slotSponsors?.[slot], SPONSOR_MASTER_FACTOR * info.share / (priorFactor * priorShares[slot]));
       }
     }
-    state.sponsorEdition = 2;
+    state.sponsorEdition = 3;
   }
   // Patrocínio master: porte, divisão, exposição e folha dentro de limites sustentáveis.
   function sponsorBase(state, club) {
@@ -1674,7 +1676,7 @@ globalThis.V2 = (() => {
   }
   // Outros espaços da camisa: material esportivo, manga e costas. Cada um tem duas propostas por temporada
   // (fixo maior ou fixo menor + bônus por vitória) e vale uma fração do master.
-  const SPONSOR_SLOTS = { material: { label: 'Material esportivo', share: .22 }, manga: { label: 'Manga', share: .18 }, costas: { label: 'Costas', share: .16 } };
+  const SPONSOR_SLOTS = { material: { label: 'Material esportivo', share: .30 }, manga: { label: 'Manga', share: .25 }, costas: { label: 'Costas', share: .22 } };
   const SPONSORS_KIT = [['Ritmo Sport', 'esporte'], ['Trama Esportes', 'esporte'], ['Ataque Uniformes', 'esporte'], ['Kanguru Sport', 'esporte'], ['Arena Têxtil', 'esporte']];
   const slotActive = (state, club, slot) => club.slotSponsors?.[slot] && club.slotSponsors[slot].until >= state.year ? club.slotSponsors[slot] : null;
   function slotOffers(state, club, slot) {
