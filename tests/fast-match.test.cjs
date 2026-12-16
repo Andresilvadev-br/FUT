@@ -160,7 +160,7 @@ test('rodada em andamento na revisão 10 mantém calibração antiga ao carregar
   const old=V.beginRound(state,'v2-football-10');
   const fresh=V.beginRound(state);
   assert.equal(old.engine,'v2-football-10');
-  assert.equal(fresh.engine,'v2-football-11');
+  assert.equal(fresh.engine,'v2-football-12');
   assert.ok(old.entries.filter(e=>e.match).every(e=>!e.match.options.context.realisticShots));
   assert.ok(fresh.entries.filter(e=>e.match).every(e=>e.match.options.context.realisticShots));
 });
