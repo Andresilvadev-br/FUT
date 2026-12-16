@@ -296,7 +296,7 @@ globalThis.UltraPitch = (() => {
     const fallback=['#f5f5f5','#151515','#f4d03f','#2856c6','#d82979'].sort((a,b)=>
       Math.min(dist(b,homeKit.a),homeKit.stripes&&isHex(homeKit.b)?dist(b,homeKit.b):Infinity)-Math.min(dist(a,homeKit.a),homeKit.stripes&&isHex(homeKit.b)?dist(a,homeKit.b):Infinity))[0];
     const visitor=picked||{a:fallback,b:'',stripes:''};
-    return {home:homeKit.a,away:visitor.a,homeLook:homeKit,awayLook:visitor,awayIndex:picked?candidates.indexOf(picked)+1:0};
+    return {home:homeKit.a,away:visitor.a,homeLook:homeKit,awayLook:visitor,awayIndex:picked?(picked.number||candidates.indexOf(picked)+1):0};
   }
 
   /* ======================= Modelo do estádio ======================= */
