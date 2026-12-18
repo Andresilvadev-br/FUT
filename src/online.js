@@ -16,7 +16,7 @@ globalThis.BrasfcOnline = (() => {
   const size = n => n >= 1048576 ? (n / 1048576).toFixed(1).replace('.', ',') + ' MB' : Math.max(1, Math.round(n / 1024)) + ' KB';
 
   let session = read(KEY), hooks = null, refreshing = null;
-  const ui = { form: {}, tab: 'entrar', busy: '', me: null, cloud: [], limits: null, devices: [], recovery: '', conflict: null, loaded: false, offline: false, confirmDelete: false };
+  const ui = { form: {}, tab: 'entrar', busy: '', me: null, cloud: [], limits: null, devices: [], recovery: '', conflict: null, loaded: false, offline: false, confirmDelete: false, page: 'leagues', latency: null, pending: 0 };
 
   // ---------- API ----------
   function saveSession(data) {
@@ -46,6 +46,7 @@ globalThis.BrasfcOnline = (() => {
   // Chamada autenticada: renova o token de acesso sozinho quando ele vence.
   async function call(method, path, options = {}) {
     if (options.auth !== false && session && Date.now() > session.expiresAt) await refresh();
+    const started = performance.now();
     let res = await raw(method, path, options);
     if (res.status === 401 && options.auth !== false && session) {
       const data = await res.clone().json().catch(() => ({}));
@@ -55,6 +56,7 @@ globalThis.BrasfcOnline = (() => {
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && options.auth !== false) { saveSession(null); ui.me = null; }
     if (!res.ok && !options.allow?.includes(res.status)) throw Error(data.message || 'O servidor recusou o pedido.');
+    if (/\/careers(?:\/|$)/.test(path)) ui.latency = Math.round(performance.now() - started);
     return { status: res.status, data };
   }
 
@@ -127,7 +129,7 @@ globalThis.BrasfcOnline = (() => {
     return '<div class="group ol-auth"><div class="ol-tabs" role="tablist">' + tabs.map(([id, label]) =>
       '<button type="button" role="tab" class="ol-tab' + (ui.tab === id ? ' on' : '') + '" data-action="online-tab" data-value="' + id + '">' + label + '</button>').join('') + '</div>' +
       '<form class="ol-form" data-online-form onsubmit="return false">' + forms[ui.tab] + '</form>' +
-      '<p class="ol-note">A conta online guarda suas carreiras na nuvem para continuar em outro aparelho. Em breve: carreiras multiplayer online.</p></div>';
+      '<p class="ol-note">Sua conta dá acesso às ligas online e aos saves na nuvem.</p></div>';
   }
 
   function recoveryBox() {
@@ -189,19 +191,22 @@ globalThis.BrasfcOnline = (() => {
 
   function page() {
     style();
-    const status = ui.busy ? '<p class="ol-busy" role="status"><span class="ol-spin"></span>' + esc(ui.busy) + '</p>' : '';
-    if (!ui.loaded) return '<div class="ol-page">' + status + '<p class="empty">Conectando…</p></div>';
-    if (!session || !ui.me) return '<div class="ol-page">' + status + (ui.offline ? '<p class="empty">Sem conexão com o servidor online.</p>' : '') + signedOut() + '</div>';
+    const status = ui.busy ? '<div class="world-progress" role="status"><span class="ol-spin"></span>' + esc(ui.busy) + '</div>' : '';
+    const brand = '<header class="world-brand"><button type="button" class="world-back" data-action="route" data-value="home" aria-label="Menu principal">‹</button><div><strong>BRASFC<span> / </span>WORLD</strong><small>Central online</small></div><span class="world-connection"><i></i>' + (ui.offline ? 'Sem conexão' : 'Servidor online') + '</span></header>';
+    if (!ui.loaded) return '<main class="world-shell">' + brand + status + '<p class="world-loading">Conectando à central…</p></main>';
+    if (!session || !ui.me) return '<main class="world-shell">' + brand + status + '<div class="world-auth"><div class="world-auth-art"><div class="world-pitch"><i></i></div><div><small>BRASFC ONLINE</small><h1>O futebol<br>acontece aqui.</h1><p>Crie sua liga, reúna seus amigos e comande seu clube ao vivo.</p></div></div><section class="world-auth-form"><h2>Entre para jogar</h2>' + (ui.offline ? '<p role="alert">Servidor indisponível. Tente novamente.</p>' : '') + signedOut() + '</section></div></main>';
     const p = ui.me.profile;
-    return '<div class="ol-page">' + status + '<div class="ol-hero"><div class="ol-avatar">' + esc((p.displayName || '?').slice(0, 1).toUpperCase()) + '</div><div><b>' + esc(p.displayName) + '</b><small>@' + esc(p.username) + '</small></div></div>' +
-      (ui.recovery ? recoveryBox() : '') + (ui.conflict ? conflictBox() : '') + (globalThis.BrasfcOnlineCareer?.section() || '') + cloudSection() + accountSection() + '</div>';
+    const tabs = [['leagues','◫','Minhas ligas'], ['new','+','Criar liga'], ['join','↗','Entrar por convite'], ['cloud','⇧','Saves na nuvem'], ['account','◎','Minha conta']];
+    const nav = '<aside class="world-nav"><div class="world-profile"><div class="ol-avatar">' + esc((p.displayName || '?').slice(0, 1).toUpperCase()) + '</div><div><b>' + esc(p.displayName) + '</b><small>@' + esc(p.username) + '</small></div></div><nav aria-label="Menu online">' + tabs.map(([id, ico, label]) => '<button type="button" data-umx-press data-action="online-page" data-value="' + id + '"' + (ui.page === id ? ' aria-current="page"' : '') + '><i>' + ico + '</i>' + label + '</button>').join('') + '</nav><button type="button" class="world-nav-refresh" data-action="online-refresh">↻ Atualizar</button>' + (ui.latency === null ? '' : '<small class="world-latency">Última resposta HTTP: ' + ui.latency + ' ms</small>') + '</aside>';
+    const content = ui.page === 'cloud' ? cloudSection() : ui.page === 'account' ? accountSection() : globalThis.BrasfcOnlineCareer?.section(ui.page) || '';
+    return '<main class="world-shell">' + brand + '<div class="world-layout"><div class="world-content">' + status + (ui.recovery ? recoveryBox() : '') + (ui.conflict ? conflictBox() : '') + content + '</div>' + nav + '</div></main>';
   }
 
   // ---------- ações ----------
   async function enter(path, body) {
     const { data } = await call('POST', path, { body: { ...body, device: device() }, auth: false });
     saveSession(data);
-    ui.form = {};
+    ui.form = {}; ui.page = 'leagues'; globalThis.BrasfcOnlineCareer?.reset();
     if (data.recoveryCode) ui.recovery = data.recoveryCode;
     await load();
     // Carreiras (e o convite por link que estava esperando o login).
@@ -239,6 +244,7 @@ globalThis.BrasfcOnline = (() => {
 
   async function act(action, data) {
     switch (action) {
+      case 'online-page': snapshot(); ui.page = data; globalThis.BrasfcOnlineCareer?.show(data); rerender(); break;
       case 'online-tab': snapshot(); ui.tab = data; rerender(); break;
       case 'online-login': await busy('Entrando…', () => enter('/v1/auth/login', { username: value('user'), password: value('pass') })); break;
       case 'online-register':
@@ -247,7 +253,7 @@ globalThis.BrasfcOnline = (() => {
       case 'online-recover': await busy('Recuperando…', () => enter('/v1/auth/recover', { username: value('user'), recoveryCode: value('code'), newPassword: value('pass') })); break;
       case 'online-copy-code': try { await navigator.clipboard.writeText(ui.recovery); hooks.announce?.('Código copiado.'); } catch { hooks.announce?.('Copie o código manualmente.'); } break;
       case 'online-recovery-ok': ui.recovery = ''; rerender(); break;
-      case 'online-refresh': await busy('Atualizando…', load); break;
+      case 'online-refresh': await busy('Atualizando…', async () => { await Promise.all([load(), globalThis.BrasfcOnlineCareer?.refresh()]); }); break;
       case 'online-upload': await busy('Enviando carreira…', () => upload(data, false)); break;
       case 'online-force-upload': await busy('Enviando carreira…', () => upload(data, true)); break;
       case 'online-cancel-conflict': ui.conflict = null; rerender(); break;
@@ -266,11 +272,11 @@ globalThis.BrasfcOnline = (() => {
       case 'online-password': await busy('Trocando senha…', async () => { await call('PUT', '/v1/me/password', { body: { currentPassword: value('s-cur'), newPassword: value('s-new') } }); forget('s-cur', 's-new'); await load(); hooks.announce?.('Senha trocada. Os outros aparelhos foram desconectados.'); }); break;
       case 'online-new-code': await busy('Gerando código…', async () => { ui.recovery = (await call('POST', '/v1/me/recovery-code', { body: { password: value('s-cur') } })).data.recoveryCode; forget('s-cur', 's-new'); }); break;
       case 'online-revoke': await busy('Desconectando…', async () => { await call('DELETE', '/v1/auth/devices/' + encodeURIComponent(data)); await load(); }); break;
-      case 'online-logout': await busy('Saindo…', async () => { try { await call('POST', '/v1/auth/logout'); } finally { saveSession(null); ui.me = null; ui.cloud = []; ui.form = {}; } }); break;
+      case 'online-logout': await busy('Saindo…', async () => { try { await call('POST', '/v1/auth/logout'); } finally { saveSession(null); ui.me = null; ui.cloud = []; ui.form = {}; ui.page = 'leagues'; globalThis.BrasfcOnlineCareer?.reset(); } }); break;
       case 'online-delete-ask': ui.confirmDelete = true; rerender(); break;
       case 'online-delete-account':
         if (value('del-confirm').trim().toLowerCase() !== ui.me.profile.username) throw Error('Digite o nome de usuário exatamente para confirmar.');
-        await busy('Excluindo conta…', async () => { await call('DELETE', '/v1/me'); saveSession(null); ui.me = null; ui.cloud = []; ui.confirmDelete = false; hooks.announce?.('Conta excluída.'); });
+        await busy('Excluindo conta…', async () => { await call('DELETE', '/v1/me'); saveSession(null); ui.me = null; ui.cloud = []; ui.confirmDelete = false; ui.page = 'leagues'; globalThis.BrasfcOnlineCareer?.reset(); hooks.announce?.('Conta excluída.'); });
         break;
       default: return globalThis.BrasfcOnlineCareer ? globalThis.BrasfcOnlineCareer.act(action, data) : false;
     }
@@ -302,6 +308,16 @@ globalThis.BrasfcOnline = (() => {
 .ol-page .save-row .actions .button{white-space:nowrap;min-width:max-content}
 @keyframes olspin{to{transform:rotate(360deg)}}.ol-inline{padding:6px 9px;border-radius:8px;border:1px solid var(--line-2);background:var(--bg-2);color:var(--ink);font:inherit;max-width:180px}
 @media (max-width:600px){.ol-form .button{justify-self:stretch}.ol-page .save-row .actions{flex-wrap:wrap}.ol-tab{min-width:0;padding:9px 6px;font-size:.92em}.ol-code{font-size:1.15em}}`;
+    css.textContent += `
+.world-shell{--world-ink:#eaf1f3;--world-muted:#9cabb9;--world-green:#b9f969;--world-line:#263b45;color:var(--world-ink);min-height:100dvh;min-height:100vh;background:radial-gradient(ellipse at 12% 0%,#163d3b 0%,transparent 40%),#0a151e;font-family:inherit;padding:clamp(12px,2.5vw,34px);box-sizing:border-box}
+.world-brand{display:flex;align-items:center;gap:14px;border-bottom:1px solid var(--world-line);padding:0 0 18px;margin-bottom:24px}.world-brand strong{font-size:1.25rem;font-weight:900;letter-spacing:-.055em}.world-brand strong span{color:var(--world-green)}.world-brand small,.world-profile small{display:block;color:var(--world-muted);font-size:.75rem}.world-back{width:40px;height:40px;border:1px solid var(--world-line);border-radius:12px;background:#11232e;color:inherit;font-size:1.8rem;cursor:pointer}.world-connection{margin-left:auto;display:flex;align-items:center;gap:7px;font-size:.8rem;color:var(--world-muted)}.world-connection i{width:7px;height:7px;border-radius:50%;background:var(--world-green)}
+.world-layout{display:grid;grid-template-columns:minmax(0,1fr) 238px;gap:22px;align-items:start}.world-content{display:grid;gap:14px;min-width:0}.world-nav{position:sticky;top:12px;display:grid;gap:14px;background:#10212a;border:1px solid var(--world-line);border-radius:18px;padding:12px}.world-profile{display:flex;gap:10px;align-items:center;padding:8px 8px 14px;border-bottom:1px solid var(--world-line);min-width:0}.world-profile div:last-child{min-width:0;overflow-wrap:anywhere}.world-nav nav{display:grid;gap:4px}.world-nav nav button,.world-nav-refresh{display:flex;gap:12px;align-items:center;text-align:left;border:0;background:transparent;border-radius:10px;padding:13px 10px;color:var(--world-muted);font:inherit;font-size:.9rem;font-weight:650;cursor:pointer}.world-nav nav button i{font-style:normal;width:23px;font-size:1.25rem;text-align:center}.world-nav nav button[aria-current]{background:#b9f96919;color:var(--world-green);box-shadow:inset 3px 0 var(--world-green)}.world-nav nav button:hover,.world-nav-refresh:hover{background:#ffffff0a;color:var(--world-ink)}.world-latency{padding:0 10px;color:var(--world-muted);font-size:.72rem}
+.world-shell .group,.world-shell .ocw-card,.world-shell .ocw-seat,.world-shell .oc-club,.world-shell .ocw-join,.world-shell .ocw-mode{background:#11232d;border-color:var(--world-line);color:inherit}.world-shell .group{margin:0}.world-shell .field{color:var(--world-muted)}.world-shell input,.world-shell textarea{background:#09171e;color:var(--world-ink);border:1px solid #354c58;border-radius:9px;padding:12px;min-width:0}.world-shell .button{background:#1b313d;border-color:#354c58;color:var(--world-ink);min-height:42px}.world-shell .button.primary,.world-shell .oc-chip.on{background:var(--world-green);color:#172b18;border-color:transparent}.world-shell .button.danger{color:#ffa59e}.world-shell .ocw-hero{background:linear-gradient(110deg,#143e38,#142a35 65%);border:1px solid #35534f;border-radius:20px;padding:25px;min-height:124px}.world-shell .ocw-hero:after{display:none}.world-shell .ocw-kicker,.world-shell .ocw-status,.world-shell .ocw-meta,.world-shell .ocw-mode small,.world-shell .ocw-seat small,.world-shell .ocw-people small,.world-shell .ocw-join-head small,.world-shell .ocw-hero p,.world-shell .ocw-empty{color:var(--world-muted)}.world-shell .ocw-hero h2{font-size:clamp(1.55rem,3.5vw,2.6rem);color:var(--world-ink)}.world-shell .ocw-badge{color:var(--world-green);background:#b9f96918}.world-shell .ocw-mode.on,.world-shell .ocw-tab.on{border-color:var(--world-green);background:#b9f96919;color:var(--world-green)}.world-shell .ocw-ticket{background:#112e2b;border-color:#5a8953}.world-shell .ocw-card h3,.world-shell .ocw-empty b{color:var(--world-ink)}.world-shell .ol-tab.on{background:var(--world-green);color:#172b18}
+.world-auth{min-height:65vh;display:grid;grid-template-columns:1.05fr 1fr;gap:24px;max-width:1100px;margin:auto;align-items:stretch}.world-auth-art{position:relative;display:flex;align-items:flex-end;overflow:hidden;border-radius:24px;padding:clamp(24px,4vw,46px);background:radial-gradient(ellipse at top,#255447,#0c2225 65%);border:1px solid #42665a;min-height:340px}.world-auth-art>div:last-child{position:relative;z-index:1}.world-auth-art h1{font-size:clamp(2.4rem,5.2vw,5rem);line-height:1.02;margin:10px 0;letter-spacing:-.06em;color:#f2f7ee}.world-auth-art small{color:var(--world-green);letter-spacing:.12em;font-weight:800}.world-auth-art p{max-width:35ch;color:#adc3be}.world-pitch{position:absolute;border:2px solid #b9f96940;width:75%;height:80%;right:-8%;top:-20%;transform:rotate(-23deg);border-radius:8px;background:repeating-linear-gradient(0deg,#b9f96908 0 12%,transparent 12% 24%)}.world-pitch:before{content:'';position:absolute;top:50%;width:100%;border-top:2px solid #b9f96940}.world-pitch i{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:34%;aspect-ratio:1;border:2px solid #b9f96940;border-radius:50%}.world-auth-form{align-self:center;min-width:0}.world-auth-form h2{font-size:1.8rem}.world-auth-form .ol-auth{max-width:none}.world-progress{display:flex;gap:10px;align-items:center;color:var(--world-green);padding:10px;border:1px solid #b9f96930;border-radius:10px}.world-loading{padding:40px;text-align:center;color:var(--world-muted)}
+.world-schedule{display:grid;gap:10px;background:#091a23;border:1px solid var(--world-line);padding:16px;border-radius:14px}.world-schedule .times{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.world-schedule .field input{display:block;width:100%}.world-step{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.8rem;color:var(--world-muted)}.world-step b{color:var(--world-green)}.world-shell .oc-wizard{background:#10212a;border:1px solid var(--world-line);border-radius:18px;padding:18px}.world-shell .ocw-form .button{min-width:140px}
+@media(max-width:780px){.world-layout{display:flex;flex-direction:column-reverse;gap:14px}.world-content,.world-nav{width:100%;min-width:0;box-sizing:border-box}.world-nav{position:static;padding:8px;gap:6px}.world-nav nav{display:flex;overflow:auto}.world-nav nav button{flex:0 0 auto;padding:9px;font-size:.78rem;gap:4px}.world-nav nav button[aria-current]{box-shadow:inset 0 -3px var(--world-green)}.world-profile{padding:5px;gap:8px}.world-profile .ol-avatar{height:32px;width:32px;font-size:1rem}.world-nav-refresh,.world-latency{display:none}.world-auth{grid-template-columns:1fr;gap:18px}.world-auth-art{min-height:220px}.world-brand{margin-bottom:14px}.world-shell .ocw-hero{padding:18px}.world-shell .ocw-grid{grid-template-columns:minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){.world-shell *{animation:none!important;transition:none!important}}
+`;
     document.head.appendChild(css);
   }
 

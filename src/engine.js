@@ -2094,6 +2094,7 @@ globalThis.V2 = (() => {
   function applyAftermath(played, home, away, entry, full) {
     const key = cupKey(entry.fixture);
     const current = territorial(entry.revision);
+    const wearFactor = entry.relaxedFitness ? .70 : 1;
     const yellowLimit = current && entry.fixture.discipline !== 'BRA-2' ? 5 : 3;
     for (const [side, club] of [['home', home], ['away', away]]) {
       const lineup = entry.lineups[side];
@@ -2112,7 +2113,7 @@ globalThis.V2 = (() => {
       const rng = random(played.seed + '|departamento-medico|' + club.id);
       const benefits = staffBenefits(club);
       if (!full && !played.players) {
-        for (const player of lineup) { player.fitness = Math.max(48, player.fitness - (club.tactic.intensity === 'Alta' ? 24 : club.tactic.intensity === 'Baixa' ? 14 : 19)); player.apps++; }
+        for (const player of lineup) { player.fitness = Math.max(48, player.fitness - Math.round((club.tactic.intensity === 'Alta' ? 24 : club.tactic.intensity === 'Baixa' ? 14 : 19) * (entry.relaxedFitness ? .30 : 1))); player.apps++; }
       } else for (const player of club.players) {
         const line = played.players[player.id];
         if (!line) continue;
@@ -2123,7 +2124,7 @@ globalThis.V2 = (() => {
         player.assists += line.a;
         player.ratingSum += line.rating;
         const conditionAtKickoff = conditions?.get(player.id) ?? player.fitness;
-        player.fitness = clamp(player.fitness - Math.round(Math.max(0, conditionAtKickoff - line.cond) * benefits.wear), 30, 100);
+        player.fitness = clamp(player.fitness - Math.round(Math.max(0, conditionAtKickoff - line.cond) * benefits.wear * wearFactor), 30, 100);
         if (entry.tactical) {
           player.careerApps = (player.careerApps || 0) + 1;
           player.matchLoad = Math.min(100, (player.matchLoad || 0) + Math.round(line.min * .34));
@@ -3012,7 +3013,7 @@ globalThis.V2 = (() => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
       const shortRest = { home: played.has(home.id), away: played.has(away.id) };
       const context = advanced ? { ...fixtureContext(state, fixture, home, away, schedule.lateFrom), equilibrium,
-        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM ? { realisticShots: true } : {}), ...(revision === FOOTBALL_VERSION ? { formBoost: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
+        positionAware: fastCore(revision) || revision === POSITIONAL_FOOTBALL, ...(state.options?.onlineRelaxedFitness ? { relaxedFitness: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE || revision === CALM_CARDS ? { calmCards: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM || revision === SHORT_STOPPAGE ? { shortStoppage: true } : {}), ...(revision === FOOTBALL_VERSION || revision === SHOT_REALISM ? { realisticShots: true } : {}), ...(revision === FOOTBALL_VERSION ? { formBoost: true } : {}), projection: territorial(revision) ? 'territorial' : revision === EARLY_EQUILIBRIUM ? 'initial' : 'measured' } : null;
       const seed = matchSeed(state, fixture);
       const prepare = (club, rival, side) => advanced
         ? prepareSide(club, fixture, { human: humans.has(club.id), shortRest: shortRest[side], reports: reports.get(rival.id), context, side, seed })
@@ -3020,7 +3021,7 @@ globalThis.V2 = (() => {
       const left = prepare(home, away, 'home'), right = prepare(away, home, 'away');
       const lineups = { home: left.lineup, away: right.lineup };
       const ratings = { home: strength(lineups.home, shortRest.home), away: strength(lineups.away, shortRest.away) };
-      const entry = { fixture, lineups, ratings, context, revision, ...attendance(state, fixture, home, away) };
+      const entry = { fixture, lineups, ratings, context, revision, relaxedFitness: state.options?.onlineRelaxedFitness === true, ...attendance(state, fixture, home, away) };
       const missingHome = lineups.home.length !== 11 || new Set(lineups.home.map(player => player.id)).size !== 11;
       const missingAway = lineups.away.length !== 11 || new Set(lineups.away.map(player => player.id)).size !== 11;
       if (missingHome || missingAway) {
@@ -3188,6 +3189,11 @@ globalThis.V2 = (() => {
         if (advanced && player.matchLoad) player.matchLoad = Math.max(0, player.matchLoad - (played ? 27 : 48));
         // O ganho mínimo arredondado é 8, mesmo em reabilitação. Acima desse patamar
         // a recuperação satura sem gerar o perfil completo dos jogadores que não entraram.
+        if (state.options?.onlineRelaxedFitness) {
+          if (!played) player.fitness = Math.min(100, player.fitness + 14);
+          else player.fitness = clamp(player.fitness + 3, 85, 100);
+          continue;
+        }
         if (player.fitness >= 92) { player.fitness = 100; continue; }
         const baseRecovery = (played ? 12 : 30) + benefits.energy;
         const recovery = baseRecovery * (0.85 + engineProfile(player).attributes.resistencia / 330) *

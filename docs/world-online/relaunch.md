@@ -1,0 +1,9 @@
+# World Online — nova central e seletor de clubes
+
+- Central exclusiva com autenticação, ligas, convites, nuvem e conta em páginas separadas.
+- Seletor em três níveis: país, clube, competição. Setas, salto direto por nome, status de disponibilidade e confirmação no servidor. Os escudos continuam usando os ativos do banco local; quando indisponíveis, usam o monograma existente. Os valores de ATA/MEI/DEF são calculados pelo servidor com os melhores atletas por setor; estrelas são uma comparação relativa dos clubes da carreira.
+- A nova criação agendada permite 1, 2 ou 3 horários em Brasília ou maratona com início marcado. Na maratona, o intervalo começa depois do apito final; duração depende do calendário, velocidade e pausas. Liga antiga mantém o formato de horários anterior.
+- O servidor registra alterações de presença e o auxiliar assume quando o treinador deixa de assistir. Ao retornar, restaura o controle anterior. A nova política de energia vale para novas carreiras agendadas, sem alterar a carreira local.
+- A latência exibida é medida em milissegundos a partir das respostas HTTP/WS; não é uma previsão de tempo real de internet. O caminho do comando evita escrita redundante do índice D1, agrupa leituras da lista de ligas, paraleliza compressão e hash e reduz a janela de decisões em jogo de 180 para 30 ticks, com o cliente seguindo o horizonte autoritativo. A gravação oficial em R2 permanece síncrona para não anunciar vendas que não foram salvas.
+- O novo cliente precisa ser lançado junto do Worker atualizado. O contrato de saves foi mantido; o hash do motor muda e clientes antigos podem exibir resultado/replay em vez de ao vivo até atualizarem.
+- Fora do escopo: ampliação do catálogo mundial, novos uniformes, limite de treinadores acima da capacidade atual, garantia de latência no servidor em produção e migração para outros sistemas de armazenamento.

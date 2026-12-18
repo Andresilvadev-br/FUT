@@ -128,3 +128,19 @@ test('rodada ao vivo: decisões no tick marcado, intervalo coletivo, pausas e vo
   assert.equal(replay(text, live.decisions), final, 'o aparelho refaz a rodada com o registro e chega ao mesmo estado');
   assert.notEqual(replay(text, []), final, 'as decisões mudaram o jogo');
 });
+
+test('auxiliar assume ao perder presença e devolve o comando ao voltar', () => {
+  const { game, round } = open(roundWithHumans());
+  const live = new LiveRound({ game, round, startedAt:0, participants:[] });
+  live.participants = [0,1].filter(i=>live.matchesOf(i).length);
+  const coach = live.participants[0], entry = live.matchesOf(coach)[0], side = live.sideOf(coach, entry)[0];
+  const match = round.entries[entry].match;
+  live.watching = new Set(live.participants);
+  V2.liveDecide(match,side,{assistant:false});
+  const elsewhere = new Set(live.participants.filter(i=>i!==coach));
+  const decisions = live.updatePresence(elsewhere);
+  assert.ok(decisions.some(d=>d.entry===entry && d.side===side && d.change.assistant===true));
+  assert.equal(live.updatePresence(elsewhere).length,0);
+  const returned = live.updatePresence(new Set(live.participants));
+  assert.ok(returned.some(d=>d.entry===entry && d.side===side && d.change.assistant===false));
+});

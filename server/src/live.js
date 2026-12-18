@@ -10,7 +10,7 @@
 import { V2 } from './engine.generated.js';
 
 export const TICKS_PER_SECOND = 90;     // 1x: 90 segundos de jogo por segundo real (o mesmo ritmo do jogo local)
-export const LEAD = 180;                 // folga, em ticks, entre o horizonte anunciado e o tick de uma decisão
+export const LEAD = 30;                 // folga, em ticks, entre o horizonte anunciado e o tick de uma decisão
 export const SPEEDS = [1, 2, 4, 8];
 export const BREAK_MS = 40_000;          // intervalo coletivo (ou até todos os treinadores dos jogos confirmarem)
 export const PAUSE_MS = 60_000;          // cada pausa dura no máximo 1 minuto
@@ -53,6 +53,7 @@ export function cleanChange(change) {
   if (keys.length !== 1 && !(keys.length <= 3 && 'instructions' in change)) return null;
   if (!keys.every(key => DECISION_KEYS.includes(key))) return null;
   if (JSON.stringify(change).length > 2000) return null;
+  if (change.assistant !== undefined && typeof change.assistant !== 'boolean') return null;
   if (change.mentality !== undefined && !Object.hasOwn(V2.mentalities, change.mentality)) return null;
   if (change.style !== undefined && !Object.hasOwn(V2.humanStyles, change.style)) return null;
   if (change.intensity !== undefined && !['Baixa', 'Normal', 'Alta'].includes(change.intensity)) return null;
@@ -71,7 +72,7 @@ export function speedOf(votes) {
 
 export class LiveRound {
   // game: estado já treinado (depois do submitTurn); round: a rodada montada; coaches: [{index, clubId, nation}]
-  constructor({ game, round, startedAt, participants, decisions = [], horizon = 0, released = {}, votes = {}, pausesUsed = {}, seq = 0, clock = 1 }) {
+  constructor({ game, round, startedAt, participants, decisions = [], horizon = 0, released = {}, votes = {}, pausesUsed = {}, seq = 0, clock = 1, forcedAssistants = {}, watching = [] }) {
     this.game = game; this.round = round;
     this.rate = clock;                  // multiplicador do relógio (só os testes aceleram)
     this.startedAt = startedAt;
@@ -84,6 +85,8 @@ export class LiveRound {
     this.pause = null;                  // { by, until }
     this.brk = null;                    // { until, ready: [índices] }
     this.done = false;
+    this.watching = new Set(watching);
+    this.forcedAssistants = forcedAssistants;
     this.last = Date.now();
     advanceRound(round, this.queues, horizon, released);
   }
@@ -102,6 +105,31 @@ export class LiveRound {
   }
   // Decisões do início (auxiliar ligado/desligado), já aplicadas pelo servidor no tick 0.
   initial(records) { for (const r of records) this.decisions.push({ seq: ++this.seq, ...r, by: -1 }); }
+
+  // Se um treinador fecha a janela ou perde a conexão, o auxiliar assume as trocas.
+  // A decisão é registrada no mesmo fluxo que as humanas, mantendo o replay idêntico.
+  updatePresence(connected) {
+    const records = [];
+    for (const index of this.participants) {
+      if (connected.has(index) === this.watching.has(index)) continue;
+      for (const entryIndex of this.matchesOf(index)) for (const side of this.sideOf(index, entryIndex)) {
+        const entry = this.round.entries[entryIndex];
+        if (entry.match.finished) continue;
+        const key = entryIndex + ':' + side;
+        if (!connected.has(index)) {
+          const pending = (this.queues[entryIndex] || []).filter(d => d.side === side && 'assistant' in d.change).at(-1);
+          const enabled = pending ? pending.change.assistant : entry.match.teams[side].ai;
+          if (!enabled) this.forcedAssistants[key] = true;
+          if (!enabled) records.push(this.decide(index, { entry: entryIndex, side, change: { assistant: true } }));
+        } else if (this.forcedAssistants[key]) {
+          delete this.forcedAssistants[key];
+          records.push(this.decide(index, { entry: entryIndex, side, change: { assistant: false } }));
+        }
+      }
+    }
+    this.watching = new Set(connected);
+    return records;
+  }
 
   // Um passo do relógio do servidor.
   tick(now, connected) {
@@ -197,6 +225,6 @@ export class LiveRound {
   }
   // Registro gravado (refaz a rodada se o servidor reiniciar no meio).
   record() {
-    return { startedAt: this.startedAt, participants: this.participants, decisions: this.decisions, horizon: this.horizon, released: this.released, votes: this.votes, pausesUsed: this.pausesUsed, seq: this.seq };
+    return { startedAt: this.startedAt, participants: this.participants, decisions: this.decisions, horizon: this.horizon, released: this.released, votes: this.votes, pausesUsed: this.pausesUsed, seq: this.seq, forcedAssistants: this.forcedAssistants, watching: [...this.watching] };
   }
 }

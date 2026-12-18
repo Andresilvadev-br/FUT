@@ -3765,7 +3765,7 @@ var BRASFC_MOTOR = (() => {
           const active = this.onPitch(side);
           for (const state of active) {
             const stamina = this.player(state.id).attributes.resistencia;
-            state.condition = Math.max(1, state.condition - (0.16 + this.teams[side].instructions.pressao * 0.019 + (100 - stamina) * 56e-5));
+            state.condition = Math.max(1, state.condition - (0.16 + this.teams[side].instructions.pressao * 0.019 + (100 - stamina) * 56e-5) * (this.options.context.relaxedFitness ? 0.4 : 1));
             condition[side] += state.condition;
           }
           condition[side] /= Math.max(1, active.length);

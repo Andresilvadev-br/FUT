@@ -131,7 +131,7 @@ export class FastMatch extends Match {
         const active = this.onPitch(side);
         for (const state of active) {
           const stamina = this.player(state.id)!.attributes.resistencia;
-          state.condition = Math.max(1, state.condition - (.16 + this.teams[side].instructions.pressao * .019 + (100 - stamina) * .00056));
+          state.condition = Math.max(1, state.condition - (.16 + this.teams[side].instructions.pressao * .019 + (100 - stamina) * .00056) * (this.options.context.relaxedFitness ? .40 : 1));
           condition[side] += state.condition;
         }
         condition[side] /= Math.max(1, active.length);

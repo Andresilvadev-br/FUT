@@ -6,7 +6,8 @@ import { readGz, catalogKey } from './catalog.js';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const inviteCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 const MODES = ['classico', 'agendado'];
-export const ROUNDS_PER_DAY = { 1: ['20:00'], 3: ['12:00', '18:00', '22:00'], 5: ['10:00', '13:00', '16:00', '19:00', '22:00'], 10: ['08:00', '09:30', '11:00', '12:30', '14:00', '15:30', '17:00', '18:30', '20:00', '21:30'] };
+import { makeSchedule } from './schedule.js';
+export { ROUNDS_PER_DAY } from './schedule.js';
 
 let manifestCache = null, manifestAt = 0;
 export async function manifest(env) {
@@ -22,7 +23,14 @@ async function countryClubs(env, version, code) {
   if (!clubCache.has(key)) {
     const list = await readGz(env.SAVES, catalogKey(version, 'pais-' + code));
     if (!list) fail(400, 'bad_country', 'País fora do banco online.');
-    const clubs = Object.values(list).filter(c => !c.guest).map(c => ({ id: c.id, name: c.name, division: c.division, strength: c.strength, state: c.state || null, color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : null }));
+    const clubs = Object.values(list).filter(c => !c.guest).map(c => {
+      const ratings = {};
+      for (const [sector, count] of [['ATA', 2], ['MEI', 4], ['DEF', 4]]) {
+        const values = (c.players || []).filter(p => p.position === sector && Number.isFinite(p.skill)).map(p => p.skill).sort((a,b) => b-a).slice(0,count);
+        if (values.length) ratings[sector] = Math.round(values.reduce((sum,value) => sum + value,0) / values.length);
+      }
+      return { id: c.id, name: c.name, division: c.division, strength: c.strength, ratings, state: c.state || null, color: /^#[0-9a-f]{6}$/i.test(c.color || '') ? c.color : null };
+    });
     if (clubCache.size > 12) clubCache.delete(clubCache.keys().next().value);
     clubCache.set(key, clubs);
   }
@@ -77,9 +85,8 @@ export async function create(req, env, auth, input) {
   const mode = MODES.includes(input.mode) ? input.mode : fail(400, 'bad_mode', 'Modo inválido.');
   let schedule = null;
   if (mode === 'agendado') {
-    const times = ROUNDS_PER_DAY[input.roundsPerDay];
-    if (!times) fail(400, 'bad_schedule', 'Escolha 1, 3, 5 ou 10 rodadas por dia.');
-    schedule = { roundsPerDay: Number(input.roundsPerDay), times };
+    try { schedule = makeSchedule(input); }
+    catch (error) { fail(400, 'bad_schedule', error.message); }
   }
   const max = Number(input.maxCoaches);
   if (!Number.isInteger(max) || max < 2 || max > 10) fail(400, 'bad_max', 'De 2 a 10 treinadores.');
@@ -104,9 +111,10 @@ export async function create(req, env, auth, input) {
 }
 export async function list(env, auth) {
   const { results } = await env.DB.prepare('SELECT c.* FROM online_careers c JOIN career_members m ON m.career_id = c.id WHERE m.account_id = ? ORDER BY c.updated_at DESC LIMIT 50').bind(auth.accountId).all();
-  const out = [];
-  for (const row of results) out.push(view(row, await members(env, row.id), auth.accountId));
-  return { careers: out };
+  if (!results.length) return { careers: [] };
+  const ids = results.map(row => row.id);
+  const { results: all } = await env.DB.prepare('SELECT m.career_id, m.account_id, m.coach_name, m.club_id, m.joined_at, p.username FROM career_members m LEFT JOIN profiles p ON p.account_id = m.account_id WHERE m.career_id IN (' + ids.map(() => '?').join(',') + ') ORDER BY m.joined_at').bind(...ids).all();
+  return { careers: results.map(row => view(row, all.filter(m => m.career_id === row.id), auth.accountId)) };
 }
 export async function get(env, auth, id) {
   const row = await requireMember(env, id, auth.accountId);
@@ -193,7 +201,7 @@ export async function room(req, env, auth, id, path) {
   if (req.method === 'POST') init.body = await req.text();
   if (init.body && init.body.length > 64 * 1024) fail(413, 'too_large', 'Pedido grande demais.');
   const res = await stub.fetch('https://sala' + path + url.search, init);
-  await env.DB.prepare('UPDATE online_careers SET updated_at = ? WHERE id = ?').bind(now(), id).run();
+  // Leitura e envio de comandos frequentes não precisam regravar o índice do lobby.
   return res;
 }
 // WebSocket: o navegador não manda cabeçalho Authorization no WebSocket, então o cliente pede antes um bilhete de uso
