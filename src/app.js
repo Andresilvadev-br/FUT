@@ -779,6 +779,7 @@
       themeToggle() + btn(icon('play', 16) + ' ' + label, career.complete ? 'next-season' : 'advance', '', 'primary play') + '</header>';
   }
   function onlineCountdown() {
+    if (online?.summary?.live?.active) return 'RODADA AO VIVO';
     const target = online?.summary?.nextRoundAt;
     if (!target) return online?.summary?.mode === 'classico' ? 'Quando todos estiverem prontos' : 'Aguardando calendário';
     const left = Math.max(0, Math.ceil((target - Date.now()) / 1000));
@@ -786,6 +787,7 @@
     return pad(Math.floor(left / 3600)) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
   }
   function onlineVoteButton() {
+    if (online?.summary?.live?.active) return btn('Assistir ao vivo', 'oc-watch', '', 'primary');
     const vote = online?.summary?.playNowVote;
     if (!vote || live || career?.complete) return '';
     const voted = vote.accepted.includes(online.index);
@@ -800,7 +802,7 @@
   function careerFrame(club, content) {
     if (online) {
       const scheduled = online.summary?.mode === 'agendado';
-      const cta = career.complete ? btn('Nova temporada', 'next-season', '', 'primary') : scheduled ? btn(icon('lineup',18) + ' Escalar', 'view', 'lineup', 'primary') : btn('Estou pronto', 'advance', '', 'primary');
+      const cta = online.summary?.live?.active ? btn('Assistir ao vivo','oc-watch','','primary') : career.complete ? btn('Nova temporada', 'next-season', '', 'primary') : scheduled ? btn(icon('lineup',18) + ' Escalar', 'view', 'lineup', 'primary') : btn('Estou pronto', 'advance', '', 'primary');
       const header = '<header class="world-game-header"><button class="world-game-brand" type="button" data-action="online" aria-label="Voltar às ligas">‹ <b>BRASFC</b><span>WORLD</span></button>' +
         (club ? '<button type="button" class="world-game-club" data-action="drawer" aria-label="Painel do clube">' + crest(club,'small') + '<span><b>' + esc(club.name) + '</b><small>' + money(club.budget) + '</small></span></button>' : '') +
         '<div class="world-game-clock"><small>Próxima rodada</small><b data-world-countdown>' + esc(onlineCountdown()) + '</b></div><div class="world-game-network" data-world-network><i></i>' + (online.connected === false ? 'Reconectando' : online.connected ? 'Conectado' : 'Conectando') + (online.latency == null ? '' : ' · ' + online.latency + ' ms') + '</div>' +
@@ -820,11 +822,17 @@
     const rank = standing(club).rank;
     const coach = career.coaches[online.index];
     const hosts = online.summary?.coaches || [];
+    const sum = online.summary, own = sum?.owner ?? online.index === 0;
+    const last = career.results.findLast(r => r.home === club.id || r.away === club.id);
+    const duration = sum?.halfSeconds || 30;
+    const lastScore = last && '<article class="world-online-friends world-latest"><div><small>Último resultado oficial</small><b>' + esc(career.clubs[last.home]?.name || last.home) + ' ' + last.hg + ' × ' + last.ag + ' ' + esc(career.clubs[last.away]?.name || last.away) + '</b></div>' + btn('Ver resultado','oc-last-result','','small') + '</article>';
+    const settings = '<article class="world-online-friends"><h3>Duração da liga</h3><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10,20,30,45].map(n=>option(n, n+' s por tempo',duration)).join('') + '</select>' + btn('Salvar duração','oc-save-duration','','small primary') : '<b>' + duration + ' s por tempo</b>') + '<small>Intervalo de 20s · vale a partir da próxima rodada</small></div></article>';
+
     return '<section class="world-overview"><header><small>TEMPORADA ' + career.year + ' · ' + esc(calendarLine(career.week,{club})) + '</small><h1>Central do clube</h1></header>' +
       '<div class="world-match-card"><div class="world-match-bg" aria-hidden="true"></div><div class="world-match-head"><span>' + (next ? esc(compName(next)) : 'Calendário') + '</span><span data-world-countdown>' + esc(onlineCountdown()) + '</span></div>' +
       (rival ? '<div class="world-versus"><div>' + crest(club,'xl') + '<b>' + esc(club.name) + '</b><small>' + (next.home === club.id ? 'Mandante' : 'Visitante') + '</small></div><span>×</span><div>' + crest(rival,'xl') + '<b>' + esc(rival.name) + '</b><small>' + (next.home === club.id ? 'Visitante' : 'Mandante') + '</small></div></div>' : '<h2>Sem partida agendada</h2>') +
       '<div class="world-match-actions">' + btn('Preparar escalação','view','lineup','primary') + btn('Calendário','view','agenda') + onlineVoteButton() + '</div></div>' +
-      '<div class="world-metrics"><article><small>Energia do elenco</small><b>' + avg + '%</b>' + bar(avg) + '</article><article><small>Força dos titulares</small><b>' + force + '</b>' + bar(force) + '</article><article><small>Classificação</small><b>' + rank + 'º</b><small>' + esc(standing(club).league.name) + '</small></article></div>' +
+      (lastScore || '') + settings + '<div class="world-metrics"><article><small>Energia do elenco</small><b>' + avg + '%</b>' + bar(avg) + '</article><article><small>Força dos titulares</small><b>' + force + '</b>' + bar(force) + '</article><article><small>Classificação</small><b>' + rank + 'º</b><small>' + esc(standing(club).league.name) + '</small></article></div>' +
       '<div class="world-shortcuts"><article><h3>Preparação</h3><p>Formação ' + esc(club.tactic.formation) + ' · ' + esc(coach.name) + '</p>' + btn('Escalação e táticas','view','lineup','primary') + btn('Treinamento','view','training') + '</article><article><h3>Mercado</h3><p>' + money(club.budget) + ' disponíveis</p>' + btn('Negociar jogadores','view','market','primary') + btn('Finanças','view','finances') + '</article></div>' +
       '<div class="world-online-friends"><h3>Treinadores da liga</h3>' + (hosts.length ? hosts.map(p => '<div><span>' + esc(p.name) + (p.index === online.index ? ' (você)' : '') + '</span><small class="' + (p.online ? 'present' : '') + '">' + (p.online ? 'Online' : 'Auxiliar disponível') + (online.summary?.playNowVote?.accepted.includes(p.index) ? ' · confirmou jogar agora' : '') + '</small></div>').join('') : '<p>Carregando…</p>') + '</div></section>';
   }
@@ -4153,6 +4161,7 @@
   }
   function liveControls() {
     if (!live) return '';
+    if (live.online) return onlineControls();
     const upcoming = live.waiting ? live.panels[nextStage()] : null;
     const onScreen = screensRunning();
     const controls = live.subs !== null ? '' : live.done ? (onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? ' jogos terminarem' : ' jogo terminar') + ' na tela</button>' : btn('Continuar', 'live-close', '', 'primary')) :
@@ -4285,14 +4294,14 @@
   function liveTick(paint = true, pacedTicks = null) {
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || (live.subs !== null && !live.online)) return;
     // Entrada dos times pelo túnel: o relógio só começa depois (o resultado não muda, só o momento).
-    if (live.introWait || live.mms?.some(mm => mm.root.isConnected && mm.dir.intro)) return;
+    if (!live.online && (live.introWait || live.mms?.some(mm => mm.root.isConnected && mm.dir.intro))) return;
     // Sincronia (4x/8x): com a animação mais de ~2 minutos de jogo atrás, o motor espera a tela alcançar. O relógio,
     // os lances e o campinho andam juntos; o resultado não muda, só o ritmo.
     // Online: o relógio é do servidor. O aparelho anda no máximo até o horizonte anunciado + a folga; se ficou para trás
     // (aba escondida, aparelho lento), acelera e, muito atrás, pula direto para o ponto atual.
     const behind = live.online ? online.live.horizon - live.tick : 0;
-    if (live.online && behind > 2700) onlineJump();
-    if (pacedTicks == null && behind < 600 && animBehind()) return;
+    if (live.online && behind > 240) onlineJump();
+    if (!live.online && pacedTicks == null && behind < 600 && animBehind()) return;
     let step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed() * (behind > 600 ? 3 : 1);
     const sequential = isSequential();
     if (live.online) {
@@ -4640,7 +4649,7 @@
     captionSent = want;
     try { window.chrome.webview.postMessage(want); } catch { /* fora da janela própria */ }
   }
-  const SCROLLERS = '.ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal';
+  const SCROLLERS = '.world-shell, .ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal';
   let lastScrollKey = '';
   // Identidade de uma área rolável: a classe e a posição entre as iguais (sobrevive ao redesenho da mesma tela).
   function scrollId(node) {
@@ -4683,6 +4692,7 @@
       if (!drawn.has(key)) drawn.set(key, []);
       drawn.get(key).push(img);
     }
+    app.classList.toggle('world-online-page', route === 'online');
     app.innerHTML = pages[route]();
     if (drawn.size) for (const img of app.querySelectorAll('img')) {
       const old = drawn.get(img.getAttribute('src'))?.shift();
@@ -5004,42 +5014,48 @@
   }
   async function onlineReload(message) {
     if (!online) return;
-    const got = await OC().download(online.id);
+    const id = online.id, got = await OC().download(id);
+    if (!online || online.id !== id) return;
     onlineAdopt(got);
     if (route === 'career') render();
     if (message) announce(message);
   }
+  let onlineCache = null;
   function leaveOnline() {
     if (!online) return;
+    if (!online.dirty && !online.replaying && !online.queue.length && online.base) onlineCache = {id:online.id,state:online.base,version:online.version,index:online.index,engine:online.engine};
+
     clearInterval(online.poll); clearInterval(online.clockTimer);
     online.socket?.close();
     online = null;
     document.documentElement.classList.remove('online-career');
   }
   async function playOnline(id) {
+    // Obtém resumo e save em paralelo. Reutiliza um save desta sessão só depois de confirmar a versão oficial.
+    const started = performance.now();
+    const sumPromise = OC().summary(id).catch(()=>null);
+    const cached = onlineCache?.id === id ? onlineCache : null;
+    const gotPromise = cached ? sumPromise.then(sum=>sum && sum.version===cached.version && sum.engine===cached.engine ? {...cached,index:sum.me,state:structuredClone(cached.state)} : OC().download(id)) : OC().download(id);
     await writeTail;
-    const got = await OC().download(id);
-    stopLive();
-    leaveOnline();
-    centre.reset();
+    let [got,sum] = await Promise.all([gotPromise,sumPromise]);
+    if (sum && got.version < sum.version) got = await OC().download(id);
+    stopLive(); leaveOnline(); centre.reset();
     saveId = null; savedState = null; saveRevision = 0;
-    online = { id, index: got.index, engine: got.engine, queue: [], summary: null, socket: null, replaying: false, roundAt: null, seenOffers: new Set() };
+    online = { id, index: got.index, engine: got.engine, queue: [], summary: sum, socket: null, replaying: false, roundAt: sum?.lastRound?.at ?? null, seenOffers: new Set() };
     onlineAdopt(got);
-    if (got.engine && got.engine !== ENGINE_HASH) announce('Atualize o jogo: o servidor está com uma versão mais nova do motor. As rodadas vão aparecer só como resultado.', true);
+    if (got.engine && got.engine !== ENGINE_HASH) announce('Atualize o jogo: o servidor está com uma versão mais nova do motor.', true);
     document.documentElement.classList.add('online-career');
-    enterCareer();
-    view = 'overview';
-    try {
-      online.summary = await OC().summary(id);
-      online.roundAt = online.summary.lastRound?.at ?? null;
-    } catch { /* o WebSocket traz o resumo */ }
-    online.socket = OC().connect(id, onlineEvent);
+    marketTab = 'busca'; marketPage = 0; view = 'overview'; currentCompetition = ''; selected = null; browseClub = ''; swapPick = ''; modal = null; story = null; storyPlayed = ''; rankCoach = ''; rankScope = 'all';
+    route = 'career';
+    const room = online;
+    online.socket = OC().connect(id, event => { if (online === room) onlineEvent(event); });
     online.clockTimer = setInterval(() => {
       if (!online || route !== 'career') return;
       document.querySelectorAll('[data-world-countdown]').forEach(el => { el.textContent = onlineCountdown(); });
-      if (!online.connected && !live && Date.now() - (online.lastPoll || 0) > 5000) { online.lastPoll = Date.now(); onlineCatchUp(); }
+      if (!online.connected && Date.now() - (online.lastPoll || 0) > 5000) { online.lastPoll = Date.now(); onlineCatchUp(); }
     }, 1000);
     render();
+    console.info('[online] Entrada na liga: ' + Math.round(performance.now()-started) + ' ms');
   }
   async function onlineEvent(event) {
     if (!online) return;
@@ -5054,7 +5070,7 @@
     if (event.type === 'hello') {
       online.summary = event;
       if (modal?.type === 'online-wait') render();
-      if (event.live?.active && !live) onlineLiveStart({ ...event.live, version: event.version }); else if (!live?.online) onlineCatchUp();
+      if (live?.online && event.live?.active) onlineResync(event.live); else onlineCatchUp();
       return;
     }
     if (event.type === 'play-now-vote') {
@@ -5067,8 +5083,13 @@
       if (!live && view === 'overview') render();
       return;
     }
-    if (event.type === 'live-start') { onlineLiveStart({ ...event.live, version: event.version }); return; }
-    if (event.type === 'live-clock') { onlineClock(event); return; }
+    if (event.type === 'league-settings') { if (online.summary) online.summary.halfSeconds = event.halfSeconds; if (!live) render(); return; }
+    if (event.type === 'live-start') {
+      if (online.summary) { online.summary.live = event.live; online.summary.nextRoundAt = null; online.summary.playNowVote = null; }
+      if (!live) { modal = null; render(); announce('Rodada iniciada. Você pode assistir agora ou continuar na central.'); }
+      return;
+    }
+    if (event.type === 'live-clock') { onlineClock(event); if (online.summary?.live && !live) { online.summary.live.horizon = event.h; } return; }
     if (event.type === 'live-decision') { onlineDecision(event.d); return; }
     if (event.type === 'ready' || event.type === 'presence') {
       if (online.summary) online.summary.coaches = event.coaches;
@@ -5083,10 +5104,8 @@
     }
     if (event.type === 'offers') { ocOffersEvent(event); return; }
     if (event.type === 'round') {
-      if (online.summary) online.summary.nextRoundAt = event.nextRoundAt || null;
-      // Fim da rodada ao vivo no servidor: o aparelho termina no próprio ritmo e confere com este resultado.
-      if (online.live) { online.pendingSum = { sha: event.sha, version: event.version, lastRound: event.lastRound }; online.roundAt = event.lastRound?.at ?? null; if (online.live) online.live.horizon = 1e9; return; }
-      onlineCatchUp();
+      if (online.summary) { online.summary.nextRoundAt = event.nextRoundAt || null; online.summary.live = null; }
+      await onlineRound({ ...online.summary, ...event, live:null });
     }
   }
   // Ações de outro treinador: aplicadas aqui com o mesmo motor, na mesma ordem do servidor. Se algo não encaixar
@@ -5162,56 +5181,59 @@
     if (patch.orders !== undefined) { if (patch.orders === null) delete t.orders; else t.orders = patch.orders; }
     if (patch.starters !== undefined && !patch.grid) t.starters = patch.starters;
   }
-  // Houve rodada desde a última vista? Mostra (replay) e adota o estado oficial.
+  // O servidor fecha partidas sem depender da tela. Rodada encerrada nunca abre replay automático.
   let catching = null;
   function onlineCatchUp() {
+    if (!online) return;
+    const room = online;
     catching ||= (async () => {
       try {
-        const sum = await OC().summary(online.id);
-        online.summary = sum;
-        if (live?.online) return;
-        if (sum.live?.active) await onlineLiveStart({ ...sum.live, version: sum.version });
-        else if ((sum.lastRound?.at ?? null) !== online.roundAt) await onlineRound(sum);
-        else if (modal?.type === 'online-wait') render();
-      } catch (error) { fail(error); }
+        const sum = await OC().summary(room.id);
+        if (online !== room) return;
+        room.summary = sum;
+        if (!sum.live?.active && (live?.online || sum.version > room.version || (sum.lastRound?.at ?? null) !== room.roundAt)) await onlineRound(sum);
+        else if (sum.live?.active && live?.online) onlineResync(sum.live);
+        else if (!live) render();
+      } catch (error) { if(online===room) fail(error); }
     })().finally(() => { catching = null; });
     return catching;
   }
   async function onlineRound(sum) {
-    if (live) return; // já mostrando uma rodada: a próxima entra quando ela fechar
-    const id = online.id, missed = sum.lastRound && sum.lastRound.week !== career.week;
-    online.roundAt = sum.lastRound?.at ?? null;
+    if (!online || online.loadingResult) return;
+    const room = online;
+    const wasWatching = !!live?.online;
+    room.loadingResult = true;
+    room.socket?.setWatching(false);
+    stopLive(); room.live = null; room.replaying = false; room.pendingSum = null;
+    document.documentElement.classList.remove('live-online');
     if (modal?.type === 'online-wait') modal = null;
-    // Ficou para trás (mais de uma rodada, outro treinador mexeu ou motor diferente): só adota o estado oficial.
-    if (missed || sum.engine !== ENGINE_HASH) { await onlineReload('Rodadas jogadas enquanto você estava fora: carreira atualizada.'); view = 'squad'; render(); return; }
-    let base = online.base;
-    if (online.dirty || online.version + 1 !== sum.version) {
-      console.info('[online] replay a partir do estado anterior do servidor', online.dirty, online.version, sum.version);
-      const prev = await OC().download(id, 'anterior');
-      base = V2.prepareState(prev.state);
-    }
-    if (!online || online.id !== id) return;
-    const before = snapshot();
-    career = base;
-    online.replaying = true;
-    let out = null;
-    try { for (let i = 0; i <= career.coaches.length && !out?.round; i++) out = V2.submitTurn(career, { live: true }); }
-    catch { online.replaying = false; await onlineReload(); render(); return; }
-    online.pendingSum = sum;
-    if (out?.round?.entries.some(entry => entry.match)) {
-      await preloadRoundKits(out.round);
-      startLive(out.round);
-      live.replay = true;
-      live.queues = onlineQueues(sum.lastRound?.decisions);
-      document.documentElement.classList.add('live-replay');
-      render();
-      announce('Rodada jogada no servidor. Assista aos seus jogos.');
-      return;
-    }
-    onlineAdvance(out.round, onlineQueues(sum.lastRound?.decisions), Infinity, () => false);
-    V2.finishRound(career, out.round);
-    if (career.coaches.every(coach => coach.clubId || coach.nation)) V2.skipQuietWeeks(career);
-    await onlineFinish(before, null);
+    try {
+      const got = await OC().download(room.id);
+      if (online !== room) return;
+      onlineAdopt(got); room.roundAt = sum.lastRound?.at ?? null;
+      room.summary = { ...room.summary, ...sum, live: null };
+      const club = selectedClub();
+      const last = club && career.results.findLast(r => r.home === club.id || r.away === club.id);
+      if (wasWatching && last) { postGame = {id:last.id,week:last.week,club:club.id}; postMore = false; postFresh = true; view='postgame'; }
+      else view='overview';
+      render(); announce('Resultado oficial atualizado.');
+    } catch(error) { if(online===room) fail(error); }
+    finally { room.loadingResult = false; }
+  }
+  async function onlineWatch() {
+    if (!online || online.liveStarting || live) return;
+    if (online.engine && online.engine !== ENGINE_HASH) { announce('Atualize o jogo para assistir ao vivo.', true); return; }
+    const room=online, sum=await OC().summary(room.id);
+    if(online!==room) return;
+    room.summary=sum;
+    if (!sum.live?.active) { await onlineRound(sum); return; }
+    await onlineLiveStart({...sum.live,version:sum.version});
+  }
+  async function onlineStopWatching() {
+    if (!online) return;
+    online.socket?.setWatching(false); stopLive(); online.live=null; online.replaying=false;
+    document.documentElement.classList.remove('live-online');
+    await onlineReload(); view='overview'; render();
   }
   // Fecha a rodada refeita: confere o hash com o servidor; se não bater, baixa o oficial.
   async function onlineFinish(before, played) {
@@ -5330,14 +5352,21 @@
     online.liveStarting = true;
     const id = online.id;
     try {
-      let base = online.base;
+      let base = V2.prepareState(structuredClone(online.base));
+      let refreshSnap = false;
       if (online.dirty || online.queue.length || (snap.version != null && snap.version !== online.version)) {
         const got = await OC().download(id);
-        base = V2.prepareState(got.state); online.version = got.version;
+        if (got.version !== snap.version) { await onlineCatchUp(); return; }
+        base = V2.prepareState(got.state); online.version = got.version; refreshSnap = true;
       }
       if (!online || online.id !== id || live) return;
       if (modal?.type === 'online-wait') modal = null;
       clearInterval(online.poll);
+      if (refreshSnap) {
+        const recent = await OC().summary(id);
+        if (!online || online.id !== id || !recent.live?.active || recent.version !== snap.version) { if(online?.id===id) await onlineRound(recent); return; }
+        snap = {...recent.live,version:recent.version};
+      }
       career = base;
       online.replaying = true;
       let out = null;
@@ -5346,17 +5375,17 @@
       const queues = onlineQueues(snap.decisions);
       online.live = { horizon: snap.horizon, lead: snap.lead, released: snap.released || {}, pause: snap.pause, brk: snap.brk, votes: snap.votes || {},
         used: snap.pausesUsed || {}, perCoach: snap.pausesPerCoach || 2, participants: snap.participants || [], seen: new Set((snap.decisions || []).map(d => d.seq)),
-        roundAt: online.roundAt, pl: 0, bl: 0 };
+        roundAt: online.roundAt, halfSeconds:snap.halfSeconds || online.summary?.halfSeconds || 30, pl: 0, bl: snap.brk ? Math.max(0,snap.brk.until-Date.now()) : 0 };
       onlineAdvance(out.round, queues, snap.horizon, onlineHeld);
-      await preloadRoundKits(out.round);
+      preloadRoundKits(out.round).catch(()=>{});
       startLive(out.round);
-      live.online = true;
+      live.online = true; live.introWait = false; online.socket?.setWatching(true);
       live.queues = queues;
       // Em destaque: o meu jogo (cada aparelho começa no próprio time).
       const mine = live.entries.findIndex(entry => entry.match && coachSides(entry).length);
       if (mine >= 0) { live.focus = mine; const panel = live.panels.findIndex(item => item.matches.includes(mine)); if (panel >= 0) live.stage = panel; }
       live.speed = snap.speed || 1;
-      if (snap.horizon > 0) { live.tick = snap.horizon; live.panels.forEach(panel => { panel.tick = snap.horizon; }); live.introWait = false; }
+      if (snap.horizon >= 0) { live.tick = snap.horizon; live.panels.forEach(panel => { panel.tick = snap.horizon; }); live.introWait = false; }
       document.documentElement.classList.add('live-online');
       render();
       const playing = online.live.participants.includes(online.index);
@@ -5365,6 +5394,12 @@
       online.replaying = false;
       fail(error);
     } finally { if (online) online.liveStarting = false; }
+  }
+  function onlineResync(snap) {
+    if (!live?.online || !online?.live || !snap) return;
+    for (const d of snap.decisions || []) onlineDecision(d);
+    Object.assign(online.live,{horizon:snap.horizon,released:snap.released||{},pause:snap.pause,brk:snap.brk,halfSeconds:snap.halfSeconds||online.live.halfSeconds});
+    if (snap.horizon > live.tick) onlineJump();
   }
   function onlineClock(event) {
     const state = online?.live;
@@ -5408,7 +5443,7 @@
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa com todos prontos ou no fim do intervalo.');
+    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 20 segundos.');
   }
   const seconds = ms => Math.max(0, Math.ceil(ms / 1000)) + 's';
   // Muda quando o rodapé online precisa ser redesenhado (pausa, intervalo, votos, contagem regressiva).
@@ -5421,17 +5456,11 @@
   function onlineControls() {
     const state = online.live, me = online.index, playing = state.participants.includes(me);
     const since = state.at ? performance.now() - state.at : 0;
-    const name = index => esc(career.coaches[index]?.name || 'Treinador');
-    let html = '';
-    if (state.brk) html += '<span class="ol-live-note">Intervalo · ' + seconds(state.bl - since) + '</span>' + (playing && !state.brk.ready.includes(me) && state.brk.coaches.includes(me) ? btn('Pronto para o 2º tempo', 'oc-break-ready', '', 'small primary') : '');
-    else if (state.pause) html += '<span class="ol-live-note">Pausado por ' + name(state.pause.by) + ' · ' + seconds(state.pl - since) + '</span>' + (state.pause.by === me ? btn(icon('play', 15) + ' Continuar', 'live-pause', '', 'small primary') : '');
-    else if (playing) { const left = state.perCoach - (state.used[me] || 0); html += left > 0 ? btn('❚❚ Pausar <small>(' + left + ')</small>', 'live-pause', '', 'small') : '<span class="ol-live-note">Sem pausas</span>'; }
-    if (playing) html += '<span class="ol-vote" role="group" aria-label="Voto de velocidade">' + [1, 2, 4, 8].map(speed => {
-      const votes = Object.entries(state.votes).filter(([, v]) => v === speed).length;
-      return btn(speed + 'x' + (votes ? ' <small>' + votes + '</small>' : ''), 'live-speed', speed, 'small' + (live.speed === speed ? ' primary' : '') + ((state.votes[me] ?? state.myVote) === speed ? ' voted' : ''));
-    }).join('') + '</span>';
-    else html += '<span class="ol-live-note">Assistindo · ' + live.speed + 'x</span>';
-    return html + btn('Tela de jogo', 'screen-ui', '', 'small');
+    let html = '<span class="ol-live-note">' + state.halfSeconds + 's por tempo · ao vivo</span>';
+    if (state.brk) html += '<span class="ol-live-note">Intervalo · ' + seconds(state.bl - since) + '</span>';
+    else if (state.pause) html += '<span class="ol-live-note">Pausa · ' + seconds(state.pl - since) + '</span>' + (state.pause.by===me ? btn('Continuar','live-pause','','small primary') : '');
+    else if (playing && state.perCoach > (state.used[me]||0)) html += btn('Pausar','live-pause','','small');
+    return html + btn('Voltar à central','oc-stop-watch','','small') + btn('Tela de jogo','screen-ui','','small');
   }
   // Diagnóstico (só com BRASFC_ONLINE_DEBUG): estado da rodada ao vivo neste aparelho.
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
@@ -5646,6 +5675,10 @@
       case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;
       case 'oc-unready': if (online) await onlineReady(false); break;
+      case 'oc-watch': await onlineWatch(); return;
+      case 'oc-stop-watch': await onlineStopWatching(); return;
+      case 'oc-last-result': { const club=selectedClub(); const last=club && career.results.findLast(r=>r.home===club.id||r.away===club.id); if(last){postGame={id:last.id,week:last.week,club:club.id};postMore=false;postFresh=true;view='postgame';render();} return; }
+      case 'oc-save-duration': if (online) { const n=Number(document.querySelector('#oc-duration')?.value); const result=await OC().settings(online.id,n); if(online.summary) online.summary.halfSeconds=result.halfSeconds; render(); announce('Duração salva. Vale a partir da próxima rodada.'); } return;
       case 'oc-play-now': if (online?.summary?.playNowVote) {
         const target = online.summary.playNowVote.targetAt;
         const accept = !online.summary.playNowVote.accepted.includes(online.index);
@@ -5653,7 +5686,7 @@
         if (online) {
           online.summary = { ...online.summary, ...result };
           if (!result.live?.active) render();
-          if (result.live?.active && !live) onlineLiveStart({ ...result.live, version: result.version });
+          if (result.live?.active && !live) { modal=null; render(); }
           else if (!result.playNowVote || result.version !== online.version) await onlineCatchUp();
         }
       } break;
@@ -5757,7 +5790,7 @@
         render();
         break;
       }
-      case 'live-speed': if (live?.online) { onlineAsk({ t: 'speed', v: Number(value) }); online.live.myVote = Number(value); paintLive(); return; } if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
+      case 'live-speed': if (live?.online) return; if (live) { live.speed = Number(value); live.paused = false; paintLive(); } return;
       case 'live-slowmo': {
         const on = !slowmoOn();
         try { localStorage.setItem(SLOWMO_KEY, on ? '1' : '0'); } catch { /* sem armazenamento */ }
@@ -5766,7 +5799,7 @@
         if (live) { live.dirty = true; paintLive(); }
         return;
       }
-      case 'live-pause': if (live?.online) { onlineAsk({ t: online.live.pause?.by === online.index ? 'resume' : 'pause' }); return; } if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
+      case 'live-pause': if (live?.online) { onlineAsk({t:online.live.pause?.by===online.index?'resume':'pause'}); return; } if (live) { live.paused = !live.paused; if (live.paused) saveLiveProgress(true); paintLive(); } return;
       case 'oc-break-ready': if (live?.online) onlineAsk({ t: 'break-ready' }, 'Pronto para o segundo tempo. Esperando os outros treinadores.'); return;
       case 'advanced-tactics': modal = { type: 'advanced-tactics', playerId: null }; render(); return;
       case 'tactics-reset': {
@@ -6461,6 +6494,7 @@
       await progressWrite;
       if (!field.isConnected) return;
       switch (field.dataset.input) {
+        case 'oc-perday': await OC().act('online-oc-perday', value); return;
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; await remember(true); render(); return;
         case 'ct-animation': centre.setAnimated(field.checked); return;

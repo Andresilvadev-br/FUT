@@ -3,18 +3,26 @@ export const ROUNDS_PER_DAY = { 1: ['20:00'], 3: ['12:00', '18:00', '22:00'], 5:
 const MIN = 60_000, DAY = 1440 * MIN, OFFSET = -3 * 60 * MIN;
 const validTime = time => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
 const minuteOf = time => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
+export const HALF_SECONDS = [10, 20, 30, 45];
+export const DEFAULT_HALF_SECONDS = 30;
+export function halfSeconds(value = DEFAULT_HALF_SECONDS) {
+  const n = Number(value);
+  if (!HALF_SECONDS.includes(n)) throw Error('Escolha 10, 20, 30 ou 45 segundos por tempo.');
+  return n;
+}
 export function makeSchedule(input) {
+  const duration = halfSeconds(input.halfSeconds);
   if (!input.scheduleType) {
     const times = ROUNDS_PER_DAY[input.roundsPerDay];
     if (!Array.isArray(times)) throw Error('Escolha 1, 3, 5 ou 10 rodadas por dia.');
-    return { roundsPerDay: Number(input.roundsPerDay), times };
+    return { roundsPerDay: Number(input.roundsPerDay), times, halfSeconds: duration };
   }
   const kind = input.scheduleType;
   if (!['daily', 'sequence', 'marathon'].includes(kind)) throw Error('Formato de calendário inválido.');
   const intervalMinutes = Number(input.intervalMinutes);
   if (!Number.isInteger(intervalMinutes) || intervalMinutes < 1 || intervalMinutes > 60) throw Error('Escolha uma pausa de 1 a 60 minutos entre rodadas.');
   const roundsPerDay = kind === 'marathon' ? 1 : Number(input.roundsPerDay);
-  if (!(kind === 'sequence' ? Number.isInteger(roundsPerDay) && roundsPerDay >= 1 && roundsPerDay <= 10 : [1, 2, 3].includes(roundsPerDay))) throw Error(kind === 'sequence' ? 'Escolha de 1 a 10 rodadas por sessão.' : 'Escolha de 1 a 3 rodadas por dia.');
+  if (!Number.isInteger(roundsPerDay) || roundsPerDay < 1 || roundsPerDay > 30) throw Error('Escolha de 1 a 30 rodadas por dia.');
   let times = input.times;
   if (kind === 'sequence') {
     if (!Array.isArray(times) || times.length !== 1 || !validTime(times[0])) throw Error('Informe um horário de início válido.');
@@ -31,7 +39,7 @@ export function makeSchedule(input) {
     const next = minuteOf(sorted[(i + 1) % sorted.length]) + (i === sorted.length - 1 ? 1440 : 0);
     return next - minuteOf(time) < intervalMinutes + 1;
   })) throw Error('Os horários precisam respeitar a pausa mínima entre rodadas.');
-  return { kind, roundsPerDay, times: sorted, intervalMinutes, relaxedFitness: true };
+  return { kind, roundsPerDay, times: sorted, intervalMinutes, halfSeconds: duration, relaxedFitness: true };
 }
 export function nextRoundTime(schedule, now, { lastRoundAt = null, lastStartAt = null, complete = false, shifted = null } = {}) {
   if (!schedule?.times?.length) return null;
@@ -39,7 +47,7 @@ export function nextRoundTime(schedule, now, { lastRoundAt = null, lastStartAt =
   if (!complete && shifted?.pending?.length) {
     const planned = shifted.pending[0];
     // Sem sobrepor jogos: se o horário já passou, atrasa a sessão e dá a pausa configurada.
-    return planned > now ? planned : Math.max(now + 1000, (lastRoundAt || now) + gap);
+    return schedule.kind === 'daily' ? Math.max(planned, now + 1000, (lastRoundAt || now) + gap) : planned > now ? planned : Math.max(now + 1000, (lastRoundAt || now) + gap);
   }
   // Maratona: o intervalo conta entre inícios; se a partida atrasar, preserva uma pausa.
   // Uma temporada encerrada só volta a iniciar no próximo horário diário.
@@ -62,7 +70,7 @@ export function advanceSession(schedule, scheduledAt, startedAt, shifted = null,
     const [head, ...rest] = shifted.pending;
     return { pending: rest.map(t => startedAt + t - head), resumeAfter: shifted.resumeAfter };
   }
-  if (!early && schedule.kind !== 'sequence') return null;
+  if (!early && !['daily', 'sequence'].includes(schedule.kind)) return null;
   const day = Math.floor((scheduledAt + OFFSET) / DAY) * DAY - OFFSET;
   const times = schedule.times.map(time => day + minuteOf(time) * MIN);
   const remainder = times.filter(t => t > scheduledAt);

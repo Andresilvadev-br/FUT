@@ -6,10 +6,11 @@ import { loginPage } from './login-page.js';
 import * as password from './password.js';
 import * as cloud from './cloudsaves.js';
 import * as careers from './careers.js';
+import { ENGINE_HASH } from './engine.generated.js';
 export { CareerRoom } from './career.js';
 
 const routes = [
-  ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', time: Date.now() })],
+  ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', onlineProtocol: 3, engine: ENGINE_HASH, time: Date.now() })],
   ['POST', /^\/v1\/auth\/register$/, async (req, env) => json(await password.register(req, env, await body(req, 8 * 1024)), 201)],
   ['POST', /^\/v1\/auth\/login$/, async (req, env) => json(await password.login(req, env, await body(req, 8 * 1024)))],
   ['POST', /^\/v1\/auth\/recover$/, async (req, env) => json(await password.recover(req, env, await body(req, 8 * 1024)))],
@@ -41,6 +42,7 @@ const routes = [
   ['POST', /^\/v1\/careers\/join$/, async (req, env) => json(await careers.join(req, env, await auth.authenticate(req, env), await body(req, 8 * 1024)))],
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)$/, async (req, env, m) => json(await careers.get(env, await auth.authenticate(req, env), m[1]))],
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/clubs$/, async (req, env, m) => json(await careers.clubs(env, await auth.authenticate(req, env), m[1], new URL(req.url).searchParams.get('country') || ''))],
+  ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/settings$/, async (req, env, m) => json(await careers.settings(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/club$/, async (req, env, m) => json(await careers.pickClub(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['DELETE', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/members\/(me|acc_[A-Za-z0-9_-]+)$/, async (req, env, m) => { const a = await auth.authenticate(req, env); return json(await careers.leave(env, a, m[1], m[2] === 'me' ? null : m[2])); }],
   ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/start$/, async (req, env, m) => json(await careers.start(env, await auth.authenticate(req, env), m[1]))],

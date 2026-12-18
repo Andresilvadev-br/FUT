@@ -6,7 +6,7 @@ import { readGz, catalogKey } from './catalog.js';
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const inviteCode = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), b => CODE_ALPHABET[b % CODE_ALPHABET.length]).join('');
 const MODES = ['classico', 'agendado'];
-import { makeSchedule } from './schedule.js';
+import { makeSchedule, halfSeconds } from './schedule.js';
 export { ROUNDS_PER_DAY } from './schedule.js';
 
 let manifestCache = null, manifestAt = 0;
@@ -57,15 +57,15 @@ function view(row, list, accountId) {
   return {
     id: row.id, name: row.name, status: row.status, mode: row.mode, schedule: row.schedule ? JSON.parse(row.schedule) : null,
     countries: JSON.parse(row.countries), maxCoaches: row.max_coaches, catalogVersion: row.catalog_version,
-    owner: row.owner_id === accountId, inviteCode: list.some(m => m.account_id === accountId) ? row.invite_code : undefined,
+    halfSeconds: JSON.parse(row.schedule || '{}')?.halfSeconds || 30, owner: row.owner_id === accountId, inviteCode: list.some(m => m.account_id === accountId) ? row.invite_code : undefined,
     createdAt: row.created_at, startedAt: row.started_at,
     coaches: list.map(m => ({ name: m.coach_name, username: m.username || '', clubId: m.club_id, owner: m.account_id === row.owner_id, me: m.account_id === accountId })),
   };
 }
 export async function requireMember(env, id, accountId) {
-  const row = await careerRow(env, id);
-  const me = await env.DB.prepare('SELECT 1 FROM career_members WHERE career_id = ? AND account_id = ?').bind(id, accountId).first();
-  if (!me) fail(403, 'not_member', 'Você não está nesta carreira.');
+  const row = await env.DB.prepare('SELECT c.*, EXISTS (SELECT 1 FROM career_members m WHERE m.career_id = c.id AND m.account_id = ?) AS is_member FROM online_careers c WHERE c.id = ?').bind(accountId,id).first();
+  if (!row) fail(404, 'career_not_found', 'Carreira não encontrada.');
+  if (!row.is_member) fail(403, 'not_member', 'Você não está nesta carreira.');
   return row;
 }
 
@@ -83,11 +83,9 @@ export async function create(req, env, auth, input) {
   const countries = [...new Set(Array.isArray(input.countries) ? input.countries : [])];
   if (!countries.length || countries.length > 8 || !countries.every(c => codes.has(c))) fail(400, 'bad_countries', 'Escolha de 1 a 8 países do banco.');
   const mode = MODES.includes(input.mode) ? input.mode : fail(400, 'bad_mode', 'Modo inválido.');
-  let schedule = null;
-  if (mode === 'agendado') {
-    try { schedule = makeSchedule(input); }
-    catch (error) { fail(400, 'bad_schedule', error.message); }
-  }
+  let schedule;
+  try { schedule = mode === 'agendado' ? makeSchedule(input) : { halfSeconds: halfSeconds(input.halfSeconds) }; }
+  catch (error) { fail(400, 'bad_schedule', error.message); }
   const max = Number(input.maxCoaches);
   if (!Number.isInteger(max) || max < 2 || max > 10) fail(400, 'bad_max', 'De 2 a 10 treinadores.');
   const { results } = await env.DB.prepare("SELECT COUNT(*) AS n FROM online_careers WHERE owner_id = ? AND status != 'ended'").bind(auth.accountId).all();
@@ -179,7 +177,7 @@ export async function start(env, auth, id) {
   if (!claimed.meta.changes) fail(409, 'already_started', 'Esta carreira já começou.');
   const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
   const res = await stub.fetch('https://sala/start', { method: 'POST', body: JSON.stringify({
-    id, countries: JSON.parse(row.countries), seed: row.seed, catalogVersion: row.catalog_version, mode: row.mode, schedule: row.schedule ? JSON.parse(row.schedule) : null,
+    id, ownerId: row.owner_id, countries: JSON.parse(row.countries), seed: row.seed, catalogVersion: row.catalog_version, mode: row.mode, schedule: row.schedule ? JSON.parse(row.schedule) : null,
     coaches: list.map(m => ({ accountId: m.account_id, name: m.coach_name, username: m.username || '', clubId: m.club_id })),
   }) });
   if (!res.ok) {
@@ -189,6 +187,21 @@ export async function start(env, auth, id) {
   }
   await audit(env, auth.accountId, 'career.start', { id });
   return { ...(await get(env, auth, id)), room: await res.json() };
+}
+// Só o administrador altera a duração; a sala preserva a configuração da rodada já aberta.
+export async function settings(env, auth, id, input) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Somente o administrador altera a duração.');
+  let duration;
+  try { duration = halfSeconds(input.halfSeconds); } catch (error) { fail(400, 'bad_duration', error.message); }
+  const schedule = { ...JSON.parse(row.schedule || '{}'), halfSeconds: duration };
+  if (row.status !== 'lobby') {
+    const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+    const res = await stub.fetch('https://sala/settings', { method: 'PUT', headers: { 'X-Account': auth.accountId }, body: JSON.stringify({ halfSeconds: duration }) });
+    if (!res.ok) { const err = await res.json(); fail(res.status, err.error, err.message); }
+  }
+  await env.DB.prepare('UPDATE online_careers SET schedule = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(schedule), now(), id).run();
+  return get(env, auth, id);
 }
 // Repassa para a sala (Durable Object) depois de conferir que a conta participa da carreira.
 export async function room(req, env, auth, id, path) {
