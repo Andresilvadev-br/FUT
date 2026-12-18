@@ -6,10 +6,11 @@ import { loginPage } from './login-page.js';
 import * as password from './password.js';
 import * as cloud from './cloudsaves.js';
 import * as careers from './careers.js';
+import { ENGINE_HASH } from './engine.generated.js';
 export { CareerRoom } from './career.js';
 
 const routes = [
-  ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', time: Date.now() })],
+  ['GET', /^\/v1\/health$/, async (req, env) => json({ ok: true, service: 'brasfc-world', onlineProtocol: 2, engine: ENGINE_HASH, time: Date.now() })],
   ['POST', /^\/v1\/auth\/register$/, async (req, env) => json(await password.register(req, env, await body(req, 8 * 1024)), 201)],
   ['POST', /^\/v1\/auth\/login$/, async (req, env) => json(await password.login(req, env, await body(req, 8 * 1024)))],
   ['POST', /^\/v1\/auth\/recover$/, async (req, env) => json(await password.recover(req, env, await body(req, 8 * 1024)))],

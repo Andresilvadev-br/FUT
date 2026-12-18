@@ -8,3 +8,10 @@
 - A latência exibida é medida em milissegundos a partir das respostas HTTP/WS; não é uma previsão de tempo real de internet. O caminho do comando evita escrita redundante do índice D1, agrupa leituras da lista de ligas, paraleliza compressão e hash e reduz a janela de decisões em jogo de 180 para 30 ticks, com o cliente seguindo o horizonte autoritativo. A gravação oficial em R2 permanece síncrona para não anunciar vendas que não foram salvas.
 - O novo cliente precisa ser lançado junto do Worker atualizado. O contrato de saves foi mantido; o hash do motor muda e clientes antigos podem exibir resultado/replay em vez de ao vivo até atualizarem.
 - Fora do escopo: ampliação do catálogo mundial, novos uniformes, limite de treinadores acima da capacidade atual, garantia de latência no servidor em produção e migração para outros sistemas de armazenamento.
+
+## Publicação 2.25.0
+- A branch `codex/world-online-relaunch` é preparada pela ação **Preparar publicação BRASFC World Online**. A ação valida os testes e grava o HTML web e as novidades geradas na própria branch.
+- O Worker precisa anunciar `onlineProtocol: 2` e o mesmo `engine` do novo cliente em `GET /v1/health` antes de integrar a branch à main e iniciar a distribuição.
+- Para publicar o Worker via GitHub Actions, o mantenedor configura os segredos do repositório `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e `BRASFC_WRANGLER_CONFIG` (conteúdo completo do arquivo de produção `server/wrangler.deploy.toml`, preservando as vinculações D1/R2 e configurações existentes). Em seguida, executa a ação nessa branch com `deploy_worker=true`. Não cole credenciais no chat nem no Git.
+- Alternativamente, o mantenedor pode rodar `cd server && npm ci && npx wrangler deploy -c wrangler.deploy.toml --keep-vars` a partir desta branch, usando o arquivo de produção e acesso já configurados. Não é necessário criar novo banco ou executar migrações.
+- Somente depois da confirmação da API e da regeneração web, integre o PR e acompanhe a ação Windows/Android, que distribui a versão do jogo.

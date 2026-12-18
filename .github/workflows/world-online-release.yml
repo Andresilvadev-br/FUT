@@ -1,0 +1,91 @@
+name: Preparar publicação BRASFC World Online
+
+on:
+  push:
+    branches: ['codex/world-online-relaunch']
+    paths:
+      - '.github/workflows/world-online-release.yml'
+  workflow_dispatch:
+    inputs:
+      deploy_worker:
+        description: 'Publicar o Worker existente usando a configuração de produção e verificar a API'
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: world-online-release
+  cancel-in-progress: false
+
+jobs:
+  preparar:
+    if: github.ref == 'refs/heads/codex/world-online-relaunch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Instalar dependências e verificar servidor
+        run: |
+          npm ci
+          npm ci --prefix server
+          npm test --prefix server
+      - name: Preparar motor de referência para testes completos
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Validar jogo e gerar a web
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm test
+          npm run build
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+      - name: Registrar build web no PR
+        run: |
+          git add site/jogar/index.html site/novidades.json
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m 'chore(release): regenerate BRASFC World Online 2.25.0 web'
+            git push origin HEAD:codex/world-online-relaunch
+          fi
+      - name: Publicar Worker (opção manual)
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_worker
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          WRANGLER_PRODUCTION_CONFIG: ${{ secrets.BRASFC_WRANGLER_CONFIG }}
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" || -z "$WRANGLER_PRODUCTION_CONFIG" ]]; then
+            echo "::error::Configure os três segredos de implantação antes de publicar."
+            exit 1
+          fi
+          umask 077
+          trap 'rm -f wrangler.deploy.toml' EXIT
+          printf '%s\n' "$WRANGLER_PRODUCTION_CONFIG" > wrangler.deploy.toml
+          # Uma única atualização do Worker existente; nenhuma criação de banco ou migração destrutiva.
+          npx wrangler deploy -c wrangler.deploy.toml --keep-vars
+      - name: Confirmar compatibilidade API e motor
+        if: github.event_name == 'workflow_dispatch' && inputs.deploy_worker
+        run: |
+          expected=$(node -e "import('./tools/engine-hash.mjs').then(async m=>console.log(m.engineHash(await m.engineParts(new URL('file://' + process.cwd() + '/src/')))))")
+          for i in {1..8}; do
+            if curl --fail --silent --show-error --max-time 10 https://brasfc-world.andre-marciliodev-939.workers.dev/v1/health | jq -e --arg engine "$expected" '(.ok == true) and (.onlineProtocol == 2) and (.engine == $engine)'; then
+              echo 'Worker pronto para o cliente 2.25.0'
+              exit 0
+            fi
+            sleep 10
+          done
+          echo "::error::O Worker ainda não anuncia o protocolo e motor esperados."
+          exit 1
