@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { V2, ENGINE_HASH } from './engine.generated.js';
 import { loadCatalog } from './catalog.js';
 import { LiveRound } from './live.js';
-import { nextRoundTime } from './schedule.js';
+import { nextRoundTime, advanceSession } from './schedule.js';
 
 const gz = async text => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 const ungz = async body => JSON.parse(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text());
@@ -89,10 +89,34 @@ export class CareerRoom extends DurableObject {
     if (i < 0) no(403, 'not_member', 'Você não está nesta carreira.');
     return i;
   }
+  playNowStatus() {
+    const m = this.meta;
+    if (m.mode !== 'agendado' || !m.nextRoundAt || m.roundRunning || m.complete) return null;
+    const votes = m.playNowVote?.targetAt === m.nextRoundAt ? m.playNowVote.votes : {};
+    const accepted = m.coaches.flatMap((c, i) => votes[c.accountId] ? [i] : []);
+    return { targetAt: m.nextRoundAt, accepted, count: accepted.length, total: m.coaches.length };
+  }
+  async setPlayNowVote(accountId, body) {
+    return this.serial(async () => {
+      await this.loadMeta(); await this.loadGame();
+      this.touch(this.coachOf(accountId));
+      const current = this.playNowStatus();
+      if (!current) no(409, 'vote_unavailable', 'Não há uma rodada futura disponível para antecipar.');
+      if (body?.targetAt != null && Number(body.targetAt) !== current.targetAt) no(409, 'schedule_changed', 'A rodada mudou. Confira o novo horário.');
+      if (this.meta.playNowVote?.targetAt !== current.targetAt) this.meta.playNowVote = { targetAt: current.targetAt, votes: {} };
+      if (body?.accept === false) delete this.meta.playNowVote.votes[accountId];
+      else this.meta.playNowVote.votes[accountId] = true;
+      const vote = this.playNowStatus();
+      await this.saveMeta();
+      this.broadcast({ type: 'play-now-vote', vote });
+      if (vote.count === vote.total) await this.playRound('antecipada por unanimidade', true);
+      return this.summary(accountId);
+    });
+  }
   summary(accountId) {
     const m = this.meta;
     return { id: m.id, engine: ENGINE_HASH, status: m.status, mode: m.mode, version: m.version, year: m.year, week: m.week, complete: m.complete, bytes: m.bytes,
-      sha: m.sha, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null,
+      sha: m.sha, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null, playNowVote: this.playNowStatus(),
       coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game ? this.game.coaches[i]?.clubId ?? null : c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId),
         seenAt: c.seen || null, absent: this.absent(c) })),
       offers: this.openOffers(), lastRound: m.lastRound || null, live: this.live && !this.live.done ? this.live.snapshot(this.connected()) : null };
@@ -235,8 +259,13 @@ export class CareerRoom extends DurableObject {
   // Joga a rodada com o motor: cada treinador entrega o time na ordem, o último dispara a rodada. Quem não confirmou
   // (modo agendado) joga com o time como está: o auxiliar escala (o motor completa a escalação de quem não mexeu).
   // Com treinador conectado e jogo de humano na rodada, ela é jogada ao vivo (Ultra Pitch Online); senão, de uma vez.
-  async playRound(reason) {
+  async playRound(reason, early = false) {
     if (this.meta.roundRunning) no(409, 'round_running', 'A rodada já está sendo jogada.');
+    const scheduledAt = this.meta.nextRoundAt;
+    const startedAt = Date.now();
+    this.meta.shiftedSchedule = advanceSession(this.meta.schedule, scheduledAt, startedAt, this.meta.shiftedSchedule, early);
+    this.meta.lastStartAt = startedAt;
+    this.meta.playNowVote = null;
     this.meta.roundRunning = true;
     this.meta.nextRoundAt = null;
     this.broadcast({ type: 'round-start', reason });
@@ -272,6 +301,7 @@ export class CareerRoom extends DurableObject {
       if (!human && this.game.coaches.every(c => c.clubId || c.nation)) V2.skipQuietWeeks(this.game);
     } finally { this.meta.roundRunning = false; }
     this.meta.ready = {};
+    if (this.game.complete && this.meta.shiftedSchedule) this.meta.shiftedSchedule.pending = [];
     this.meta.rounds++;
     this.expireOffers();
     // As decisões ao vivo vão junto: quem chega depois refaz a rodada igualzinha.
@@ -299,7 +329,7 @@ export class CareerRoom extends DurableObject {
     live.watching = new Set(here);
     this.live = live;
     this.liveInfo = { reason, before };
-    await this.ctx.storage.put('live', { ...live.record(), reason, before });
+    await this.ctx.storage.put({ meta: this.meta, live: { ...live.record(), reason, before } });
     await this.ctx.storage.setAlarm(Date.now() + 30_000); // vigia: se o servidor reiniciar, a rodada continua
     this.broadcast({ type: 'live-start', live: live.snapshot(here), version: this.meta.version, reason });
     this.runLoop();
@@ -394,7 +424,7 @@ export class CareerRoom extends DurableObject {
     if (this.meta.mode !== 'agendado') return null;
     // Rearmar por presença não pode cancelar uma rodada já marcada.
     if (this.meta.nextRoundAt && this.meta.nextRoundAt > (this.meta.lastRound?.at || 0)) return this.meta.nextRoundAt;
-    return nextRoundTime(this.meta.schedule, now, { lastRoundAt: this.meta.lastRound?.at, complete: this.meta.complete });
+    return nextRoundTime(this.meta.schedule, now, { lastRoundAt: this.meta.lastRound?.at, lastStartAt: this.meta.lastStartAt, complete: this.meta.complete, shifted: this.meta.shiftedSchedule });
   }
   async armAlarm() {
     const round = this.nextAlarm();
@@ -589,8 +619,8 @@ export class CareerRoom extends DurableObject {
       if (url.pathname === '/offers' && req.method === 'POST') return reply(await this.offers(accountId, await req.json()));
       if (url.pathname === '/ready' && req.method === 'POST') { const b = await req.json(); return reply(await this.setReady(accountId, !!b.ready)); }
       if (url.pathname === '/play-now' && req.method === 'POST') {
-        // Dono da carreira no modo agendado: adiantar a rodada (todos avisados pelo WebSocket).
-        return reply(await this.serial(async () => { await this.loadGame(); await this.playRound('adiantada pelo dono'); return this.summary(accountId); }));
+        const body = await req.json().catch(() => ({}));
+        return reply(await this.setPlayNowVote(accountId, body));
       }
       no(404, 'not_found', 'Não encontrado.');
     } catch (error) {

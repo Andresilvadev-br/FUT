@@ -194,7 +194,7 @@ export async function start(env, auth, id) {
 export async function room(req, env, auth, id, path) {
   const row = await requireMember(env, id, auth.accountId);
   if (row.status === 'lobby') fail(409, 'not_started', 'A carreira ainda não começou.');
-  if (path === '/play-now' && (row.owner_id !== auth.accountId || row.mode !== 'agendado')) fail(403, 'not_owner', 'Só o dono adianta a rodada, no modo agendado.');
+  if (path === '/play-now' && row.mode !== 'agendado') fail(403, 'bad_mode', 'A antecipação por votação é exclusiva do modo agendado.');
   const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
   const url = new URL(req.url);
   const init = { method: req.method, headers: { 'X-Account': auth.accountId } };

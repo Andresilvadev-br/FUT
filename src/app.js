@@ -785,6 +785,12 @@
     const pad = n => String(n).padStart(2, '0');
     return pad(Math.floor(left / 3600)) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
   }
+  function onlineVoteButton() {
+    const vote = online?.summary?.playNowVote;
+    if (!vote || live || career?.complete) return '';
+    const voted = vote.accepted.includes(online.index);
+    return btn((voted ? 'Cancelar voto' : 'Jogar agora') + ' (' + vote.count + '/' + vote.total + ')', 'oc-play-now', voted ? 'cancel' : 'accept', voted ? '' : 'primary', false, ' title="Antecipar a rodada se todos os treinadores aceitarem"');
+  }
   function onlineNavigation(club) {
     const menu = club ? { overview: ['Central do clube', 'home'], ...views, ...(myNation() ? { nation: ['Seleção', 'teams'] } : {}), stadium: ['Estádio', 'stadium'] } : freeViews;
     return '<aside class="world-game-nav"><div class="world-game-nav-heading">Gestão do clube</div><nav aria-label="Gestão online">' +
@@ -817,10 +823,10 @@
     return '<section class="world-overview"><header><small>TEMPORADA ' + career.year + ' · ' + esc(calendarLine(career.week,{club})) + '</small><h1>Central do clube</h1></header>' +
       '<div class="world-match-card"><div class="world-match-bg" aria-hidden="true"></div><div class="world-match-head"><span>' + (next ? esc(compName(next)) : 'Calendário') + '</span><span data-world-countdown>' + esc(onlineCountdown()) + '</span></div>' +
       (rival ? '<div class="world-versus"><div>' + crest(club,'xl') + '<b>' + esc(club.name) + '</b><small>' + (next.home === club.id ? 'Mandante' : 'Visitante') + '</small></div><span>×</span><div>' + crest(rival,'xl') + '<b>' + esc(rival.name) + '</b><small>' + (next.home === club.id ? 'Visitante' : 'Mandante') + '</small></div></div>' : '<h2>Sem partida agendada</h2>') +
-      '<div class="world-match-actions">' + btn('Preparar escalação','view','lineup','primary') + btn('Calendário','view','agenda') + '</div></div>' +
+      '<div class="world-match-actions">' + btn('Preparar escalação','view','lineup','primary') + btn('Calendário','view','agenda') + onlineVoteButton() + '</div></div>' +
       '<div class="world-metrics"><article><small>Energia do elenco</small><b>' + avg + '%</b>' + bar(avg) + '</article><article><small>Força dos titulares</small><b>' + force + '</b>' + bar(force) + '</article><article><small>Classificação</small><b>' + rank + 'º</b><small>' + esc(standing(club).league.name) + '</small></article></div>' +
       '<div class="world-shortcuts"><article><h3>Preparação</h3><p>Formação ' + esc(club.tactic.formation) + ' · ' + esc(coach.name) + '</p>' + btn('Escalação e táticas','view','lineup','primary') + btn('Treinamento','view','training') + '</article><article><h3>Mercado</h3><p>' + money(club.budget) + ' disponíveis</p>' + btn('Negociar jogadores','view','market','primary') + btn('Finanças','view','finances') + '</article></div>' +
-      '<div class="world-online-friends"><h3>Treinadores da liga</h3>' + (hosts.length ? hosts.map(p => '<div><span>' + esc(p.name) + (p.index === online.index ? ' (você)' : '') + '</span><small class="' + (p.online ? 'present' : '') + '">' + (p.online ? 'Online' : 'Auxiliar disponível') + '</small></div>').join('') : '<p>Carregando…</p>') + '</div></section>';
+      '<div class="world-online-friends"><h3>Treinadores da liga</h3>' + (hosts.length ? hosts.map(p => '<div><span>' + esc(p.name) + (p.index === online.index ? ' (você)' : '') + '</span><small class="' + (p.online ? 'present' : '') + '">' + (p.online ? 'Online' : 'Auxiliar disponível') + (online.summary?.playNowVote?.accepted.includes(p.index) ? ' · confirmou jogar agora' : '') + '</small></div>').join('') : '<p>Carregando…</p>') + '</div></section>';
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
@@ -5051,6 +5057,16 @@
       if (event.live?.active && !live) onlineLiveStart({ ...event.live, version: event.version }); else if (!live?.online) onlineCatchUp();
       return;
     }
+    if (event.type === 'play-now-vote') {
+      if (online.summary) online.summary.playNowVote = event.vote;
+      if (!live && (view === 'overview' || modal?.type === 'online-wait')) render();
+      return;
+    }
+    if (event.type === 'round-start') {
+      if (online.summary) { online.summary.playNowVote = null; online.summary.nextRoundAt = null; }
+      if (!live && view === 'overview') render();
+      return;
+    }
     if (event.type === 'live-start') { onlineLiveStart({ ...event.live, version: event.version }); return; }
     if (event.type === 'live-clock') { onlineClock(event); return; }
     if (event.type === 'live-decision') { onlineDecision(event.d); return; }
@@ -5267,7 +5283,7 @@
     return { title: agendado ? 'Time confirmado' : 'Aguardando os treinadores',
       body: '<div class="handoff turn-handoff ocw-wait">' + ocwRing(sum.coaches) + '<p class="who">' + (agendado ? 'A rodada será jogada <b>' + esc(next) + '</b>, com ou sem todos online.' : 'A rodada começa quando todos confirmarem. Quem some por 48 h não trava a rodada; com 72 h, a diretoria demite.') + '</p>' + list +
         '<p class="muted">' + (online.connected === false ? 'Reconectando ao servidor… ' : '') + 'Para mudar o time, cancele o pronto.</p><div class="actions spaced">' + btn('Cancelar pronto', 'oc-unready', '', '') +
-        (agendado && sum.me === 0 ? btn('Jogar a rodada agora', 'oc-play-now', '', 'primary') : '') + '</div></div>' };
+        (agendado ? onlineVoteButton() : '') + '</div></div>' };
   }
   /* ---------- Ultra Pitch Online (Fase 06) ----------
      A rodada dos treinadores é jogada ao vivo no servidor. O aparelho roda o mesmo motor até o horizonte que o servidor
@@ -5630,7 +5646,17 @@
       case 'screen-ui': openScreenUI(); break;
       case 'check-update': await checkUpdate(true); break;
       case 'oc-unready': if (online) await onlineReady(false); break;
-      case 'oc-play-now': if (online) { modal = null; await OC().playNow(online.id); await onlineCatchUp(); } break;
+      case 'oc-play-now': if (online?.summary?.playNowVote) {
+        const target = online.summary.playNowVote.targetAt;
+        const accept = !online.summary.playNowVote.accepted.includes(online.index);
+        const result = await OC().playNow(online.id, accept, target);
+        if (online) {
+          online.summary = { ...online.summary, ...result };
+          if (!result.live?.active) render();
+          if (result.live?.active && !live) onlineLiveStart({ ...result.live, version: result.version });
+          else if (!result.playNowVote || result.version !== online.version) await onlineCatchUp();
+        }
+      } break;
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
