@@ -3,6 +3,26 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.25.0',
+    date: '2026-12-18',
+    title: 'BRASFC World renovado: nova central online e calendário flexível',
+    summary: 'O online ganhou uma central própria, um seletor de clubes completo e um calendário que se adapta à turma: horários fixos, sessão com início marcado ou maratona. E a rodada pode ser adiantada quando todo mundo topar.',
+    highlights: [
+      { demo: 'steps', title: 'Nova central online', text: 'Entrar, ligas, convites, nuvem e conta agora ficam em páginas separadas, mais fáceis de achar no PC e no celular.' },
+      { demo: 'steps', title: 'Seletor de clubes', text: 'Escolha país, clube e competição com setas ou digitando o nome. Cada clube mostra ataque, meio e defesa calculados pelo servidor, estrelas comparando com os outros clubes da carreira e se ainda está livre.' },
+      { demo: 'steps', title: 'Jogar agora por votação', text: 'Cada treinador confirma ou retira o voto para adiantar a próxima rodada. Precisa de todos, inclusive de quem criou a carreira; depois disso, os horários seguintes se ajustam a partir do início real.' }
+    ],
+    novidades: [
+      'Carreira agendada com 1, 2 ou 3 horários por dia (Brasília), sessão de até dez rodadas com início marcado e intervalo, ou maratona.',
+      'Se uma rodada atrasar, as seguintes andam junto, sem sobrepor e respeitando a pausa.',
+      'Quem para de assistir passa o time para o auxiliar e retoma o controle ao voltar.',
+      'Carreiras agendadas novas gastam menos energia dos jogadores entre rodadas próximas.'
+    ],
+    melhorias: ['A latência mostrada vem das respostas reais do servidor, em milissegundos.', 'As decisões durante o jogo ao vivo chegam mais rápido.'],
+    otimizacoes: ['Menos leituras e gravações no servidor por comando; compressão e conferência do save em paralelo.'],
+    correcoes: []
+  },
+  {
     version: '2.24.0',
     date: '2026-12-16',
     title: 'BRASFC World: carreira online com os amigos',

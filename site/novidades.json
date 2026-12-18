@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.25.0",
+  "date": "2026-12-18",
+  "title": "BRASFC World renovado: nova central online e calendário flexível",
+  "summary": "O online ganhou uma central própria, um seletor de clubes completo e um calendário que se adapta à turma: horários fixos, sessão com início marcado ou maratona. E a rodada pode ser adiantada quando todo mundo topar.",
+  "items": [
+   "Carreira agendada com 1, 2 ou 3 horários por dia (Brasília), sessão de até dez rodadas com início marcado e intervalo, ou maratona.",
+   "Se uma rodada atrasar, as seguintes andam junto, sem sobrepor e respeitando a pausa.",
+   "Quem para de assistir passa o time para o auxiliar e retoma o controle ao voltar."
+  ]
+ },
+ {
   "version": "2.24.0",
   "date": "2026-12-16",
   "title": "BRASFC World: carreira online com os amigos",
@@ -30,16 +41,6 @@
    "Tela Next Generation em movimento: um capítulo por etapa, com o estádio da UltraPitch 2D ao vivo, legenda do que está acontecendo e os números de cada etapa.",
    "No capítulo Ultra Performance, o custo de cada quadro medido no seu próprio aparelho.",
    "O item Next Generation do menu abre a tela em movimento; o aviso da atualização ganhou o botão Ver tudo em movimento."
-  ]
- },
- {
-  "version": "2.21.0",
-  "date": "2026-12-16",
-  "title": "Next Generation · 15 de 15: atualização concluída",
-  "summary": "A Ultra Pitch 2D Next Generation está completa. Em 15 etapas a partida 2.5D ganhou 20 arquiteturas de estádio, 15 entornos vivos, 20 categorias de melhoria, 33 famílias de jogada, 15 comemorações, torcida e beira do campo vivas, abertura de transmissão e clima que muda durante o jogo, sem mexer no motor nem no equilíbrio das partidas.",
-  "items": [
-   "Relatório da Next Generation (docs/next-generation.md).",
-   "Aviso da atualização com o estado final: atualização concluída e os números do que foi entregue."
   ]
  }
 ]
