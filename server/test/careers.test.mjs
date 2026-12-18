@@ -197,7 +197,7 @@ test('rodada ao vivo pelo WebSocket: pausa, decisão só no próprio time, votos
   A.ws.close(); B.ws.close();
 });
 
-test('modo agendado: horários de 1/3/5/10 rodadas por dia e só o dono adianta', async () => {
+test('modo agendado: horários legados e antecipação somente por unanimidade', async () => {
   assert.equal((await env.call('POST', '/v1/careers', { token: a.accessToken, body: { countries: ['BRA'], mode: 'agendado', roundsPerDay: 4, maxCoaches: 2 } })).data.error, 'bad_schedule');
   const made = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { countries: ['BRA', 'ARG'], mode: 'agendado', roundsPerDay: 3, maxCoaches: 2 } });
   assert.equal(made.status, 201);
@@ -215,8 +215,17 @@ test('modo agendado: horários de 1/3/5/10 rodadas por dia e só o dono adianta'
   await env.call('POST', `/v1/careers/${id}/ready`, { token: a.accessToken, body: { ready: true } });
   await env.call('POST', `/v1/careers/${id}/ready`, { token: b.accessToken, body: { ready: true } });
   assert.equal((await env.call('GET', `/v1/careers/${id}/summary`, { token: b.accessToken })).data.week, sum.data.week);
-  assert.equal((await env.call('POST', `/v1/careers/${id}/play-now`, { token: b.accessToken })).data.error, 'not_owner');
-  const now = await env.call('POST', `/v1/careers/${id}/play-now`, { token: a.accessToken });
+  const targetAt = sum.data.nextRoundAt;
+  const vote = (token, accept = true, target = targetAt) => env.call('POST', `/v1/careers/${id}/play-now`, { token, body: { accept, targetAt: target } });
+  assert.equal((await vote(a.accessToken, true, targetAt - 1000)).data.error, 'schedule_changed');
+  const first = await vote(b.accessToken);
+  assert.equal(first.status, 200);
+  assert.equal(first.data.week, sum.data.week, 'um treinador não pode antecipar sozinho');
+  assert.deepEqual(first.data.playNowVote.accepted, [1]);
+  assert.equal((await vote(b.accessToken)).data.playNowVote.count, 1, 'voto duplicado não conta duas vezes');
+  assert.equal((await vote(b.accessToken, false)).data.playNowVote.count, 0);
+  assert.equal((await vote(a.accessToken)).data.playNowVote.count, 1, 'dono também não pode adiantar sozinho');
+  const now = await vote(b.accessToken);
   assert.equal(now.status, 200, JSON.stringify(now.data));
   assert.ok(now.data.week > sum.data.week);
   assert.equal(now.data.coaches.every(x => !x.ready), true, 'rodada nova começa sem ninguém pronto');

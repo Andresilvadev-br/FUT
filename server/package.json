@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "wrangler dev",
     "test": "node --test test/*.test.mjs",
-    "engine": "node scripts/bundle-engine.mjs"
+    "engine": "node scripts/bundle-engine.mjs",
+    "pretest": "node scripts/bundle-engine.mjs"
   },
   "devDependencies": {
     "miniflare": "^4.20250101.0",

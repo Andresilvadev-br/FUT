@@ -3,6 +3,24 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.25.0',
+    date: '2026-12-18',
+    title: 'BRASFC World: nova era online',
+    summary: 'Central online renovada, escolha de clubes, rodadas programadas e antecipação do calendário por unanimidade.',
+    highlights: [
+      { demo: 'steps', title: 'Nova central online', text: 'Acesse ligas, convites e gestão do clube em uma interface independente, com menu lateral e seletor de clubes.' },
+      { demo: 'steps', title: 'Jogar agora', text: 'Se todos os treinadores confirmarem, a rodada começa e os horários restantes da sessão são antecipados.' }
+    ],
+    novidades: [
+      'Rotina de 1 a 3 rodadas por dia, sessões de até 10 rodadas e maratona de temporada.',
+      'Horários e intervalos configuráveis, com votação unânime para antecipar a sessão.',
+      'Seletor de clube por país, competição e escudo.'
+    ],
+    melhorias: ['Assistente automático quando o treinador não acompanha a partida e energia menos agressiva em novas carreiras agendadas.'],
+    otimizacoes: ['Menos operações redundantes no servidor e indicador de latência.'],
+    correcoes: ['A antecipação não repete os horários anteriores nem sobrepõe rodadas.']
+  },
+  {
     version: '2.24.0',
     date: '2026-12-16',
     title: 'BRASFC World: carreira online com os amigos',

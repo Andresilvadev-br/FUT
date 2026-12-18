@@ -31,7 +31,7 @@ export function buildParts(full, { verify = [] } = {}) {
       if (JSON.stringify(V2.createCareer(full, sel, coaches, seed)) !== JSON.stringify(V2.createCareer(piece, sel, coaches, seed))) throw Error('Recorte diferente do banco completo em ' + sel.join('+') + ' / ' + seed);
     }
   }
-  const manifest = { version: full.version, name: full.name, countries: codes.map(code => ({ code, name: full.leagues[code].name || code, clubs: humans(code).length })) };
+  const manifest = { version: full.version, name: full.name, countries: codes.map(code => ({ code, name: full.leagues[code].name || code, clubs: humans(code).length, divisions: full.leagues[code].divisions.map(({number,name}) => ({number,name})) })) };
   return { base, perCountry, manifest, guests: Object.keys(guests).length };
 }
 export const gz = value => gzipSync(JSON.stringify(value), { level: 9 });

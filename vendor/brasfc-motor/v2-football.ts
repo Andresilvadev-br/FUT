@@ -8,6 +8,7 @@ import type { TeamSetup, EnginePlayer, Side } from '#lib/engine/types.ts';
 import type { MatchView } from '#lib/engine/ai-coach.ts';
 
 export interface FixtureContext {
+  relaxedFitness?: boolean;
   homeAdvantage?: boolean;
   equilibrium?: boolean;
   positionAware?: boolean;

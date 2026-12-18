@@ -1,0 +1,17 @@
+# World Online — nova central e seletor de clubes
+
+- Central exclusiva com autenticação, ligas, convites, nuvem e conta em páginas separadas.
+- Seletor em três níveis: país, clube, competição. Setas, salto direto por nome, status de disponibilidade e confirmação no servidor. Os escudos continuam usando os ativos do banco local; quando indisponíveis, usam o monograma existente. Os valores de ATA/MEI/DEF são calculados pelo servidor com os melhores atletas por setor; estrelas são uma comparação relativa dos clubes da carreira.
+- A nova criação agendada permite 1, 2 ou 3 horários em Brasília ou sessão de até dez rodadas com início marcado e intervalo entre inícios, ou maratona. Atrasos que impediriam o próximo jogo deslocam as partidas restantes sem sobreposição, respeitando a pausa. Duração depende do calendário, velocidade e pausas. Liga antiga mantém o formato de horários anterior.
+- Jogar agora: cada treinador pode confirmar ou retirar o voto para a próxima rodada. Exige unanimidade, inclusive do organizador; votos de rodadas anteriores não se repetem. Após aprovação, o bloco restante é recalculado a partir do início real, sem executar de novo os horários originais.
+- O servidor registra alterações de presença e o auxiliar assume quando o treinador deixa de assistir. Ao retornar, restaura o controle anterior. A nova política de energia vale para novas carreiras agendadas, sem alterar a carreira local.
+- A latência exibida é medida em milissegundos a partir das respostas HTTP/WS; não é uma previsão de tempo real de internet. O caminho do comando evita escrita redundante do índice D1, agrupa leituras da lista de ligas, paraleliza compressão e hash e reduz a janela de decisões em jogo de 180 para 30 ticks, com o cliente seguindo o horizonte autoritativo. A gravação oficial em R2 permanece síncrona para não anunciar vendas que não foram salvas.
+- O novo cliente precisa ser lançado junto do Worker atualizado. O contrato de saves foi mantido; o hash do motor muda e clientes antigos podem exibir resultado/replay em vez de ao vivo até atualizarem.
+- Fora do escopo: ampliação do catálogo mundial, novos uniformes, limite de treinadores acima da capacidade atual, garantia de latência no servidor em produção e migração para outros sistemas de armazenamento.
+
+## Publicação 2.25.0
+- A branch `codex/world-online-relaunch` é preparada pela ação **Preparar publicação BRASFC World Online**. A ação valida os testes e grava o HTML web e as novidades geradas na própria branch.
+- O Worker precisa anunciar `onlineProtocol: 2` e o mesmo `engine` do novo cliente em `GET /v1/health` antes de integrar a branch à main e iniciar a distribuição.
+- Para publicar o Worker via GitHub Actions, o mantenedor configura os segredos do repositório `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` e `BRASFC_WRANGLER_CONFIG` (conteúdo completo do arquivo de produção `server/wrangler.deploy.toml`, preservando as vinculações D1/R2 e configurações existentes). Em seguida, executa a ação nessa branch com `deploy_worker=true`. Não cole credenciais no chat nem no Git.
+- Alternativamente, o mantenedor pode rodar `cd server && npm ci && npx wrangler deploy -c wrangler.deploy.toml --keep-vars` a partir desta branch, usando o arquivo de produção e acesso já configurados. Não é necessário criar novo banco ou executar migrações.
+- Somente depois da confirmação da API e da regeneração web, integre o PR e acompanhe a ação Windows/Android, que distribui a versão do jogo.

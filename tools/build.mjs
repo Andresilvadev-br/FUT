@@ -16,6 +16,7 @@ for (const [placeholder, name] of Object.entries({
   APP_CT_STYLES: 'ct.css',
   // Stadium Experience: painéis da UltraPitch 2D e a grade do MultiView.
   APP_ULTRAPITCH_STYLES: 'ultrapitch.css',
+  APP_WORLD_STYLES: 'world-online.css',
   // Arte do CT (retratos e cenários em SVG desenhados pelo jogo).
   APP_CT_ART: 'ct-arte.js',
   APP_CT: 'ct.js',
