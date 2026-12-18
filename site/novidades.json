@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.25.1",
+  "date": "2026-12-18",
+  "title": "World Online: relógio real e experiência mobile",
+  "summary": "Partidas online continuam no servidor, sem replay obrigatório. Duração por tempo configurável e até 30 rodadas por dia.",
+  "items": [
+   "Duração de 10, 20, 30 ou 45 segundos por tempo, com intervalo de 20 segundos e configuração exclusiva do administrador.",
+   "Até 30 rodadas por dia, sessões consecutivas ou temporada completa.",
+   "Ao entrar na liga, acompanhe a partida em andamento ou confira o último resultado oficial."
+  ]
+ },
+ {
   "version": "2.25.0",
   "date": "2026-12-18",
   "title": "BRASFC World renovado: nova central online e calendário flexível",
@@ -30,17 +41,6 @@
    "Item Online no menu principal e botão Nuvem na tela Carregar jogo.",
    "Conta com nome de usuário e senha (mínimo de 8 caracteres, com maiúscula, número e caractere especial) e código de recuperação.",
    "Até 10 carreiras na nuvem por conta, com cópia de segurança da versão anterior."
-  ]
- },
- {
-  "version": "2.22.0",
-  "date": "2026-12-16",
-  "title": "Next Generation em movimento: todas as novidades com o estádio ao vivo",
-  "summary": "Uma tela de novidades que não é uma lista: são 15 capítulos, um para cada etapa da Next Generation, cada um com o estádio de verdade rodando e mostrando a novidade acontecendo. As arquiteturas se revezam, os entornos aparecem da vista aérea, a obra sobe no estádio, as jogadas e as comemorações ganham nome na tela e o clima muda na sua frente.",
-  "items": [
-   "Tela Next Generation em movimento: um capítulo por etapa, com o estádio da UltraPitch 2D ao vivo, legenda do que está acontecendo e os números de cada etapa.",
-   "No capítulo Ultra Performance, o custo de cada quadro medido no seu próprio aparelho.",
-   "O item Next Generation do menu abre a tela em movimento; o aviso da atualização ganhou o botão Ver tudo em movimento."
   ]
  }
 ]

@@ -41,3 +41,12 @@ test('maratona conta o intervalo a partir do início real, sem sobreposição', 
   assert.equal(nextRoundTime(s, at('15:04'), {lastRoundAt:at('15:04'),lastStartAt:at('15:00')}), at('15:10'));
   assert.equal(nextRoundTime(s, at('15:12'), {lastRoundAt:at('15:12'),lastStartAt:at('15:00')}), at('15:22'));
 });
+
+test('1 a 30 rodadas diárias e em sequência, com segundos por tempo validados',()=>{
+  const s=makeSchedule({scheduleType:'sequence',roundsPerDay:30,intervalMinutes:5,times:['16:00'],halfSeconds:45});
+  assert.equal(s.times.length,30); assert.equal(s.times[29],'18:25'); assert.equal(s.halfSeconds,45);
+  const daily=makeSchedule({scheduleType:'daily',roundsPerDay:30,intervalMinutes:1,times:s.times,halfSeconds:10});
+  assert.equal(daily.times.length,30);
+  assert.throws(()=>makeSchedule({scheduleType:'sequence',roundsPerDay:31,intervalMinutes:5,times:['16:00']}),/30/);
+  assert.throws(()=>makeSchedule({scheduleType:'sequence',roundsPerDay:1,intervalMinutes:5,times:['16:00'],halfSeconds:60}),/45/);
+});

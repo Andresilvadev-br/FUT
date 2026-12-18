@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.25.1',
+    date: '2026-12-18',
+    title: 'World Online: relógio real e experiência mobile',
+    summary: 'Partidas online continuam no servidor, sem replay obrigatório. Duração por tempo configurável e até 30 rodadas por dia.',
+    highlights: [],
+    novidades: ['Duração de 10, 20, 30 ou 45 segundos por tempo, com intervalo de 20 segundos e configuração exclusiva do administrador.', 'Até 30 rodadas por dia, sessões consecutivas ou temporada completa.'],
+    melhorias: ['Ao entrar na liga, acompanhe a partida em andamento ou confira o último resultado oficial.'],
+    otimizacoes: ['Entrada paralela, reaproveitamento de estados atualizados, envio direto do save comprimido e menos consultas ao banco.'],
+    correcoes: ['Cabeçalho e campos de horário respeitam as áreas seguras do celular; removidos os controles de velocidade do online.']
+  },
+  {
     version: '2.25.0',
     date: '2026-12-18',
     title: 'BRASFC World renovado: nova central online e calendário flexível',

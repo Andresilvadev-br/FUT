@@ -1,0 +1,87 @@
+name: BRASFC World · validar e publicar online
+on:
+  push:
+    branches: ['codex/world-online-live-clock']
+    paths:
+      - '.github/workflows/world-online-hotfix.yml'
+      - 'server/**'
+      - 'src/**'
+      - 'tests/**'
+      - 'package*.json'
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: world-online-clock
+  cancel-in-progress: false
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Testes do servidor
+        run: |
+          npm ci --prefix server
+          npm test --prefix server
+      - name: Preparar motor de referência
+        run: |
+          git init -q /tmp/brasfc-original
+          git -C /tmp/brasfc-original fetch -q --depth 1 https://github.com/Andresilvadev-br/BRASFC b5cda9155a2acc795d19a58dd54b7937251e75c7
+          git -C /tmp/brasfc-original checkout -q FETCH_HEAD
+      - name: Testes e build do jogo
+        env:
+          BRASFC_ORIGINAL: /tmp/brasfc-original
+        run: |
+          npm ci
+          npm test
+          node tools/build-web.mjs
+          node tools/build-web.mjs --check
+          npm run build
+      - name: Preparar versão web da branch
+        if: github.ref == 'refs/heads/codex/world-online-live-clock'
+        run: |
+          git add site/jogar/index.html site/novidades.json
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "build: versão web 2.25.1"
+            git push origin HEAD:codex/world-online-live-clock
+          fi
+      - name: Confirmar credenciais de publicação
+        id: credentials
+        if: github.ref == 'refs/heads/codex/world-online-live-clock'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ] || [ -z "$CLOUDFLARE_ACCOUNT_ID" ]; then
+            echo "::error::Configure CLOUDFLARE_API_TOKEN e CLOUDFLARE_ACCOUNT_ID nos secrets do repositório e execute novamente."
+            exit 1
+          fi
+      - name: Implantar Worker existente e verificar versão
+        if: github.ref == 'refs/heads/codex/world-online-live-clock'
+        working-directory: server
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID || vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f wrangler.deploy.toml' EXIT
+          node scripts/prepare-deploy.mjs
+          npx wrangler deploy -c wrangler.deploy.toml --keep-vars
+          for attempt in {1..12}; do
+            if curl -fsS --max-time 10 'https://brasfc-world.andre-marciliodev-939.workers.dev/v1/health' | jq -e '.onlineProtocol == 3'; then
+              echo "Worker online confirmado."
+              exit 0
+            fi
+            sleep 5
+          done
+          echo "::error::Worker não confirmou a versão online."
+          exit 1

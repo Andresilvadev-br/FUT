@@ -33,7 +33,7 @@ const waitFor = async (check, ms = 20000) => { const end = Date.now() + ms; whil
 const cmd = (token, commands, baseVersion) => env.call('POST', `/v1/careers/${careerId}/commands`, { token, body: { commands, baseVersion } });
 
 before(async () => {
-  env = await start({ GOOGLE_CLIENT_IDS: '', LIVE_CLOCK: '200' });
+  env = await start({ GOOGLE_CLIENT_IDS: '', LIVE_CLOCK: '10' });
   await env.seedCatalog();
   a = await reg('dono_car', '10.9.0.1'); b = await reg('amigo_car', '10.9.0.2'); c = await reg('intruso_car', '10.9.0.3');
 });
@@ -144,7 +144,7 @@ test('rodada clássica: só roda quando todos confirmam; estado anterior serve o
   ws.close();
 });
 
-test('rodada ao vivo pelo WebSocket: pausa, decisão só no próprio time, votos e o mesmo estado no fim', async () => {
+test('rodada ao vivo: relógio fixo, só o próprio time e estado oficial no fim', async () => {
   const sock = async token => {
     const t = await env.call('POST', `/v1/careers/${careerId}/ws-ticket`, { token });
     const res = await env.mf.dispatchFetch(`https://api.example/v1/careers/${careerId}/ws?ticket=${t.data.ticket}`, { headers: { Upgrade: 'websocket' } });
@@ -156,6 +156,12 @@ test('rodada ao vivo pelo WebSocket: pausa, decisão só no próprio time, votos
     return { ws, events, ask };
   };
   const A = await sock(a.accessToken), B = await sock(b.accessToken);
+  const putDuration = (token, halfSeconds) => env.call('PUT', `/v1/careers/${careerId}/settings`, {token,body:{halfSeconds}});
+  assert.equal((await putDuration(b.accessToken,20)).status,403);
+  assert.equal((await putDuration(a.accessToken,60)).status,400);
+  assert.equal((await putDuration(a.accessToken,30)).data.halfSeconds,30);
+  assert.equal((await A.ask({t:'watch',active:true})).ok,true);
+  assert.equal((await B.ask({t:'watch',active:true})).ok,true);
   const pre = await state(a.accessToken);
   // O lado de cada treinador na rodada que vai começar (mesmo motor, mesmo estado).
   const probe = V2.prepareState(pre.game);
@@ -178,7 +184,7 @@ test('rodada ao vivo pelo WebSocket: pausa, decisão só no próprio time, votos
   assert.equal((await B.ask({ t: 'resume' })).ok, false, 'só quem pausou retoma');
   const mine = await A.ask({ t: 'decide', entry, side, change: { sub } });
   assert.equal(mine.ok, true, JSON.stringify(mine));
-  assert.equal((await A.ask({ t: 'speed', v: 8 })).ok, true);
+  assert.equal((await A.ask({ t: 'speed', v: 8 })).ok, false, 'não há votação de velocidade no relógio fixo');
   assert.equal((await A.ask({ t: 'decide', entry, side, change: { hack: true } })).ok, false);
   await waitFor(() => B.events.some(e => e.type === 'live-decision' && e.d.seq === mine.d.seq));
   assert.ok(B.events.some(e => e.type === 'live-clock' && e.p?.by === 0), 'B vê a pausa de A');
@@ -227,6 +233,13 @@ test('modo agendado: horários legados e antecipação somente por unanimidade',
   assert.equal((await vote(a.accessToken)).data.playNowVote.count, 1, 'dono também não pode adiantar sozinho');
   const now = await vote(b.accessToken);
   assert.equal(now.status, 200, JSON.stringify(now.data));
-  assert.ok(now.data.week > sum.data.week);
-  assert.equal(now.data.coaches.every(x => !x.ready), true, 'rodada nova começa sem ninguém pronto');
+  assert.ok(now.data.live?.active || now.data.week > sum.data.week);
+  const final = await waitFor(async () => {
+    const data = (await env.call('GET', `/v1/careers/${id}/summary`, {token:a.accessToken})).data;
+    return !data.live && data.week > sum.data.week ? data : null;
+  });
+  assert.equal(final.coaches.every(x => !x.ready), true, 'rodada termina sem ninguém assistir');
+  assert.ok(final.lastRound.at);
+  assert.ok(final.nextRoundAt);
+
 });

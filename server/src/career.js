@@ -5,7 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { V2, ENGINE_HASH } from './engine.generated.js';
 import { loadCatalog } from './catalog.js';
 import { LiveRound } from './live.js';
-import { nextRoundTime, advanceSession } from './schedule.js';
+import { nextRoundTime, advanceSession, halfSeconds } from './schedule.js';
 
 const gz = async text => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
 const ungz = async body => JSON.parse(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text());
@@ -58,27 +58,38 @@ export class CareerRoom extends DurableObject {
   serial(task) { const run = this.queue.then(task, task); this.queue = run.catch(() => {}); return run; }
   key(part) { return `carreiras/${this.meta.id}/${part}.json.gz`; }
   async loadMeta() {
-    this.meta ||= await this.ctx.storage.get('meta');
+    if (!this.meta) {
+      this.loadingMeta ||= this.ctx.storage.get('meta');
+      try { this.meta = await this.loadingMeta; } finally { this.loadingMeta = null; }
+    }
     if (this.meta) for (const c of this.meta.coaches) c.seen ||= Date.now(); // carreiras de antes da Fase 07
     return this.meta;
   }
   async saveMeta() { await this.ctx.storage.put('meta', this.meta); }
   async loadGame() {
     if (this.game) return this.game;
-    const obj = await this.env.SAVES.get(this.key('estado'));
-    if (!obj) no(404, 'career_missing', 'Carreira não encontrada.');
-    const bytes = new Uint8Array(await obj.arrayBuffer());
-    this.packed = bytes;
+    if (this.loadingGame) return this.loadingGame;
+    this.loadingGame = this.readGame();
+    try { return await this.loadingGame; } finally { this.loadingGame = null; }
+  }
+  async readGame() {
+    let bytes = this.packed;
+    if (!bytes) {
+      const obj = await this.env.SAVES.get(this.key('estado'));
+      if (!obj) no(404, 'career_missing', 'Carreira não encontrada.');
+      bytes = new Uint8Array(await obj.arrayBuffer());
+      this.packed = bytes;
+    }
     this.game = V2.prepareState(await ungz(new Blob([bytes]).stream()));
     return this.game;
   }
   async persist(previous = false) {
     const text = JSON.stringify(this.game);
-    if (previous && this.packed) await this.env.SAVES.put(this.key('anterior'), this.packed);
-    const [packed, digest] = await Promise.all([gz(text), crypto.subtle.digest('SHA-256', new TextEncoder().encode(text))]);
-    this.packed = packed;
+    const archive = previous && this.packed ? this.env.SAVES.put(this.key('anterior'), this.packed) : Promise.resolve();
+    const [packed, digest] = await Promise.all([gz(text), crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)), archive]);
     this.meta.sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
-    await this.env.SAVES.put(this.key('estado'), this.packed);
+    await this.env.SAVES.put(this.key('estado'), packed);
+    this.packed = packed;
     this.meta.version++;
     this.meta.week = this.game.week; this.meta.year = this.game.year; this.meta.complete = !!this.game.complete;
     this.meta.bytes = this.packed.byteLength;
@@ -116,14 +127,14 @@ export class CareerRoom extends DurableObject {
   summary(accountId) {
     const m = this.meta;
     return { id: m.id, engine: ENGINE_HASH, status: m.status, mode: m.mode, version: m.version, year: m.year, week: m.week, complete: m.complete, bytes: m.bytes,
-      sha: m.sha, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null, playNowVote: this.playNowStatus(),
+      sha: m.sha, owner: !!accountId && accountId === (m.ownerId || m.coaches[0]?.accountId), halfSeconds: m.schedule?.halfSeconds || 30, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null, playNowVote: this.playNowStatus(),
       coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game ? this.game.coaches[i]?.clubId ?? null : c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId),
         seenAt: c.seen || null, absent: this.absent(c) })),
       offers: this.openOffers(), lastRound: m.lastRound || null, live: this.live && !this.live.done ? this.live.snapshot(this.connected()) : null };
   }
   // Índices dos treinadores conectados agora.
   connected() { const here = this.onlineSet(true); return new Set(this.meta.coaches.map((c, i) => here.has(c.accountId) ? i : -1).filter(i => i >= 0)); }
-  onlineSet(watching = false) { return new Set(this.ctx.getWebSockets().filter(ws => ws !== this.closing && (!watching || ws.deserializeAttachment()?.watching !== false)).flatMap(ws => this.ctx.getTags(ws))); }
+  onlineSet(watching = false) { return new Set(this.ctx.getWebSockets().filter(ws => ws !== this.closing && (!watching || ws.deserializeAttachment()?.watching === true)).flatMap(ws => this.ctx.getTags(ws))); }
   broadcast(event) {
     const text = JSON.stringify(event);
     for (const ws of this.ctx.getWebSockets()) { try { ws.send(text); } catch { /* conexão caiu */ } }
@@ -132,11 +143,11 @@ export class CareerRoom extends DurableObject {
   // ---------- criação ----------
   async start(body) {
     if (await this.loadMeta()) no(409, 'already_started', 'Esta carreira já começou.');
-    const { id, countries, coaches, seed, catalogVersion, mode, schedule } = body;
+    const { id, ownerId, countries, coaches, seed, catalogVersion, mode, schedule } = body;
     const catalog = await loadCatalog(this.env.SAVES, catalogVersion, countries);
     const maxCoaches = Math.max(coaches.length, 5);
     this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(10, maxCoaches), ...(schedule?.relaxedFitness ? { onlineRelaxedFitness: true } : {}) });
-    this.meta = { id, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [] };
+    this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [] };
     await this.persist();
     await this.armAlarm();
     return this.summary();
@@ -262,7 +273,7 @@ export class CareerRoom extends DurableObject {
   async playRound(reason, early = false) {
     if (this.meta.roundRunning) no(409, 'round_running', 'A rodada já está sendo jogada.');
     const scheduledAt = this.meta.nextRoundAt;
-    const startedAt = Date.now();
+    const startedAt = !early && scheduledAt ? Math.min(Date.now(), Math.max(scheduledAt, this.meta.lastRound?.at || 0)) : Date.now();
     this.meta.shiftedSchedule = advanceSession(this.meta.schedule, scheduledAt, startedAt, this.meta.shiftedSchedule, early);
     this.meta.lastStartAt = startedAt;
     this.meta.playNowVote = null;
@@ -274,7 +285,7 @@ export class CareerRoom extends DurableObject {
     try { round = this.openRound(); }
     catch (error) { this.meta.roundRunning = false; throw error; }
     const human = round.entries.some(entry => entry.match);
-    if (human && (this.connected().size || this.meta.schedule?.kind)) return this.startLive(round, reason, before);
+    if (human) return this.startLive(round, reason, before);
     const decisions = [];
     if (human) for (const d of V2.assistantOff(this.game, round)) {
       const change = { assistant: true };
@@ -316,7 +327,7 @@ export class CareerRoom extends DurableObject {
   // ---------- Ultra Pitch Online (Fase 06) ----------
   clock() { return Math.min(1000, Math.max(1, Number(this.env.LIVE_CLOCK) || 1)); }
   async startLive(round, reason, before) {
-    const live = new LiveRound({ game: this.game, round, startedAt: Date.now(), participants: [], clock: this.clock() });
+    const live = new LiveRound({ game: this.game, round, startedAt: this.meta.lastStartAt || Date.now(), participants: [], clock: this.clock(), halfSeconds: this.meta.schedule?.halfSeconds || 30 });
     live.participants = this.meta.coaches.map((c, i) => i).filter(i => live.matchesOf(i).length);
     // Quem está conectado comanda; quem faltou fica com o auxiliar (a CPU substitui e ajusta por ele).
     const here = this.connected(), records = [];
@@ -328,9 +339,9 @@ export class CareerRoom extends DurableObject {
     live.initial(records);
     live.watching = new Set(here);
     this.live = live;
-    this.liveInfo = { reason, before };
-    await this.ctx.storage.put({ meta: this.meta, live: { ...live.record(), reason, before } });
-    await this.ctx.storage.setAlarm(Date.now() + 30_000); // vigia: se o servidor reiniciar, a rodada continua
+    this.liveInfo = { reason, before, stateVersion: this.meta.version };
+    await this.ctx.storage.put({ meta: this.meta, live: { ...live.record(), ...this.liveInfo } });
+    await this.ctx.storage.setAlarm(Date.now() + 1000); // vigia: se o servidor reiniciar, a rodada continua
     this.broadcast({ type: 'live-start', live: live.snapshot(here), version: this.meta.version, reason });
     this.runLoop();
   }
@@ -368,14 +379,28 @@ export class CareerRoom extends DurableObject {
   // O servidor reiniciou no meio da rodada: refaz a rodada a partir do estado gravado e do registro das decisões.
   async recoverLive() {
     if (this.live) return this.live;
+    if (this.recovering) return this.recovering;
+    this.recovering = this.restoreLive();
+    try { return await this.recovering; } finally { this.recovering = null; }
+  }
+  async restoreLive() {
+    if (this.live) return this.live;
     const saved = await this.ctx.storage.get('live');
     if (!saved) return null;
     await this.loadMeta();
+    if (saved.stateVersion != null && this.meta.version > saved.stateVersion && this.meta.lastRound?.week === saved.before?.week && this.meta.lastRound?.year === saved.before?.year) {
+      this.meta.roundRunning = false; await this.ctx.storage.delete('live'); await this.armAlarm(); return null;
+    }
     this.game = null; await this.loadGame();
     const round = this.openRound();
     this.meta.roundRunning = true;
-    this.live = new LiveRound({ game: this.game, round, ...saved, clock: this.clock() });
-    this.liveInfo = { reason: saved.reason, before: saved.before };
+    this.live = new LiveRound({ game: this.game, round, ...saved, halfSeconds: saved.halfSeconds || this.meta.schedule?.halfSeconds || 30, clock: this.clock() });
+    this.liveInfo = { reason: saved.reason, before: saved.before, stateVersion: saved.stateVersion ?? this.meta.version };
+    // Reconstitui o tempo que passou mesmo se o Durable Object dormiu.
+    const here = this.connected();
+    for (const d of this.live.updatePresence(here)) this.broadcast({ type: 'live-decision', d });
+    this.live.tick(Date.now(), here);
+    if (this.live.done) { await this.serial(() => this.endLive()); return null; }
     this.runLoop();
     return this.live;
   }
@@ -400,6 +425,7 @@ export class CareerRoom extends DurableObject {
       }
       const live = this.live || await this.recoverLive();
       if (!live || live.done) throw Error('Nenhuma rodada ao vivo agora.');
+      if (ws.deserializeAttachment()?.watching !== true) throw Error('Entre na partida ao vivo para comandar.');
       const here = this.connected();
       if (data.t === 'decide') {
         const record = live.decide(index, data);
@@ -438,7 +464,13 @@ export class CareerRoom extends DurableObject {
     // Durante a rodada ao vivo o alarme é o vigia: reergue a rodada se o servidor reiniciou.
     if (this.live || await this.ctx.storage.get('live')) {
       await this.recoverLive();
-      await this.ctx.storage.setAlarm(Date.now() + 30_000);
+      if (this.live) {
+        const here = this.connected();
+        for (const d of this.live.updatePresence(here)) this.broadcast({ type: 'live-decision', d });
+        this.live.tick(Date.now(), here);
+        if (this.live.done) await this.serial(() => this.endLive());
+        else { await this.ctx.storage.put('live', { ...this.live.record(), ...this.liveInfo }); await this.ctx.storage.setAlarm(Date.now() + 1000); }
+      }
       return;
     }
     await this.serial(async () => {
@@ -597,8 +629,10 @@ export class CareerRoom extends DurableObject {
         const accountId = entry.accountId;
         this.touch(this.coachOf(accountId));
         await this.saveMeta();
+        if (!this.live && this.meta.roundRunning !== false) await this.recoverLive();
         const pair = new WebSocketPair();
         this.ctx.acceptWebSocket(pair[1], [accountId]);
+        pair[1].serializeAttachment({ watching: false });
         pair[1].send(JSON.stringify({ type: 'hello', ...this.summary(accountId) }));
         this.broadcast({ type: 'presence', coaches: this.summary().coaches });
         return new Response(null, { status: 101, webSocket: pair[0] });
@@ -606,13 +640,30 @@ export class CareerRoom extends DurableObject {
       if (url.pathname === '/start' && req.method === 'POST') return reply(await this.start(await req.json()));
       await this.loadMeta();
       if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.');
-      if (!this.live) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo
+      if (!this.live && this.meta.roundRunning !== false) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo
+      if (url.pathname === '/settings' && req.method === 'PUT') {
+        const b = await req.json();
+        return reply(await this.serial(async () => {
+          if (accountId !== (this.meta.ownerId || this.meta.coaches[0]?.accountId)) no(403, 'not_owner', 'Somente o administrador.');
+          let duration;
+          try { duration = halfSeconds(b.halfSeconds); } catch (error) { no(400, 'bad_duration', error.message); }
+          this.meta.schedule = { ...(this.meta.schedule || {}), halfSeconds: duration };
+          await this.saveMeta();
+          this.broadcast({ type: 'league-settings', halfSeconds: duration });
+          return this.summary(accountId);
+        }));
+      }
       if (url.pathname === '/summary') return reply(this.summary(accountId));
       if (url.pathname === '/state') {
         this.coachOf(accountId);
-        await this.loadGame();
+        await this.queue.catch(() => {});
         const which = url.searchParams.get('which') === 'anterior' ? 'anterior' : 'estado';
-        const body = which === 'estado' ? this.packed : new Uint8Array(await (await this.env.SAVES.get(this.key('anterior')) || no(404, 'no_previous', 'Ainda não houve rodada.')).arrayBuffer());
+        // Save frio: entrega o gzip do R2 direto, sem descomprimir, preparar milhares de jogadores
+        // ou aguardar uma simulação que não foi pedida. O navegador abre o arquivo.
+        const data = which === 'estado' && this.packed ? this.packed : null;
+        const object = data ? null : await this.env.SAVES.get(this.key(which));
+        if (!data && !object) no(404, which === 'anterior' ? 'no_previous' : 'career_missing', 'Estado da carreira não encontrado.');
+        const body = data || object.body;
         return new Response(body, { headers: { 'Content-Type': 'application/gzip', 'X-Career-Version': String(this.meta.version), 'X-Engine': ENGINE_HASH, 'X-Coach-Index': String(this.coachOf(accountId)) } });
       }
       if (url.pathname === '/commands' && req.method === 'POST') return reply(await this.command(accountId, await req.json()));

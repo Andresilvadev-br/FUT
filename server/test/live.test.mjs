@@ -144,3 +144,26 @@ test('auxiliar assume ao perder presença e devolve o comando ao voltar', () => 
   const returned = live.updatePresence(new Set(live.participants));
   assert.ok(returned.some(d=>d.entry===entry && d.side===side && d.change.assistant===false));
 });
+
+test('tempos fixos de 10, 20, 30 e 45s, intervalo de 20s e retomada sem espectadores', () => {
+  const text = roundWithHumans();
+  for (const half of [10,20,30,45]) {
+    const {game,round}=open(text);
+    const start=1000, here=new Set();
+    const live=new LiveRound({game,round,startedAt:start,halfSeconds:half,participants:[0,1],last:start});
+    live.tick(start+half*1000-1,here);
+    assert.equal(live.brk,null, 'ainda no primeiro tempo');
+    live.tick(start+half*1000,here);
+    assert.ok(live.brk);
+    assert.equal(live.brk.until,start+half*1000+20000);
+    const again=open(text);
+    const recovered=new LiveRound({game:again.game,round:again.round,...live.record()});
+    recovered.tick(start+half*1000+19999,here);
+    assert.ok(recovered.brk,'intervalo não acaba antes de 20s');
+    recovered.tick(start+half*2000+20000,here);
+    assert.equal(recovered.done,true,'quadro recuperado fecha a partida sem assistir');
+    assert.throws(()=>live.vote(0,8),/configurações/);
+    V2.finishRound(again.game,again.round);
+    assert.equal(JSON.stringify(again.game),replay(text,recovered.decisions),'resultado oficial idêntico');
+  }
+});
