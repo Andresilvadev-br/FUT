@@ -37,27 +37,51 @@ jobs:
       - name: Resolver configuração da produção sem recriar recursos
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
         run: |
           python3 - <<'PY'
           import json, os, re, tomllib, urllib.request
           from pathlib import Path
 
-          account = os.environ.get("CLOUDFLARE_ACCOUNT_ID", "")
-          token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
-          if not re.fullmatch(r"[0-9a-fA-F]{32}", account) or not token:
-              raise SystemExit("Configure CLOUDFLARE_API_TOKEN e R2_ACCOUNT_ID nos secrets do repositório.")
-          base = f"https://api.cloudflare.com/client/v4/accounts/{account}"
-          def cf(path):
-              req = urllib.request.Request(base + path, headers={"Authorization": f"Bearer {token}"})
+          account_hint = os.environ.get("R2_ACCOUNT_ID", "").strip()
+          token = os.environ.get("CLOUDFLARE_API_TOKEN", "").strip()
+          if not token:
+              raise SystemExit("O secret CLOUDFLARE_API_TOKEN está vazio.")
+          api = "https://api.cloudflare.com/client/v4"
+          def request(path, optional=False):
+              req = urllib.request.Request(api + path, headers={"Authorization": f"Bearer {token}"})
               try:
                   with urllib.request.urlopen(req, timeout=45) as response:
                       answer = json.load(response)
               except Exception as error:
-                  raise SystemExit(f"Falha ao conferir os recursos de produção: {type(error).__name__} (HTTP {getattr(error, 'code', '?')}).")
+                  if optional:
+                      return None
+                  raise SystemExit(f"Falha ao conferir recursos de produção: {type(error).__name__} (HTTP {getattr(error, 'code', '?')}).")
               if not answer.get("success"):
+                  if optional:
+                      return None
                   raise SystemExit("Cloudflare recusou a consulta. Confira as permissões do token.")
               return answer["result"]
+
+          candidates = []
+          if re.fullmatch(r"[0-9a-fA-F]{32}", account_hint):
+              candidates.append(account_hint)
+          def matches(a):
+              subdomain = request(f"/accounts/{a}/workers/subdomain", optional=True)
+              return isinstance(subdomain, dict) and subdomain.get("subdomain") == "andre-marciliodev-939"
+          account = next((a for a in candidates if matches(a)), None)
+          if not account:
+              accounts = request("/accounts?per_page=50")
+              candidates = [a["id"] for a in accounts if re.fullmatch(r"[0-9a-fA-F]{32}", a.get("id", ""))]
+              matched = [a for a in candidates if matches(a)]
+              if len(matched) != 1:
+                  raise SystemExit("Conta do subdomínio de produção não identificada de forma inequívoca. Nenhuma implantação realizada.")
+              account = matched[0]
+          print(f"::add-mask::{account}")
+          with open(os.environ["GITHUB_ENV"], "a") as envfile:
+              envfile.write(f"CLOUDFLARE_ACCOUNT_ID={account}\n")
+          def cf(path):
+              return request(f"/accounts/{account}" + path)
 
           settings = cf("/workers/scripts/brasfc-world/settings")
           bindings = {b["name"]: b for b in settings.get("bindings", [])}
@@ -103,7 +127,6 @@ jobs:
       - name: Aplicar apenas migrações pendentes no banco existente e publicar
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           WRANGLER_SEND_METRICS: 'false'
           CI: 'true'
         run: |
