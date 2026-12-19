@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.25.2',
+    date: '2026-12-19',
+    title: 'Posições G, L, Z, M e A e lado no elenco e no mercado',
+    summary: 'Elenco e mercado mostram a posição de origem de cada jogador em cinco grupos: Goleiro, Lateral, Zagueiro, Meia e Atacante. A escalação continua com as funções táticas.',
+    highlights: [],
+    novidades: ['Elenco, ficha do jogador, propostas e mercado exibem G, L, Z, M ou A; passando o mouse aparece a função tática.', 'Filtro de posição do mercado com os cinco grupos de origem; posições secundárias aparecem ao lado (ex.: Z / L).', 'Mercado ganhou a coluna Lado (D, E ou A), com o pé preferido que o banco do Brasfoot Next traz para cada jogador.'],
+    melhorias: ['A ficha do jogador mostra a posição de origem e a função tática juntas. Filtros antigos por posição tática continuam valendo.'],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: '2.25.1',
     date: '2026-12-18',
     title: 'World Online: relógio real e experiência mobile',

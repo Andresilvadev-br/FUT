@@ -11,6 +11,13 @@
   const posLetter = { GOL: 'G', DEF: 'D', MEI: 'M', ATA: 'A' };
   // Posição detalhada do motor do BRASFC (ZAG, LD, VOL, PE…); a cor continua pelo setor.
   const posCode = player => player.pos || player.position;
+  // Posição de origem (G, L, Z, M, A): elenco e mercado. A escalação segue com as funções táticas.
+  const BASE_POS = { GOL: 'G', LD: 'L', LE: 'L', ZAG: 'Z', VOL: 'M', MC: 'M', MEI: 'M', PD: 'A', PE: 'A', ATA: 'A', DEF: 'Z' };
+  const BASE_LABEL = { G: 'Goleiro', L: 'Lateral', Z: 'Zagueiro', M: 'Meia', A: 'Atacante' };
+  const baseOf = code => BASE_POS[code] || (BASE_LABEL[code] ? code : '');
+  const baseCode = player => baseOf(posCode(player)) || baseOf(player.position) || posCode(player);
+  const secondaryBases = player => [...new Set((player.secondary || []).map(baseOf).filter(code => code && code !== baseCode(player)))];
+  const baseWithSecondary = player => baseCode(player) + (secondaryBases(player).length ? ' / ' + secondaryBases(player).join(' / ') : '');
   const posOrder = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
   const statusOf = player => player.injury > 0 ? { cls: 'out', text: 'Lesionado · ' + player.injury + (player.injury > 1 ? ' rodadas' : ' rodada') } :
     player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } :
@@ -869,7 +876,7 @@
     const owner = career.clubs[selected.club], a = attrs(pick);
     const own = owner.id === club.id, human = isHuman(owner.id);
     const shown = pick.position === 'GOL' ? ['gol', 'vel', 'tec', 'pas'] : V2.attributeKeys.filter(k => k !== 'gol');
-    return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '">' + posCode(pick) + '</span><b>' + esc(pick.name) + '</b></div>' +
+    return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '" title="' + esc(V2.detailed[posCode(pick)] || '') + '">' + baseCode(pick) + '</span><b>' + esc(pick.name) + '</b></div>' +
       '<small>' + esc(V2.detailed[a.pos] || posName[pick.position]) + ' · ' + sideLabel[a.side] + ' · ' + pick.age + ' anos' + (own ? '' : ' · ' + esc(owner.name)) + '</small>' +
       '<div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário/mês</span><b>' + short(monthly(pick.salary)) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') + '</div>' +
@@ -942,7 +949,7 @@
       const a = attrs(player);
       const pick = selected?.club === club.id && selected?.id === player.id;
       return '<tr class="pos-' + player.position + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(club.id + '|' + player.id) + '" tabindex="0">' +
-        '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td>' +
+        '<td class="num"><span class="pos-tag pos-' + player.position + '" title="' + esc(V2.detailed[posCode(player)] || '') + '">' + baseCode(player) + '</span></td>' +
         '<td class="name">' + (player.skill >= top ? '<span class="star" title="Destaque do elenco">★</span>' : '<span class="star off"></span>') + esc(player.name) + '</td>' +
         '<td class="num col-side">' + a.side + '</td>' +
         '<td class="num"><b class="ovr" data-tier="' + (player.skill >= 75 ? 'ouro' : player.skill >= 65 ? 'prata' : 'bronze') + '">' + F(player.skill) + '</b>' + (options.own && V2.formBoost(club,player) ? ' <small class="positive" title="Bônus temporário de boa fase">+' + V2.formBoost(club,player) + '</small>' : '') + (options.own && player.devYear===career.year && player.devGain ? ' <small class="muted" title="Evolução permanente nesta temporada">↑' + player.devGain + '</small>' : '') + '</td>' +
@@ -1018,8 +1025,7 @@
   }
 
   /* ---------- mercado de transferências ---------- */
-  const marketPositions = [['GOL', 'Goleiro'], ['ZAG', 'Zagueiro'], ['LD', 'Lateral direito'], ['LE', 'Lateral esquerdo'], ['VOL', 'Volante'], ['MC', 'Meio-campo'],
-    ['MEI', 'Meia'], ['PD', 'Ponta direita'], ['PE', 'Ponta esquerda'], ['ATA', 'Atacante']];
+  const marketPositions = Object.entries(BASE_LABEL);
   const marketTraits = [['REF', 'Reflexo'], ['COL', 'Colocação'], ['PEN', 'Defesa de pênalti'], ['MAR', 'Marcação'], ['DES', 'Desarme'], ['CAB', 'Cabeceio'],
     ['VEL', 'Velocidade'], ['RES', 'Resistência'], ['PAS', 'Passe'], ['ARM', 'Armação'], ['DRI', 'Drible'], ['FIN', 'Finalização']];
   const marketPrices = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
@@ -1068,7 +1074,7 @@
       for (const player of other.players) {
         if (player.loan || player.age > age || (watched && !watched.has(player.id))) continue;
         if (market.ovr) { const shown = F(player.skill); if (shown < ovrMin || (ovrMax && shown >= ovrMax)) continue; }
-        if (market.pos && posCode(player) !== market.pos) continue;
+        if (market.pos && baseCode(player) !== baseOf(market.pos)) continue;
         // Nacionalidade (regra de estrangeiros): do país do clube, estrangeiros ou um país.
         if (market.nat && (market.nat === 'nac' ? (player.nat || other.country) !== club.country : market.nat === 'estr' ? (player.nat || other.country) === club.country : player.nat !== market.nat)) continue;
         if (q && !plain(player.name).includes(q)) continue;
@@ -1091,11 +1097,11 @@
     const shown = list.slice(marketPage * per, marketPage * per + per);
     const pager = '<div class="pager"><span>' + (total > list.length ? 'Os ' + list.length + ' melhores de ' + grouped.format(total) : grouped.format(total) + (total > 1 ? ' jogadores' : ' jogador')) + '</span>' +
       (pages > 1 ? btn('‹', 'market-page', marketPage - 1, 'small', marketPage === 0) + '<b>' + (marketPage + 1) + ' / ' + pages + '</b>' + btn('›', 'market-page', marketPage + 1, 'small', marketPage >= pages - 1) : '') + '</div>';
-    return '<div class="table-wrap market-wrap"><table class="squad-table market-table"><thead><tr><th class="num">Pos</th><th>Nome</th><th>Clube</th><th class="num">Overall</th><th class="num">Idade</th>' +
+    return '<div class="table-wrap market-wrap"><table class="squad-table market-table"><thead><tr><th class="num">Pos</th><th class="num col-side" title="Lado">Lado</th><th>Nome</th><th>Clube</th><th class="num">Overall</th><th class="num">Idade</th>' +
       '<th class="num">Valor</th><th class="col-traits">Caract.</th><th></th></tr></thead><tbody>' + shown.map(([player, owner]) => {
         const a = attrs(player), pick = selected?.club === owner.id && selected?.id === player.id, human = isHuman(owner.id);
         return '<tr class="pos-' + player.position + (pick ? ' picked' : '') + '" data-action="pick" data-value="' + esc(owner.id + '|' + player.id) + '" tabindex="0">' +
-          '<td class="num"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td class="name">' + esc(player.name) + (player.nat ? ' <small class="mk-nat" title="' + esc(V2.countryName(player.nat)) + '">' + esc(player.nat) + '</small>' : '') + '</td>' +
+          '<td class="num"><span class="pos-tag pos-' + player.position + '" title="' + esc(V2.detailed[posCode(player)] || '') + '">' + baseCode(player) + '</span>' + (secondaryBases(player).length ? '<small class="pos-sec">' + secondaryBases(player).join('/') + '</small>' : '') + '</td><td class="num col-side" title="' + esc(sideLabel[a.side] || '') + '">' + a.side + '</td><td class="name">' + esc(player.name) + (player.nat ? ' <small class="mk-nat" title="' + esc(V2.countryName(player.nat)) + '">' + esc(player.nat) + '</small>' : '') + '</td>' +
           '<td><span class="club-label">' + crest(owner, 'tiny') + esc(owner.name) + '</span></td><td class="num"><b class="ovr">' + F(player.skill) + '</b></td>' +
           '<td class="num">' + player.age + '</td><td class="num">' + short(V2.playerPrice(player)) + '</td>' +
           '<td class="traits-cell col-traits" title="' + esc(a.traits.join(' / ')) + '">' + a.traitsShort.map(t => '<span class="trait">' + t + '</span>').join('') + '</td>' +
@@ -1116,7 +1122,7 @@
     marketPage = Math.max(0, Math.min(marketPage, pages - 1));
     if (!candidates.length) return '<p class="muted">Nenhum jogador livre disponível.</p>';
     return tableMarkup(['Jogador', 'Posição', 'Idade', 'Força', 'Salário por mês', ''], candidates.slice(marketPage * per, (marketPage + 1) * per)
-      .map(({ player }) => row([esc(player.name), posCode(player), player.age, F(player.skill), money(monthly(V2.salaryDemand(player))),
+      .map(({ player }) => row([esc(player.name), baseWithSecondary(player) + ' · ' + attrs(player).side, player.age, F(player.skill), money(monthly(V2.salaryDemand(player))),
         btn('Negociar', 'free-open', player.id, 'small primary', !V2.marketWindow(career, club))])), 'grid-table compact') +
       (pages > 1 ? '<div class="pager">' + btn('‹', 'market-page', marketPage - 1, 'small', marketPage === 0) +
         '<b>' + (marketPage + 1) + ' / ' + pages + '</b>' + btn('›', 'market-page', marketPage + 1, 'small', marketPage >= pages - 1) + '</div>' : '');
@@ -1152,7 +1158,7 @@
     const leagueName = id => { const league = leagues.find(([key]) => key === id); return league ? career.definitions[id.split('-')[0]].name + ' · ' + league[1].name : id; };
     const natName = value => value === 'nac' ? 'Só de ' + home : value === 'estr' ? 'Estrangeiros' : V2.countryName(value);
     const active = [
-      market.pos && ['pos', marketPositions.find(([code]) => code === market.pos)?.[1] || market.pos],
+      market.pos && ['pos', BASE_LABEL[baseOf(market.pos)] || market.pos],
       market.league && ['league', leagueName(market.league)],
       market.club && ['club', clubs.find(entry => entry.id === market.club)?.name || 'Clube'],
       market.nat && ['nat', natName(market.nat)],
@@ -1168,7 +1174,7 @@
       '<button type="button" class="mkf-toggle" data-action="mk-filters" aria-expanded="' + open + '">' + icon('filter', 18) + '<span>Filtros</span>' + (active.length ? '<b>' + active.length + '</b>' : '') + '</button></div>' +
       '<div class="mkf-body">' +
         '<div class="mkf-row"><span class="mkf-label">Posição</span><div class="mkf-chips">' + chip('pos|', 'Todas', !market.pos) +
-          marketPositions.map(([code, name]) => chip('pos|' + code, code, market.pos === code, ' pos-' + code).replace('<button', '<button title="' + name + '"')).join('') + '</div></div>' +
+          marketPositions.map(([code, name]) => chip('pos|' + code, code, baseOf(market.pos) === code, ' pos-' + code).replace('<button', '<button title="' + name + '"')).join('') + '</div></div>' +
         (nats.length ? '<div class="mkf-row"><span class="mkf-label">Nacionalidade</span><div class="mkf-chips">' + chip('nat|', 'Todas', !market.nat) + chip('nat|nac', 'Só de ' + esc(home), market.nat === 'nac') + chip('nat|estr', 'Estrangeiros', market.nat === 'estr') +
           '<label class="mkf-inline' + (market.nat && market.nat !== 'nac' && market.nat !== 'estr' ? ' on' : '') + '"><select data-input="mk-nat" aria-label="País"><option value="">País específico</option>' +
           nats.map(code => '<option value="' + esc(code) + '"' + (market.nat === code ? ' selected' : '') + '>' + esc(V2.countryName(code)) + '</option>').join('') + '</select></label></div></div>' : '') +
@@ -1307,7 +1313,7 @@
     const callup = new Set(nation.callup);
     const list = V2.nationCandidates(career, code);
     const rows = list.map(({ player, club: owner }) => '<tr' + (callup.has(player.id) ? ' class="is-active"' : '') + '><td><input type="checkbox" data-action="callup-toggle" data-value="' + esc(player.id) + '"' +
-      (callup.has(player.id) ? ' checked' : '') + ' aria-label="Convocar ' + esc(player.name) + '"></td><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) +
+      (callup.has(player.id) ? ' checked' : '') + ' aria-label="Convocar ' + esc(player.name) + '"></td><td><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></td><td>' + esc(player.name) +
       '</td><td><span class="club-label">' + (owner ? crest(owner, 'tiny') + esc(owner.name) : '') + '</span></td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td>' +
       (player.injury ? '<span class="chip warn">Lesionado · ' + player.injury + ' rod.</span>' : '') + '</td></tr>');
     const counts = ['GOL', 'DEF', 'MEI', 'ATA'].map(pos => pos + ' ' + nation.players.filter(player => player.position === pos).length).join(' · ');
@@ -2080,7 +2086,7 @@
       players.map(player => {
         const end = V2.contractEnd(career, player), demand = V2.salaryDemand(player);
         const can = (player.contract || 1) <= 2 && !career.complete && !player.loan && !player.precontract;
-        return '<tr' + (end === career.year ? ' class="is-warn"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) + '</td><td class="num">' + player.age +
+        return '<tr' + (end === career.year ? ' class="is-warn"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></td><td>' + esc(player.name) + '</td><td class="num">' + player.age +
           '</td><td class="num">' + F(player.skill) + '</td><td>' + money(monthly(player.salary)) + '</td><td class="' + (demand > player.salary ? 'negative' : '') + '">' + money(monthly(demand)) + '</td><td>' + end + '</td><td>' +
           (can ? '<span class="renew">' + [1, 2, 3].map(years => btn('+' + years, 'renew', player.id + '|' + years, 'small', false, ' title="Renovar por mais ' + years + ' temporada(s)"')).join('') + btn('Negociar', 'renew-talk', player.id, 'small') + '</span>' : '<span class="muted">—</span>') +
           (!career.complete && !player.loan && !player.precontract ? ' ' + btn('Rescindir', 'release-player', player.id, 'small') : '') + '</td></tr>';
@@ -2615,7 +2621,7 @@
       const players = [...team.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
       return '<section class="panel job-squad"><div class="job-squad-head">' + crest(team, 'xl') + '<div><h3>Seleção ' + esc(team.name) + '</h3><small>Convocação atual · ' + players.length + ' jogadores</small></div></div>' +
         '<div class="table-wrap job-table"><table class="grid-table compact"><thead><tr><th>P</th><th>Jogador</th><th>Clube</th><th class="num">Idade</th><th class="num">Força</th></tr></thead><tbody>' +
-        players.map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) + '</td><td>' + esc(V2.playerClub(career, player.id)?.name || '') +
+        players.map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></td><td>' + esc(player.name) + '</td><td>' + esc(V2.playerClub(career, player.id)?.name || '') +
           '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td></tr>').join('') + '</tbody></table></div></section>';
     }
     const players = [...team.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
@@ -2626,7 +2632,7 @@
       '<ul class="facts job-money"><li><span>Força do time</span><b>' + Math.round(V2.clubRating(team)) + '</b></li><li><span>Saldo para gastar</span><b>' + money(team.budget) + '</b></li>' +
       '<li><span>Folha mensal</span><b>' + money(monthly(V2.wagesOf(team))) + '</b></li><li><span>Estádio</span><b>' + V2.capacityOf(team).toLocaleString('pt-BR') + ' lugares</b></li></ul>' +
       '<div class="table-wrap job-table"><table class="grid-table compact"><thead><tr><th>P</th><th>Jogador</th><th class="num">Idade</th><th class="num">Força</th><th>Contrato</th></tr></thead><tbody>' +
-      players.map(player => '<tr' + (eleven.includes(player.id) ? ' class="starter"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span></td><td>' + esc(player.name) +
+      players.map(player => '<tr' + (eleven.includes(player.id) ? ' class="starter"' : '') + '><td><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></td><td>' + esc(player.name) +
         '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td>' + V2.contractEnd(career, player) + '</td></tr>').join('') + '</tbody></table></div></section>';
   }
   function jobBoard(index, focusId) {
@@ -2752,7 +2758,7 @@
       const player = talk && club.players.find(entry => entry.id === talk.id);
       if (!player) { modal = null; return ''; }
       title = 'Aposentadoria anunciada';
-      body = '<div class="career-event"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + player.age + ' anos · Força ' + F(player.skill) + ' · ' +
+      body = '<div class="career-event"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + player.age + ' anos · Força ' + F(player.skill) + ' · ' +
         player.goals + ' gols na temporada</small></div><p>' + esc(player.name) + ' avisou que vai pendurar as chuteiras no fim da temporada. Você pode tentar convencê-lo a jogar mais um ano com um aumento.</p>' +
         '<ul class="facts"><li><span>Salário atual (mês)</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Com +15%</span><b>' + money(monthly(Math.round(player.salary * 1.15 / 100) * 100)) + '</b></li><li><span>Com +30%</span><b>' +
         money(monthly(Math.round(player.salary * 1.3 / 100) * 100)) + '</b></li></ul><p class="muted">Só dá para tentar uma vez.</p><div class="actions spaced">' +
@@ -2783,7 +2789,7 @@
       if (!player) { modal = null; return ''; }
       const owner = career.clubs[modal.from];
       title = 'Pedir emprestado';
-      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) + ' · Força ' + F(player.skill) + ' · ' + player.age +
+      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b><small>' + esc(owner.name) + ' · Força ' + F(player.skill) + ' · ' + player.age +
         ' anos</small></div><ul class="facts"><li><span>Salário/mês</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Seu saldo</span><b>' + money(club.budget) + '</b></li></ul>' +
         '<div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map(share => option(share, pct(share) + ' · ' + money(monthly(player.salary * share)) + '/mês', modal.share)).join('') + '</select></label>' +
         '<label class="field">Taxa de empréstimo (R$)' + moneyField('borrow-fee', modal.fee || 0) + '</label></div>' +
@@ -2838,7 +2844,7 @@
       title = seller ? 'Proposta de ' + coachOf(deal.buyer).name : 'Contraproposta de ' + coachOf(deal.clubId).name;
       body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[seller ? deal.buyer : deal.clubId], 'tiny') + '<b>' + esc(career.clubs[seller ? deal.buyer : deal.clubId].name) + '</b> ' +
         (seller ? 'oferece' : 'pede') + ' <b class="positive">' + money(seller ? deal.price : deal.counter) + '</b></p>' +
-        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · ' + esc(career.clubs[deal.clubId].name) + '</small></div>' +
+        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · ' + esc(career.clubs[deal.clubId].name) + '</small></div>' +
         '<ul class="facts"><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li><li><span>Saldo de ' + esc(selectedClub().name) + '</span><b>' + money(selectedClub().budget) + '</b></li>' +
         (seller ? '' : '<li><span>Sua oferta original</span><b>' + money(deal.price) + '</b></li>') + '</ul>' +
         (seller ? '<label class="field">Contraproposta (R$)' + moneyField('counter', Math.round(deal.price * 1.2 / 10000) * 10000) + '</label>' : '') +
@@ -2853,7 +2859,7 @@
       const groups = [['Técnicos', V2.motor.TECHNICAL], ['Físicos', V2.motor.PHYSICAL], ['Mentais', V2.motor.MENTAL], ['Goleiro', V2.motor.GOALKEEPING]];
       const full = '<div class="sheet-full">' + groups.map(([label, keys]) => '<section><h4>' + label + '</h4>' + keys.map(key =>
         '<div><span>' + esc(V2.motor.ATTRIBUTE_LABELS[key]) + '</span><b class="' + (a.all[key] >= 70 ? 'hi' : a.all[key] < 30 ? 'lo' : '') + '">' + Math.round(a.all[key]) + '</b></div>').join('') + '</section>').join('') + '</div>';
-      body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(F(player.skill))) + '<div><b>' + esc(V2.detailed[a.pos] || posName[player.position]) + '</b><small>' + esc(owner.name) + '</small><small>' + player.age +
+      body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(F(player.skill))) + '<div><b>' + esc(BASE_LABEL[baseCode(player)] || posName[player.position]) + ' (' + baseCode(player) + ')' + (V2.detailed[a.pos] ? ' · ' + esc(V2.detailed[a.pos]) : '') + '</b><small>' + esc(owner.name) + '</small><small>' + player.age +
         ' anos · Lado ' + sideLabel[a.side].toLowerCase() + '</small>' + (alternative ? '<small>Secundárias · ' + esc(alternative) + '</small>' : '') + '<small>' + esc(a.traits.join(' / ')) + '</small></div></div><div class="sheet-attrs">' +
         V2.attributeKeys.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') +
         '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + '</b></li><li><span>Potencial</span><b>' + '★'.repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + '</b></li><li><span>Energia</span><b>' + player.fitness +
@@ -2882,7 +2888,7 @@
       const a = attrs(player), { asking, appeal, demand } = dealTerms(player, modal.from), market = V2.playerPrice(player);
       const bid = modal.bid ?? asking, salary = modal.salary || Math.max(player.salary, demand);
       const quick = [[.85, '−15%'], [.95, '−5%'], [1, 'Preço pedido'], [1.1, '+10%'], [1.25, '+25%']];
-      body = '<div class="offer"><div class="offer-player big">' + crest(owner, 'large') + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b></div>' +
+      body = '<div class="offer"><div class="offer-player big">' + crest(owner, 'large') + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b></div>' +
         '<small>' + esc(owner.name) + ' · ' + player.age + ' anos · ' + esc(a.traits.join(' / ')) + '</small></div><b class="op-ovr">' + F(player.skill) + '</b></div>' +
         '<ul class="facts"><li><span>Valor de mercado</span><b>' + words(market) + '</b></li><li><span>O ' + esc(owner.name) + ' pede</span><b>' + words(asking) + '</b></li><li><span>Seu saldo</span><b>' + words(club.budget) + '</b></li>' +
         '<li><span>Salário que ele pede para vir</span><b>' + (appeal ? words(demand * 4) + ' por mês' : '—') + '</b></li></ul>' +
@@ -2908,7 +2914,7 @@
       if (!offer || !player) { modal = null; return ''; }
       title = 'Contraproposta';
       body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[offer.to], 'tiny') + '<b>' + esc(career.clubs[offer.to].name) + '</b> oferece <b class="positive">' + money(offer.price) + '</b></p>' +
-        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · valor ' + money(V2.playerPrice(player)) + '</small></div>' +
+        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · valor ' + money(V2.playerPrice(player)) + '</small></div>' +
         '<label class="field">Quanto você pede (R$)' + moneyField('oc-counter', Math.round(offer.price * 1.2 / 10000) * 10000) + '</label>' +
         '<p class="muted">Uma contraproposta só. Depois, a decisão é de ' + esc(career.coaches[offer.buyer]?.name || 'quem comprou') + '.</p>' +
         '<div class="actions spaced">' + btn('Enviar contraproposta', 'oc-offer', 'counter:' + offer.id, 'primary') + btn('Voltar', 'show-offer') + '</div></div>';
@@ -2923,7 +2929,7 @@
       title = 'Oferta de compra';
       const suggested = Math.max(offer.price + 1, Math.round(offer.price * 1.1 / 10000) * 10000);
       body = '<div class="offer incoming"><p class="offer-line">' + crest(career.clubs[offer.buyer], 'tiny') + '<b>' + esc(career.clubs[offer.buyer].name) + '</b> oferece <b class="positive">' + money(offer.price) + '</b></p>' +
-        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span><b>' + esc(player.name) + '</b><small>' +
+        '<div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b><small>' +
         V2.attributeKeys.filter(k => k !== 'gol' || player.position === 'GOL').map(k => k[0].toUpperCase() + k.slice(1) + ': ' + a[k]).join(' · ') + '</small></div>' +
         '<ul class="facts"><li><span>Idade</span><b>' + player.age + '</b></li><li><span>Gols</span><b>' + player.goals + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) +
         '</b></li><li><span>Prazo</span><b>Até a rodada ' + offer.deadline + '</b></li></ul>' +
