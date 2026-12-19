@@ -18,6 +18,7 @@
   const baseCode = player => baseOf(posCode(player)) || baseOf(player.position) || posCode(player);
   const secondaryBases = player => [...new Set((player.secondary || []).map(baseOf).filter(code => code && code !== baseCode(player)))];
   const baseWithSecondary = player => baseCode(player) + (secondaryBases(player).length ? ' / ' + secondaryBases(player).join(' / ') : '');
+  const baseRank = player => 'GLZMA'.indexOf(baseCode(player));
   const posOrder = ['GOL', 'LD', 'ZAG', 'LE', 'VOL', 'MC', 'MEI', 'PD', 'PE', 'ATA'];
   const statusOf = player => player.injury > 0 ? { cls: 'out', text: 'Lesionado · ' + player.injury + (player.injury > 1 ? ' rodadas' : ' rodada') } :
     player.ban > 0 ? { cls: 'out', text: 'Suspenso · ' + player.ban + (player.ban > 1 ? ' jogos' : ' jogo') } :
@@ -926,7 +927,7 @@
     ['pos', 'Pos'], ['name', 'Nome'], ['side', 'Lado'], ['skill', 'Overall'], ['fitness', 'Energia'], ['value', 'Valor'], ['traits', 'Caract.'], ['age', 'Idade'], ['goals', 'Gols']
   ];
   function sortValue(player, keyName) {
-    if (keyName === 'pos') return posOrder.indexOf(posCode(player)) * 1000 - player.skill;
+    if (keyName === 'pos') return baseRank(player) * 1000 - player.skill;
     if (keyName === 'name') return player.name;
     if (keyName === 'value') return V2.playerPrice(player);
     if (keyName === 'side' || keyName === 'traits') return String(attrs(player)[keyName]);
@@ -2618,13 +2619,13 @@
   function jobSquad(team) {
     if (!team) return '<section class="panel job-squad"><p class="muted">Escolha uma proposta para ver o elenco.</p></section>';
     if (team.nation) {
-      const players = [...team.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
+      const players = [...team.players].sort((a, b) => baseRank(a) - baseRank(b) || b.skill - a.skill);
       return '<section class="panel job-squad"><div class="job-squad-head">' + crest(team, 'xl') + '<div><h3>Seleção ' + esc(team.name) + '</h3><small>Convocação atual · ' + players.length + ' jogadores</small></div></div>' +
         '<div class="table-wrap job-table"><table class="grid-table compact"><thead><tr><th>P</th><th>Jogador</th><th>Clube</th><th class="num">Idade</th><th class="num">Força</th></tr></thead><tbody>' +
         players.map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></td><td>' + esc(player.name) + '</td><td>' + esc(V2.playerClub(career, player.id)?.name || '') +
           '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td></tr>').join('') + '</tbody></table></div></section>';
     }
-    const players = [...team.players].sort((a, b) => posOrder.indexOf(posCode(a)) - posOrder.indexOf(posCode(b)) || b.skill - a.skill);
+    const players = [...team.players].sort((a, b) => baseRank(a) - baseRank(b) || b.skill - a.skill);
     const eleven = V2.lineUp(team).map(player => player.id);
     const place = standing(team);
     return '<section class="panel job-squad"><div class="job-squad-head">' + crest(team, 'xl') + '<div><h3>' + esc(team.name) + '</h3><small>' + esc(leagueOf(team)?.name || '') + ' · ' +

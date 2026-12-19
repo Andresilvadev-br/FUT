@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.25.3',
+    date: '2026-12-19',
+    title: 'Layout sem cortes na barra lateral e no menu',
+    summary: 'A barra do clube e o menu de cima cabem inteiros em qualquer tamanho de janela.',
+    highlights: [],
+    novidades: [],
+    melhorias: ['Elenco ordenado por G, L, Z, M e A: laterais esquerdos e direitos aparecem juntos.'],
+    otimizacoes: [],
+    correcoes: ['Barra lateral do clube não corta mais o botão de mensagens, as porcentagens, a reunião e os objetivos.', 'Card do próximo jogo não fica mais esmagado em telas baixas; a barra rola quando falta altura.', 'Todas as abas do menu de cima cabem na tela, inclusive Estádio, sem ficar escondidas.']
+  },
+  {
     version: '2.25.2',
     date: '2026-12-19',
     title: 'Posições G, L, Z, M e A e lado no elenco e no mercado',

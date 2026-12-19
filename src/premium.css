@@ -44,6 +44,8 @@ h3 { font-size: .72rem; letter-spacing: .09em; }
 .toolbar { gap: 8px; padding: 4px 12px; box-shadow: 0 1px 0 #0003; position: relative; z-index: 2; }
 .tools { flex: 1 1 auto; gap: 0; }
 .tool { position: relative; border-radius: var(--radius-s); border: 0; min-width: 62px; padding: 6px 7px 7px; transition: color var(--t-fast), background var(--t-fast); }
+.tools > .tool { flex: 0 1 62px; min-width: 40px; padding-inline: 4px; }
+.tools > .tool > span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tool[aria-current] { background: none; border: 0; }
 .tool::after { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 2px; border-radius: 2px; background: var(--accent); transform: scaleX(0); transition: transform var(--t-mid) var(--ease-out); }
 .tool[aria-current]::after { transform: scaleX(1); }

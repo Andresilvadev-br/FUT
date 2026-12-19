@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.25.3",
+  "date": "2026-12-19",
+  "title": "Layout sem cortes na barra lateral e no menu",
+  "summary": "A barra do clube e o menu de cima cabem inteiros em qualquer tamanho de janela.",
+  "items": [
+   "Elenco ordenado por G, L, Z, M e A: laterais esquerdos e direitos aparecem juntos."
+  ]
+ },
+ {
   "version": "2.25.2",
   "date": "2026-12-19",
   "title": "Posições G, L, Z, M e A e lado no elenco e no mercado",
@@ -30,17 +39,6 @@
    "Carreira agendada com 1, 2 ou 3 horários por dia (Brasília), sessão de até dez rodadas com início marcado e intervalo, ou maratona.",
    "Se uma rodada atrasar, as seguintes andam junto, sem sobrepor e respeitando a pausa.",
    "Quem para de assistir passa o time para o auxiliar e retoma o controle ao voltar."
-  ]
- },
- {
-  "version": "2.24.0",
-  "date": "2026-12-16",
-  "title": "BRASFC World: carreira online com os amigos",
-  "summary": "Agora dá para jogar a mesma carreira com os amigos, cada um no seu aparelho. O servidor joga as rodadas e guarda tudo, as partidas dos treinadores são ao vivo para todos ao mesmo tempo, e dá para negociar jogadores entre vocês. Para chamar alguém, é só mandar o link no WhatsApp.",
-  "items": [
-   "Carreiras online: modo Clássico (a rodada roda quando todos confirmam) e Agendado (1, 3, 5 ou 10 rodadas por dia, em horário de Brasília, com ou sem todos online).",
-   "Sala com convite por link e por código, escolha de clube e até 10 treinadores.",
-   "Propostas e contrapropostas entre treinadores, com a transferência conferida pelo servidor."
   ]
  }
 ]

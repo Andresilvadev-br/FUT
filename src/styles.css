@@ -150,9 +150,10 @@ tr.is-active, tr.is-active:hover { background: var(--accent-soft); }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; display: grid; gap: 10px; align-content: start; min-width: 0; }
 
 /* painel do clube */
-.club-panel { --club: #1c7f6c; overflow: auto; padding: 14px; display: grid; gap: 12px; align-content: start;
+.club-panel { --club: #1c7f6c; overflow: auto; overflow-x: hidden; padding: 14px; display: grid; grid-template-columns: minmax(0, 1fr); grid-auto-rows: max-content; gap: 12px; align-content: start;
   background: linear-gradient(180deg, color-mix(in srgb, var(--club) 70%, #05080b) 0%, color-mix(in srgb, var(--club) 38%, #070b0f) 100%); color: #f4f7fa; border-right: 1px solid var(--line); }
 .club-panel small { color: #ffffffb0; }
+.club-panel > * { min-width: 0; }
 .club-id { display: flex; gap: 12px; align-items: center; }
 .club-id h2 { font-size: 1.12rem; line-height: 1.2; }
 .club-money { display: flex; justify-content: space-between; align-items: center; font-weight: 750; font-size: 1.02rem; font-variant-numeric: tabular-nums; }
@@ -385,7 +386,7 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
 @media (max-width: 980px) {
   .game { height: auto; overflow: visible; }
   .game-body { grid-template-columns: 1fr; }
-  .club-panel { grid-template-columns: 1fr 1fr; }
+  .club-panel { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .board { overflow: visible; }
   .squad-wrap { max-height: none; }
   .lineup-grid, .tables-grid, .teams-grid, .setup-grid, .two-col, .live-body { grid-template-columns: 1fr; }
@@ -394,7 +395,7 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
   .live-feed { border-left: 0; border-top: 1px solid var(--line); max-height: 160px; }
 }
 @media (max-width: 640px) {
-  .club-panel { grid-template-columns: 1fr; }
+  .club-panel { grid-template-columns: minmax(0, 1fr); }
   .tool span { display: none; }
   .tool { min-width: 42px; }
   .tool-status, .toolbar .theme-toggle { display: none; }
@@ -694,7 +695,7 @@ input.switch:checked::after { transform: translateX(18px); }
 
 /* Mercado de treinadores */
 .modal.wide { width: min(1120px, 100%); }
-.job-cta { width: 100%; justify-content: center; border-color: var(--accent); color: var(--accent); }
+.job-cta { width: 100%; justify-content: center; white-space: normal; text-align: center; line-height: 1.2; border-color: var(--accent); color: var(--accent); }
 .job-cta b { margin-left: 4px; }
 .job-board { display: grid; grid-template-columns: minmax(360px, 1fr) minmax(380px, 1.1fr); gap: 14px; align-items: start; min-height: 0; }
 .job-offers { display: grid; gap: 10px; align-content: start; }
