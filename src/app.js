@@ -145,6 +145,7 @@
 
   /* ---------- ícones ---------- */
   const paths = {
+    bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>',
     squad: '<path d="M8 4l4 2 4-2 4 3-2 4-2-1v10H8V10l-2 1-2-4z"/>',
     lineup: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/><circle cx="12" cy="12" r="3"/>',
     agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -722,6 +723,78 @@
       rows.map(([key, label, value, hint]) => '<li class="t-' + tone(value) + '"><div><b>' + label + '</b><small>' + esc(hint) + '</small></div><span class="og-cl-val"><b>' + value + '%</b><small>' + word(value) + '</small></span><i class="og-cl-bar"><i style="width:' + Math.max(3, Math.min(100, value)) + '%"></i></i></li>').join('') +
       '</ul></section>';
   }
+  /* ---------- Imersão online: situação no cargo, notícias, atividades e negócios concluídos ----------
+     Tudo lido do estado oficial (career.feed, marketLedger, boardStatus); nenhum texto é inventado na interface. */
+  let feedFilter = 'all', feedMore = false, dealFilter = 'all';
+  const FEED_KINDS = { mercado: 'Mercado', reforco: 'Reforço', torcida: 'Torcida', jogo: 'Resultado', goleada: 'Goleada', classico: 'Clássico', zebra: 'Zebra', duelo: 'Duelo', copa: 'Copa',
+    fase: 'Boa fase', crise: 'Crise', titulo: 'Título', tecnico: 'Treinador', diretoria: 'Diretoria' };
+  const FEED_GROUPS = { all: null, jogos: ['jogo', 'goleada', 'classico', 'zebra', 'duelo', 'copa', 'fase', 'crise', 'titulo'], mercado: ['mercado', 'reforco', 'torcida'], tecnicos: ['tecnico'], diretoria: ['diretoria'] };
+  const feedWhen = entry => entry.y === career.year ? dateOf(entry.w) : String(entry.y);
+  function onlineHosts() { return new Map((online?.summary?.coaches || []).map(host => [host.index, host])); }
+  // Treinador do clube na tabela: humano (com indicador online) ou da IA.
+  function coachTag(clubId) {
+    if (!online) return '';
+    const index = career.coaches.findIndex(coach => coach.clubId === clubId);
+    if (index >= 0) { const host = onlineHosts().get(index); return '<span class="og-ctag is-h' + (host?.online ? ' on' : '') + '" title="Treinador humano' + (host?.online ? ' · online agora' : '') + '"><i aria-hidden="true"></i>' + esc(career.coaches[index].name) + '</span>'; }
+    const manager = career.clubs[clubId]?.manager;
+    return manager ? '<span class="og-ctag">' + esc(manager.name) + '</span>' : '';
+  }
+  function ogBoard(club) {
+    const status = V2.boardStatus?.(career, online.index);
+    if (!status) return '';
+    const coach = career.coaches[online.index], office = coach?.office?.clubId === club.id ? coach.office : null;
+    const tone = status.risk >= 75 ? 'bad' : status.risk >= 50 ? 'warn' : status.risk >= 25 ? 'mid' : 'ok';
+    const u = status.ultimatum;
+    const ultimatum = u ? '<div class="og-ult"><header><b>' + icon('bell', 16) + 'Ultimato da diretoria</b><small>' + esc(u.text) + '</small></header>' +
+      '<div class="og-ult-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + u.need + '" aria-valuenow="' + Math.min(u.need, u.got || 0) + '"><i style="width:' + Math.min(100, Math.round((u.got || 0) / u.need * 100)) + '%"></i></div>' +
+      '<div class="og-ult-facts"><span><b>' + (u.got || 0) + '/' + u.need + '</b> pontos</span><span><b>' + (u.played || 0) + '/' + u.games + '</b> jogos</span><span><b>' + u.left + '</b> ' + (u.left === 1 ? 'jogo restante' : 'jogos restantes') + '</span></div>' +
+      '<p class="og-dim">' + esc(u.why || '') + ' Cumprir a meta devolve a confiança; falhar significa demissão.</p></div>' : '';
+    const review = status.review ? '<div class="og-review"><header><b>' + (status.review.deep ? 'Avaliação de meio de temporada' : 'Última avaliação') + '</b><span class="og-pill ' + (status.review.grade === 'excelente' || status.review.grade === 'dentro' ? 'ok' : 'warn') + '">' + esc(status.review.label) + '</span></header><ul>' +
+      status.review.items.map(item => '<li>' + esc(item) + '</li>').join('') + '</ul></div>' : '';
+    const log = (office?.log || []).slice(0, 3);
+    return '<section class="og-panel og-board t-' + tone + '"><header><h2>Situação no cargo</h2><span class="og-pill ' + (tone === 'ok' ? 'ok' : tone === 'mid' ? '' : 'warn') + '">Risco ' + esc(status.riskLabel.toLowerCase()) + '</span></header>' +
+      '<div class="og-board-top"><div class="og-risk" style="--v:' + status.risk + '"><b>' + status.risk + '%</b><small>risco de demissão</small></div><div class="og-board-facts">' +
+      '<div><small>Confiança da diretoria</small><b>' + esc(status.level) + ' · ' + status.board + '%</b></div>' +
+      '<div><small>Meta da temporada</small><b>' + esc(status.goal?.text || 'Campanha digna') + '</b></div>' +
+      '<div><small>Zona de perigo</small><b>abaixo de ' + status.line + '%</b></div></div></div>' + ultimatum + review +
+      (log.length ? '<ul class="og-board-log">' + log.map(entry => '<li><small>' + esc(entry.year === career.year ? dateOf(entry.week) : String(entry.year)) + '</small><span>' + esc(entry.text) + '</span></li>').join('') + '</ul>' : '') + '</section>';
+  }
+  function ogNews(club) {
+    const list = (career.feed || []).filter(entry => entry.h).slice(0, 40);
+    const picked = [...list.filter(entry => entry.hu), ...list.filter(entry => !entry.hu)].slice(0, 5).sort((a, b) => b.id - a.id);
+    const card = (entry, top) => { const team = career.clubs[entry.c?.[0]];
+      return '<article class="og-news-card t-' + esc(entry.tone || 'neutro') + (entry.c?.includes(club.id) ? ' mine' : '') + (top ? ' top' : '') + '"><header>' + (team ? crest(team, top ? 'small' : 'tiny') : '') + '<span class="og-tag">' + esc(FEED_KINDS[entry.k] || 'Notícia') + '</span><small>' + esc(feedWhen(entry)) + '</small></header>' +
+        '<h3>' + esc(entry.h) + '</h3>' + (entry.b ? '<p>' + esc(entry.b) + '</p>' : '') + '</article>'; };
+    return '<section class="og-sec og-news"><header><h2>Central de notícias</h2><small>' + list.length + '</small></header>' + (picked.length ? '<div class="og-news-grid">' + picked.map((entry, i) => card(entry, i === 0)).join('') + '</div>' :
+      '<p class="og-empty-note">As notícias aparecem conforme a carreira acontece: resultados, transferências, demissões e decisões da diretoria.</p>') + '</section>';
+  }
+  function ogFeed(club) {
+    const kinds = FEED_GROUPS[feedFilter];
+    const all = (career.feed || []).filter(entry => !kinds || kinds.includes(entry.k));
+    const shown = all.slice(0, feedMore ? 40 : 12);
+    const chips = [['all', 'Tudo'], ['jogos', 'Jogos'], ['mercado', 'Mercado'], ['tecnicos', 'Treinadores'], ['diretoria', 'Diretoria']].map(([id, label]) =>
+      '<button type="button" class="og-chip' + (feedFilter === id ? ' on' : '') + '" aria-pressed="' + (feedFilter === id) + '" data-action="og-feed" data-value="' + id + '">' + label + '</button>').join('');
+    return '<section class="og-panel og-feed"><header><h2>Central de atividades</h2></header><div class="og-chips">' + chips + '</div>' +
+      (shown.length ? '<ol class="og-feed-list">' + shown.map(entry => { const team = career.clubs[entry.c?.[0]];
+        return '<li class="t-' + esc(entry.tone || 'neutro') + (entry.hu ? ' hu' : '') + (entry.c?.includes(club.id) ? ' mine' : '') + '"><i aria-hidden="true"></i>' + (team ? crest(team, 'tiny') : '<span class="crest-free"></span>') +
+          '<span><b>' + esc(entry.t) + '</b><small>' + esc(FEED_KINDS[entry.k] || '') + ' · ' + esc(feedWhen(entry)) + '</small></span></li>'; }).join('') + '</ol>' +
+        (all.length > shown.length || feedMore ? btn(feedMore ? 'Mostrar menos' : 'Ver mais (' + Math.min(40, all.length) + ')', 'og-feed-more', '', 'small ghost og-feed-toggle') : '')
+        : '<p class="og-empty-note">Nada registrado ainda' + (kinds ? ' nesta categoria' : '') + '. O feed é preenchido a cada rodada jogada.</p>') + '</section>';
+  }
+  // Mercado · Concluídas: negócios fechados com origem, destino, valor, data e treinador responsável. Negociações em
+  // andamento não aparecem aqui (continuam privadas em Propostas).
+  function ogDeals(club) {
+    const rows = career.marketLedger.filter(entry => dealFilter === 'mine' ? entry.from === club.id || entry.to === club.id : dealFilter === 'hu' ? entry.hb || entry.hs : true);
+    const chips = [['all', 'Todas'], ['hu', 'Entre treinadores da liga'], ['mine', 'Meu clube']].map(([id, label]) =>
+      '<button type="button" class="og-chip' + (dealFilter === id ? ' on' : '') + '" aria-pressed="' + (dealFilter === id) + '" data-action="og-deal" data-value="' + id + '">' + label + '</button>').join('');
+    const who = (name, human) => name ? '<span class="og-ctag' + (human ? ' is-h' : '') + '">' + (human ? '<i aria-hidden="true"></i>' : '') + esc(name) + '</span>' : '';
+    const side = id => { const team = career.clubs[id] || (id && V2.worldClub?.(career, id)); return team ? crest(team, 'tiny') + '<span>' + esc(team.name) + '</span>' : '<span class="og-dim">Sem clube</span>'; };
+    return '<div class="og-chips og-deal-chips">' + chips + '</div>' + (rows.length ? '<ul class="og-deals">' + rows.slice(0, 60).map(entry =>
+      '<li class="' + (entry.to === club.id ? 'in' : entry.from === club.id ? 'out' : '') + '"><div class="og-deal-main"><b>' + esc(entry.name) + '</b><small>' + (entry.year && entry.year !== career.year ? entry.year + ' · ' : '') + esc(dateOf(entry.week)) + (entry.loan ? ' · empréstimo' : entry.swap ? ' · parte de troca' : entry.free ? ' · sem custo' : '') + '</small></div>' +
+        '<div class="og-deal-path"><span class="og-deal-club">' + side(entry.from) + '</span><span class="og-deal-arrow" aria-hidden="true">→</span><span class="og-deal-club">' + side(entry.to) + '</span></div>' +
+        '<div class="og-deal-side"><b>' + (entry.price ? 'R$ ' + esc(short(entry.price)) : entry.free ? 'Livre' : '—') + '</b>' + (entry.by ? '<small>por ' + who(entry.by, entry.hb) + '</small>' : '') + '</div></li>').join('') + '</ul>'
+      : '<p class="og-empty-note">Nenhum negócio concluído' + (dealFilter === 'all' ? '' : ' neste filtro') + '.</p>');
+  }
   function objectives(club) {
     const { expected, size, rank, league } = standing(club);
     const target = Math.min(size, Math.max(1, expected + 1));
@@ -896,7 +969,7 @@
     // Minitabela: a faixa da classificação em volta do meu clube.
     const at = Math.max(0, table.rank - 1), from = Math.max(0, Math.min(at - 2, table.rows.length - 5));
     const mini = '<section class="og-panel"><header><h2>' + esc(table.league.name) + '</h2>' + btn('Tabela completa', 'view', 'tables', 'small ghost') + '</header><ol class="og-mini" start="' + (from + 1) + '">' +
-      table.rows.slice(from, from + 5).map((row, k) => { const team = career.clubs[row.id]; return '<li' + (row.id === club.id ? ' class="me"' : '') + '><span class="pos">' + (from + k + 1) + '</span>' + crest(team, 'tiny') + '<span class="nm">' + esc(team?.name || row.id) + '</span><span class="gp">' + row.games + 'J</span><b>' + row.points + '</b></li>'; }).join('') + '</ol></section>';
+      table.rows.slice(from, from + 5).map((row, k) => { const team = career.clubs[row.id]; return '<li' + (row.id === club.id ? ' class="me"' : '') + '><span class="pos">' + (from + k + 1) + '</span>' + crest(team, 'tiny') + '<span class="nm">' + esc(team?.name || row.id) + coachTag(row.id) + '</span><span class="gp">' + row.games + 'J</span><b>' + row.points + '</b></li>'; }).join('') + '</ol></section>';
     const recent = '<section class="og-panel"><header><h2>Últimos jogos</h2>' + (results.length ? btn('Ver o último', 'oc-last-result', '', 'small ghost') : '') + '</header>' +
       (results.length ? '<ul class="og-results">' + results.slice(-3).reverse().map(r => { const o = outcome(r, club.id); return '<li><i class="r-' + o + '">' + o + '</i><span>' + esc(career.clubs[r.home]?.name || r.home) + '</span><b>' + r.hg + ' × ' + r.ag + '</b><span>' + esc(career.clubs[r.away]?.name || r.away) + '</span></li>'; }).join('') + '</ul>' : '<p class="og-dim">A primeira rodada ainda não foi jogada.</p>') + '</section>';
     const shortcuts = [['lineup', 'Escalação', 'Formação e táticas'], ['squad', 'Elenco', club.players.length + ' jogadores'], ['training', 'CT', 'Treino da semana'], ['market', 'Mercado', 'Comprar e vender'], ['finances', 'Finanças', money(club.budget)], ['base', 'Base', 'Juniores']];
@@ -907,7 +980,7 @@
     // Troca rápida: as outras carreiras em andamento, direto daqui (as decisões pendentes vão antes de trocar).
     const others = (window.BrasfcOnlineCareer?.hub?.().lobby.careers || []).filter(c => c.status === 'running' && c.id !== online.id);
     const switcher = others.length ? '<section class="og-sec"><header><h2>Outras carreiras</h2></header><div class="og-switch">' + others.map(c => { const card = c.live?.card; return '<button type="button" data-umx-press data-action="oc-switch" data-value="' + esc(c.id) + '">' + (card ? crest({ id: card.clubId, name: card.club, color: card.color }, 'small') : '') + '<span><b>' + esc(card?.club || c.name) + '</b><small>' + esc(c.name) + (card?.rank ? ' · ' + card.rank + 'º' : '') + '</small></span></button>'; }).join('') + '</div></section>' : '';
-    return '<section class="og-club">' + hero + pending + kpis + ogClimate(club) + '<div class="og-cols">' + mini + recent + '</div>' + quick + '<div class="og-cols">' + people + settings + '</div>' + switcher + '</section>';
+    return '<section class="og-club">' + hero + pending + kpis + '<div class="og-cols og-cols-climate">' + ogClimate(club) + ogBoard(club) + '</div>' + ogNews(club) + '<div class="og-cols">' + mini + recent + '</div>' + ogFeed(club) + quick + '<div class="og-cols">' + people + settings + '</div>' + switcher + '</section>';
   }
 
   function clubPanel(club) {
@@ -1219,6 +1292,7 @@
       }).join('') + '</tbody></table></div>' + pager;
   }
   function marketContent(club) {
+    if (marketTab === 'concluidas') return online ? ogDeals(club) : '';
     if (marketTab === 'propostas') return marketInbox(club);
     if (marketTab !== 'livres') return online ? ogMarketRows(club) : marketRows(club);
     const q = plain(market.q.trim());
@@ -1376,7 +1450,7 @@
     const searching = marketTab === 'livres' ? '<input type="search" data-input="mk-q" aria-label="Buscar jogador livre" value="' + esc(market.q) + '">' : marketTab === 'propostas' ? '' : filters;
     if (online) {
       const offers = V2.marketOffers(career, club.id).length + ocOffers().length, watching = (club.watch || []).length;
-      const ogTabs = [['busca', 'Buscar', ''], ['observados', 'Observados', watching], ['livres', 'Livres', (career.freeAgents || []).length], ['propostas', 'Propostas', offers]].map(([id, label, k]) =>
+      const ogTabs = [['busca', 'Buscar', ''], ['observados', 'Observados', watching], ['livres', 'Livres', (career.freeAgents || []).length], ['propostas', 'Propostas', offers], ['concluidas', 'Concluídas', '']].map(([id, label, k]) =>
         '<button type="button" role="tab" class="og-chip' + (id === marketTab ? ' on' : '') + (id === 'propostas' && offers ? ' hot' : '') + '" aria-selected="' + (id === marketTab) + '" data-action="market-tab" data-value="' + id + '">' + label + (k !== '' ? ' <small>' + k + '</small>' : '') + '</button>').join('');
       const strip = '<div class="og-mk-strip"><span><small>Caixa</small><b>R$ ' + esc(short(club.budget)) + '</b></span><span><small>Janela</small><b class="' + (window ? 'og-ok' : 'og-off') + '">' + (window ? esc(window[0].toUpperCase() + window.slice(1)) : 'Fechada') + '</b></span>' +
         '<span><small>Propostas</small><b>' + offers + '</b></span></div>';
@@ -1389,7 +1463,7 @@
       const listHead = marketTab === 'busca' || marketTab === 'observados' ? '<div class="og-mkl-head"><span>' + grouped.format(found) + (found === 1 ? ' jogador encontrado.' : ' jogadores encontrados.') + '</span>' +
         '<label class="og-mkl-sort">' + icon('swap', 16) + '<select data-input="mk-sort" aria-label="Ordenar">' + [['', 'Força'], ['idade', 'Mais novos'], ['valor', 'Mais baratos'], ['caro', 'Mais caros'], ['salario', 'Menor salário']].map(([v, t]) => '<option value="' + v + '"' + (market.sort === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label></div>' +
         (marketTab === 'busca' && active.length ? '<div class="mkf-active og-mkl-active">' + active.map(([name, text]) => '<button type="button" class="mkf-tag" data-action="mk-set" data-value="' + name + '|" aria-label="Remover filtro ' + esc(text) + '">' + esc(text) + icon('close', 14) + '</button>').join('') + '</div>' : '') : '';
-      const body = filtering ? ogMarketFilters(club, leagues, clubs) : marketTab === 'livres' ? '<label class="og-mkf-search solo">' + icon('market', 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador livre" value="' + esc(market.q) + '" autocomplete="off"></label><div id="market-results">' + marketContent(club) + '</div>' :
+      const body = filtering ? ogMarketFilters(club, leagues, clubs) : marketTab === 'concluidas' ? ogDeals(club) : marketTab === 'livres' ? '<label class="og-mkf-search solo">' + icon('market', 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador livre" value="' + esc(market.q) + '" autocomplete="off"></label><div id="market-results">' + marketContent(club) + '</div>' :
         listHead + '<div id="market-results">' + marketContent(club) + '</div>';
       return '<div class="market fill og-page og-market' + (filtering ? ' og-mk-filtering' : ' og-mk-listing') + '"><div class="board-head"><h1>' + (filtering ? 'Procurar jogadores' : 'Mercado') + '</h1></div>' + strip +
         '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + '</div>' + seg + body + '</div>';
@@ -1665,7 +1739,7 @@
       rows.map((entry, i) => {
         const team = teamOf(entry.id);
         const form = team.nation ? '' : clubResults(team).filter(result => !result.cup).slice(-5).map(result => '<i class="dot res-' + outcome(result, entry.id) + '"></i>').join('');
-        return '<tr class="' + zone(i) + (entry.id === club?.id ? ' is-active' : '') + '"><td class="num">' + (i + 1) + '</td><td>' + teamLabel(entry.id) + '</td><td class="num"><b>' + entry.points + '</b></td><td class="num">' + entry.games +
+        return '<tr class="' + zone(i) + (entry.id === club?.id ? ' is-active' : '') + '"><td class="num">' + (i + 1) + '</td><td>' + teamLabel(entry.id) + coachTag(entry.id) + '</td><td class="num"><b>' + entry.points + '</b></td><td class="num">' + entry.games +
           '</td><td class="num">' + entry.wins + '</td><td class="num">' + entry.draws + '</td><td class="num">' + entry.losses + '</td><td class="num">' + entry.gf + '</td><td class="num">' + entry.ga +
           '</td><td class="num">' + (entry.gf - entry.ga) + '</td><td><span class="dots">' + form + '</span></td></tr>';
       }).join('') + '</tbody></table></div>';
@@ -6126,6 +6200,9 @@
         if (name === 'ageMin') market.ageMax = '';
         render(); break;
       }
+      case 'og-feed': feedFilter = value; feedMore = false; render(); break;
+      case 'og-feed-more': feedMore = !feedMore; render(); break;
+      case 'og-deal': dealFilter = value; render(); break;
       case 'market-tab': marketTab = value; marketPage = 0; market.q = ''; marketStage = 'filters'; render(); break;
       case 'mk-stage': marketStage = value === 'list' ? 'list' : 'filters'; marketPage = 0; render(); document.querySelector('.og-market')?.scrollIntoView({ block: 'start' }); break;
       case 'mk-flag': if (value in market) { market[value] = market[value] ? '' : '1'; marketPage = 0; render(); } break;

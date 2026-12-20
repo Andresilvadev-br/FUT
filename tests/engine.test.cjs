@@ -94,6 +94,25 @@ test('transferência move o jogador e conserva os valores negociados', () => {
   assert.throws(() => V2.transfer(state, from, to, player.id), /já saiu/);
 });
 
+test('transferência fica no histórico público com o treinador responsável e vira notícia', () => {
+  const state = newSave();
+  const from = 'bra-1-3', to = state.coaches[0].clubId;
+  const player = state.clubs[from].players.find(entry => entry.position === 'ATA');
+  state.clubs[to].budget += V2.playerPrice(player);
+  V2.transfer(state, from, to, player.id);
+  const row = state.marketLedger[0];
+  assert.equal(row.playerId, player.id);
+  assert.equal(row.by, state.coaches[0].name);
+  assert.equal(row.hb, 1);
+  assert.equal(row.year, state.year);
+  const news = state.feed.find(entry => entry.k === 'mercado' && entry.hu);
+  assert.ok(news && news.h && news.t.includes(player.name), 'manchete da contratação');
+  assert.deepEqual(news.c, [from, to]);
+  assert.equal(player.signed.c, to);
+  const status = V2.boardStatus(state, 0);
+  assert.ok(status.risk >= 0 && status.risk <= 100 && ['Baixo', 'Moderado', 'Alto', 'Crítico'].includes(status.riskLabel));
+});
+
 test('treino só pode ocorrer uma vez por clube e rodada', () => {
   const state = newSave();
   const club = state.clubs[coaches[0].clubId];

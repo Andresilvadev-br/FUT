@@ -555,12 +555,21 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   while (!state.coaches[0].fired && guard++ < 30 && !state.complete) {
     for (const row of Object.values(league.table)) if (row.id !== id) row.points += 3;
     state.clubs[id].budget = -5e6;
+    // Sob ultimato, o time não pontua: a meta fica impossível e a demissão vem antes do prazo.
+    const ultimatum = state.coaches[0].ultimatum;
+    if (ultimatum) league.table[id].points = ultimatum.points;
     for (let i = 0; i < state.coaches.length; i++) V2.submitTurn(state);
-    if (state.coaches[0].warned && !state.coaches[0].fired) assert.ok(state.alerts.some(a => a.coach === 0 && a.type === 'ultimato'));
+    if (state.coaches[0].warned && !state.coaches[0].fired) {
+      assert.ok(state.alerts.some(a => a.coach === 0 && a.type === 'ultimato'));
+      const status = V2.boardStatus(state, 0);
+      assert.ok(status.ultimatum && status.ultimatum.need >= 4 && status.ultimatum.need <= 7 && status.riskLabel === 'Crítico', 'meta de emergência possível, risco crítico');
+    }
   }
   const coach = state.coaches[0];
   assert.ok(coach.fired, 'demitido');
   assert.ok(state.alerts.some(a => a.coach === 0 && a.type === 'ultimato'), 'ultimato antes da demissão');
+  assert.match(coach.fired.reason, /meta do ultimato/);
+  assert.ok(state.feed.some(f => f.k === 'diretoria' && /Ultimato|ultimato/.test(f.t)) && state.feed.some(f => f.k === 'tecnico' && f.hu), 'ultimato e demissão no feed');
   assert.equal(coach.clubId, null, 'sem clube');
   assert.ok(state.clubs[id].tactic.coach, 'o clube antigo volta para a IA');
   const offers = V2.jobsOf(state, 0);

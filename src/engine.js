@@ -2014,8 +2014,7 @@ globalThis.V2 = (() => {
           continue;
         }
         addFreeAgent(state, club, player);
-        state.marketLedger.unshift({ week: state.lastWeek, name: player.name, from: club.id, to: '', price: 0, free: true });
-        if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+        ledger(state, { week: state.lastWeek, name: player.name, from: club.id, to: '', price: 0, free: true }, player);
         state.news.unshift({ week: 1, text: player.name + ' saiu do ' + club.name + ' ao fim do contrato.' });
       }
     }
@@ -3208,6 +3207,7 @@ globalThis.V2 = (() => {
     awardTitles(state);
     reviewOffices(state, results);
     if (state.week === state.lastWeek) closeOffices(state);
+    feedRound(state, results);
     reviewCoaches(state, state.week === state.lastWeek);
     reviewManagers(state, state.week === state.lastWeek);
     state.results.push(...results);
@@ -3603,6 +3603,7 @@ globalThis.V2 = (() => {
         player.fitness = 100;
         delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
+        delete player.signed;
       }
       club.book = {};
       club.cashflow = [];
@@ -4110,8 +4111,7 @@ globalThis.V2 = (() => {
     club.players.push(player);
     nationCache.delete(state);
     player.marketYear = state.year;
-    state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from: record.from, to: clubId, price: 0, free: true });
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    ledger(state, { playerId, name: player.name, from: record.from, to: clubId, price: 0, free: true }, player);
     return player;
   }
   function activateReleaseClause(state, ownerId, buyerId, playerId, terms) {
@@ -4147,8 +4147,7 @@ globalThis.V2 = (() => {
       // O contador geral de contratos ainda descontará a temporada encerrada.
       setPlayerTerms(player, terms);
       buyer.players.push(player);
-      state.marketLedger.unshift({ week: state.week, name: player.name, from: club.id, to: buyerId, price: 0, free: true });
-      if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+      ledger(state, { playerId: player.id, name: player.name, from: club.id, to: buyerId, price: 0, free: true }, player);
     }
   }
   // A CPU avalia as carências na abertura e em mais dois momentos de cada janela.
@@ -4669,8 +4668,7 @@ globalThis.V2 = (() => {
     if (bonus) cash(destination, state.week, 'Luvas · ' + player.name, -bonus, 'salarios');
     cash(origin, state.week, 'Venda · ' + player.name, price, 'vendas');
     cash(destination, state.week, 'Contratação · ' + player.name, -price, 'compras');
-    state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from, to, price });
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    ledger(state, { playerId, name: player.name, from, to, price }, player);
     return { player, price, origin, destination };
   }
 
@@ -4784,9 +4782,8 @@ globalThis.V2 = (() => {
       seller.players.push(player);
       player.marketYear = state.year;
       setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
-      state.marketLedger.unshift({ year: state.year, week: state.week, playerId: player.id, name: player.name, from: buyerId, to: sellerId, price: 0, swap: true });
+      ledger(state, { playerId: player.id, name: player.name, from: buyerId, to: sellerId, price: 0, swap: true }, player);
     }
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     if (seller.guest) seller.touched = true;
     assignPositions(seller);
     nationCache.delete(state);
@@ -5327,6 +5324,333 @@ globalThis.V2 = (() => {
       }
     });
   }
+  /* ---------- Repercussão: atividades, notícias, ultimatos e avaliações ----------
+     Tudo nasce de fatos da carreira (resultados, transferências, demissões, títulos, diretoria). O texto é escolhido de
+     forma determinística: o mesmo estado gera a mesma notícia em todos os participantes, sem requisição a mais. */
+  const FEED_LIMIT = 120, LEDGER_LIMIT = 120;
+  function coachLabel(state, clubId) {
+    const index = clubId ? state.coaches.findIndex(coach => coach.clubId === clubId) : -1;
+    if (index >= 0) return { name: state.coaches[index].name, human: true, index };
+    const manager = state.clubs[clubId]?.manager;
+    return manager ? { name: manager.name, human: false } : null;
+  }
+  // Variação de texto: sorteio pela semente e nunca a mesma variação duas vezes seguidas para o mesmo tipo.
+  function phrase(state, kind, list, key) {
+    state.feedPick ||= {};
+    let at = Math.floor(random(state.seed + '|nota|' + kind + '|' + state.year + '|' + state.week + '|' + key)() * list.length);
+    if (list.length > 1 && at === state.feedPick[kind]) at = (at + 1) % list.length;
+    state.feedPick[kind] = at;
+    return list[at];
+  }
+  const fillText = (text, map) => text.replace(/\{(\w+)\}/g, (_, key) => map[key] ?? '');
+  // Entrada do feed: k (tipo), t (linha de atividade), h/b (manchete e texto da notícia), c (clubes), hu (envolve humano).
+  function feedPush(state, entry) {
+    state.feed ||= [];
+    state.feedSeq = (state.feedSeq || 0) + 1;
+    state.feed.unshift({ id: state.feedSeq, y: state.year, w: state.week, ...entry });
+    while (state.feed.length > FEED_LIMIT) {
+      let at = -1;
+      for (let i = state.feed.length - 1; i >= 0 && at < 0; i--) if (!state.feed[i].hu) at = i;
+      state.feed.splice(at < 0 ? state.feed.length - 1 : at, 1);
+    }
+  }
+  function story(state, kind, variants, map, entry, key = '') {
+    const [h, b] = phrase(state, kind, variants, key);
+    feedPush(state, { ...entry, h: fillText(h, map), ...(b ? { b: fillText(b, map) } : {}) });
+  }
+  const humanOffice = (state, clubId) => {
+    const index = state.coaches.findIndex(coach => coach.clubId === clubId);
+    const office = index >= 0 ? state.coaches[index].office : null;
+    return office?.clubId === clubId ? { index, office, coach: state.coaches[index] } : null;
+  };
+  function officeEffect(state, clubId, text, delta) {
+    const found = humanOffice(state, clubId);
+    if (!found) return;
+    nudge(found.office, delta);
+    officeLog(found.office, state, text, delta);
+  }
+
+  // ---- transferências: histórico público com o treinador responsável e repercussão ----
+  function ledger(state, entry, player = null) {
+    const buyer = coachLabel(state, entry.to), seller = coachLabel(state, entry.from);
+    const row = { year: state.year, week: state.week, ...entry, ...(buyer ? { by: buyer.name, ...(buyer.human ? { hb: 1 } : {}) } : {}),
+      ...(seller ? { sb: seller.name, ...(seller.human ? { hs: 1 } : {}) } : {}) };
+    state.marketLedger.unshift(row);
+    if (state.marketLedger.length > LEDGER_LIMIT) state.marketLedger.length = LEDGER_LIMIT;
+    transferNews(state, row, buyer, seller, player);
+    return row;
+  }
+  const BUY_STORIES = [
+    ['{to} anuncia a contratação de {p}', 'O {to} de {by} acertou com {p} ({pos}, força {sk}), que deixa o {from}{fee}.'],
+    ['{p} é o novo reforço do {to}', '{by} ganha uma opção para o elenco: {p} ({pos}, força {sk}) chega do {from}{fee}.'],
+    ['Reforço confirmado: {p} veste a camisa do {to}', 'Negócio fechado com o {from}{fee}. {p} tem {age} anos e força {sk}.'],
+  ];
+  const SELL_STORIES = [
+    ['{p} deixa o {from} rumo ao {to}', 'O {from} de {sb} negociou {p} ({pos}, força {sk}){fee}.'],
+    ['{from} vende {p} ao {to}', 'Venda confirmada{fee}. {p} se despede depois de defender o {from}.'],
+    ['Saída confirmada: {p} troca o {from} pelo {to}', '{sb} perde {p} ({pos}, força {sk}){fee}.'],
+  ];
+  const DUEL_STORIES = [
+    ['Negócio entre treinadores: {p} vai do {from} para o {to}', '{sb} e {by} fecharam a transferência{fee}.'],
+    ['{by} tira {p} do {from}', 'O {to} convenceu {sb} a liberar {p} ({pos}, força {sk}){fee}.'],
+  ];
+  function transferNews(state, row, buyer, seller, player) {
+    const to = state.clubs[row.to], from = state.clubs[row.from];
+    const human = buyer?.human || seller?.human;
+    const fee = row.loan ? (row.price ? ' (empréstimo, taxa de ' + money(row.price) + ')' : ' (empréstimo)') : row.free ? ' (sem custo)' : row.price ? ' por ' + money(row.price) : '';
+    const t = row.name + ': ' + (from?.name || 'sem clube') + ' → ' + (to?.name || 'sem clube') + (row.loan ? ' · empréstimo' : row.free ? ' · sem custo' : row.price ? ' · ' + money(row.price) : '');
+    const base = { k: 'mercado', t, c: [row.from, row.to].filter(Boolean) };
+    if (!human) {
+      // CPU: só negócios de peso, no máximo três por rodada.
+      if (!to || to.guest || !player || player.skill < 76 || row.swap) return;
+      if (state.feed?.filter(entry => entry.k === 'mercado' && !entry.hu && entry.w === state.week && entry.y === state.year).length >= 3) return;
+      feedPush(state, base);
+      return;
+    }
+    if (row.swap) { feedPush(state, { ...base, hu: 1 }); return; }
+    const map = { p: row.name, to: to?.name || 'novo clube', from: from?.name || 'mercado', by: buyer?.name || '', sb: seller?.name || '',
+      pos: player?.position || '', sk: player?.skill ?? '', age: player?.age ?? '', fee };
+    if (!to) { feedPush(state, { ...base, hu: 1, h: row.name + ' deixa o ' + (from?.name || '') + ' ao fim do contrato', tone: 'neutro' }); return; }
+    const list = buyer?.human && seller?.human ? DUEL_STORIES : buyer?.human ? BUY_STORIES : SELL_STORIES;
+    story(state, 'transf', list, map, { ...base, hu: 1, tone: 'neutro' }, row.name);
+    if (!player || row.loan) return;
+    // Repercussão: vender um dos três melhores irrita a torcida; um reforço acima do nível do elenco anima.
+    if (seller?.human && from && !row.free) {
+      const better = from.players.filter(entry => entry.skill > player.skill).length;
+      if (better < 3) {
+        officeEffect(state, from.id, 'Torcida critica a venda de ' + player.name + '.', { fans: -4, press: -1 });
+        feedPush(state, { k: 'torcida', t: 'Torcida do ' + from.name + ' critica a venda de ' + player.name + '.', h: 'Torcida do ' + from.name + ' desaprova a venda de ' + player.name,
+          b: player.name + ' era um dos três melhores do elenco de ' + seller.name + '.', c: [from.id], hu: 1, tone: 'ruim' });
+      }
+    }
+    if (buyer?.human) {
+      const others = to.players.filter(entry => entry.id !== player.id);
+      const average = others.reduce((sum, entry) => sum + entry.skill, 0) / Math.max(1, others.length);
+      player.signed = { c: to.id, y: state.year, a: player.apps || 0, r: player.ratingSum || 0 };
+      if (player.skill >= average + 4) {
+        officeEffect(state, to.id, 'Contratação de ' + player.name + ' anima a torcida.', { fans: 2, press: 1 });
+        feedPush(state, { k: 'torcida', t: 'A torcida do ' + to.name + ' festeja a chegada de ' + player.name + '.', c: [to.id], hu: 1, tone: 'bom' });
+      }
+    }
+  }
+  // Reforço depois de cinco jogos: brilha ou decepciona pela nota média desde a chegada.
+  function signingReviews(state) {
+    for (const coach of state.coaches) {
+      const club = state.clubs[coach.clubId];
+      if (!club) continue;
+      for (const player of club.players) {
+        const signed = player.signed;
+        if (!signed) continue;
+        if (signed.c !== club.id || signed.y !== state.year) { delete player.signed; continue; }
+        const apps = (player.apps || 0) - signed.a;
+        if (apps < 5) continue;
+        const rating = ((player.ratingSum || 0) - signed.r) / apps;
+        delete player.signed;
+        const map = { p: player.name, c: club.name, n: apps, r: rating.toFixed(1).replace('.', ',') };
+        if (rating >= 7) story(state, 'reforco-bom', [['{p} brilha no {c}', 'Nota média {r} em {n} jogos desde a chegada.'], ['Contratação de {p} dá resultado no {c}', '{n} jogos e média {r}: o reforço já é peça importante.']], map,
+          { k: 'reforco', t: player.name + ' vai bem no ' + club.name + ' (média ' + map.r + ').', c: [club.id], hu: 1, tone: 'bom' }, player.id);
+        else if (rating <= 6.2) story(state, 'reforco-mal', [['{p} decepciona no {c}', 'Nota média {r} em {n} jogos: abaixo do que se esperava.'], ['Reforço em baixa: {p} não engrena no {c}', 'São {n} jogos com média {r}.']], map,
+          { k: 'reforco', t: player.name + ' ainda não rendeu no ' + club.name + ' (média ' + map.r + ').', c: [club.id], hu: 1, tone: 'ruim' }, player.id);
+      }
+    }
+  }
+
+  // ---- resultados, eliminações e sequências ----
+  function feedRound(state, results) {
+    const humans = new Set(state.coaches.map(coach => coach.clubId).filter(Boolean));
+    let cpu = 0;
+    for (const result of results) {
+      if (result.forfeit || !Number.isFinite(result.hg) || String(result.home).startsWith('sel:') || String(result.away).startsWith('sel:')) continue;
+      const home = state.clubs[result.home], away = state.clubs[result.away];
+      if (!home || !away) continue;
+      const hh = humans.has(home.id), ha = humans.has(away.id), human = hh || ha;
+      const winner = result.hg > result.ag ? home : result.hg < result.ag ? away : null, loser = winner && (winner === home ? away : home);
+      const diff = Math.abs(result.hg - result.ag), derby = derbyOf(home, away);
+      const cup = result.cup ? state.cups[result.comp] : null, where = cup ? ' pela ' + cup.name : '';
+      const score = home.name + ' ' + result.hg + ' x ' + result.ag + ' ' + away.name;
+      const ch = coachLabel(state, home.id)?.name || '', ca = coachLabel(state, away.id)?.name || '';
+      const map = { home: home.name, away: away.name, w: winner?.name, l: loser?.name, s: score, where, cw: winner && coachLabel(state, winner.id)?.name, cl: loser && coachLabel(state, loser.id)?.name, ch, ca, d: diff };
+      const entry = { k: 'jogo', t: score + where, c: [home.id, away.id], ...(human ? { hu: 1 } : {}) };
+      const key = result.home + result.away;
+      // Mata-mata decidido: quem cai e quem avança.
+      if (cup && result.decider && result.advance && (humans.has(home.id) || humans.has(away.id))) {
+        const through = result.advance === home.id ? home : away, out = through === home ? away : home;
+        const outSide = out === home ? 'home' : 'away';
+        if (humans.has(out.id)) {
+          const favorite = expectedPoints(state, result, outSide) >= 1.55;
+          officeEffect(state, out.id, 'Eliminado da ' + cup.name + (favorite ? ' pelo azarão.' : '.'), favorite ? { board: -5, fans: -4, press: -2 } : { board: -2, fans: -1 });
+          const found = humanOffice(state, out.id);
+          if (found) { found.office.cupOut ||= []; found.office.cupOut.push({ y: state.year, name: cup.name, favorite }); found.office.cupOut = found.office.cupOut.slice(-6); }
+        }
+        if (humans.has(through.id)) officeEffect(state, through.id, 'Classificado na ' + cup.name + '.', { board: 2, fans: 2 });
+        story(state, 'mata-mata', humans.has(out.id) ? [['{out} cai na {cup}', 'O {through} elimina o {out} no jogo decisivo ({s}).'], ['Fim da linha para o {out} na {cup}', 'A eliminação para o {through} (jogo decisivo: {s}) pesa na avaliação da diretoria.']] :
+          [['{through} avança na {cup}', 'O time de {coach} passa pelo {out} no jogo decisivo ({s}).'], ['Classificação: {through} segue vivo na {cup}', 'Jogo decisivo: {s}.']],
+          { ...map, out: out.name, through: through.name, cup: cup.name, coach: coachLabel(state, through.id)?.name || '' }, { ...entry, k: 'copa', tone: humans.has(out.id) && !humans.has(through.id) ? 'ruim' : 'bom' }, key);
+        continue;
+      }
+      if (hh && ha) {
+        story(state, 'duelo', winner ? [['Duelo de treinadores: {w} vence o {l}', '{cw} leva a melhor sobre {cl}: {s}{where}.'], ['{cw} supera {cl} no confronto direto', '{s}{where}.']] :
+          [['{home} e {away} empatam no duelo de treinadores', '{ch} e {ca} dividem os pontos: {s}{where}.']], map, { ...entry, k: 'duelo', tone: 'neutro' }, key);
+        continue;
+      }
+      if (human && derby) {
+        story(state, 'classico', winner ? [['Clássico é do {w}', '{s}{where}. A torcida do {l} cobra reação.'], ['{w} vence o clássico contra o {l}', '{s}{where}.'], ['Festa do {w} no clássico', '{s}{where}: rivalidade decidida.']] :
+          [['Clássico termina empatado', '{s}{where}.']], map, { ...entry, k: 'classico', tone: !winner ? 'neutro' : humans.has(winner.id) ? 'bom' : 'ruim' }, key);
+        continue;
+      }
+      if (human && winner && expectedPoints(state, result, winner === home ? 'home' : 'away') <= .9) {
+        story(state, 'zebra', [['Zebra: {w} surpreende o {l}', '{s}{where}. Ninguém esperava esse resultado.'], ['{w} derruba o favorito {l}', '{s}{where}.']], map,
+          { ...entry, k: 'zebra', tone: humans.has(winner.id) ? 'bom' : 'ruim' }, key);
+        continue;
+      }
+      if (human && winner && diff >= 3) {
+        story(state, 'goleada', [['{w} aplica goleada no {l}', '{s}{where}.'], ['Atropelo: {w} vence o {l} por {d} gols de diferença', '{s}{where}.'], ['Noite de festa para o {w}', 'Goleada sobre o {l}: {s}{where}.']], map,
+          { ...entry, k: 'goleada', tone: humans.has(winner.id) ? 'bom' : 'ruim' }, key);
+        continue;
+      }
+      if (human) { feedPush(state, { ...entry, tone: !winner ? 'neutro' : humans.has(winner.id) ? 'bom' : 'ruim' }); continue; }
+      // Mundo da IA: goleadas largas e clássicos da primeira divisão, no máximo dois por rodada.
+      if (cpu < 2 && !cup && home.division === 1 && !home.guest && (diff >= 4 || (derby && winner))) {
+        cpu++;
+        feedPush(state, { ...entry, k: diff >= 4 ? 'goleada' : 'classico' });
+      }
+    }
+    // Sequências dos treinadores humanos (só quando jogaram nesta rodada).
+    state.coaches.forEach(coach => {
+      const office = coach.office, club = state.clubs[coach.clubId];
+      if (!club || office?.clubId !== club.id || !results.some(result => result.home === club.id || result.away === club.id)) return;
+      const form = office.form || [];
+      const run = test => { let n = 0; while (n < form.length && test(form[n])) n++; return n; };
+      const wins = run(points => points === 3), winless = run(points => points < 3), losses = run(points => points === 0);
+      const map = { c: club.name, coach: coach.name, n: 0 };
+      if (wins === 4 || wins === 6 || wins === 8) story(state, 'embalo', [['{c} embala: {n} vitórias seguidas', 'O time de {coach} vive grande fase.'], ['Ninguém segura o {c}', 'São {n} vitórias consecutivas.']], { ...map, n: wins },
+        { k: 'fase', t: club.name + ' chega a ' + wins + ' vitórias seguidas.', c: [club.id], hu: 1, tone: 'bom' }, club.id);
+      else if (losses === 3) story(state, 'crise', [['Crise no {c}: três derrotas seguidas', 'A pressão sobre {coach} aumenta.'], ['{c} perde de novo e acende o alerta', 'Terceira derrota consecutiva.']], map,
+        { k: 'crise', t: club.name + ' perde a terceira seguida.', c: [club.id], hu: 1, tone: 'ruim' }, club.id);
+      else if (winless === 5 || winless === 8) story(state, 'jejum', [['Jejum no {c}: {n} jogos sem vencer', 'A torcida cobra {coach}.'], ['{c} segue sem vencer', 'Já são {n} partidas sem vitória.']], { ...map, n: winless },
+        { k: 'crise', t: club.name + ' está há ' + winless + ' jogos sem vencer.', c: [club.id], hu: 1, tone: 'ruim' }, club.id);
+    });
+    signingReviews(state);
+  }
+  // Títulos: sempre para os humanos; para a IA, ligas de primeira divisão e copas.
+  function titleNews(state, club, name, boss) {
+    const human = boss?.human;
+    if (!human && club.guest) return;
+    if (!human && Object.values(state.leagues).some(league => league.name === name) && club.division !== 1) return;
+    const map = { c: club.name, t: name, coach: boss?.name || '' };
+    if (human) {
+      officeEffect(state, club.id, 'Título: ' + name + '.', { board: 8, fans: 8, press: 4 });
+      story(state, 'titulo', [['{c} é campeão da {t}!', '{coach} levanta a taça e entra para a história do clube.'], ['Taça na mão: {coach} conquista a {t} com o {c}', 'A torcida comemora o título.']], map,
+        { k: 'titulo', t: club.name + ' conquista a ' + name + '.', c: [club.id], hu: 1, tone: 'bom' }, club.id + name);
+    } else feedPush(state, { k: 'titulo', t: club.name + ' conquista a ' + name + (boss?.name ? ' com ' + boss.name : '') + '.', c: [club.id] });
+  }
+
+  // ---- ultimato com meta e prazo ----
+  // A meta sai dos próximos jogos da liga: pontos esperados pela força dos adversários e pelo mando, ajustados pela
+  // paciência do clube. Nunca menos que uma vitória e um empate, nunca o aproveitamento perfeito.
+  function ultimatumTarget(state, club) {
+    const league = club.country + '-' + club.division;
+    const next = state.fixtures.filter(fixture => fixture.comp === league && fixture.week > state.week && (fixture.home === club.id || fixture.away === club.id))
+      .sort((a, b) => a.week - b.week);
+    const games = next.length >= 4 ? 4 : next.length >= 3 ? 3 : 0;
+    if (!games) return null;
+    const chosen = next.slice(0, games);
+    const expected = chosen.reduce((sum, fixture) => sum + expectedPoints(state, fixture, fixture.home === club.id ? 'home' : 'away'), 0);
+    const need = clamp(Math.round(expected * (.8 + (1 - patienceOf(club)) * .3)), Math.ceil(games * .75) + 1, games * 2 - 1);
+    return { games, need, until: chosen[games - 1].week, expected: Math.round(expected * 10) / 10 };
+  }
+  function issueUltimatum(state, index, club, why) {
+    const coach = state.coaches[index], target = ultimatumTarget(state, club);
+    if (!target) return false;
+    const now = clubPoints(state, club.id);
+    coach.warned = { year: state.year, week: state.week };
+    coach.ultimatum = { year: state.year, week: state.week, clubId: club.id, games: target.games, need: target.need, until: target.until,
+      base: now.games, points: now.points, got: 0, played: 0, why, text: target.need + ' pontos nas próximas ' + target.games + ' partidas' };
+    const text = 'A diretoria do ' + club.name + ' exige ' + coach.ultimatum.text + '. Sem isso, você será demitido.';
+    state.alerts.push({ coach: index, type: 'ultimato', text });
+    state.news.unshift({ week: state.week, text: 'Ultimato: a diretoria do ' + club.name + ' exige ' + coach.ultimatum.text + ' de ' + coach.name + '.' });
+    officeEffect(state, club.id, 'Reunião extraordinária: ultimato de ' + coach.ultimatum.text + '.', { fans: -2, press: -2 });
+    story(state, 'ultimato', [['Ultimato no {c}: {coach} precisa de {goal}', 'A diretoria convocou reunião extraordinária. {why}'], ['{coach} balança no {c}', 'A diretoria quer {goal}. {why}'], ['Prazo curto para {coach} no {c}', 'Meta de emergência: {goal}. {why}']],
+      { c: club.name, coach: coach.name, goal: coach.ultimatum.text, why }, { k: 'diretoria', t: 'Ultimato no ' + club.name + ': ' + coach.ultimatum.text + '.', c: [club.id], hu: 1, tone: 'ruim' }, club.id);
+    return true;
+  }
+  // Rodada a rodada: progresso, meta cumprida (recuperação gradual) ou demissão quando o prazo acaba ou a meta fica impossível.
+  function reviewUltimatum(state, index, club) {
+    const coach = state.coaches[index], ultimatum = coach.ultimatum;
+    const now = clubPoints(state, club.id);
+    ultimatum.got = now.points - ultimatum.points;
+    ultimatum.played = now.games - ultimatum.base;
+    const left = ultimatum.games - ultimatum.played;
+    if (ultimatum.got >= ultimatum.need) {
+      delete coach.ultimatum;
+      Object.assign(coach, { warned: null, lowStreak: 0, relief: { year: state.year, week: state.week } });
+      const office = humanOffice(state, club.id)?.office;
+      if (office) { office.board = Math.max(office.board, Math.min(100, office.board + 12)); nudge(office, { fans: 3, press: 2 }); officeLog(office, state, 'Meta do ultimato cumprida: ' + ultimatum.text + '.', { board: 12, fans: 3 }); }
+      state.news.unshift({ week: state.week, text: coach.name + ' cumpriu a meta da diretoria do ' + club.name + '.' });
+      story(state, 'ultimato-ok', [['{coach} cumpre a meta e ganha fôlego no {c}', '{got} pontos em {played} jogos: a diretoria renova a confiança.'], ['Missão cumprida: {coach} segue no {c}', 'A meta de emergência foi atingida ({got} pontos).']],
+        { c: club.name, coach: coach.name, got: ultimatum.got, played: ultimatum.played }, { k: 'diretoria', t: coach.name + ' cumpre o ultimato no ' + club.name + '.', c: [club.id], hu: 1, tone: 'bom' }, club.id);
+      return 'ok';
+    }
+    if (left <= 0 || ultimatum.got + left * 3 < ultimatum.need) {
+      delete coach.ultimatum;
+      fireCoach(state, index, 'A meta do ultimato não foi cumprida: ' + ultimatum.got + ' de ' + ultimatum.need + ' pontos em ' + ultimatum.played + ' partidas.');
+      return 'fired';
+    }
+    return 'open';
+  }
+
+  // ---- avaliações periódicas (a de meio de temporada é a mais profunda) ----
+  function seasonReview(state, index, club, deep) {
+    const coach = state.coaches[index], office = coach.office, standing = standingOf(state, club);
+    if (!standing || office?.clubId !== club.id) return;
+    const goalRank = office.goal?.rank || standing.expected;
+    const form = (office.form || []).slice(0, 5), recent = form.reduce((sum, points) => sum + points, 0);
+    let spent = 0;
+    for (const row of state.marketLedger) if (row.year === state.year && !row.loan) { if (row.to === club.id) spent += row.price || 0; if (row.from === club.id) spent -= row.price || 0; }
+    const exits = (office.cupOut || []).filter(entry => entry.y === state.year);
+    const position = clamp((goalRank - standing.rank) / Math.max(1, standing.size / 8), -3, 3);
+    const score = position + (form.length ? (recent / form.length - 1.4) * 1.5 : 0) + (office.fans - 60) / 20 -
+      exits.filter(entry => entry.favorite).length * .6 + (spent > 0 && position < 0 ? -.6 : spent < 0 && position >= 0 ? .3 : 0);
+    const grade = score >= 1.8 ? 'excelente' : score >= 0 ? 'dentro' : score >= -1.8 ? 'abaixo' : 'ruim';
+    const label = { excelente: 'Acima da meta', dentro: 'Dentro do esperado', abaixo: 'Abaixo do esperado', ruim: 'Muito abaixo do esperado' }[grade];
+    const items = [
+      'Meta: ' + (office.goal?.text || 'campanha digna') + ' · hoje em ' + standing.rank + 'º de ' + standing.size,
+      form.length ? recent + ' pontos nos últimos ' + form.length + ' jogos' : 'Ainda sem jogos',
+      'Torcida: ' + Math.round(office.fans) + '%',
+      ...(spent ? [(spent > 0 ? 'Investimento líquido de ' : 'Saldo positivo em vendas de ') + money(Math.abs(spent))] : []),
+      ...(exits.length ? ['Eliminado: ' + exits.map(entry => entry.name).join(', ')] : []),
+    ];
+    const weight = deep ? 1 : .4;
+    const delta = { excelente: { board: 6, fans: 2 }, dentro: { board: 2 }, abaixo: { board: -4 }, ruim: { board: -8, press: -2 } }[grade];
+    const scaled = Object.fromEntries(Object.entries(delta).map(([key, value]) => [key, Math.round(value * weight * 10) / 10]));
+    nudge(office, scaled);
+    office.review = { y: state.year, w: state.week, deep: !!deep, grade, label, items };
+    officeLog(office, state, (deep ? 'Avaliação de meio de temporada' : 'Avaliação da diretoria') + ': ' + label.toLowerCase() + '.', scaled);
+    if (deep) story(state, 'avaliacao-' + grade, grade === 'excelente' || grade === 'dentro' ?
+      [['Diretoria do {c} aprova o trabalho de {coach}', 'Avaliação de meio de temporada: {label}. {first}.'], ['Meio de temporada: {coach} passa na avaliação do {c}', '{label}. {first}.']] :
+      [['Diretoria do {c} cobra {coach} na avaliação de meio de temporada', '{label}. {first}.'], ['Avaliação dura no {c}: {label}', '{coach} precisa reagir. {first}.']],
+      { c: club.name, coach: coach.name, label, first: items[0] }, { k: 'diretoria', t: 'Avaliação de meio de temporada no ' + club.name + ': ' + label.toLowerCase() + '.', c: [club.id], hu: 1, tone: grade === 'excelente' || grade === 'dentro' ? 'bom' : 'ruim' }, club.id);
+    if (deep && grade === 'ruim' && !coach.ultimatum && state.week < state.lastWeek - 4) issueUltimatum(state, index, club, 'A avaliação de meio de temporada ficou muito abaixo do esperado.');
+  }
+  // Situação no cargo (leitura pura para a interface): confiança, risco de demissão, ultimato e última avaliação.
+  function boardStatus(state, index) {
+    const coach = state.coaches[index], club = coach && state.clubs[coach.clubId];
+    if (!club) return null;
+    const office = coach.office?.clubId === club.id ? coach.office : null;
+    const board = Math.round(office ? office.board : boardConfidence(state, club.id));
+    const shift = (1 - patienceOf(club)) * 15, line = 30 + shift;
+    const level = board >= 80 ? 'Total' : board >= 65 ? 'Alta' : board >= 50 ? 'Estável' : board >= 40 ? 'Em dúvida' : board >= 30 ? 'Baixa' : 'Crítica';
+    const ultimatum = coach.ultimatum?.clubId === club.id ? { ...coach.ultimatum, left: Math.max(0, coach.ultimatum.games - (coach.ultimatum.played || 0)) } : null;
+    let risk = clamp(Math.round(62 - (board - line) * 2.4 + (coach.lowStreak || 0) * 7), 0, 100);
+    if (coach.warned) risk = Math.max(risk, 55);
+    if (ultimatum) {
+      const missing = Math.max(0, ultimatum.need - (ultimatum.got || 0));
+      risk = Math.max(risk, clamp(Math.round(60 + missing / Math.max(1, ultimatum.left * 3) * 40), 60, 98));
+    }
+    const riskLabel = risk < 25 ? 'Baixo' : risk < 50 ? 'Moderado' : risk < 75 ? 'Alto' : 'Crítico';
+    return { board, level, risk, riskLabel, line: Math.round(line), ultimatum, warned: !!coach.warned, lowStreak: coach.lowStreak || 0,
+      review: office?.review?.y === state.year ? office.review : null, goal: office?.goal || null, patience: patienceOf(club) };
+  }
   /* ---------- Invasão de campo (rara, decidida aqui, mostrada pelo campo 2D) ----------
      Festa: o mandante garante título, acesso ou permanência com esse resultado, em casa. Protesto: goleada sofrida
      ou clássico perdido em casa com a torcida em pé de guerra. Determinística pela semente da partida, calculada com a
@@ -5552,8 +5876,11 @@ globalThis.V2 = (() => {
     releaseClub(state, club);
     coach.clubId = null;
     Object.assign(coach, { warned: null, lowStreak: 0 });
+    delete coach.ultimatum;
     state.jobOffers = state.jobOffers.filter(offer => offer.coach !== index);
     state.news.unshift({ week: state.week, text: 'A diretoria do ' + club.name + ' demitiu o treinador ' + coach.name + '.' });
+    story(state, 'demissao', [['{c} demite {coach}', '{reason}'], ['Fim da linha: {coach} deixa o {c}', 'A diretoria comunicou a demissão. {reason}'], ['{coach} não resiste e cai no {c}', '{reason}']],
+      { c: club.name, coach: coach.name, reason }, { k: 'tecnico', t: coach.name + ' foi demitido do ' + club.name + '.', c: [club.id], hu: 1, tone: 'ruim' }, club.id);
     state.alerts.push({ coach: index, type: 'demissao', text: reason });
     if (!state.complete && state.week < state.lastWeek) offerJobs(state, index, 2 + (random(state.seed + '|demitido|' + state.year + '|' + index)() < .5 ? 1 : 0), 'livre');
   }
@@ -5605,6 +5932,7 @@ globalThis.V2 = (() => {
     club.titles ||= [];
     if (club.titles.some(title => title.name === name && title.year === state.year)) return;
     club.titles.push({ name, year: state.year, coach: boss?.name || '' });
+    titleNews(state, club, name, boss);
     if (!boss) return;
     boss.ref.stats ||= { ...blankStats(), titles: [] };
     boss.ref.stats.titles.push({ name, year: state.year, club: club.name, clubId: club.id });
@@ -5732,7 +6060,10 @@ globalThis.V2 = (() => {
   }
   function managerNews(state, club, text) {
     const watched = new Set(state.coaches.map(coach => state.clubs[coach.clubId]?.country).filter(Boolean));
-    if (!watched.size || watched.has(club.country)) state.news.unshift({ week: state.week, text });
+    if (!watched.size || watched.has(club.country)) {
+      state.news.unshift({ week: state.week, text });
+      if (!club.guest) feedPush(state, { k: 'tecnico', t: text, c: [club.id] });
+    }
   }
   // Demissões da IA: campanha ruim por várias rodadas (pela mesma confiança da diretoria dos humanos) ou temporada ruim.
   function reviewManagers(state, seasonEnd = false) {
@@ -5795,19 +6126,31 @@ globalThis.V2 = (() => {
       const shift = (1 - patienceOf(club)) * 15;
       const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * .3));
       if (seasonEnd) {
-        coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .5 + board * .5, 10, 95));
-        if (board < 35 + shift) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
+        if (coach.ultimatum?.clubId === club.id && coach.ultimatum.year === state.year && reviewUltimatum(state, index, club) === 'fired') { offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
+        delete coach.ultimatum;
+        const final = office ? office.board : board;
+        coach.reputation = Math.round(clamp((coach.reputation ?? 55) * .5 + final * .5, 10, 95));
+        if (final < 35 + shift) { fireCoach(state, index, 'A diretoria não renovou a confiança depois da temporada.'); offerJobs(state, index, 3 + (rng() < .5 ? 1 : 0), 'fim'); return; }
         offerJobs(state, index, 2 + (rng() < .5 ? 1 : 0), 'fim');
         return;
       }
       coach.lowStreak = board < 30 + shift && settled ? coach.lowStreak + 1 : 0;
-      if (board >= 45 + shift) coach.warned = null;
-      if (coach.lowStreak >= 3 && !coach.warned) {
-        coach.warned = { year: state.year, week: state.week };
-        state.alerts.push({ coach: index, type: 'ultimato', text: 'A diretoria do ' + club.name + ' está insatisfeita. Sem reação nas próximas rodadas, você será demitido.' });
-        state.news.unshift({ week: state.week, text: 'Ultimato: a diretoria do ' + club.name + ' cobra resultados de ' + coach.name + '.' });
-      } else if (coach.warned && coach.lowStreak >= 6) {
+      // Ultimato com meta e prazo: progresso a cada rodada, cumprido (fôlego) ou demissão.
+      if (coach.ultimatum && (coach.ultimatum.clubId !== club.id || coach.ultimatum.year !== state.year)) delete coach.ultimatum;
+      if (coach.ultimatum) { if (reviewUltimatum(state, index, club) === 'fired') return; }
+      else if (board >= 45 + shift) coach.warned = null;
+      // Avaliações a cada quarto da temporada; a do meio é a profunda.
+      const quarter = Math.max(4, Math.round(state.lastWeek / 4));
+      if (settled && state.week % quarter === 0 && state.week < state.lastWeek - 2) seasonReview(state, index, club, state.week === quarter * 2);
+      if (!state.coaches[index].clubId) return;
+      const calm = coach.relief?.year === state.year && state.week - coach.relief.week < 4;
+      if (!coach.ultimatum && !calm && (coach.lowStreak >= 3 || coach.warned) && issueUltimatum(state, index, club, 'A diretoria está insatisfeita com a campanha.')) {
+        // Ultimato emitido.
+      } else if (!coach.ultimatum && coach.warned && coach.lowStreak >= 6) {
+        // Sem jogos suficientes para uma meta justa: vale a regra antiga (seis rodadas de crise depois do aviso).
         fireCoach(state, index, 'A campanha ficou abaixo do esperado mesmo depois do ultimato.');
+      } else if (coach.ultimatum) {
+        // Durante o ultimato, nenhum clube sonda o treinador.
       } else if (settled && state.week < state.lastWeek - 1 && !state.jobOffers.some(offer => offer.coach === index) &&
         rng() < .05 + (board >= 80 ? .05 : 0)) {
         // Sondagem no meio da temporada: rara, de qualquer faixa.
@@ -5828,6 +6171,7 @@ globalThis.V2 = (() => {
     coach.clubId = clubId;
     state.ready = state.ready.map(id => id === previousTurn ? clubId : id);
     Object.assign(coach, { fired: null, warned: null, lowStreak: 0 });
+    delete coach.ultimatum; delete coach.relief;
     // O planejamento era do treinador: no clube novo e no antigo volta o plano automático.
     for (const club of [target, old]) if (club?.ct) { club.ct.plan = {}; delete club.ct.last; }
     delete target.tactic.coach;
@@ -5852,6 +6196,7 @@ globalThis.V2 = (() => {
     switchClub(state, index, clubId);
     if (state.offers?.length) refreshMarketOffers(state);
     state.news.unshift({ week: state.week, text: label + ' assumiu o ' + club.name + '.' });
+    feedPush(state, { k: 'tecnico', t: label + ' assumiu o ' + club.name + '.', h: label + ' é o novo treinador do ' + club.name, b: 'Mais um treinador humano entra na carreira.', c: [club.id], hu: 1, tone: 'neutro' });
     return index;
   }
   function acceptJob(state, offerId) {
@@ -5872,6 +6217,8 @@ globalThis.V2 = (() => {
     switchClub(state, offer.coach, offer.clubId);
     if (state.offers?.length) refreshMarketOffers(state);
     state.news.unshift({ week: state.week, text: coach.name + (from ? ' deixou o ' + from.name + ' e' : '') + ' assumiu o ' + state.clubs[offer.clubId].name + '.' });
+    feedPush(state, { k: 'tecnico', t: coach.name + (from ? ' deixou o ' + from.name + ' e' : '') + ' assumiu o ' + state.clubs[offer.clubId].name + '.', h: coach.name + ' é o novo treinador do ' + state.clubs[offer.clubId].name,
+      b: from ? 'Ele deixa o ' + from.name + ' para assumir o novo desafio.' : 'Ele estava sem clube.', c: [offer.clubId, ...(from ? [from.id] : [])], hu: 1, tone: 'neutro' });
     return state.clubs[offer.clubId];
   }
   function declineJob(state, offerId) {
@@ -5935,8 +6282,7 @@ globalThis.V2 = (() => {
       cash(destination, state.week, 'Taxa de empréstimo · ' + player.name, -fee, 'compras');
       cash(origin, state.week, 'Taxa de empréstimo · ' + player.name, fee, 'vendas');
     }
-    state.marketLedger.unshift({ week: state.week, name: player.name, from: fromId, to: toId, price: fee, loan: true });
-    state.marketLedger = state.marketLedger.slice(0, 60);
+    ledger(state, { playerId: player.id, name: player.name, from: fromId, to: toId, price: fee, loan: true }, player);
     return player;
   }
   // Pedido a um clube da IA. Ele não cede titulares; a chance cresce com a parte do salário assumida e com a taxa.
@@ -5974,8 +6320,7 @@ globalThis.V2 = (() => {
     cash(owner, state.week, 'Venda · ' + player.name, loan.option, 'vendas');
     setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
     delete player.loan;
-    state.marketLedger.unshift({ week: state.week, name: player.name, from: owner.id, to: clubId, price: loan.option });
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    ledger(state, { playerId: player.id, name: player.name, from: owner.id, to: clubId, price: loan.option }, player);
     return player;
   }
   // Fim da temporada: emprestados voltam ao clube de origem.
@@ -6012,7 +6357,7 @@ globalThis.V2 = (() => {
   return { fireCoach, assertTerms, resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, arenaIncome, arenaSaving, ARENA_CORE, ARENA_GROUPS, rebuildArchitecture, architectureCost, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
