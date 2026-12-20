@@ -1815,6 +1815,20 @@
     const rank = target.guest ? 0 : standing(target).rank;
     const where = target.guest ? 'Convidado · só copas continentais' : leagueOf(target).name + ' · ' + rank + 'º';
     const tab = (id, label) => btn(label, 'teams-tab', id, teamsTab === id ? 'small primary' : 'small');
+    if (online) {
+      const otab = (id, label) => '<button type="button" role="tab" class="og-chip' + (teamsTab === id ? ' on' : '') + '" aria-selected="' + (teamsTab === id) + '" data-action="teams-tab" data-value="' + id + '">' + label + '</button>';
+      const top = [...target.players].sort((a, b) => b.skill - a.skill).slice(0, 11);
+      const force = F(top.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, top.length));
+      const who = coach ? (coach.clubId === club?.id ? 'Você' : coach.name) : (target.manager?.name || 'Computador');
+      const left = '<aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join('') + '</select></label>' +
+        (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map(division => option(String(division.number), division.name, String(target.division))).join('') + '</select></label>' : '') + list + '</aside>';
+      return '<div class="tv fill og-teams">' + left + '<section class="tv-main"><header class="og-feature og-team-hero" style="--club:' + (/^#[0-9a-f]{6}$/i.test(target.color) ? target.color : '#1c7f6c') + '"><div class="og-feature-glow" aria-hidden="true"></div>' +
+        '<div class="og-team-id">' + crest(target, 'xl') + '<div><small class="og-kicker">' + esc(where) + '</small><h2>' + esc(target.name) + '</h2>' +
+        '<span class="og-team-coach' + (coach ? ' human' : '') + '">' + (target.id === club?.id ? '<span class="og-pill ok">Seu clube</span>' : coach ? '<span class="og-pill on">Treinador humano</span>' : '') + esc(who) + '</span></div></div>' +
+        '<div class="og-team-facts"><div><small>Posição</small><b>' + (rank ? rank + 'º' : '—') + '</b></div><div><small>Força<span class="og-wide"> (top 11)</span></small><b>' + force + '</b></div><div><small>Elenco</small><b>' + short(squadValue(target)) + '</b></div><div><small>Saldo</small><b>' + short(target.budget) + '</b></div></div></header>' +
+        '<div class="og-chips" role="tablist" aria-label="Time">' + otab('squad', 'Elenco') + otab('lineup', 'Escalação') + otab('coach', 'Treinador') + otab('market', 'Mercado de treinadores') + '</div>' +
+        (teamsTab === 'lineup' ? teamsLineup(target) : teamsTab === 'coach' ? teamsCoach(target, coach) : teamsTab === 'market' ? coachMarket(target) : teamsSquad(target)) + '</section></div>';
+    }
     return '<div class="tv fill"><aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join('') + '</select></label>' +
       (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map(division => option(String(division.number), division.name, String(target.division))).join('') + '</select></label>' : '') + list + '</aside>' +
       '<section class="tv-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, 'large') +
@@ -2374,7 +2388,39 @@
       (movements.length ? '<ul>' + movements.map(([id, from, to]) => '<li>' + esc(career.clubs[id]?.name || id) +
         (from > to ? ' subiu para a ' : ' caiu para a ') + to + 'ª divisão</li>').join('') + '</ul>' : '') + '</details>';
   }
+  // História online: a trajetória do treinador, os treinadores humanos da liga, títulos por temporada e transferências.
+  function ogHistory(club) {
+    const ledger = career.marketLedger.filter(entry => ledgerFilter === 'all' || entry.from === club.id || entry.to === club.id);
+    const rows = V2.coachRanking(career).filter(row => row.human);
+    const meIndex = Math.max(0, career.coaches.findIndex(coach => coach.clubId === club.id));
+    const me = rows.find(row => row.key === 'h:' + meIndex) || rows[0];
+    const st = me?.stats || { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+    const titles = career.history.reduce((sum, entry) => sum + entry.champions.length, 0);
+    const myTitles = (me?.titles || []).length;
+    const hero = '<section class="og-feature og-history-hero" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '"><div class="og-feature-glow" aria-hidden="true"></div>' +
+      '<div class="og-history-me">' + ring(me?.pct || 0, 84) + '<div><small class="og-kicker">Sua trajetória · temporada ' + career.year + '</small><h2>' + esc(me?.name || 'Treinador') + '</h2><span class="og-dim">' + crest(club, 'tiny') + ' ' + esc(club.name) + '</span></div></div>' +
+      '<div class="og-team-facts"><div><small>Jogos</small><b>' + (st.g || 0) + '</b></div><div><small>Campanha</small><b>' + (st.w || 0) + 'V ' + (st.d || 0) + 'E ' + (st.l || 0) + 'D</b></div><div><small>Gols</small><b>' + (st.gf || 0) + ':' + (st.ga || 0) + '</b></div><div><small>Títulos</small><b>' + myTitles + '</b></div></div></section>';
+    const coaches = '<section class="og-panel"><h3>Treinadores da liga <small>' + rows.length + '</small></h3><ul class="og-coaches">' + rows.sort((x, y) => y.pct - x.pct || y.stats.g - x.stats.g).map(row => {
+      const where = row.clubId ? career.clubs[row.clubId] : null, coach = career.coaches[Number(row.key.slice(2))];
+      const since = (coach?.history || []).at(-1)?.from;
+      return '<li class="' + (row === me ? 'me' : '') + '">' + (where ? crest(where, 'tiny') : '<span class="crest-free"></span>') + '<span><b>' + esc(row.name) + '</b><small>' + esc(where ? where.name : 'Sem clube') + (since ? ' · desde ' + since : '') + '</small></span>' +
+        '<span class="og-coach-num"><b>' + pctText(row.pct) + '</b><small>' + (row.stats.g || 0) + ' jogos · ' + row.titles.length + ' títulos</small></span></li>';
+    }).join('') + '</ul></section>';
+    const awardsNow = career.complete && career.awards ? '<section class="og-panel"><h3>' + trophyIcon(18) + ' Votação ' + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id, data]) =>
+      '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id) + '"><b>' + esc(data.name) + '</b><span>Ver os melhores do campeonato</span></button>').join('') + '</div></section>' : '';
+    const seasons = '<section class="og-panel"><h3>' + trophyIcon(18) + ' Títulos por temporada <small>' + titles + '</small></h3>' + (career.history.length ? career.history.slice().reverse().map(entry =>
+      '<div class="og-season"><header><b>' + entry.year + '</b></header><ul>' + entry.champions.map(champion => { const hit = Object.values(career.clubs).find(x => x.name === champion.club);
+        return '<li' + (hit?.id === club.id ? ' class="me"' : '') + '><small>' + esc(champion.competition) + '</small><span>' + (hit ? crest(hit, 'tiny') : '') + '<b>' + esc(champion.club) + '</b></span></li>'; }).join('') + '</ul>' +
+        (entry.awards ? '<div class="aw-history">' + Object.entries(entry.awards).map(([id, data]) => '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(entry.year + '@' + id) + '"><b>' + esc(data.name) + '</b><span>Craque: ' + esc(data.awards.craque?.nominees[0]?.name || '—') + ' · Artilheiro: ' + esc(data.awards.artilheiro?.nominees[0]?.name || '—') + '</span></button>').join('') + '</div>' : '') + '</div>').join('')
+      : '<p class="og-empty-note">Os campeões ficam registrados quando a temporada fecha.</p>') + '</section>';
+    const moves = '<section class="og-panel"><h3>Transferências <small>' + ledger.length + '</small><select data-input="ledger" aria-label="Filtro">' + option('mine', 'Meu clube', ledgerFilter) + option('all', 'Todas', ledgerFilter) + '</select></h3>' +
+      (ledger.length ? '<ul class="og-moves">' + ledger.slice(0, 40).map(entry => { const from = career.clubs[entry.from], to = career.clubs[entry.to], mine = entry.to === club.id ? 'in' : entry.from === club.id ? 'out' : '';
+        return '<li class="' + mine + '"><span class="og-move-week">S' + entry.week + '</span><span class="og-move-who"><b>' + esc(entry.name) + '</b><small>' + (from ? crest(from, 'tiny') + esc(from.name) : '—') + ' → ' + (to ? crest(to, 'tiny') + esc(to.name) : '—') + (entry.loan ? ' · empréstimo' : '') + '</small></span><b class="og-move-price">' + short(entry.price) + '</b></li>'; }).join('') + '</ul>'
+        : '<p class="og-empty-note">Nenhuma transferência registrada.</p>') + '</section>';
+    return '<div class="og-page og-history"><div class="board-head"><h1>História</h1></div>' + hero + '<div class="og-cols">' + '<div class="og-stack">' + awardsNow + seasons + coaches + '</div>' + moves + '</div></div>';
+  }
   function history(club) {
+    if (online) return ogHistory(club);
     const ledger = career.marketLedger.filter(entry => ledgerFilter === 'all' || entry.from === club.id || entry.to === club.id);
     const current = career.complete && career.awards ? '<section class="panel"><h3>' + trophyIcon(18) + ' Votação ' + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id, data]) =>
       '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id) + '"><b>' + esc(data.name) + '</b><span>Ver os melhores do campeonato</span></button>').join('') + '</div></section>' : '';

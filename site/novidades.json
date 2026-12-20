@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.3",
+  "date": "2026-12-20",
+  "title": "Online: Times, Ranking e História no visual novo",
+  "summary": "Times, Ranking e História do modo online agora seguem o visual da Central do Clube.",
+  "items": [
+   "História online: sua trajetória (aproveitamento, campanha, gols e títulos), treinadores humanos da liga, títulos por temporada e transferências com entrada e saída do seu clube.",
+   "Times online: cartão do clube com posição, força, elenco e saldo, e abas Elenco, Escalação, Treinador e Mercado de treinadores.",
+   "Ranking online com seletores e tabelas no visual novo; no celular os filtros ficam lado a lado."
+  ]
+ },
+ {
   "version": "2.26.2",
   "date": "2026-12-20",
   "title": "Online: Elenco, Escalação e Mercado no visual novo",
@@ -30,15 +41,6 @@
    "Central Online: próximo compromisso com contagem regressiva, pendências, suas carreiras e salas de espera numa tela só.",
    "Central do Clube: confronto da rodada, pendências do elenco, minitabela, últimos resultados, atalhos e troca rápida entre carreiras.",
    "Criador de carreira em etapas (Identidade, Países, Calendário e Revisão), com até 20 treinadores por liga."
-  ]
- },
- {
-  "version": "2.25.3",
-  "date": "2026-12-19",
-  "title": "Layout sem cortes na barra lateral e no menu",
-  "summary": "A barra do clube e o menu de cima cabem inteiros em qualquer tamanho de janela.",
-  "items": [
-   "Elenco ordenado por G, L, Z, M e A: laterais esquerdos e direitos aparecem juntos."
   ]
  }
 ]

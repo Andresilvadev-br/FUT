@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.3',
+    date: '2026-12-20',
+    title: "Online: Times, Ranking e História no visual novo",
+    summary: "Times, Ranking e História do modo online agora seguem o visual da Central do Clube.",
+    highlights: [],
+    novidades: ["História online: sua trajetória (aproveitamento, campanha, gols e títulos), treinadores humanos da liga, títulos por temporada e transferências com entrada e saída do seu clube.", "Times online: cartão do clube com posição, força, elenco e saldo, e abas Elenco, Escalação, Treinador e Mercado de treinadores."],
+    melhorias: ["Ranking online com seletores e tabelas no visual novo; no celular os filtros ficam lado a lado.", "Times no celular: a lista de clubes vira uma faixa rolável em vez de uma coluna longa."],
+    otimizacoes: [],
+    correcoes: [],
+  },
+  {
     version: '2.26.2',
     date: '2026-12-20',
     title: "Online: Elenco, Escalação e Mercado no visual novo",

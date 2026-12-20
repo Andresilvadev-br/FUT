@@ -5170,6 +5170,98 @@ html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-heigh
   .world-game .og-market .og-kpis > div { padding:8px 10px; border-radius:var(--og-r2); }
   .world-game .og-market .og-kpis b { font-size:1rem; }
 }
+
+/* ---------- Times online ---------- */
+.world-game .og-teams { gap:var(--og-gap); }
+.world-game .og-teams .tv-left .field { color:var(--og-dim); font-size:.72rem; font-weight:750; }
+.world-game .og-teams .tv-left select { background:var(--og-s1); border:1px solid var(--og-line-2); border-radius:var(--og-r2); color:var(--og-ink); min-height:38px; }
+.world-game .og-teams .tv-clubs { background:var(--og-s1); border:1px solid var(--og-line); border-radius:var(--og-r3); padding:6px; gap:2px; grid-template-rows:repeat(var(--rows), minmax(0, 34px)); }
+.world-game .og-teams .tv-club { border-radius:var(--og-r1); color:var(--og-dim); font-weight:700; padding:0 8px; }
+.world-game .og-teams .tv-club:hover { background:var(--og-s2); color:var(--og-ink); }
+.world-game .og-teams .tv-club.on { background:color-mix(in srgb, var(--og-lime) 14%, var(--og-s2)); color:var(--og-ink); box-shadow:inset 3px 0 0 var(--og-lime); }
+.world-game .og-teams .tv-club.mine span::after { content:''; display:inline-block; width:6px; height:6px; margin-left:6px; border-radius:50%; background:var(--og-lime); vertical-align:middle; }
+.world-game .og-teams .tv-main { display:flex; flex-direction:column; gap:10px; min-width:0; min-height:0; }
+.world-game .og-teams .tv-main > * { flex:none; }
+.world-game .og-teams .tv-main > .og-chips { margin:0; }
+.og-team-hero { grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; padding:16px 18px; background:linear-gradient(120deg, color-mix(in srgb, var(--club) 30%, var(--og-s1)) 0%, var(--og-s1) 60%); }
+.og-team-id { display:flex; align-items:center; gap:14px; min-width:0; }
+.og-team-id > div { display:grid; gap:4px; min-width:0; }
+.og-team-id h2 { margin:0; font-size:1.5rem; line-height:1.1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-team-id .og-kicker { color:var(--og-dim); font-size:.72rem; font-weight:800; text-transform:uppercase; letter-spacing:.07em; }
+.og-team-coach { display:flex; align-items:center; gap:8px; color:var(--og-dim); font-weight:700; font-size:.88rem; flex-wrap:wrap; }
+.og-team-coach.human { color:var(--og-cyan); }
+.og-team-facts { display:grid; grid-template-columns:repeat(4,auto); gap:6px 22px; }
+.og-team-facts > div { display:grid; gap:2px; }
+.og-team-facts small { color:var(--og-dim); font-size:.66rem; font-weight:800; text-transform:uppercase; letter-spacing:.06em; white-space:nowrap; }
+.og-team-facts b { font-size:1.12rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.world-game .og-teams .tv-squad { gap:4px 10px; }
+.world-game .og-teams .tv-player { border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); color:var(--og-ink); }
+.world-game .og-teams .tv-player:hover { border-color:var(--og-line-2); background:var(--og-s2); }
+.world-game .og-teams .tv-player.picked { border-color:var(--og-lime); }
+.world-game .og-teams .tv-player .tv-age, .world-game .og-teams .tv-player .tv-value { color:var(--og-dim); }
+@media (max-width:1100px) { .og-team-hero { grid-template-columns:minmax(0,1fr); } }
+@media (max-width:760px) {
+  .og-team-hero { padding:14px; gap:12px; }
+  .og-team-id h2 { font-size:1.2rem; }
+  .og-team-facts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .og-team-facts b { font-size:.98rem; }
+  .og-team-facts small { font-size:.58rem; letter-spacing:.02em; }
+}
+html[data-mob] .world-game .og-teams .tv-left { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; }
+html[data-mob] .world-game .og-teams .tv-clubs { grid-column:1 / -1; display:flex; overflow-x:auto; overflow-y:hidden; max-height:none; gap:6px; padding:6px; scrollbar-width:none; }
+html[data-mob] .world-game .og-teams .tv-clubs::-webkit-scrollbar { display:none; }
+html[data-mob] .world-game .og-teams .tv-club { flex:none; min-height:40px; padding:0 12px; border-radius:999px; background:var(--og-s2); white-space:nowrap; }
+
+/* ---------- História online ---------- */
+.og-history .og-panel h3 { display:flex; align-items:center; gap:8px; margin:0; font-size:1rem; text-transform:none; letter-spacing:0; color:var(--og-ink); }
+.og-history .og-panel h3 small { padding:2px 8px; border-radius:999px; background:#ffffff10; color:var(--og-dim); font-size:.72rem; }
+.og-history .og-panel h3 select { margin-left:auto; min-height:34px; background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); color:var(--og-ink); font-size:.8rem; }
+.og-history .og-panel h3 .trophy { color:var(--og-gold); }
+.og-stack { display:grid; gap:var(--og-gap); align-content:start; min-width:0; }
+.og-history-hero { grid-template-columns:minmax(0,1fr) auto; align-items:center; background:linear-gradient(120deg, color-mix(in srgb, var(--club) 26%, var(--og-s1)) 0%, var(--og-s1) 60%); }
+.og-history-me { display:flex; align-items:center; gap:16px; min-width:0; }
+.og-history-me > div { display:grid; gap:4px; min-width:0; }
+.og-history-me h2 { margin:0; font-size:1.45rem; }
+.og-history-me .og-dim { display:flex; align-items:center; gap:6px; color:var(--og-dim); font-weight:700; }
+.world-game .og-history .rk-ring .fill { stroke:var(--og-lime); }
+.og-coaches, .og-moves { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.og-coaches li { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:10px; padding:9px 12px; border-radius:var(--og-r2); background:var(--og-s2); border:1px solid transparent; }
+.og-coaches li.me { border-color:color-mix(in srgb, var(--og-lime) 50%, transparent); }
+.og-coaches li > span:nth-child(2) { display:grid; min-width:0; }
+.og-coaches b, .og-moves b { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-coaches small, .og-moves small { color:var(--og-dim); font-size:.76rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-coach-num { display:grid; justify-items:end; }
+.og-coach-num b { color:var(--og-lime); font-variant-numeric:tabular-nums; }
+.og-season { display:grid; gap:8px; padding:10px 0; border-top:1px solid var(--og-line); }
+.og-season:first-of-type { border-top:0; padding-top:0; }
+.og-season header b { font-size:1.05rem; color:var(--og-gold); }
+.og-season ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(200px,1fr)); gap:6px; }
+.og-season li { display:grid; gap:3px; padding:8px 10px; border-radius:var(--og-r2); background:var(--og-s2); }
+.og-season li.me { box-shadow:inset 3px 0 0 var(--og-lime); }
+.og-season li small { color:var(--og-dim); font-size:.72rem; }
+.og-season li span { display:flex; align-items:center; gap:6px; min-width:0; }
+.og-moves li { display:grid; grid-template-columns:44px minmax(0,1fr) auto; align-items:center; gap:10px; padding:8px 12px; border-radius:var(--og-r2); background:var(--og-s2); }
+.og-moves li.in { box-shadow:inset 3px 0 0 var(--og-lime); } .og-moves li.out { box-shadow:inset 3px 0 0 var(--og-amber); }
+.og-move-week { color:var(--og-faint); font-weight:800; font-size:.78rem; }
+.og-move-who { display:grid; min-width:0; }
+.og-move-who small { display:flex; align-items:center; gap:4px; }
+.og-move-price { font-variant-numeric:tabular-nums; }
+.world-game .og-history .aw-row { border-radius:var(--og-r2); background:var(--og-s2); border-color:var(--og-line-2); color:var(--og-ink); }
+@media (max-width:1100px) { .og-history-hero { grid-template-columns:minmax(0,1fr); } }
+/* ---------- Ranking online ---------- */
+.world-game .rk-head .tabs .button { border-radius:999px; }
+.world-game .rk-head ~ * select, .world-game .rk-filters select { background:var(--og-s1); border:1px solid var(--og-line-2); border-radius:var(--og-r2); color:var(--og-ink); }
+.world-game .rk-table, .world-game .rk-side, .world-game .rk-empty { border-radius:var(--og-r3); border-color:var(--og-line); }
+.world-game .rk-table thead th { background:var(--og-s2) !important; color:var(--og-dim); border:0 !important; }
+.world-game .rk-table tbody td { border:0 !important; border-bottom:1px solid #ffffff08 !important; }
+.og-history .og-cols { align-items:start; }
+@media (max-width:760px) {
+  .world-game .rk-filters { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
+  .world-game .rk-filters .field { font-size:.62rem; min-width:0; color:var(--og-dim); }
+  .world-game .rk-filters select { min-height:36px; font-size:.78rem; padding:4px 22px 4px 8px; width:100%; }
+  .world-game .rk-head + .head-facts span, .world-game .rk-head .head-facts span { font-size:.72rem; padding:4px 9px; }
+}
+@media (max-width:420px) { .og-team-facts { grid-template-columns:repeat(2,minmax(0,1fr)); } }
 </style>
 </head>
 <body>
@@ -20238,6 +20330,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.26.3",
+    date: "2026-12-20",
+    title: "Online: Times, Ranking e História no visual novo",
+    summary: "Times, Ranking e História do modo online agora seguem o visual da Central do Clube.",
+    highlights: [],
+    novidades: ["História online: sua trajetória (aproveitamento, campanha, gols e títulos), treinadores humanos da liga, títulos por temporada e transferências com entrada e saída do seu clube.", "Times online: cartão do clube com posição, força, elenco e saldo, e abas Elenco, Escalação, Treinador e Mercado de treinadores."],
+    melhorias: ["Ranking online com seletores e tabelas no visual novo; no celular os filtros ficam lado a lado.", "Times no celular: a lista de clubes vira uma faixa rolável em vez de uma coluna longa."],
+    otimizacoes: [],
+    correcoes: []
+  },
   {
     version: "2.26.2",
     date: "2026-12-20",
@@ -36517,7 +36620,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.2", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.3", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -37851,7 +37954,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }).join("") + "</div>";
   }
   function teams(club) {
-    var _a2;
+    var _a2, _b2;
     const target = career.clubs[browseClub] || club || career.clubs[Object.keys(career.clubs)[0]];
     const guestCodes = [...new Set(Object.values(career.clubs).filter((entry) => entry.guest).map((entry) => entry.country))];
     const countryList = [...career.countries.map((code) => [code, career.definitions[code].name]), ...guestCodes.filter((code) => !career.countries.includes(code)).map((code) => [code, V2.countryName(code) + " (convidados)"])].sort((a, b) => a[1].localeCompare(b[1], "pt-BR"));
@@ -37862,7 +37965,15 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const rank = target.guest ? 0 : standing(target).rank;
     const where = target.guest ? "Convidado · só copas continentais" : leagueOf(target).name + " · " + rank + "º";
     const tab = (id2, label) => btn(label, "teams-tab", id2, teamsTab === id2 ? "small primary" : "small");
-    return '<div class="tv fill"><aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join("") + "</select></label>" + (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map((division) => option(String(division.number), division.name, String(target.division))).join("") + "</select></label>" : "") + list + '</aside><section class="tv-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, "large") + "<div><h1>" + esc(target.name) + (target.id === (club == null ? void 0 : club.id) ? ' <span class="chip on">Seu clube</span>' : coach ? ' <span class="chip">Outro treinador</span>' : "") + "</h1><small>Treinador " + esc(coach ? coach.name : ((_a2 = target.manager) == null ? void 0 : _a2.name) || "da CPU") + " · " + esc(where) + " · Elenco " + short(squadValue(target)) + " · Saldo " + short(target.budget) + '</small></div><div class="tabs">' + tab("squad", "Elenco") + tab("lineup", "Escalação") + tab("coach", "Treinador") + tab("market", "Mercado de treinadores") + "</div></header>" + (teamsTab === "lineup" ? teamsLineup(target) : teamsTab === "coach" ? teamsCoach(target, coach) : teamsTab === "market" ? coachMarket(target) : teamsSquad(target)) + "</section></div>";
+    if (online) {
+      const otab = (id2, label) => '<button type="button" role="tab" class="og-chip' + (teamsTab === id2 ? " on" : "") + '" aria-selected="' + (teamsTab === id2) + '" data-action="teams-tab" data-value="' + id2 + '">' + label + "</button>";
+      const top = [...target.players].sort((a, b) => b.skill - a.skill).slice(0, 11);
+      const force = F(top.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, top.length));
+      const who = coach ? coach.clubId === (club == null ? void 0 : club.id) ? "Você" : coach.name : ((_a2 = target.manager) == null ? void 0 : _a2.name) || "Computador";
+      const left = '<aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join("") + "</select></label>" + (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map((division) => option(String(division.number), division.name, String(target.division))).join("") + "</select></label>" : "") + list + "</aside>";
+      return '<div class="tv fill og-teams">' + left + '<section class="tv-main"><header class="og-feature og-team-hero" style="--club:' + (/^#[0-9a-f]{6}$/i.test(target.color) ? target.color : "#1c7f6c") + '"><div class="og-feature-glow" aria-hidden="true"></div><div class="og-team-id">' + crest(target, "xl") + '<div><small class="og-kicker">' + esc(where) + "</small><h2>" + esc(target.name) + '</h2><span class="og-team-coach' + (coach ? " human" : "") + '">' + (target.id === (club == null ? void 0 : club.id) ? '<span class="og-pill ok">Seu clube</span>' : coach ? '<span class="og-pill on">Treinador humano</span>' : "") + esc(who) + '</span></div></div><div class="og-team-facts"><div><small>Posição</small><b>' + (rank ? rank + "º" : "—") + '</b></div><div><small>Força<span class="og-wide"> (top 11)</span></small><b>' + force + "</b></div><div><small>Elenco</small><b>" + short(squadValue(target)) + "</b></div><div><small>Saldo</small><b>" + short(target.budget) + '</b></div></div></header><div class="og-chips" role="tablist" aria-label="Time">' + otab("squad", "Elenco") + otab("lineup", "Escalação") + otab("coach", "Treinador") + otab("market", "Mercado de treinadores") + "</div>" + (teamsTab === "lineup" ? teamsLineup(target) : teamsTab === "coach" ? teamsCoach(target, coach) : teamsTab === "market" ? coachMarket(target) : teamsSquad(target)) + "</section></div>";
+    }
+    return '<div class="tv fill"><aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join("") + "</select></label>" + (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map((division) => option(String(division.number), division.name, String(target.division))).join("") + "</select></label>" : "") + list + '</aside><section class="tv-main"><header class="team-head" style="--club:' + target.color + '">' + crest(target, "large") + "<div><h1>" + esc(target.name) + (target.id === (club == null ? void 0 : club.id) ? ' <span class="chip on">Seu clube</span>' : coach ? ' <span class="chip">Outro treinador</span>' : "") + "</h1><small>Treinador " + esc(coach ? coach.name : ((_b2 = target.manager) == null ? void 0 : _b2.name) || "da CPU") + " · " + esc(where) + " · Elenco " + short(squadValue(target)) + " · Saldo " + short(target.budget) + '</small></div><div class="tabs">' + tab("squad", "Elenco") + tab("lineup", "Escalação") + tab("coach", "Treinador") + tab("market", "Mercado de treinadores") + "</div></header>" + (teamsTab === "lineup" ? teamsLineup(target) : teamsTab === "coach" ? teamsCoach(target, coach) : teamsTab === "market" ? coachMarket(target) : teamsSquad(target)) + "</section></div>";
   }
   function training(club) {
     return centre.view(career, club);
@@ -38308,7 +38419,37 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       return "<li>" + esc(((_a3 = career.clubs[id2]) == null ? void 0 : _a3.name) || id2) + (from > to ? " subiu para a " : " caiu para a ") + to + "ª divisão</li>";
     }).join("") + "</ul>" : "") + "</details>";
   }
+  function ogHistory(club) {
+    const ledger = career.marketLedger.filter((entry) => ledgerFilter === "all" || entry.from === club.id || entry.to === club.id);
+    const rows = V2.coachRanking(career).filter((row2) => row2.human);
+    const meIndex = Math.max(0, career.coaches.findIndex((coach) => coach.clubId === club.id));
+    const me = rows.find((row2) => row2.key === "h:" + meIndex) || rows[0];
+    const st = (me == null ? void 0 : me.stats) || { g: 0, w: 0, d: 0, l: 0, gf: 0, ga: 0 };
+    const titles = career.history.reduce((sum, entry) => sum + entry.champions.length, 0);
+    const myTitles = ((me == null ? void 0 : me.titles) || []).length;
+    const hero = '<section class="og-feature og-history-hero" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="og-feature-glow" aria-hidden="true"></div><div class="og-history-me">' + ring((me == null ? void 0 : me.pct) || 0, 84) + '<div><small class="og-kicker">Sua trajetória · temporada ' + career.year + "</small><h2>" + esc((me == null ? void 0 : me.name) || "Treinador") + '</h2><span class="og-dim">' + crest(club, "tiny") + " " + esc(club.name) + '</span></div></div><div class="og-team-facts"><div><small>Jogos</small><b>' + (st.g || 0) + "</b></div><div><small>Campanha</small><b>" + (st.w || 0) + "V " + (st.d || 0) + "E " + (st.l || 0) + "D</b></div><div><small>Gols</small><b>" + (st.gf || 0) + ":" + (st.ga || 0) + "</b></div><div><small>Títulos</small><b>" + myTitles + "</b></div></div></section>";
+    const coaches = '<section class="og-panel"><h3>Treinadores da liga <small>' + rows.length + '</small></h3><ul class="og-coaches">' + rows.sort((x, y) => y.pct - x.pct || y.stats.g - x.stats.g).map((row2) => {
+      var _a2;
+      const where = row2.clubId ? career.clubs[row2.clubId] : null, coach = career.coaches[Number(row2.key.slice(2))];
+      const since = (_a2 = ((coach == null ? void 0 : coach.history) || []).at(-1)) == null ? void 0 : _a2.from;
+      return '<li class="' + (row2 === me ? "me" : "") + '">' + (where ? crest(where, "tiny") : '<span class="crest-free"></span>') + "<span><b>" + esc(row2.name) + "</b><small>" + esc(where ? where.name : "Sem clube") + (since ? " · desde " + since : "") + '</small></span><span class="og-coach-num"><b>' + pctText(row2.pct) + "</b><small>" + (row2.stats.g || 0) + " jogos · " + row2.titles.length + " títulos</small></span></li>";
+    }).join("") + "</ul></section>";
+    const awardsNow = career.complete && career.awards ? '<section class="og-panel"><h3>' + trophyIcon(18) + " Votação " + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id2, data]) => '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id2) + '"><b>' + esc(data.name) + "</b><span>Ver os melhores do campeonato</span></button>").join("") + "</div></section>" : "";
+    const seasons = '<section class="og-panel"><h3>' + trophyIcon(18) + " Títulos por temporada <small>" + titles + "</small></h3>" + (career.history.length ? career.history.slice().reverse().map((entry) => '<div class="og-season"><header><b>' + entry.year + "</b></header><ul>" + entry.champions.map((champion) => {
+      const hit = Object.values(career.clubs).find((x) => x.name === champion.club);
+      return "<li" + ((hit == null ? void 0 : hit.id) === club.id ? ' class="me"' : "") + "><small>" + esc(champion.competition) + "</small><span>" + (hit ? crest(hit, "tiny") : "") + "<b>" + esc(champion.club) + "</b></span></li>";
+    }).join("") + "</ul>" + (entry.awards ? '<div class="aw-history">' + Object.entries(entry.awards).map(([id2, data]) => {
+      var _a2, _b2, _c2, _d2;
+      return '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(entry.year + "@" + id2) + '"><b>' + esc(data.name) + "</b><span>Craque: " + esc(((_b2 = (_a2 = data.awards.craque) == null ? void 0 : _a2.nominees[0]) == null ? void 0 : _b2.name) || "—") + " · Artilheiro: " + esc(((_d2 = (_c2 = data.awards.artilheiro) == null ? void 0 : _c2.nominees[0]) == null ? void 0 : _d2.name) || "—") + "</span></button>";
+    }).join("") + "</div>" : "") + "</div>").join("") : '<p class="og-empty-note">Os campeões ficam registrados quando a temporada fecha.</p>') + "</section>";
+    const moves = '<section class="og-panel"><h3>Transferências <small>' + ledger.length + '</small><select data-input="ledger" aria-label="Filtro">' + option("mine", "Meu clube", ledgerFilter) + option("all", "Todas", ledgerFilter) + "</select></h3>" + (ledger.length ? '<ul class="og-moves">' + ledger.slice(0, 40).map((entry) => {
+      const from = career.clubs[entry.from], to = career.clubs[entry.to], mine = entry.to === club.id ? "in" : entry.from === club.id ? "out" : "";
+      return '<li class="' + mine + '"><span class="og-move-week">S' + entry.week + '</span><span class="og-move-who"><b>' + esc(entry.name) + "</b><small>" + (from ? crest(from, "tiny") + esc(from.name) : "—") + " → " + (to ? crest(to, "tiny") + esc(to.name) : "—") + (entry.loan ? " · empréstimo" : "") + '</small></span><b class="og-move-price">' + short(entry.price) + "</b></li>";
+    }).join("") + "</ul>" : '<p class="og-empty-note">Nenhuma transferência registrada.</p>') + "</section>";
+    return '<div class="og-page og-history"><div class="board-head"><h1>História</h1></div>' + hero + '<div class="og-cols"><div class="og-stack">' + awardsNow + seasons + coaches + "</div>" + moves + "</div></div>";
+  }
   function history(club) {
+    if (online) return ogHistory(club);
     const ledger = career.marketLedger.filter((entry) => ledgerFilter === "all" || entry.from === club.id || entry.to === club.id);
     const current = career.complete && career.awards ? '<section class="panel"><h3>' + trophyIcon(18) + " Votação " + career.awards.year + '</h3><div class="aw-history">' + Object.entries(career.awards.leagues).map(([id2, data]) => '<button type="button" class="aw-row" data-action="awards-open" data-value="' + esc(id2) + '"><b>' + esc(data.name) + "</b><span>Ver os melhores do campeonato</span></button>").join("") + "</div></section>" : "";
     return '<div class="board-head"><h1>História</h1></div><div class="tables-grid"><div class="stack">' + current + (career.history.length ? career.history.map((entry) => '<section class="panel"><h3>Campeões · ' + entry.year + "</h3>" + tableMarkup(["Competição", "Clube"], entry.champions.map((champion) => row([esc(champion.competition), "<b>" + esc(champion.club) + "</b>"])), "grid-table") + archivedLeague(entry, club) + (entry.awards ? '<div class="aw-history"><h4>' + trophyIcon(16) + " Melhores do campeonato</h4>" + Object.entries(entry.awards).map(([id2, data]) => {
