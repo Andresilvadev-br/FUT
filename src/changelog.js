@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.2',
+    date: '2026-12-20',
+    title: "Online: Elenco, Escalação e Mercado no visual novo",
+    summary: "Elenco, Escalação e Mercado do modo online agora seguem o visual da Central do Clube.",
+    highlights: [],
+    novidades: ["Elenco online: números do elenco (força, energia, idade e valor), alertas com atalho (lesões, cansaço, contratos) e filtro por setor.", "Mercado online: saldo, janela, observados e propostas no topo, abas em destaque e filtros no novo visual."],
+    melhorias: ["Escalação online com banco, disponíveis e tática no mesmo visual escuro da Central."],
+    otimizacoes: [],
+    correcoes: ["Elenco online no computador: a coluna lateral do clube aparecia espremida e embaralhada."],
+  },
+  {
     version: '2.26.1',
     date: '2026-12-20',
     title: 'Online: Agenda, Competições, Finanças e excluir ligas',

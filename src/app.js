@@ -1001,7 +1001,7 @@
   function playerTable(club, options = {}) {
     const lineup = options.own ? new Set(V2.lineUp(club).map(player => player.id)) : null;
     const top = stars(club);
-    const players = [...club.players].sort((a, b) => {
+    const players = (options.filter ? club.players.filter(options.filter) : [...club.players]).sort((a, b) => {
       const x = sortValue(a, sortKey), y = sortValue(b, sortKey);
       const numericDesc = !['pos', 'name', 'side', 'traits'].includes(sortKey);
       const base = typeof x === 'string' ? x.localeCompare(y, 'pt-BR') : x - y;
@@ -1261,13 +1261,53 @@
     const tabs = [['busca', 'Buscar'], ['observados', 'Observados'], ['livres', 'Livres'], ['propostas', 'Propostas (' + (V2.marketOffers(career, club.id).length + ocOffers().length) + ')']].map(([id, label]) =>
       btn(label, 'market-tab', id, 'subtab' + (id === marketTab ? ' on' : ''))).join('');
     const searching = marketTab === 'livres' ? '<input type="search" data-input="mk-q" aria-label="Buscar jogador livre" value="' + esc(market.q) + '">' : marketTab === 'propostas' ? '' : filters;
+    if (online) {
+      const offers = V2.marketOffers(career, club.id).length + ocOffers().length, watching = (club.watch || []).length;
+      const ogTabs = [['busca', 'Buscar', ''], ['observados', 'Observados', watching], ['livres', 'Livres', (career.freeAgents || []).length], ['propostas', 'Propostas', offers]].map(([id, label, k]) =>
+        '<button type="button" role="tab" class="og-chip' + (id === marketTab ? ' on' : '') + (id === 'propostas' && offers ? ' hot' : '') + '" aria-selected="' + (id === marketTab) + '" data-action="market-tab" data-value="' + id + '">' + label + (k !== '' ? ' <small>' + k + '</small>' : '') + '</button>').join('');
+      return '<div class="market fill og-page og-market"><div class="board-head"><h1>Mercado</h1></div>' +
+        '<div class="og-kpis"><div><small>Saldo<span class="og-wide"> para contratar</span></small><b>' + money(club.budget) + '</b></div><div><small>Janela</small><b class="' + (window ? 'og-ok' : 'og-off') + '">' + (window ? esc(window[0].toUpperCase() + window.slice(1)) : 'Fechada') + '</b></div>' +
+        '<div><small>Observados</small><b>' + watching + '</b></div><div><small>Propostas</small><b>' + offers + (offers ? '<em> aguardando</em>' : '') + '</b></div></div>' +
+        '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + '</div>' + searching + '<div id="market-results">' + marketContent(club) + '</div></div>';
+    }
     return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + '</nav><small>' +
       (window ? 'Janela ' + window : 'Janela fechada') + ' · Saldo <b>' + money(club.budget) + '</b></small></header>' +
       searching + '<div id="market-results">' + marketContent(club) + '</div></div>';
   }
 
   /* ---------- carreira: telas ---------- */
+  // Elenco online: números do elenco, alertas que pedem ação e filtro por setor em cima da mesma tabela do jogo.
+  let ogSquadPos = '';
+  const OG_SECTORS = [['', 'Todos'], ['G', 'Goleiros'], ['L', 'Laterais'], ['Z', 'Zagueiros'], ['M', 'Meias'], ['A', 'Atacantes']];
+  function ogSquad(club) {
+    const lineup = V2.lineUp(club), n = club.players.length;
+    const avg = Math.round(club.players.reduce((sum, player) => sum + player.fitness, 0) / Math.max(1, n));
+    const age = (club.players.reduce((sum, player) => sum + player.age, 0) / Math.max(1, n)).toFixed(1).replace('.', ',');
+    const force = F(lineup.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, lineup.length));
+    const out = club.players.filter(player => statusOf(player)).length;
+    const tired = club.players.filter(player => player.fitness < 80).length;
+    const ending = club.players.filter(player => player.contract <= 1 && !player.precontract && !player.retiring).length;
+    const loans = club.players.filter(player => player.loan).length;
+    const alerts = [
+      out && ['warn', out + (out === 1 ? ' fora (lesão ou suspensão)' : ' fora (lesão ou suspensão)'), 'view', 'lineup', 'Escalação'],
+      tired && ['', tired + (tired === 1 ? ' jogador cansado' : ' jogadores cansados'), 'view', 'training', 'CT'],
+      ending && ['', ending + (ending === 1 ? ' contrato termina' : ' contratos terminam') + ' nesta temporada', 'og-fin-contracts', '', 'Contratos'],
+      loans && ['', loans + (loans === 1 ? ' emprestado' : ' emprestados') + ' para o seu clube'],
+    ].filter(Boolean);
+    if (ogSquadPos && !club.players.some(player => baseCode(player) === ogSquadPos)) ogSquadPos = '';
+    const chips = '<div class="og-chips" role="tablist" aria-label="Setor">' + OG_SECTORS.map(([id, label]) => {
+      const k = id ? club.players.filter(player => baseCode(player) === id).length : n;
+      return '<button type="button" role="tab" class="og-chip' + (ogSquadPos === id ? ' on' : '') + '" aria-selected="' + (ogSquadPos === id) + '" data-action="og-squad-pos" data-value="' + id + '">' + label + ' <small>' + k + '</small></button>';
+    }).join('') + '</div>';
+    return '<div class="og-page og-squad"><div class="board-head"><h1>Elenco</h1></div>' +
+      '<div class="og-kpis og-kpis-5"><div><small>Jogadores</small><b>' + n + '<em class="og-wide"> · ' + lineup.length + ' titulares</em></b></div><div><small>Força<span class="og-wide"> dos titulares</span></small><b>' + force + '</b></div>' +
+      '<div><small>Energia<span class="og-wide"> média</span></small><b>' + avg + '%</b><i class="og-meter' + (avg < 80 ? ' mid' : '') + '"><i style="width:' + avg + '%"></i></i></div><div><small>Idade média</small><b>' + age + '<em> anos</em></b></div>' +
+      '<div><small>Valor do elenco</small><b>' + short(squadValue(club)) + '</b></div></div>' +
+      (alerts.length ? '<ul class="og-alerts">' + alerts.map(([tone, text, action, value, label]) => '<li class="' + tone + '"><i aria-hidden="true"></i><span>' + esc(text) + '</span>' + (action ? btn(label, action, value, 'small') : '') + '</li>').join('') + '</ul>' : '') +
+      chips + playerTable(club, { own: true, filter: ogSquadPos ? player => baseCode(player) === ogSquadPos : null }) + '</div>';
+  }
   function squad(club) {
+    if (online) return ogSquad(club);
     const lineup = V2.lineUp(club);
     const avg = Math.round(club.players.reduce((sum, player) => sum + player.fitness, 0) / club.players.length);
     return '<div class="board-head"><h1>Elenco</h1><div class="head-facts"><span>' + count(club.players.length, 'jogador', 'jogadores') + '</span><span>Força média dos titulares <b>' +
@@ -4784,7 +4824,7 @@
     if (!club) return freePage();
     const pages = { overview: onlineOverview, squad, lineup: lineupView, postgame: postGameView, agenda, tables, teams, market: marketView, training, base: baseView, finances, ranking: rankingView, history, nation: nationView, stadium: stadiumView };
     if (view === 'nation' && !myNation()) view = 'squad';
-    return careerFrame(club, '<div class="game-body' + (view === 'squad' ? ' with-info squad-side' : '') + '">' + clubPanel(club) +
+    return careerFrame(club, '<div class="game-body' + (view === 'squad' && !online ? ' with-info squad-side' : '') + '">' + clubPanel(club) +
       '<main class="board">' + pages[view](club) + '</main>' + infoPanel(club) + '</div>') +
       modalMarkup(club) + storyMarkup() + '<div id="live">' + liveMarkup() + '</div>';
   }
@@ -5876,6 +5916,8 @@
       case 'oc-unready': if (online) await onlineReady(false); break;
       case 'oc-watch': await onlineWatch(); return;
       case 'oc-stop-watch': await onlineStopWatching(); return;
+      case 'og-squad-pos': ogSquadPos = value || ''; render(); break;
+      case 'og-fin-contracts': financeTab = 'contratos'; finFresh = true; view = 'finances'; render(); break;
       case 'og-agenda-comp': ogAgendaComp = value || ''; render(); break;
       case 'og-comp-open': currentCompetition = value || ''; view = 'tables'; render(); break;
       case 'oc-switch': { if (!online || value === online.id) break; if (online.queue.length) await onlineSync(); await playOnline(value); break; }

@@ -429,3 +429,97 @@
 .og-shell .button.danger:hover, .oc-delete .button.danger:hover { background:#e85656; }
 .og-shell .button.og-del { color:#ff8a8a; border-color:rgba(255,92,92,.35); }
 .og-shell .button.og-del:hover { background:rgba(255,72,72,.12); }
+
+/* ---------- Elenco online ---------- */
+.og-kpis.og-kpis-5 { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.og-meter.mid > i { background:linear-gradient(90deg,var(--og-amber),var(--og-lime)); }
+.world-game .og-chip small { margin-left:4px; padding:1px 7px; border-radius:999px; background:#ffffff12; color:var(--og-dim); font-size:.72rem; font-weight:800; }
+.world-game .og-chip.on small { background:#c4f76a2e; color:var(--og-lime); }
+.og-alerts { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:8px; }
+.og-alerts li { display:flex; align-items:center; gap:10px; min-width:0; padding:8px 8px 8px 12px; border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); color:var(--og-ink); font-size:.86rem; }
+.og-alerts li > i { flex:none; width:8px; height:8px; border-radius:50%; background:var(--og-cyan); box-shadow:0 0 0 3px #4fe3d122; }
+.og-alerts li.warn > i { background:var(--og-amber); box-shadow:0 0 0 3px #f5b44a26; }
+.og-alerts li > span { flex:1; min-width:0; }
+.world-game .og-alerts .button { min-height:32px !important; padding:4px 12px; font-size:.8rem; }
+/* Tabela de jogadores (Elenco, Mercado, Times) no visual online */
+.world-game .og-page .table-wrap { border-radius:var(--og-r3); border:1px solid var(--og-line); background:var(--og-s1); overflow:hidden; }
+.world-game .og-page .squad-table { border-collapse:separate; border-spacing:0; }
+.world-game .og-page .squad-table thead th { position:sticky; top:0; z-index:1; background:var(--og-s2) !important; color:var(--og-dim); border:0 !important; border-bottom:1px solid var(--og-line) !important; font-size:.68rem; letter-spacing:.07em; }
+.world-game .og-page .squad-table thead .sort { color:inherit; }
+.world-game .og-page .squad-table thead .sort.on { color:var(--og-lime); }
+.world-game .og-page .squad-table tbody td { border:0 !important; border-bottom:1px solid #ffffff08 !important; background:none; color:var(--og-ink); }
+.world-game .og-page .squad-table tbody tr:nth-child(even) td { background:#ffffff04; }
+.world-game .og-page .squad-table tbody tr { transition:background var(--og-fast); }
+.world-game .og-page .squad-table tbody tr:hover td { background:#4fe3d10d; }
+.world-game .og-page .squad-table tbody tr.picked td { background:color-mix(in srgb, var(--og-lime) 12%, transparent); }
+.world-game .og-page .squad-table .chip { border-radius:999px; padding:1px 9px; font-weight:800; font-size:.7rem; border:0; }
+.world-game .og-page .squad-table .chip.on { background:#c4f76a24; color:var(--og-lime); }
+.world-game .og-page .squad-table .chip.out { background:#ff7a6e24; color:var(--og-red); }
+.world-game .og-page .squad-table .chip.warn, .world-game .og-page .squad-table .chip.loan { background:#f5b44a24; color:var(--og-amber); }
+.world-game .og-page .squad-table .trait { border-radius:6px; background:var(--og-s3); border-color:transparent; color:var(--og-dim); }
+.world-game .og-squad .squad-wrap { max-height:none; }
+@media (max-width:1100px) { .og-kpis.og-kpis-5 { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:760px) {
+  .og-kpis.og-kpis-5 { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
+  .og-kpis.og-kpis-5 > div { grid-column:span 2; padding:8px 10px; gap:2px; border-radius:var(--og-r2); }
+  .og-kpis.og-kpis-5 > div:nth-child(n+4) { grid-column:span 3; }
+  .og-kpis.og-kpis-5 small { font-size:.6rem; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .og-kpis.og-kpis-5 b { font-size:1rem; }
+  .og-kpis.og-kpis-5 em { font-size:.68rem; }
+  .world-game .og-page .squad-table thead th { letter-spacing:0; font-size:.62rem; }
+  .world-game .og-wide { display:none; }
+  .og-alerts { grid-template-columns:minmax(0,1fr); }
+}
+
+/* ---------- Escalação online ---------- */
+.world-game .head-facts span { border-radius:999px; background:var(--og-s1); border-color:var(--og-line-2); color:var(--og-dim); padding:6px 12px; }
+.world-game .head-facts b { color:var(--og-lime); }
+.world-game .bench.lists { background:var(--og-s1); border:1px solid var(--og-line); border-radius:var(--og-r3); }
+.world-game .bench.lists .list-head, .world-game .bench.lists .list-head + .drop-list + .list-head { background:var(--og-s2); padding:8px 12px; border-bottom:1px solid var(--og-line); }
+.world-game .bench.lists .list-head + .drop-list + .list-head { border-top:1px solid var(--og-line); }
+.world-game .list-head h3 { font-size:.86rem; font-weight:800; color:var(--og-ink); }
+.world-game .list-head h3::before { content:''; width:8px; height:8px; border-radius:50%; background:var(--og-lime); align-self:center; box-shadow:0 0 0 3px #c4f76a22; }
+.world-game .list-head + .drop-list + .list-head h3::before { background:var(--og-cyan); box-shadow:0 0 0 3px #4fe3d122; }
+.world-game .list-head small { color:var(--og-dim); }
+.world-game .drop-list { padding:8px; gap:4px 6px; }
+.world-game .drop-list .gp { border-radius:var(--og-r2); }
+.world-game .drop-list.drop-hover { background:#c4f76a12; }
+.world-game .tactic-box, .world-game .lineup-side .panel { background:var(--og-s1); border:1px solid var(--og-line); border-radius:var(--og-r3); color:var(--og-ink); }
+.world-game .tactic-box .field, .world-game .lineup-side .field { color:var(--og-dim); font-size:.74rem; font-weight:750; }
+.world-game .tactic-box select, .world-game .tactic-box input, .world-game .lineup-side select, .world-game .lineup-side input { background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); color:var(--og-ink); min-height:40px; }
+.world-game .tactic-box select:focus, .world-game .tactic-box input:focus { outline:2px solid var(--og-lime); outline-offset:1px; }
+.world-game .opponent { background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); }
+.world-game .opponent small { color:var(--og-dim); }
+.world-game .lineup-side .button, .world-game .tactic-box .button { border-radius:var(--og-r2); background:var(--og-s2); border:1px solid var(--og-line-2); color:var(--og-ink); font-weight:800; }
+.world-game .lineup-side .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; }
+.world-game .pitch-wrap { border-radius:var(--og-r3); }
+.world-game .lineup-help, .world-game .fit-legend { color:var(--og-dim); }
+
+/* ---------- Mercado online ---------- */
+.world-game .og-page.og-market { display:flex; flex-direction:column; }
+.world-game .og-market > * { flex:none; }
+.world-game .og-market > #market-results { flex:1 1 auto; min-height:0; }
+.world-game .og-chip.hot small { background:var(--og-amber); color:#2a1a00; }
+.og-kpis b.og-ok { color:var(--og-lime); } .og-kpis b.og-off { color:var(--og-red); }
+.world-game .og-market .mkf { background:var(--og-s1); border-color:var(--og-line); border-radius:var(--og-r3); }
+.world-game .og-market .mkf-search { background:var(--og-s2); border-color:var(--og-line-2); border-radius:var(--og-r2); }
+.world-game .og-market .mkf-toggle { border-radius:var(--og-r2); background:var(--og-s2); border-color:var(--og-line-2); color:var(--og-ink); }
+.world-game .og-market .mkf-toggle b { background:var(--og-lime); color:var(--og-lime-ink); }
+.world-game .og-market .mkf-chip { border-radius:999px; background:var(--og-s2); border-color:var(--og-line-2); color:var(--og-dim); }
+.world-game .og-market .mkf-chip.on { background:color-mix(in srgb, var(--og-lime) 16%, var(--og-s1)); border-color:var(--og-lime); color:var(--og-ink); }
+.world-game .og-market .mkf-group { border-color:var(--og-line); border-radius:var(--og-r2); }
+.world-game .og-market .mkf-label, .world-game .og-market .mkf-group legend, .world-game .og-market .mkf-field > span { color:var(--og-dim); }
+.world-game .og-market select { background:var(--og-s2); border-color:var(--og-line-2); border-radius:var(--og-r2); color:var(--og-ink); }
+.world-game .og-market .mkf-tag { border-radius:999px; background:#c4f76a1f; color:var(--og-lime); border-color:#c4f76a55; }
+.world-game .og-market .mkf-done { background:var(--og-lime); color:var(--og-lime-ink); border-radius:var(--og-r2); }
+.world-game .og-market .market-table .button.small { border-radius:999px; min-height:28px; }
+.world-game .og-market .market-table .button.small:not(.primary) { background:var(--og-s2); border:1px solid var(--og-line-2); color:var(--og-ink); }
+.world-game .og-market .pager .button { border-radius:var(--og-r2); }
+.world-game .og-market .grid-table { border-radius:var(--og-r3); overflow:hidden; background:var(--og-s1); }
+.world-game .og-market .grid-table th { background:var(--og-s2) !important; color:var(--og-dim); border:0 !important; }
+.world-game .og-market .grid-table td { border:0 !important; border-bottom:1px solid #ffffff08 !important; }
+@media (max-width:760px) {
+  .world-game .og-market .og-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); gap:6px; }
+  .world-game .og-market .og-kpis > div { padding:8px 10px; border-radius:var(--og-r2); }
+  .world-game .og-market .og-kpis b { font-size:1rem; }
+}
