@@ -76,6 +76,25 @@ export async function clubs(env, auth, id, code) {
   return { country: code, clubs: await countryClubs(env, row.catalog_version, code) };
 }
 
+// Só os escudos de um país (≈7 KB cada): a sala de espera, a lista de ligas e a entrada na liga mostram os escudos
+// sem esperar o pacote completo de imagens da carreira (escudos + uniformes, vários MB).
+const crestCache = new Map();
+export async function crests(env, auth, id, code) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (!JSON.parse(row.countries).includes(code)) fail(400, 'bad_country', 'Este país não está na carreira.');
+  const key = row.catalog_version + ':' + code;
+  if (!crestCache.has(key)) {
+    const list = await readGz(env.SAVES, catalogKey(row.catalog_version, 'pais-' + code));
+    if (!list) fail(400, 'bad_country', 'País fora do banco online.');
+    const map = {};
+    for (const club of Object.values(list)) if (typeof club.crest === 'string' && club.crest.startsWith('data:image/')) map[club.id] = club.crest;
+    const packed = await new Response(new Blob([JSON.stringify(map)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+    if (crestCache.size > 8) crestCache.delete(crestCache.keys().next().value);
+    crestCache.set(key, packed);
+  }
+  return new Response(crestCache.get(key), { headers: { 'Content-Type': 'application/gzip', 'Cache-Control': 'private, max-age=86400' } });
+}
+
 export async function create(req, env, auth, input) {
   await rateLimit(env, 'career-create:' + auth.accountId, 10, 86_400_000);
   const info = await manifest(env);

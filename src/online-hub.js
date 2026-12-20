@@ -42,7 +42,7 @@ globalThis.BrasfcOnlineHub = (() => {
   function crestFor(career, id, name, color, size) {
     const h = C().hub();
     const own = h.clubInfo(career, id);
-    const info = { id, name: own?.name || name || id || '?', color: own?.color || color || null, crest: media.get(career.id)?.[id]?.crest || undefined };
+    const info = { id, name: own?.name || name || id || '?', color: own?.color || color || null, crest: media.get(career.id)?.[id]?.crest || own?.crest || undefined };
     return h.crest(id, info, size);
   }
   function loadMedia(careers) {

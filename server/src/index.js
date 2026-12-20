@@ -41,6 +41,7 @@ const routes = [
   ['GET', /^\/v1\/careers\/catalog$/, async (req, env) => json(await careers.catalogInfo(env))],
   ['POST', /^\/v1\/careers\/join$/, async (req, env) => json(await careers.join(req, env, await auth.authenticate(req, env), await body(req, 8 * 1024)))],
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)$/, async (req, env, m) => json(await careers.get(env, await auth.authenticate(req, env), m[1]))],
+  ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/crests$/, async (req, env, m) => careers.crests(env, await auth.authenticate(req, env), m[1], new URL(req.url).searchParams.get('country') || '')],
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/clubs$/, async (req, env, m) => json(await careers.clubs(env, await auth.authenticate(req, env), m[1], new URL(req.url).searchParams.get('country') || ''))],
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/settings$/, async (req, env, m) => json(await careers.settings(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/club$/, async (req, env, m) => json(await careers.pickClub(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],

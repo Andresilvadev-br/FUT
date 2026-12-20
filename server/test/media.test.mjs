@@ -46,10 +46,22 @@ test('o estado oficial não leva imagens; /media entrega escudos e uniformes à 
   assert.ok(!after.includes('data:image/'));
 });
 
+test('/crests entrega só os escudos do país, sem os uniformes', async () => {
+  const res = await env.call('GET', `/v1/careers/${id}/crests?country=BRA`, { token: a.accessToken, binary: true });
+  assert.equal(res.status, 200);
+  const map = JSON.parse(gunzipSync(res.data));
+  assert.equal(map['bra-1-1'], PNG);
+  assert.ok(Object.keys(map).length > 10);
+  assert.ok(!JSON.stringify(map).includes('kit'));
+  assert.equal((await env.call('GET', `/v1/careers/${id}/crests?country=ARG`, { token: a.accessToken })).data.error, 'bad_country');
+});
+
 test('quem não é da carreira não baixa as imagens', async () => {
   const b = (await env.call('POST', '/v1/auth/register', { ip: '10.8.0.2', body: { username: 'intruso', displayName: 'X', password: 'Escudos#2026', device: { platform: 'web', name: 'PC' } } })).data;
   const r = await env.call('GET', `/v1/careers/${id}/media`, { token: b.accessToken, binary: true });
   assert.ok([401, 403, 404].includes(r.status), String(r.status));
+  const c = await env.call('GET', `/v1/careers/${id}/crests?country=BRA`, { token: b.accessToken, binary: true });
+  assert.ok([401, 403, 404].includes(c.status), String(c.status));
 });
 
 test('stripMedia: carreira antiga perde as imagens de clubes, seleções e escudos de seleção, sem mexer no resto', () => {

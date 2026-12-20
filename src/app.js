@@ -221,8 +221,8 @@
     return '<option value="' + esc(value) + '"' + (String(value) === String(expected) ? ' selected' : '') + '>' + esc(label) + '</option>';
   }
   // Online: escudos e uniformes ficam fora do estado oficial e chegam à parte (onlineMedia), já em cache no aparelho.
-  let onlineMedia = null;
-  const pic = (club, key) => club?.[key] || (onlineMedia && club ? onlineMedia[club.id]?.[key] : '') || '';
+  let onlineMedia = null, onlineCrests = null;
+  const pic = (club, key) => club?.[key] || (onlineMedia && club ? onlineMedia[club.id]?.[key] : '') || (key === 'crest' && onlineCrests && club ? onlineCrests[club.id] : '') || '';
   function crest(club, size = '') {
     const code = club.name.split(/\s+/).filter(word => word.length > 2 || /^[A-Z]{2,}$/.test(word)).slice(0, 3).map(word => word[0]).join('').toUpperCase() || club.name.slice(0, 2).toUpperCase();
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
@@ -5327,7 +5327,7 @@
     clearInterval(online.poll); clearInterval(online.clockTimer);
     online.socket?.close();
     online = null;
-    onlineMedia = null;
+    onlineMedia = null; onlineCrests = null;
     document.documentElement.classList.remove('online-career');
   }
   async function playOnline(id) {
@@ -5350,6 +5350,8 @@
     const room = online;
     online.socket = OC().connect(id, event => { if (online === room) onlineEvent(event); });
     // Escudos e uniformes em segundo plano: a liga abre na hora (iniciais coloridas) e as imagens entram quando chegam.
+    // Escudos primeiro (pacote pequeno, quase sempre já no aparelho); uniformes chegam com o pacote completo.
+    if (onlineCrests?.__id !== id) { onlineCrests = null; OC().crestsFor?.(id).then(map => { if (online === room && Object.keys(map).length) { onlineCrests = Object.assign(Object.create(null), map, { __id: id }); if (!onlineMedia) render(); } }).catch(() => {}); }
     if (onlineMedia?.__id !== id) { onlineMedia = null; OC().media?.(id).then(map => { if (online === room) { onlineMedia = Object.assign(Object.create(null), map, { __id: id }); render(); } }).catch(() => {}); }
     online.clockTimer = setInterval(() => {
       if (!online || route !== 'career') return;
@@ -5791,7 +5793,12 @@
     brk: online?.live?.brk, released: online?.live?.released, matches: live?.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean) }));
   window.BrasfcOnlineCareer?.setApp({
     play: id => playOnline(id).catch(fail),
-    crest: (id, info, size = 'small') => { const club = activeCatalog().clubs?.[id] || (info?.name ? info : null); return club ? crest(club, size) : ''; },
+    crest: (id, info, size = 'small') => {
+      // Banco deste aparelho primeiro; sem escudo nele (banco público), vale o escudo do banco online.
+      const local = activeCatalog().clubs?.[id];
+      const club = local ? (pic(local, 'crest') || !info?.crest ? local : { ...local, crest: info.crest }) : (info?.name ? info : null);
+      return club ? crest(club, size) : '';
+    },
     leagueName: (code, number) => activeCatalog().leagues?.[code]?.divisions?.find(d => d.number === number)?.name,
     money: value => money(value),
     announce: (message, error) => announce(message, error),

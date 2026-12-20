@@ -69,6 +69,8 @@ globalThis.BrasfcOnlineCareer = (() => {
   async function clubsOf(career, code) {
     const key = career.id + ':' + code;
     if (!lobby.clubs[key]) lobby.clubs[key] = (await call('GET', `/v1/careers/${career.id}/clubs?country=${encodeURIComponent(code)}`)).data.clubs;
+    // Escudos do país em segundo plano: a lista aparece já com as cores e os escudos entram quando chegam.
+    if (!crestsLoaded.has(crestKey(career, code))) crestPack(career, code).then(() => rerender()).catch(() => {});
     return lobby.clubs[key];
   }
   const clubName = (career, id) => {
@@ -104,7 +106,13 @@ globalThis.BrasfcOnlineCareer = (() => {
   const modeText = c => c.schedule?.kind === 'sequence' ? 'Sessão · ' + c.schedule.roundsPerDay + ' rodadas a partir de ' + c.schedule.times[0] + ' · a cada ' + c.schedule.intervalMinutes + ' min' : c.schedule?.kind === 'marathon' ? 'Maratona · início às ' + c.schedule.times[0] + ' · pausa de ' + c.schedule.intervalMinutes + ' min' : MODES[c.mode] + (c.schedule?.times?.length ? ' · ' + c.schedule.roundsPerDay + (c.schedule.roundsPerDay > 1 ? ' rodadas' : ' rodada') + ' por dia (' + c.schedule.times.join(', ') + ')' : ' · a rodada roda quando todos confirmam');
   const hue = name => [...String(name || '?')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
   const face = (name, extra = '') => '<span class="ocw-face' + extra + '" style="--h:' + hue(name) + '" aria-hidden="true">' + esc(String(name || '?').trim().slice(0, 1).toUpperCase()) + '</span>';
-  const clubInfo = (career, id) => { for (const code of career.countries) { const club = lobby.clubs[career.id + ':' + code]?.find(c => c.id === id); if (club) return club; } return null; };
+  const clubInfo = (career, id) => {
+    for (const code of career.countries) {
+      const club = lobby.clubs[career.id + ':' + code]?.find(c => c.id === id);
+      if (club) { const crest = club.crest || crestsLoaded.get(crestKey(career, code))?.[id]; return crest ? { ...club, crest } : club; }
+    }
+    return null;
+  };
   const crestOf = (career, id, size = 'small') => app?.crest ? app.crest(id, clubInfo(career, id), size) : '';
   const stagger = i => ' style="--d:' + Math.min(i, 12) * 45 + 'ms"';
   function listView() {
@@ -382,6 +390,37 @@ globalThis.BrasfcOnlineCareer = (() => {
     task.catch(() => mediaMemo.delete(id));
     return task;
   }
+  // Escudos por país (pacote pequeno, guardado no aparelho): sala de espera, lista de ligas e entrada na liga.
+  const crestPacks = new Map(), crestsLoaded = new Map();
+  const crestKey = (career, code) => (career.catalogVersion || career.catalog_version || '') + ':' + code;
+  function crestPack(career, code) {
+    const key = crestKey(career, code);
+    if (!crestPacks.has(key)) {
+      const task = (async () => {
+        const store = 'escudos:' + key;
+        const cached = await idb(await mediaStore('readonly'), db => db.get(store));
+        let map = cached && typeof cached === 'object' ? cached : null;
+        if (!map) {
+          const res = await call('GET', `/v1/careers/${career.id}/crests?country=${encodeURIComponent(code)}`, { response: true });
+          if (!res.ok) throw Error('Não foi possível baixar os escudos.');
+          map = JSON.parse(await O().gunzip(res.body));
+          if (Object.keys(map).length) idb(await mediaStore('readwrite'), db => db.put(map, store));
+        }
+        crestsLoaded.set(key, map);
+        return map;
+      })();
+      crestPacks.set(key, task);
+      task.catch(() => crestPacks.delete(key));
+    }
+    return crestPacks.get(key);
+  }
+  // Todos os escudos dos países de uma carreira (por id da carreira), para a liga abrir já com escudos.
+  async function crestsFor(id) {
+    const career = lobby.careers.find(c => c.id === id) || (lobby.open?.id === id ? lobby.open : null);
+    if (!career?.countries?.length) return {};
+    const maps = await Promise.all(career.countries.map(code => crestPack(career, code).catch(() => ({}))));
+    return Object.assign({}, ...maps);
+  }
   const settings = (id, halfSeconds) => call('PUT', `/v1/careers/${id}/settings`, { body: {halfSeconds} }).then(r => r.data);
   const summary = id => call('GET', `/v1/careers/${id}/summary`).then(r => r.data);
   const commands = (id, list, baseVersion) => call('POST', `/v1/careers/${id}/commands`, { body: { commands: list, baseVersion } }).then(r => r.data);
@@ -525,5 +564,5 @@ globalThis.BrasfcOnlineCareer = (() => {
   const hub = () => ({ lobby, countryName, clubInfo, modeText, face, crest: (id, info, size) => app?.crest ? app.crest(id, info, size) : '', crestOf, now: () => Date.now() + (lobby.clock || 0), money: n => app?.money ? app.money(n) : String(n) });
   // Só o que já está no aparelho (a Central nunca baixa os 4 MB de escudos de uma carreira que não foi aberta).
   const cachedMedia = async id => mediaMemo.has(id) ? mediaMemo.get(id).catch(() => null) : idb(await mediaStore('readonly'), store => store.get(id));
-  return { hub, cachedMedia, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+  return { hub, cachedMedia, crestsFor, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
 })();
