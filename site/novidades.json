@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.12",
+  "date": "2026-12-20",
+  "title": "Imersão online: notícias, atividades e pressão da diretoria",
+  "summary": "A Central do clube online ganha notícias, atividades da liga, situação no cargo com ultimato de meta e prazo, negócios concluídos no Mercado e o treinador de cada clube nas tabelas.",
+  "items": [
+   "Central de notícias: manchetes variadas a partir de fatos reais da carreira (transferências, clássicos, zebras, goleadas, eliminações, sequências, títulos, demissões e ultimatos), com prioridade para os treinadores humanos.",
+   "Central de atividades: linha do tempo da liga com filtros de jogos, mercado, treinadores e diretoria.",
+   "Situação no cargo: risco de demissão, confiança da diretoria, meta da temporada e últimas avaliações."
+  ]
+ },
+ {
   "version": "2.26.11",
   "date": "2026-12-20",
   "title": "Limite de treinadores ajustável",
@@ -29,17 +40,6 @@
    "Evolução dos titulares de 2 a 5 pontos por temporada, com limite anual de 5",
    "Afinidade tática e bônus de boa fase limitados a 2 pontos",
    "Nome da formação dos titulares no painel do clube"
-  ]
- },
- {
-  "version": "2.26.8",
-  "date": "2026-12-20",
-  "title": "Online com cara de jogo no celular",
-  "summary": "O modo online no celular em pé ficou compacto: menu embaixo, topo numa linha e sem zoom ao digitar.",
-  "items": [
-   "Menu do online fixo embaixo da tela no celular, com ícone e nome",
-   "Topo do online numa linha só: clube, caixa, relógio da rodada e botão principal",
-   "Textos, botões e listas mais compactos no celular, sem títulos grandes"
   ]
  }
 ]

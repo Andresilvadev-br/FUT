@@ -5535,6 +5535,72 @@ html.online-career[data-mob="port"] .og-climate ul { grid-template-columns:1fr 1
 html.online-career[data-mob="port"] .og-climate li { padding:8px 9px; gap:4px 6px; }
 html.online-career[data-mob="port"] .og-climate li > div small { display:none; }
 html.online-career[data-mob="port"] .og-climate li > div b { font-size:.8rem; }
+/* Imersão online: situação no cargo, notícias, atividades, negócios concluídos e treinador na tabela. */
+.og-cols-climate { align-items:start; }
+.og-board { --tone:var(--og-lime); }
+.og-board.t-mid { --tone:#e6c35a; } .og-board.t-warn { --tone:var(--og-amber); } .og-board.t-bad { --tone:var(--og-red); }
+.og-board-top { display:grid; grid-template-columns:auto minmax(0,1fr); gap:14px; align-items:center; }
+.og-risk { --v:0; width:108px; aspect-ratio:1; border-radius:50%; display:grid; place-content:center; text-align:center; position:relative;
+  background:radial-gradient(closest-side,var(--og-s1) 76%,transparent 77%), conic-gradient(var(--tone) calc(var(--v) * 1%), #ffffff14 0); animation:ogRiskIn .7s var(--og-ease) both; }
+.og-risk b { font-size:1.5rem; font-variant-numeric:tabular-nums; color:var(--tone); line-height:1; }
+.og-risk small { font-size:.62rem; color:var(--og-dim); text-transform:uppercase; letter-spacing:.06em; font-weight:800; max-width:70px; }
+@keyframes ogRiskIn { from { opacity:0; transform:scale(.86) rotate(-20deg); } to { opacity:1; transform:none; } }
+.og-board-facts { display:grid; gap:8px; min-width:0; }
+.og-board-facts > div { display:grid; gap:1px; min-width:0; } .og-board-facts small { color:var(--og-dim); font-size:.72rem; } .og-board-facts b { font-size:.92rem; overflow-wrap:anywhere; }
+.og-ult { margin-top:12px; padding:12px; border-radius:var(--og-r2); background:color-mix(in srgb,var(--og-red) 12%,transparent); border:1px solid color-mix(in srgb,var(--og-red) 40%,transparent); display:grid; gap:8px; }
+.og-ult header { display:grid; gap:2px; } .og-ult header b { display:flex; align-items:center; gap:6px; color:var(--og-red); } .og-ult header small { font-weight:750; font-size:.9rem; }
+.og-ult-bar { height:10px; border-radius:99px; background:#ffffff14; overflow:hidden; }
+.og-ult-bar > i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--og-amber),var(--og-lime)); transform-origin:left; animation:ogGrow .8s var(--og-ease) both; }
+@keyframes ogGrow { from { transform:scaleX(0); } to { transform:none; } }
+.og-ult-facts { display:flex; flex-wrap:wrap; gap:6px 14px; font-size:.82rem; color:var(--og-dim); } .og-ult-facts b { color:var(--og-ink); font-variant-numeric:tabular-nums; }
+.og-ult p { margin:0; font-size:.8rem; }
+.og-review { margin-top:12px; padding:10px 12px; border-radius:var(--og-r2); background:#00000033; border:1px solid #ffffff0d; }
+.og-review header { display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:6px; }
+.og-review ul { margin:0; padding-left:18px; display:grid; gap:3px; font-size:.82rem; color:var(--og-dim); }
+.og-board-log { list-style:none; margin:12px 0 0; padding:0; display:grid; gap:6px; }
+.og-board-log li { display:grid; grid-template-columns:52px minmax(0,1fr); gap:8px; font-size:.8rem; } .og-board-log small { color:var(--og-faint); }
+.og-news-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr)); gap:var(--og-gap); }
+.og-news-card { --tone:var(--og-cyan); position:relative; display:grid; align-content:start; gap:6px; padding:14px 14px 14px 16px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); overflow:hidden;
+  animation:ogCardIn .45s var(--og-ease) both; }
+.og-news-card::before { content:""; position:absolute; inset:0 auto 0 0; width:4px; background:var(--tone); }
+.og-news-card.t-bom { --tone:var(--og-lime); } .og-news-card.t-ruim { --tone:var(--og-red); }
+.og-news-card.mine { border-color:color-mix(in srgb,var(--og-lime) 45%,var(--og-line)); }
+.og-news-card.top { grid-column:1 / -1; background:linear-gradient(120deg,color-mix(in srgb,var(--tone) 14%,var(--og-s1)),var(--og-s1) 60%); }
+.og-news-card.top h3 { font-size:clamp(1.05rem,2.2vw,1.4rem); }
+.og-news-card header { display:flex; align-items:center; gap:8px; flex-wrap:wrap; } .og-news-card header small { color:var(--og-faint); font-size:.72rem; margin-left:auto; }
+.og-news-card .og-tag { background:color-mix(in srgb,var(--tone) 16%,transparent); color:var(--tone); }
+.og-news-card h3 { margin:0; font-size:.98rem; line-height:1.25; text-transform:none; letter-spacing:0; font-weight:800; } .og-news-card p { margin:0; color:var(--og-dim); font-size:.84rem; line-height:1.35; }
+.og-news-card:nth-child(2) { animation-delay:40ms; } .og-news-card:nth-child(3) { animation-delay:80ms; } .og-news-card:nth-child(4) { animation-delay:120ms; } .og-news-card:nth-child(5) { animation-delay:160ms; }
+@keyframes ogCardIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+.og-feed-list { list-style:none; margin:0; padding:0 0 0 6px; display:grid; gap:2px; position:relative; }
+.og-feed-list::before { content:""; position:absolute; left:10px; top:8px; bottom:8px; width:2px; background:#ffffff12; }
+.og-feed-list li { --tone:var(--og-faint); display:grid; grid-template-columns:12px auto minmax(0,1fr); gap:10px; align-items:center; padding:7px 6px; border-radius:var(--og-r1); position:relative; }
+.og-feed-list li.t-bom { --tone:var(--og-lime); } .og-feed-list li.t-ruim { --tone:var(--og-red); } .og-feed-list li.hu { --tone:var(--og-cyan); } .og-feed-list li.hu.t-bom { --tone:var(--og-lime); } .og-feed-list li.hu.t-ruim { --tone:var(--og-red); }
+.og-feed-list li > i { width:10px; height:10px; border-radius:50%; background:var(--tone); box-shadow:0 0 0 3px var(--og-s1); z-index:1; }
+.og-feed-list li.mine { background:#c4f76a0d; }
+.og-feed-list li > span:last-child { display:grid; gap:1px; min-width:0; } .og-feed-list b { font-size:.86rem; font-weight:650; overflow-wrap:anywhere; } .og-feed-list small { color:var(--og-faint); font-size:.7rem; }
+.og-feed-toggle { margin-top:8px; }
+.og-ctag { display:block; font-size:.68rem; color:var(--og-faint); font-weight:600; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-ctag.is-h { display:inline-flex; align-items:center; gap:4px; color:var(--og-cyan); font-weight:800; }
+.og-ctag.is-h > i { width:7px; height:7px; border-radius:50%; background:#ffffff40; flex:none; }
+.og-ctag.is-h.on > i { background:var(--og-lime); box-shadow:0 0 6px var(--og-lime); }
+.world-game .standings td .og-ctag { margin:1px 0 0 30px; } .world-game .standings td .og-ctag.is-h { display:flex; }
+.og-mini .nm { display:grid; min-width:0; } .og-mini .nm .og-ctag { font-size:.64rem; }
+.og-deal-chips { margin-bottom:8px; }
+.og-deals { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.og-deals li { display:grid; grid-template-columns:minmax(0,1.1fr) minmax(0,1.6fr) auto; gap:10px; align-items:center; padding:10px 12px; border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); animation:ogCardIn .35s var(--og-ease) both; }
+.og-deals li.in { border-left:3px solid var(--og-lime); } .og-deals li.out { border-left:3px solid var(--og-amber); }
+.og-deal-main { display:grid; gap:2px; min-width:0; } .og-deal-main small { color:var(--og-faint); font-size:.72rem; }
+.og-deal-path { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); gap:6px; align-items:center; min-width:0; }
+.og-deal-club { display:flex; align-items:center; gap:6px; min-width:0; font-size:.82rem; } .og-deal-club > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-deal-arrow { color:var(--og-faint); }
+.og-deal-side { display:grid; justify-items:end; gap:2px; } .og-deal-side b { font-variant-numeric:tabular-nums; } .og-deal-side small { color:var(--og-faint); font-size:.7rem; display:flex; gap:4px; align-items:center; }
+html.online-career[data-mob] .og-deals li { grid-template-columns:minmax(0,1fr) auto; }
+html.online-career[data-mob] .og-deal-path { grid-column:1 / -1; grid-row:2; }
+html.online-career[data-mob="port"] .og-risk { width:88px; } html.online-career[data-mob="port"] .og-risk b { font-size:1.2rem; }
+html.online-career[data-mob="port"] .og-news-card { padding:11px 11px 11px 14px; }
+html.online-career[data-mob="port"] .world-game .standings td .og-ctag { margin-left:26px; }
+@media (prefers-reduced-motion:reduce) { .og-risk, .og-ult-bar > i, .og-news-card, .og-deals li { animation:none !important; } }
 </style>
 </head>
 <body>
@@ -12673,8 +12739,7 @@ globalThis.V2 = (() => {
           continue;
         }
         addFreeAgent(state, club, player);
-        state.marketLedger.unshift({ week: state.lastWeek, name: player.name, from: club.id, to: "", price: 0, free: true });
-        if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+        ledger(state, { week: state.lastWeek, name: player.name, from: club.id, to: "", price: 0, free: true }, player);
         state.news.unshift({ week: 1, text: player.name + " saiu do " + club.name + " ao fim do contrato." });
       }
     }
@@ -14032,7 +14097,7 @@ globalThis.V2 = (() => {
           if (minutes > 0) {
             const quality = clamp(0.8 + ((rows[player.id].rating || 6.5) - 6) * 0.12, 0.75, 1.2);
             const games = clamp(state.lastWeek * 0.65, 16, 42);
-            humanDevelopment(state, player, 3.5 / games * Math.min(1, minutes / 90) * quality * developmentAge(player.age));
+            humanDevelopment(state, player, 4.1 / games * Math.min(1, minutes / 90) * quality * developmentAge(player.age));
           }
         }
       }
@@ -14111,6 +14176,7 @@ globalThis.V2 = (() => {
     awardTitles(state);
     reviewOffices(state, results);
     if (state.week === state.lastWeek) closeOffices(state);
+    feedRound(state, results);
     reviewCoaches(state, state.week === state.lastWeek);
     reviewManagers(state, state.week === state.lastWeek);
     state.results.push(...results);
@@ -14562,6 +14628,7 @@ globalThis.V2 = (() => {
         player.fitness = 100;
         delete player.tg;
         Object.assign(player, { goals: 0, assists: 0, apps: 0, seasonMinutes: 0, ratingSum: 0, yellows: 0, ban: 0, cupBans: {}, cupYellows: {} });
+        delete player.signed;
       }
       club.book = {};
       club.cashflow = [];
@@ -14948,7 +15015,7 @@ globalThis.V2 = (() => {
         const weight = ((_a = info.skill) == null ? void 0 : _a[engineProfile(player).pos]) || 0;
         if (!weight) continue;
         if (human && state.coaches.some((coach) => coach.clubId === club.id)) {
-          const gain2 = 1.3 / Math.max(1, state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? 0.5 : 1);
+          const gain2 = 1.7 / Math.max(1, state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? 0.5 : 1);
           trained++;
           gained += gain2 * 100;
           if (humanDevelopment(state, player, gain2)) up.push([player.id, player.name, player.skill]);
@@ -15104,8 +15171,7 @@ globalThis.V2 = (() => {
     club.players.push(player);
     nationCache.delete(state);
     player.marketYear = state.year;
-    state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from: record.from, to: clubId, price: 0, free: true });
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    ledger(state, { playerId, name: player.name, from: record.from, to: clubId, price: 0, free: true }, player);
     return player;
   }
   function activateReleaseClause(state, ownerId, buyerId, playerId, terms) {
@@ -15140,8 +15206,7 @@ globalThis.V2 = (() => {
       if (terms.bonus) cash(buyer, state.week, "Luvas · " + player.name, -terms.bonus, "salarios");
       setPlayerTerms(player, terms);
       buyer.players.push(player);
-      state.marketLedger.unshift({ week: state.week, name: player.name, from: club.id, to: buyerId, price: 0, free: true });
-      if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+      ledger(state, { playerId: player.id, name: player.name, from: club.id, to: buyerId, price: 0, free: true }, player);
     }
   }
   function marketReview(state, country) {
@@ -15685,8 +15750,7 @@ globalThis.V2 = (() => {
     if (bonus) cash(destination, state.week, "Luvas · " + player.name, -bonus, "salarios");
     cash(origin, state.week, "Venda · " + player.name, price, "vendas");
     cash(destination, state.week, "Contratação · " + player.name, -price, "compras");
-    state.marketLedger.unshift({ year: state.year, week: state.week, playerId, name: player.name, from, to, price });
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    ledger(state, { playerId, name: player.name, from, to, price }, player);
     return { player, price, origin, destination };
   }
   const SWAP_LIMIT = 2;
@@ -15790,9 +15854,8 @@ globalThis.V2 = (() => {
       seller.players.push(player);
       player.marketYear = state.year;
       setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
-      state.marketLedger.unshift({ year: state.year, week: state.week, playerId: player.id, name: player.name, from: buyerId, to: sellerId, price: 0, swap: true });
+      ledger(state, { playerId: player.id, name: player.name, from: buyerId, to: sellerId, price: 0, swap: true }, player);
     }
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
     if (seller.guest) seller.touched = true;
     assignPositions(seller);
     nationCache.delete(state);
@@ -16434,6 +16497,451 @@ globalThis.V2 = (() => {
       }
     });
   }
+  const FEED_LIMIT = 120, LEDGER_LIMIT = 120;
+  function coachLabel(state, clubId) {
+    var _a;
+    const index = clubId ? state.coaches.findIndex((coach) => coach.clubId === clubId) : -1;
+    if (index >= 0) return { name: state.coaches[index].name, human: true, index };
+    const manager = (_a = state.clubs[clubId]) == null ? void 0 : _a.manager;
+    return manager ? { name: manager.name, human: false } : null;
+  }
+  function phrase(state, kind, list, key) {
+    state.feedPick || (state.feedPick = {});
+    let at = Math.floor(random(state.seed + "|nota|" + kind + "|" + state.year + "|" + state.week + "|" + key)() * list.length);
+    if (list.length > 1 && at === state.feedPick[kind]) at = (at + 1) % list.length;
+    state.feedPick[kind] = at;
+    return list[at];
+  }
+  const fillText = (text, map) => text.replace(/\{(\w+)\}/g, (_, key) => map[key] ?? "");
+  function feedPush(state, entry) {
+    state.feed || (state.feed = []);
+    state.feedSeq = (state.feedSeq || 0) + 1;
+    state.feed.unshift({ id: state.feedSeq, y: state.year, w: state.week, ...entry });
+    while (state.feed.length > FEED_LIMIT) {
+      let at = -1;
+      for (let i = state.feed.length - 1; i >= 0 && at < 0; i--) if (!state.feed[i].hu) at = i;
+      state.feed.splice(at < 0 ? state.feed.length - 1 : at, 1);
+    }
+  }
+  function story(state, kind, variants, map, entry, key = "") {
+    const [h, b] = phrase(state, kind, variants, key);
+    feedPush(state, { ...entry, h: fillText(h, map), ...b ? { b: fillText(b, map) } : {} });
+  }
+  const humanOffice = (state, clubId) => {
+    const index = state.coaches.findIndex((coach) => coach.clubId === clubId);
+    const office = index >= 0 ? state.coaches[index].office : null;
+    return (office == null ? void 0 : office.clubId) === clubId ? { index, office, coach: state.coaches[index] } : null;
+  };
+  function officeEffect(state, clubId, text, delta) {
+    const found = humanOffice(state, clubId);
+    if (!found) return;
+    nudge(found.office, delta);
+    officeLog(found.office, state, text, delta);
+  }
+  function ledger(state, entry, player = null) {
+    const buyer = coachLabel(state, entry.to), seller = coachLabel(state, entry.from);
+    const row = {
+      year: state.year,
+      week: state.week,
+      ...entry,
+      ...buyer ? { by: buyer.name, ...buyer.human ? { hb: 1 } : {} } : {},
+      ...seller ? { sb: seller.name, ...seller.human ? { hs: 1 } : {} } : {}
+    };
+    state.marketLedger.unshift(row);
+    if (state.marketLedger.length > LEDGER_LIMIT) state.marketLedger.length = LEDGER_LIMIT;
+    transferNews(state, row, buyer, seller, player);
+    return row;
+  }
+  const BUY_STORIES = [
+    ["{to} anuncia a contratação de {p}", "O {to} de {by} acertou com {p} ({pos}, força {sk}), que deixa o {from}{fee}."],
+    ["{p} é o novo reforço do {to}", "{by} ganha uma opção para o elenco: {p} ({pos}, força {sk}) chega do {from}{fee}."],
+    ["Reforço confirmado: {p} veste a camisa do {to}", "Negócio fechado com o {from}{fee}. {p} tem {age} anos e força {sk}."]
+  ];
+  const SELL_STORIES = [
+    ["{p} deixa o {from} rumo ao {to}", "O {from} de {sb} negociou {p} ({pos}, força {sk}){fee}."],
+    ["{from} vende {p} ao {to}", "Venda confirmada{fee}. {p} se despede depois de defender o {from}."],
+    ["Saída confirmada: {p} troca o {from} pelo {to}", "{sb} perde {p} ({pos}, força {sk}){fee}."]
+  ];
+  const DUEL_STORIES = [
+    ["Negócio entre treinadores: {p} vai do {from} para o {to}", "{sb} e {by} fecharam a transferência{fee}."],
+    ["{by} tira {p} do {from}", "O {to} convenceu {sb} a liberar {p} ({pos}, força {sk}){fee}."]
+  ];
+  function transferNews(state, row, buyer, seller, player) {
+    var _a;
+    const to = state.clubs[row.to], from = state.clubs[row.from];
+    const human = (buyer == null ? void 0 : buyer.human) || (seller == null ? void 0 : seller.human);
+    const fee = row.loan ? row.price ? " (empréstimo, taxa de " + money(row.price) + ")" : " (empréstimo)" : row.free ? " (sem custo)" : row.price ? " por " + money(row.price) : "";
+    const t = row.name + ": " + ((from == null ? void 0 : from.name) || "sem clube") + " → " + ((to == null ? void 0 : to.name) || "sem clube") + (row.loan ? " · empréstimo" : row.free ? " · sem custo" : row.price ? " · " + money(row.price) : "");
+    const base = { k: "mercado", t, c: [row.from, row.to].filter(Boolean) };
+    if (!human) {
+      if (!to || to.guest || !player || player.skill < 76 || row.swap) return;
+      if (((_a = state.feed) == null ? void 0 : _a.filter((entry) => entry.k === "mercado" && !entry.hu && entry.w === state.week && entry.y === state.year).length) >= 3) return;
+      feedPush(state, base);
+      return;
+    }
+    if (row.swap) {
+      feedPush(state, { ...base, hu: 1 });
+      return;
+    }
+    const map = {
+      p: row.name,
+      to: (to == null ? void 0 : to.name) || "novo clube",
+      from: (from == null ? void 0 : from.name) || "mercado",
+      by: (buyer == null ? void 0 : buyer.name) || "",
+      sb: (seller == null ? void 0 : seller.name) || "",
+      pos: (player == null ? void 0 : player.position) || "",
+      sk: (player == null ? void 0 : player.skill) ?? "",
+      age: (player == null ? void 0 : player.age) ?? "",
+      fee
+    };
+    if (!to) {
+      feedPush(state, { ...base, hu: 1, h: row.name + " deixa o " + ((from == null ? void 0 : from.name) || "") + " ao fim do contrato", tone: "neutro" });
+      return;
+    }
+    const list = (buyer == null ? void 0 : buyer.human) && (seller == null ? void 0 : seller.human) ? DUEL_STORIES : (buyer == null ? void 0 : buyer.human) ? BUY_STORIES : SELL_STORIES;
+    story(state, "transf", list, map, { ...base, hu: 1, tone: "neutro" }, row.name);
+    if (!player || row.loan) return;
+    if ((seller == null ? void 0 : seller.human) && from && !row.free) {
+      const better = from.players.filter((entry) => entry.skill > player.skill).length;
+      if (better < 3) {
+        officeEffect(state, from.id, "Torcida critica a venda de " + player.name + ".", { fans: -4, press: -1 });
+        feedPush(state, {
+          k: "torcida",
+          t: "Torcida do " + from.name + " critica a venda de " + player.name + ".",
+          h: "Torcida do " + from.name + " desaprova a venda de " + player.name,
+          b: player.name + " era um dos três melhores do elenco de " + seller.name + ".",
+          c: [from.id],
+          hu: 1,
+          tone: "ruim"
+        });
+      }
+    }
+    if (buyer == null ? void 0 : buyer.human) {
+      const others = to.players.filter((entry) => entry.id !== player.id);
+      const average = others.reduce((sum, entry) => sum + entry.skill, 0) / Math.max(1, others.length);
+      player.signed = { c: to.id, y: state.year, a: player.apps || 0, r: player.ratingSum || 0 };
+      if (player.skill >= average + 4) {
+        officeEffect(state, to.id, "Contratação de " + player.name + " anima a torcida.", { fans: 2, press: 1 });
+        feedPush(state, { k: "torcida", t: "A torcida do " + to.name + " festeja a chegada de " + player.name + ".", c: [to.id], hu: 1, tone: "bom" });
+      }
+    }
+  }
+  function signingReviews(state) {
+    for (const coach of state.coaches) {
+      const club = state.clubs[coach.clubId];
+      if (!club) continue;
+      for (const player of club.players) {
+        const signed = player.signed;
+        if (!signed) continue;
+        if (signed.c !== club.id || signed.y !== state.year) {
+          delete player.signed;
+          continue;
+        }
+        const apps = (player.apps || 0) - signed.a;
+        if (apps < 5) continue;
+        const rating = ((player.ratingSum || 0) - signed.r) / apps;
+        delete player.signed;
+        const map = { p: player.name, c: club.name, n: apps, r: rating.toFixed(1).replace(".", ",") };
+        if (rating >= 7) story(
+          state,
+          "reforco-bom",
+          [["{p} brilha no {c}", "Nota média {r} em {n} jogos desde a chegada."], ["Contratação de {p} dá resultado no {c}", "{n} jogos e média {r}: o reforço já é peça importante."]],
+          map,
+          { k: "reforco", t: player.name + " vai bem no " + club.name + " (média " + map.r + ").", c: [club.id], hu: 1, tone: "bom" },
+          player.id
+        );
+        else if (rating <= 6.2) story(
+          state,
+          "reforco-mal",
+          [["{p} decepciona no {c}", "Nota média {r} em {n} jogos: abaixo do que se esperava."], ["Reforço em baixa: {p} não engrena no {c}", "São {n} jogos com média {r}."]],
+          map,
+          { k: "reforco", t: player.name + " ainda não rendeu no " + club.name + " (média " + map.r + ").", c: [club.id], hu: 1, tone: "ruim" },
+          player.id
+        );
+      }
+    }
+  }
+  function feedRound(state, results) {
+    var _a, _b, _c, _d, _e, _f;
+    const humans = new Set(state.coaches.map((coach) => coach.clubId).filter(Boolean));
+    let cpu = 0;
+    for (const result of results) {
+      if (result.forfeit || !Number.isFinite(result.hg) || String(result.home).startsWith("sel:") || String(result.away).startsWith("sel:")) continue;
+      const home = state.clubs[result.home], away = state.clubs[result.away];
+      if (!home || !away) continue;
+      const hh = humans.has(home.id), ha = humans.has(away.id), human = hh || ha;
+      const winner = result.hg > result.ag ? home : result.hg < result.ag ? away : null, loser = winner && (winner === home ? away : home);
+      const diff = Math.abs(result.hg - result.ag), derby = derbyOf(home, away);
+      const cup = result.cup ? state.cups[result.comp] : null, where = cup ? " pela " + cup.name : "";
+      const score = home.name + " " + result.hg + " x " + result.ag + " " + away.name;
+      const ch = ((_a = coachLabel(state, home.id)) == null ? void 0 : _a.name) || "", ca = ((_b = coachLabel(state, away.id)) == null ? void 0 : _b.name) || "";
+      const map = { home: home.name, away: away.name, w: winner == null ? void 0 : winner.name, l: loser == null ? void 0 : loser.name, s: score, where, cw: winner && ((_c = coachLabel(state, winner.id)) == null ? void 0 : _c.name), cl: loser && ((_d = coachLabel(state, loser.id)) == null ? void 0 : _d.name), ch, ca, d: diff };
+      const entry = { k: "jogo", t: score + where, c: [home.id, away.id], ...human ? { hu: 1 } : {} };
+      const key = result.home + result.away;
+      if (cup && result.decider && result.advance && (humans.has(home.id) || humans.has(away.id))) {
+        const through = result.advance === home.id ? home : away, out = through === home ? away : home;
+        const outSide = out === home ? "home" : "away";
+        if (humans.has(out.id)) {
+          const favorite = expectedPoints(state, result, outSide) >= 1.55;
+          officeEffect(state, out.id, "Eliminado da " + cup.name + (favorite ? " pelo azarão." : "."), favorite ? { board: -5, fans: -4, press: -2 } : { board: -2, fans: -1 });
+          const found = humanOffice(state, out.id);
+          if (found) {
+            (_e = found.office).cupOut || (_e.cupOut = []);
+            found.office.cupOut.push({ y: state.year, name: cup.name, favorite });
+            found.office.cupOut = found.office.cupOut.slice(-6);
+          }
+        }
+        if (humans.has(through.id)) officeEffect(state, through.id, "Classificado na " + cup.name + ".", { board: 2, fans: 2 });
+        story(
+          state,
+          "mata-mata",
+          humans.has(out.id) ? [["{out} cai na {cup}", "O {through} elimina o {out} no jogo decisivo ({s})."], ["Fim da linha para o {out} na {cup}", "A eliminação para o {through} (jogo decisivo: {s}) pesa na avaliação da diretoria."]] : [["{through} avança na {cup}", "O time de {coach} passa pelo {out} no jogo decisivo ({s})."], ["Classificação: {through} segue vivo na {cup}", "Jogo decisivo: {s}."]],
+          { ...map, out: out.name, through: through.name, cup: cup.name, coach: ((_f = coachLabel(state, through.id)) == null ? void 0 : _f.name) || "" },
+          { ...entry, k: "copa", tone: humans.has(out.id) && !humans.has(through.id) ? "ruim" : "bom" },
+          key
+        );
+        continue;
+      }
+      if (hh && ha) {
+        story(state, "duelo", winner ? [["Duelo de treinadores: {w} vence o {l}", "{cw} leva a melhor sobre {cl}: {s}{where}."], ["{cw} supera {cl} no confronto direto", "{s}{where}."]] : [["{home} e {away} empatam no duelo de treinadores", "{ch} e {ca} dividem os pontos: {s}{where}."]], map, { ...entry, k: "duelo", tone: "neutro" }, key);
+        continue;
+      }
+      if (human && derby) {
+        story(state, "classico", winner ? [["Clássico é do {w}", "{s}{where}. A torcida do {l} cobra reação."], ["{w} vence o clássico contra o {l}", "{s}{where}."], ["Festa do {w} no clássico", "{s}{where}: rivalidade decidida."]] : [["Clássico termina empatado", "{s}{where}."]], map, { ...entry, k: "classico", tone: !winner ? "neutro" : humans.has(winner.id) ? "bom" : "ruim" }, key);
+        continue;
+      }
+      if (human && winner && expectedPoints(state, result, winner === home ? "home" : "away") <= 0.9) {
+        story(
+          state,
+          "zebra",
+          [["Zebra: {w} surpreende o {l}", "{s}{where}. Ninguém esperava esse resultado."], ["{w} derruba o favorito {l}", "{s}{where}."]],
+          map,
+          { ...entry, k: "zebra", tone: humans.has(winner.id) ? "bom" : "ruim" },
+          key
+        );
+        continue;
+      }
+      if (human && winner && diff >= 3) {
+        story(
+          state,
+          "goleada",
+          [["{w} aplica goleada no {l}", "{s}{where}."], ["Atropelo: {w} vence o {l} por {d} gols de diferença", "{s}{where}."], ["Noite de festa para o {w}", "Goleada sobre o {l}: {s}{where}."]],
+          map,
+          { ...entry, k: "goleada", tone: humans.has(winner.id) ? "bom" : "ruim" },
+          key
+        );
+        continue;
+      }
+      if (human) {
+        feedPush(state, { ...entry, tone: !winner ? "neutro" : humans.has(winner.id) ? "bom" : "ruim" });
+        continue;
+      }
+      if (cpu < 2 && !cup && home.division === 1 && !home.guest && (diff >= 4 || derby && winner)) {
+        cpu++;
+        feedPush(state, { ...entry, k: diff >= 4 ? "goleada" : "classico" });
+      }
+    }
+    state.coaches.forEach((coach) => {
+      const office = coach.office, club = state.clubs[coach.clubId];
+      if (!club || (office == null ? void 0 : office.clubId) !== club.id || !results.some((result) => result.home === club.id || result.away === club.id)) return;
+      const form = office.form || [];
+      const run = (test) => {
+        let n = 0;
+        while (n < form.length && test(form[n])) n++;
+        return n;
+      };
+      const wins = run((points) => points === 3), winless = run((points) => points < 3), losses = run((points) => points === 0);
+      const map = { c: club.name, coach: coach.name, n: 0 };
+      if (wins === 4 || wins === 6 || wins === 8) story(
+        state,
+        "embalo",
+        [["{c} embala: {n} vitórias seguidas", "O time de {coach} vive grande fase."], ["Ninguém segura o {c}", "São {n} vitórias consecutivas."]],
+        { ...map, n: wins },
+        { k: "fase", t: club.name + " chega a " + wins + " vitórias seguidas.", c: [club.id], hu: 1, tone: "bom" },
+        club.id
+      );
+      else if (losses === 3) story(
+        state,
+        "crise",
+        [["Crise no {c}: três derrotas seguidas", "A pressão sobre {coach} aumenta."], ["{c} perde de novo e acende o alerta", "Terceira derrota consecutiva."]],
+        map,
+        { k: "crise", t: club.name + " perde a terceira seguida.", c: [club.id], hu: 1, tone: "ruim" },
+        club.id
+      );
+      else if (winless === 5 || winless === 8) story(
+        state,
+        "jejum",
+        [["Jejum no {c}: {n} jogos sem vencer", "A torcida cobra {coach}."], ["{c} segue sem vencer", "Já são {n} partidas sem vitória."]],
+        { ...map, n: winless },
+        { k: "crise", t: club.name + " está há " + winless + " jogos sem vencer.", c: [club.id], hu: 1, tone: "ruim" },
+        club.id
+      );
+    });
+    signingReviews(state);
+  }
+  function titleNews(state, club, name, boss) {
+    const human = boss == null ? void 0 : boss.human;
+    if (!human && club.guest) return;
+    if (!human && Object.values(state.leagues).some((league) => league.name === name) && club.division !== 1) return;
+    const map = { c: club.name, t: name, coach: (boss == null ? void 0 : boss.name) || "" };
+    if (human) {
+      officeEffect(state, club.id, "Título: " + name + ".", { board: 8, fans: 8, press: 4 });
+      story(
+        state,
+        "titulo",
+        [["{c} é campeão da {t}!", "{coach} levanta a taça e entra para a história do clube."], ["Taça na mão: {coach} conquista a {t} com o {c}", "A torcida comemora o título."]],
+        map,
+        { k: "titulo", t: club.name + " conquista a " + name + ".", c: [club.id], hu: 1, tone: "bom" },
+        club.id + name
+      );
+    } else feedPush(state, { k: "titulo", t: club.name + " conquista a " + name + ((boss == null ? void 0 : boss.name) ? " com " + boss.name : "") + ".", c: [club.id] });
+  }
+  function ultimatumTarget(state, club) {
+    const league = club.country + "-" + club.division;
+    const next = state.fixtures.filter((fixture) => fixture.comp === league && fixture.week > state.week && (fixture.home === club.id || fixture.away === club.id)).sort((a, b) => a.week - b.week);
+    const games = next.length >= 4 ? 4 : next.length >= 3 ? 3 : 0;
+    if (!games) return null;
+    const chosen = next.slice(0, games);
+    const expected = chosen.reduce((sum, fixture) => sum + expectedPoints(state, fixture, fixture.home === club.id ? "home" : "away"), 0);
+    const need = clamp(Math.round(expected * (0.8 + (1 - patienceOf(club)) * 0.3)), Math.ceil(games * 0.75) + 1, games * 2 - 1);
+    return { games, need, until: chosen[games - 1].week, expected: Math.round(expected * 10) / 10 };
+  }
+  function issueUltimatum(state, index, club, why) {
+    const coach = state.coaches[index], target = ultimatumTarget(state, club);
+    if (!target) return false;
+    const now = clubPoints(state, club.id);
+    coach.warned = { year: state.year, week: state.week };
+    coach.ultimatum = {
+      year: state.year,
+      week: state.week,
+      clubId: club.id,
+      games: target.games,
+      need: target.need,
+      until: target.until,
+      base: now.games,
+      points: now.points,
+      got: 0,
+      played: 0,
+      why,
+      text: target.need + " pontos nas próximas " + target.games + " partidas"
+    };
+    const text = "A diretoria do " + club.name + " exige " + coach.ultimatum.text + ". Sem isso, você será demitido.";
+    state.alerts.push({ coach: index, type: "ultimato", text });
+    state.news.unshift({ week: state.week, text: "Ultimato: a diretoria do " + club.name + " exige " + coach.ultimatum.text + " de " + coach.name + "." });
+    officeEffect(state, club.id, "Reunião extraordinária: ultimato de " + coach.ultimatum.text + ".", { fans: -2, press: -2 });
+    story(
+      state,
+      "ultimato",
+      [["Ultimato no {c}: {coach} precisa de {goal}", "A diretoria convocou reunião extraordinária. {why}"], ["{coach} balança no {c}", "A diretoria quer {goal}. {why}"], ["Prazo curto para {coach} no {c}", "Meta de emergência: {goal}. {why}"]],
+      { c: club.name, coach: coach.name, goal: coach.ultimatum.text, why },
+      { k: "diretoria", t: "Ultimato no " + club.name + ": " + coach.ultimatum.text + ".", c: [club.id], hu: 1, tone: "ruim" },
+      club.id
+    );
+    return true;
+  }
+  function reviewUltimatum(state, index, club) {
+    var _a;
+    const coach = state.coaches[index], ultimatum = coach.ultimatum;
+    const now = clubPoints(state, club.id);
+    ultimatum.got = now.points - ultimatum.points;
+    ultimatum.played = now.games - ultimatum.base;
+    const left = ultimatum.games - ultimatum.played;
+    if (ultimatum.got >= ultimatum.need) {
+      delete coach.ultimatum;
+      Object.assign(coach, { warned: null, lowStreak: 0, relief: { year: state.year, week: state.week } });
+      const office = (_a = humanOffice(state, club.id)) == null ? void 0 : _a.office;
+      if (office) {
+        office.board = Math.max(office.board, Math.min(100, office.board + 12));
+        nudge(office, { fans: 3, press: 2 });
+        officeLog(office, state, "Meta do ultimato cumprida: " + ultimatum.text + ".", { board: 12, fans: 3 });
+      }
+      state.news.unshift({ week: state.week, text: coach.name + " cumpriu a meta da diretoria do " + club.name + "." });
+      story(
+        state,
+        "ultimato-ok",
+        [["{coach} cumpre a meta e ganha fôlego no {c}", "{got} pontos em {played} jogos: a diretoria renova a confiança."], ["Missão cumprida: {coach} segue no {c}", "A meta de emergência foi atingida ({got} pontos)."]],
+        { c: club.name, coach: coach.name, got: ultimatum.got, played: ultimatum.played },
+        { k: "diretoria", t: coach.name + " cumpre o ultimato no " + club.name + ".", c: [club.id], hu: 1, tone: "bom" },
+        club.id
+      );
+      return "ok";
+    }
+    if (left <= 0 || ultimatum.got + left * 3 < ultimatum.need) {
+      delete coach.ultimatum;
+      fireCoach(state, index, "A meta do ultimato não foi cumprida: " + ultimatum.got + " de " + ultimatum.need + " pontos em " + ultimatum.played + " partidas.");
+      return "fired";
+    }
+    return "open";
+  }
+  function seasonReview(state, index, club, deep) {
+    var _a, _b;
+    const coach = state.coaches[index], office = coach.office, standing = standingOf(state, club);
+    if (!standing || (office == null ? void 0 : office.clubId) !== club.id) return;
+    const goalRank = ((_a = office.goal) == null ? void 0 : _a.rank) || standing.expected;
+    const form = (office.form || []).slice(0, 5), recent = form.reduce((sum, points) => sum + points, 0);
+    let spent = 0;
+    for (const row of state.marketLedger) if (row.year === state.year && !row.loan) {
+      if (row.to === club.id) spent += row.price || 0;
+      if (row.from === club.id) spent -= row.price || 0;
+    }
+    const exits = (office.cupOut || []).filter((entry) => entry.y === state.year);
+    const position = clamp((goalRank - standing.rank) / Math.max(1, standing.size / 8), -3, 3);
+    const score = position + (form.length ? (recent / form.length - 1.4) * 1.5 : 0) + (office.fans - 60) / 20 - exits.filter((entry) => entry.favorite).length * 0.6 + (spent > 0 && position < 0 ? -0.6 : spent < 0 && position >= 0 ? 0.3 : 0);
+    const grade = score >= 1.8 ? "excelente" : score >= 0 ? "dentro" : score >= -1.8 ? "abaixo" : "ruim";
+    const label = { excelente: "Acima da meta", dentro: "Dentro do esperado", abaixo: "Abaixo do esperado", ruim: "Muito abaixo do esperado" }[grade];
+    const items = [
+      "Meta: " + (((_b = office.goal) == null ? void 0 : _b.text) || "campanha digna") + " · hoje em " + standing.rank + "º de " + standing.size,
+      form.length ? recent + " pontos nos últimos " + form.length + " jogos" : "Ainda sem jogos",
+      "Torcida: " + Math.round(office.fans) + "%",
+      ...spent ? [(spent > 0 ? "Investimento líquido de " : "Saldo positivo em vendas de ") + money(Math.abs(spent))] : [],
+      ...exits.length ? ["Eliminado: " + exits.map((entry) => entry.name).join(", ")] : []
+    ];
+    const weight = deep ? 1 : 0.4;
+    const delta = { excelente: { board: 6, fans: 2 }, dentro: { board: 2 }, abaixo: { board: -4 }, ruim: { board: -8, press: -2 } }[grade];
+    const scaled = Object.fromEntries(Object.entries(delta).map(([key, value]) => [key, Math.round(value * weight * 10) / 10]));
+    nudge(office, scaled);
+    office.review = { y: state.year, w: state.week, deep: !!deep, grade, label, items };
+    officeLog(office, state, (deep ? "Avaliação de meio de temporada" : "Avaliação da diretoria") + ": " + label.toLowerCase() + ".", scaled);
+    if (deep) story(
+      state,
+      "avaliacao-" + grade,
+      grade === "excelente" || grade === "dentro" ? [["Diretoria do {c} aprova o trabalho de {coach}", "Avaliação de meio de temporada: {label}. {first}."], ["Meio de temporada: {coach} passa na avaliação do {c}", "{label}. {first}."]] : [["Diretoria do {c} cobra {coach} na avaliação de meio de temporada", "{label}. {first}."], ["Avaliação dura no {c}: {label}", "{coach} precisa reagir. {first}."]],
+      { c: club.name, coach: coach.name, label, first: items[0] },
+      { k: "diretoria", t: "Avaliação de meio de temporada no " + club.name + ": " + label.toLowerCase() + ".", c: [club.id], hu: 1, tone: grade === "excelente" || grade === "dentro" ? "bom" : "ruim" },
+      club.id
+    );
+    if (deep && grade === "ruim" && !coach.ultimatum && state.week < state.lastWeek - 4) issueUltimatum(state, index, club, "A avaliação de meio de temporada ficou muito abaixo do esperado.");
+  }
+  function boardStatus(state, index) {
+    var _a, _b, _c;
+    const coach = state.coaches[index], club = coach && state.clubs[coach.clubId];
+    if (!club) return null;
+    const office = ((_a = coach.office) == null ? void 0 : _a.clubId) === club.id ? coach.office : null;
+    const board = Math.round(office ? office.board : boardConfidence(state, club.id));
+    const shift = (1 - patienceOf(club)) * 15, line = 30 + shift;
+    const level = board >= 80 ? "Total" : board >= 65 ? "Alta" : board >= 50 ? "Estável" : board >= 40 ? "Em dúvida" : board >= 30 ? "Baixa" : "Crítica";
+    const ultimatum = ((_b = coach.ultimatum) == null ? void 0 : _b.clubId) === club.id ? { ...coach.ultimatum, left: Math.max(0, coach.ultimatum.games - (coach.ultimatum.played || 0)) } : null;
+    let risk = clamp(Math.round(62 - (board - line) * 2.4 + (coach.lowStreak || 0) * 7), 0, 100);
+    if (coach.warned) risk = Math.max(risk, 55);
+    if (ultimatum) {
+      const missing = Math.max(0, ultimatum.need - (ultimatum.got || 0));
+      risk = Math.max(risk, clamp(Math.round(60 + missing / Math.max(1, ultimatum.left * 3) * 40), 60, 98));
+    }
+    const riskLabel = risk < 25 ? "Baixo" : risk < 50 ? "Moderado" : risk < 75 ? "Alto" : "Crítico";
+    return {
+      board,
+      level,
+      risk,
+      riskLabel,
+      line: Math.round(line),
+      ultimatum,
+      warned: !!coach.warned,
+      lowStreak: coach.lowStreak || 0,
+      review: ((_c = office == null ? void 0 : office.review) == null ? void 0 : _c.y) === state.year ? office.review : null,
+      goal: (office == null ? void 0 : office.goal) || null,
+      patience: patienceOf(club)
+    };
+  }
   function money(value) {
     const abs = Math.abs(value);
     if (abs >= 1e6) {
@@ -16622,8 +17130,8 @@ globalThis.V2 = (() => {
       const gap = (club2) => clubRating(club2) - rating;
       let list = options.filter((club2) => tier === "maior" ? gap(club2) >= 1.5 && gap(club2) <= 12 : tier === "menor" ? gap(club2) <= -1.5 && gap(club2) >= -12 : Math.abs(gap(club2)) < 2.5);
       if (kind === "fim" && rng() < 0.5) {
-        const story = list.filter((club2) => moves.has(club2.id));
-        if (story.length) list = story;
+        const story2 = list.filter((club2) => moves.has(club2.id));
+        if (story2.length) list = story2;
       }
       if (!list.length) list = [...options].sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b))).slice(0, 8);
       const club = pickFrom(list);
@@ -16685,8 +17193,17 @@ globalThis.V2 = (() => {
     releaseClub(state, club);
     coach.clubId = null;
     Object.assign(coach, { warned: null, lowStreak: 0 });
+    delete coach.ultimatum;
     state.jobOffers = state.jobOffers.filter((offer) => offer.coach !== index);
     state.news.unshift({ week: state.week, text: "A diretoria do " + club.name + " demitiu o treinador " + coach.name + "." });
+    story(
+      state,
+      "demissao",
+      [["{c} demite {coach}", "{reason}"], ["Fim da linha: {coach} deixa o {c}", "A diretoria comunicou a demissão. {reason}"], ["{coach} não resiste e cai no {c}", "{reason}"]],
+      { c: club.name, coach: coach.name, reason },
+      { k: "tecnico", t: coach.name + " foi demitido do " + club.name + ".", c: [club.id], hu: 1, tone: "ruim" },
+      club.id
+    );
     state.alerts.push({ coach: index, type: "demissao", text: reason });
     if (!state.complete && state.week < state.lastWeek) offerJobs(state, index, 2 + (random(state.seed + "|demitido|" + state.year + "|" + index)() < 0.5 ? 1 : 0), "livre");
   }
@@ -16744,6 +17261,7 @@ globalThis.V2 = (() => {
     club.titles || (club.titles = []);
     if (club.titles.some((title) => title.name === name && title.year === state.year)) return;
     club.titles.push({ name, year: state.year, coach: (boss == null ? void 0 : boss.name) || "" });
+    titleNews(state, club, name, boss);
     if (!boss) return;
     (_a = boss.ref).stats || (_a.stats = { ...blankStats(), titles: [] });
     boss.ref.stats.titles.push({ name, year: state.year, club: club.name, clubId: club.id });
@@ -16917,7 +17435,10 @@ globalThis.V2 = (() => {
       var _a;
       return (_a = state.clubs[coach.clubId]) == null ? void 0 : _a.country;
     }).filter(Boolean));
-    if (!watched.size || watched.has(club.country)) state.news.unshift({ week: state.week, text });
+    if (!watched.size || watched.has(club.country)) {
+      state.news.unshift({ week: state.week, text });
+      if (!club.guest) feedPush(state, { k: "tecnico", t: text, c: [club.id] });
+    }
   }
   function reviewManagers(state, seasonEnd = false) {
     if (!state.managerPool) return;
@@ -16963,6 +17484,7 @@ globalThis.V2 = (() => {
     const now = stamp(state.year, state.week);
     state.jobOffers = state.jobOffers.filter((offer) => seasonEnd ? false : offer.deadline > now);
     state.coaches.forEach((coach, index) => {
+      var _a, _b;
       const rng = random(state.seed + "|mercado|" + state.year + "|" + state.week + "|" + index);
       if (!coach.clubId) {
         if (seasonEnd) {
@@ -16978,8 +17500,14 @@ globalThis.V2 = (() => {
       const shift = (1 - patienceOf(club)) * 15;
       const settled = state.week >= Math.max(5, Math.floor(state.lastWeek * 0.3));
       if (seasonEnd) {
-        coach.reputation = Math.round(clamp((coach.reputation ?? 55) * 0.5 + board * 0.5, 10, 95));
-        if (board < 35 + shift) {
+        if (((_a = coach.ultimatum) == null ? void 0 : _a.clubId) === club.id && coach.ultimatum.year === state.year && reviewUltimatum(state, index, club) === "fired") {
+          offerJobs(state, index, 3 + (rng() < 0.5 ? 1 : 0), "fim");
+          return;
+        }
+        delete coach.ultimatum;
+        const final = office ? office.board : board;
+        coach.reputation = Math.round(clamp((coach.reputation ?? 55) * 0.5 + final * 0.5, 10, 95));
+        if (final < 35 + shift) {
           fireCoach(state, index, "A diretoria não renovou a confiança depois da temporada.");
           offerJobs(state, index, 3 + (rng() < 0.5 ? 1 : 0), "fim");
           return;
@@ -16988,13 +17516,18 @@ globalThis.V2 = (() => {
         return;
       }
       coach.lowStreak = board < 30 + shift && settled ? coach.lowStreak + 1 : 0;
-      if (board >= 45 + shift) coach.warned = null;
-      if (coach.lowStreak >= 3 && !coach.warned) {
-        coach.warned = { year: state.year, week: state.week };
-        state.alerts.push({ coach: index, type: "ultimato", text: "A diretoria do " + club.name + " está insatisfeita. Sem reação nas próximas rodadas, você será demitido." });
-        state.news.unshift({ week: state.week, text: "Ultimato: a diretoria do " + club.name + " cobra resultados de " + coach.name + "." });
-      } else if (coach.warned && coach.lowStreak >= 6) {
+      if (coach.ultimatum && (coach.ultimatum.clubId !== club.id || coach.ultimatum.year !== state.year)) delete coach.ultimatum;
+      if (coach.ultimatum) {
+        if (reviewUltimatum(state, index, club) === "fired") return;
+      } else if (board >= 45 + shift) coach.warned = null;
+      const quarter = Math.max(4, Math.round(state.lastWeek / 4));
+      if (settled && state.week % quarter === 0 && state.week < state.lastWeek - 2) seasonReview(state, index, club, state.week === quarter * 2);
+      if (!state.coaches[index].clubId) return;
+      const calm = ((_b = coach.relief) == null ? void 0 : _b.year) === state.year && state.week - coach.relief.week < 4;
+      if (!coach.ultimatum && !calm && (coach.lowStreak >= 3 || coach.warned) && issueUltimatum(state, index, club, "A diretoria está insatisfeita com a campanha.")) {
+      } else if (!coach.ultimatum && coach.warned && coach.lowStreak >= 6) {
         fireCoach(state, index, "A campanha ficou abaixo do esperado mesmo depois do ultimato.");
+      } else if (coach.ultimatum) {
       } else if (settled && state.week < state.lastWeek - 1 && !state.jobOffers.some((offer) => offer.coach === index) && rng() < 0.05 + (board >= 80 ? 0.05 : 0)) {
         coach.reputation = Math.round(clamp((coach.reputation ?? 55) * 0.7 + board * 0.3, 10, 95));
         offerJobs(state, index, 1, "proposta");
@@ -17013,6 +17546,8 @@ globalThis.V2 = (() => {
     coach.clubId = clubId;
     state.ready = state.ready.map((id) => id === previousTurn ? clubId : id);
     Object.assign(coach, { fired: null, warned: null, lowStreak: 0 });
+    delete coach.ultimatum;
+    delete coach.relief;
     for (const club of [target, old]) if (club == null ? void 0 : club.ct) {
       club.ct.plan = {};
       delete club.ct.last;
@@ -17038,6 +17573,7 @@ globalThis.V2 = (() => {
     switchClub(state, index, clubId);
     if ((_a = state.offers) == null ? void 0 : _a.length) refreshMarketOffers(state);
     state.news.unshift({ week: state.week, text: label + " assumiu o " + club.name + "." });
+    feedPush(state, { k: "tecnico", t: label + " assumiu o " + club.name + ".", h: label + " é o novo treinador do " + club.name, b: "Mais um treinador humano entra na carreira.", c: [club.id], hu: 1, tone: "neutro" });
     return index;
   }
   function acceptJob(state, offerId) {
@@ -17058,6 +17594,15 @@ globalThis.V2 = (() => {
     switchClub(state, offer.coach, offer.clubId);
     if ((_b = state.offers) == null ? void 0 : _b.length) refreshMarketOffers(state);
     state.news.unshift({ week: state.week, text: coach.name + (from ? " deixou o " + from.name + " e" : "") + " assumiu o " + state.clubs[offer.clubId].name + "." });
+    feedPush(state, {
+      k: "tecnico",
+      t: coach.name + (from ? " deixou o " + from.name + " e" : "") + " assumiu o " + state.clubs[offer.clubId].name + ".",
+      h: coach.name + " é o novo treinador do " + state.clubs[offer.clubId].name,
+      b: from ? "Ele deixa o " + from.name + " para assumir o novo desafio." : "Ele estava sem clube.",
+      c: [offer.clubId, ...from ? [from.id] : []],
+      hu: 1,
+      tone: "neutro"
+    });
     return state.clubs[offer.clubId];
   }
   function declineJob(state, offerId) {
@@ -17118,8 +17663,7 @@ globalThis.V2 = (() => {
       cash(destination, state.week, "Taxa de empréstimo · " + player.name, -fee, "compras");
       cash(origin, state.week, "Taxa de empréstimo · " + player.name, fee, "vendas");
     }
-    state.marketLedger.unshift({ week: state.week, name: player.name, from: fromId, to: toId, price: fee, loan: true });
-    state.marketLedger = state.marketLedger.slice(0, 60);
+    ledger(state, { playerId: player.id, name: player.name, from: fromId, to: toId, price: fee, loan: true }, player);
     return player;
   }
   function requestLoan(state, toId, ownerId, playerId, share, fee = 0, option = 0) {
@@ -17155,8 +17699,7 @@ globalThis.V2 = (() => {
     cash(owner, state.week, "Venda · " + player.name, loan.option, "vendas");
     setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
     delete player.loan;
-    state.marketLedger.unshift({ week: state.week, name: player.name, from: owner.id, to: clubId, price: loan.option });
-    if (state.marketLedger.length > 60) state.marketLedger.length = 60;
+    ledger(state, { playerId: player.id, name: player.name, from: owner.id, to: clubId, price: loan.option }, player);
     return player;
   }
   function returnLoans(state) {
@@ -17256,6 +17799,7 @@ globalThis.V2 = (() => {
     convinceToStay,
     acceptRetirement,
     boardConfidence,
+    boardStatus,
     officeView,
     answerPress,
     answerBoard,
@@ -20618,6 +21162,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.26.12",
+    date: "2026-12-20",
+    title: "Imersão online: notícias, atividades e pressão da diretoria",
+    summary: "A Central do clube online ganha notícias, atividades da liga, situação no cargo com ultimato de meta e prazo, negócios concluídos no Mercado e o treinador de cada clube nas tabelas.",
+    highlights: [],
+    novidades: ["Central de notícias: manchetes variadas a partir de fatos reais da carreira (transferências, clássicos, zebras, goleadas, eliminações, sequências, títulos, demissões e ultimatos), com prioridade para os treinadores humanos.", "Central de atividades: linha do tempo da liga com filtros de jogos, mercado, treinadores e diretoria.", "Situação no cargo: risco de demissão, confiança da diretoria, meta da temporada e últimas avaliações.", "Ultimato com meta e prazo (por exemplo, 5 pontos em 4 partidas), calculado pelos próximos adversários e pela paciência do clube, com barra de progresso: cumprido devolve a confiança; falho, demite.", "Avaliações da diretoria a cada quarto de temporada; a de meio de temporada considera meta, posição, forma, torcida, investimentos e eliminações.", "Mercado: aba Concluídas com origem, destino, valor, data e treinador responsável de cada negócio.", "Tabelas online mostram o treinador de cada clube, com destaque e indicador online para os humanos."],
+    melhorias: ["Transferências repercutem: vender um dos três melhores irrita a torcida, reforço acima do nível do elenco anima, e o reforço brilha ou decepciona depois de cinco jogos.", "Evolução dos jogadores ajustada: ganho por partida 4,1 e por treino 1,7, mantendo o teto de 5 por temporada."],
+    otimizacoes: [],
+    correcoes: []
+  },
   {
     version: "2.26.11",
     date: "2026-12-20",
@@ -36987,6 +37542,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
   }
   const paths = {
+    bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>',
     squad: '<path d="M8 4l4 2 4-2 4 3-2 4-2-1v10H8V10l-2 1-2-4z"/>',
     lineup: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/><circle cx="12" cy="12" r="3"/>',
     agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
@@ -37120,7 +37676,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.11", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.12", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -37552,6 +38108,84 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const word = (v) => v >= 80 ? "Ótima" : v >= 65 ? "Boa" : v >= 40 ? "Regular" : v >= 25 ? "Baixa" : "Crítica";
     return '<section class="og-panel og-climate"><header><h2>Clima do clube</h2>' + ((coach == null ? void 0 : coach.warned) ? '<span class="og-pill warn">Ultimato da diretoria</span>' : "") + "</header><ul>" + rows.map(([key2, label, value, hint]) => '<li class="t-' + tone(value) + '"><div><b>' + label + "</b><small>" + esc(hint) + '</small></div><span class="og-cl-val"><b>' + value + "%</b><small>" + word(value) + '</small></span><i class="og-cl-bar"><i style="width:' + Math.max(3, Math.min(100, value)) + '%"></i></i></li>').join("") + "</ul></section>";
   }
+  let feedFilter = "all", feedMore = false, dealFilter = "all";
+  const FEED_KINDS = {
+    mercado: "Mercado",
+    reforco: "Reforço",
+    torcida: "Torcida",
+    jogo: "Resultado",
+    goleada: "Goleada",
+    classico: "Clássico",
+    zebra: "Zebra",
+    duelo: "Duelo",
+    copa: "Copa",
+    fase: "Boa fase",
+    crise: "Crise",
+    titulo: "Título",
+    tecnico: "Treinador",
+    diretoria: "Diretoria"
+  };
+  const FEED_GROUPS = { all: null, jogos: ["jogo", "goleada", "classico", "zebra", "duelo", "copa", "fase", "crise", "titulo"], mercado: ["mercado", "reforco", "torcida"], tecnicos: ["tecnico"], diretoria: ["diretoria"] };
+  const feedWhen = (entry) => entry.y === career.year ? dateOf(entry.w) : String(entry.y);
+  function onlineHosts() {
+    var _a2;
+    return new Map((((_a2 = online == null ? void 0 : online.summary) == null ? void 0 : _a2.coaches) || []).map((host) => [host.index, host]));
+  }
+  function coachTag(clubId) {
+    var _a2;
+    if (!online) return "";
+    const index = career.coaches.findIndex((coach) => coach.clubId === clubId);
+    if (index >= 0) {
+      const host = onlineHosts().get(index);
+      return '<span class="og-ctag is-h' + ((host == null ? void 0 : host.online) ? " on" : "") + '" title="Treinador humano' + ((host == null ? void 0 : host.online) ? " · online agora" : "") + '"><i aria-hidden="true"></i>' + esc(career.coaches[index].name) + "</span>";
+    }
+    const manager = (_a2 = career.clubs[clubId]) == null ? void 0 : _a2.manager;
+    return manager ? '<span class="og-ctag">' + esc(manager.name) + "</span>" : "";
+  }
+  function ogBoard(club) {
+    var _a2, _b2, _c2;
+    const status = (_a2 = V2.boardStatus) == null ? void 0 : _a2.call(V2, career, online.index);
+    if (!status) return "";
+    const coach = career.coaches[online.index], office = ((_b2 = coach == null ? void 0 : coach.office) == null ? void 0 : _b2.clubId) === club.id ? coach.office : null;
+    const tone = status.risk >= 75 ? "bad" : status.risk >= 50 ? "warn" : status.risk >= 25 ? "mid" : "ok";
+    const u = status.ultimatum;
+    const ultimatum = u ? '<div class="og-ult"><header><b>' + icon("bell", 16) + "Ultimato da diretoria</b><small>" + esc(u.text) + '</small></header><div class="og-ult-bar" role="progressbar" aria-valuemin="0" aria-valuemax="' + u.need + '" aria-valuenow="' + Math.min(u.need, u.got || 0) + '"><i style="width:' + Math.min(100, Math.round((u.got || 0) / u.need * 100)) + '%"></i></div><div class="og-ult-facts"><span><b>' + (u.got || 0) + "/" + u.need + "</b> pontos</span><span><b>" + (u.played || 0) + "/" + u.games + "</b> jogos</span><span><b>" + u.left + "</b> " + (u.left === 1 ? "jogo restante" : "jogos restantes") + '</span></div><p class="og-dim">' + esc(u.why || "") + " Cumprir a meta devolve a confiança; falhar significa demissão.</p></div>" : "";
+    const review = status.review ? '<div class="og-review"><header><b>' + (status.review.deep ? "Avaliação de meio de temporada" : "Última avaliação") + '</b><span class="og-pill ' + (status.review.grade === "excelente" || status.review.grade === "dentro" ? "ok" : "warn") + '">' + esc(status.review.label) + "</span></header><ul>" + status.review.items.map((item) => "<li>" + esc(item) + "</li>").join("") + "</ul></div>" : "";
+    const log = ((office == null ? void 0 : office.log) || []).slice(0, 3);
+    return '<section class="og-panel og-board t-' + tone + '"><header><h2>Situação no cargo</h2><span class="og-pill ' + (tone === "ok" ? "ok" : tone === "mid" ? "" : "warn") + '">Risco ' + esc(status.riskLabel.toLowerCase()) + '</span></header><div class="og-board-top"><div class="og-risk" style="--v:' + status.risk + '"><b>' + status.risk + '%</b><small>risco de demissão</small></div><div class="og-board-facts"><div><small>Confiança da diretoria</small><b>' + esc(status.level) + " · " + status.board + "%</b></div><div><small>Meta da temporada</small><b>" + esc(((_c2 = status.goal) == null ? void 0 : _c2.text) || "Campanha digna") + "</b></div><div><small>Zona de perigo</small><b>abaixo de " + status.line + "%</b></div></div></div>" + ultimatum + review + (log.length ? '<ul class="og-board-log">' + log.map((entry) => "<li><small>" + esc(entry.year === career.year ? dateOf(entry.week) : String(entry.year)) + "</small><span>" + esc(entry.text) + "</span></li>").join("") + "</ul>" : "") + "</section>";
+  }
+  function ogNews(club) {
+    const list = (career.feed || []).filter((entry) => entry.h).slice(0, 40);
+    const picked = [...list.filter((entry) => entry.hu), ...list.filter((entry) => !entry.hu)].slice(0, 5).sort((a, b) => b.id - a.id);
+    const card = (entry, top) => {
+      var _a2, _b2;
+      const team = career.clubs[(_a2 = entry.c) == null ? void 0 : _a2[0]];
+      return '<article class="og-news-card t-' + esc(entry.tone || "neutro") + (((_b2 = entry.c) == null ? void 0 : _b2.includes(club.id)) ? " mine" : "") + (top ? " top" : "") + '"><header>' + (team ? crest(team, top ? "small" : "tiny") : "") + '<span class="og-tag">' + esc(FEED_KINDS[entry.k] || "Notícia") + "</span><small>" + esc(feedWhen(entry)) + "</small></header><h3>" + esc(entry.h) + "</h3>" + (entry.b ? "<p>" + esc(entry.b) + "</p>" : "") + "</article>";
+    };
+    return '<section class="og-sec og-news"><header><h2>Central de notícias</h2><small>' + list.length + "</small></header>" + (picked.length ? '<div class="og-news-grid">' + picked.map((entry, i) => card(entry, i === 0)).join("") + "</div>" : '<p class="og-empty-note">As notícias aparecem conforme a carreira acontece: resultados, transferências, demissões e decisões da diretoria.</p>') + "</section>";
+  }
+  function ogFeed(club) {
+    const kinds = FEED_GROUPS[feedFilter];
+    const all = (career.feed || []).filter((entry) => !kinds || kinds.includes(entry.k));
+    const shown = all.slice(0, feedMore ? 40 : 12);
+    const chips = [["all", "Tudo"], ["jogos", "Jogos"], ["mercado", "Mercado"], ["tecnicos", "Treinadores"], ["diretoria", "Diretoria"]].map(([id2, label]) => '<button type="button" class="og-chip' + (feedFilter === id2 ? " on" : "") + '" aria-pressed="' + (feedFilter === id2) + '" data-action="og-feed" data-value="' + id2 + '">' + label + "</button>").join("");
+    return '<section class="og-panel og-feed"><header><h2>Central de atividades</h2></header><div class="og-chips">' + chips + "</div>" + (shown.length ? '<ol class="og-feed-list">' + shown.map((entry) => {
+      var _a2, _b2;
+      const team = career.clubs[(_a2 = entry.c) == null ? void 0 : _a2[0]];
+      return '<li class="t-' + esc(entry.tone || "neutro") + (entry.hu ? " hu" : "") + (((_b2 = entry.c) == null ? void 0 : _b2.includes(club.id)) ? " mine" : "") + '"><i aria-hidden="true"></i>' + (team ? crest(team, "tiny") : '<span class="crest-free"></span>') + "<span><b>" + esc(entry.t) + "</b><small>" + esc(FEED_KINDS[entry.k] || "") + " · " + esc(feedWhen(entry)) + "</small></span></li>";
+    }).join("") + "</ol>" + (all.length > shown.length || feedMore ? btn(feedMore ? "Mostrar menos" : "Ver mais (" + Math.min(40, all.length) + ")", "og-feed-more", "", "small ghost og-feed-toggle") : "") : '<p class="og-empty-note">Nada registrado ainda' + (kinds ? " nesta categoria" : "") + ". O feed é preenchido a cada rodada jogada.</p>") + "</section>";
+  }
+  function ogDeals(club) {
+    const rows = career.marketLedger.filter((entry) => dealFilter === "mine" ? entry.from === club.id || entry.to === club.id : dealFilter === "hu" ? entry.hb || entry.hs : true);
+    const chips = [["all", "Todas"], ["hu", "Entre treinadores da liga"], ["mine", "Meu clube"]].map(([id2, label]) => '<button type="button" class="og-chip' + (dealFilter === id2 ? " on" : "") + '" aria-pressed="' + (dealFilter === id2) + '" data-action="og-deal" data-value="' + id2 + '">' + label + "</button>").join("");
+    const who = (name, human) => name ? '<span class="og-ctag' + (human ? " is-h" : "") + '">' + (human ? '<i aria-hidden="true"></i>' : "") + esc(name) + "</span>" : "";
+    const side = (id2) => {
+      var _a2;
+      const team = career.clubs[id2] || id2 && ((_a2 = V2.worldClub) == null ? void 0 : _a2.call(V2, career, id2));
+      return team ? crest(team, "tiny") + "<span>" + esc(team.name) + "</span>" : '<span class="og-dim">Sem clube</span>';
+    };
+    return '<div class="og-chips og-deal-chips">' + chips + "</div>" + (rows.length ? '<ul class="og-deals">' + rows.slice(0, 60).map((entry) => '<li class="' + (entry.to === club.id ? "in" : entry.from === club.id ? "out" : "") + '"><div class="og-deal-main"><b>' + esc(entry.name) + "</b><small>" + (entry.year && entry.year !== career.year ? entry.year + " · " : "") + esc(dateOf(entry.week)) + (entry.loan ? " · empréstimo" : entry.swap ? " · parte de troca" : entry.free ? " · sem custo" : "") + '</small></div><div class="og-deal-path"><span class="og-deal-club">' + side(entry.from) + '</span><span class="og-deal-arrow" aria-hidden="true">→</span><span class="og-deal-club">' + side(entry.to) + '</span></div><div class="og-deal-side"><b>' + (entry.price ? "R$ " + esc(short(entry.price)) : entry.free ? "Livre" : "—") + "</b>" + (entry.by ? "<small>por " + who(entry.by, entry.hb) + "</small>" : "") + "</div></li>").join("") + "</ul>" : '<p class="og-empty-note">Nenhum negócio concluído' + (dealFilter === "all" ? "" : " neste filtro") + ".</p>");
+  }
   function objectives(club) {
     var _a2;
     const { expected, size, rank, league } = standing(club);
@@ -37714,7 +38348,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const at = Math.max(0, table.rank - 1), from = Math.max(0, Math.min(at - 2, table.rows.length - 5));
     const mini = '<section class="og-panel"><header><h2>' + esc(table.league.name) + "</h2>" + btn("Tabela completa", "view", "tables", "small ghost") + '</header><ol class="og-mini" start="' + (from + 1) + '">' + table.rows.slice(from, from + 5).map((row2, k) => {
       const team = career.clubs[row2.id];
-      return "<li" + (row2.id === club.id ? ' class="me"' : "") + '><span class="pos">' + (from + k + 1) + "</span>" + crest(team, "tiny") + '<span class="nm">' + esc((team == null ? void 0 : team.name) || row2.id) + '</span><span class="gp">' + row2.games + "J</span><b>" + row2.points + "</b></li>";
+      return "<li" + (row2.id === club.id ? ' class="me"' : "") + '><span class="pos">' + (from + k + 1) + "</span>" + crest(team, "tiny") + '<span class="nm">' + esc((team == null ? void 0 : team.name) || row2.id) + coachTag(row2.id) + '</span><span class="gp">' + row2.games + "J</span><b>" + row2.points + "</b></li>";
     }).join("") + "</ol></section>";
     const recent = '<section class="og-panel"><header><h2>Últimos jogos</h2>' + (results.length ? btn("Ver o último", "oc-last-result", "", "small ghost") : "") + "</header>" + (results.length ? '<ul class="og-results">' + results.slice(-3).reverse().map((r) => {
       var _a3, _b3;
@@ -37738,7 +38372,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const card = (_a3 = c.live) == null ? void 0 : _a3.card;
       return '<button type="button" data-umx-press data-action="oc-switch" data-value="' + esc(c.id) + '">' + (card ? crest({ id: card.clubId, name: card.club, color: card.color }, "small") : "") + "<span><b>" + esc((card == null ? void 0 : card.club) || c.name) + "</b><small>" + esc(c.name) + ((card == null ? void 0 : card.rank) ? " · " + card.rank + "º" : "") + "</small></span></button>";
     }).join("") + "</div></section>" : "";
-    return '<section class="og-club">' + hero + pending2 + kpis + ogClimate(club) + '<div class="og-cols">' + mini + recent + "</div>" + quick + '<div class="og-cols">' + people + settings + "</div>" + switcher + "</section>";
+    return '<section class="og-club">' + hero + pending2 + kpis + '<div class="og-cols og-cols-climate">' + ogClimate(club) + ogBoard(club) + "</div>" + ogNews(club) + '<div class="og-cols">' + mini + recent + "</div>" + ogFeed(club) + quick + '<div class="og-cols">' + people + settings + "</div>" + switcher + "</section>";
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
@@ -37996,6 +38630,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }).join("") + "</tbody></table></div>" + pager;
   }
   function marketContent(club) {
+    if (marketTab === "concluidas") return online ? ogDeals(club) : "";
     if (marketTab === "propostas") return marketInbox(club);
     if (marketTab !== "livres") return online ? ogMarketRows(club) : marketRows(club);
     const q = plain(market.q.trim());
@@ -38100,14 +38735,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const searching = marketTab === "livres" ? '<input type="search" data-input="mk-q" aria-label="Buscar jogador livre" value="' + esc(market.q) + '">' : marketTab === "propostas" ? "" : filters;
     if (online) {
       const offers = V2.marketOffers(career, club.id).length + ocOffers().length, watching = (club.watch || []).length;
-      const ogTabs = [["busca", "Buscar", ""], ["observados", "Observados", watching], ["livres", "Livres", (career.freeAgents || []).length], ["propostas", "Propostas", offers]].map(([id2, label, k]) => '<button type="button" role="tab" class="og-chip' + (id2 === marketTab ? " on" : "") + (id2 === "propostas" && offers ? " hot" : "") + '" aria-selected="' + (id2 === marketTab) + '" data-action="market-tab" data-value="' + id2 + '">' + label + (k !== "" ? " <small>" + k + "</small>" : "") + "</button>").join("");
+      const ogTabs = [["busca", "Buscar", ""], ["observados", "Observados", watching], ["livres", "Livres", (career.freeAgents || []).length], ["propostas", "Propostas", offers], ["concluidas", "Concluídas", ""]].map(([id2, label, k]) => '<button type="button" role="tab" class="og-chip' + (id2 === marketTab ? " on" : "") + (id2 === "propostas" && offers ? " hot" : "") + '" aria-selected="' + (id2 === marketTab) + '" data-action="market-tab" data-value="' + id2 + '">' + label + (k !== "" ? " <small>" + k + "</small>" : "") + "</button>").join("");
       const strip = '<div class="og-mk-strip"><span><small>Caixa</small><b>R$ ' + esc(short(club.budget)) + '</b></span><span><small>Janela</small><b class="' + (window2 ? "og-ok" : "og-off") + '">' + (window2 ? esc(window2[0].toUpperCase() + window2.slice(1)) : "Fechada") + "</b></span><span><small>Propostas</small><b>" + offers + "</b></span></div>";
       const filtering = marketTab === "busca" && marketStage === "filters";
       const count2 = ogMkActive();
       const found = marketTab === "busca" || marketTab === "observados" ? marketSearch(club).total : 0;
       const seg = marketTab === "busca" ? '<div class="og-mk-seg" role="tablist" aria-label="Filtros ou lista"><button type="button" role="tab" aria-selected="' + filtering + '" class="' + (filtering ? "on" : "") + '" data-action="mk-stage" data-value="filters">' + icon("filter", 18) + "Filtros" + (count2 ? " <b>" + count2 + "</b>" : "") + '</button><button type="button" role="tab" aria-selected="' + !filtering + '" class="' + (filtering ? "" : "on") + '" data-action="mk-stage" data-value="list"' + (found ? "" : " disabled") + ">" + icon("agenda", 18) + "Lista <b>" + (found > 999 ? "999+" : found) + "</b></button></div>" : "";
       const listHead = marketTab === "busca" || marketTab === "observados" ? '<div class="og-mkl-head"><span>' + grouped.format(found) + (found === 1 ? " jogador encontrado." : " jogadores encontrados.") + '</span><label class="og-mkl-sort">' + icon("swap", 16) + '<select data-input="mk-sort" aria-label="Ordenar">' + [["", "Força"], ["idade", "Mais novos"], ["valor", "Mais baratos"], ["caro", "Mais caros"], ["salario", "Menor salário"]].map(([v, t]) => '<option value="' + v + '"' + (market.sort === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label></div>" + (marketTab === "busca" && active.length ? '<div class="mkf-active og-mkl-active">' + active.map(([name, text]) => '<button type="button" class="mkf-tag" data-action="mk-set" data-value="' + name + '|" aria-label="Remover filtro ' + esc(text) + '">' + esc(text) + icon("close", 14) + "</button>").join("") + "</div>" : "") : "";
-      const body = filtering ? ogMarketFilters(club, leagues, clubs) : marketTab === "livres" ? '<label class="og-mkf-search solo">' + icon("market", 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador livre" value="' + esc(market.q) + '" autocomplete="off"></label><div id="market-results">' + marketContent(club) + "</div>" : listHead + '<div id="market-results">' + marketContent(club) + "</div>";
+      const body = filtering ? ogMarketFilters(club, leagues, clubs) : marketTab === "concluidas" ? ogDeals(club) : marketTab === "livres" ? '<label class="og-mkf-search solo">' + icon("market", 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador livre" value="' + esc(market.q) + '" autocomplete="off"></label><div id="market-results">' + marketContent(club) + "</div>" : listHead + '<div id="market-results">' + marketContent(club) + "</div>";
       return '<div class="market fill og-page og-market' + (filtering ? " og-mk-filtering" : " og-mk-listing") + '"><div class="board-head"><h1>' + (filtering ? "Procurar jogadores" : "Mercado") + "</h1></div>" + strip + '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + "</div>" + seg + body + "</div>";
     }
     return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + "</nav><small>" + (window2 ? "Janela " + window2 : "Janela fechada") + " · Saldo <b>" + money(club.budget) + "</b></small></header>" + searching + '<div id="market-results">' + marketContent(club) + "</div></div>";
@@ -38332,7 +38967,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return '<div class="table-wrap"><table class="grid-table standings"><thead><tr><th class="num">#</th><th>Clube</th><th class="num">Pts</th><th class="num">J</th><th class="num">V</th><th class="num">E</th><th class="num">D</th><th class="num">GP</th><th class="num">GC</th><th class="num">SG</th><th>Últimos</th></tr></thead><tbody>' + rows.map((entry, i) => {
       const team = teamOf(entry.id);
       const form = team.nation ? "" : clubResults(team).filter((result) => !result.cup).slice(-5).map((result) => '<i class="dot res-' + outcome(result, entry.id) + '"></i>').join("");
-      return '<tr class="' + zone(i) + (entry.id === (club == null ? void 0 : club.id) ? " is-active" : "") + '"><td class="num">' + (i + 1) + "</td><td>" + teamLabel(entry.id) + '</td><td class="num"><b>' + entry.points + '</b></td><td class="num">' + entry.games + '</td><td class="num">' + entry.wins + '</td><td class="num">' + entry.draws + '</td><td class="num">' + entry.losses + '</td><td class="num">' + entry.gf + '</td><td class="num">' + entry.ga + '</td><td class="num">' + (entry.gf - entry.ga) + '</td><td><span class="dots">' + form + "</span></td></tr>";
+      return '<tr class="' + zone(i) + (entry.id === (club == null ? void 0 : club.id) ? " is-active" : "") + '"><td class="num">' + (i + 1) + "</td><td>" + teamLabel(entry.id) + coachTag(entry.id) + '</td><td class="num"><b>' + entry.points + '</b></td><td class="num">' + entry.games + '</td><td class="num">' + entry.wins + '</td><td class="num">' + entry.draws + '</td><td class="num">' + entry.losses + '</td><td class="num">' + entry.gf + '</td><td class="num">' + entry.ga + '</td><td class="num">' + (entry.gf - entry.ga) + '</td><td><span class="dots">' + form + "</span></td></tr>";
     }).join("") + "</tbody></table></div>";
   }
   function competitionSelect(selectedId) {
@@ -42078,7 +42713,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "ecf2699fab7c572e";
+  const ENGINE_HASH = "59097b1abbed8565";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
@@ -43267,6 +43902,19 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         render();
         break;
       }
+      case "og-feed":
+        feedFilter = value;
+        feedMore = false;
+        render();
+        break;
+      case "og-feed-more":
+        feedMore = !feedMore;
+        render();
+        break;
+      case "og-deal":
+        dealFilter = value;
+        render();
+        break;
       case "market-tab":
         marketTab = value;
         marketPage = 0;

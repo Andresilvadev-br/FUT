@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.12',
+    date: '2026-12-20',
+    title: "Imersão online: notícias, atividades e pressão da diretoria",
+    summary: "A Central do clube online ganha notícias, atividades da liga, situação no cargo com ultimato de meta e prazo, negócios concluídos no Mercado e o treinador de cada clube nas tabelas.",
+    highlights: [],
+    novidades: ["Central de notícias: manchetes variadas a partir de fatos reais da carreira (transferências, clássicos, zebras, goleadas, eliminações, sequências, títulos, demissões e ultimatos), com prioridade para os treinadores humanos.", "Central de atividades: linha do tempo da liga com filtros de jogos, mercado, treinadores e diretoria.", "Situação no cargo: risco de demissão, confiança da diretoria, meta da temporada e últimas avaliações.", "Ultimato com meta e prazo (por exemplo, 5 pontos em 4 partidas), calculado pelos próximos adversários e pela paciência do clube, com barra de progresso: cumprido devolve a confiança; falho, demite.", "Avaliações da diretoria a cada quarto de temporada; a de meio de temporada considera meta, posição, forma, torcida, investimentos e eliminações.", "Mercado: aba Concluídas com origem, destino, valor, data e treinador responsável de cada negócio.", "Tabelas online mostram o treinador de cada clube, com destaque e indicador online para os humanos."],
+    melhorias: ["Transferências repercutem: vender um dos três melhores irrita a torcida, reforço acima do nível do elenco anima, e o reforço brilha ou decepciona depois de cinco jogos.", "Evolução dos jogadores ajustada: ganho por partida 4,1 e por treino 1,7, mantendo o teto de 5 por temporada."],
+    otimizacoes: [],
+    correcoes: [],
+  },
+  {
     version: '2.26.11',
     date: '2026-12-20',
     title: "Limite de treinadores ajustável",

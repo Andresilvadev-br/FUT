@@ -3134,7 +3134,7 @@ globalThis.V2 = (() => {
           if (minutes > 0) {
             const quality = clamp(.8 + ((rows[player.id].rating || 6.5)-6)*.12,.75,1.2);
             const games = clamp(state.lastWeek*.65,16,42);
-            humanDevelopment(state,player,3.5/games * Math.min(1,minutes/90) * quality * developmentAge(player.age));
+            humanDevelopment(state,player,4.1/games * Math.min(1,minutes/90) * quality * developmentAge(player.age));
           }
         }
       }
@@ -3960,7 +3960,7 @@ globalThis.V2 = (() => {
         const weight = info.skill?.[engineProfile(player).pos] || 0;
         if (!weight) continue;
         if (human && state.coaches.some(coach=>coach.clubId===club.id)) {
-          const gain = 1.3 / Math.max(1,state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? .5 : 1);
+          const gain = 1.7 / Math.max(1,state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? .5 : 1);
           trained++; gained += gain*100;
           if (humanDevelopment(state,player,gain)) up.push([player.id,player.name,player.skill]);
           continue;
