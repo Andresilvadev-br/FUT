@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.8",
+  "date": "2026-12-20",
+  "title": "Online com cara de jogo no celular",
+  "summary": "O modo online no celular em pé ficou compacto: menu embaixo, topo numa linha e sem zoom ao digitar.",
+  "items": [
+   "Menu do online fixo embaixo da tela no celular, com ícone e nome",
+   "Topo do online numa linha só: clube, caixa, relógio da rodada e botão principal",
+   "Textos, botões e listas mais compactos no celular, sem títulos grandes"
+  ]
+ },
+ {
   "version": "2.26.7",
   "date": "2026-12-20",
   "title": "Mercado online com filtros e lista",
@@ -30,17 +41,6 @@
    "Ações online respondem na hora, sem esperar o servidor, com envio em lote e na ordem",
    "Estou pronto e Cancelar pronto mudam a tela no mesmo instante",
    "Durante a rodada ao vivo, mudanças são barradas na hora com aviso claro"
-  ]
- },
- {
-  "version": "2.26.4",
-  "date": "2026-12-20",
-  "title": "CT, Base e Estádio no visual online",
-  "summary": "As telas de CT, Base e Estádio da carreira online ganharam o mesmo visual das outras telas online.",
-  "items": [
-   "Base online com resumo: juniores, prontos para subir, melhor força e investimento",
-   "Abas do CT e da Base em formato de pílula, com contadores",
-   "Painéis do CT, da Base e do Estádio com o acabamento escuro do online"
   ]
  }
 ]

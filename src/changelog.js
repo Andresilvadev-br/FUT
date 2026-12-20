@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.8',
+    date: '2026-12-20',
+    title: "Online com cara de jogo no celular",
+    summary: "O modo online no celular em pé ficou compacto: menu embaixo, topo numa linha e sem zoom ao digitar.",
+    highlights: [],
+    novidades: ["Menu do online fixo embaixo da tela no celular, com ícone e nome"],
+    melhorias: ["Topo do online numa linha só: clube, caixa, relógio da rodada e botão principal", "Textos, botões e listas mais compactos no celular, sem títulos grandes", "Sem destaque azul ao tocar e sem selecionar texto sem querer"],
+    otimizacoes: [],
+    correcoes: ["O iPhone não dá mais zoom ao tocar na pesquisa e nos filtros do online", "Números do Elenco alinhados no celular"],
+  },
+  {
     version: '2.26.7',
     date: '2026-12-20',
     title: "Mercado online com filtros e lista",

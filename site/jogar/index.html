@@ -20576,6 +20576,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.26.8",
+    date: "2026-12-20",
+    title: "Online com cara de jogo no celular",
+    summary: "O modo online no celular em pé ficou compacto: menu embaixo, topo numa linha e sem zoom ao digitar.",
+    highlights: [],
+    novidades: ["Menu do online fixo embaixo da tela no celular, com ícone e nome"],
+    melhorias: ["Topo do online numa linha só: clube, caixa, relógio da rodada e botão principal", "Textos, botões e listas mais compactos no celular, sem títulos grandes", "Sem destaque azul ao tocar e sem selecionar texto sem querer"],
+    otimizacoes: [],
+    correcoes: ["O iPhone não dá mais zoom ao tocar na pesquisa e nos filtros do online", "Números do Elenco alinhados no celular"]
+  },
+  {
     version: "2.26.7",
     date: "2026-12-20",
     title: "Mercado online com filtros e lista",
@@ -36979,7 +36990,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.7", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.8", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
