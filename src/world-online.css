@@ -197,3 +197,52 @@ html[data-mob="port"] .world-game-header {background:#102630;}
 html[data-mob="port"] .world-game-clock small {display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none;}
 html[data-mob="port"] .world-game-clock small > * {margin:0;}
 html[data-mob="port"] .world-game-clock {align-items:center;}
+
+/* Modo celular compacto (só carreira online, celular em pé): visual de app, não de página.
+   Cabeçalho numa linha, menu fixo embaixo, textos e espaços menores, sem comportamentos de navegador. */
+html.online-career[data-mob="port"] {font-size:14px;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%;}
+html.online-career[data-mob="port"] body {overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;}
+html.online-career[data-mob="port"] :is(input,textarea,[contenteditable]) {-webkit-user-select:text;user-select:text;}
+/* iPhone dá zoom sozinho em campo com texto menor que 16px e não volta: todo campo do online fica com 16px. */
+html[data-mob] :is(.world-game,.og-shell,.modal) :is(input,select,textarea) {font-size:16px !important;}
+html.online-career[data-mob="port"] .world-game-header {grid-template-columns:auto minmax(0,1fr) auto auto;grid-template-areas:"brand club clock cta";padding:calc(4px + var(--safe-top,0px)) 8px 5px;gap:6px;}
+html.online-career[data-mob="port"] .world-game-brand {padding:6px 4px;font-size:1.25rem;line-height:1;}
+html.online-career[data-mob="port"] .world-game-brand b {display:none;}
+html.online-career[data-mob="port"] .world-game-club {gap:7px;}
+html.online-career[data-mob="port"] .world-game-club .crest {width:30px;height:30px;}
+html.online-career[data-mob="port"] .world-game-club b {font-size:.92rem;}
+html.online-career[data-mob="port"] .world-game-club small {font-size:.7rem;}
+html.online-career[data-mob="port"] .world-game-clock {display:grid;justify-items:end;gap:1px;text-align:right;}
+html.online-career[data-mob="port"] .world-game-clock small {font-size:0;}
+html.online-career[data-mob="port"] .world-game-clock small > * {font-size:.62rem;padding:1px 6px;}
+html.online-career[data-mob="port"] .world-game-clock b {font-size:.74rem;max-width:92px;}
+html.online-career[data-mob="port"] .world-game-header > .button {min-height:34px;padding:5px 10px;font-size:.74rem;border-radius:10px;}
+html.online-career[data-mob="port"] .world-game-header > .button svg {width:15px;height:15px;}
+/* Menu embaixo: o conteúdo rola por dentro e o menu fica sempre à mão do polegar. */
+html.online-career[data-mob="port"] .world-game-layout {flex-direction:column;}
+html.online-career[data-mob="port"] .world-game-nav {padding:3px 0 calc(3px + var(--safe-bottom,0px));border-bottom:0;border-top:1px solid #ffffff17;background:#0b1a22;}
+html.online-career[data-mob="port"] .world-game-nav nav {gap:0;padding-right:0;}
+html.online-career[data-mob="port"] .world-game-nav button {position:relative;flex:0 0 20%;flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:5px 2px;font-size:.62rem;font-weight:700;color:#8ea4b0;background:none;box-shadow:none;border-radius:0;white-space:nowrap;}
+html.online-career[data-mob="port"] .world-game-nav button span {max-width:100%;overflow:hidden;text-overflow:ellipsis;}
+html.online-career[data-mob="port"] .world-game-nav button svg {width:21px;height:21px;}
+html.online-career[data-mob="port"] .world-game-nav button[aria-current] {color:#c4f76a;background:none;box-shadow:none;}
+html.online-career[data-mob="port"] .world-game-nav button[aria-current]::before {content:'';position:absolute;top:-3px;left:50%;width:28px;height:3px;margin-left:-14px;border-radius:0 0 3px 3px;background:#c4f76a;}
+/* Conteúdo: o menu embaixo já diz onde você está, então sai o título grande; números e listas mais densos. */
+html.online-career[data-mob="port"] .world-game .board {padding:8px;}
+html.online-career[data-mob="port"] .world-game .board-head :is(h1,.eyebrow) {display:none;}
+html.online-career[data-mob="port"] .world-game .board-head > p {display:none;}
+html.online-career[data-mob="port"] .world-game .board-head:not(:has(button,select,input,a)) {display:none;}
+html.online-career[data-mob="port"] .world-game .og-page {gap:8px;}
+html.online-career[data-mob="port"] .world-game .og-kpis:not(.og-kpis-5) {grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;}
+html.online-career[data-mob="port"] .world-game .og-kpis.og-kpis-5 {gap:5px;}
+html.online-career[data-mob="port"] .world-game .og-kpis > div {padding:7px 9px;gap:1px;border-radius:10px;}
+html.online-career[data-mob="port"] .world-game .og-kpis small {font-size:.58rem;}
+html.online-career[data-mob="port"] .world-game .og-kpis b {font-size:.9rem;}
+html.online-career[data-mob="port"] .world-game .og-kpis em {font-size:.66rem;}
+html.online-career[data-mob="port"] .world-game .og-chip {min-height:32px;padding:4px 11px;font-size:.78rem;}
+html.online-career[data-mob="port"] .world-game .button {min-height:36px;}
+html.online-career[data-mob="port"] .world-game .og-mk-seg button {min-height:38px;}
+html.online-career[data-mob="port"] .world-game .og-mk-strip span {padding:5px 8px;}
+html.online-career[data-mob="port"] .world-game .og-mkr {min-height:48px;padding-block:5px;}
+html.online-career[data-mob="port"] .world-game .og-mkf-go .button {min-height:44px;}
+html.online-career[data-mob="port"] .world-game .og-mkf-go {padding-bottom:10px;}
