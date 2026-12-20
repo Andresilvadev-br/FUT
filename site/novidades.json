@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.9",
+  "date": "2026-12-20",
+  "title": "Equilíbrio e acabamento do modo online",
+  "summary": "Evolução dos jogadores e vantagens do treinador rebalanceadas, com janelas online mais estáveis.",
+  "items": [
+   "Evolução dos titulares de 2 a 5 pontos por temporada, com limite anual de 5",
+   "Afinidade tática e bônus de boa fase limitados a 2 pontos",
+   "Nome da formação dos titulares no painel do clube"
+  ]
+ },
+ {
   "version": "2.26.8",
   "date": "2026-12-20",
   "title": "Online com cara de jogo no celular",
@@ -30,17 +41,6 @@
    "Liga em andamento: treinadores novos pedem um clube livre e entram assim que o dono aceitar",
    "Dono da liga recebe uma janela com o pedido ao entrar na carreira (Aceitar, Recusar ou Depois)",
    "Escudos chegam primeiro, num pacote pequeno, e ficam guardados no aparelho"
-  ]
- },
- {
-  "version": "2.26.5",
-  "date": "2026-12-20",
-  "title": "Online mais rápido",
-  "summary": "As ações da carreira online agora respondem na hora: a tela muda no mesmo instante e o salvamento no servidor acontece em segundo plano.",
-  "items": [
-   "Ações online respondem na hora, sem esperar o servidor, com envio em lote e na ordem",
-   "Estou pronto e Cancelar pronto mudam a tela no mesmo instante",
-   "Durante a rodada ao vivo, mudanças são barradas na hora com aviso claro"
   ]
  }
 ]

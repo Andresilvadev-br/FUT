@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.9',
+    date: '2026-12-20',
+    title: "Equilíbrio e acabamento do modo online",
+    summary: "Evolução dos jogadores e vantagens do treinador rebalanceadas, com janelas online mais estáveis.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Evolução dos titulares de 2 a 5 pontos por temporada, com limite anual de 5", "Afinidade tática e bônus de boa fase limitados a 2 pontos", "Nome da formação dos titulares no painel do clube"],
+    otimizacoes: [],
+    correcoes: ["Janelas do modo online não repetem a animação durante atualizações", "Pedido de entrada na liga adaptado ao celular"],
+  },
+  {
     version: '2.26.8',
     date: '2026-12-20',
     title: "Online com cara de jogo no celular",
