@@ -598,7 +598,7 @@ test('mercado de treinadores: propostas no fim da temporada, de várias faixas, 
   assert.ok(V2.jobsOf(state, 0).length >= 1 && V2.jobsOf(state, 1).length >= 1, 'todos recebem propostas no fim da temporada');
   assert.ok(all.every(o => o.kind === 'fim' && V2.jobDaysLeft(state, o) === null && !state.coaches.some(c => c.clubId === o.clubId)));
   // Somando várias carreiras, aparecem clubes maiores, parecidos e menores, e clubes que subiram ou caíram.
-  const tiers = new Set(), moves = new Set();
+  const tiers = new Set(all.map(o => o.tier)), moves = new Set(all.map(o => o.move).filter(Boolean));
   for (let i = 0; i < 3; i++) {
     const other = career([{ name: 'A', clubId: ['bra-1-4', 'bra-1-8', 'bra-2-5'][i] }], 'mercado' + i);
     while (!other.complete) round(other, false);

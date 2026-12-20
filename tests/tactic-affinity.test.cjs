@@ -53,7 +53,7 @@ test('bônus limitado e save com conhecimento inválido é recusado', () => {
   const state = V2.createCareer(catalog, ['BRA'], [{ name: 'Ana', clubId: mine }], 3);
   state.coaches[0].know = { f: Object.fromEntries(Object.keys(V2.SHAPES).map(id => [id, 100])), s: Object.fromEntries(Object.keys(V2.playStyles).map(id => [id, 100])) };
   const max = V2.tacticAffinity(state, state.clubs[mine]);
-  assert.ok(max.points > 0 && max.points <= 3.25, 'no máximo 3,25 pontos nos atributos');
+  assert.ok(max.points > 0 && max.points <= 2, 'no máximo 2 pontos nos atributos');
   assert.ok(max.know === 100);
   const bad = JSON.parse(JSON.stringify(state));
   bad.coaches[0].know.f['4-4-2'] = 900;

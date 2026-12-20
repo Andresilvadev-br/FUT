@@ -80,7 +80,7 @@ test('a afinidade altera os atributos usados na simulação apenas para os clube
   const side = followed.fixture.home === club.id ? 'home' : 'away';
   const base = followed.setups[side];
   const boosted = followed.match.options.prepare(side, base);
-  assert.equal(V.tacticAffinity(state, club).points, 3.25);
+  assert.equal(V.tacticAffinity(state, club).points, 2);
   assert.ok(boosted.familiarity.execution > base.familiarity.execution);
   assert.ok(boosted.familiarity.setPieces > base.familiarity.setPieces);
   assert.ok(boosted.players[0].attributes.passe >= base.players[0].attributes.passe);

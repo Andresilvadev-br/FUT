@@ -992,7 +992,7 @@ globalThis.V2 = (() => {
     if (run.length < 3 || player.injury || player.rehab || player.fitness < 60) return 0;
     const points = run.reduce((a,b)=>a+b,0), share = points / (run.length * 3);
     if (share < .65 || (player.confidence || 0) < 0 || (player.formApps || 0) < 2) return 0;
-    return Math.min(3, 99 - player.skill, Math.max(0, 1 + Number(share >= .8) + Number(share >= .93 && player.confidence >= 2)));
+    return Math.min(2, 99 - player.skill, Number(share >= .75) + Number(share >= .93 && player.confidence >= 2));
   }
   function teamSetup(club, fixture = null, lineup = lineUp(club, fixture), shortRest = false, advanced = false, eligible, positionAware = false, human = false, boostedForm = false) {
     const all = eligible || club.players.filter(player => available(player, fixture));
@@ -2940,7 +2940,7 @@ globalThis.V2 = (() => {
   }
   // Bônus da afinidade (só times de treinador humano): 60% conhecimento do treinador + 40% entrosamento do elenco.
   // Com afinidade máxima soma KNOW_POINTS pontos nos atributos do time, além de execução e bolas paradas mais afinadas.
-  const KNOW_POINTS = typeof globalThis.BRASFC_KNOW_POINTS === 'number' ? globalThis.BRASFC_KNOW_POINTS : 3.25;
+  const KNOW_POINTS = typeof globalThis.BRASFC_KNOW_POINTS === 'number' ? globalThis.BRASFC_KNOW_POINTS : 2;
   function affinityPoints(know, sync) {
     return Math.round((clamp(know || 0, 0, 100) * .6 + clamp(sync || 0, 0, 100) * .4) / 100 * KNOW_POINTS * KNOW_SCALE * 100) / 100;
   }
@@ -3135,7 +3135,7 @@ globalThis.V2 = (() => {
           if (minutes > 0) {
             const quality = clamp(.8 + ((rows[player.id].rating || 6.5)-6)*.12,.75,1.2);
             const games = clamp(state.lastWeek*.65,16,42);
-            humanDevelopment(state,player,5.8/games * Math.min(1,minutes/90) * quality * developmentAge(player.age));
+            humanDevelopment(state,player,3.5/games * Math.min(1,minutes/90) * quality * developmentAge(player.age));
           }
         }
       }
@@ -3917,20 +3917,21 @@ globalThis.V2 = (() => {
     return last - week;
   }
   const developmentAge = age => age <= 25 ? 1 : age <= 29 ? .9 : age <= 32 ? .65 : .35;
-  // XP fracionário persistido no save; limite anual por atleta, mesmo após transferências.
+  // XP fracionário persistido no save; limite anual por atleta (5), mesmo após transferências.
+  const DEV_CAP = 5;
   function humanDevelopment(state, player, amount) {
     if (player.devYear !== state.year) {
       player.devYear = state.year;
-      player.devGain = Math.min(9, player.tg || 0);
+      player.devGain = Math.min(DEV_CAP, player.tg || 0);
       player.devXP = 0;
     }
     const before = player.skill;
-    player.devXP = Math.min(9 - player.devGain, (player.devXP || 0) + Math.max(0,amount));
-    while (player.devXP >= 1 && player.devGain < 9 && player.skill < 96) {
+    player.devXP = Math.min(Math.max(0, DEV_CAP - player.devGain), (player.devXP || 0) + Math.max(0,amount));
+    while (player.devXP >= 1 && player.devGain < DEV_CAP && player.skill < 96) {
       player.devXP -= 1; player.devGain++; player.skill++;
       player.peak = Math.max(player.peak || 0, player.skill);
     }
-    if (player.skill >= 96 || player.devGain >= 9) player.devXP = 0;
+    if (player.skill >= 96 || player.devGain >= DEV_CAP) player.devXP = 0;
     return player.skill - before;
   }
   function trainClub(state, club, human = false) {
@@ -3958,7 +3959,7 @@ globalThis.V2 = (() => {
         const weight = info.skill?.[engineProfile(player).pos] || 0;
         if (!weight) continue;
         if (human && state.coaches.some(coach=>coach.clubId===club.id)) {
-          const gain = 2.3 / Math.max(1,state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? .5 : 1);
+          const gain = 1.3 / Math.max(1,state.lastWeek) * weight * unit * benefits.training * developmentAge(player.age) * careful * (energy < 60 ? .5 : 1);
           trained++; gained += gain*100;
           if (humanDevelopment(state,player,gain)) up.push([player.id,player.name,player.skill]);
           continue;

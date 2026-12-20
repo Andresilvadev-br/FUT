@@ -870,7 +870,7 @@
     const kpis = '<div class="og-stats"><div><small>Posição</small><b>' + (table.rank || '–') + 'º</b><span>de ' + table.size + ' · ' + esc(table.league.name) + '</span></div>' +
       '<div><small>Forma</small>' + dots + '</div>' +
       '<div><small>Energia</small><b>' + avg + '%</b>' + bar(avg) + '</div>' +
-      '<div><small>Titulares</small><b>' + force + '</b><span>' + esc(club.tactic.formation.replace(/^grade:/, '')) + '</span></div>' +
+      '<div><small>Titulares</small><b>' + force + '</b><span>' + esc(liveFormationName(club.tactic.formation)) + '</span></div>' +
       '<div><small>Caixa</small><b>' + esc(money(club.budget)) + '</b><span>' + btn('Finanças', 'view', 'finances', 'small ghost') + '</span></div></div>';
     // Minitabela: a faixa da classificação em volta do meu clube.
     const at = Math.max(0, table.rank - 1), from = Math.max(0, Math.min(at - 2, table.rows.length - 5));
@@ -5016,7 +5016,7 @@
     if (career.clubs[id]) return career.clubs[id];
     return V2.worldClub(career, id) ? V2.adoptClub(career, id) : null;
   }
-  let lastPaintKey = '';
+  let lastPaintKey = '', lastModalKey = '';
   function render() {
     linkWorld();
     document.documentElement.dataset.theme = theme; captionTheme();
@@ -5034,7 +5034,11 @@
     // aparelho. Só a primeira vez anima a entrada; os redesenhos seguintes aparecem parados (sem piscar).
     { const again = !!online && route === 'career' && scrollKey + '|' + financeTab + '|' + marketTab + '|' + marketStage === lastPaintKey;
       lastPaintKey = scrollKey + '|' + financeTab + '|' + marketTab + '|' + marketStage;
-      document.documentElement.toggleAttribute('data-repaint', again); }
+      document.documentElement.toggleAttribute('data-repaint', again);
+      // A janela aberta (pedido de entrada, propostas...) também só anima quando abre, não a cada redesenho da tela de trás.
+      const modalKey = modal ? modal.type + '|' + (modal.request?.accountId || modal.id || '') : '';
+      document.documentElement.toggleAttribute('data-repaint-modal', !!online && !!modalKey && modalKey === lastModalKey);
+      lastModalKey = modalKey; }
     const scrolls = scrollKey === lastScrollKey ? [...app.querySelectorAll(SCROLLERS)].map(node => [scrollId(node), node.scrollTop, node.scrollLeft]).filter(([, top, left]) => top || left) : [];
     lastScrollKey = scrollKey;
     // Imagens já desenhadas voltam para o mesmo lugar: recriar um <img> (logos em SVG) deixa a imagem em branco
@@ -5486,7 +5490,7 @@
     const request = modal.request, team = career.clubs[request.clubId];
     const others = (online.summary?.joinRequests || []).length - 1;
     const coach = team && career.coaches.find(c => c.clubId === team.id);
-    return { title: 'Pedido para entrar na liga', body: '<div class="handoff og-join" style="--club:' + (team && /^#[0-9a-f]{6}$/i.test(team.color) ? team.color : '#1c7f6c') + '"><div class="turn-who">' + coachFace(request.name, team || { color: '#1c7f6c' }, 'large') + (team ? crest(team, 'large') : '') + '</div>' +
+    return { title: 'Pedido para entrar na liga', body: '<div class="handoff turn-handoff og-joinreq" style="--club:' + (team && /^#[0-9a-f]{6}$/i.test(team.color) ? team.color : '#1c7f6c') + '"><div class="turn-who">' + coachFace(request.name, team || { color: '#1c7f6c' }, 'large') + (team ? crest(team, 'large') : '') + '</div>' +
       '<p class="who"><b>' + esc(request.name) + '</b> quer entrar na liga e assumir o <b>' + esc(team?.name || 'clube') + '</b><small>' + (request.username ? '@' + esc(request.username) + ' · ' : '') + 'pedido de ' + new Date(request.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</small></p>' +
       '<p class="muted">' + (coach ? 'Esse clube já tem treinador: recuse o pedido.' : 'Aceito, ele assume o clube do jeito que está (tabela, elenco e caixa) e joga a partir da próxima rodada. Recusado, ele sai da liga.') + (others > 0 ? ' Há mais ' + others + (others > 1 ? ' pedidos' : ' pedido') + ' esperando.' : '') + '</p>' +
       '<div class="actions spaced">' + btn('Depois', 'oc-join-later', '', '') + btn('Recusar', 'oc-join-refuse', '', 'danger') + btn('Aceitar', 'oc-join-accept', '', 'primary', !!coach || onlineRoundLive()) + '</div>' +

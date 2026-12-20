@@ -791,3 +791,11 @@ html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-ga
   .world-game .og-mkr-val .og-tag, .world-game .og-mkr-nat { display:none; }
   .world-game .og-mkl-cols { font-size:.6rem; letter-spacing:.04em; }
 }
+:root[data-repaint-modal] .modal-back, :root[data-repaint-modal] .modal-back *, :root[data-repaint-modal] .modal-back *::before, :root[data-repaint-modal] .modal-back *::after { animation-delay:0s !important; animation-duration:0s !important; }
+/* Pedido para entrar na liga: rosto e escudo em cima, texto embaixo, botões numa linha. */
+.og-joinreq { display:grid; justify-items:center; gap:10px; text-align:center; }
+.og-joinreq .who { display:grid; gap:4px; margin:0; font-size:1rem; line-height:1.35; }
+.og-joinreq .who small { color:var(--og-dim,#9fb2bc); font-size:.78rem; }
+.og-joinreq > .muted { margin:0; font-size:.86rem; line-height:1.45; }
+.og-joinreq .actions { display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px; width:100%; }
+.og-joinreq .actions .button { min-height:44px; justify-content:center; }
