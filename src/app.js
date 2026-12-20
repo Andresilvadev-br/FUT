@@ -1931,7 +1931,7 @@
     const income = V2.arenaIncome(club), saving = V2.arenaSaving(club);
     return '<section class="std">' +
       '<div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas>' +
-        '<div class="std-hero-info"><small>' + esc(styleDef.name) + ' · ' + esc(stadiumArchLabel(club, arena)) + '</small><h2>' + esc(club.stadium || 'Estádio') + '</h2>' + stdStars(V2.arenaRating(club)) +
+        '<div class="std-hero-info"><small>' + esc([...new Set([styleDef.name, stadiumArchLabel(club, arena)].filter(Boolean).map(x => String(x).trim()))].filter((x, i, all) => all.findIndex(y => y.toLowerCase() === x.toLowerCase()) === i).join(' · ')) + '</small><h2>' + esc(club.stadium || 'Estádio') + '</h2>' + stdStars(V2.arenaRating(club)) +
         '<div class="std-facts"><span><b>' + capacity.toLocaleString('pt-BR') + '</b> lugares</span><span><b>' + (avg ? avg.toLocaleString('pt-BR') : '—') + '</b> de público médio</span>' +
         '<span><b class="negative">' + short(-V2.maintenanceOf(club)) + '</b> por rodada</span></div></div>' +
         (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + ' ' + btn('Ver atual', 'arena-preview', '', 'small') + '</div>' : '') + '</div>' +

@@ -16,6 +16,8 @@ globalThis.BrasfcOnlineCareer = (() => {
   const keep = () => { for (const el of document.querySelectorAll('[data-online]')) if ('value' in el) O()._ui.form[el.dataset.online] = el.value; };
   const rerender = () => { if (typeof document !== 'undefined') keep(); O().rerender(); };
   const busy = (label, task) => O().busy(label, task);
+  // Volta ao topo depois do redesenho (página e área rolável do shell).
+  const toTop = () => { if (typeof window === 'undefined') return; requestAnimationFrame(() => { window.scrollTo?.(0, 0); for (const el of document.querySelectorAll('.og-shell, .og-main, .og-body')) el.scrollTop = 0; }); };
   const field = name => typeof document === 'undefined' ? null : document.querySelector('[data-online="' + name + '"]');
 
   // Convite por link: https://brasfc.pages.dev/jogar/?convite=CÓDIGO. O código fica guardado até a pessoa entrar na
@@ -271,7 +273,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       case 'online-oc-step': { if (typeof document !== 'undefined') keep(); const to = Math.max(0, Math.min(STEPS.length - 1, Number(data) || 0)); const cur = lobby.step || 0;
         // Avançar só com a etapa atual válida; voltar é livre.
         if (to > cur) { const bad = stepProblem(STEPS[cur][0]); if (bad) { app?.announce?.(bad); O().rerender(); return true; } }
-        lobby.step = to; O().rerender(); if (typeof window !== 'undefined') window.scrollTo?.(0, 0); return true; }
+        lobby.step = to; O().rerender(); toTop(); return true; }
       case 'online-oc-back': O()._ui.page = 'leagues'; closeLobby(); rerender(); return true;
       case 'online-oc-country': if (lobby.picks.has(data)) lobby.picks.delete(data); else if (lobby.picks.size < 8) lobby.picks.add(data); else app?.announce?.('No máximo 8 países por carreira.'); rerender(); return true;
       case 'online-oc-mode': lobby.mode = data; rerender(); return true;
@@ -295,7 +297,7 @@ globalThis.BrasfcOnlineCareer = (() => {
         if (lobby.mode === 'agendado') Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number(formVal('oc-interval', '5')), times: Array.from({length: lobby.scheduleType === 'daily' ? lobby.perDay : 1}, (_,i) => lobby.scheduleType === 'daily' ? formVal('oc-time-' + i, defaultTimes()[i]) : formVal('oc-start-time', '19:00')) });
         await busy('Criando carreira…', async () => {
         const made = (await call('POST', '/v1/careers', { body })).data;
-        O()._ui.page = 'leagues'; lobby.careers = [made,...lobby.careers.filter(c=>c.id!==made.id)]; await openLobby(made.id);
+        O()._ui.page = 'leagues'; lobby.careers = [made,...lobby.careers.filter(c=>c.id!==made.id)]; await openLobby(made.id); toTop();
         app?.announce?.('Carreira criada. Mande o link do convite (WhatsApp) para os seus amigos.');
       }); return true; }
       case 'online-oc-join': { const body = { code: field('oc-code')?.value, coachName: field('oc-coach')?.value };
@@ -304,7 +306,7 @@ globalThis.BrasfcOnlineCareer = (() => {
         O()._ui.page = 'leagues'; lobby.careers = [made,...lobby.careers.filter(c=>c.id!==made.id)];
         if (made.status === 'running') app?.announce?.('Você já faz parte desta carreira.'); else await openLobby(made.id);
       }); return true; }
-      case 'online-oc-lobby': await busy('Abrindo lobby…', () => openLobby(data)); return true;
+      case 'online-oc-lobby': await busy('Abrindo lobby…', () => openLobby(data)); toTop(); return true;
       case 'online-oc-club': await busy('Escolhendo clube…', async () => { lobby.open = (await call('PUT', `/v1/careers/${lobby.open.id}/club`, { body: { clubId: data } })).data; }); return true;
       case 'online-oc-copy': { const what = data.startsWith('http') ? 'Link' : 'Código'; try { await navigator.clipboard.writeText(data); app?.announce?.(what + ' copiado.'); } catch { app?.announce?.('Copie: ' + data); } return true; }
       case 'online-oc-leave': await busy('Saindo…', async () => { await call('DELETE', `/v1/careers/${lobby.open.id}/members/${data}`); closeLobby(); await refresh(); }); return true;

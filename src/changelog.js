@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.0',
+    date: '2026-12-20',
+    title: 'BRASFC Online — Next Generation',
+    summary: 'O modo online ganhou identidade própria: nova Central Online, nova Central do Clube, criador de carreira em etapas e ligas com até 20 treinadores.',
+    highlights: [],
+    novidades: ['Central Online: próximo compromisso com contagem regressiva, pendências, suas carreiras e salas de espera numa tela só.', 'Central do Clube: confronto da rodada, pendências do elenco, minitabela, últimos resultados, atalhos e troca rápida entre carreiras.', 'Criador de carreira em etapas (Identidade, Países, Calendário e Revisão), com até 20 treinadores por liga.', 'Mercado online: comparação do jogador com o melhor do seu elenco na mesma posição.', 'Indicador de salvamento no topo: Salvando, Salvo ou Desfeito quando o servidor recusa uma mudança.'],
+    melhorias: ['Escalação avisa quando a rodada está sendo jogada ou quando você já confirmou o pronto, com o botão certo para resolver.', 'Ficha do jogador do mercado abre por cima da lista no computador, já com os botões de oferta.', 'Escudos e uniformes ficam guardados no aparelho: entrar numa liga online baixa só o estado do jogo.'],
+    otimizacoes: ['Lista de carreiras traz os cartões de cada liga em uma única chamada ao servidor.'],
+    correcoes: ['Mercado no celular em pé voltou a mostrar o nome e o valor dos jogadores.', 'Jogadores não ficam mais sobrepostos no campo da escalação online no celular.', 'Nome do estilo do estádio não aparece mais repetido.', 'Sala de espera abre no topo depois de criar a carreira.']
+  },
+  {
     version: '2.25.3',
     date: '2026-12-19',
     title: 'Layout sem cortes na barra lateral e no menu',

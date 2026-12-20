@@ -237,6 +237,7 @@ tr.is-active, tr.is-active:hover { background: var(--accent-soft); }
 .crest.tiny { width: 20px; height: 20px; font-size: .5rem; border-radius: 5px 5px 8px 8px; }
 .crest.large { width: 40px; height: 40px; font-size: .78rem; }
 .crest.xl { width: 58px; height: 58px; font-size: 1rem; border-radius: 12px 12px 20px 20px; border-width: 2px; }
+.crest.ink { color: #13201a; text-shadow: none; }
 .crest img { max-width: 86%; max-height: 86%; object-fit: contain; }
 .club-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .club-label.away { justify-content: flex-end; }
@@ -3025,8 +3026,9 @@ html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(7), html[data
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(8), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(8),
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(9), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(9),
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(10), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(10) { display: none; }
-html[data-mob="port"] .market-table th:nth-child(3), html[data-mob="port"] .market-table td:nth-child(3),
-html[data-mob="port"] .market-table th:nth-child(7), html[data-mob="port"] .market-table td:nth-child(7) { display: none; }
+/* Colunas do mercado: 1 Pos, 2 Lado, 3 Nome, 4 Clube, 5 Overall, 6 Idade, 7 Valor, 8 Caract., 9 Ações. Em pé saem Clube e Caract. */
+html[data-mob="port"] .market-table th:nth-child(4), html[data-mob="port"] .market-table td:nth-child(4),
+html[data-mob="port"] .market-table .col-traits { display: none; }
 html[data-mob="port"] .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 html[data-mob] .squad-table td, html[data-mob] .squad-table th { padding-top: 0; padding-bottom: 0; }
 html[data-mob] .squad-table tbody tr { height: 34px; }
@@ -3183,7 +3185,7 @@ html[data-mob="port"] .picker-left, html[data-mob="port"] .picker-left > * { min
 /* Mercado em pé: toque na linha abre a ficha com Oferta/Observar. */
 html[data-mob="port"] .market-table th:last-child, html[data-mob="port"] .market-table td:last-child { display: none; }
 html[data-mob="port"] .market-table :is(th, td) { padding-left: 4px; padding-right: 4px; }
-html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(3) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 html[data-mob] .sheet-actions { position: sticky; bottom: -1px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px -4px 0; padding: 10px 4px; background: linear-gradient(180deg, #0000, var(--panel, #111a24) 30%); }
 html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
 
@@ -3232,10 +3234,11 @@ html[data-mob="land"] .bf-clockbar .bar { width: 90px; }
 /* Mercado em pé: tabela do tamanho da tela; o nome fica com o espaço que sobra. */
 html[data-mob="port"] .market-table { width: 100%; table-layout: fixed; }
 html[data-mob="port"] .market-table th:nth-child(1) { width: 42px; }
-html[data-mob="port"] .market-table th:nth-child(4) { width: 64px; }
-html[data-mob="port"] .market-table th:nth-child(5) { width: 48px; }
-html[data-mob="port"] .market-table th:nth-child(6) { width: 62px; }
-html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: none; }
+html[data-mob="port"] .market-table th:nth-child(2) { width: 30px; }
+html[data-mob="port"] .market-table th:nth-child(5) { width: 52px; }
+html[data-mob="port"] .market-table th:nth-child(6) { width: 40px; }
+html[data-mob="port"] .market-table th:nth-child(7) { width: 62px; }
+html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(3) { max-width: none; }
 html[data-mob="port"] .market-table :is(th, td) { font-size: .8rem; }
 html[data-mob="port"] .market-table th { white-space: nowrap; overflow: hidden; font-size: .64rem; letter-spacing: 0; }
 /* Telas estreitas (360 px): nomes longos no placar do destaque em até três linhas e lista um pouco menor. */
@@ -3899,7 +3902,7 @@ html[data-mob] .bf-lineup.picking .pitch .gp:not(.picked) { opacity: .8; }
 html[data-mob="land"] .market-table .col-traits { display: none; }
 html[data-mob="land"] .market-table td.name { white-space: normal; max-width: 140px; line-height: 1.15; }
 html[data-mob="land"] .market-table .club-label { max-width: 96px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: inline-flex; }
-html[data-mob="land"] .mk-acts { grid-template-columns: auto auto; gap: 4px; }
+html[data-mob="land"] .mk-acts { grid-template-columns: auto auto; gap: 4px; align-items: center; justify-content: end; padding-block: 4px; }
 html[data-mob="land"] .mk-acts > button { padding-left: 8px; padding-right: 8px; }
 html[data-mob="land"] .market-table :is(th, td) { padding-left: 5px; padding-right: 5px; }
 html[data-mob="land"] .mk-acts > .mk-gap { display: none; }
@@ -3909,8 +3912,8 @@ html[data-mob="land"] .std-cols { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="land"] .std-rename { flex-wrap: wrap; }
 html[data-mob="land"] .std-rename input { flex-basis: 160px; }
 @media (max-width: 820px) {
-  html[data-mob="land"] .mk-acts { grid-template-columns: 1fr; gap: 3px; }
-  html[data-mob="land"] .mk-acts > button { min-height: 24px; padding-top: 2px; padding-bottom: 2px; }
+  /* Ações lado a lado mesmo em tela estreita: empilhadas, colavam nas bordas da linha e desalinhavam. */
+  html[data-mob="land"] .mk-acts > button { min-height: 28px; padding: 3px 7px; font-size: .74rem; }
   html[data-mob="land"] .market-table td.name { max-width: 118px; }
   html[data-mob="land"] .squad-table:not(.market-table) :is(th, td):nth-child(3) { display: none; }
 }
@@ -3930,6 +3933,14 @@ html[data-mob] .mkf-field select { font-size: 15px; min-height: 40px; }
 html[data-mob="land"] .mkf-row { grid-template-columns: 96px minmax(0, 1fr); }
 html[data-mob="land"] .mkf-groups { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="land"] .mkf-group { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+/* Celular deitado estreito (≤640px): o mercado cabe sem rolagem lateral — some o Lado, o clube vira só escudo. */
+@media (max-width: 640px) {
+  html[data-mob="land"] .market-table .col-side { display: none; }
+  html[data-mob="land"] .market-table .club-label { max-width: 28px; font-size: 0; gap: 0; }
+  html[data-mob="land"] .market-table td.name { min-width: 0; max-width: 112px; }
+  html[data-mob="land"] .mk-acts > button { padding: 3px 5px; font-size: .7rem; }
+  html[data-mob="land"] .market-table :is(th, td) { padding-left: 3px; padding-right: 3px; }
+}
 </style>
   <style>/* BRASFC V2 · Centro de Treinamento. Retratos e cenários são SVG desenhados por ct-arte.js. */
 .ct-page, .ct-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -4497,8 +4508,8 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
 .world-shortcuts .button {justify-self:start;}
 .world-online-friends > div {display:flex;justify-content:space-between;gap:10px;border-top:1px solid #2a4550;padding-top:8px;}
 .world-online-friends small {color:#a0b2bc;}.world-online-friends small.present {color:#b9f969;}
-.world-game .pitch .gp { background:linear-gradient(140deg,#102631ef,#0a2026f2); border:1px solid #d4efe563; border-radius:9px; padding:3px; box-shadow:0 4px 8px #001d1c80; }
-.world-game .pitch .gp.picked {outline:2px solid #b9f969;}
+html:not([data-mob]) .world-game .pitch .gp { background:linear-gradient(140deg,#102631ef,#0a2026f2); border:1px solid #d4efe563; border-radius:9px; padding:3px; box-shadow:0 4px 8px #001d1c80; }
+.world-game .pitch .gp.picked {outline:2px solid #b9f969;border-radius:9px;}
 .world-game .pitch .gp-name {text-shadow:none;color:#f2f8f5;}
 .world-game .pitch .gp-meta {color:#cbe4de;}
 @media (max-width:1120px){.world-game-layout .game-body.squad-side {grid-template-columns:minmax(0,1fr);}.world-game-layout .game-body.squad-side > .club-panel {display:none;}.world-game-layout {grid-template-columns:minmax(0,1fr) 168px;}}
@@ -4512,6 +4523,26 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
   .world-game-layout .game-body,.world-game-layout .game-body.squad-side {flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);}
   html[data-mob] .world-game-layout .game-body.squad-side > .board {grid-column:1;grid-row:1;}
   html[data-mob] .world-game-layout .game-body.squad-side > .club-panel {display:none;}
+  /* O Elenco do modo celular reserva 37% para a barra do clube; no online ela fica escondida e a tabela usa a largura toda. */
+  html[data-mob] .world-game-layout .game-body.squad-side {grid-template-columns:minmax(0,1fr);}
+  /* Celular deitado: a carreira local usa trilho lateral (.game em duas colunas); o online tem cabeçalho no topo. */
+  html[data-mob] .game.world-game {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);}
+  html[data-mob="land"] .world-game-header {flex-wrap:nowrap;padding:5px 10px;}
+  /* Mesma margem direita do conteúdo (.board tem 10px): botão do topo, abas e tabela alinhados. */
+  html[data-mob] .world-game-nav {padding-inline:10px;}
+  html[data-mob="land"] .world-game-header .button {min-height:34px;padding-block:6px;}
+  html[data-mob="port"] .world-game-layout .squad-side .squad-table:not(.market-table) :is(th,td):nth-child(5),
+  html[data-mob="port"] .world-game-layout .squad-side .squad-table:not(.market-table) :is(th,td):nth-child(6) {display:table-cell;}
+  html[data-mob] .world-game-layout .market-table td.name {word-break:normal;overflow-wrap:normal;}
+  html[data-mob] .world-game-layout .squad-table:not(.market-table) td.name {word-break:normal;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* Celular em pé: marca, clube e ação na 1ª linha; relógio da rodada em faixa compacta embaixo. */
+  html[data-mob="port"] .world-game-header {display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand club cta" "clock clock clock";align-items:center;gap:4px 8px;padding:calc(6px + var(--safe-top,0px)) 8px 6px;}
+  html[data-mob="port"] .world-game-brand {grid-area:brand;}
+  html[data-mob="port"] .world-game-club {grid-area:club;}
+  html[data-mob="port"] .world-game-header > .button {grid-area:cta;min-height:38px;padding:7px 12px;white-space:nowrap;font-size:.8rem;}
+  html[data-mob="port"] .world-game-clock {grid-area:clock;display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;min-width:0;}
+  html[data-mob="port"] .world-game-clock b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .world-game-nav nav {-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);padding-right:22px;}
   .world-game-nav {flex:none;border:0;border-bottom:1px solid #2a4550;padding:5px 7px;overflow:hidden;}
   .world-game-nav-heading {display:none;}
   .world-game-nav nav {display:flex;overflow:auto;scrollbar-width:none;}
@@ -4575,6 +4606,349 @@ html[data-mob] [data-action="live-slowmo"] .sl-txt { display: none; }
 .world-duration {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .world-latest {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
 @media(max-width:520px){.world-shell .world-schedule .times {grid-template-columns:1fr;}.world-latest{align-items:flex-start;}}
+
+/* Escalação online em pé: campo um pouco mais alto e jogadores compactos, sem sobrepor nomes. */
+html[data-mob="port"] .world-game .pitch.horiz { aspect-ratio: 105 / 94 !important; }
+html[data-mob="port"] .world-game .pitch.horiz .slot .gp { width: 64px; max-width: 64px; gap: 0; }
+html[data-mob="port"] .world-game .pitch.horiz .slot .gp .shirt { width: 22px; height: 22px; }
+html[data-mob="port"] .world-game .pitch .gp-name { font-size: .6rem; padding: 0 5px; }
+html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-height: 1.1; }
+
+/* Indicador de salvamento das ações online. */
+.og-sync { display:inline-flex; align-items:center; gap:4px; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:.68rem; font-weight:750; color:#9fb8b0; background:#ffffff0d; white-space:nowrap; vertical-align:middle; transition:color .2s, background .2s; }
+.og-sync i { width:6px; height:6px; border-radius:50%; background:#b9f969; }
+.og-sync[data-state="pending"] i { background:#f5c451; }
+.og-sync[data-state="saving"] { color:#e8f3ef; }
+.og-sync[data-state="saving"] i { background:#6fd6ff; animation:og-sync-pulse .8s ease-in-out infinite alternate; }
+.og-sync[data-state="error"] { color:#ffd2cc; background:#ff6b5a26; }
+.og-sync[data-state="error"] i { background:#ff6b5a; }
+@keyframes og-sync-pulse { from { opacity:.35; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .og-sync[data-state="saving"] i { animation:none; } }
+/* Escalação online bloqueada pelo servidor (rodada em jogo ou "pronto" confirmado). */
+.world-game .og-lock { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0 6px; padding:10px 12px; border-radius:12px; border:1px solid #f5c45155; background:linear-gradient(90deg,#f5c4511f,#f5c45108); color:#f6e7c1; font-size:.85rem; line-height:1.35; }
+.world-game .og-lock > svg { flex:none; color:#f5c451; }
+.world-game .og-lock > span { flex:1 1 220px; min-width:0; }
+.world-game .og-lock .button { flex:none; min-height:34px; padding:6px 12px; }
+/* Ficha do mercado online: comparação com o melhor do elenco na mesma posição. */
+.og-compare { margin-top:12px; padding:10px 12px; border-radius:12px; border:1px solid #ffffff1a; background:#ffffff08; }
+.og-compare h4 { margin:0 0 6px; font-size:.78rem; letter-spacing:.04em; text-transform:uppercase; color:#b9f969; }
+.og-compare table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; table-layout:fixed; }
+.og-compare th, .og-compare td { padding:3px 4px; font-size:.82rem; }
+.og-compare thead th { font-size:.78rem; color:#e8f3ef; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-compare thead th:first-child, .og-compare td:first-child { text-align:left; }
+.og-compare thead th:last-child, .og-compare td:last-child { text-align:right; }
+.og-compare tbody th { color:#9fb8b0; font-weight:600; text-align:center; width:40%; }
+.og-compare td { font-weight:800; color:#dbe7e3; }
+.og-compare td.up { color:#b9f969; }
+.og-compare td.down { color:#ff8a7a; }
+.og-compare tbody tr + tr { border-top:1px solid #ffffff0d; }
+.og-compare tbody th, .og-compare tbody td { background:none !important; border:0 !important; text-transform:none; letter-spacing:0; }
+.og-compare thead th { background:none !important; text-transform:none; letter-spacing:0; }
+</style>
+  <style>/* BRASFC ONLINE · Next Generation — design system próprio do modo online.
+   Só vale dentro de .og-shell (Central) e das telas online; a carreira local não usa nada daqui.
+   Tokens: superfícies em azul-petróleo escuro, verde-limão como ação, ciano como informação ao vivo. */
+.og-shell, .world-game {
+  --og-bg:#08131b; --og-s1:#0e1d27; --og-s2:#132733; --og-s3:#1a3240; --og-line:#223b49; --og-line-2:#2f4c5b;
+  --og-ink:#ecf4f6; --og-dim:#97aab6; --og-faint:#6b8190;
+  --og-lime:#c4f76a; --og-lime-ink:#14250f; --og-cyan:#4fe3d1; --og-gold:#f2c94c; --og-red:#ff7a6e; --og-amber:#f5b44a;
+  --og-r1:8px; --og-r2:12px; --og-r3:18px; --og-r4:26px;
+  --og-gap:clamp(10px,1.6vw,18px); --og-pad:clamp(12px,2vw,22px);
+  --og-shadow:0 10px 30px #0008, 0 1px 0 #ffffff08 inset;
+  --og-fast:120ms; --og-mid:220ms; --og-ease:cubic-bezier(.2,.8,.2,1);
+  --og-safe-t:env(safe-area-inset-top,0px); --og-safe-b:env(safe-area-inset-bottom,0px); --og-safe-l:env(safe-area-inset-left,0px); --og-safe-r:env(safe-area-inset-right,0px);
+}
+.og-shell {
+  padding:0 !important; background:radial-gradient(120% 60% at 10% -10%,#14403d 0%,transparent 55%),radial-gradient(90% 50% at 110% 0%,#16304a 0%,transparent 60%),var(--og-bg) !important;
+  color:var(--og-ink); min-height:100dvh; display:flex; flex-direction:column;
+}
+.og-shell *, .og-shell *::before, .og-shell *::after { box-sizing:border-box; }
+.og-ico { flex:none; }
+
+/* ---------- barra superior ---------- */
+.og-top { position:sticky; top:0; z-index:5; display:flex; align-items:center; gap:12px; padding:calc(10px + var(--og-safe-t)) calc(var(--og-pad) + var(--og-safe-r)) 10px calc(var(--og-pad) + var(--og-safe-l));
+  background:linear-gradient(#08131bf2,#08131bd9); backdrop-filter:blur(10px); -webkit-backdrop-filter:blur(10px); border-bottom:1px solid var(--og-line); }
+.og-back { width:40px; height:40px; flex:none; border-radius:var(--og-r2); border:1px solid var(--og-line-2); background:var(--og-s1); color:var(--og-ink); font:700 1.4rem/1 inherit; cursor:pointer; }
+.og-logo { display:flex; align-items:center; gap:8px; min-width:0; }
+.og-logo strong { font-weight:900; letter-spacing:-.04em; font-size:1.15rem; white-space:nowrap; }
+.og-logo strong span { color:var(--og-lime); }
+.og-logo em, .og-beta { font-style:normal; font-size:.62rem; font-weight:900; letter-spacing:.14em; padding:3px 7px; border-radius:999px; color:var(--og-lime-ink); background:var(--og-lime); }
+.og-net { display:inline-flex; align-items:center; gap:6px; margin-left:auto; font-size:.75rem; color:var(--og-dim); white-space:nowrap; }
+.og-net i { width:8px; height:8px; border-radius:50%; background:var(--og-lime); box-shadow:0 0 0 3px #c4f76a26; }
+.og-net.off i { background:var(--og-red); box-shadow:0 0 0 3px #ff7a6e26; }
+.og-me { display:flex; align-items:center; gap:9px; min-width:0; max-width:220px; padding:4px 10px 4px 4px; border-radius:999px; border:1px solid var(--og-line-2); background:var(--og-s1); color:inherit; font:inherit; cursor:pointer; text-align:left; }
+.og-me .ol-avatar { width:32px; height:32px; font-size:.95rem; background:linear-gradient(135deg,var(--og-lime),var(--og-cyan)); color:var(--og-lime-ink); }
+.og-me b, .og-me small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-me b { font-size:.85rem; } .og-me small { font-size:.7rem; color:var(--og-dim); }
+.og-me > span:last-child { min-width:0; }
+
+/* ---------- corpo: trilho + conteúdo ---------- */
+.og-body { flex:1; display:grid; grid-template-columns:200px minmax(0,1fr); gap:var(--og-gap); padding:var(--og-gap) calc(var(--og-pad) + var(--og-safe-r)) calc(var(--og-gap) + var(--og-safe-b)) calc(var(--og-pad) + var(--og-safe-l)); width:100%; max-width:1480px; margin:0 auto; }
+.og-rail { position:sticky; top:76px; align-self:start; display:grid; gap:4px; padding:8px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); }
+.og-rail button { display:flex; align-items:center; gap:10px; min-height:44px; padding:10px 12px; border:0; border-radius:var(--og-r2); background:none; color:var(--og-dim); font:inherit; font-weight:700; font-size:.88rem; text-align:left; cursor:pointer; transition:background var(--og-fast),color var(--og-fast); }
+.og-rail button:hover { background:#ffffff0a; color:var(--og-ink); }
+.og-rail button[aria-current] { background:#c4f76a1a; color:var(--og-lime); box-shadow:inset 3px 0 var(--og-lime); }
+.og-main { min-width:0; display:grid; gap:var(--og-gap); align-content:start; }
+
+/* ---------- botões ---------- */
+.og-shell .button, .og-club .button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; border-radius:var(--og-r2); font-weight:800; white-space:nowrap; transition:transform var(--og-fast) var(--og-ease),filter var(--og-fast),background var(--og-fast); }
+.og-shell .button.small, .og-club .button.small { min-height:34px; padding:6px 12px; font-size:.8rem; }
+.og-shell .button.primary, .og-club .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; box-shadow:0 6px 18px #c4f76a2e; }
+.og-shell .button.primary:hover, .og-club .button.primary:hover { filter:brightness(1.06); }
+.og-shell .button:not(.primary), .og-club .button:not(.primary) { background:var(--og-s2); color:var(--og-ink); border:1px solid var(--og-line-2); }
+.og-shell .button.ghost, .og-club .button.ghost { background:none; border-color:transparent; color:var(--og-dim); }
+.og-shell .button:active:not(:disabled), .og-club .button:active:not(:disabled) { transform:scale(.97); }
+.og-shell .button:focus-visible, .og-rail button:focus-visible, .og-me:focus-visible, .og-back:focus-visible { outline:2px solid var(--og-cyan); outline-offset:2px; }
+
+/* ---------- peças ---------- */
+.og-tag { display:inline-flex; align-items:center; gap:6px; padding:5px 10px; border-radius:999px; font-size:.7rem; font-weight:800; letter-spacing:.06em; text-transform:uppercase; background:#c4f76a1f; color:var(--og-lime); white-space:nowrap; }
+.og-tag.ghost { background:#ffffff0d; color:var(--og-dim); text-transform:none; letter-spacing:0; max-width:220px; overflow:hidden; text-overflow:ellipsis; }
+.og-pill { display:inline-flex; align-items:center; gap:5px; padding:4px 9px; border-radius:999px; font-size:.72rem; font-weight:750; background:#ffffff10; color:var(--og-dim); white-space:nowrap; }
+.og-pill.on { background:#4fe3d11f; color:var(--og-cyan); } .og-pill.warn { background:#f5b44a1f; color:var(--og-amber); } .og-pill.ok { background:#c4f76a1a; color:var(--og-lime); max-width:100%; overflow:hidden; text-overflow:ellipsis; }
+.og-clock { display:inline-flex; align-items:center; gap:6px; font-size:.78rem; color:var(--og-dim); white-space:nowrap; min-width:0; }
+.og-clock b { font-variant-numeric:tabular-nums; color:var(--og-ink); font-size:.95rem; }
+.og-clock.on { color:var(--og-cyan); font-weight:900; letter-spacing:.06em; }
+.og-clock.on .og-ico { animation:ogPulse 1.6s ease-in-out infinite; }
+.og-form { display:inline-flex; gap:3px; }
+.og-form i { width:20px; height:20px; display:grid; place-items:center; border-radius:6px; font:900 .62rem/1 inherit; font-style:normal; color:#0b1a12; }
+.og-form .r-V { background:var(--og-lime); } .og-form .r-E { background:#a9b8c2; } .og-form .r-D { background:var(--og-red); }
+.og-shell .og-form small, .og-club .og-form small { color:var(--og-faint); font-size:.78rem; text-transform:none; letter-spacing:0; font-weight:600; }
+.og-dim { color:var(--og-dim); margin:0; font-size:.85rem; }
+
+/* ---------- Central: saudação ---------- */
+.og-hub { display:grid; gap:var(--og-gap); min-width:0; }
+.og-hello { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:6px 2px 2px; }
+.og-hello small { display:flex; align-items:center; gap:8px; font-size:.72rem; letter-spacing:.14em; font-weight:800; color:var(--og-dim); }
+.og-hello h1 { margin:6px 0 8px; font-size:clamp(1.5rem,3.2vw,2.3rem); line-height:1.05; letter-spacing:-.03em; overflow-wrap:anywhere; }
+.og-facts { display:flex; flex-wrap:wrap; gap:6px 16px; margin:0; color:var(--og-dim); font-size:.85rem; }
+.og-facts b { color:var(--og-ink); font-size:1rem; }
+.og-hello-act { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.og-join { display:flex; gap:6px; align-items:center; }
+.og-join label { display:flex; align-items:center; gap:7px; height:42px; padding:0 10px; border-radius:var(--og-r2); border:1px solid var(--og-line-2); background:var(--og-s1); color:var(--og-dim); }
+.og-join input { width:150px; min-width:0; border:0 !important; outline:0; background:none !important; color:var(--og-ink) !important; font:700 .9rem/1 inherit; letter-spacing:.08em; text-transform:uppercase; padding:0 !important; }
+.og-join input::placeholder { text-transform:none; letter-spacing:0; font-weight:500; color:var(--og-faint); }
+.og-join label:focus-within { border-color:var(--og-cyan); }
+
+/* ---------- Central: próximo compromisso ---------- */
+.og-feature { position:relative; overflow:hidden; display:grid; gap:18px; padding:var(--og-pad); border-radius:var(--og-r4); border:1px solid var(--og-line-2);
+  background:linear-gradient(160deg,color-mix(in srgb,var(--club,#1c7f6c) 22%,var(--og-s1)) 0%,var(--og-s1) 60%); box-shadow:var(--og-shadow); animation:ogRise var(--og-mid) var(--og-ease) both; }
+.og-feature-glow { position:absolute; inset:-40% -10% auto auto; width:60%; aspect-ratio:1; border-radius:50%; background:radial-gradient(closest-side,color-mix(in srgb,var(--club,#1c7f6c) 45%,transparent),transparent); opacity:.55; pointer-events:none; }
+.og-feature > :not(.og-feature-glow) { position:relative; }
+.og-feature-top { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.og-feature-top .og-clock { margin-left:auto; padding:6px 12px; border-radius:999px; background:#00000040; }
+.og-feature h2 { margin:0; font-size:1.4rem; }
+.og-versus { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:clamp(8px,3vw,40px); }
+.og-versus.solo { grid-template-columns:1fr; }
+.og-side { display:grid; justify-items:center; gap:6px; text-align:center; min-width:0; }
+.og-side b { font-size:clamp(1rem,2.2vw,1.35rem); line-height:1.15; max-width:100%; overflow-wrap:break-word; }
+.og-side small { color:var(--og-dim); font-size:.78rem; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-side small.human { color:var(--og-cyan); font-weight:750; }
+.og-side .crest.xl { width:clamp(64px,10vw,96px); height:clamp(64px,10vw,96px); font-size:1.4rem; }
+.og-vs { display:grid; justify-items:center; gap:4px; color:var(--og-dim); text-align:center; }
+.og-vs b { font-size:clamp(1.6rem,4vw,2.6rem); color:var(--og-ink); line-height:1; font-weight:900; }
+.og-vs small { font-size:.72rem; max-width:150px; }
+.og-stats { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.og-stats > div { display:grid; gap:3px; align-content:start; padding:12px; border-radius:var(--og-r2); background:#00000033; border:1px solid #ffffff0d; min-width:0; }
+.og-stats small { font-size:.68rem; letter-spacing:.1em; text-transform:uppercase; font-weight:800; color:var(--og-faint); }
+.og-stats b { font-size:1.3rem; font-variant-numeric:tabular-nums; }
+.og-stats span { font-size:.75rem; color:var(--og-dim); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-feature footer { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+.og-feature .og-cta { min-width:180px; min-height:48px; font-size:1rem; }
+
+/* ---------- seções, cartões e salas ---------- */
+.og-sec { display:grid; gap:10px; min-width:0; }
+.og-sec > header, .og-sec > summary { display:flex; align-items:center; gap:8px; }
+.og-sec h2 { display:flex; align-items:center; gap:8px; margin:0; font-size:1.02rem; letter-spacing:-.01em; }
+.og-sec h2 .og-ico { color:var(--og-lime); }
+.og-sec > header small, .og-sec > summary small { padding:2px 8px; border-radius:999px; background:#ffffff10; color:var(--og-dim); font-size:.72rem; font-weight:800; }
+.og-ended > summary { cursor:pointer; list-style:none; } .og-ended > summary::-webkit-details-marker { display:none; }
+.og-grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr)); gap:var(--og-gap); }
+.og-card, .og-room { display:grid; gap:10px; align-content:start; padding:14px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); position:relative; overflow:hidden; min-width:0;
+  animation:ogRise var(--og-mid) var(--og-ease) both; animation-delay:var(--d,0ms); transition:border-color var(--og-fast),transform var(--og-fast) var(--og-ease); }
+.og-card::before { content:''; position:absolute; inset:0 0 auto; height:3px; background:var(--club,#1c7f6c); }
+.og-card:hover, .og-room:hover { border-color:var(--og-line-2); transform:translateY(-2px); }
+.og-card header { display:flex; align-items:center; gap:10px; min-width:0; }
+.og-card header > div { min-width:0; flex:1; }
+.og-card header b, .og-card header small { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-card header b { font-size:1rem; } .og-card header small { color:var(--og-dim); font-size:.75rem; }
+.og-card-line { display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:.82rem; color:var(--og-dim); min-width:0; }
+.og-card-line > span:first-child { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; min-width:0; }
+.og-card-line b { color:var(--og-ink); }
+.og-next { display:flex; align-items:center; gap:7px; padding:8px 10px; border-radius:var(--og-r2); background:var(--og-s2); font-size:.82rem; min-width:0; }
+.og-next > small:first-child { color:var(--og-faint); font-weight:800; text-transform:uppercase; letter-spacing:.08em; font-size:.62rem; }
+.og-next > span { font-weight:750; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-next > small:last-child { margin-left:auto; color:var(--og-dim); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:42%; }
+.og-card-foot { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.og-card footer, .og-room footer { display:flex; align-items:center; justify-content:space-between; gap:8px; min-width:0; }
+.og-card footer .og-cta { flex:1; }
+.og-room header { display:flex; gap:6px; flex-wrap:wrap; }
+.og-room h3 { margin:0; font-size:1.05rem; overflow-wrap:anywhere; text-transform:none; letter-spacing:-.01em; color:var(--og-ink); }
+.og-seats { display:flex; flex-wrap:wrap; gap:4px; }
+.og-seats .ocw-face.wait { opacity:.55; }
+
+/* ---------- pendências ---------- */
+.og-pending ul { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.og-pending li { display:flex; align-items:center; gap:12px; padding:10px 12px; border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); min-width:0; }
+.og-pending li > i { width:10px; height:10px; border-radius:50%; flex:none; background:var(--og-amber); }
+.og-pending li.k-live > i { background:var(--og-cyan); animation:ogPulse 1.6s infinite; } .og-pending li.k-start > i, .og-pending li.k-season > i { background:var(--og-lime); }
+.og-pending li > div { display:grid; min-width:0; flex:1; }
+.og-pending li b { font-size:.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-pending li span { font-size:.8rem; color:var(--og-dim); }
+
+/* ---------- vazio, carregando, rodapé ---------- */
+.og-empty { display:grid; justify-items:center; text-align:center; gap:10px; padding:clamp(24px,6vw,60px) 16px; border-radius:var(--og-r4); border:1px dashed var(--og-line-2); background:var(--og-s1); }
+.og-empty h2 { margin:6px 0 0; } .og-empty p { margin:0; color:var(--og-dim); max-width:440px; }
+.og-empty-art { display:flex; gap:8px; } .og-empty-art i { width:44px; height:54px; border-radius:12px 12px 20px 20px; background:linear-gradient(160deg,var(--og-lime),var(--og-cyan)); opacity:.85; animation:ogRise .5s var(--og-ease) both; }
+.og-empty-art i:nth-child(2) { animation-delay:80ms; opacity:.6; transform:translateY(-8px); } .og-empty-art i:nth-child(3) { animation-delay:160ms; opacity:.35; }
+.og-skeleton { display:grid; gap:var(--og-gap); } .og-skeleton i { height:120px; border-radius:var(--og-r3); background:linear-gradient(90deg,var(--og-s1),var(--og-s2),var(--og-s1)); background-size:200% 100%; animation:ogShimmer 1.2s linear infinite; }
+.og-skeleton i:first-child { height:220px; }
+.og-foot { display:flex; align-items:center; justify-content:center; gap:6px; margin:4px 0 0; font-size:.75rem; color:var(--og-faint); }
+
+/* ---------- telas antigas dentro do novo shell (criar, convite, sala, nuvem, conta) ---------- */
+.og-main .group, .og-main .ocw-card, .og-main .ocw-join, .og-main .world-schedule { border-radius:var(--og-r3) !important; background:var(--og-s1) !important; border:1px solid var(--og-line) !important; }
+.og-main .ocw-hero { border-radius:var(--og-r4); }
+.og-main .world-progress { position:sticky; top:72px; z-index:4; }
+
+
+/* ---------- Central do clube (dentro da liga) ---------- */
+.og-club { display:grid; gap:var(--og-gap); min-width:0; color:var(--og-ink); }
+.og-club .og-stats { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.og-club .og-stats .om-bar, .og-club .og-stats .bar { margin-top:4px; }
+.og-club .og-stats .button.ghost { min-height:0; padding:0; font-size:.75rem; color:var(--og-cyan); }
+.og-club-hero footer .og-pill { margin-left:auto; }
+.og-cols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--og-gap); min-width:0; }
+.og-panel { display:grid; gap:10px; align-content:start; padding:14px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); min-width:0; }
+.og-panel > header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.og-panel h2 { margin:0; font-size:.98rem; }
+.og-panel .button.ghost { color:var(--og-cyan); }
+.og-mini { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.og-mini li { display:grid; grid-template-columns:24px auto minmax(0,1fr) auto 34px; align-items:center; gap:8px; padding:6px 8px; border-radius:var(--og-r1); font-size:.85rem; }
+.og-mini li.me { background:#c4f76a17; box-shadow:inset 3px 0 var(--og-lime); font-weight:800; }
+.og-mini .pos { color:var(--og-faint); text-align:right; font-variant-numeric:tabular-nums; }
+.og-mini .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-mini .gp { color:var(--og-faint); font-size:.75rem; }
+.og-mini b { text-align:right; font-variant-numeric:tabular-nums; }
+.og-results { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.og-results li { display:grid; grid-template-columns:22px minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; padding:8px 10px; border-radius:var(--og-r2); background:var(--og-s2); font-size:.85rem; }
+.og-results li > i { width:22px; height:22px; display:grid; place-items:center; border-radius:6px; font:900 .62rem/1 inherit; font-style:normal; color:#0b1a12; }
+.og-results .r-V { background:var(--og-lime); } .og-results .r-E { background:#a9b8c2; } .og-results .r-D { background:var(--og-red); }
+.og-results li > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-results li > span:last-child { text-align:right; }
+.og-results li > b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.og-quick { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+.og-tile { display:grid; justify-items:start; gap:4px; padding:14px; min-height:96px; border-radius:var(--og-r3); border:1px solid var(--og-line); background:var(--og-s1); color:var(--og-ink); font:inherit; text-align:left; cursor:pointer; transition:border-color var(--og-fast),transform var(--og-fast) var(--og-ease),background var(--og-fast); }
+.og-tile svg { color:var(--og-lime); }
+.og-tile b { font-size:.95rem; } .og-tile small { color:var(--og-dim); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+.og-tile:hover { border-color:var(--og-line-2); background:var(--og-s2); transform:translateY(-2px); }
+.og-tile:active { transform:scale(.98); }
+.og-tile:focus-visible, .og-switch button:focus-visible { outline:2px solid var(--og-cyan); outline-offset:2px; }
+.og-people { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.og-people li { display:flex; align-items:center; gap:9px; padding:6px 4px; min-width:0; }
+.og-people li > span { display:grid; min-width:0; flex:1; }
+.og-people b, .og-people small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-people b { font-size:.86rem; } .og-people small { font-size:.72rem; color:var(--og-dim); }
+.og-people em { font-style:normal; font-size:.72rem; color:var(--og-faint); white-space:nowrap; }
+.og-people em.on { color:var(--og-cyan); font-weight:750; }
+.og-club .world-duration { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.og-switch { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin; }
+.og-switch button { flex:none; display:flex; align-items:center; gap:9px; max-width:240px; padding:8px 12px 8px 8px; border-radius:var(--og-r2); border:1px solid var(--og-line); background:var(--og-s1); color:var(--og-ink); font:inherit; text-align:left; cursor:pointer; }
+.og-switch button > span { display:grid; min-width:0; }
+.og-switch b, .og-switch small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-switch small { font-size:.72rem; color:var(--og-dim); }
+.og-pending li.k-info > i { background:var(--og-cyan); } .og-pending li.k-muted > i { background:var(--og-faint); }
+@media (max-width:1100px) { .og-club .og-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:780px), (max-height:480px) {
+  .og-cols { grid-template-columns:minmax(0,1fr); }
+  .og-club .og-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .og-club .og-stats > div:last-child { grid-column:1 / -1; }
+  .og-quick { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .og-tile { min-height:84px; padding:10px; }
+  .og-club-hero footer .og-pill { margin-left:0; }
+  .og-club-hero footer .og-cta { flex:1 1 100%; }
+}
+@media (max-width:380px) { .og-quick { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-height:480px) and (orientation:landscape) { .og-club .og-stats { grid-template-columns:repeat(5,minmax(0,1fr)); } .og-club .og-stats > div:last-child { grid-column:auto; } .og-quick { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+@media (prefers-reduced-motion:reduce) { .og-club *, .og-club *::before { animation:none !important; transition:none !important; } }
+
+@keyframes ogRise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
+@keyframes ogPulse { 50% { opacity:.45; } }
+@keyframes ogShimmer { to { background-position:-200% 0; } }
+
+/* ---------- celular e telas estreitas ---------- */
+@media (max-width:860px) {
+  .og-body { grid-template-columns:minmax(0,1fr); padding-bottom:calc(76px + var(--og-safe-b)); }
+  .og-rail { position:fixed; z-index:6; left:0; right:0; bottom:0; top:auto; grid-auto-flow:column; grid-auto-columns:1fr; gap:0; padding:6px calc(6px + var(--og-safe-r)) calc(6px + var(--og-safe-b)) calc(6px + var(--og-safe-l));
+    border-radius:0; border:0; border-top:1px solid var(--og-line); background:#0b1922f2; backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px); }
+  .og-rail button { flex-direction:column; justify-content:center; gap:3px; min-height:54px; padding:6px 2px; font-size:.66rem; text-align:center; }
+  .og-rail button[aria-current] { box-shadow:inset 0 2px var(--og-lime); }
+  .og-rail button span { max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .og-me > span:last-child, .og-net { display:none; }
+  .og-me { padding:3px; margin-left:auto; }
+  .og-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .og-hello { align-items:stretch; }
+  .og-hello-act { width:100%; }
+  .og-hello-act > .button { flex:1; }
+  .og-join { flex:1 1 100%; } .og-join label { flex:1; } .og-join input { width:100%; }
+}
+@media (max-width:420px) {
+  .og-top { gap:8px; }
+  .og-logo strong { font-size:1rem; }
+  .og-feature { gap:14px; padding:14px; }
+  .og-versus { gap:6px; }
+  .og-vs small { display:none; }
+  .og-feature .og-cta { flex:1; min-width:0; }
+  .og-feature-top .og-tag.ghost { display:none; }
+}
+/* Celular deitado: pouca altura — o trilho volta para o lado e fica estreito. */
+@media (max-height:500px) and (orientation:landscape) {
+  .og-body { grid-template-columns:76px minmax(0,1fr); padding-bottom:calc(var(--og-gap) + var(--og-safe-b)); }
+  .og-rail { position:sticky; top:64px; left:auto; right:auto; bottom:auto; grid-auto-flow:row; padding:6px; border-radius:var(--og-r3); border:1px solid var(--og-line); }
+  .og-rail button { min-height:46px; }
+  .og-rail button[aria-current] { box-shadow:inset 3px 0 var(--og-lime); }
+  .og-top { padding-top:calc(6px + var(--og-safe-t)); padding-bottom:6px; }
+  .og-stats { grid-template-columns:repeat(4,minmax(0,1fr)); }
+  .og-hello { align-items:flex-end; } .og-hello h1 { font-size:1.4rem; margin:2px 0 4px; }
+  .og-hello-act { width:auto; flex-wrap:nowrap; } .og-hello-act > .button { flex:none; }
+  .og-join { flex:0 1 auto; } .og-join input { width:130px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  .og-shell *, .og-shell *::before, .og-shell *::after { animation:none !important; transition:none !important; }
+}
+.og-people .crest, .og-mini .crest, .og-next .crest { flex:none; width:24px; height:24px; font-size:.6rem; }
+
+/* ---------- Criador de carreira em etapas ---------- */
+.og-shell .ocw-steps { list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 14px; padding:0; counter-reset:none; }
+.og-shell .ocw-steps li { position:relative; min-width:0; }
+.og-shell .ocw-steps li + li::before { content:''; position:absolute; top:50%; left:-8px; width:8px; height:2px; background:var(--og-line); }
+.og-shell .ocw-steps li.done + li::before { background:var(--og-lime); }
+.og-shell .ocw-steps button { width:100%; display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 10px; border-radius:12px; border:1px solid var(--og-line); background:var(--og-s1); color:var(--og-dim); font-weight:750; font-size:.85rem; text-align:left; cursor:pointer; transition:border-color var(--og-fast,.15s), background var(--og-fast,.15s); }
+.og-shell .ocw-steps button:disabled { cursor:default; opacity:.6; }
+.og-shell .ocw-steps button > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-shell .ocw-steps i { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; font-style:normal; font-size:.75rem; font-weight:900; background:var(--og-s3); color:var(--og-ink); }
+.og-shell .ocw-steps li.now button { border-color:var(--og-lime); background:color-mix(in srgb, var(--og-lime) 10%, var(--og-s1)); color:var(--og-ink); }
+.og-shell .ocw-steps li.now i, .og-shell .ocw-steps li.done i { background:var(--og-lime); color:#0f1d08; }
+.og-shell .oc-wizard > h3 { margin:0 0 12px; font-size:1.15rem; text-transform:none; letter-spacing:0; }
+.og-shell .oc-wizard { animation:og-step-in .22s ease-out; }
+@keyframes og-step-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+.og-shell .ocw-step-nav { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; padding-top:14px; border-top:1px solid var(--og-line); }
+.og-shell .ocw-step-nav .button { min-width:132px; min-height:44px; }
+.og-shell .ocw-problem { margin:12px 0 0; padding:8px 12px; border-radius:10px; background:#ff6b5a1f; border:1px solid #ff6b5a55; color:#ffd2cc; font-size:.85rem; }
+.og-shell .ocw-review { list-style:none; margin:0; padding:0; border:1px solid var(--og-line); border-radius:14px; overflow:hidden; }
+.og-shell .ocw-review li { display:grid; grid-template-columns:120px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; background:var(--og-s1); }
+.og-shell .ocw-review li + li { border-top:1px solid var(--og-line); }
+.og-shell .ocw-review span { color:var(--og-dim); font-size:.82rem; }
+.og-shell .ocw-review b { min-width:0; overflow-wrap:anywhere; font-size:.92rem; }
+.og-shell .ocw-edit { background:none; border:0; color:var(--og-cyan); font-weight:750; font-size:.8rem; cursor:pointer; padding:6px; min-height:32px; }
+@media (max-width:640px) {
+  .og-shell .ocw-steps { gap:6px; }
+  .og-shell .ocw-steps button { flex-direction:column; justify-content:center; gap:3px; padding:6px 2px; font-size:.68rem; text-align:center; min-height:52px; }
+  .og-shell .ocw-steps button > span { max-width:100%; }
+  .og-shell .ocw-review li { grid-template-columns:minmax(0,1fr) auto; }
+  .og-shell .ocw-review li span { grid-column:1 / -1; }
+  .og-shell .ocw-step-nav .button { min-width:0; flex:1; }
+}
+@media (prefers-reduced-motion: reduce) { .og-shell .oc-wizard { animation:none; } }
+@media (max-width:360px) { .og-shell .ocw-steps button { font-size:.6rem; letter-spacing:-.01em; } }
 </style>
 </head>
 <body>
@@ -9682,7 +10056,7 @@ globalThis.V2 = (() => {
     const active = [...new Set(selected)].filter((code) => catalog.leagues[code]);
     const activeCountries = new Set(active);
     const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => activeCountries.has(club.country) && !club.guest));
-    const maxCoaches = Math.min(10, options.maxCoaches || MAX_COACHES);
+    const maxCoaches = Math.min(20, options.maxCoaches || MAX_COACHES);
     if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > maxCoaches) throw Error("Selecione os países e cadastre de um a " + (maxCoaches === 5 ? "cinco" : maxCoaches) + " treinadores.");
     if (new Set(coaches.map((coach) => coach.clubId)).size !== coaches.length || coaches.some((coach) => !clubs[coach.clubId] || !coach.name.trim())) throw Error("Dê um nome e escolha um clube diferente para cada treinador.");
     const state = {
@@ -19643,6 +20017,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.26.0",
+    date: "2026-12-20",
+    title: "BRASFC Online — Next Generation",
+    summary: "O modo online ganhou identidade própria: nova Central Online, nova Central do Clube, criador de carreira em etapas e ligas com até 20 treinadores.",
+    highlights: [],
+    novidades: ["Central Online: próximo compromisso com contagem regressiva, pendências, suas carreiras e salas de espera numa tela só.", "Central do Clube: confronto da rodada, pendências do elenco, minitabela, últimos resultados, atalhos e troca rápida entre carreiras.", "Criador de carreira em etapas (Identidade, Países, Calendário e Revisão), com até 20 treinadores por liga.", "Mercado online: comparação do jogador com o melhor do seu elenco na mesma posição.", "Indicador de salvamento no topo: Salvando, Salvo ou Desfeito quando o servidor recusa uma mudança."],
+    melhorias: ["Escalação avisa quando a rodada está sendo jogada ou quando você já confirmou o pronto, com o botão certo para resolver.", "Ficha do jogador do mercado abre por cima da lista no computador, já com os botões de oferta.", "Escudos e uniformes ficam guardados no aparelho: entrar numa liga online baixa só o estado do jogo."],
+    otimizacoes: ["Lista de carreiras traz os cartões de cada liga em uma única chamada ao servidor."],
+    correcoes: ["Mercado no celular em pé voltou a mostrar o nome e o valor dos jogadores.", "Jogadores não ficam mais sobrepostos no campo da escalação online no celular.", "Nome do estilo do estádio não aparece mais repetido.", "Sala de espera abre no topo depois de criar a carreira."]
+  },
   {
     version: "2.25.3",
     date: "2026-12-19",
@@ -33910,10 +34295,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (!ui.loaded) return '<main class="world-shell">' + brand + status + '<p class="world-loading">Conectando à central…</p></main>';
     if (!session || !ui.me) return '<main class="world-shell">' + brand + status + '<div class="world-auth"><div class="world-auth-art"><div class="world-pitch"><i></i></div><div><small>BRASFC ONLINE</small><h1>O futebol<br>acontece aqui.</h1><p>Crie sua liga, reúna seus amigos e comande seu clube ao vivo.</p></div></div><section class="world-auth-form"><h2>Entre para jogar</h2>' + (ui.offline ? '<p role="alert">Servidor indisponível. Tente novamente.</p>' : "") + signedOut() + "</section></div></main>";
     const p = ui.me.profile;
-    const tabs = [["leagues", "◫", "Minhas ligas"], ["new", "+", "Criar liga"], ["join", "↗", "Entrar por convite"], ["cloud", "⇧", "Saves na nuvem"], ["account", "◎", "Minha conta"]];
-    const nav = '<aside class="world-nav"><div class="world-profile"><div class="ol-avatar">' + esc((p.displayName || "?").slice(0, 1).toUpperCase()) + "</div><div><b>" + esc(p.displayName) + "</b><small>@" + esc(p.username) + '</small></div></div><nav aria-label="Menu online">' + tabs.map(([id, ico, label]) => '<button type="button" data-umx-press data-action="online-page" data-value="' + id + '"' + (ui.page === id ? ' aria-current="page"' : "") + "><i>" + ico + "</i>" + label + "</button>").join("") + '</nav><button type="button" class="world-nav-refresh" data-action="online-refresh">↻ Atualizar</button>' + (ui.latency === null ? "" : '<small class="world-latency">Última resposta HTTP: ' + ui.latency + " ms</small>") + "</aside>";
+    const H = globalThis.BrasfcOnlineHub, ico = (name, size2) => H ? H.icon(name, size2) : "";
+    const tabs = [["leagues", "home", "Início"], ["new", "plus", "Criar liga"], ["join", "key", "Convite"], ["cloud", "cloud", "Nuvem"], ["account", "user", "Conta"]];
+    const top = '<header class="og-top"><button type="button" class="og-back" data-umx-press data-action="route" data-value="home" aria-label="Menu principal">‹</button><div class="og-logo"><strong>BRASFC <span>ONLINE</span></strong><em>BETA</em></div><span class="og-net' + (ui.offline ? " off" : "") + '"><i></i>' + (ui.offline ? "Sem conexão" : "Conectado") + (ui.latency === null || ui.offline ? "" : " · " + ui.latency + " ms") + '</span><button type="button" class="og-me" data-umx-press data-action="online-page" data-value="account" aria-label="Minha conta"><span class="ol-avatar">' + esc((p.displayName || "?").slice(0, 1).toUpperCase()) + "</span><span><b>" + esc(p.displayName) + "</b><small>@" + esc(p.username) + "</small></span></button></header>";
+    const nav = '<nav class="og-rail" aria-label="Menu online">' + tabs.map(([id, icon, label]) => '<button type="button" data-umx-press data-action="online-page" data-value="' + id + '"' + (ui.page === id ? ' aria-current="page"' : "") + ">" + ico(icon, 20) + "<span>" + label + "</span></button>").join("") + "</nav>";
     const content = ui.page === "cloud" ? cloudSection() : ui.page === "account" ? accountSection() : ((_a = globalThis.BrasfcOnlineCareer) == null ? void 0 : _a.section(ui.page)) || "";
-    return '<main class="world-shell">' + brand + '<div class="world-layout"><div class="world-content">' + status + (ui.recovery ? recoveryBox() : "") + (ui.conflict ? conflictBox() : "") + content + "</div>" + nav + "</div></main>";
+    return '<main class="world-shell og-shell">' + top + '<div class="og-body">' + nav + '<div class="og-main">' + status + (ui.recovery ? recoveryBox() : "") + (ui.conflict ? conflictBox() : "") + content + "</div></div></main>";
   }
   async function enter(path, body) {
     var _a, _b, _c;
@@ -34155,7 +34542,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   const PER_DAY = Array.from({ length: 30 }, (_, i) => i + 1);
   const DURATION = [10, 20, 30, 45];
   const durationField = (name, value = 30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map((n) => '<option value="' + n + '"' + (Number(value) === n ? " selected" : "") + ">" + n + " segundos</option>").join("") + "</select><small>Intervalo fixo de 20 segundos.</small></label>";
-  const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: "", division: null, clubId: null, picks: /* @__PURE__ */ new Set(["BRA"]), mode: "agendado", scheduleType: "daily", perDay: 3, sequenceCount: 10, max: 4, view: "list", poll: null, loaded: false };
+  const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: "", division: null, clubId: null, picks: /* @__PURE__ */ new Set(["BRA"]), mode: "agendado", scheduleType: "daily", perDay: 3, sequenceCount: 10, max: 4, view: "list", poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null;
   const call = (...args) => O().call(...args);
   const keep = () => {
@@ -34166,7 +34553,15 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     O().rerender();
   };
   const busy = (label, task) => O().busy(label, task);
-  const field = (name) => document.querySelector('[data-online="' + name + '"]');
+  const toTop = () => {
+    if (typeof window === "undefined") return;
+    requestAnimationFrame(() => {
+      var _a;
+      (_a = window.scrollTo) == null ? void 0 : _a.call(window, 0, 0);
+      for (const el of document.querySelectorAll(".og-shell, .og-main, .og-body")) el.scrollTop = 0;
+    });
+  };
+  const field = (name) => typeof document === "undefined" ? null : document.querySelector('[data-online="' + name + '"]');
   const INVITE_KEY = "brasfc-online:convite";
   const PLAY_URL = "https://brasfc.pages.dev/jogar/";
   const inviteLink = (code) => PLAY_URL + "?convite=" + encodeURIComponent(code);
@@ -34210,8 +34605,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
   }
   async function refresh() {
-    const [list, catalog] = await Promise.all([call("GET", "/v1/careers"), lobby.catalog ? null : call("GET", "/v1/careers/catalog").catch(() => null)]);
+    const asked = Date.now();
+    const [list, catalog] = await Promise.all([call("GET", "/v1/careers?cards=1"), lobby.catalog ? null : call("GET", "/v1/careers/catalog").catch(() => null)]);
     lobby.careers = list.data.careers;
+    if (Number.isFinite(list.data.serverTime)) lobby.clock = list.data.serverTime - (asked + Date.now()) / 2;
+    lobby.fetchedAt = Date.now();
     if (catalog) lobby.catalog = catalog.data;
     lobby.loaded = true;
     if (pendingInvite()) await acceptInvite();
@@ -34309,21 +34707,68 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     var _a, _b;
     return '<section class="ocw"><div class="ocw-hero"><div><h2>Entrar em uma liga</h2><p>Use o código enviado pelo organizador.</p></div></div><form class="ocw-join" onsubmit="return false"><label class="field">Código do convite<input data-online="oc-code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="EX: K7PM2QXA" value="' + esc(O()._ui.form["oc-code"] || "") + '"></label><label class="field">Nome de treinador<input data-online="oc-coach" maxlength="32" placeholder="' + esc(((_b = (_a = O().me()) == null ? void 0 : _a.profile) == null ? void 0 : _b.displayName) || "") + '" value="' + esc(O()._ui.form["oc-coach"] || "") + '"></label>' + button("Entrar na liga", "online-oc-join", "", "primary") + "</form></section>";
   }
-  function createView() {
-    var _a, _b, _c;
-    const countries = (((_a = lobby.catalog) == null ? void 0 : _a.countries) || []).map((c) => '<button type="button" class="oc-chip' + (lobby.picks.has(c.code) ? " on" : "") + '" data-action="online-oc-country" data-value="' + c.code + '" aria-pressed="' + lobby.picks.has(c.code) + '">' + esc(c.name) + " <small>" + c.clubs + "</small></button>").join("");
-    const modes = { classico: "A rodada é jogada quando todos confirmam o time. Ideal para jogar junto, ao vivo.", agendado: "A rodada é jogada no horário marcado (Brasília), com ou sem todo mundo online. O auxiliar comanda quem faltar." };
-    const mode = Object.entries(MODES).map(([k, v]) => '<button type="button" class="ocw-mode' + (lobby.mode === k ? " on" : "") + '" data-action="online-oc-mode" data-value="' + k + '" aria-pressed="' + (lobby.mode === k) + '"><b>' + v + "</b><small>" + modes[k] + "</small></button>").join("");
-    const per = '<select data-input="oc-perday" data-online="oc-perday">' + PER_DAY.map((n) => '<option value="' + n + '"' + (lobby.perDay === n ? " selected" : "") + ">" + n + (n === 1 ? " rodada" : " rodadas") + "</option>").join("") + "</select>";
-    const format = [["daily", "Rotina diária", "1 a 30 rodadas com horários definidos."], ["sequence", "Sessão em sequência", "Até 30 rodadas, começando em um horário com intervalos iguais."], ["marathon", "Maratona", "Uma temporada em sequência, com intervalo para administrar o clube."]].map(([id, title, desc]) => '<button type="button" data-action="online-oc-format" data-value="' + id + '" class="ocw-mode' + (lobby.scheduleType === id ? " on" : "") + '"><b>' + title + "</b><small>" + desc + "</small></button>").join("");
-    const defaults = lobby.perDay === 1 ? ["20:00"] : lobby.perDay === 2 ? ["12:00", "20:00"] : lobby.perDay === 3 ? ["12:00", "18:20", "22:00"] : Array.from({ length: lobby.perDay }, (_, i) => {
-      const m = 480 + Math.round(i * 840 / (lobby.perDay - 1));
+  const STEPS = [["who", "Identidade"], ["countries", "Países"], ["calendar", "Calendário"], ["review", "Revisão"]];
+  const MAX_CHOICES = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20];
+  const formVal = (name, fallback = "") => {
+    const el = field(name);
+    return el ? el.value : O()._ui.form[name] ?? fallback;
+  };
+  function scheduleSummary() {
+    if (lobby.mode !== "agendado") return "A rodada começa quando todos confirmam o time.";
+    if (lobby.scheduleType === "marathon") return "Maratona: a temporada inteira em sequência, a partir de " + formVal("oc-start-time", "19:00") + ", com " + formVal("oc-interval", "5") + " min para administrar entre as rodadas.";
+    if (lobby.scheduleType === "sequence") return formVal("oc-sequence-count", "10") + " rodadas por dia a partir de " + formVal("oc-start-time", "19:00") + ", uma a cada " + formVal("oc-interval", "5") + " min.";
+    const times = Array.from({ length: lobby.perDay }, (_, i) => formVal("oc-time-" + i, defaultTimes()[i])).join(" · ");
+    return lobby.perDay + (lobby.perDay === 1 ? " rodada" : " rodadas") + " por dia: " + times + ".";
+  }
+  function defaultTimes() {
+    const n = lobby.perDay;
+    return n === 1 ? ["20:00"] : n === 2 ? ["12:00", "20:00"] : n === 3 ? ["12:00", "18:20", "22:00"] : Array.from({ length: n }, (_, i) => {
+      const m = 480 + Math.round(i * 840 / (n - 1));
       return String(Math.floor(m / 60)).padStart(2, "0") + ":" + String(m % 60).padStart(2, "0");
     });
-    const times = Array.from({ length: lobby.scheduleType === "daily" ? lobby.perDay : 1 }, (_, i) => '<label class="field">' + (lobby.scheduleType !== "daily" ? "Hora de início" : "Horário " + (i + 1)) + '<input type="time" required data-online="' + (lobby.scheduleType === "daily" ? "oc-time-" + i : "oc-start-time") + '" value="' + esc(O()._ui.form[lobby.scheduleType === "daily" ? "oc-time-" + i : "oc-start-time"] || (lobby.scheduleType !== "daily" ? "19:00" : defaults[i])) + '"></label>').join("");
-    const schedule = '<div class="world-schedule"><div class="ocw-modes">' + format + "</div>" + (lobby.scheduleType === "daily" ? '<label class="field">Rodadas por dia' + per + "</label>" : lobby.scheduleType === "sequence" ? '<label class="field">Rodadas por sessão<input type="number" min="1" max="30" data-online="oc-sequence-count" value="' + esc(O()._ui.form["oc-sequence-count"] || "10") + '"></label>' : "") + '<div class="times">' + times + '</div><label class="field">' + (lobby.scheduleType === "daily" ? "Pausa mínima entre rodadas" : "Intervalo entre inícios") + ' (minutos)<input type="number" min="1" max="60" data-online="oc-interval" value="' + esc(O()._ui.form["oc-interval"] || "5") + '"></label><small>Horário de Brasília. A rodada começa automaticamente; o auxiliar comanda quem não estiver assistindo.' + (lobby.scheduleType !== "daily" ? " Se uma rodada demorar além do próximo início, a sequência será atrasada, sem pular partidas." : " Se uma rodada ainda estiver em andamento, os próximos horários serão ajustados sem sobreposição.") + "</small></div>";
-    const max = [2, 3, 4, 5, 6, 8, 10].map((n) => '<button type="button" class="oc-chip' + (lobby.max === n ? " on" : "") + '" data-action="online-oc-max" data-value="' + n + '">' + n + "</button>").join("");
-    return '<section class="ocw oc-create"><div class="ocw-hero slim"><div><small class="ocw-kicker">Nova carreira</small><h2>Monte a sua liga</h2><div class="world-step"><b>Configurar</b> › Convidar amigos › Escolher clubes</div></div><div class="ocw-hero-actions">' + button("Voltar", "online-oc-back", "", "small") + '</div></div><form class="ol-form ocw-form oc-wizard" onsubmit="return false"><div class="ocw-two"><label class="field">Nome da carreira<input data-online="oc-name" maxlength="32" placeholder="Liga dos amigos" value="' + esc(O()._ui.form["oc-name"] || "") + '"></label><label class="field">Seu nome de treinador<input data-online="oc-coach" maxlength="32" placeholder="' + esc(((_c = (_b = O().me()) == null ? void 0 : _b.profile) == null ? void 0 : _c.displayName) || "") + '" value="' + esc(O()._ui.form["oc-coach"] || "") + '"></label></div><div class="field">Modo<div class="ocw-modes">' + mode + "</div></div>" + (lobby.mode === "agendado" ? schedule : "") + durationField("oc-half-seconds", O()._ui.form["oc-half-seconds"] || 30) + '<div class="field">Treinadores (máximo)<div class="oc-chips">' + max + '</div></div><div class="field">Países jogáveis <small class="ol-hint">' + lobby.picks.size + ' de 8</small><div class="oc-chips oc-countries">' + countries + "</div></div>" + button("Criar e abrir a sala", "online-oc-create", "", "primary", !lobby.picks.size) + "</form></section>";
+  }
+  function stepProblem(id) {
+    if (id === "countries" && !lobby.picks.size) return "Escolha pelo menos um país.";
+    if (id === "calendar" && lobby.mode === "agendado") {
+      const n = Number(formVal("oc-sequence-count", "10")), gap = Number(formVal("oc-interval", "5"));
+      if (lobby.scheduleType === "sequence" && !(n >= 1 && n <= 30)) return "De 1 a 30 rodadas por sessão.";
+      if (!(gap >= 1 && gap <= 60)) return "O intervalo vai de 1 a 60 minutos.";
+      if (lobby.scheduleType === "daily") {
+        const t = Array.from({ length: lobby.perDay }, (_, i) => formVal("oc-time-" + i, defaultTimes()[i]));
+        if (t.some((x) => !/^\d\d:\d\d$/.test(x)) || new Set(t).size !== t.length) return "Preencha horários diferentes para cada rodada.";
+      }
+    }
+    return "";
+  }
+  function createView() {
+    var _a, _b, _c, _d, _e, _f, _g;
+    const step = Math.max(0, Math.min(STEPS.length - 1, lobby.step || 0)), id = STEPS[step][0];
+    const rail = '<ol class="ocw-steps" aria-label="Etapas">' + STEPS.map(([key, label], i) => '<li class="' + (i < step ? "done" : i === step ? "now" : "") + '"' + (i === step ? ' aria-current="step"' : "") + '><button type="button" data-action="online-oc-step" data-value="' + i + '"' + (i > step ? " disabled" : "") + "><i>" + (i < step ? "✓" : i + 1) + "</i><span>" + label + "</span></button></li>").join("") + "</ol>";
+    let body = "";
+    if (id === "who") {
+      const max = MAX_CHOICES.map((n) => '<button type="button" class="oc-chip' + (lobby.max === n ? " on" : "") + '" data-action="online-oc-max" data-value="' + n + '" aria-pressed="' + (lobby.max === n) + '">' + n + "</button>").join("");
+      body = '<h3>Quem vai jogar</h3><div class="ocw-two"><label class="field">Nome da carreira<input data-online="oc-name" maxlength="32" placeholder="Liga dos amigos" value="' + esc(O()._ui.form["oc-name"] || "") + '"></label><label class="field">Seu nome de treinador<input data-online="oc-coach" maxlength="32" placeholder="' + esc(((_b = (_a = O().me()) == null ? void 0 : _a.profile) == null ? void 0 : _b.displayName) || "") + '" value="' + esc(O()._ui.form["oc-coach"] || "") + '"></label></div><div class="field">Treinadores humanos (máximo)<div class="oc-chips">' + max + '</div><small class="ol-hint">Os outros clubes ficam com o computador. Vagas livres podem ser preenchidas até a carreira começar.</small></div>';
+    } else if (id === "countries") {
+      const countries = (((_c = lobby.catalog) == null ? void 0 : _c.countries) || []).map((c) => '<button type="button" class="oc-chip' + (lobby.picks.has(c.code) ? " on" : "") + '" data-action="online-oc-country" data-value="' + c.code + '" aria-pressed="' + lobby.picks.has(c.code) + '">' + esc(c.name) + " <small>" + c.clubs + "</small></button>").join("");
+      const clubs = (((_d = lobby.catalog) == null ? void 0 : _d.countries) || []).filter((c) => lobby.picks.has(c.code)).reduce((n, c) => n + (Number(c.clubs) || 0), 0);
+      body = '<h3>Onde a carreira acontece</h3><p class="ol-hint">' + lobby.picks.size + " de 8 países · " + clubs + ' clubes jogáveis. As competições continentais entram sozinhas.</p><div class="oc-chips oc-countries">' + (countries || '<span class="ol-hint">Carregando países…</span>') + "</div>";
+    } else if (id === "calendar") {
+      const modes = { classico: "A rodada é jogada quando todos confirmam o time. Ideal para jogar junto, ao vivo.", agendado: "A rodada é jogada no horário marcado (Brasília), com ou sem todo mundo online. O auxiliar comanda quem faltar." };
+      const mode = Object.entries(MODES).map(([k, v]) => '<button type="button" class="ocw-mode' + (lobby.mode === k ? " on" : "") + '" data-action="online-oc-mode" data-value="' + k + '" aria-pressed="' + (lobby.mode === k) + '"><b>' + v + "</b><small>" + modes[k] + "</small></button>").join("");
+      const per = '<select data-input="oc-perday" data-online="oc-perday">' + PER_DAY.map((n) => '<option value="' + n + '"' + (lobby.perDay === n ? " selected" : "") + ">" + n + (n === 1 ? " rodada" : " rodadas") + "</option>").join("") + "</select>";
+      const format = [["daily", "Rotina diária", "1 a 30 rodadas por dia, com horários definidos."], ["sequence", "Sessão em sequência", "Até 30 rodadas seguidas, começando num horário, com intervalos iguais."], ["marathon", "Maratona", "A temporada inteira em sequência, com pausa para administrar o clube."]].map(([k, title, desc]) => '<button type="button" data-action="online-oc-format" data-value="' + k + '" class="ocw-mode' + (lobby.scheduleType === k ? " on" : "") + '" aria-pressed="' + (lobby.scheduleType === k) + '"><b>' + title + "</b><small>" + desc + "</small></button>").join("");
+      const defaults = defaultTimes();
+      const times = Array.from({ length: lobby.scheduleType === "daily" ? lobby.perDay : 1 }, (_, i) => '<label class="field">' + (lobby.scheduleType !== "daily" ? "Hora de início" : "Horário " + (i + 1)) + '<input type="time" required data-online="' + (lobby.scheduleType === "daily" ? "oc-time-" + i : "oc-start-time") + '" value="' + esc(O()._ui.form[lobby.scheduleType === "daily" ? "oc-time-" + i : "oc-start-time"] || (lobby.scheduleType !== "daily" ? "19:00" : defaults[i])) + '"></label>').join("");
+      const schedule = '<div class="world-schedule"><div class="ocw-modes">' + format + "</div>" + (lobby.scheduleType === "daily" ? '<label class="field">Rodadas por dia' + per + "</label>" : lobby.scheduleType === "sequence" ? '<label class="field">Rodadas por sessão<input type="number" min="1" max="30" data-online="oc-sequence-count" value="' + esc(O()._ui.form["oc-sequence-count"] || "10") + '"></label>' : "") + '<div class="times">' + times + '</div><label class="field">' + (lobby.scheduleType === "daily" ? "Pausa mínima entre rodadas" : "Intervalo entre inícios") + ' (minutos)<input type="number" min="1" max="60" data-online="oc-interval" value="' + esc(O()._ui.form["oc-interval"] || "5") + '"></label><small>Horário de Brasília. A rodada começa automaticamente; o auxiliar comanda quem não estiver assistindo.' + (lobby.scheduleType !== "daily" ? " Se uma rodada demorar além do próximo início, a sequência será atrasada, sem pular partidas." : " Se uma rodada ainda estiver em andamento, os próximos horários serão ajustados sem sobreposição.") + "</small></div>";
+      body = '<h3>Quando as rodadas acontecem</h3><div class="field">Modo<div class="ocw-modes">' + mode + "</div></div>" + (lobby.mode === "agendado" ? schedule : "") + durationField("oc-half-seconds", O()._ui.form["oc-half-seconds"] || 30);
+    } else {
+      const names = (((_e = lobby.catalog) == null ? void 0 : _e.countries) || []).filter((c) => lobby.picks.has(c.code)).map((c) => c.name);
+      const row = (label, value, back) => "<li><span>" + label + "</span><b>" + esc(value) + '</b><button type="button" class="ocw-edit" data-action="online-oc-step" data-value="' + back + '">Alterar</button></li>';
+      body = '<h3>Confira e crie</h3><ul class="ocw-review">' + row("Carreira", O()._ui.form["oc-name"] || "Liga dos amigos", 0) + row("Você", O()._ui.form["oc-coach"] || ((_g = (_f = O().me()) == null ? void 0 : _f.profile) == null ? void 0 : _g.displayName) || "Treinador", 0) + row("Treinadores", "até " + lobby.max, 0) + row("Países", names.join(" · ") || "—", 1) + row("Modo", MODES[lobby.mode] || lobby.mode, 2) + row("Calendário", scheduleSummary(), 2) + row("Cada tempo", (O()._ui.form["oc-half-seconds"] || 30) + " segundos + 20 s de intervalo", 2) + '</ul><p class="ol-hint">Depois de criar, você recebe o link do convite para mandar aos amigos. Cada um escolhe o clube na sala.</p>';
+    }
+    const problem = stepProblem(id);
+    const nav = '<div class="ocw-step-nav">' + (step ? button("Voltar", "online-oc-step", String(step - 1), "") : "<span></span>") + (id === "review" ? button("Criar e abrir a sala", "online-oc-create", "", "primary", !lobby.picks.size) : button("Continuar", "online-oc-step", String(step + 1), "primary")) + "</div>";
+    return '<section class="ocw oc-create"><div class="ocw-hero slim"><div><small class="ocw-kicker">Nova carreira · etapa ' + (step + 1) + " de " + STEPS.length + '</small><h2>Monte a sua liga</h2></div><div class="ocw-hero-actions">' + button("Cancelar", "online-oc-back", "", "small") + "</div></div>" + rail + '<form class="ol-form ocw-form oc-wizard ocw-step-' + id + '" onsubmit="return false">' + body + (problem ? '<p class="ocw-problem" role="alert">' + esc(problem) + "</p>" : "") + nav + "</form></section>";
   }
   const flag = (code) => {
     const iso = { BRA: "BR", ARG: "AR", ENG: "GB", SCO: "GB", WAL: "GB", NIR: "GB", ESP: "ES", POR: "PT", ITA: "IT", GER: "DE", FRA: "FR", NED: "NL", BEL: "BE", URU: "UY", CHI: "CL", COL: "CO", PAR: "PY", PER: "PE", BOL: "BO", ECU: "EC", VEN: "VE", MEX: "MX", USA: "US", CAN: "CA", JPN: "JP", KOR: "KR", CHN: "CN", TUR: "TR", GRE: "GR", RUS: "RU", SUI: "CH", AUT: "AT", POL: "PL", DEN: "DK", NOR: "NO", SWE: "SE", FIN: "FI", CZE: "CZ", CRO: "HR", SRB: "RS", UKR: "UA", ROU: "RO", AUS: "AU", RSA: "ZA", KSA: "SA", EGY: "EG", MAR: "MA", IRL: "IE" }[code];
@@ -34370,7 +34815,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function section(page) {
     style();
     if (!lobby.loaded) return '<div class="group"><div class="group-head"><h2>Carreiras online</h2></div><p class="empty">Carregando…</p></div>';
-    return lobby.view === "lobby" && lobby.open ? lobbyView() : page === "join" ? joinView() : page === "new" || lobby.view === "new" ? createView() : listView();
+    return lobby.view === "lobby" && lobby.open ? lobbyView() : page === "join" ? joinView() : page === "new" || lobby.view === "new" ? createView() : globalThis.BrasfcOnlineHub ? globalThis.BrasfcOnlineHub.page() : listView();
   }
   function show(page) {
     closeLobby();
@@ -34387,13 +34832,31 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     lobby.perDay = 3;
   }
   async function act(action, data) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+    var _a, _b, _c, _d, _e, _f, _g, _h;
     switch (action) {
       case "online-oc-new":
         O()._ui.page = "new";
         lobby.view = "new";
+        lobby.step = 0;
         rerender();
         return true;
+      case "online-oc-step": {
+        if (typeof document !== "undefined") keep();
+        const to = Math.max(0, Math.min(STEPS.length - 1, Number(data) || 0));
+        const cur = lobby.step || 0;
+        if (to > cur) {
+          const bad = stepProblem(STEPS[cur][0]);
+          if (bad) {
+            (_a = app == null ? void 0 : app.announce) == null ? void 0 : _a.call(app, bad);
+            O().rerender();
+            return true;
+          }
+        }
+        lobby.step = to;
+        O().rerender();
+        toTop();
+        return true;
+      }
       case "online-oc-back":
         O()._ui.page = "leagues";
         closeLobby();
@@ -34402,7 +34865,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       case "online-oc-country":
         if (lobby.picks.has(data)) lobby.picks.delete(data);
         else if (lobby.picks.size < 8) lobby.picks.add(data);
-        else (_a = app == null ? void 0 : app.announce) == null ? void 0 : _a.call(app, "No máximo 8 países por carreira.");
+        else (_b = app == null ? void 0 : app.announce) == null ? void 0 : _b.call(app, "No máximo 8 países por carreira.");
         rerender();
         return true;
       case "online-oc-mode":
@@ -34447,29 +34910,28 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return true;
       }
       case "online-oc-direct": {
-        const id = (_b = field("oc-direct-club")) == null ? void 0 : _b.value;
+        const id = (_c = field("oc-direct-club")) == null ? void 0 : _c.value;
         if (selector(lobby.open).list.some((x) => x.id === id)) lobby.clubId = id;
         rerender();
         return true;
       }
       case "online-oc-create": {
-        const body = { name: (_c = field("oc-name")) == null ? void 0 : _c.value, coachName: (_d = field("oc-coach")) == null ? void 0 : _d.value, countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(((_e = field("oc-half-seconds")) == null ? void 0 : _e.value) || 30), roundsPerDay: lobby.scheduleType === "sequence" ? Number((_f = field("oc-sequence-count")) == null ? void 0 : _f.value) : lobby.perDay, maxCoaches: lobby.max };
-        if (lobby.mode === "agendado") Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number((_g = field("oc-interval")) == null ? void 0 : _g.value), times: Array.from({ length: lobby.scheduleType === "daily" ? lobby.perDay : 1 }, (_, i) => {
-          var _a2;
-          return ((_a2 = field(lobby.scheduleType === "daily" ? "oc-time-" + i : "oc-start-time")) == null ? void 0 : _a2.value) || "";
-        }) });
+        if (typeof document !== "undefined") keep();
+        const body = { name: formVal("oc-name"), coachName: formVal("oc-coach"), countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(formVal("oc-half-seconds", 30) || 30), roundsPerDay: lobby.scheduleType === "sequence" ? Number(formVal("oc-sequence-count", "10")) : lobby.perDay, maxCoaches: lobby.max };
+        if (lobby.mode === "agendado") Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number(formVal("oc-interval", "5")), times: Array.from({ length: lobby.scheduleType === "daily" ? lobby.perDay : 1 }, (_, i) => lobby.scheduleType === "daily" ? formVal("oc-time-" + i, defaultTimes()[i]) : formVal("oc-start-time", "19:00")) });
         await busy("Criando carreira…", async () => {
           var _a2;
           const made = (await call("POST", "/v1/careers", { body })).data;
           O()._ui.page = "leagues";
           lobby.careers = [made, ...lobby.careers.filter((c) => c.id !== made.id)];
           await openLobby(made.id);
+          toTop();
           (_a2 = app == null ? void 0 : app.announce) == null ? void 0 : _a2.call(app, "Carreira criada. Mande o link do convite (WhatsApp) para os seus amigos.");
         });
         return true;
       }
       case "online-oc-join": {
-        const body = { code: (_h = field("oc-code")) == null ? void 0 : _h.value, coachName: (_i = field("oc-coach")) == null ? void 0 : _i.value };
+        const body = { code: (_d = field("oc-code")) == null ? void 0 : _d.value, coachName: (_e = field("oc-coach")) == null ? void 0 : _e.value };
         await busy("Entrando…", async () => {
           var _a2;
           const made = (await call("POST", "/v1/careers/join", { body })).data;
@@ -34482,6 +34944,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "online-oc-lobby":
         await busy("Abrindo lobby…", () => openLobby(data));
+        toTop();
         return true;
       case "online-oc-club":
         await busy("Escolhendo clube…", async () => {
@@ -34492,9 +34955,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         const what = data.startsWith("http") ? "Link" : "Código";
         try {
           await navigator.clipboard.writeText(data);
-          (_j = app == null ? void 0 : app.announce) == null ? void 0 : _j.call(app, what + " copiado.");
+          (_f = app == null ? void 0 : app.announce) == null ? void 0 : _f.call(app, what + " copiado.");
         } catch {
-          (_k = app == null ? void 0 : app.announce) == null ? void 0 : _k.call(app, "Copie: " + data);
+          (_g = app == null ? void 0 : app.announce) == null ? void 0 : _g.call(app, "Copie: " + data);
         }
         return true;
       }
@@ -34514,7 +34977,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         });
         return true;
       case "online-oc-duration": {
-        const duration = Number((_l = field("oc-admin-duration")) == null ? void 0 : _l.value);
+        const duration = Number((_h = field("oc-admin-duration")) == null ? void 0 : _h.value);
         await busy("Salvando duração…", async () => {
           lobby.open = await settings(data, duration);
         });
@@ -34536,6 +34999,40 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (!res.ok) throw Error((await res.json().catch(() => ({}))).message || "Não foi possível baixar a carreira.");
     const text = await O().gunzip(res.body);
     return { state: JSON.parse(text), version: Number(res.headers.get("X-Career-Version")), index: Number(res.headers.get("X-Coach-Index")), engine: res.headers.get("X-Engine") || "" };
+  }
+  const MEDIA_DB = "brasfc-online-midia";
+  const mediaStore = (mode) => new Promise((resolve) => {
+    try {
+      if (!globalThis.indexedDB) return resolve(null);
+      const req = indexedDB.open(MEDIA_DB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore("m");
+      req.onsuccess = () => resolve(req.result.transaction("m", mode).objectStore("m"));
+      req.onerror = () => resolve(null);
+    } catch {
+      resolve(null);
+    }
+  });
+  const idb = (store, op) => new Promise((resolve) => {
+    if (!store) return resolve(null);
+    const r = op(store);
+    r.onsuccess = () => resolve(r.result ?? null);
+    r.onerror = () => resolve(null);
+  });
+  const mediaMemo = /* @__PURE__ */ new Map();
+  async function media(id) {
+    if (mediaMemo.has(id)) return mediaMemo.get(id);
+    const task = (async () => {
+      const cached = await idb(await mediaStore("readonly"), (store) => store.get(id));
+      if (cached && typeof cached === "object") return cached;
+      const res = await call("GET", `/v1/careers/${id}/media`, { response: true });
+      if (!res.ok) throw Error("Não foi possível baixar os escudos.");
+      const value = JSON.parse(await O().gunzip(res.body));
+      if (Object.keys(value).length) idb(await mediaStore("readwrite"), (store) => store.put(value, id));
+      return value;
+    })();
+    mediaMemo.set(id, task);
+    task.catch(() => mediaMemo.delete(id));
+    return task;
   }
   const settings = (id, halfSeconds) => call("PUT", `/v1/careers/${id}/settings`, { body: { halfSeconds } }).then((r) => r.data);
   const summary = (id) => call("GET", `/v1/careers/${id}/summary`).then((r) => r.data);
@@ -34723,10 +35220,192 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
 @media (max-width:600px){.oc-join{grid-template-columns:1fr}.oc-clubs{grid-template-columns:1fr;max-height:none}}`;
     document.head.appendChild(css);
   }
-  return { section, show, reset, act, refresh: () => refresh().then(rerender), setApp: (hooks) => {
+  const hub = () => ({ lobby, countryName, clubInfo, modeText, face, crest: (id, info, size) => (app == null ? void 0 : app.crest) ? app.crest(id, info, size) : "", crestOf, now: () => Date.now() + (lobby.clock || 0), money: (n) => (app == null ? void 0 : app.money) ? app.money(n) : String(n) });
+  const cachedMedia = async (id) => mediaMemo.has(id) ? mediaMemo.get(id).catch(() => null) : idb(await mediaStore("readonly"), (store) => store.get(id));
+  return { hub, cachedMedia, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: (hooks) => {
     app = hooks;
     style();
-  }, download, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+  }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+})();
+</script>
+  <script>globalThis.BrasfcOnlineHub = /* @__PURE__ */ (() => {
+  const O = () => globalThis.BrasfcOnline, C = () => globalThis.BrasfcOnlineCareer;
+  const esc = (text) => O().esc(text);
+  const button = (...args) => O().button(...args);
+  const media = /* @__PURE__ */ new Map();
+  let ticker = null, poll = null;
+  const pad = (n) => String(n).padStart(2, "0");
+  function countdown(at, now) {
+    const left = Math.max(0, Math.ceil((at - now) / 1e3));
+    if (left >= 86400) {
+      const d = Math.floor(left / 86400);
+      return d + (d > 1 ? " dias" : " dia") + " " + pad(Math.floor(left / 3600) % 24) + "h";
+    }
+    return pad(Math.floor(left / 3600)) + ":" + pad(Math.floor(left / 60) % 60) + ":" + pad(left % 60);
+  }
+  const short = (n) => {
+    const v = Math.abs(n), sign = n < 0 ? "−" : "";
+    return "R$ " + sign + (v >= 1e9 ? (v / 1e9).toFixed(1) + " bi" : v >= 1e6 ? (v / 1e6).toFixed(1) + " mi" : v >= 1e3 ? Math.round(v / 1e3) + " mil" : Math.round(v)).toString().replace(".", ",");
+  };
+  const ICON = {
+    play: '<path d="M8 5.5v13l11-6.5z" fill="currentColor"/>',
+    plus: '<path d="M12 5v14M5 12h14"/>',
+    key: '<circle cx="8" cy="15" r="4"/><path d="M11 12l8-8M16 7l3 3"/>',
+    cloud: '<path d="M7 18h10a4 4 0 0 0 .6-7.95A6 6 0 0 0 6.1 9.2 4.5 4.5 0 0 0 7 18z"/>',
+    user: '<circle cx="12" cy="8.5" r="3.5"/><path d="M5 20c1.2-3.6 4-5.2 7-5.2s5.8 1.6 7 5.2"/>',
+    home: '<path d="M4 11l8-7 8 7v9h-5v-6H9v6H4z"/>',
+    live: '<circle cx="12" cy="12" r="3" fill="currentColor"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/>',
+    clock: '<circle cx="12" cy="12" r="8"/><path d="M12 8v4l3 2"/>',
+    swap: '<path d="M7 7h11l-3-3M17 17H6l3 3"/>',
+    bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>',
+    check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+    users: '<circle cx="9" cy="9" r="3"/><path d="M3.5 19c.9-3 3-4.4 5.5-4.4s4.6 1.4 5.5 4.4"/><circle cx="17" cy="8" r="2.5"/><path d="M16 13.6c2.3.1 3.9 1.4 4.6 3.9"/>',
+    trophy: '<path d="M8 4h8v5a4 4 0 0 1-8 0zM8 6H5a3 3 0 0 0 3 4M16 6h3a3 3 0 0 1-3 4M12 13v4M8.5 20h7"/>'
+  };
+  const icon = (name, size = 18) => '<svg class="og-ico" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[name] || "") + "</svg>";
+  const greet = () => {
+    const h = (/* @__PURE__ */ new Date()).getHours();
+    return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+  };
+  function crestFor(career, id, name, color, size) {
+    var _a, _b;
+    const h = C().hub();
+    const own = h.clubInfo(career, id);
+    const info = { id, name: (own == null ? void 0 : own.name) || name || id || "?", color: (own == null ? void 0 : own.color) || color || null, crest: ((_b = (_a = media.get(career.id)) == null ? void 0 : _a[id]) == null ? void 0 : _b.crest) || void 0 };
+    return h.crest(id, info, size);
+  }
+  function loadMedia(careers) {
+    var _a, _b;
+    for (const c of careers) {
+      if (c.status !== "running" || media.has(c.id)) continue;
+      media.set(c.id, null);
+      (_b = (_a = C()).cachedMedia) == null ? void 0 : _b.call(_a, c.id).then((map) => {
+        if (map && Object.keys(map).length) {
+          media.set(c.id, map);
+          if (document.querySelector(".og-hub")) O().rerender();
+        }
+      }).catch(() => {
+      });
+    }
+  }
+  function model() {
+    const { lobby } = C().hub();
+    const careers = lobby.careers || [];
+    const running = careers.filter((c) => c.status === "running");
+    const rooms = careers.filter((c) => c.status === "lobby");
+    const ended = careers.filter((c) => c.status !== "running" && c.status !== "lobby");
+    const now = C().hub().now();
+    const score = (c) => {
+      var _a, _b;
+      return ((_a = c.live) == null ? void 0 : _a.live) ? -2 : ((_b = c.live) == null ? void 0 : _b.nextRoundAt) ? c.live.nextRoundAt - now : c.live && !c.live.ready && !c.live.complete ? 9e12 : 99e11;
+    };
+    const featured = [...running].sort((a, b) => score(a) - score(b))[0] || null;
+    const pending = [];
+    for (const c of running) {
+      const l = c.live;
+      if (!l) continue;
+      if (l.live) pending.push({ kind: "live", career: c, text: "Rodada ao vivo agora", act: ["Assistir", "online-oc-play"] });
+      else if (l.mode === "classico" && !l.ready && !l.complete) pending.push({ kind: "ready", career: c, text: 'Os outros esperam o seu "Estou pronto" (' + l.readyCount + "/" + l.coachCount + ")", act: ["Abrir", "online-oc-play"] });
+      if (l.offers) pending.push({ kind: "offer", career: c, text: l.offers + (l.offers > 1 ? " propostas abertas" : " proposta aberta") + " entre treinadores", act: ["Ver", "online-oc-play"] });
+      if (l.complete) pending.push({ kind: "season", career: c, text: "Temporada encerrada: comece a próxima", act: ["Abrir", "online-oc-play"] });
+    }
+    for (const c of rooms) {
+      const me = c.coaches.find((x) => x.me), missing = c.coaches.filter((x) => !x.clubId).length;
+      if (me && !me.clubId) pending.push({ kind: "club", career: c, text: "Escolha o seu clube", act: ["Escolher", "online-oc-lobby"] });
+      else if (c.owner && !missing && c.coaches.length > 1) pending.push({ kind: "start", career: c, text: "Todos escolheram o clube: comece a carreira", act: ["Abrir sala", "online-oc-lobby"] });
+      else if (c.owner && c.coaches.length < 2) pending.push({ kind: "invite", career: c, text: "Chame amigos: a sala tem " + c.coaches.length + "/" + c.maxCoaches, act: ["Convidar", "online-oc-lobby"] });
+    }
+    return { careers, running, rooms, ended, featured, pending, now };
+  }
+  const formDots = (form) => '<span class="og-form" aria-label="Últimos jogos: ' + esc((form || []).join(" ")) + '">' + ((form == null ? void 0 : form.length) ? form.map((r) => '<i class="r-' + r + '">' + r + "</i>").join("") : "<small>sem jogos</small>") + "</span>";
+  function clockLine(c) {
+    const l = c.live;
+    if (!l) return '<span class="og-clock">' + icon("clock", 14) + esc(C().hub().modeText(c)) + "</span>";
+    if (l.live) return '<span class="og-clock on">' + icon("live", 14) + "AO VIVO</span>";
+    if (l.complete) return '<span class="og-clock">' + icon("trophy", 14) + "Temporada encerrada</span>";
+    if (l.nextRoundAt) return '<span class="og-clock">' + icon("clock", 14) + '<b data-og-at="' + l.nextRoundAt + '">' + countdown(l.nextRoundAt, C().hub().now()) + "</b></span>";
+    return '<span class="og-clock">' + icon("users", 14) + (l.ready ? "Você está pronto · " : "") + l.readyCount + "/" + l.coachCount + " prontos</span>";
+  }
+  function rivalCoach(c) {
+    var _a, _b, _c, _d, _e;
+    const i = (_c = (_b = (_a = c.live) == null ? void 0 : _a.card) == null ? void 0 : _b.next) == null ? void 0 : _c.rivalCoach;
+    return i >= 0 ? (_e = (_d = c.live.rivals) == null ? void 0 : _d.find((r) => r.index === i)) == null ? void 0 : _e.name : "";
+  }
+  function feature(c) {
+    var _a;
+    const l = c.live, card = l == null ? void 0 : l.card, me = c.coaches.find((x) => x.me);
+    const h = C().hub();
+    if (!card) return '<article class="og-feature slim"><div class="og-feature-top"><span class="og-tag">' + esc(c.name) + "</span>" + clockLine(c) + "</div><h2>" + esc(((_a = h.clubInfo(c, me == null ? void 0 : me.clubId)) == null ? void 0 : _a.name) || "Sua carreira") + '</h2><p class="og-dim">Abra a liga para ver o próximo jogo.</p><footer>' + button(icon("play") + "Jogar", "online-oc-play", c.id, "primary og-cta") + "</footer></article>";
+    const next = card.next, rc = rivalCoach(c);
+    const versus = next ? '<div class="og-versus"><div class="og-side">' + crestFor(c, card.clubId, card.club, card.color, "xl") + "<b>" + esc(card.club) + "</b><small>" + esc((me == null ? void 0 : me.name) || "Você") + '</small></div><div class="og-vs"><small>' + esc(next.comp || "Partida") + (next.stage ? " · " + esc(next.stage) : "") + "</small><b>×</b><small>" + (next.home ? "Em casa" : "Fora") + '</small></div><div class="og-side">' + crestFor(c, next.rivalId, next.rival, next.rivalColor, "xl") + "<b>" + esc(next.rival) + "</b><small" + (rc ? ' class="human"' : "") + ">" + esc(rc || "Computador") + "</small></div></div>" : '<div class="og-versus solo"><div class="og-side">' + crestFor(c, card.clubId, card.club, card.color, "xl") + "<b>" + esc(card.club) + "</b><small>" + esc((me == null ? void 0 : me.name) || "") + "</small></div></div>";
+    return '<article class="og-feature" style="--club:' + esc(/^#[0-9a-f]{6}$/i.test(card.color || "") ? card.color : "#1c7f6c") + '"><div class="og-feature-glow" aria-hidden="true"></div><div class="og-feature-top"><span class="og-tag">' + icon("bell", 14) + 'Próximo compromisso</span><span class="og-tag ghost">' + esc(c.name) + "</span>" + clockLine(c) + "</div>" + versus + '<div class="og-stats"><div><small>Posição</small><b>' + (card.rank ? card.rank + "º" : "–") + "</b><span>" + (card.size ? "de " + card.size + " · " : "") + esc(card.league) + "</span></div><div><small>Pontos</small><b>" + card.points + "</b><span>" + card.games + (card.games === 1 ? " jogo" : " jogos") + "</span></div><div><small>Forma</small>" + formDots(card.form) + "</div><div><small>Caixa</small><b>" + short(card.budget) + "</b><span>Temporada " + esc(l.year) + "</span></div></div><footer>" + button(icon("play") + (l.live ? "Assistir ao vivo" : "Jogar"), "online-oc-play", c.id, "primary og-cta") + (l.onlineCount > 1 ? '<span class="og-pill on">' + icon("users", 14) + (l.onlineCount - 1) + " online agora</span>" : "") + (l.offers ? '<span class="og-pill warn">' + l.offers + " proposta" + (l.offers > 1 ? "s" : "") + "</span>" : "") + "</footer></article>";
+  }
+  function careerCard(c, i) {
+    var _a, _b;
+    const l = c.live, card = l == null ? void 0 : l.card, me = c.coaches.find((x) => x.me), h = C().hub();
+    const color = /^#[0-9a-f]{6}$/i.test((card == null ? void 0 : card.color) || "") ? card.color : ((_a = h.clubInfo(c, me == null ? void 0 : me.clubId)) == null ? void 0 : _a.color) || "#1c7f6c";
+    const clubName = (card == null ? void 0 : card.club) || ((_b = h.clubInfo(c, me == null ? void 0 : me.clubId)) == null ? void 0 : _b.name) || "Seu clube";
+    const next = card == null ? void 0 : card.next;
+    const faces = c.coaches.slice(0, 5).map((x) => h.face(x.name, x.me ? " me" : "")).join("") + (c.coaches.length > 5 ? '<span class="ocw-face more">+' + (c.coaches.length - 5) + "</span>" : "");
+    return '<article class="og-card" style="--club:' + esc(color) + ";--d:" + Math.min(i, 10) * 40 + 'ms"><header>' + crestFor(c, me == null ? void 0 : me.clubId, clubName, color, "large") + "<div><b>" + esc(clubName) + "</b><small>" + esc(c.name) + "</small></div>" + ((l == null ? void 0 : l.live) ? '<span class="og-pill on">' + icon("live", 12) + "Ao vivo</span>" : "") + '</header><div class="og-card-line"><span>' + ((card == null ? void 0 : card.rank) ? "<b>" + card.rank + "º</b> " + esc(card.league) : esc(c.countries.map(h.countryName).join(" · "))) + "</span>" + (card ? formDots(card.form) : "") + "</div>" + (next ? '<div class="og-next"><small>Próximo</small>' + crestFor(c, next.rivalId, next.rival, next.rivalColor, "tiny") + "<span>" + (next.home ? "" : "@ ") + esc(next.rival) + "</span><small>" + esc(next.comp) + "</small></div>" : "") + '<div class="og-card-foot"><span class="ocw-faces">' + faces + "</span>" + clockLine(c) + "</div><footer>" + button((l == null ? void 0 : l.live) ? "Assistir" : "Jogar", "online-oc-play", c.id, "primary og-cta") + "</footer></article>";
+  }
+  function roomCard(c, i) {
+    var _a;
+    const h = C().hub(), me = c.coaches.find((x) => x.me), chosen = c.coaches.filter((x) => x.clubId).length;
+    const seats = Array.from({ length: c.maxCoaches }, (_, k) => {
+      const x = c.coaches[k];
+      return x ? h.face(x.name, (x.me ? " me" : "") + (x.clubId ? "" : " wait")) : '<span class="ocw-face ghost">+</span>';
+    }).join("");
+    return '<article class="og-room" style="--d:' + Math.min(i, 10) * 40 + 'ms"><header><span class="og-tag">' + icon("users", 14) + "Sala de espera</span>" + (c.owner ? '<span class="og-tag ghost">Você criou</span>' : "") + "</header><h3>" + esc(c.name) + '</h3><p class="og-dim">' + esc(c.countries.map(h.countryName).join(" · ")) + " · " + esc(h.modeText(c)) + '</p><div class="og-seats">' + seats + '</div><p class="og-dim">' + c.coaches.length + "/" + c.maxCoaches + " treinadores · " + chosen + " com clube</p><footer>" + ((me == null ? void 0 : me.clubId) ? '<span class="og-pill ok">' + icon("check", 12) + esc(((_a = h.clubInfo(c, me.clubId)) == null ? void 0 : _a.name) || "Clube escolhido") + "</span>" : '<span class="og-pill warn">Sem clube</span>') + button("Abrir sala", "online-oc-lobby", c.id, "og-cta") + "</footer></article>";
+  }
+  function pendingList(items) {
+    if (!items.length) return "";
+    return '<section class="og-sec og-pending"><header><h2>' + icon("bell") + "Pendências</h2><small>" + items.length + "</small></header><ul>" + items.slice(0, 8).map((p) => '<li class="k-' + p.kind + '"><i aria-hidden="true"></i><div><b>' + esc(p.career.name) + "</b><span>" + esc(p.text) + "</span></div>" + button(p.act[0], p.act[1], p.career.id, "small") + "</li>").join("") + "</ul></section>";
+  }
+  function quickJoin() {
+    return '<form class="og-join" onsubmit="return false"><label>' + icon("key", 16) + '<input data-online="oc-code" maxlength="12" autocapitalize="characters" autocomplete="off" placeholder="Código do convite" value="' + esc(O()._ui.form["oc-code"] || "") + '" aria-label="Código do convite"></label>' + button("Entrar", "online-oc-join", "", "small") + "</form>";
+  }
+  function page() {
+    var _a;
+    const { lobby } = C().hub();
+    const me = ((_a = O().me()) == null ? void 0 : _a.profile) || {};
+    if (!lobby.loaded) return '<section class="og-hub"><div class="og-skeleton"><i></i><i></i><i></i></div></section>';
+    const m = model();
+    loadMedia(m.running);
+    start();
+    const facts = [[m.running.length, m.running.length === 1 ? "carreira em andamento" : "carreiras em andamento"], [m.rooms.length, m.rooms.length === 1 ? "sala de espera" : "salas de espera"], [m.pending.length, m.pending.length === 1 ? "pendência" : "pendências"]];
+    const hello = '<header class="og-hello"><div><small>' + esc(new Date(C().hub().now()).toLocaleDateString("pt-BR", { weekday: "long", day: "numeric", month: "long" })) + "</small><h1>" + greet() + ", " + esc(me.displayName || "treinador") + '</h1><p class="og-facts">' + facts.map(([n, label]) => "<span><b>" + n + "</b> " + label + "</span>").join("") + '</p></div><div class="og-hello-act">' + button(icon("plus") + "Criar liga", "online-oc-new", "", "primary") + quickJoin() + "</div></header>";
+    const others = m.running.filter((c) => c !== m.featured);
+    const empty = !m.careers.length ? '<section class="og-empty"><div class="og-empty-art" aria-hidden="true"><i></i><i></i><i></i></div><h2>Sua primeira liga começa aqui</h2><p>Crie uma liga e chame seus amigos pelo WhatsApp, ou entre com o código que alguém te mandou.</p>' + button(icon("plus") + "Criar liga", "online-oc-new", "", "primary") + "</section>" : "";
+    return '<section class="og-hub">' + hello + empty + (m.featured ? feature(m.featured) : "") + pendingList(m.pending) + (others.length ? '<section class="og-sec"><header><h2>' + icon("swap") + "Minhas carreiras</h2><small>" + m.running.length + '</small></header><div class="og-grid">' + others.map(careerCard).join("") + "</div></section>" : "") + (m.rooms.length ? '<section class="og-sec"><header><h2>' + icon("users") + "Salas de espera</h2><small>" + m.rooms.length + '</small></header><div class="og-grid">' + m.rooms.map(roomCard).join("") + "</div></section>" : "") + (m.ended.length ? '<details class="og-sec og-ended"><summary><h2>' + icon("trophy") + "Encerradas</h2><small>" + m.ended.length + '</small></summary><div class="og-grid">' + m.ended.map((c, i) => roomCard(c, i)).join("") + "</div></details>" : "") + '<p class="og-foot">Atualizado ' + (lobby.fetchedAt ? "às " + new Date(lobby.fetchedAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" }) : "agora") + " · " + button("Atualizar", "online-refresh", "", "small ghost") + "</p></section>";
+  }
+  function start() {
+    if (!ticker) ticker = setInterval(() => {
+      const nodes = document.querySelectorAll("[data-og-at]");
+      if (!nodes.length) return stop();
+      const now = C().hub().now();
+      for (const node of nodes) {
+        const text = countdown(Number(node.dataset.ogAt), now);
+        if (node.textContent !== text) node.textContent = text;
+      }
+    }, 1e3);
+    if (!poll) poll = setInterval(() => {
+      var _a, _b;
+      if (!document.querySelector(".og-hub")) return stop();
+      if (document.hidden || O()._ui.busy) return;
+      (_b = (_a = C()).refreshQuiet) == null ? void 0 : _b.call(_a).then(() => {
+        var _a2, _b2;
+        if (document.querySelector(".og-hub") && !((_b2 = (_a2 = document.activeElement) == null ? void 0 : _a2.matches) == null ? void 0 : _b2.call(_a2, "input,select,textarea"))) O().rerender();
+      }).catch(() => {
+      });
+    }, 6e4);
+  }
+  function stop() {
+    clearInterval(ticker);
+    clearInterval(poll);
+    ticker = poll = null;
+  }
+  return { page, countdown, icon };
 })();
 </script>
   <script>window.BrasfcCTArt = (() => {
@@ -35486,13 +36165,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function option(value, label, expected) {
     return '<option value="' + esc(value) + '"' + (String(value) === String(expected) ? " selected" : "") + ">" + esc(label) + "</option>";
   }
+  let onlineMedia = null;
+  const pic = (club, key2) => {
+    var _a2;
+    return (club == null ? void 0 : club[key2]) || (onlineMedia && club ? (_a2 = onlineMedia[club.id]) == null ? void 0 : _a2[key2] : "") || "";
+  };
   function crest(club, size = "") {
     const code = club.name.split(/\s+/).filter((word) => word.length > 2 || /^[A-Z]{2,}$/.test(word)).slice(0, 3).map((word) => word[0]).join("").toUpperCase() || club.name.slice(0, 2).toUpperCase();
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
-    const hasImage = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || "");
-    const image = hasImage ? '<img decoding="async" src="' + club.crest + '" alt="">' : esc(code);
+    const hasImage = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic(club, "crest") || "");
+    const image = hasImage ? '<img decoding="async" src="' + pic(club, "crest") + '" alt="">' : esc(code);
     const rgb = [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255), lum = 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2];
-    return '<span class="crest ' + size + (hasImage && lum < 0.16 ? " lite" : "") + '" style="--club:' + color + '" aria-hidden="true">' + image + "</span>";
+    return '<span class="crest ' + size + (hasImage && lum < 0.16 ? " lite" : "") + (!hasImage && lum > 0.72 ? " ink" : "") + '" style="--club:' + color + '" aria-hidden="true">' + image + "</span>";
   }
   function coachFace(name, club, size = "") {
     const color = /^#[0-9a-f]{6}$/i.test(club == null ? void 0 : club.color) ? club.color : "#1c7f6c";
@@ -35505,7 +36189,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   function shirt(club, label = "") {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
-    if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.kit || "")) return '<img class="shirt" decoding="async" src="' + club.kit + '" alt="">';
+    if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic(club, "kit") || "")) return '<img class="shirt" decoding="async" src="' + pic(club, "kit") + '" alt="">';
     return '<svg class="shirt" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4l-9 5 3 8 4-2v21h18V15l4 2 3-8-9-5c-1 3-4 5-7 5s-6-2-7-5z" fill="' + color + '" stroke="#0007" stroke-width="1.2"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="#fff8" stroke-width="1.5"/>' + (label ? '<text x="20" y="27" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">' + esc(label) + "</text>" : "") + "</svg>";
   }
   function bar(value, max = 100, kind = "") {
@@ -35540,7 +36224,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.25.3", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -36068,7 +36752,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (online) {
       const scheduled = ((_a2 = online.summary) == null ? void 0 : _a2.mode) === "agendado";
       const cta = ((_c2 = (_b2 = online.summary) == null ? void 0 : _b2.live) == null ? void 0 : _c2.active) ? btn("Assistir ao vivo", "oc-watch", "", "primary") : career.complete ? btn("Nova temporada", "next-season", "", "primary") : scheduled ? btn(icon("lineup", 18) + " Escalar", "view", "lineup", "primary") : btn("Estou pronto", "advance", "", "primary");
-      const header = '<header class="world-game-header"><button class="world-game-brand" type="button" data-action="online" aria-label="Voltar às ligas">‹ <b>BRASFC</b><span>WORLD</span></button>' + (club ? '<button type="button" class="world-game-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + money(club.budget) + "</small></span></button>" : "") + '<div class="world-game-clock"><small>Próxima rodada</small><b data-world-countdown>' + esc(onlineCountdown()) + '</b></div><div class="world-game-network" data-world-network><i></i>' + (online.connected === false ? "Reconectando" : online.connected ? "Conectado" : "Conectando") + (online.latency == null ? "" : " · " + online.latency + " ms") + "</div>" + cta + "</header>";
+      const header = '<header class="world-game-header"><button class="world-game-brand" type="button" data-action="online" aria-label="Voltar às ligas">‹ <b>BRASFC</b><span>ONLINE · BETA</span></button>' + (club ? '<button type="button" class="world-game-club" data-action="drawer" aria-label="Painel do clube">' + crest(club, "small") + "<span><b>" + esc(club.name) + "</b><small>" + money(club.budget) + "</small></span></button>" : "") + '<div class="world-game-clock"><small>Próxima rodada ' + onlineSyncBadge() + "</small><b data-world-countdown>" + esc(onlineCountdown()) + '</b></div><div class="world-game-network" data-world-network><i></i>' + (online.connected === false ? "Reconectando" : online.connected ? "Conectado" : "Conectando") + (online.latency == null ? "" : " · " + online.latency + " ms") + "</div>" + cta + "</header>";
       return '<div class="game world-game">' + header + '<div class="world-game-layout">' + content + onlineNavigation(club) + "</div></div>";
     }
     const navigation = careerTools(club);
@@ -36076,24 +36760,71 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return '<div class="game">' + toolbar(club, portrait ? "" : navigation) + content + (portrait ? navigation : "") + "</div>";
   }
   function onlineOverview(club) {
-    var _a2, _b2, _c2;
+    var _a2, _b2, _c2, _d2, _e2, _f2;
     const next = upcoming(club, 1)[0];
-    const rival = next && career.clubs[next.home === club.id ? next.away : next.home];
+    const rivalId = next && (next.home === club.id ? next.away : next.home);
+    const rival = rivalId && (career.clubs[rivalId] || ((_a2 = V2.team) == null ? void 0 : _a2.call(V2, career, rivalId)));
+    const humanOf = (id2) => {
+      const i = career.coaches.findIndex((c) => (c == null ? void 0 : c.clubId) === id2);
+      return i >= 0 ? career.coaches[i] : null;
+    };
     const avg = Math.round(club.players.reduce((sum2, p) => sum2 + p.fitness, 0) / Math.max(1, club.players.length));
     const line = V2.lineUp(club, next);
     const force = Math.round(line.reduce((sum2, p) => sum2 + p.skill, 0) / Math.max(1, line.length));
-    const rank = standing(club).rank;
+    const table = standing(club);
     const coach = career.coaches[online.index];
-    const hosts = ((_a2 = online.summary) == null ? void 0 : _a2.coaches) || [];
     const sum = online.summary, own = (sum == null ? void 0 : sum.owner) ?? online.index === 0;
-    const last = career.results.findLast((r) => r.home === club.id || r.away === club.id);
+    const hosts = (sum == null ? void 0 : sum.coaches) || [];
+    const results = clubResults(club);
+    const form = results.slice(-5).map((r) => outcome(r, club.id));
     const duration = (sum == null ? void 0 : sum.halfSeconds) || 30;
-    const lastScore = last && '<article class="world-online-friends world-latest"><div><small>Último resultado oficial</small><b>' + esc(((_b2 = career.clubs[last.home]) == null ? void 0 : _b2.name) || last.home) + " " + last.hg + " × " + last.ag + " " + esc(((_c2 = career.clubs[last.away]) == null ? void 0 : _c2.name) || last.away) + "</b></div>" + btn("Ver resultado", "oc-last-result", "", "small") + "</article>";
-    const settings = '<article class="world-online-friends"><h3>Duração da liga</h3><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map((n) => option(n, n + " s por tempo", duration)).join("") + "</select>" + btn("Salvar duração", "oc-save-duration", "", "small primary") : "<b>" + duration + " s por tempo</b>") + "<small>Intervalo de 20s · vale a partir da próxima rodada</small></div></article>";
-    return '<section class="world-overview"><header><small>TEMPORADA ' + career.year + " · " + esc(calendarLine(career.week, { club })) + '</small><h1>Central do clube</h1></header><div class="world-match-card"><div class="world-match-bg" aria-hidden="true"></div><div class="world-match-head"><span>' + (next ? esc(compName(next)) : "Calendário") + "</span><span data-world-countdown>" + esc(onlineCountdown()) + "</span></div>" + (rival ? '<div class="world-versus"><div>' + crest(club, "xl") + "<b>" + esc(club.name) + "</b><small>" + (next.home === club.id ? "Mandante" : "Visitante") + "</small></div><span>×</span><div>" + crest(rival, "xl") + "<b>" + esc(rival.name) + "</b><small>" + (next.home === club.id ? "Visitante" : "Mandante") + "</small></div></div>" : "<h2>Sem partida agendada</h2>") + '<div class="world-match-actions">' + btn("Preparar escalação", "view", "lineup", "primary") + btn("Calendário", "view", "agenda") + onlineVoteButton() + "</div></div>" + (lastScore || "") + settings + '<div class="world-metrics"><article><small>Energia do elenco</small><b>' + avg + "%</b>" + bar(avg) + "</article><article><small>Força dos titulares</small><b>" + force + "</b>" + bar(force) + "</article><article><small>Classificação</small><b>" + rank + "º</b><small>" + esc(standing(club).league.name) + '</small></article></div><div class="world-shortcuts"><article><h3>Preparação</h3><p>Formação ' + esc(club.tactic.formation) + " · " + esc(coach.name) + "</p>" + btn("Escalação e táticas", "view", "lineup", "primary") + btn("Treinamento", "view", "training") + "</article><article><h3>Mercado</h3><p>" + money(club.budget) + " disponíveis</p>" + btn("Negociar jogadores", "view", "market", "primary") + btn("Finanças", "view", "finances") + '</article></div><div class="world-online-friends"><h3>Treinadores da liga</h3>' + (hosts.length ? hosts.map((p) => {
+    const out = club.players.filter((p) => !V2.available(p, next));
+    const expiring = club.players.filter((p) => p.contract <= 1 && !p.precontract && !p.retiring).length;
+    const myOffers = ((sum == null ? void 0 : sum.offers) || []).filter((o) => o.seller === online.index || o.buyer === online.index);
+    const rivalCoach = rival && humanOf(rival.id);
+    const ready = (_b2 = hosts.find((h) => h.index === online.index)) == null ? void 0 : _b2.ready;
+    const readyCount = hosts.filter((h) => h.ready).length;
+    const versus = rival ? '<div class="og-versus"><div class="og-side">' + crest(club, "xl") + "<b>" + esc(club.name) + '</b><small class="human">' + esc((coach == null ? void 0 : coach.name) || "Você") + '</small></div><div class="og-vs"><small>' + esc(compName(next)) + (fixtureRound(next) ? " · " + esc(fixtureRound(next)) : "") + "</small><b>×</b><small>" + (next.home === club.id ? "Em casa" : "Fora de casa") + '</small></div><div class="og-side">' + crest(rival, "xl") + "<b>" + esc(rival.name) + "</b><small" + (rivalCoach ? ' class="human"' : "") + ">" + esc((rivalCoach == null ? void 0 : rivalCoach.name) || "Computador") + "</small></div></div>" : '<div class="og-versus solo"><div class="og-side">' + crest(club, "xl") + "<b>" + esc(club.name) + "</b><small>" + (career.complete ? "Temporada encerrada" : "Sem partida marcada") + "</small></div></div>";
+    const clock = ((_c2 = sum == null ? void 0 : sum.live) == null ? void 0 : _c2.active) ? '<span class="og-clock on">AO VIVO</span>' : '<span class="og-clock"><b data-world-countdown>' + esc(onlineCountdown()) + "</b></span>";
+    const status = (sum == null ? void 0 : sum.mode) === "classico" && !career.complete ? '<span class="og-pill' + (ready ? " ok" : " warn") + '">' + (ready ? "Você está pronto" : 'Falta o seu "pronto"') + " · " + readyCount + "/" + hosts.length + "</span>" : "";
+    const hero = '<article class="og-feature og-club-hero" style="--club:' + esc(/^#[0-9a-f]{6}$/i.test(club.color || "") ? club.color : "#1c7f6c") + '"><div class="og-feature-glow" aria-hidden="true"></div><div class="og-feature-top"><span class="og-tag">Próxima partida</span><span class="og-tag ghost">Temporada ' + career.year + " · " + esc(calendarLine(career.week, { club })) + "</span>" + clock + "</div>" + versus + "<footer>" + btn(icon("lineup", 18) + " Preparar escalação", "view", "lineup", ((_d2 = sum == null ? void 0 : sum.live) == null ? void 0 : _d2.active) ? "og-cta" : "primary og-cta") + onlineVoteButton() + btn("Calendário", "view", "agenda") + status + "</footer></article>";
+    const todo = [
+      out.length && ["warn", out.length + (out.length > 1 ? " jogadores fora" : " jogador fora") + " (lesão ou suspensão)", "Ver elenco", "squad"],
+      myOffers.length && ["info", myOffers.length + (myOffers.length > 1 ? " propostas abertas" : " proposta aberta") + " com outro treinador", "Mercado", "market"],
+      expiring && ["muted", expiring + (expiring > 1 ? " contratos terminam" : " contrato termina") + " nesta temporada", "Contratos", "finances"],
+      avg < 70 && ["warn", "Energia média do elenco em " + avg + "%: poupe titulares ou ajuste o treino", "Treino", "training"]
+    ].filter(Boolean);
+    const pending2 = todo.length ? '<section class="og-sec og-pending"><header><h2>Pendências do clube</h2><small>' + todo.length + "</small></header><ul>" + todo.map(([kind, text, label, target]) => '<li class="k-' + kind + '"><i aria-hidden="true"></i><div><span>' + esc(text) + "</span></div>" + btn(label, "view", target, "small") + "</li>").join("") + "</ul></section>" : "";
+    const dots = form.length ? '<span class="og-form">' + form.map((r) => '<i class="r-' + r + '">' + r + "</i>").join("") + "</span>" : '<span class="og-form"><small>sem jogos</small></span>';
+    const kpis = '<div class="og-stats"><div><small>Posição</small><b>' + (table.rank || "–") + "º</b><span>de " + table.size + " · " + esc(table.league.name) + "</span></div><div><small>Forma</small>" + dots + "</div><div><small>Energia</small><b>" + avg + "%</b>" + bar(avg) + "</div><div><small>Titulares</small><b>" + force + "</b><span>" + esc(club.tactic.formation.replace(/^grade:/, "")) + "</span></div><div><small>Caixa</small><b>" + esc(money(club.budget)) + "</b><span>" + btn("Finanças", "view", "finances", "small ghost") + "</span></div></div>";
+    const at = Math.max(0, table.rank - 1), from = Math.max(0, Math.min(at - 2, table.rows.length - 5));
+    const mini = '<section class="og-panel"><header><h2>' + esc(table.league.name) + "</h2>" + btn("Tabela completa", "view", "tables", "small ghost") + '</header><ol class="og-mini" start="' + (from + 1) + '">' + table.rows.slice(from, from + 5).map((row2, k) => {
+      const team = career.clubs[row2.id];
+      return "<li" + (row2.id === club.id ? ' class="me"' : "") + '><span class="pos">' + (from + k + 1) + "</span>" + crest(team, "tiny") + '<span class="nm">' + esc((team == null ? void 0 : team.name) || row2.id) + '</span><span class="gp">' + row2.games + "J</span><b>" + row2.points + "</b></li>";
+    }).join("") + "</ol></section>";
+    const recent = '<section class="og-panel"><header><h2>Últimos jogos</h2>' + (results.length ? btn("Ver o último", "oc-last-result", "", "small ghost") : "") + "</header>" + (results.length ? '<ul class="og-results">' + results.slice(-3).reverse().map((r) => {
       var _a3, _b3;
-      return "<div><span>" + esc(p.name) + (p.index === online.index ? " (você)" : "") + '</span><small class="' + (p.online ? "present" : "") + '">' + (p.online ? "Online" : "Auxiliar disponível") + (((_b3 = (_a3 = online.summary) == null ? void 0 : _a3.playNowVote) == null ? void 0 : _b3.accepted.includes(p.index)) ? " · confirmou jogar agora" : "") + "</small></div>";
-    }).join("") : "<p>Carregando…</p>") + "</div></section>";
+      const o = outcome(r, club.id);
+      return '<li><i class="r-' + o + '">' + o + "</i><span>" + esc(((_a3 = career.clubs[r.home]) == null ? void 0 : _a3.name) || r.home) + "</span><b>" + r.hg + " × " + r.ag + "</b><span>" + esc(((_b3 = career.clubs[r.away]) == null ? void 0 : _b3.name) || r.away) + "</span></li>";
+    }).join("") + "</ul>" : '<p class="og-dim">A primeira rodada ainda não foi jogada.</p>') + "</section>";
+    const shortcuts = [["lineup", "Escalação", "Formação e táticas"], ["squad", "Elenco", club.players.length + " jogadores"], ["training", "CT", "Treino da semana"], ["market", "Mercado", "Comprar e vender"], ["finances", "Finanças", money(club.budget)], ["base", "Base", "Juniores"]];
+    const quick = '<section class="og-sec"><header><h2>Atalhos</h2></header><div class="og-quick">' + shortcuts.map(([id2, label, hint]) => {
+      var _a3;
+      return '<button type="button" class="og-tile" data-umx-press data-action="view" data-value="' + id2 + '">' + icon(((_a3 = views[id2]) == null ? void 0 : _a3[1]) || id2, 22) + "<b>" + label + "</b><small>" + esc(hint) + "</small></button>";
+    }).join("") + "</div></section>";
+    const people = '<section class="og-panel"><header><h2>Treinadores da liga</h2><small class="og-dim">' + hosts.filter((h) => h.online).length + ' online</small></header><ul class="og-people">' + (hosts.length ? hosts.map((p) => {
+      var _a3, _b3, _c3;
+      const team = career.clubs[(_a3 = career.coaches[p.index]) == null ? void 0 : _a3.clubId];
+      return "<li>" + (team ? crest(team, "tiny") : "") + "<span><b>" + esc(p.name) + (p.index === online.index ? " (você)" : "") + "</b><small>" + esc((team == null ? void 0 : team.name) || "") + '</small></span><em class="' + (p.online ? "on" : "") + '">' + (p.online ? "Online" : p.absent ? "Ausente" : "Offline") + (p.ready ? " · pronto" : "") + (((_c3 = (_b3 = sum == null ? void 0 : sum.playNowVote) == null ? void 0 : _b3.accepted) == null ? void 0 : _c3.includes(p.index)) ? " · quer jogar já" : "") + "</em></li>";
+    }).join("") : '<li class="og-dim">Carregando…</li>') + "</ul></section>";
+    const settings = '<section class="og-panel"><header><h2>Duração da partida</h2></header><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map((n) => option(n, n + " s por tempo", duration)).join("") + "</select>" + btn("Salvar", "oc-save-duration", "", "small primary") : "<b>" + duration + " s por tempo</b>") + '<small class="og-dim">Intervalo de 20 s · vale a partir da próxima rodada</small></div></section>';
+    const others = (((_f2 = (_e2 = window.BrasfcOnlineCareer) == null ? void 0 : _e2.hub) == null ? void 0 : _f2.call(_e2).lobby.careers) || []).filter((c) => c.status === "running" && c.id !== online.id);
+    const switcher = others.length ? '<section class="og-sec"><header><h2>Outras carreiras</h2></header><div class="og-switch">' + others.map((c) => {
+      var _a3;
+      const card = (_a3 = c.live) == null ? void 0 : _a3.card;
+      return '<button type="button" data-umx-press data-action="oc-switch" data-value="' + esc(c.id) + '">' + (card ? crest({ id: card.clubId, name: card.club, color: card.color }, "small") : "") + "<span><b>" + esc((card == null ? void 0 : card.club) || c.name) + "</b><small>" + esc(c.name) + ((card == null ? void 0 : card.rank) ? " · " + card.rank + "º" : "") + "</small></span></button>";
+    }).join("") + "</div></section>" : "";
+    return '<section class="og-club">' + hero + pending2 + kpis + '<div class="og-cols">' + mini + recent + "</div>" + quick + '<div class="og-cols">' + people + settings + "</div>" + switcher + "</section>";
   }
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
@@ -36116,7 +36847,20 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const owner = career.clubs[selected.club], a = attrs(pick);
     const own = owner.id === club.id, human = isHuman(owner.id);
     const shown = pick.position === "GOL" ? ["gol", "vel", "tec", "pas"] : V2.attributeKeys.filter((k) => k !== "gol");
-    return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '" title="' + esc(V2.detailed[posCode(pick)] || "") + '">' + baseCode(pick) + "</span><b>" + esc(pick.name) + "</b></div><small>" + esc(V2.detailed[a.pos] || posName[pick.position]) + " · " + sideLabel[a.side] + " · " + pick.age + " anos" + (own ? "" : " · " + esc(owner.name)) + '</small><div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + "</b><span>Valor</span><b>" + short(V2.playerPrice(pick)) + "</b><span>Salário/mês</span><b>" + short(monthly(pick.salary)) + "</b><span>Gols</span><b>" + pick.goals + '</b></div><div class="pc-attrs">' + shown.map((k) => "<div><span>" + V2.attributeNames[k] + "</span>" + bar(F(a[k]), 99) + "<b>" + F(a[k]) + "</b></div>").join("") + '</div><small class="traits">' + esc(a.traits.join(" / ")) + '</small><div class="actions">' + playerActions(club, pick, owner) + btn("Ficha", "player-modal", owner.id + "|" + pick.id, "small") + "</div></div>";
+    return '<div class="player-card"><div class="pc-head"><span class="pos-tag pos-' + pick.position + '" title="' + esc(V2.detailed[posCode(pick)] || "") + '">' + baseCode(pick) + "</span><b>" + esc(pick.name) + "</b></div><small>" + esc(V2.detailed[a.pos] || posName[pick.position]) + " · " + sideLabel[a.side] + " · " + pick.age + " anos" + (own ? "" : " · " + esc(owner.name)) + '</small><div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + "</b><span>Valor</span><b>" + short(V2.playerPrice(pick)) + "</b><span>Salário/mês</span><b>" + short(monthly(pick.salary)) + "</b><span>Gols</span><b>" + pick.goals + '</b></div><div class="pc-attrs">' + shown.map((k) => "<div><span>" + V2.attributeNames[k] + "</span>" + bar(F(a[k]), 99) + "<b>" + F(a[k]) + "</b></div>").join("") + '</div><small class="traits">' + esc(a.traits.join(" / ")) + '</small><div class="actions">' + playerActions(club, pick, owner) + btn("Ficha", "player-modal", owner.id + "|" + pick.id, "small") + "</div>" + (online && !own ? compareBox(club, pick) : "") + "</div>";
+  }
+  function compareBox(club, target) {
+    const same = club.players.filter((p) => baseCode(p) === baseCode(target));
+    const pool = same.length ? same : club.players.filter((p) => p.position === target.position);
+    const mine = [...pool].sort((a2, b2) => b2.skill - a2.skill)[0];
+    if (!mine) return "";
+    const a = attrs(target), b = attrs(mine);
+    const keys = target.position === "GOL" ? ["gol", "vel", "tec", "pas"] : V2.attributeKeys.filter((k) => k !== "gol");
+    const row2 = (label, x, y, show = F, low = false) => {
+      const better = low ? x < y : x > y, worse = low ? x > y : x < y;
+      return '<tr><td class="' + (better ? "up" : worse ? "down" : "") + '">' + show(x) + "</td><th>" + label + '</th><td class="' + (worse ? "up" : better ? "down" : "") + '">' + show(y) + "</td></tr>";
+    };
+    return '<section class="og-compare" aria-label="Comparação com o seu elenco"><h4>Comparar com o seu melhor ' + esc(BASE_LABEL[baseCode(target)] || posName[target.position]).toLowerCase() + "</h4><table><thead><tr><th>" + esc(target.name) + "</th><th></th><th>" + esc(mine.name) + "</th></tr></thead><tbody>" + row2("Força", target.skill, mine.skill) + row2("Idade", target.age, mine.age, String, true) + keys.map((k) => row2(V2.attributeNames[k], a[k], b[k])).join("") + "<tr><td>" + short(V2.playerPrice(target)) + "</td><th>Valor</th><td>" + short(V2.playerPrice(mine)) + "</td></tr>" + row2("Salário/mês", monthly(target.salary), monthly(mine.salary), short, true) + "</tbody></table></section>";
   }
   function playerActions(club, pick, owner) {
     var _a2, _b2, _c2;
@@ -36432,7 +37176,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const next = coming, rival = next && teamOf(next.home === club.id ? next.away : next.home);
     const presets = club.tactic.presets || [];
     const pick = gridPick && byId(gridPick);
-    return '<div class="board-head"><h1>Escalação</h1><small class="lineup-help">' + (pick ? "Agora clique no destino de <b>" + esc(pick.name) + "</b> (vaga, jogador ou banco). Esc cancela." : "Arraste ou clique no jogador e depois no destino.") + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + "</b></span><span>Força dos titulares <b>" + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + "</b></span>" + affinityChip(club, coming) + '</div></div><div class="lineup-grid fill bf-lineup' + (holes ? " has-holes" : "") + (pick ? " picking" : "") + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? " horiz" : "") + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div><div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div><div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + "/" + V2.BENCH_SIZE + '</small></h3></div><div class="drop-list" data-drop="banco">' + bench.map((player) => playerChip(club, player, coming, "banco")).join("") + Array.from({ length: Math.max(0, V2.BENCH_SIZE - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: "#f4f4f4" }) + "</div>").join("") + '</div><div class="list-head"><h3>Jogadores disponíveis <small>' + rest.length + '</small></h3></div><div class="drop-list rest" data-drop="fora">' + rest.map((player) => playerChip(club, player, coming, "fora")).join("") + '</div></section><section class="tactic-box"><div class="tactic-fields"><label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? "" : '<option value="" selected>Personalizada (' + esc(name) + ")</option>") + shapes.map((value) => option(value, value, name)).join("") + '</select></label><label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join("") + '</select></label><label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.humanStyles).map(([value, label]) => option(value, label, club.tactic.style)).join("") + '</select></label><label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join("") + '</select></label><label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, "Segue o estilo"], [1, "Pelo meio"], [2, "Misto"], [3, "Pelas laterais"]].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join("") + '</select></label><div class="field presets"><span>Escalações salvas</span><div class="preset-row">' + (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), "preset-load", index, "small") + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon("close", 12) + "</button></span>").join("") : '<small class="muted">Nenhuma ainda.</small>') + '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn("Salvar", "preset-save", "", "small", presets.length >= V2.PRESET_LIMIT) + '</div></div></div><div class="opponent">' + (rival ? crest(rival, "") + "<div><small>Adversário · " + (next.home === club.id ? "em casa" : "fora") + " · " + esc(compName(next)) + "</small><b>" + esc(rival.name) + "</b></div>" : '<small class="muted">Sem adversário definido.</small>') + btn("Seleção automática", "auto-lineup", "", "small") + "</div></section></div></div>";
+    const lock = online && onlineLineupLock();
+    return '<div class="board-head"><h1>Escalação</h1>' + (lock ? '<div class="og-lock" role="status">' + icon(lock.icon, 18) + "<span>" + lock.text + "</span>" + (lock.action || "") + "</div>" : "") + '<small class="lineup-help">' + (pick ? "Agora clique no destino de <b>" + esc(pick.name) + "</b> (vaga, jogador ou banco). Esc cancela." : "Arraste ou clique no jogador e depois no destino.") + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + "</b></span><span>Força dos titulares <b>" + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + "</b></span>" + affinityChip(club, coming) + '</div></div><div class="lineup-grid fill bf-lineup' + (holes ? " has-holes" : "") + (pick ? " picking" : "") + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? " horiz" : "") + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div><div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div><div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + "/" + V2.BENCH_SIZE + '</small></h3></div><div class="drop-list" data-drop="banco">' + bench.map((player) => playerChip(club, player, coming, "banco")).join("") + Array.from({ length: Math.max(0, V2.BENCH_SIZE - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: "#f4f4f4" }) + "</div>").join("") + '</div><div class="list-head"><h3>Jogadores disponíveis <small>' + rest.length + '</small></h3></div><div class="drop-list rest" data-drop="fora">' + rest.map((player) => playerChip(club, player, coming, "fora")).join("") + '</div></section><section class="tactic-box"><div class="tactic-fields"><label class="field">Seleção automática<select data-input="tactic" data-name="formation">' + (shapes.includes(name) ? "" : '<option value="" selected>Personalizada (' + esc(name) + ")</option>") + shapes.map((value) => option(value, value, name)).join("") + '</select></label><label class="field">Mentalidade<select data-input="tactic" data-name="mentality">' + Object.entries(V2.mentalities).map(([value, label]) => option(value, label, club.tactic.mentality)).join("") + '</select></label><label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.humanStyles).map(([value, label]) => option(value, label, club.tactic.style)).join("") + '</select></label><label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join("") + '</select></label><label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, "Segue o estilo"], [1, "Pelo meio"], [2, "Misto"], [3, "Pelas laterais"]].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join("") + '</select></label><div class="field presets"><span>Escalações salvas</span><div class="preset-row">' + (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), "preset-load", index, "small") + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon("close", 12) + "</button></span>").join("") : '<small class="muted">Nenhuma ainda.</small>') + '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn("Salvar", "preset-save", "", "small", presets.length >= V2.PRESET_LIMIT) + '</div></div></div><div class="opponent">' + (rival ? crest(rival, "") + "<div><small>Adversário · " + (next.home === club.id ? "em casa" : "fora") + " · " + esc(compName(next)) + "</small><b>" + esc(rival.name) + "</b></div>" : '<small class="muted">Sem adversário definido.</small>') + btn("Seleção automática", "auto-lineup", "", "small") + "</div></section></div></div>";
   }
   let nationTab = "callup";
   function nationView(club) {
@@ -36917,7 +37662,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const groups = V2.ARENA_GROUPS, groupIds = Object.keys(groups), tabGroup = groupIds.includes(arenaGroup) ? arenaGroup : groupIds[0];
     const inGroup = options.upgrades.filter((item) => item.group === tabGroup);
     const income = V2.arenaIncome(club), saving = V2.arenaSaving(club);
-    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc(styleDef.name) + " · " + esc(stadiumArchLabel(club, arena)) + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : works.kind === "arch" ? "Reforma: nova arquitetura (" + esc(((_b2 = window.UltraStadium) == null ? void 0 : _b2.spec(works.architecture).label) || "") + ")" : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias <small class="std-count">' + options.upgrades.length + ' categorias</small></h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina e aparecem no estádio durante a partida (com guindaste e tapume enquanto a obra anda). Aumentam o público e a renda, e também a manutenção; a sustentabilidade corta a manutenção.</p>' + (income || saving ? '<p class="std-bonus">' + (income ? "Renda extra por torcedor em casa: <b>R$ " + income.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b>" : "") + (income && saving ? " · " : "") + (saving ? "Manutenção <b>" + Math.round(saving * 100) + "% menor</b>" : "") + "</p>" : "") + '<nav class="fin-tabs std-tabs" style="--n:' + groupIds.length + ";--at:" + groupIds.indexOf(tabGroup) + '"><span class="fin-tab-glider"></span>' + groupIds.map((id2) => '<button type="button" class="fin-tab' + (id2 === tabGroup ? " on" : "") + '" data-action="arena-group" data-value="' + id2 + '"><span>' + esc(groups[id2]) + " · " + options.upgrades.filter((item) => item.group === id2).length + "</span></button>").join("") + '</nav><div class="std-grid">' + inGroup.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + "</div></section></div></div>" + (archList.length ? '<section class="panel std-panel"><h3>Arquitetura</h3><p class="hint">Dentro do mesmo estilo, o estádio pode ter outra arquitetura. Só a aparência muda; a obra leva ' + count(10, "rodada", "rodadas") + '.</p><div class="std-styles">' + archList.map(archCard).join("") + "</div></section>" : "") + '<section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
+    return '<section class="std"><div class="std-hero"><canvas data-stadium-canvas aria-label="Seu estádio" role="img"></canvas><div class="std-hero-info"><small>' + esc([...new Set([styleDef.name, stadiumArchLabel(club, arena)].filter(Boolean).map((x) => String(x).trim()))].filter((x, i, all) => all.findIndex((y) => y.toLowerCase() === x.toLowerCase()) === i).join(" · ")) + "</small><h2>" + esc(club.stadium || "Estádio") + "</h2>" + stdStars(V2.arenaRating(club)) + '<div class="std-facts"><span><b>' + capacity.toLocaleString("pt-BR") + "</b> lugares</span><span><b>" + (avg ? avg.toLocaleString("pt-BR") : "—") + '</b> de público médio</span><span><b class="negative">' + short(-V2.maintenanceOf(club)) + "</b> por rodada</span></div></div>" + (previewLabel ? '<div class="std-preview-tag">Prévia: ' + esc(previewLabel) + " " + btn("Ver atual", "arena-preview", "", "small") + "</div>" : "") + "</div>" + (works || upgrade ? '<div class="std-jobs">' + (works ? job(works.kind === "style" ? "Reforma: virando " + esc(V2.ARENA_STYLES[works.style].name.toLowerCase()) : works.kind === "arch" ? "Reforma: nova arquitetura (" + esc(((_b2 = window.UltraStadium) == null ? void 0 : _b2.spec(works.architecture).label) || "") + ")" : "Ampliação: +" + works.seats.toLocaleString("pt-BR") + " lugares", works.total - works.left, works.total, works.left) : "") + (upgrade ? job("Melhoria: " + esc(V2.ARENA_UPGRADES[upgrade.key].name.toLowerCase()) + " · " + esc(V2.ARENA_UPGRADES[upgrade.key].levels[upgrade.level].toLowerCase()), upgrade.total - upgrade.left, upgrade.total, upgrade.left) : "") + (works ? '<p class="hint">Durante a obra estrutural um setor fica fechado (10% a menos de lugares).</p>' : "") + "</div>" : "") + '<div class="std-cols"><section class="panel std-panel"><h3>Melhorias <small class="std-count">' + options.upgrades.length + ' categorias</small></h3><p class="hint">Uma melhoria por vez. Pagas na hora, valem quando a obra termina e aparecem no estádio durante a partida (com guindaste e tapume enquanto a obra anda). Aumentam o público e a renda, e também a manutenção; a sustentabilidade corta a manutenção.</p>' + (income || saving ? '<p class="std-bonus">' + (income ? "Renda extra por torcedor em casa: <b>R$ " + income.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + "</b>" : "") + (income && saving ? " · " : "") + (saving ? "Manutenção <b>" + Math.round(saving * 100) + "% menor</b>" : "") + "</p>" : "") + '<nav class="fin-tabs std-tabs" style="--n:' + groupIds.length + ";--at:" + groupIds.indexOf(tabGroup) + '"><span class="fin-tab-glider"></span>' + groupIds.map((id2) => '<button type="button" class="fin-tab' + (id2 === tabGroup ? " on" : "") + '" data-action="arena-group" data-value="' + id2 + '"><span>' + esc(groups[id2]) + " · " + options.upgrades.filter((item) => item.group === id2).length + "</span></button>").join("") + '</nav><div class="std-grid">' + inGroup.map(upgradeCard).join("") + '</div></section><div class="std-side"><section class="panel std-panel"><h3>Capacidade</h3>' + (works ? '<p class="hint">Espere a obra estrutural terminar para ampliar de novo.</p>' : expandOptions.length ? '<div class="fin-works">' + expandOptions.map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || locked) + "</div>").join("") + "</div>" : '<p class="hint">' + esc(styleDef.name) + " comporta até " + styleDef.max.toLocaleString("pt-BR") + " lugares. Para crescer, reforme o estádio para outro estilo.</p>") + '</section><section class="panel std-panel"><h3>Nome do estádio</h3><div class="std-rename"><input type="text" maxlength="48" data-input="stadium-name" value="' + esc(club.stadium || "") + '" aria-label="Nome do estádio">' + btn("Renomear", "stadium-rename", "", "small") + "</div></section></div></div>" + (archList.length ? '<section class="panel std-panel"><h3>Arquitetura</h3><p class="hint">Dentro do mesmo estilo, o estádio pode ter outra arquitetura. Só a aparência muda; a obra leva ' + count(10, "rodada", "rodadas") + '.</p><div class="std-styles">' + archList.map(archCard).join("") + "</div></section>" : "") + '<section class="panel std-panel"><h3>Estilo do estádio</h3><p class="hint">A reforma muda a arquitetura (leva ' + count(18, "rodada", "rodadas") + ' e fecha um setor). Cada estilo pede uma faixa de capacidade.</p><div class="std-styles">' + options.styles.map(styleCard).join("") + "</div></section>" + financeStadium(club).replace(/<section class="panel fin-card fin-arena-card">[\s\S]*<\/section><\/div>$/, "</div>") + "</section>";
   }
   function mountStadiumHero() {
     var _a2, _b2;
@@ -36980,7 +37725,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   function loadKitColors(club) {
     if (!club) return Promise.resolve(null);
-    const sources = [club.kit, club.kit2, club.kit3];
+    const sources = [pic(club, "kit"), pic(club, "kit2"), pic(club, "kit3")];
     const old = kitLook.get(club);
     if (old && sources.every((src, i) => src === old.sources[i])) return old.promise;
     const record = { sources, look: null, ready: false };
@@ -36996,8 +37741,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function kitColors(club) {
     if (!club) return null;
     const record = kitLook.get(club);
-    if (record && [club.kit, club.kit2, club.kit3].every((src, i) => src === record.sources[i])) return record.look;
-    if (!club.kit && !club.kit2 && !club.kit3) return null;
+    if (record && [pic(club, "kit"), pic(club, "kit2"), pic(club, "kit3")].every((src, i) => src === record.sources[i])) return record.look;
+    if (!pic(club, "kit") && !pic(club, "kit2") && !pic(club, "kit3")) return null;
     loadKitColors(club).then(() => {
       if (!live && (route === "home" || route === "career" && view === "finances" && financeTab === "patrocinio")) render();
       else if (!live && document.querySelector("[data-stadium-canvas]")) mountStadiumHero();
@@ -37023,7 +37768,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return '<div class="kit-show"><svg viewBox="0 0 200 196" class="kit-front" aria-label="Camisa, frente">' + defs + body + crestMark(club) + plate(deals.master, 60, 86, 80, 32) + img(deals.material, 70, 50, 24, 10) + img(deals.manga, 19, 44, 24, 10, ' transform="rotate(-24 31 49)"') + '</svg><svg viewBox="0 0 200 196" class="kit-back" aria-label="Camisa, costas">' + defs.replaceAll("kitShade", "kitShadeB").replaceAll("kitStripe", "kitStripeB") + body.replaceAll("kitShade", "kitShadeB").replaceAll("kitStripe", "kitStripeB") + '<text x="100" y="140" text-anchor="middle" font-size="46" font-weight="900" fill="#fff" stroke="#000a" stroke-width="2" paint-order="stroke">10</text>' + img(deals.costas, 64, 56, 72, 24) + '</svg><div class="kit-tags"><span>Frente</span><span>Costas</span></div></div>';
   }
   function crestMark(club) {
-    return /^data:image\/png;base64,/.test(club.crest || "") ? '<image href="' + club.crest + '" x="112" y="46" width="20" height="20"/>' : "";
+    return /^data:image\/png;base64,/.test(pic(club, "crest") || "") ? '<image href="' + pic(club, "crest") + '" x="112" y="46" width="20" height="20"/>' : "";
   }
   function slotCards(club) {
     return '<div class="slot-grid">' + Object.entries(V2.SPONSOR_SLOTS).map(([slot, info]) => {
@@ -37749,7 +38494,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       title = player.name;
       const groups = [["Técnicos", V2.motor.TECHNICAL], ["Físicos", V2.motor.PHYSICAL], ["Mentais", V2.motor.MENTAL], ["Goleiro", V2.motor.GOALKEEPING]];
       const full = '<div class="sheet-full">' + groups.map(([label, keys]) => "<section><h4>" + label + "</h4>" + keys.map((key2) => "<div><span>" + esc(V2.motor.ATTRIBUTE_LABELS[key2]) + '</span><b class="' + (a.all[key2] >= 70 ? "hi" : a.all[key2] < 30 ? "lo" : "") + '">' + Math.round(a.all[key2]) + "</b></div>").join("") + "</section>").join("") + "</div>";
-      body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(F(player.skill))) + "<div><b>" + esc(BASE_LABEL[baseCode(player)] || posName[player.position]) + " (" + baseCode(player) + ")" + (V2.detailed[a.pos] ? " · " + esc(V2.detailed[a.pos]) : "") + "</b><small>" + esc(owner.name) + "</small><small>" + player.age + " anos · Lado " + sideLabel[a.side].toLowerCase() + "</small>" + (alternative ? "<small>Secundárias · " + esc(alternative) + "</small>" : "") + "<small>" + esc(a.traits.join(" / ")) + '</small></div></div><div class="sheet-attrs">' + V2.attributeKeys.map((k) => "<div><span>" + V2.attributeNames[k] + "</span>" + bar(F(a[k]), 99) + "<b>" + F(a[k]) + "</b></div>").join("") + '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + "</b></li><li><span>Potencial</span><b>" + "★".repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + "</b></li><li><span>Energia</span><b>" + player.fitness + "%</b></li><li><span>Jogos · nota média</span><b>" + (player.apps || 0) + " · " + avgRating(player) + "</b></li><li><span>Gols · assistências</span><b>" + player.goals + " · " + (player.assists || 0) + "</b></li><li><span>Situação</span><b>" + (((_c2 = statusOf(player)) == null ? void 0 : _c2.text) || (domesticYellows(player) ? domesticYellows(player) + " amarelo(s)" : "Disponível")) + "</b></li><li><span>Salário/mês</span><b>" + money(monthly(player.salary)) + "</b></li><li><span>Contrato até</span><b>" + V2.contractEnd(career, player) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li></ul>" + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? " · Multa " + money(player.releaseClause) : "") + (player.record ? " · Recorde sazonal " + player.record.bestGoals + " gols · " + player.record.goals + " gols em temporadas arquivadas" : "") + (player.injuryCount ? " · " + count(player.injuryCount, "lesão registrada", "lesões registradas") : "") + "</p>" + (((_d2 = window.BRASFCMobile) == null ? void 0 : _d2.layout) && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + "</div>" : "") + "</div>";
+      body = '<div class="sheet"><div class="sheet-id">' + shirt(owner, String(F(player.skill))) + "<div><b>" + esc(BASE_LABEL[baseCode(player)] || posName[player.position]) + " (" + baseCode(player) + ")" + (V2.detailed[a.pos] ? " · " + esc(V2.detailed[a.pos]) : "") + "</b><small>" + esc(owner.name) + "</small><small>" + player.age + " anos · Lado " + sideLabel[a.side].toLowerCase() + "</small>" + (alternative ? "<small>Secundárias · " + esc(alternative) + "</small>" : "") + "<small>" + esc(a.traits.join(" / ")) + '</small></div></div><div class="sheet-attrs">' + V2.attributeKeys.map((k) => "<div><span>" + V2.attributeNames[k] + "</span>" + bar(F(a[k]), 99) + "<b>" + F(a[k]) + "</b></div>").join("") + '</div><ul class="facts"><li><span>Força</span><b>' + F(player.skill) + "</b></li><li><span>Potencial</span><b>" + "★".repeat(Math.max(1, Math.round((player.potential || 3) / 2))) + "</b></li><li><span>Energia</span><b>" + player.fitness + "%</b></li><li><span>Jogos · nota média</span><b>" + (player.apps || 0) + " · " + avgRating(player) + "</b></li><li><span>Gols · assistências</span><b>" + player.goals + " · " + (player.assists || 0) + "</b></li><li><span>Situação</span><b>" + (((_c2 = statusOf(player)) == null ? void 0 : _c2.text) || (domesticYellows(player) ? domesticYellows(player) + " amarelo(s)" : "Disponível")) + "</b></li><li><span>Salário/mês</span><b>" + money(monthly(player.salary)) + "</b></li><li><span>Contrato até</span><b>" + V2.contractEnd(career, player) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li></ul>" + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? " · Multa " + money(player.releaseClause) : "") + (player.record ? " · Recorde sazonal " + player.record.bestGoals + " gols · " + player.record.goals + " gols em temporadas arquivadas" : "") + (player.injuryCount ? " · " + count(player.injuryCount, "lesão registrada", "lesões registradas") : "") + "</p>" + (online && club && owner && owner.id !== club.id ? compareBox(club, player) : "") + ((((_d2 = window.BRASFCMobile) == null ? void 0 : _d2.layout) || online) && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + "</div>" : "") + "</div>";
     } else if (["free", "precontract", "renew-talk"].includes(modal.type)) {
       const player = modal.type === "free" ? (_f2 = (_e2 = career.freeAgents) == null ? void 0 : _e2.find((entry) => entry.player.id === modal.id)) == null ? void 0 : _f2.player : findPlayer(modal.from || club.id, modal.id);
       if (!player) {
@@ -39798,7 +40543,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     } catch {
     }
   }
-  const SCROLLERS = ".world-shell, .ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal";
+  const SCROLLERS = ".world-shell, .ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal, .world-game-nav nav";
   let lastScrollKey = "";
   function scrollId(node) {
     const cls = node.className && typeof node.className === "string" ? node.className.split(" ")[0] : node.tagName;
@@ -39857,6 +40602,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
     }
     if (document.getElementById("market-results")) fitMarket();
+    const tab = route === "career" && online && !scrolls.length && app.querySelector(".world-game-nav nav [aria-current]");
+    if (tab) {
+      const bar2 = tab.parentElement;
+      if (bar2.scrollWidth > bar2.clientWidth + 1) {
+        const left = tab.offsetLeft - bar2.offsetLeft, right = left + tab.offsetWidth;
+        if (left < bar2.scrollLeft || right > bar2.scrollLeft + bar2.clientWidth - 24) bar2.scrollLeft = Math.max(0, left - 24);
+      }
+    }
     motionAfterRender();
     if (window.MenuStadium) {
       if (route === "home") MenuStadium.show(menuColors());
@@ -40176,7 +40929,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "0d2f53e0a3985569";
+  const ENGINE_HASH = "9f20ae0a26968d3e";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
@@ -40214,6 +40967,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         if (online && state === career && !online.replaying) {
           const copy = JSON.parse(JSON.stringify(args));
           online.queue.push({ fn, args: copy });
+          online.syncError = false;
+          queueMicrotask(onlineSyncPaint);
           try {
             original.call(this, online.base, ...JSON.parse(JSON.stringify(copy)));
           } catch {
@@ -40224,6 +40979,34 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       };
     }
   })();
+  function onlineLineupLock() {
+    var _a2;
+    const sum = online == null ? void 0 : online.summary;
+    if (!sum) return null;
+    if ((_a2 = sum.live) == null ? void 0 : _a2.active) return { icon: "play", text: "A rodada está sendo jogada. Mudanças aqui só depois do apito final; substituições, no ao vivo.", action: btn("Assistir ao vivo", "oc-watch", "", "primary") };
+    const me = (sum.coaches || []).find((h) => h.index === online.index);
+    if ((me == null ? void 0 : me.ready) && sum.mode !== "agendado") return { icon: "lineup", text: "Você está pronto. Para mudar o time, cancele o pronto.", action: btn("Cancelar pronto", "oc-unready", "", "") };
+    return null;
+  }
+  function onlineSyncState() {
+    if (!online) return "saved";
+    if (online.syncError) return "error";
+    if (online.inflight) return "saving";
+    return online.queue.length ? "pending" : "saved";
+  }
+  const SYNC_TEXT = { saved: "Salvo", saving: "Salvando…", pending: "Alterado", error: "Desfeito" };
+  function onlineSyncBadge() {
+    const state = onlineSyncState();
+    return '<span class="og-sync" data-online-sync data-state="' + state + '" role="status" aria-live="polite"><i></i>' + SYNC_TEXT[state] + "</span>";
+  }
+  function onlineSyncPaint() {
+    const node = document.querySelector("[data-online-sync]");
+    if (!node) return;
+    const state = onlineSyncState();
+    if (node.dataset.state === state) return;
+    node.dataset.state = state;
+    node.innerHTML = "<i></i>" + SYNC_TEXT[state];
+  }
   async function onlineSync() {
     if (!online || online.replaying) return;
     const task = async () => {
@@ -40237,8 +41020,13 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           online.dirty = true;
         }
       }
-      if (!list.length) return;
+      if (!list.length) {
+        onlineSyncPaint();
+        return;
+      }
       online.inflight = true;
+      online.syncError = false;
+      onlineSyncPaint();
       try {
         const started = performance.now();
         const res = await OC().commands(online.id, list, online.version);
@@ -40247,9 +41035,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         online.version = res.version;
         if (res.stale) online.dirty = true;
         online.inflight = false;
+        onlineSyncPaint();
       } catch (error) {
         if (globalThis.BRASFC_ONLINE_DEBUG) console.info("[online] comando recusado", error.message, JSON.stringify(list).slice(0, 300));
         online.inflight = false;
+        online.syncError = true;
+        onlineSyncPaint();
+        setTimeout(() => {
+          if (online == null ? void 0 : online.syncError) {
+            online.syncError = false;
+            onlineSyncPaint();
+          }
+        }, 4e3);
         await onlineReload();
         throw error;
       }
@@ -40286,10 +41083,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     clearInterval(online.clockTimer);
     (_a2 = online.socket) == null ? void 0 : _a2.close();
     online = null;
+    onlineMedia = null;
     document.documentElement.classList.remove("online-career");
   }
   async function playOnline(id2) {
-    var _a2;
+    var _a2, _b2, _c2;
     const started = performance.now();
     const sumPromise = OC().summary(id2).catch(() => null);
     const cached = (onlineCache == null ? void 0 : onlineCache.id) === id2 ? onlineCache : null;
@@ -40324,6 +41122,16 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     online.socket = OC().connect(id2, (event) => {
       if (online === room) onlineEvent(event);
     });
+    if ((onlineMedia == null ? void 0 : onlineMedia.__id) !== id2) {
+      onlineMedia = null;
+      (_c2 = (_b2 = OC()).media) == null ? void 0 : _c2.call(_b2, id2).then((map) => {
+        if (online === room) {
+          onlineMedia = Object.assign(/* @__PURE__ */ Object.create(null), map, { __id: id2 });
+          render();
+        }
+      }).catch(() => {
+      });
+    }
     online.clockTimer = setInterval(() => {
       if (!online || route !== "career") return;
       document.querySelectorAll("[data-world-countdown]").forEach((el) => {
@@ -40935,6 +41743,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       var _a2, _b2, _c2, _d2;
       return (_d2 = (_c2 = (_b2 = (_a2 = activeCatalog().leagues) == null ? void 0 : _a2[code]) == null ? void 0 : _b2.divisions) == null ? void 0 : _c2.find((d) => d.number === number)) == null ? void 0 : _d2.name;
     },
+    money: (value) => money(value),
     announce: (message, error) => announce(message, error)
   });
   const onlineHooks = {
@@ -41160,7 +41969,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           await remember(true);
         }
         selected = { club, id: player };
-        if (((_f2 = window.BRASFCMobile) == null ? void 0 : _f2.layout) && findPlayer(club, player)) modal = { type: "player", club, id: player };
+        if ((((_f2 = window.BRASFCMobile) == null ? void 0 : _f2.layout) || online && view === "market") && findPlayer(club, player)) modal = { type: "player", club, id: player };
         render();
         break;
       }
@@ -41379,6 +42188,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       case "oc-stop-watch":
         await onlineStopWatching();
         return;
+      case "oc-switch": {
+        if (!online || value === online.id) break;
+        if (online.queue.length) await onlineSync();
+        await playOnline(value);
+        break;
+      }
       case "oc-last-result": {
         const club = selectedClub();
         const last = club && career.results.findLast((r) => r.home === club.id || r.away === club.id);
