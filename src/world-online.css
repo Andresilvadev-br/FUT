@@ -176,3 +176,18 @@ html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-heigh
 .world-game .og-lock > svg { flex:none; color:#f5c451; }
 .world-game .og-lock > span { flex:1 1 220px; min-width:0; }
 .world-game .og-lock .button { flex:none; min-height:34px; padding:6px 12px; }
+/* Ficha do mercado online: comparação com o melhor do elenco na mesma posição. */
+.og-compare { margin-top:12px; padding:10px 12px; border-radius:12px; border:1px solid #ffffff1a; background:#ffffff08; }
+.og-compare h4 { margin:0 0 6px; font-size:.78rem; letter-spacing:.04em; text-transform:uppercase; color:#b9f969; }
+.og-compare table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; table-layout:fixed; }
+.og-compare th, .og-compare td { padding:3px 4px; font-size:.82rem; }
+.og-compare thead th { font-size:.78rem; color:#e8f3ef; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-compare thead th:first-child, .og-compare td:first-child { text-align:left; }
+.og-compare thead th:last-child, .og-compare td:last-child { text-align:right; }
+.og-compare tbody th { color:#9fb8b0; font-weight:600; text-align:center; width:40%; }
+.og-compare td { font-weight:800; color:#dbe7e3; }
+.og-compare td.up { color:#b9f969; }
+.og-compare td.down { color:#ff8a7a; }
+.og-compare tbody tr + tr { border-top:1px solid #ffffff0d; }
+.og-compare tbody th, .og-compare tbody td { background:none !important; border:0 !important; text-transform:none; letter-spacing:0; }
+.og-compare thead th { background:none !important; text-transform:none; letter-spacing:0; }

@@ -927,7 +927,26 @@
       '<div class="pc-grid"><span>Força</span><b>' + F(pick.skill) + '</b><span>Valor</span><b>' + short(V2.playerPrice(pick)) + '</b><span>Salário/mês</span><b>' + short(monthly(pick.salary)) + '</b><span>Gols</span><b>' + pick.goals + '</b></div>' +
       '<div class="pc-attrs">' + shown.map(k => '<div><span>' + V2.attributeNames[k] + '</span>' + bar(F(a[k]), 99) + '<b>' + F(a[k]) + '</b></div>').join('') + '</div>' +
       '<small class="traits">' + esc(a.traits.join(' / ')) + '</small><div class="actions">' + playerActions(club, pick, owner) +
-      btn('Ficha', 'player-modal', owner.id + '|' + pick.id, 'small') + '</div></div>';
+      btn('Ficha', 'player-modal', owner.id + '|' + pick.id, 'small') + '</div>' + (online && !own ? compareBox(club, pick) : '') + '</div>';
+  }
+  // Mercado online: o jogador ao lado do melhor do meu elenco na mesma posição (dados reais do estado da carreira).
+  function compareBox(club, target) {
+    const same = club.players.filter(p => baseCode(p) === baseCode(target));
+    const pool = same.length ? same : club.players.filter(p => p.position === target.position);
+    const mine = [...pool].sort((a, b) => b.skill - a.skill)[0];
+    if (!mine) return '';
+    const a = attrs(target), b = attrs(mine);
+    const keys = target.position === 'GOL' ? ['gol', 'vel', 'tec', 'pas'] : V2.attributeKeys.filter(k => k !== 'gol');
+    const row = (label, x, y, show = F, low = false) => {
+      const better = low ? x < y : x > y, worse = low ? x > y : x < y;
+      return '<tr><td class="' + (better ? 'up' : worse ? 'down' : '') + '">' + show(x) + '</td><th>' + label + '</th><td class="' + (worse ? 'up' : better ? 'down' : '') + '">' + show(y) + '</td></tr>';
+    };
+    return '<section class="og-compare" aria-label="Comparação com o seu elenco"><h4>Comparar com o seu melhor ' + esc(BASE_LABEL[baseCode(target)] || posName[target.position]).toLowerCase() + '</h4>' +
+      '<table><thead><tr><th>' + esc(target.name) + '</th><th></th><th>' + esc(mine.name) + '</th></tr></thead><tbody>' +
+      row('Força', target.skill, mine.skill) + row('Idade', target.age, mine.age, String, true) +
+      keys.map(k => row(V2.attributeNames[k], a[k], b[k])).join('') +
+      '<tr><td>' + short(V2.playerPrice(target)) + '</td><th>Valor</th><td>' + short(V2.playerPrice(mine)) + '</td></tr>' + row('Salário/mês', monthly(target.salary), monthly(mine.salary), short, true) +
+      '</tbody></table></section>';
   }
   // Vender, emprestar, fazer oferta: na ficha lateral (computador) e na ficha em tela cheia (celular).
   function playerActions(club, pick, owner) {
@@ -2915,7 +2934,8 @@
         '</b></li><li><span>Situação</span><b>' + (statusOf(player)?.text || (domesticYellows(player) ? domesticYellows(player) + ' amarelo(s)' : 'Disponível')) + '</b></li><li><span>Salário/mês</span><b>' + money(monthly(player.salary)) + '</b></li><li><span>Contrato até</span><b>' + V2.contractEnd(career, player) + '</b></li><li><span>Valor de mercado</span><b>' + money(V2.playerPrice(player)) + '</b></li></ul>' + full + '<p class="muted">' + esc(V2.contractMood(player)) + (player.releaseClause ? ' · Multa ' + money(player.releaseClause) : '') +
         (player.record ? ' · Recorde sazonal ' + player.record.bestGoals + ' gols · ' + player.record.goals + ' gols em temporadas arquivadas' : '') +
         (player.injuryCount ? ' · ' + count(player.injuryCount, 'lesão registrada', 'lesões registradas') : '') + '</p>' +
-        (window.BRASFCMobile?.layout && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + '</div>' : '') + '</div>';
+        (online && club && owner && owner.id !== club.id ? compareBox(club, player) : '') +
+        ((window.BRASFCMobile?.layout || online) && club ? '<div class="actions sheet-actions">' + playerActions(club, player, owner) + '</div>' : '') + '</div>';
     } else if (['free', 'precontract', 'renew-talk'].includes(modal.type)) {
       const player = modal.type === 'free' ? career.freeAgents?.find(entry => entry.player.id === modal.id)?.player :
         findPlayer(modal.from || club.id, modal.id);
@@ -5698,7 +5718,8 @@
         if (!career.clubs[club]) { clubFor(club); await remember(true); }
         selected = { club, id: player };
         // Celular: sem painel lateral, o toque no jogador abre a ficha com as ações.
-        if (window.BRASFCMobile?.layout && findPlayer(club, player)) modal = { type: 'player', club, id: player };
+        // Online no computador, o Mercado ocupa a largura toda: a ficha (com a comparação) abre por cima.
+        if ((window.BRASFCMobile?.layout || (online && view === 'market')) && findPlayer(club, player)) modal = { type: 'player', club, id: player };
         render(); break;
       }
       case 'choose-tv': {
