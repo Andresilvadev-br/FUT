@@ -3007,6 +3007,12 @@ globalThis.V2 = (() => {
       ids.add(id);
       keys.add(meeting);
     }
+    // Elenco curto (vendas, lesões e suspensões) nunca vira W.O.: antes do jogo o clube sobe juniores da base e,
+    // sem base, contrata livres até ter 11 disponíveis. As vagas abertas por venda já são preenchidas no lineUp.
+    for (const fixture of fixtures) for (const id of [fixture.home, fixture.away]) {
+      const club = state.clubs[id];
+      if (club && !club.guest) emergencyCallup(state, club, fixture, humans.has(id));
+    }
     const played = new Set();
     const entries = fixtures.map(fixture => {
       const home = teamOf(state, fixture.home), away = teamOf(state, fixture.away);
@@ -5045,6 +5051,30 @@ globalThis.V2 = (() => {
       }
       assignPositions(club);
     }
+  }
+
+  function emergencyCallup(state, club, fixture, human) {
+    const ready = () => club.players.filter(player => available(player, fixture));
+    if (ready().length >= 11) return;
+    const called = [];
+    const lacking = () => {
+      const have = ready();
+      return Object.entries({ GOL: 1, DEF: 4, MEI: 3, ATA: 2 }).find(([position, count]) => have.filter(player => player.position === position).length < count)?.[0] ||
+        ['DEF', 'MEI', 'ATA', 'MEI', 'DEF'][have.length % 5];
+    };
+    for (let guard = 0; ready().length < 11 && guard < 11; guard++) {
+      const position = lacking();
+      const youth = (club.youth || []).filter(player => player.age >= 16);
+      const junior = youth.filter(player => player.position === position).sort((a, b) => b.skill - a.skill)[0] || youth.sort((a, b) => b.skill - a.skill)[0];
+      if (junior) { promoteAcademyPlayer(club, junior); called.push(junior); continue; }
+      const player = freeAgent(state, club, position, 'e' + state.week + '-' + guard);
+      if (club.players.some(entry => entry.id === player.id)) break;
+      club.players.push(player); called.push(player);
+    }
+    if (!called.length) return;
+    assignPositions(club);
+    nationCache.delete(state);
+    if (human) state.news.unshift({ week: state.week, text: 'Elenco sem 11 disponíveis: ' + called.map(player => player.name + ' (' + player.position + ')').join(', ') + (called.length > 1 ? ' foram chamados' : ' foi chamado') + ' para o ' + club.name + ' não perder por W.O.' });
   }
 
   /* ---------- diretoria, demissão e propostas de emprego ---------- */

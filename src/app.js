@@ -976,7 +976,7 @@
     const quick = '<section class="og-sec"><header><h2>Atalhos</h2></header><div class="og-quick">' + shortcuts.map(([id, label, hint]) => '<button type="button" class="og-tile" data-umx-press data-action="view" data-value="' + id + '">' + icon(views[id]?.[1] || id, 22) + '<b>' + label + '</b><small>' + esc(hint) + '</small></button>').join('') + '</div></section>';
     const people = '<section class="og-panel"><header><h2>Treinadores da liga</h2><small class="og-dim">' + hosts.filter(h => h.online).length + ' online</small></header><ul class="og-people">' +
       (hosts.length ? hosts.map(p => { const team = career.clubs[career.coaches[p.index]?.clubId]; return '<li>' + (team ? crest(team, 'tiny') : '') + '<span><b>' + esc(p.name) + (p.index === online.index ? ' (você)' : '') + '</b><small>' + esc(team?.name || '') + '</small></span><em class="' + (p.online ? 'on' : '') + '">' + (p.online ? 'Online' : p.absent ? 'Ausente' : 'Offline') + (p.ready ? ' · pronto' : '') + (sum?.playNowVote?.accepted?.includes(p.index) ? ' · quer jogar já' : '') + '</em></li>'; }).join('') : '<li class="og-dim">Carregando…</li>') + '</ul></section>';
-    const settings = '<section class="og-panel"><header><h2>Duração da partida</h2></header><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map(n => option(n, n + ' s por tempo', duration)).join('') + '</select>' + btn('Salvar', 'oc-save-duration', '', 'small primary') : '<b>' + duration + ' s por tempo</b>') + '<small class="og-dim">Intervalo de 20 s · vale a partir da próxima rodada</small></div></section>';
+    const settings = '<section class="og-panel"><header><h2>Duração da partida</h2></header><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map(n => option(n, n + ' s por tempo', duration)).join('') + '</select>' + btn('Salvar', 'oc-save-duration', '', 'small primary') : '<b>' + duration + ' s por tempo</b>') + '<small class="og-dim">Intervalo de 15 s · vale a partir da próxima rodada</small></div></section>';
     // Troca rápida: as outras carreiras em andamento, direto daqui (as decisões pendentes vão antes de trocar).
     const others = (window.BrasfcOnlineCareer?.hub?.().lobby.careers || []).filter(c => c.status === 'running' && c.id !== online.id);
     const switcher = others.length ? '<section class="og-sec"><header><h2>Outras carreiras</h2></header><div class="og-switch">' + others.map(c => { const card = c.live?.card; return '<button type="button" data-umx-press data-action="oc-switch" data-value="' + esc(c.id) + '">' + (card ? crest({ id: card.clubId, name: card.club, color: card.color }, 'small') : '') + '<span><b>' + esc(card?.club || c.name) + '</b><small>' + esc(c.name) + (card?.rank ? ' · ' + card.rank + 'º' : '') + '</small></span></button>'; }).join('') + '</div></section>' : '';
@@ -4553,7 +4553,7 @@
     }
     if (perfAudit) perfSample('eventIntake', performance.now() - auditStart);
     const visualStart = perfAudit ? performance.now() : 0;
-    const frozen = pending || live.paused || live.subs !== null || document.hidden;
+    const frozen = pending || live.paused || (live.subs !== null && !live.online) || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === 'half_time');
     // Ritmo: acompanha a velocidade escolhida e acelera um pouco quando os lances se acumulam.
     // Se o campinho ficar mais de ~1 minuto de jogo atrás do motor, acelera até alcançar.
@@ -4561,6 +4561,9 @@
     const lag = behindTick == null ? 0 : Math.max(0, match.tick - behindTick);
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, .9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * .35 + Math.max(0, lag - 50) / 80);
+    // Online: o relógio do servidor não espera. Atrasado, o campo mostra só o que importa (chutes, gols, cartões,
+    // pênaltis, substituições) e o resto vira texto; o ritmo sobe aos poucos e o replay encurta.
+    if (live.online) { dir.compact?.(lag > 300 ? 1 : lag > 180 ? 2 : lag > 90 ? 4 : 7); scale = Math.max(scale, 1 + Math.max(0, lag - 20) / 50); }
     if ((match.finished || live.done) && !dir.ended) { if (!mm.hurried) { mm.hurried = true; dir.hurry?.(); } scale *= 2.5; }
     else if (dir.ended) scale = Math.min(scale, 1.6);
     // Replay do gol: completo em 1x/2x, curto em 4x, com vários jogos na tela ou em 8x com "Lance em 1x" ligado; nenhum
@@ -4568,14 +4571,15 @@
     const sp = live.speed || 1;
     let replayMode = sp <= 2 ? 'full' : sp <= 4 || slowmoOn() ? 'short' : 'off';
     if (replayMode === 'full' && live.mms.length > 1) replayMode = 'short';
+    if (live.online && lag > 150) replayMode = lag > 360 ? 'off' : 'short';
     dir.replayMode = replayMode;
     dir.highlights = true; // fim de jogo na tela: melhores momentos até fechar (no MultiView, enquanto os outros jogos rolam)
     // Melhores momentos (fim de jogo na tela) não são pulados aqui: pular a cada quadro trocava de gol 60 vezes por
     // segundo e os jogadores ficavam tremendo. Só o toque na tela passa para o próximo gol.
-    if (dir.replayActive && !dir.replayHighlight) { if (match.finished || live.done) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
+    if (dir.replayActive && !dir.replayHighlight) { if (match.finished || live.done || (live.online && lag > 240)) dir.skipReplay(); else scale = Math.min(scale, 1.8); }
     // Fluidez: o ritmo muda suave (aceleração e câmera lenta entram e saem em ~0,4 s), nunca aos trancos.
     const real = Math.min(.05, Math.max(0, elapsed / 1000));
-    scale = Math.min(6, scale);
+    scale = Math.min(live.online ? 7 : 6, scale);
     mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * (1 - Math.exp(-real * 4));
     const dt = frozen || snap ? 0 : BrasfcPitch.visualDelta(elapsed, mm.scale);
     const ctx = mm.updateContext ||= {}; ctx.running = running; ctx.share = mm.share;
@@ -4656,7 +4660,7 @@
     liveStats.frames++;
     const elapsed = current.last == null ? 0 : Math.max(0, Math.min(1000, now - current.last));
     current.last = now;
-    const running = !(pending || document.hidden || current.paused || current.waiting || current.done || current.subs !== null);
+    const running = !(pending || document.hidden || current.paused || current.waiting || current.done || (current.subs !== null && !current.online));
     if (current.mm) {
       // A imagem tem prioridade. O motor roda em pequenos lotes, não em rajadas de 36/72 ticks.
       const start = performance.now();
@@ -4674,21 +4678,24 @@
         current.pacePressure = (current.pacePressure ?? 1) + (pressure - (current.pacePressure ?? 1)) * (1 - Math.exp(-Math.min(50, elapsed) / 300));
         const speed = liveSpeed();
         if (current.creditSpeed !== speed) { current.tickCredit = 0; current.creditSpeed = speed; }
-        current.tickCredit = BrasfcPitch.tickCredit(current.tickCredit, elapsed, speed, current.pacePressure);
+        // Online o relógio é do servidor: o motor acompanha o horizonte (90 ticks/s em 1x) e acelera suave se ficou
+        // para trás. Quem se adapta é o campinho (lances menores resumidos), nunca o relógio.
+        if (current.online) current.tickCredit = Math.min(240, (current.tickCredit || 0) + Math.min(50, elapsed) * ONLINE_TPS * (current.speed || 1) * (1 + Math.min(3, Math.max(0, online.live.horizon - current.tick - 45) / 90)) / 1000);
+        else current.tickCredit = BrasfcPitch.tickCredit(current.tickCredit, elapsed, speed, current.pacePressure);
         // Orçamento de CPU proporcional ao monitor, sem bloquear a imagem para recuperar atraso.
         const frameMs = Math.max(4, Math.min(16.67, elapsed || 16.67));
         const simStart = performance.now(), deadline = simStart + Math.max(.65, Math.min(2.5, frameMs * .16));
         const limit = Math.min(deadline, start + frameMs * .82);
         let count = 0;
-        while (live === current && current.tickCredit >= 1 && count < 12 && (performance.now() < limit || (count === 0 && now - (current.lastSimAt ?? -Infinity) >= 34))) {
-          const ticks = Math.min(2, Math.floor(current.tickCredit), 12 - count);
+        while (live === current && current.tickCredit >= 1 && count < (current.online ? 40 : 12) && (performance.now() < limit || (count === 0 && now - (current.lastSimAt ?? -Infinity) >= 34))) {
+          const ticks = Math.min(current.online ? 6 : 2, Math.floor(current.tickCredit), (current.online ? 40 : 12) - count);
           const at = performance.now();
           if (!liveTick(false, ticks)) { current.tickCredit = 0; break; }
           current.tickCredit -= ticks; count += ticks; current.lastSimAt = now;
           const spent = performance.now() - at;
           liveStats.steps++; liveStats.simMs += spent; liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
           if (perfAudit) perfSample('simulation', spent);
-          if (current.paused || current.waiting || current.done || current.subs !== null) break;
+          if (current.paused || current.waiting || current.done || (current.subs !== null && !current.online)) break;
         }
       } else { current.tickCredit = 0; current.pacePressure = 1; }
       // HUD em cadência própria; não recalcular estatísticas e HTML a cada micro-passo.
@@ -4719,6 +4726,7 @@
       liveStats.paints++; liveStats.paintMs += performance.now() - start;
     }
   }
+  const ONLINE_TPS = 90, ONLINE_JUMP = 1200; // online: ritmo do servidor em 1x; pula só muito atrás (app em segundo plano)
   const SYNC_TICKS = 120; // ≈ 2 minutos de jogo (1 tick = 1 segundo de jogo)
   function animBehind() {
     if (!live?.mms?.length || document.hidden) { if (live) live.syncSince = null; return false; }
@@ -4743,7 +4751,7 @@
     // Online: o relógio é do servidor. O aparelho anda no máximo até o horizonte anunciado + a folga; se ficou para trás
     // (aba escondida, aparelho lento), acelera e, muito atrás, pula direto para o ponto atual.
     const behind = live.online ? online.live.horizon - live.tick : 0;
-    if (live.online && behind > 240) onlineJump();
+    if (live.online && behind > ONLINE_JUMP && online.live.horizon < 1e8) onlineJump();
     if (!live.online && pacedTicks == null && behind < 600 && animBehind()) return;
     let step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed() * (behind > 600 ? 3 : 1);
     const sequential = isSequential();
@@ -5755,6 +5763,11 @@
     const room = online;
     const wasWatching = !!live?.online;
     room.loadingResult = true;
+    // Assistindo: o campinho termina os últimos lances (até 10 s) antes do resultado; o placar oficial é o mesmo.
+    const since = performance.now(), current = live;
+    const showing = () => live === current && live?.online && !document.hidden && live.mms?.some(mm => mm.root.isConnected && !mm.dir.ended);
+    while (online === room && showing() && performance.now() - since < 10000) await new Promise(done => setTimeout(done, 250));
+    if (online !== room) { room.loadingResult = false; return; }
     room.socket?.setWatching(false);
     stopLive(); room.live = null; room.replaying = false; room.pendingSum = null;
     document.documentElement.classList.remove('live-online');
@@ -5909,6 +5922,7 @@
   }
   function onlineJump() {
     const target = online.live.horizon;
+    live.jumps = (live.jumps || 0) + 1;
     onlineAdvance(live.round, live.queues, target, onlineHeld);
     for (const entry of live.entries) if (entry.match) { entry.goalsSeen = entry.match.events.filter(event => event.type === 'goal').length; entry.goalCursor = entry.checkedEvents = entry.match.events.length; }
     live.tick = target;
@@ -5978,7 +5992,12 @@
     if (live?.online) {
       live.speed = event.s || live.speed;
       if (!pausedBefore && event.p) announce(event.p.by === online.index ? 'Jogo pausado por você (até 1 minuto).' : 'Jogo pausado por ' + (career.coaches[event.p.by]?.name || 'um treinador') + '.');
-      if (brkBefore && !event.b) announce('Segundo tempo!');
+      if (brkBefore && !event.b) {
+        // O intervalo acabou no servidor (tempo esgotado ou todos prontos): a janela fecha e o jogo segue, sem esperar o "Voltar".
+        const entry = live.subs !== null ? live.entries[live.subs] : null;
+        if (entry?.match?.phase === 'half_time') closeSubs();
+        announce('Segundo tempo!');
+      }
       live.dirty = true;
     }
   }
@@ -6012,7 +6031,7 @@
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 20 segundos.');
+    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 15 segundos.');
   }
   const seconds = ms => Math.max(0, Math.ceil(ms / 1000)) + 's';
   // Muda quando o rodapé online precisa ser redesenhado (pausa, intervalo, votos, contagem regressiva).
@@ -6033,7 +6052,7 @@
   }
   // Diagnóstico (só com BRASFC_ONLINE_DEBUG): estado da rodada ao vivo neste aparelho.
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
-  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => ({ tick: live?.tick, online: live?.online, subs: live?.subs, focus: live?.focus, speed: live?.speed, horizon: online?.live?.horizon,
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => ({ tick: live?.tick, jumps: live?.jumps || 0, lag: (live?.mms || []).map(mm => { const m = live.entries[mm.index]?.match, at = mm.dir.lagTick; return m && at != null ? m.tick - at : 0; }), scale: live?.mms?.[0]?.scale, online: live?.online, subs: live?.subs, focus: live?.focus, speed: live?.speed, horizon: online?.live?.horizon,
     brk: online?.live?.brk, released: online?.live?.released, matches: live?.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean) }));
   window.BrasfcOnlineCareer?.setApp({
     play: id => playOnline(id).catch(fail),

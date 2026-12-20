@@ -12,7 +12,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const maxField = (name, c) => { const seated = c.status === 'lobby' ? c.coaches.length : c.coaches.filter(x => x.clubId).length;
     const opts = [...new Set([2, 3, 4, 5, 6, 8, 10, 12, 16, 20, c.maxCoaches])].filter(n => n >= Math.max(2, seated)).sort((a, b) => a - b);
     return '<label class="field">Limite de treinadores<select data-online="' + name + '">' + opts.map(n => '<option value="' + n + '"' + (n === c.maxCoaches ? ' selected' : '') + '>' + n + ' treinadores</option>').join('') + '</select><small>Pode mudar com a liga em andamento; nunca abaixo de ' + seated + '.</small></label>'; };
-  const durationField = (name, value=30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map(n => '<option value="' + n + '"' + (Number(value)===n ? ' selected' : '') + '>' + n + ' segundos</option>').join('') + '</select><small>Intervalo fixo de 20 segundos.</small></label>';
+  const durationField = (name, value=30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map(n => '<option value="' + n + '"' + (Number(value)===n ? ' selected' : '') + '>' + n + ' segundos</option>').join('') + '</select><small>Intervalo fixo de 15 segundos.</small></label>';
   const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: '', division: null, clubId: null, picks: new Set(['BRA']), mode: 'agendado', scheduleType: 'daily', perDay: 3, sequenceCount: 10, max: 4, view: 'list', poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null; // ganchos do jogo (app.js): play(id), crest(clubId), announce
   const call = (...args) => O().call(...args);
@@ -206,7 +206,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       body = '<h3>Confira e crie</h3><ul class="ocw-review">' +
         row('Carreira', O()._ui.form['oc-name'] || 'Liga dos amigos', 0) + row('Você', O()._ui.form['oc-coach'] || O().me()?.profile?.displayName || 'Treinador', 0) +
         row('Treinadores', 'até ' + lobby.max, 0) + row('Países', names.join(' · ') || '—', 1) +
-        row('Modo', MODES[lobby.mode] || lobby.mode, 2) + row('Calendário', scheduleSummary(), 2) + row('Cada tempo', (O()._ui.form['oc-half-seconds'] || 30) + ' segundos + 20 s de intervalo', 2) +
+        row('Modo', MODES[lobby.mode] || lobby.mode, 2) + row('Calendário', scheduleSummary(), 2) + row('Cada tempo', (O()._ui.form['oc-half-seconds'] || 30) + ' segundos + 15 s de intervalo', 2) +
         '</ul><p class="ol-hint">Depois de criar, você recebe o link do convite para mandar aos amigos. Cada um escolhe o clube na sala.</p>';
     }
     const problem = stepProblem(id);

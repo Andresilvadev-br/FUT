@@ -1523,6 +1523,18 @@
         default: return [S(.05, () => fire(ev))];
       }
     }
+    // Lances menores além do limite viram só texto (na sua vez); finalizações, desfechos, pênaltis, substituições,
+    // expulsões e apitos nunca são pulados.
+    function compact(max) {
+      let animated = 0;
+      for (const item of d.queue) if (!item.textOnly) animated++;
+      if (animated > max) for (const item of d.queue) {
+        if (!item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
+          item.textOnly = true;
+          if (--animated <= max) break;
+        }
+      }
+    }
     function nextStep() {
       for (let guard = 0; guard < 40; guard++) {
         if (!d.steps.length) {
@@ -1882,15 +1894,10 @@
         // trave, fora), pênaltis, substituições e expulsões nunca são pulados: aparecem quando acontecem na tela.
         // O lance pulado continua na fila na sua vez: o texto só aparece quando a tela chega nele, nunca antes de um
         // lance anterior que ainda está sendo mostrado.
-        let animated = 0;
-        for (const item of d.queue) if (!item.textOnly) animated++;
-        if (animated > 7) for (const item of d.queue) {
-          if (!item.textOnly && !['shot', 'penalty_miss', 'half_time', 'full_time', 'sub', 'red', 'extra_half', 'second_half'].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
-            item.textOnly = true;
-            if (--animated <= 7) break;
-          }
-        }
+        compact(d.keep ?? 7);
       },
+      // Online (relógio do servidor): com a tela atrasada, guarda menos lances animados na fila (os menores viram texto).
+      compact(max) { d.keep = max; compact(max); },
       update,
       // O motor já terminou: lances menores da fila viram só texto; gol, pênalti e o apito final ainda são mostrados.
       hurry() {

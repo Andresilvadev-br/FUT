@@ -96,19 +96,18 @@ test('fuzz de saves recusa referências quebradas, contas inválidas e revisões
   }
 });
 
-test('elenco reduzido resulta em W.O. sem travar treinador nem criar artilheiros', () => {
+test('elenco reduzido chama juniores ou livres e não perde por W.O.', () => {
   const state = career();
   const club = state.clubs['bra-1-1'];
   club.players.slice(8).forEach(player => { player.injury = 2; });
+  const before = club.players.length;
   const round = V2.beginRound(state);
   const entry = round.entries.find(({ fixture }) => fixture.home === club.id || fixture.away === club.id);
-  assert.ok(entry.forfeit);
-  assert.equal(entry.match, undefined);
-  V2.finishRound(state, round);
-  const match = state.results.find(match => match.id === entry.fixture.id);
-  assert.equal(match[entry.forfeit === 'home' ? 'ag' : 'hg'], 3);
-  assert.equal(match.events.length, 0);
-  assert.ok(club.players.every(player => player.apps === 0));
+  assert.equal(entry.forfeit, undefined);
+  assert.equal(entry.lineups[entry.fixture.home === club.id ? 'home' : 'away'].length, 11);
+  assert.equal(club.players.filter(player => V2.available(player, entry.fixture)).length, 11);
+  assert.equal(club.players.length, before + 3);
+  assert.match(state.news[0].text, /W\.O\./);
 });
 
 test('liga e copa usam escalações e energia específicas da partida', () => {

@@ -12,7 +12,7 @@ import { V2 } from './engine.generated.js';
 export const TICKS_PER_SECOND = 90;     // 1x: 90 segundos de jogo por segundo real (o mesmo ritmo do jogo local)
 export const LEAD = 30;                 // folga, em ticks, entre o horizonte anunciado e o tick de uma decisão
 export const SPEEDS = [1, 2, 4, 8];
-export const BREAK_MS = 20_000;          // intervalo coletivo (ou até todos os treinadores dos jogos confirmarem)
+export const BREAK_MS = 15_000;          // intervalo coletivo (ou até todos os treinadores dos jogos confirmarem)
 export const PAUSE_MS = 60_000;          // cada pausa dura no máximo 1 minuto
 export const PAUSES_PER_COACH = 2;       // pausas por treinador em cada rodada
 export const FREE = 1e9;                 // horizonte depois do fim no servidor: o aparelho termina no próprio ritmo

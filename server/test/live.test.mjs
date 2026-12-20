@@ -145,7 +145,7 @@ test('auxiliar assume ao perder presença e devolve o comando ao voltar', () => 
   assert.ok(returned.some(d=>d.entry===entry && d.side===side && d.change.assistant===false));
 });
 
-test('tempos fixos de 10, 20, 30 e 45s, intervalo de 20s e retomada sem espectadores', () => {
+test('tempos fixos de 10, 20, 30 e 45s, intervalo de 15s e retomada sem espectadores', () => {
   const text = roundWithHumans();
   for (const half of [10,20,30,45]) {
     const {game,round}=open(text);
@@ -155,12 +155,12 @@ test('tempos fixos de 10, 20, 30 e 45s, intervalo de 20s e retomada sem espectad
     assert.equal(live.brk,null, 'ainda no primeiro tempo');
     live.tick(start+half*1000,here);
     assert.ok(live.brk);
-    assert.equal(live.brk.until,start+half*1000+20000);
+    assert.equal(live.brk.until,start+half*1000+15000);
     const again=open(text);
     const recovered=new LiveRound({game:again.game,round:again.round,...live.record()});
-    recovered.tick(start+half*1000+19999,here);
-    assert.ok(recovered.brk,'intervalo não acaba antes de 20s');
-    recovered.tick(start+half*2000+20000,here);
+    recovered.tick(start+half*1000+14999,here);
+    assert.ok(recovered.brk,'intervalo não acaba antes de 15s');
+    recovered.tick(start+half*2000+15000,here);
     assert.equal(recovered.done,true,'quadro recuperado fecha a partida sem assistir');
     assert.throws(()=>live.vote(0,8),/configurações/);
     V2.finishRound(again.game,again.round);
