@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.10',
+    date: '2026-12-20',
+    title: "Painel da liga e clima do clube",
+    summary: "Quem cria a liga vê e responde os pedidos de entrada direto na tela inicial do online, e a Central do clube mostra a confiança da diretoria, torcida, imprensa e o entrosamento.",
+    highlights: [],
+    novidades: ["Painel da liga na tela inicial do online: treinadores, quem está online e pedidos para entrar com Aceitar e Recusar", "Clima do clube na Central: diretoria, torcida, imprensa, vestiário, entrosamento e afinidade tática"],
+    melhorias: ["Pedido para entrar na liga também aparece nas Pendências da tela inicial"],
+    otimizacoes: [],
+    correcoes: ["Quem só pediu para entrar numa liga em andamento não ocupa mais vaga de treinador", "Aceitar um treinador respeita o limite de treinadores da liga"],
+  },
+  {
     version: '2.26.9',
     date: '2026-12-20',
     title: "Equilíbrio e acabamento do modo online",
