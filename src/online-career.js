@@ -43,8 +43,8 @@ globalThis.BrasfcOnlineCareer = (() => {
       const made = (await call('POST', '/v1/careers/join', { body: { code } })).data;
       const list = await call('GET', '/v1/careers');
       lobby.careers = list.data.careers;
-      if (made.status === 'running') app?.announce?.('Você já faz parte de "' + made.name + '". Toque em Jogar.');
-      else { O()._ui.page = 'leagues'; await openLobby(made.id); app?.announce?.('Você entrou em "' + made.name + '". Escolha o seu clube.'); }
+      if (made.status === 'running' && made.coaches.find(x => x.me)?.clubId) app?.announce?.('Você já faz parte de "' + made.name + '". Toque em Jogar.');
+      else { O()._ui.page = 'leagues'; await openLobby(made.id); app?.announce?.(made.status === 'running' ? 'A liga "' + made.name + '" já começou: escolha um clube livre e peça ao dono para assumir.' : 'Você entrou em "' + made.name + '". Escolha o seu clube.'); }
     } catch (error) { app?.announce?.('Convite ' + code + ': ' + error.message, true); }
   }
   async function refresh() {
@@ -79,7 +79,9 @@ globalThis.BrasfcOnlineCareer = (() => {
   };
   function closeLobby() { lobby.open = null; lobby.view = 'list'; clearInterval(lobby.poll); lobby.poll = null; }
   async function openLobby(id) {
-    lobby.open = lobby.careers.find(c => c.id === id) || (await call('GET', '/v1/careers/' + id)).data;
+    const listed = lobby.careers.find(c => c.id === id);
+    // Liga em andamento sem clube: busca de novo para saber se o pedido ainda espera o dono.
+    lobby.open = listed && !seatOpen(listed) ? listed : (await call('GET', '/v1/careers/' + id)).data;
     lobby.view = 'lobby';
     lobby.country = lobby.open.countries[0];
     const opened = lobby.open;
@@ -96,9 +98,18 @@ globalThis.BrasfcOnlineCareer = (() => {
     lobby.poll = setInterval(async () => {
       if (!lobby.open || !document.querySelector('.oc-lobby')) return closeLobby();
       try {
-        const fresh = (await call('GET', '/v1/careers/' + lobby.open.id)).data;
-        if (JSON.stringify(fresh) !== JSON.stringify(lobby.open)) { lobby.open = fresh; rerender(); }
-      } catch { /* sem conexão: tenta de novo */ }
+        const was = lobby.open;
+        const fresh = (await call('GET', '/v1/careers/' + was.id)).data;
+        if (lobby.open !== was) return;
+        const before = was.coaches.find(x => x.me), after = fresh.coaches.find(x => x.me);
+        // Pedido para entrar na liga em andamento: o dono aceitou (agora tem clube) ou recusou (pedido sumiu).
+        if (was.joinRequest?.pending && after?.clubId && !before?.clubId) app?.announce?.('O dono aceitou! Você assumiu o ' + clubName(fresh, after.clubId) + '. Toque em Jogar.');
+        else if (was.joinRequest?.pending && fresh.joinRequest && !fresh.joinRequest.pending && !after?.clubId) app?.announce?.('O dono não aceitou esse pedido. Escolha outro clube ou desista.', true);
+        if (JSON.stringify(fresh) !== JSON.stringify(was)) { lobby.open = fresh; lobby.careers = lobby.careers.map(c => c.id === fresh.id ? fresh : c); rerender(); }
+      } catch (error) {
+        // Recusado: a pessoa sai da lista de membros da liga.
+        if (error?.status === 403 || error?.status === 404) { const name = lobby.open?.name; closeLobby(); app?.announce?.('O dono da liga "' + name + '" recusou o seu pedido.', true); refresh().then(rerender).catch(() => {}); }
+      }
     }, 5000);
   }
 
@@ -106,6 +117,8 @@ globalThis.BrasfcOnlineCareer = (() => {
   const modeText = c => c.schedule?.kind === 'sequence' ? 'Sessão · ' + c.schedule.roundsPerDay + ' rodadas a partir de ' + c.schedule.times[0] + ' · a cada ' + c.schedule.intervalMinutes + ' min' : c.schedule?.kind === 'marathon' ? 'Maratona · início às ' + c.schedule.times[0] + ' · pausa de ' + c.schedule.intervalMinutes + ' min' : MODES[c.mode] + (c.schedule?.times?.length ? ' · ' + c.schedule.roundsPerDay + (c.schedule.roundsPerDay > 1 ? ' rodadas' : ' rodada') + ' por dia (' + c.schedule.times.join(', ') + ')' : ' · a rodada roda quando todos confirmam');
   const hue = name => [...String(name || '?')].reduce((h, ch) => (h * 31 + ch.charCodeAt(0)) % 360, 7);
   const face = (name, extra = '') => '<span class="ocw-face' + extra + '" style="--h:' + hue(name) + '" aria-hidden="true">' + esc(String(name || '?').trim().slice(0, 1).toUpperCase()) + '</span>';
+  // Entrou numa liga já em andamento e ainda não assumiu clube.
+  const seatOpen = c => c.status === 'running' && !!c.coaches?.find(x => x.me) && !c.coaches.find(x => x.me).clubId;
   const clubInfo = (career, id) => {
     for (const code of career.countries) {
       const club = lobby.clubs[career.id + ':' + code]?.find(c => c.id === id);
@@ -120,7 +133,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       const me = c.coaches.find(x => x.me);
       const status = c.status === 'lobby' ? ['lobby', 'No lobby'] : c.status === 'running' ? ['run', 'Em andamento'] : ['end', 'Encerrada'];
       const faces = c.coaches.slice(0, 6).map(x => face(x.name, x.me ? ' me' : '')).join('') + (c.coaches.length > 6 ? '<span class="ocw-face more">+' + (c.coaches.length - 6) + '</span>' : '');
-      const cta = c.status === 'running' ? button('Jogar', 'online-oc-play', c.id, 'primary') : button(c.status === 'lobby' ? 'Abrir sala' : 'Ver', 'online-oc-lobby', c.id, 'primary');
+      const cta = seatOpen(c) ? button('Escolher clube', 'online-oc-lobby', c.id, 'primary') : c.status === 'running' ? button('Jogar', 'online-oc-play', c.id, 'primary') : button(c.status === 'lobby' ? 'Abrir sala' : 'Ver', 'online-oc-lobby', c.id, 'primary');
       return '<article class="ocw-card st-' + status[0] + '"' + stagger(i) + '><header><span class="ocw-badge">' + (c.schedule?.kind === 'sequence' ? 'Sessão · ' + c.schedule.roundsPerDay + ' rodadas a partir de ' + c.schedule.times[0] + ' · a cada ' + c.schedule.intervalMinutes + ' min' : c.schedule?.kind === 'marathon' ? 'Maratona' : MODES[c.mode]) + '</span><span class="ocw-status"><i></i>' + status[1] + '</span></header>' +
         '<h3>' + esc(c.name) + '</h3><p class="ocw-meta">' + esc(c.countries.map(countryName).join(' · ')) + (c.schedule?.kind === 'marathon' ? ' · temporada em sequência' : c.schedule?.times?.length ? ' · ' + c.schedule.roundsPerDay + '/dia' : '') + '</p>' +
         '<div class="ocw-people"><span class="ocw-faces">' + faces + '</span><small>' + c.coaches.length + '/' + c.maxCoaches + ' treinadores</small></div>' +
@@ -222,7 +235,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   function clubSelector(c,taken,me) {
     const {all,divisions,list,club} = selector(c);
     if (!club) return '<div class="world-pick-empty">Nenhum clube disponível neste país.</div>';
-    const owner = taken.get(club.id), mine = !!owner?.me;
+    const owner = taken.get(club.id), asked = c.joinRequest?.pending && c.joinRequest.clubId === club.id, mine = !!owner?.me || asked;
     const owned = !!owner && !mine;
     const strengths = c.countries.flatMap(code => (lobby.clubs[c.id + ':' + code] || []).map(x => Number(x.strength))).filter(Number.isFinite);
     const strength = Number(club.strength);
@@ -238,7 +251,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       '<div class="world-picker-ratings">' + (Object.keys(ratings).length ? ['ATA','MEI','DEF'].map(key => '<div><small>' + key + '</small><b>' + (Number.isFinite(ratings[key]) ? ratings[key] : '—') + '</b></div>').join('') : '<div><small>Força geral</small><b>' + (Number.isFinite(strength) ? strength : '—') + '</b></div>') + '</div><small class="world-picker-index">' + (list.indexOf(club)+1) + ' de ' + list.length + '</small></div>' +
       '<div class="world-picker-league">' + arrow('online-oc-division-step',-1,'Divisão anterior',divisions.length<2) + '<div><small>Competição</small><b>' + esc(divisionName(lobby.country,lobby.division)) + '</b></div>' + arrow('online-oc-division-step',1,'Próxima divisão',divisions.length<2) + '</div>' +
       '<div class="world-picker-choice"><label>Ir direto a um clube<select data-online="oc-direct-club">' + list.map(x => '<option value="' + esc(x.id) + '"' + (x.id === club.id ? ' selected' : '') + '>' + esc(x.name) + (taken.has(x.id) && !taken.get(x.id).me ? ' · ocupado' : '') + '</option>').join('') + '</select></label>' + button('Mostrar', 'online-oc-direct', '', 'small') + '</div>' +
-      '<div class="world-picker-confirm">' + (mine ? '<span class="ol-ok">Clube selecionado</span>' : button('Assumir ' + esc(club.name),'online-oc-club',club.id,'primary',owned)) + '<small>Use as setas para trocar de clube ou divisão.</small></div></div>';
+      '<div class="world-picker-confirm">' + (asked ? '<span class="ol-ok">Pedido enviado · aguardando o dono</span>' : mine ? '<span class="ol-ok">Clube selecionado</span>' : button((c.status === 'running' ? 'Pedir o ' : 'Assumir ') + esc(club.name),'online-oc-club',club.id,'primary',owned)) + '<small>Use as setas para trocar de clube ou divisão.</small></div></div>';
   }
   function lobbyView() {
     const c = lobby.open, me = c.coaches.find(x => x.me);
@@ -247,17 +260,20 @@ globalThis.BrasfcOnlineCareer = (() => {
       '<span class="ocw-seat-club">' + (x.clubId ? crestOf(c, x.clubId) + '<em>' + esc(clubName(c, x.clubId)) + '</em>' : '<em class="ol-pendente">escolhendo…</em>') + '</span></li>').join('') +
       (c.maxCoaches > c.coaches.length ? '<li class="ocw-seat vacant"><span class="ocw-face ghost">+</span><span><b>' + (c.maxCoaches - c.coaches.length) + ' vagas livres</b><small>Convide seus amigos</small></span></li>' : '');
     const missing = c.coaches.filter(x => !x.clubId).length;
-    const actions = c.status === 'running' ? button('Jogar', 'online-oc-play', c.id, 'primary') :
+    const seat = seatOpen(c);
+    const pending = seat && c.joinRequest?.pending;
+    const actions = seat ? '<span class="ol-hint">' + (pending ? 'Pedido enviado: aguardando o dono da liga aceitar você no ' + esc(clubName(c, c.joinRequest.clubId)) + '. Esta tela avisa quando ele responder.' : 'A temporada já começou: escolha um clube livre e peça ao dono da liga. Aceito, você assume o clube como ele está (tabela, elenco e caixa).') + '</span>' + button(pending ? 'Cancelar pedido' : 'Desistir', 'online-oc-leave', 'me', 'small danger') :
+      c.status === 'running' ? button('Jogar', 'online-oc-play', c.id, 'primary') :
       (c.owner ? button('Começar carreira', 'online-oc-start', c.id, 'primary', missing > 0) + (missing ? '<span class="ol-hint">Falta' + (missing > 1 ? 'm ' + missing + ' treinadores escolherem' : ' 1 treinador escolher') + ' o clube.</span>' : '') +
         button('Excluir sala', 'online-oc-delete', c.id, 'small danger') : '<span class="ol-hint">Quem criou a sala começa a carreira.</span>' + button('Sair da sala', 'online-oc-leave', 'me', 'small danger'));
-    const ticket = c.status === 'lobby' && c.inviteCode ? '<div class="ocw-ticket"><div class="ocw-ticket-code"><small>Convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b></div><div class="ocw-ticket-share">' +
+    const ticket = (c.status === 'lobby' || (c.status === 'running' && c.maxCoaches > c.coaches.length)) && c.inviteCode ? '<div class="ocw-ticket"><div class="ocw-ticket-code"><small>Convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b></div><div class="ocw-ticket-share">' +
       '<a class="button primary oc-wa" href="https://wa.me/?text=' + encodeURIComponent('Bora jogar BRASFC online comigo? Entra na minha carreira "' + c.name + '": ' + inviteLink(c.inviteCode)) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a>' +
       button('Copiar link', 'online-oc-copy', inviteLink(c.inviteCode), 'small') + button('Copiar código', 'online-oc-copy', c.inviteCode, 'small') +
       '<small class="ol-hint">Quem abrir o link cai direto nesta sala (se não tiver conta, cria na hora e entra).</small></div></div>' : '';
     return '<section class="ocw oc-lobby"><div class="ocw-hero slim"><div><small class="ocw-kicker">' + (c.status === 'lobby' ? 'Sala de espera' : 'Carreira') + '</small><h2>' + esc(c.name) + '</h2><p>' + esc(modeText(c)) + ' · ' + (c.halfSeconds || 30) + 's por tempo' + ' · ' + esc(c.countries.map(countryName).join(', ')) + '</p></div>' +
       '<div class="ocw-hero-actions">' + button('Voltar', 'online-oc-back', '', 'small') + '</div></div>' + ticket +
       '<h3>Treinadores <small>' + c.coaches.length + '/' + c.maxCoaches + '</small></h3><ul class="ocw-seats">' + seats + '</ul>' +
-      (c.status === 'lobby' ? '<h3>' + (me?.clubId ? 'Trocar de clube' : 'Escolha seu clube') + '</h3>' + clubSelector(c,taken,me) : '') +
+      (c.status === 'lobby' || seat ? '<h3>' + (seat ? 'Escolha o clube que vai assumir' : me?.clubId ? 'Trocar de clube' : 'Escolha seu clube') + '</h3>' + clubSelector(c,taken,me) : '') +
       '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField('oc-admin-duration', c.halfSeconds) + button('Salvar duração','online-oc-duration',c.id,'small primary') + '</div>' : '') + actions + '</div></section>';
   }
   // Exclusão: o dono confirma digitando o nome. Apaga a liga para todos os treinadores, sem volta.
@@ -340,10 +356,16 @@ globalThis.BrasfcOnlineCareer = (() => {
         await busy('Entrando…', async () => {
         const made = (await call('POST', '/v1/careers/join', { body })).data;
         O()._ui.page = 'leagues'; lobby.careers = [made,...lobby.careers.filter(c=>c.id!==made.id)];
-        if (made.status === 'running') app?.announce?.('Você já faz parte desta carreira.'); else await openLobby(made.id);
+        if (made.status === 'running' && made.coaches.find(x => x.me)?.clubId) app?.announce?.('Você já faz parte desta carreira.');
+        else { await openLobby(made.id); if (made.status === 'running') app?.announce?.('A liga já começou: escolha um clube livre e peça ao dono para assumir.'); }
       }); return true; }
       case 'online-oc-lobby': await busy('Abrindo lobby…', () => openLobby(data)); toTop(); return true;
-      case 'online-oc-club': await busy('Escolhendo clube…', async () => { lobby.open = (await call('PUT', `/v1/careers/${lobby.open.id}/club`, { body: { clubId: data } })).data; }); return true;
+      case 'online-oc-club': await busy('Escolhendo clube…', async () => {
+        const was = lobby.open;
+        lobby.open = (await call('PUT', `/v1/careers/${lobby.open.id}/club`, { body: { clubId: data } })).data;
+        lobby.careers = lobby.careers.map(c => c.id === lobby.open.id ? lobby.open : c);
+        if (was.status === 'running') app?.announce?.('Pedido enviado ao dono da liga para assumir o ' + clubName(lobby.open, data) + '. Você entra assim que ele aceitar.');
+      }); return true;
       case 'online-oc-copy': { const what = data.startsWith('http') ? 'Link' : 'Código'; try { await navigator.clipboard.writeText(data); app?.announce?.(what + ' copiado.'); } catch { app?.announce?.('Copie: ' + data); } return true; }
       case 'online-oc-leave': await busy('Saindo…', async () => { await call('DELETE', `/v1/careers/${lobby.open.id}/members/${data}`); closeLobby(); await refresh(); }); return true;
       case 'online-oc-start': await busy('Montando a carreira no servidor…', async () => { const started=(await call('POST', `/v1/careers/${data}/start`)).data; lobby.careers=[started,...lobby.careers.filter(c=>c.id!==data)]; await app?.play?.(data); }); return true;
@@ -425,6 +447,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const summary = id => call('GET', `/v1/careers/${id}/summary`).then(r => r.data);
   const commands = (id, list, baseVersion) => call('POST', `/v1/careers/${id}/commands`, { body: { commands: list, baseVersion } }).then(r => r.data);
   const ready = (id, on) => call('POST', `/v1/careers/${id}/ready`, { body: { ready: on } }).then(r => r.data);
+  const decideJoin = (id, accountId, accept) => call('POST', `/v1/careers/${id}/join-requests`, { body: { accountId, accept } }).then(r => r.data);
   const playNow = (id, accept, targetAt) => call('POST', `/v1/careers/${id}/play-now`, { body: { accept, targetAt } }).then(r => r.data);
   const offers = (id, body) => call('POST', `/v1/careers/${id}/offers`, { body }).then(r => r.data);
   async function sha256(text) {
@@ -564,5 +587,5 @@ globalThis.BrasfcOnlineCareer = (() => {
   const hub = () => ({ lobby, countryName, clubInfo, modeText, face, crest: (id, info, size) => app?.crest ? app.crest(id, info, size) : '', crestOf, now: () => Date.now() + (lobby.clock || 0), money: n => app?.money ? app.money(n) : String(n) });
   // Só o que já está no aparelho (a Central nunca baixa os 4 MB de escudos de uma carreira que não foi aberta).
   const cachedMedia = async id => mediaMemo.has(id) ? mediaMemo.get(id).catch(() => null) : idb(await mediaStore('readonly'), store => store.get(id));
-  return { hub, cachedMedia, crestsFor, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+  return { hub, cachedMedia, crestsFor, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, decideJoin, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
 })();

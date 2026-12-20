@@ -158,6 +158,7 @@ export class CareerRoom extends DurableObject {
       sha: m.sha, owner: !!accountId && accountId === (m.ownerId || m.coaches[0]?.accountId), halfSeconds: m.schedule?.halfSeconds || 30, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null, playNowVote: this.playNowStatus(),
       coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game ? this.game.coaches[i]?.clubId ?? null : c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId),
         seenAt: c.seen || null, absent: this.absent(c) })),
+      joinRequests: accountId && accountId === (m.ownerId || m.coaches[0]?.accountId) ? (m.joinRequests || []).map(r => ({ accountId: r.accountId, name: r.name, username: r.username, clubId: r.clubId, at: r.at })) : undefined,
       offers: this.openOffers(), lastRound: m.lastRound || null, live: this.live && !this.live.done ? this.live.snapshot(this.connected()) : null };
   }
   // Índices dos treinadores conectados agora.
@@ -278,6 +279,76 @@ export class CareerRoom extends DurableObject {
       const shared = JSON.stringify(list).length <= 60_000 ? list.map(cmd => cmd.fn === 'tactic' ? { fn: 'tactic', patch: cmd.patch } : { fn: cmd.fn, args: Array.isArray(cmd.args) ? cmd.args : [] }) : null;
       this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: index, commands: shared });
       return { version: this.meta.version, stale, serverMs: Math.round(performance.now() - started), results: results.map(r => (r && typeof r === 'object' ? (r.accepted !== undefined ? { accepted: r.accepted } : null) : r)) };
+    });
+  }
+
+  // Treinador novo numa carreira em andamento (o Worker já conferiu convite, vaga e clube do catálogo): vira um pedido
+  // que o dono aceita ou recusa (janela ao abrir a liga). Aceito, o motor tira o técnico da IA e o clube passa ao
+  // treinador do jeito que está; os aparelhos aplicam a mesma chamada do motor.
+  async requestJoin(body) {
+    return this.serial(async () => {
+      await this.loadMeta(); await this.loadGame();
+      if (this.meta.status !== 'running') no(409, 'not_running', 'A carreira não está em andamento.');
+      if (this.meta.coaches.some(c => c.accountId === body.accountId)) no(409, 'already_member', 'Você já treina um clube nesta carreira.');
+      const clubId = String(body.clubId || '');
+      const club = this.game.clubs[clubId];
+      if (!club || club.guest || !this.game.countries.includes(club.country)) no(400, 'bad_club', 'Clube fora dos países da carreira.');
+      if (this.game.coaches.some(c => c.clubId === clubId)) no(409, 'club_taken', 'Esse clube já tem treinador.');
+      const list = (this.meta.joinRequests || []).filter(r => r.accountId !== body.accountId);
+      if (list.some(r => r.clubId === clubId)) no(409, 'club_taken', 'Outro treinador já pediu esse clube.');
+      const request = { accountId: body.accountId, name: String(body.name || 'Treinador').slice(0, 32), username: String(body.username || '').slice(0, 32), clubId, at: Date.now() };
+      this.meta.joinRequests = [...list, request].slice(-10);
+      await this.saveMeta();
+      this.broadcast({ type: 'join-request', request: { ...request } });
+      return { pending: true, clubId };
+    });
+  }
+  joinStatus(accountId) {
+    const r = (this.meta.joinRequests || []).find(x => x.accountId === accountId);
+    return r ? { pending: true, clubId: r.clubId, at: r.at } : { pending: false };
+  }
+  async cancelJoin(accountId) {
+    return this.serial(async () => {
+      await this.loadMeta();
+      if (!this.meta) return { cancelled: false };
+      const before = (this.meta.joinRequests || []).length;
+      this.meta.joinRequests = (this.meta.joinRequests || []).filter(r => r.accountId !== accountId);
+      if (this.meta.joinRequests.length === before) return { cancelled: false };
+      await this.saveMeta();
+      this.broadcast({ type: 'join-request', removed: accountId });
+      return { cancelled: true };
+    });
+  }
+  async decideJoin(accountId, body) {
+    return this.serial(async () => {
+      await this.loadMeta(); await this.loadGame();
+      if (accountId !== (this.meta.ownerId || this.meta.coaches[0]?.accountId)) no(403, 'not_owner', 'Só o dono da liga aceita treinadores.');
+      const request = (this.meta.joinRequests || []).find(r => r.accountId === body.accountId);
+      if (!request) no(404, 'no_request', 'Esse pedido não está mais aberto.');
+      if (!body.accept) {
+        this.meta.joinRequests = this.meta.joinRequests.filter(r => r !== request);
+        await this.saveMeta();
+        this.broadcast({ type: 'join-request', removed: request.accountId });
+        return { accepted: false, accountId: request.accountId };
+      }
+      if (this.meta.roundRunning) no(409, 'round_running', 'A rodada está sendo jogada. Aceite depois do apito final.');
+      if (this.meta.coaches.length >= 20) no(409, 'career_full', 'A carreira está cheia.');
+      let index;
+      try { index = V2.addCoach(this.game, request.name, request.clubId); }
+      catch (error) {
+        this.game = null; this.packed = null;
+        this.meta.joinRequests = this.meta.joinRequests.filter(r => r !== request);
+        await this.saveMeta();
+        no(409, 'club_taken', String(error?.message || 'Clube indisponível.').slice(0, 200));
+      }
+      this.meta.joinRequests = this.meta.joinRequests.filter(r => r !== request);
+      this.meta.coaches.push({ accountId: request.accountId, name: this.game.coaches[index].name, username: request.username, clubId: request.clubId, seen: Date.now() });
+      await this.persist();
+      this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: [{ fn: 'addCoach', args: [request.name, request.clubId] }] });
+      this.broadcast({ type: 'join-request', removed: request.accountId });
+      this.broadcast({ type: 'presence', coaches: this.summary().coaches });
+      await this.armAlarm();
+      return { accepted: true, accountId: request.accountId, clubId: request.clubId, name: this.game.coaches[index].name, index, version: this.meta.version };
     });
   }
 
@@ -682,6 +753,10 @@ export class CareerRoom extends DurableObject {
         return new Response(null, { status: 101, webSocket: pair[0] });
       }
       if (url.pathname === '/start' && req.method === 'POST') return reply(await this.start(await req.json()));
+      if (url.pathname === '/join-request' && req.method === 'POST') return reply(await this.requestJoin(await req.json()));
+      if (url.pathname === '/join-status') { await this.loadMeta(); if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.'); return reply(this.joinStatus(accountId)); }
+      if (url.pathname === '/join-cancel' && req.method === 'POST') return reply(await this.cancelJoin(accountId));
+      if (url.pathname === '/join-decide' && req.method === 'POST') return reply(await this.decideJoin(accountId, await req.json()));
       await this.loadMeta();
       if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.');
       if (!this.live && this.meta.roundRunning !== false) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo

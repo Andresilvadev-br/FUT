@@ -5839,6 +5839,20 @@ globalThis.V2 = (() => {
     state.jobOffers = state.jobOffers.filter(offer => offer.nation || (offer.coach !== index && offer.clubId !== clubId));
     if (!state.peneira[clubId]) openPeneira(state, target, true);
   }
+  // Carreira em andamento (online): um treinador novo assume um clube da IA dos países da carreira, do jeito que o
+  // clube está (tabela, elenco, caixa). Mesmo caminho de quem aceita uma proposta: o técnico da IA sai e fica livre.
+  function addCoach(state, name, clubId) {
+    const club = state.clubs[clubId];
+    if (!club || club.guest || !state.countries.includes(club.country)) throw Error('Escolha um clube dos países da carreira.');
+    if (state.coaches.some(coach => coach.clubId === clubId)) throw Error('Esse clube já tem treinador.');
+    const label = String(name ?? '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 32) || 'Treinador';
+    state.coaches.push({ name: label, clubId: null, history: [], lowStreak: 0 });
+    const index = state.coaches.length - 1;
+    switchClub(state, index, clubId);
+    if (state.offers?.length) refreshMarketOffers(state);
+    state.news.unshift({ week: state.week, text: label + ' assumiu o ' + club.name + '.' });
+    return index;
+  }
   function acceptJob(state, offerId) {
     const offer = state.jobOffers.find(entry => entry.id === offerId);
     if (!offer) throw Error('A proposta não está mais disponível.');
@@ -5997,7 +6011,7 @@ globalThis.V2 = (() => {
   return { fireCoach, assertTerms, resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, arenaIncome, arenaSaving, ARENA_CORE, ARENA_GROUPS, rebuildArchitecture, architectureCost, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,

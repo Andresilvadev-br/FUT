@@ -145,7 +145,15 @@ export async function list(env, auth, withCards = false) {
 }
 export async function get(env, auth, id) {
   const row = await requireMember(env, id, auth.accountId);
-  return view(row, await members(env, id), auth.accountId);
+  const list = await members(env, id);
+  const out = view(row, list, auth.accountId);
+  // Quem pediu para entrar numa liga em andamento vê se o pedido ainda espera o dono.
+  if (row.status === 'running' && !list.find(m => m.account_id === auth.accountId)?.club_id) {
+    const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+    const res = await stub.fetch('https://sala/join-status', { headers: { 'X-Account': auth.accountId } }).catch(() => null);
+    out.joinRequest = res?.ok ? await res.json().catch(() => null) : null;
+  }
+  return out;
 }
 export async function join(req, env, auth, input) {
   await rateLimit(env, 'career-join:' + clientIp(req), 30, 3_600_000);
@@ -154,7 +162,8 @@ export async function join(req, env, auth, input) {
   if (!row) fail(404, 'bad_invite', 'Convite não encontrado. Confira o código.');
   const list = await members(env, row.id);
   if (list.some(m => m.account_id === auth.accountId)) return view(row, list, auth.accountId);
-  if (row.status !== 'lobby') fail(409, 'already_started', 'Esta carreira já começou.');
+  // Carreira em andamento também recebe treinadores enquanto houver vaga: quem entra escolhe um clube livre e o assume.
+  if (row.status !== 'lobby' && row.status !== 'running') fail(409, 'already_started', 'Esta carreira já terminou.');
   if (list.length >= row.max_coaches) fail(409, 'career_full', 'A carreira está cheia.');
   const profile = await usernameOf(env, auth.accountId);
   await env.DB.batch([
@@ -165,6 +174,7 @@ export async function join(req, env, auth, input) {
 }
 export async function pickClub(env, auth, id, input) {
   const row = await requireMember(env, id, auth.accountId);
+  if (row.status === 'running') return joinRunning(env, auth, row, input);
   if (row.status !== 'lobby') fail(409, 'already_started', 'A carreira já começou: o clube muda pelo mercado de técnicos.');
   const clubId = input.clubId === null ? null : String(input.clubId || '');
   if (clubId !== null) {
@@ -182,8 +192,61 @@ export async function pickClub(env, auth, id, input) {
   }
   return get(env, auth, id);
 }
+// Quem entrou numa carreira em andamento pede um clube livre: o pedido fica na sala até o dono aceitar ou recusar
+// (janela ao abrir a liga). Só depois de aceito o clube fica gravado no D1.
+async function joinRunning(env, auth, row, input) {
+  const list = await members(env, row.id);
+  const me = list.find(m => m.account_id === auth.accountId);
+  if (me?.club_id) fail(409, 'already_started', 'A carreira já começou: o clube muda pelo mercado de técnicos.');
+  const clubId = String(input.clubId || '');
+  let found = false;
+  for (const code of JSON.parse(row.countries)) if ((await countryClubs(env, row.catalog_version, code)).some(c => c.id === clubId)) { found = true; break; }
+  if (!found) fail(400, 'bad_club', 'Clube fora dos países da carreira.');
+  const name = input.coachName ? cleanName(input.coachName, 'Treinador') : me.coach_name;
+  const stub = env.CAREERS.get(env.CAREERS.idFromName(row.id));
+  const res = await stub.fetch('https://sala/join-request', { method: 'POST', body: JSON.stringify({ accountId: auth.accountId, name, username: me.username || '', clubId }) });
+  if (!res.ok) { const err = await res.json().catch(() => ({})); fail(res.status, err.error || 'join_failed', err.message || 'Não foi possível pedir o clube.'); }
+  if (name !== me.coach_name) await env.DB.prepare('UPDATE career_members SET coach_name = ? WHERE career_id = ? AND account_id = ?').bind(name, row.id, auth.accountId).run();
+  await audit(env, auth.accountId, 'career.join_request', { id: row.id, clubId });
+  return get(env, auth, row.id);
+}
+// O dono aceita ou recusa o pedido. Aceito: a sala põe o treinador no clube e o D1 grava o clube. Recusado: a pessoa
+// sai da lista de membros da liga (pode pedir de novo pelo convite).
+export async function decideJoin(env, auth, id, input) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Só o dono da liga aceita treinadores.');
+  if (row.status !== 'running') fail(409, 'not_running', 'A carreira não está em andamento.');
+  const target = String(input.accountId || '');
+  const member = (await members(env, id)).find(m => m.account_id === target);
+  if (!member || member.club_id) fail(404, 'no_request', 'Esse pedido não está mais aberto.');
+  const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+  const res = await stub.fetch('https://sala/join-decide', { method: 'POST', headers: { 'X-Account': auth.accountId }, body: JSON.stringify({ accountId: target, accept: !!input.accept }) });
+  const out = await res.json().catch(() => ({}));
+  if (!res.ok) fail(res.status, out.error || 'join_failed', out.message || 'Não foi possível responder ao pedido.');
+  if (out.accepted) {
+    try {
+      await env.DB.prepare('UPDATE career_members SET club_id = ? WHERE career_id = ? AND account_id = ?').bind(out.clubId, id, target).run();
+    } catch (error) {
+      // Clube que outro treinador escolheu no lobby e depois trocou pelo mercado: o D1 ainda o guarda. A sala é quem manda.
+      if (!/UNIQUE/.test(String(error))) throw error;
+    }
+  } else await env.DB.prepare('DELETE FROM career_members WHERE career_id = ? AND account_id = ? AND club_id IS NULL').bind(id, target).run();
+  await env.DB.prepare('UPDATE online_careers SET updated_at = ? WHERE id = ?').bind(now(), id).run();
+  await audit(env, auth.accountId, out.accepted ? 'career.join_accept' : 'career.join_refuse', { id, accountId: target });
+  return out;
+}
 export async function leave(env, auth, id, target) {
   const row = await requireMember(env, id, auth.accountId);
+  // Entrou numa carreira em andamento e ainda não assumiu clube: pode desistir (não está na sala).
+  if (row.status === 'running' && !target) {
+    const mine = (await members(env, id)).find(m => m.account_id === auth.accountId);
+    if (mine && !mine.club_id) {
+      const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+      await stub.fetch('https://sala/join-cancel', { method: 'POST', headers: { 'X-Account': auth.accountId } }).catch(() => null);
+      await env.DB.prepare('DELETE FROM career_members WHERE career_id = ? AND account_id = ?').bind(id, auth.accountId).run();
+      return { left: true };
+    }
+  }
   if (row.status !== 'lobby') fail(409, 'already_started', 'Depois do início, a saída é pelo pedido de demissão no jogo.');
   const who = target || auth.accountId;
   if (who !== auth.accountId && row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Só o dono remove treinadores.');

@@ -44,6 +44,7 @@ const routes = [
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/crests$/, async (req, env, m) => careers.crests(env, await auth.authenticate(req, env), m[1], new URL(req.url).searchParams.get('country') || '')],
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/clubs$/, async (req, env, m) => json(await careers.clubs(env, await auth.authenticate(req, env), m[1], new URL(req.url).searchParams.get('country') || ''))],
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/settings$/, async (req, env, m) => json(await careers.settings(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
+  ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/join-requests$/, async (req, env, m) => json(await careers.decideJoin(env, await auth.authenticate(req, env), m[1], await body(req, 4 * 1024)))],
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/club$/, async (req, env, m) => json(await careers.pickClub(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['DELETE', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/members\/(me|acc_[A-Za-z0-9_-]+)$/, async (req, env, m) => { const a = await auth.authenticate(req, env); return json(await careers.leave(env, a, m[1], m[2] === 'me' ? null : m[2])); }],
   ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/delete$/, async (req, env, m) => json(await careers.remove(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],

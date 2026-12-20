@@ -3048,6 +3048,8 @@
         '<div class="actions spaced">' + btn('Ver competições', 'skip-tables', '', '') + btn('Continuar', 'skip-close', '', 'primary') + '</div></div>';
     } else if (modal.type === 'online-wait') {
       ({ title, body } = onlineWaitModal());
+    } else if (modal.type === 'online-join') {
+      ({ title, body } = onlineJoinModal());
     } else if (modal.type === 'turn') {
       const coach = career.coaches[career.activeCoach], team = career.clubs[coach.clubId];
       title = 'Próximo treinador';
@@ -5349,6 +5351,7 @@
     route = 'career';
     const room = online;
     online.socket = OC().connect(id, event => { if (online === room) onlineEvent(event); });
+    onlineJoinPrompt();
     // Escudos e uniformes em segundo plano: a liga abre na hora (iniciais coloridas) e as imagens entram quando chegam.
     // Escudos primeiro (pacote pequeno, quase sempre já no aparelho); uniformes chegam com o pacote completo.
     if (onlineCrests?.__id !== id) { onlineCrests = null; OC().crestsFor?.(id).then(map => { if (online === room && Object.keys(map).length) { onlineCrests = Object.assign(Object.create(null), map, { __id: id }); if (!onlineMedia) render(); } }).catch(() => {}); }
@@ -5361,6 +5364,25 @@
     render();
     console.info('[online] Entrada na liga: ' + Math.round(performance.now()-started) + ' ms');
   }
+  // Dono da liga: treinador pedindo para entrar com a temporada em andamento. Abre a janela assim que o dono entra na
+  // carreira (ou quando o pedido chega), um pedido de cada vez; "Depois" guarda até a próxima entrada.
+  function onlineJoinPrompt() {
+    if (!online?.summary?.owner || live || route !== 'career' || (modal && modal.type !== 'online-join')) return;
+    online.joinLater ||= new Set();
+    const next = (online.summary.joinRequests || []).find(r => !online.joinLater.has(r.accountId));
+    if (!next || modal?.request?.accountId === next.accountId) return;
+    if (!modal) { modal = { type: 'online-join', request: next }; render(); }
+  }
+  function onlineJoinModal() {
+    const request = modal.request, team = career.clubs[request.clubId];
+    const others = (online.summary?.joinRequests || []).length - 1;
+    const coach = team && career.coaches.find(c => c.clubId === team.id);
+    return { title: 'Pedido para entrar na liga', body: '<div class="handoff og-join" style="--club:' + (team && /^#[0-9a-f]{6}$/i.test(team.color) ? team.color : '#1c7f6c') + '"><div class="turn-who">' + coachFace(request.name, team || { color: '#1c7f6c' }, 'large') + (team ? crest(team, 'large') : '') + '</div>' +
+      '<p class="who"><b>' + esc(request.name) + '</b> quer entrar na liga e assumir o <b>' + esc(team?.name || 'clube') + '</b><small>' + (request.username ? '@' + esc(request.username) + ' · ' : '') + 'pedido de ' + new Date(request.at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) + '</small></p>' +
+      '<p class="muted">' + (coach ? 'Esse clube já tem treinador: recuse o pedido.' : 'Aceito, ele assume o clube do jeito que está (tabela, elenco e caixa) e joga a partir da próxima rodada. Recusado, ele sai da liga.') + (others > 0 ? ' Há mais ' + others + (others > 1 ? ' pedidos' : ' pedido') + ' esperando.' : '') + '</p>' +
+      '<div class="actions spaced">' + btn('Depois', 'oc-join-later', '', '') + btn('Recusar', 'oc-join-refuse', '', 'danger') + btn('Aceitar', 'oc-join-accept', '', 'primary', !!coach || onlineRoundLive()) + '</div>' +
+      (onlineRoundLive() ? '<p class="muted">A rodada está sendo jogada: aceite depois do apito final.</p>' : '') + '</div>' };
+  }
   async function onlineEvent(event) {
     if (!online) return;
     if (globalThis.BRASFC_ONLINE_DEBUG) console.info('[online] evento', event.type, event.version ?? '', event.by ?? '', event.online ?? '');
@@ -5371,8 +5393,17 @@
       if (node) node.textContent = (online.connected ? 'Conectado' : 'Reconectando') + (online.latency == null ? '' : ' · ' + online.latency + ' ms');
       return;
     }
+    if (event.type === 'join-request') {
+      if (!online.summary?.owner) return;
+      const list = (online.summary.joinRequests || []).filter(r => r.accountId !== (event.request?.accountId || event.removed));
+      online.summary.joinRequests = event.request ? [...list, event.request] : list;
+      if (event.removed && modal?.type === 'online-join' && modal.request.accountId === event.removed) { modal = null; render(); }
+      onlineJoinPrompt();
+      return;
+    }
     if (event.type === 'hello') {
       online.summary = event;
+      onlineJoinPrompt();
       if (modal?.type === 'online-wait') render();
       if (live?.online && event.live?.active) onlineResync(event.live); else onlineCatchUp();
       return;
@@ -5434,6 +5465,7 @@
           if (cmd.fn === 'tactic') applyTacticPatch(club, cmd.patch);
           else if (cmd.fn === 'nextSeason') V2.nextSeason(state);
           else if (cmd.fn === 'fireCoach') V2.fireCoach(state, ...cmd.args);
+          else if (cmd.fn === 'addCoach') V2.addCoach(state, ...cmd.args);
           else if (ONLINE_ORIGINAL[cmd.fn]) ONLINE_ORIGINAL[cmd.fn](state, ...cmd.args);
           else throw Error('ação desconhecida');
         }
@@ -6016,6 +6048,16 @@
       case 'og-comp-open': currentCompetition = value || ''; view = 'tables'; render(); break;
       case 'oc-switch': { if (!online || value === online.id) break; if (online.queue.length) await onlineSync(); await playOnline(value); break; }
       case 'oc-last-result': { const club=selectedClub(); const last=club && career.results.findLast(r=>r.home===club.id||r.away===club.id); if(last){postGame={id:last.id,week:last.week,club:club.id};postMore=false;postFresh=true;view='postgame';render();} return; }
+      case 'oc-join-later': if (online && modal?.type === 'online-join') { (online.joinLater ||= new Set()).add(modal.request.accountId); modal = null; render(); onlineJoinPrompt(); } return;
+      case 'oc-join-accept': case 'oc-join-refuse': if (online && modal?.type === 'online-join') {
+        const request = modal.request, accept = action === 'oc-join-accept', room = online;
+        const result = await OC().decideJoin(online.id, request.accountId, accept);
+        if (online !== room) return;
+        online.summary.joinRequests = (online.summary.joinRequests || []).filter(r => r.accountId !== request.accountId);
+        modal = null; render();
+        announce(accept ? request.name + ' entrou na liga e assumiu o ' + (career.clubs[result.clubId]?.name || 'clube') + '.' : 'Pedido de ' + request.name + ' recusado.');
+        onlineJoinPrompt();
+      } return;
       case 'oc-save-duration': if (online) { const n=Number(document.querySelector('#oc-duration')?.value); const result=await OC().settings(online.id,n); if(online.summary) online.summary.halfSeconds=result.halfSeconds; render(); announce('Duração salva. Vale a partir da próxima rodada.'); } return;
       case 'oc-play-now': if (online?.summary?.playNowVote) {
         const target = online.summary.playNowVote.targetAt;

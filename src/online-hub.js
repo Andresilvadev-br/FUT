@@ -57,8 +57,10 @@ globalThis.BrasfcOnlineHub = (() => {
   function model() {
     const { lobby } = C().hub();
     const careers = lobby.careers || [];
-    const running = careers.filter(c => c.status === 'running');
-    const rooms = careers.filter(c => c.status === 'lobby');
+    // Quem entrou numa liga em andamento e ainda escolhe o clube vê a liga como uma sala (botão "Escolher clube").
+    const seat = c => c.status === 'running' && !c.coaches?.find(x => x.me)?.clubId;
+    const running = careers.filter(c => c.status === 'running' && !seat(c));
+    const rooms = careers.filter(c => c.status === 'lobby' || seat(c));
     const ended = careers.filter(c => c.status !== 'running' && c.status !== 'lobby');
     const now = C().hub().now();
     // Próximo compromisso: rodada ao vivo, depois a rodada marcada mais próxima, depois quem espera o meu "pronto".
@@ -135,10 +137,10 @@ globalThis.BrasfcOnlineHub = (() => {
   function roomCard(c, i) {
     const h = C().hub(), me = c.coaches.find(x => x.me), chosen = c.coaches.filter(x => x.clubId).length;
     const seats = Array.from({ length: c.maxCoaches }, (_, k) => { const x = c.coaches[k]; return x ? h.face(x.name, (x.me ? ' me' : '') + (x.clubId ? '' : ' wait')) : '<span class="ocw-face ghost">+</span>'; }).join('');
-    return '<article class="og-room" style="--d:' + Math.min(i, 10) * 40 + 'ms"><header><span class="og-tag">' + icon('users', 14) + 'Sala de espera</span>' + (c.owner ? '<span class="og-tag ghost">Você criou</span>' : '') + '</header>' +
+    return '<article class="og-room" style="--d:' + Math.min(i, 10) * 40 + 'ms"><header><span class="og-tag">' + icon('users', 14) + (c.status === 'running' ? 'Liga em andamento' : 'Sala de espera') + '</span>' + (c.owner ? '<span class="og-tag ghost">Você criou</span>' : '') + '</header>' +
       '<h3>' + esc(c.name) + '</h3><p class="og-dim">' + esc(c.countries.map(h.countryName).join(' · ')) + ' · ' + esc(h.modeText(c)) + '</p>' +
       '<div class="og-seats">' + seats + '</div><p class="og-dim">' + c.coaches.length + '/' + c.maxCoaches + ' treinadores · ' + chosen + ' com clube</p>' +
-      '<footer>' + (me?.clubId ? '<span class="og-pill ok">' + icon('check', 12) + esc(h.clubInfo(c, me.clubId)?.name || 'Clube escolhido') + '</span>' : '<span class="og-pill warn">Sem clube</span>') + button('Abrir sala', 'online-oc-lobby', c.id, 'og-cta') + delBtn(c) + '</footer></article>';
+      '<footer>' + (me?.clubId ? '<span class="og-pill ok">' + icon('check', 12) + esc(h.clubInfo(c, me.clubId)?.name || 'Clube escolhido') + '</span>' : '<span class="og-pill warn">Sem clube</span>') + button(c.status === 'running' ? 'Escolher clube' : 'Abrir sala', 'online-oc-lobby', c.id, 'og-cta') + delBtn(c) + '</footer></article>';
   }
   function pendingList(items) {
     if (!items.length) return '';
