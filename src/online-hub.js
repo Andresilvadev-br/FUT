@@ -149,12 +149,12 @@ globalThis.BrasfcOnlineHub = (() => {
     const coaches = (l.coaches || c.coaches.map((x, i) => ({ index: i, name: x.name, clubId: x.clubId })));
     const when = at => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
     const room = c.maxCoaches - c.coaches.filter(x => x.clubId).length;
-    return '<article class="og-league" id="og-league-' + esc(c.id) + '"><header><div><b>' + esc(c.name) + '</b><small>' + c.coaches.filter(x => x.clubId).length + '/' + c.maxCoaches + ' treinadores · ' + esc(h.modeText(c)) + '</small></div>' + button('Convidar', 'online-oc-lobby', c.id, 'small ghost') + '</header>' +
+    return '<article class="og-league" id="og-league-' + esc(c.id) + '"><header><div><b>' + esc(c.name) + '</b><small>' + c.coaches.filter(x => x.clubId).length + '/' + c.maxCoaches + ' treinadores · ' + esc(h.modeText(c)) + '</small></div>' + button('Configurar', 'online-oc-lobby', c.id, 'small ghost') + '</header>' +
       (reqs.length ? '<div class="og-league-req"><h3>' + icon('bell', 15) + 'Pedidos para entrar <small>' + reqs.length + '</small></h3><ul>' + reqs.map(r => {
         const info = h.clubInfo(c, r.clubId), full = room <= 0;
         return '<li>' + h.face(r.name, '') + '<div><b>' + esc(r.name) + '</b><small>' + (r.username ? '@' + esc(r.username) + ' · ' : '') + when(r.at) + '</small><span>' + crestFor(c, r.clubId, info?.name, info?.color, 'tiny') + esc(info?.name || r.clubId) + '</span></div>' +
           '<div class="og-league-act">' + button('Recusar', 'online-oc-join-no', c.id + '|' + r.accountId, 'small danger') + button('Aceitar', 'online-oc-join-ok', c.id + '|' + r.accountId, 'small primary', full || l.live) + '</div></li>';
-      }).join('') + '</ul>' + (l.live ? '<p class="og-dim">A rodada está sendo jogada: aceite depois do apito final.</p>' : room <= 0 ? '<p class="og-dim">A liga está cheia.</p>' : '') + '</div>' : '<p class="og-dim og-league-none">Nenhum pedido para entrar agora.</p>') +
+      }).join('') + '</ul>' + (l.live ? '<p class="og-dim">A rodada está sendo jogada: aceite depois do apito final.</p>' : room <= 0 ? '<p class="og-dim">A liga está cheia: em Configurar, aumente o limite de treinadores para aceitar.</p>' : '') + '</div>' : '<p class="og-dim og-league-none">Nenhum pedido para entrar agora.</p>') +
       '<ul class="og-league-coaches">' + coaches.map(x => { const info = x.clubId ? h.clubInfo(c, x.clubId) : null; return '<li>' + h.face(x.name, '') + '<b>' + esc(x.name) + '</b><span>' + (x.clubId ? crestFor(c, x.clubId, x.club || info?.name, info?.color, 'tiny') + esc(x.club || info?.name || '') : 'sem clube') + '</span>' + (x.online ? '<i class="on" title="Online agora"></i>' : '<i></i>') + '</li>'; }).join('') + '</ul></article>';
   }
   function pendingList(items) {

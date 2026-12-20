@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.26.11",
+  "date": "2026-12-20",
+  "title": "Limite de treinadores ajustável",
+  "summary": "O dono da liga pode mudar o limite de treinadores a qualquer momento, inclusive com a liga em andamento.",
+  "items": [
+   "Limite de treinadores ajustável: na sala da liga, o dono escolhe de 2 a 20 treinadores, mesmo com a temporada em andamento (nunca abaixo de quem já está na liga).",
+   "Painel da liga: o botão Configurar leva direto à sala, e a liga cheia indica como aumentar o limite para aceitar novos pedidos."
+  ]
+ },
+ {
   "version": "2.26.10",
   "date": "2026-12-20",
   "title": "Painel da liga e clima do clube",
@@ -30,17 +40,6 @@
    "Menu do online fixo embaixo da tela no celular, com ícone e nome",
    "Topo do online numa linha só: clube, caixa, relógio da rodada e botão principal",
    "Textos, botões e listas mais compactos no celular, sem títulos grandes"
-  ]
- },
- {
-  "version": "2.26.7",
-  "date": "2026-12-20",
-  "title": "Mercado online com filtros e lista",
-  "summary": "O Mercado online agora começa nos filtros e mostra a lista depois, no celular o topo ficou mais compacto e as telas não piscam ao entrar.",
-  "items": [
-   "Mercado online em duas etapas: Filtros (posição, lado, overall, idade, valor, caixa, salário, características, liga, clube, nacionalidade e marcadores) e Lista",
-   "Lista do Mercado em tabela compacta com força em destaque, gols, assistências, valor e salário, com ordenação",
-   "Filtro Contrato a terminar em 6 meses: pré-contrato sem pagar nada ao clube"
   ]
  }
 ]

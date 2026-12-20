@@ -20619,6 +20619,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.26.11",
+    date: "2026-12-20",
+    title: "Limite de treinadores ajustável",
+    summary: "O dono da liga pode mudar o limite de treinadores a qualquer momento, inclusive com a liga em andamento.",
+    highlights: [],
+    novidades: ["Limite de treinadores ajustável: na sala da liga, o dono escolhe de 2 a 20 treinadores, mesmo com a temporada em andamento (nunca abaixo de quem já está na liga)."],
+    melhorias: ["Painel da liga: o botão Configurar leva direto à sala, e a liga cheia indica como aumentar o limite para aceitar novos pedidos."],
+    otimizacoes: [],
+    correcoes: []
+  },
+  {
     version: "2.26.10",
     date: "2026-12-20",
     title: "Painel da liga e clima do clube",
@@ -35252,6 +35263,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   const MODES = { classico: "Clássico", agendado: "Agendado" };
   const PER_DAY = Array.from({ length: 30 }, (_, i) => i + 1);
   const DURATION = [10, 20, 30, 45];
+  const maxField = (name, c) => {
+    const seated = c.status === "lobby" ? c.coaches.length : c.coaches.filter((x) => x.clubId).length;
+    const opts = [.../* @__PURE__ */ new Set([2, 3, 4, 5, 6, 8, 10, 12, 16, 20, c.maxCoaches])].filter((n) => n >= Math.max(2, seated)).sort((a, b) => a - b);
+    return '<label class="field">Limite de treinadores<select data-online="' + name + '">' + opts.map((n) => '<option value="' + n + '"' + (n === c.maxCoaches ? " selected" : "") + ">" + n + " treinadores</option>").join("") + "</select><small>Pode mudar com a liga em andamento; nunca abaixo de " + seated + ".</small></label>";
+  };
   const durationField = (name, value = 30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map((n) => '<option value="' + n + '"' + (Number(value) === n ? " selected" : "") + ">" + n + " segundos</option>").join("") + "</select><small>Intervalo fixo de 20 segundos.</small></label>";
   const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: "", division: null, clubId: null, picks: /* @__PURE__ */ new Set(["BRA"]), mode: "agendado", scheduleType: "daily", perDay: 3, sequenceCount: 10, max: 4, view: "list", poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null;
@@ -35549,7 +35565,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const pending = seat && ((_a = c.joinRequest) == null ? void 0 : _a.pending);
     const actions = seat ? '<span class="ol-hint">' + (pending ? "Pedido enviado: aguardando o dono da liga aceitar você no " + esc(clubName(c, c.joinRequest.clubId)) + ". Esta tela avisa quando ele responder." : "A temporada já começou: escolha um clube livre e peça ao dono da liga. Aceito, você assume o clube como ele está (tabela, elenco e caixa).") + "</span>" + button(pending ? "Cancelar pedido" : "Desistir", "online-oc-leave", "me", "small danger") : c.status === "running" ? button("Jogar", "online-oc-play", c.id, "primary") : c.owner ? button("Começar carreira", "online-oc-start", c.id, "primary", missing > 0) + (missing ? '<span class="ol-hint">Falta' + (missing > 1 ? "m " + missing + " treinadores escolherem" : " 1 treinador escolher") + " o clube.</span>" : "") + button("Excluir sala", "online-oc-delete", c.id, "small danger") : '<span class="ol-hint">Quem criou a sala começa a carreira.</span>' + button("Sair da sala", "online-oc-leave", "me", "small danger");
     const ticket = (c.status === "lobby" || c.status === "running" && c.maxCoaches > c.coaches.length) && c.inviteCode ? '<div class="ocw-ticket"><div class="ocw-ticket-code"><small>Convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b></div><div class="ocw-ticket-share"><a class="button primary oc-wa" href="https://wa.me/?text=' + encodeURIComponent('Bora jogar BRASFC online comigo? Entra na minha carreira "' + c.name + '": ' + inviteLink(c.inviteCode)) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a>' + button("Copiar link", "online-oc-copy", inviteLink(c.inviteCode), "small") + button("Copiar código", "online-oc-copy", c.inviteCode, "small") + '<small class="ol-hint">Quem abrir o link cai direto nesta sala (se não tiver conta, cria na hora e entra).</small></div></div>' : "";
-    return '<section class="ocw oc-lobby"><div class="ocw-hero slim"><div><small class="ocw-kicker">' + (c.status === "lobby" ? "Sala de espera" : "Carreira") + "</small><h2>" + esc(c.name) + "</h2><p>" + esc(modeText(c)) + " · " + (c.halfSeconds || 30) + "s por tempo · " + esc(c.countries.map(countryName).join(", ")) + '</p></div><div class="ocw-hero-actions">' + button("Voltar", "online-oc-back", "", "small") + "</div></div>" + ticket + "<h3>Treinadores <small>" + c.coaches.length + "/" + c.maxCoaches + '</small></h3><ul class="ocw-seats">' + seats + "</ul>" + (c.status === "lobby" || seat ? "<h3>" + (seat ? "Escolha o clube que vai assumir" : (me == null ? void 0 : me.clubId) ? "Trocar de clube" : "Escolha seu clube") + "</h3>" + clubSelector(c, taken, me) : "") + '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField("oc-admin-duration", c.halfSeconds) + button("Salvar duração", "online-oc-duration", c.id, "small primary") + "</div>" : "") + actions + "</div></section>";
+    return '<section class="ocw oc-lobby"><div class="ocw-hero slim"><div><small class="ocw-kicker">' + (c.status === "lobby" ? "Sala de espera" : "Carreira") + "</small><h2>" + esc(c.name) + "</h2><p>" + esc(modeText(c)) + " · " + (c.halfSeconds || 30) + "s por tempo · " + esc(c.countries.map(countryName).join(", ")) + '</p></div><div class="ocw-hero-actions">' + button("Voltar", "online-oc-back", "", "small") + "</div></div>" + ticket + "<h3>Treinadores <small>" + c.coaches.length + "/" + c.maxCoaches + '</small></h3><ul class="ocw-seats">' + seats + "</ul>" + (c.status === "lobby" || seat ? "<h3>" + (seat ? "Escolha o clube que vai assumir" : (me == null ? void 0 : me.clubId) ? "Trocar de clube" : "Escolha seu clube") + "</h3>" + clubSelector(c, taken, me) : "") + '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField("oc-admin-duration", c.halfSeconds) + button("Salvar duração", "online-oc-duration", c.id, "small primary") + '</div><div class="world-schedule">' + maxField("oc-admin-max", c) + button("Salvar limite", "online-oc-maxsave", c.id, "small primary") + "</div>" : "") + actions + "</div></section>";
   }
   function deleteView() {
     const c = lobby.careers.find((x) => x.id === lobby.deleting);
@@ -35585,7 +35601,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     lobby.perDay = 3;
   }
   async function act(action, data) {
-    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i, _j, _k, _l, _m, _n;
     switch (action) {
       case "online-oc-new":
         O()._ui.page = "new";
@@ -35793,8 +35809,16 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           await ((_a2 = app == null ? void 0 : app.play) == null ? void 0 : _a2.call(app, data));
         });
         return true;
+      case "online-oc-maxsave": {
+        const max = Number((_l = field("oc-admin-max")) == null ? void 0 : _l.value);
+        await busy("Salvando limite…", async () => {
+          lobby.open = await call("PUT", `/v1/careers/${data}/settings`, { body: { maxCoaches: max } }).then((r) => r.data);
+        });
+        (_m = app == null ? void 0 : app.announce) == null ? void 0 : _m.call(app, "Limite da liga: " + max + " treinadores.");
+        return true;
+      }
       case "online-oc-duration": {
-        const duration = Number((_l = field("oc-admin-duration")) == null ? void 0 : _l.value);
+        const duration = Number((_n = field("oc-admin-duration")) == null ? void 0 : _n.value);
         await busy("Salvando duração…", async () => {
           lobby.open = await settings(data, duration);
         });
@@ -36218,10 +36242,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const coaches = l.coaches || c.coaches.map((x, i) => ({ index: i, name: x.name, clubId: x.clubId }));
     const when = (at) => new Date(at).toLocaleString("pt-BR", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
     const room = c.maxCoaches - c.coaches.filter((x) => x.clubId).length;
-    return '<article class="og-league" id="og-league-' + esc(c.id) + '"><header><div><b>' + esc(c.name) + "</b><small>" + c.coaches.filter((x) => x.clubId).length + "/" + c.maxCoaches + " treinadores · " + esc(h.modeText(c)) + "</small></div>" + button("Convidar", "online-oc-lobby", c.id, "small ghost") + "</header>" + (reqs.length ? '<div class="og-league-req"><h3>' + icon("bell", 15) + "Pedidos para entrar <small>" + reqs.length + "</small></h3><ul>" + reqs.map((r) => {
+    return '<article class="og-league" id="og-league-' + esc(c.id) + '"><header><div><b>' + esc(c.name) + "</b><small>" + c.coaches.filter((x) => x.clubId).length + "/" + c.maxCoaches + " treinadores · " + esc(h.modeText(c)) + "</small></div>" + button("Configurar", "online-oc-lobby", c.id, "small ghost") + "</header>" + (reqs.length ? '<div class="og-league-req"><h3>' + icon("bell", 15) + "Pedidos para entrar <small>" + reqs.length + "</small></h3><ul>" + reqs.map((r) => {
       const info = h.clubInfo(c, r.clubId), full = room <= 0;
       return "<li>" + h.face(r.name, "") + "<div><b>" + esc(r.name) + "</b><small>" + (r.username ? "@" + esc(r.username) + " · " : "") + when(r.at) + "</small><span>" + crestFor(c, r.clubId, info == null ? void 0 : info.name, info == null ? void 0 : info.color, "tiny") + esc((info == null ? void 0 : info.name) || r.clubId) + '</span></div><div class="og-league-act">' + button("Recusar", "online-oc-join-no", c.id + "|" + r.accountId, "small danger") + button("Aceitar", "online-oc-join-ok", c.id + "|" + r.accountId, "small primary", full || l.live) + "</div></li>";
-    }).join("") + "</ul>" + (l.live ? '<p class="og-dim">A rodada está sendo jogada: aceite depois do apito final.</p>' : room <= 0 ? '<p class="og-dim">A liga está cheia.</p>' : "") + "</div>" : '<p class="og-dim og-league-none">Nenhum pedido para entrar agora.</p>') + '<ul class="og-league-coaches">' + coaches.map((x) => {
+    }).join("") + "</ul>" + (l.live ? '<p class="og-dim">A rodada está sendo jogada: aceite depois do apito final.</p>' : room <= 0 ? '<p class="og-dim">A liga está cheia: em Configurar, aumente o limite de treinadores para aceitar.</p>' : "") + "</div>" : '<p class="og-dim og-league-none">Nenhum pedido para entrar agora.</p>') + '<ul class="og-league-coaches">' + coaches.map((x) => {
       const info = x.clubId ? h.clubInfo(c, x.clubId) : null;
       return "<li>" + h.face(x.name, "") + "<b>" + esc(x.name) + "</b><span>" + (x.clubId ? crestFor(c, x.clubId, x.club || (info == null ? void 0 : info.name), info == null ? void 0 : info.color, "tiny") + esc(x.club || (info == null ? void 0 : info.name) || "") : "sem clube") + "</span>" + (x.online ? '<i class="on" title="Online agora"></i>' : "<i></i>") + "</li>";
     }).join("") + "</ul></article>";
@@ -37096,7 +37120,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.10", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.11", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {

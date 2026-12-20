@@ -8,6 +8,10 @@ globalThis.BrasfcOnlineCareer = (() => {
   const MODES = { classico: 'Clássico', agendado: 'Agendado' };
   const PER_DAY = Array.from({length:30}, (_,i)=>i+1);
   const DURATION = [10,20,30,45];
+  // Limite de treinadores: o dono muda a qualquer momento, nunca abaixo de quem já está na liga.
+  const maxField = (name, c) => { const seated = c.status === 'lobby' ? c.coaches.length : c.coaches.filter(x => x.clubId).length;
+    const opts = [...new Set([2, 3, 4, 5, 6, 8, 10, 12, 16, 20, c.maxCoaches])].filter(n => n >= Math.max(2, seated)).sort((a, b) => a - b);
+    return '<label class="field">Limite de treinadores<select data-online="' + name + '">' + opts.map(n => '<option value="' + n + '"' + (n === c.maxCoaches ? ' selected' : '') + '>' + n + ' treinadores</option>').join('') + '</select><small>Pode mudar com a liga em andamento; nunca abaixo de ' + seated + '.</small></label>'; };
   const durationField = (name, value=30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map(n => '<option value="' + n + '"' + (Number(value)===n ? ' selected' : '') + '>' + n + ' segundos</option>').join('') + '</select><small>Intervalo fixo de 20 segundos.</small></label>';
   const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: '', division: null, clubId: null, picks: new Set(['BRA']), mode: 'agendado', scheduleType: 'daily', perDay: 3, sequenceCount: 10, max: 4, view: 'list', poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null; // ganchos do jogo (app.js): play(id), crest(clubId), announce
@@ -274,7 +278,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       '<div class="ocw-hero-actions">' + button('Voltar', 'online-oc-back', '', 'small') + '</div></div>' + ticket +
       '<h3>Treinadores <small>' + c.coaches.length + '/' + c.maxCoaches + '</small></h3><ul class="ocw-seats">' + seats + '</ul>' +
       (c.status === 'lobby' || seat ? '<h3>' + (seat ? 'Escolha o clube que vai assumir' : me?.clubId ? 'Trocar de clube' : 'Escolha seu clube') + '</h3>' + clubSelector(c,taken,me) : '') +
-      '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField('oc-admin-duration', c.halfSeconds) + button('Salvar duração','online-oc-duration',c.id,'small primary') + '</div>' : '') + actions + '</div></section>';
+      '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField('oc-admin-duration', c.halfSeconds) + button('Salvar duração','online-oc-duration',c.id,'small primary') + '</div><div class="world-schedule">' + maxField('oc-admin-max', c) + button('Salvar limite','online-oc-maxsave',c.id,'small primary') + '</div>' : '') + actions + '</div></section>';
   }
   // Exclusão: o dono confirma digitando o nome. Apaga a liga para todos os treinadores, sem volta.
   function deleteView() {
@@ -379,6 +383,7 @@ globalThis.BrasfcOnlineCareer = (() => {
       case 'online-oc-copy': { const what = data.startsWith('http') ? 'Link' : 'Código'; try { await navigator.clipboard.writeText(data); app?.announce?.(what + ' copiado.'); } catch { app?.announce?.('Copie: ' + data); } return true; }
       case 'online-oc-leave': await busy('Saindo…', async () => { await call('DELETE', `/v1/careers/${lobby.open.id}/members/${data}`); closeLobby(); await refresh(); }); return true;
       case 'online-oc-start': await busy('Montando a carreira no servidor…', async () => { const started=(await call('POST', `/v1/careers/${data}/start`)).data; lobby.careers=[started,...lobby.careers.filter(c=>c.id!==data)]; await app?.play?.(data); }); return true;
+      case 'online-oc-maxsave': { const max = Number(field('oc-admin-max')?.value); await busy('Salvando limite…', async () => { lobby.open = await call('PUT', `/v1/careers/${data}/settings`, { body: { maxCoaches: max } }).then(r => r.data); }); app?.announce?.('Limite da liga: ' + max + ' treinadores.'); return true; }
       case 'online-oc-duration': { const duration = Number(field('oc-admin-duration')?.value); await busy('Salvando duração…', async () => { lobby.open = await settings(data,duration); }); return true; }
       case 'online-oc-play': closeLobby(); await busy('Entrando na liga…', () => app?.play?.(data)); return true;
       default: return false;

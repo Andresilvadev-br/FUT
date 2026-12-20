@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.11',
+    date: '2026-12-20',
+    title: "Limite de treinadores ajustável",
+    summary: "O dono da liga pode mudar o limite de treinadores a qualquer momento, inclusive com a liga em andamento.",
+    highlights: [],
+    novidades: ["Limite de treinadores ajustável: na sala da liga, o dono escolhe de 2 a 20 treinadores, mesmo com a temporada em andamento (nunca abaixo de quem já está na liga)."],
+    melhorias: ["Painel da liga: o botão Configurar leva direto à sala, e a liga cheia indica como aumentar o limite para aceitar novos pedidos."],
+    otimizacoes: [],
+    correcoes: [],
+  },
+  {
     version: '2.26.10',
     date: '2026-12-20',
     title: "Painel da liga e clima do clube",

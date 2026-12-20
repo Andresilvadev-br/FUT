@@ -299,10 +299,21 @@ export async function start(env, auth, id) {
   await audit(env, auth.accountId, 'career.start', { id });
   return { ...(await get(env, auth, id)), room: await res.json() };
 }
-// Só o administrador altera a duração; a sala preserva a configuração da rodada já aberta.
+// Só o administrador altera a duração e o limite de treinadores (também com a liga em andamento);
+// a sala preserva a configuração da rodada já aberta.
 export async function settings(env, auth, id, input) {
   const row = await requireMember(env, id, auth.accountId);
-  if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Somente o administrador altera a duração.');
+  if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Somente o administrador altera as configurações da liga.');
+  if (input.maxCoaches != null) {
+    const max = Number(input.maxCoaches);
+    if (!Number.isInteger(max) || max < 2 || max > 20) fail(400, 'bad_max', 'De 2 a 20 treinadores.');
+    const list = await members(env, id);
+    const seated = row.status === 'lobby' ? list.length : list.filter(m => m.club_id).length;
+    if (max < seated) fail(409, 'max_below_members', 'A liga já tem ' + seated + ' treinadores: o limite não pode ficar abaixo disso.');
+    await env.DB.prepare('UPDATE online_careers SET max_coaches = ?, updated_at = ? WHERE id = ?').bind(max, now(), id).run();
+    await audit(env, auth.accountId, 'career.max', { id, max });
+    if (input.halfSeconds == null) return get(env, auth, id);
+  }
   let duration;
   try { duration = halfSeconds(input.halfSeconds); } catch (error) { fail(400, 'bad_duration', error.message); }
   const schedule = { ...JSON.parse(row.schedule || '{}'), halfSeconds: duration };

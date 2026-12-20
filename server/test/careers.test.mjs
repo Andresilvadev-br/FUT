@@ -160,6 +160,12 @@ test('rodada ao vivo: relógio fixo, só o próprio time e estado oficial no fim
   assert.equal((await putDuration(b.accessToken,20)).status,403);
   assert.equal((await putDuration(a.accessToken,60)).status,400);
   assert.equal((await putDuration(a.accessToken,30)).data.halfSeconds,30);
+  // Limite de treinadores com a liga em andamento: só o dono, nunca abaixo de quem tem clube.
+  const putMax = (token, maxCoaches) => env.call('PUT', `/v1/careers/${careerId}/settings`, {token,body:{maxCoaches}});
+  assert.equal((await putMax(b.accessToken,8)).status,403);
+  assert.equal((await putMax(a.accessToken,1)).status,400);
+  assert.equal((await putMax(a.accessToken,8)).data.maxCoaches,8);
+  assert.equal((await putMax(a.accessToken,2)).data.maxCoaches,2);
   assert.equal((await A.ask({t:'watch',active:true})).ok,true);
   assert.equal((await B.ask({t:'watch',active:true})).ok,true);
   const pre = await state(a.accessToken);
