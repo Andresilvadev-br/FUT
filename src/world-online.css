@@ -55,8 +55,8 @@
 .world-shortcuts .button {justify-self:start;}
 .world-online-friends > div {display:flex;justify-content:space-between;gap:10px;border-top:1px solid #2a4550;padding-top:8px;}
 .world-online-friends small {color:#a0b2bc;}.world-online-friends small.present {color:#b9f969;}
-.world-game .pitch .gp { background:linear-gradient(140deg,#102631ef,#0a2026f2); border:1px solid #d4efe563; border-radius:9px; padding:3px; box-shadow:0 4px 8px #001d1c80; }
-.world-game .pitch .gp.picked {outline:2px solid #b9f969;}
+html:not([data-mob]) .world-game .pitch .gp { background:linear-gradient(140deg,#102631ef,#0a2026f2); border:1px solid #d4efe563; border-radius:9px; padding:3px; box-shadow:0 4px 8px #001d1c80; }
+.world-game .pitch .gp.picked {outline:2px solid #b9f969;border-radius:9px;}
 .world-game .pitch .gp-name {text-shadow:none;color:#f2f8f5;}
 .world-game .pitch .gp-meta {color:#cbe4de;}
 @media (max-width:1120px){.world-game-layout .game-body.squad-side {grid-template-columns:minmax(0,1fr);}.world-game-layout .game-body.squad-side > .club-panel {display:none;}.world-game-layout {grid-template-columns:minmax(0,1fr) 168px;}}
@@ -153,3 +153,10 @@
 .world-duration {display:flex;align-items:center;gap:8px;flex-wrap:wrap;}
 .world-latest {display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;}
 @media(max-width:520px){.world-shell .world-schedule .times {grid-template-columns:1fr;}.world-latest{align-items:flex-start;}}
+
+/* Escalação online em pé: campo um pouco mais alto e jogadores compactos, sem sobrepor nomes. */
+html[data-mob="port"] .world-game .pitch.horiz { aspect-ratio: 105 / 94 !important; }
+html[data-mob="port"] .world-game .pitch.horiz .slot .gp { width: 64px; max-width: 64px; gap: 0; }
+html[data-mob="port"] .world-game .pitch.horiz .slot .gp .shirt { width: 22px; height: 22px; }
+html[data-mob="port"] .world-game .pitch .gp-name { font-size: .6rem; padding: 0 5px; }
+html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-height: 1.1; }

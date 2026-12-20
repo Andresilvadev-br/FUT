@@ -279,8 +279,9 @@ html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(7), html[data
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(8), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(8),
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(9), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(9),
 html[data-mob="port"] .squad-table:not(.market-table) th:nth-child(10), html[data-mob="port"] .squad-table:not(.market-table) td:nth-child(10) { display: none; }
-html[data-mob="port"] .market-table th:nth-child(3), html[data-mob="port"] .market-table td:nth-child(3),
-html[data-mob="port"] .market-table th:nth-child(7), html[data-mob="port"] .market-table td:nth-child(7) { display: none; }
+/* Colunas do mercado: 1 Pos, 2 Lado, 3 Nome, 4 Clube, 5 Overall, 6 Idade, 7 Valor, 8 Caract., 9 Ações. Em pé saem Clube e Caract. */
+html[data-mob="port"] .market-table th:nth-child(4), html[data-mob="port"] .market-table td:nth-child(4),
+html[data-mob="port"] .market-table .col-traits { display: none; }
 html[data-mob="port"] .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
 html[data-mob] .squad-table td, html[data-mob] .squad-table th { padding-top: 0; padding-bottom: 0; }
 html[data-mob] .squad-table tbody tr { height: 34px; }
@@ -437,7 +438,7 @@ html[data-mob="port"] .picker-left, html[data-mob="port"] .picker-left > * { min
 /* Mercado em pé: toque na linha abre a ficha com Oferta/Observar. */
 html[data-mob="port"] .market-table th:last-child, html[data-mob="port"] .market-table td:last-child { display: none; }
 html[data-mob="port"] .market-table :is(th, td) { padding-left: 4px; padding-right: 4px; }
-html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
+html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(3) { max-width: 120px; overflow: hidden; text-overflow: ellipsis; }
 html[data-mob] .sheet-actions { position: sticky; bottom: -1px; z-index: 2; display: flex; flex-wrap: wrap; gap: 6px; margin: 10px -4px 0; padding: 10px 4px; background: linear-gradient(180deg, #0000, var(--panel, #111a24) 30%); }
 html[data-mob] .sheet-actions .button { flex: 1 1 120px; min-height: 40px; }
 
@@ -486,10 +487,11 @@ html[data-mob="land"] .bf-clockbar .bar { width: 90px; }
 /* Mercado em pé: tabela do tamanho da tela; o nome fica com o espaço que sobra. */
 html[data-mob="port"] .market-table { width: 100%; table-layout: fixed; }
 html[data-mob="port"] .market-table th:nth-child(1) { width: 42px; }
-html[data-mob="port"] .market-table th:nth-child(4) { width: 64px; }
-html[data-mob="port"] .market-table th:nth-child(5) { width: 48px; }
-html[data-mob="port"] .market-table th:nth-child(6) { width: 62px; }
-html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(2) { max-width: none; }
+html[data-mob="port"] .market-table th:nth-child(2) { width: 30px; }
+html[data-mob="port"] .market-table th:nth-child(5) { width: 52px; }
+html[data-mob="port"] .market-table th:nth-child(6) { width: 40px; }
+html[data-mob="port"] .market-table th:nth-child(7) { width: 62px; }
+html[data-mob="port"] .market-table td.name, html[data-mob="port"] .market-table th:nth-child(3) { max-width: none; }
 html[data-mob="port"] .market-table :is(th, td) { font-size: .8rem; }
 html[data-mob="port"] .market-table th { white-space: nowrap; overflow: hidden; font-size: .64rem; letter-spacing: 0; }
 /* Telas estreitas (360 px): nomes longos no placar do destaque em até três linhas e lista um pouco menor. */
