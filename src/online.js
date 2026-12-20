@@ -196,10 +196,17 @@ globalThis.BrasfcOnline = (() => {
     if (!ui.loaded) return '<main class="world-shell">' + brand + status + '<p class="world-loading">Conectando à central…</p></main>';
     if (!session || !ui.me) return '<main class="world-shell">' + brand + status + '<div class="world-auth"><div class="world-auth-art"><div class="world-pitch"><i></i></div><div><small>BRASFC ONLINE</small><h1>O futebol<br>acontece aqui.</h1><p>Crie sua liga, reúna seus amigos e comande seu clube ao vivo.</p></div></div><section class="world-auth-form"><h2>Entre para jogar</h2>' + (ui.offline ? '<p role="alert">Servidor indisponível. Tente novamente.</p>' : '') + signedOut() + '</section></div></main>';
     const p = ui.me.profile;
-    const tabs = [['leagues','◫','Minhas ligas'], ['new','+','Criar liga'], ['join','↗','Entrar por convite'], ['cloud','⇧','Saves na nuvem'], ['account','◎','Minha conta']];
-    const nav = '<aside class="world-nav"><div class="world-profile"><div class="ol-avatar">' + esc((p.displayName || '?').slice(0, 1).toUpperCase()) + '</div><div><b>' + esc(p.displayName) + '</b><small>@' + esc(p.username) + '</small></div></div><nav aria-label="Menu online">' + tabs.map(([id, ico, label]) => '<button type="button" data-umx-press data-action="online-page" data-value="' + id + '"' + (ui.page === id ? ' aria-current="page"' : '') + '><i>' + ico + '</i>' + label + '</button>').join('') + '</nav><button type="button" class="world-nav-refresh" data-action="online-refresh">↻ Atualizar</button>' + (ui.latency === null ? '' : '<small class="world-latency">Última resposta HTTP: ' + ui.latency + ' ms</small>') + '</aside>';
+    // Next Generation: barra superior com a marca ONLINE — BETA, trilho de navegação (no celular, barra inferior com
+    // área segura) e o conteúdo. A Central (Início) vem de online-hub.js.
+    const H = globalThis.BrasfcOnlineHub, ico = (name, size) => H ? H.icon(name, size) : '';
+    const tabs = [['leagues', 'home', 'Início'], ['new', 'plus', 'Criar liga'], ['join', 'key', 'Convite'], ['cloud', 'cloud', 'Nuvem'], ['account', 'user', 'Conta']];
+    const top = '<header class="og-top"><button type="button" class="og-back" data-umx-press data-action="route" data-value="home" aria-label="Menu principal">‹</button>' +
+      '<div class="og-logo"><strong>BRASFC <span>ONLINE</span></strong><em>BETA</em></div>' +
+      '<span class="og-net' + (ui.offline ? ' off' : '') + '"><i></i>' + (ui.offline ? 'Sem conexão' : 'Conectado') + (ui.latency === null || ui.offline ? '' : ' · ' + ui.latency + ' ms') + '</span>' +
+      '<button type="button" class="og-me" data-umx-press data-action="online-page" data-value="account" aria-label="Minha conta"><span class="ol-avatar">' + esc((p.displayName || '?').slice(0, 1).toUpperCase()) + '</span><span><b>' + esc(p.displayName) + '</b><small>@' + esc(p.username) + '</small></span></button></header>';
+    const nav = '<nav class="og-rail" aria-label="Menu online">' + tabs.map(([id, icon, label]) => '<button type="button" data-umx-press data-action="online-page" data-value="' + id + '"' + (ui.page === id ? ' aria-current="page"' : '') + '>' + ico(icon, 20) + '<span>' + label + '</span></button>').join('') + '</nav>';
     const content = ui.page === 'cloud' ? cloudSection() : ui.page === 'account' ? accountSection() : globalThis.BrasfcOnlineCareer?.section(ui.page) || '';
-    return '<main class="world-shell">' + brand + '<div class="world-layout"><div class="world-content">' + status + (ui.recovery ? recoveryBox() : '') + (ui.conflict ? conflictBox() : '') + content + '</div>' + nav + '</div></main>';
+    return '<main class="world-shell og-shell">' + top + '<div class="og-body">' + nav + '<div class="og-main">' + status + (ui.recovery ? recoveryBox() : '') + (ui.conflict ? conflictBox() : '') + content + '</div></div></main>';
   }
 
   // ---------- ações ----------

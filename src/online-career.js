@@ -9,7 +9,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const PER_DAY = Array.from({length:30}, (_,i)=>i+1);
   const DURATION = [10,20,30,45];
   const durationField = (name, value=30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map(n => '<option value="' + n + '"' + (Number(value)===n ? ' selected' : '') + '>' + n + ' segundos</option>').join('') + '</select><small>Intervalo fixo de 20 segundos.</small></label>';
-  const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: '', division: null, clubId: null, picks: new Set(['BRA']), mode: 'agendado', scheduleType: 'daily', perDay: 3, sequenceCount: 10, max: 4, view: 'list', poll: null, loaded: false };
+  const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: '', division: null, clubId: null, picks: new Set(['BRA']), mode: 'agendado', scheduleType: 'daily', perDay: 3, sequenceCount: 10, max: 4, view: 'list', poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null; // ganchos do jogo (app.js): play(id), crest(clubId), announce
   const call = (...args) => O().call(...args);
   // O que foi digitado sobrevive ao redesenho (os botões de modo, país e treinadores redesenham a tela).
@@ -46,8 +46,12 @@ globalThis.BrasfcOnlineCareer = (() => {
     } catch (error) { app?.announce?.('Convite ' + code + ': ' + error.message, true); }
   }
   async function refresh() {
-    const [list, catalog] = await Promise.all([call('GET', '/v1/careers'), lobby.catalog ? null : call('GET', '/v1/careers/catalog').catch(() => null)]);
+    const asked = Date.now();
+    const [list, catalog] = await Promise.all([call('GET', '/v1/careers?cards=1'), lobby.catalog ? null : call('GET', '/v1/careers/catalog').catch(() => null)]);
     lobby.careers = list.data.careers;
+    // Relógio do servidor: a contagem regressiva da Central usa a hora oficial, não a do aparelho.
+    if (Number.isFinite(list.data.serverTime)) lobby.clock = list.data.serverTime - (asked + Date.now()) / 2;
+    lobby.fetchedAt = Date.now();
     if (catalog) lobby.catalog = catalog.data;
     lobby.loaded = true;
     if (pendingInvite()) await acceptInvite();
@@ -207,7 +211,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   function section(page) {
     style();
     if (!lobby.loaded) return '<div class="group"><div class="group-head"><h2>Carreiras online</h2></div><p class="empty">Carregando…</p></div>';
-    return lobby.view === 'lobby' && lobby.open ? lobbyView() : page === 'join' ? joinView() : page === 'new' || lobby.view === 'new' ? createView() : listView();
+    return lobby.view === 'lobby' && lobby.open ? lobbyView() : page === 'join' ? joinView() : page === 'new' || lobby.view === 'new' ? createView() : globalThis.BrasfcOnlineHub ? globalThis.BrasfcOnlineHub.page() : listView();
   }
 
   function show(page) {
@@ -441,5 +445,9 @@ globalThis.BrasfcOnlineCareer = (() => {
     document.head.appendChild(css);
   }
 
-  return { section, show, reset, act, refresh: () => refresh().then(rerender), setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+  // Central Online (online-hub.js) desenha a partir destes dados e ganchos.
+  const hub = () => ({ lobby, countryName, clubInfo, modeText, face, crest: (id, info, size) => app?.crest ? app.crest(id, info, size) : '', crestOf, now: () => Date.now() + (lobby.clock || 0), money: n => app?.money ? app.money(n) : String(n) });
+  // Só o que já está no aparelho (a Central nunca baixa os 4 MB de escudos de uma carreira que não foi aberta).
+  const cachedMedia = async id => mediaMemo.has(id) ? mediaMemo.get(id).catch(() => null) : idb(await mediaStore('readonly'), store => store.get(id));
+  return { hub, cachedMedia, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
 })();

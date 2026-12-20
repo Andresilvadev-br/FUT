@@ -230,7 +230,8 @@
     const image = hasImage ? '<img decoding="async" src="' + pic(club, 'crest') + '" alt="">' : esc(code);
     // Escudo com imagem em clube de cor escura (preto, grafite, azul-marinho): fundo claro, senão o escudo some.
     const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255), lum = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
-    return '<span class="crest ' + size + (hasImage && lum < .16 ? ' lite' : '') + '" style="--club:' + color + '" aria-hidden="true">' + image + '</span>';
+    // Sem imagem, iniciais escuras em clube de cor clara (branco, amarelo): branco sobre branco não se lê.
+    return '<span class="crest ' + size + (hasImage && lum < .16 ? ' lite' : '') + (!hasImage && lum > .72 ? ' ink' : '') + '" style="--club:' + color + '" aria-hidden="true">' + image + '</span>';
   }
   // Personagem do treinador: rosto, cabelo (ou boné do clube), terno e gravata na cor do clube. A aparência sai do nome,
   // então cada treinador tem sempre a mesma cara.
@@ -5486,6 +5487,7 @@
     play: id => playOnline(id).catch(fail),
     crest: (id, info, size = 'small') => { const club = activeCatalog().clubs?.[id] || (info?.name ? info : null); return club ? crest(club, size) : ''; },
     leagueName: (code, number) => activeCatalog().leagues?.[code]?.divisions?.find(d => d.number === number)?.name,
+    money: value => money(value),
     announce: (message, error) => announce(message, error),
   });
   const onlineHooks = {

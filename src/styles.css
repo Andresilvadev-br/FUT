@@ -218,6 +218,7 @@ tr.is-active, tr.is-active:hover { background: var(--accent-soft); }
 .crest.tiny { width: 20px; height: 20px; font-size: .5rem; border-radius: 5px 5px 8px 8px; }
 .crest.large { width: 40px; height: 40px; font-size: .78rem; }
 .crest.xl { width: 58px; height: 58px; font-size: 1rem; border-radius: 12px 12px 20px 20px; border-width: 2px; }
+.crest.ink { color: #13201a; text-shadow: none; }
 .crest img { max-width: 86%; max-height: 86%; object-fit: contain; }
 .club-label { display: inline-flex; align-items: center; gap: 7px; min-width: 0; }
 .club-label.away { justify-content: flex-end; }

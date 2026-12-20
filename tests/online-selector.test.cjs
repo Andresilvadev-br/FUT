@@ -16,7 +16,7 @@ test('seletor online usa país, divisão e clube e só envia escolha após confi
     button:(title,action,value,style,disabled)=>'<button data-action="'+action+'" data-value="'+esc(value)+'"'+(disabled?' disabled':'')+'>'+title+'</button>',
     async call(method,url,{body}={}) { requests.push({method,url,body});
       if(url==='/v1/careers/catalog')return {data:{countries}};
-      if(url==='/v1/careers')return {data:{careers:[career]}};
+      if(url==='/v1/careers'||url==='/v1/careers?cards=1')return {data:{careers:[career]}};
       if(url.includes('/clubs?'))return {data:{clubs:clubs[url.split('=')[1]]}};
       if(url.endsWith('/club')) {career.coaches[0].clubId=body.clubId;return {data:career};}
       throw Error(url);

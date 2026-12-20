@@ -107,12 +107,22 @@ export async function create(req, env, auth, input) {
   await audit(env, auth.accountId, 'career.create', { id, mode, countries });
   return get(env, auth, id);
 }
-export async function list(env, auth) {
+export async function list(env, auth, withCards = false) {
   const { results } = await env.DB.prepare('SELECT c.* FROM online_careers c JOIN career_members m ON m.career_id = c.id WHERE m.account_id = ? ORDER BY c.updated_at DESC LIMIT 50').bind(auth.accountId).all();
-  if (!results.length) return { careers: [] };
+  if (!results.length) return { careers: [], serverTime: Date.now() };
   const ids = results.map(row => row.id);
   const { results: all } = await env.DB.prepare('SELECT m.career_id, m.account_id, m.coach_name, m.club_id, m.joined_at, p.username FROM career_members m LEFT JOIN profiles p ON p.account_id = m.account_id WHERE m.career_id IN (' + ids.map(() => '?').join(',') + ') ORDER BY m.joined_at').bind(...ids).all();
-  return { careers: results.map(row => view(row, all.filter(m => m.career_id === row.id), auth.accountId)) };
+  const careers = results.map(row => view(row, all.filter(m => m.career_id === row.id), auth.accountId));
+  if (withCards) {
+    // Central Online: o cartão de cada carreira em andamento vem junto (em paralelo; uma sala lenta não trava a lista).
+    const timeout = ms => new Promise(resolve => setTimeout(() => resolve(null), ms));
+    await Promise.all(careers.filter(c => c.status === 'running').slice(0, 12).map(async c => {
+      const stub = env.CAREERS.get(env.CAREERS.idFromName(c.id));
+      const res = await Promise.race([stub.fetch('https://sala/card', { headers: { 'X-Account': auth.accountId } }).catch(() => null), timeout(4000)]);
+      if (res?.ok) c.live = await res.json().catch(() => null);
+    }));
+  }
+  return { careers, serverTime: Date.now() };
 }
 export async function get(env, auth, id) {
   const row = await requireMember(env, id, auth.accountId);

@@ -36,7 +36,7 @@ const routes = [
   ['PUT', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => { const r = await cloud.uploadSave(req, env, await auth.authenticate(req, env), m[1]); return r.conflict ? json({ error: 'save_conflict', message: 'Este save foi atualizado em outro aparelho.', server: r.server }, 409) : json(r); }],
   ['GET', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => cloud.downloadSave(env, await auth.authenticate(req, env), m[1])],
   ['DELETE', /^\/v1\/saves\/([^/]+)$/, async (req, env, m) => json(await cloud.deleteSave(req, env, await auth.authenticate(req, env), m[1]))],
-  ['GET', /^\/v1\/careers$/, async (req, env) => json(await careers.list(env, await auth.authenticate(req, env)))],
+  ['GET', /^\/v1\/careers$/, async (req, env) => json(await careers.list(env, await auth.authenticate(req, env), new URL(req.url).searchParams.get('cards') === '1'))],
   ['POST', /^\/v1\/careers$/, async (req, env) => json(await careers.create(req, env, await auth.authenticate(req, env), await body(req, 8 * 1024)), 201)],
   ['GET', /^\/v1\/careers\/catalog$/, async (req, env) => json(await careers.catalogInfo(env))],
   ['POST', /^\/v1\/careers\/join$/, async (req, env) => json(await careers.join(req, env, await auth.authenticate(req, env), await body(req, 8 * 1024)))],

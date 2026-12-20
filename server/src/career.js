@@ -5,6 +5,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { V2, ENGINE_HASH } from './engine.generated.js';
 import { loadCatalog } from './catalog.js';
 import { stripMedia, hasMedia } from './media.js';
+import { coachCards } from './cards.js';
 import { LiveRound } from './live.js';
 import { nextRoundTime, advanceSession, halfSeconds } from './schedule.js';
 
@@ -94,6 +95,7 @@ export class CareerRoom extends DurableObject {
     this.meta.version++;
     this.meta.week = this.game.week; this.meta.year = this.game.year; this.meta.complete = !!this.game.complete;
     this.meta.bytes = this.packed.byteLength;
+    try { this.meta.cards = coachCards(V2, this.game); } catch { this.meta.cards = null; }
     await this.saveMeta();
   }
   // Imagens fora do estado (ver media.js). Carreira nova: antes de gravar. Carreira antiga: na primeira visita depois
@@ -689,6 +691,16 @@ export class CareerRoom extends DurableObject {
         }));
       }
       if (url.pathname === '/summary') return reply(this.summary(accountId));
+      if (url.pathname === '/card') {
+        const me = this.coachOf(accountId);
+        // Carreira gravada antes dos cartões: calcula uma vez e guarda.
+        if (!this.meta.cards) { await this.loadGame(); try { this.meta.cards = coachCards(V2, this.game); await this.saveMeta(); } catch { /* sem cartão */ } }
+        const m = this.meta, here = this.onlineSet();
+        return reply({ status: m.status, mode: m.mode, year: m.year, week: m.week, complete: !!m.complete, nextRoundAt: m.nextRoundAt || null, schedule: m.schedule || null, version: m.version,
+          me, ready: !!m.ready[accountId], readyCount: m.coaches.filter(c => m.ready[c.accountId]).length, coachCount: m.coaches.length, onlineCount: m.coaches.filter(c => here.has(c.accountId)).length,
+          offers: (m.offers || []).filter(o => o.seller === me || o.buyer === me).length, live: !!(this.live && !this.live.done), lastRound: m.lastRound ? { at: m.lastRound.at } : null,
+          card: m.cards?.[me] || null, rivals: (m.cards || []).map((c, i) => c && i !== me ? { index: i, name: m.coaches[i]?.name, club: c.club, clubId: c.clubId, color: c.color, rank: c.rank, league: c.league } : null).filter(Boolean) });
+      }
       if (url.pathname === '/state') {
         this.coachOf(accountId);
         await this.queue.catch(() => {});

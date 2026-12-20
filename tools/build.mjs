@@ -17,6 +17,8 @@ for (const [placeholder, name] of Object.entries({
   // Stadium Experience: painéis da UltraPitch 2D e a grade do MultiView.
   APP_ULTRAPITCH_STYLES: 'ultrapitch.css',
   APP_WORLD_STYLES: 'world-online.css',
+  // Next Generation online: design system próprio (Central Online e telas da liga).
+  APP_ONLINE_NG_STYLES: 'online-ng.css',
   // Arte do CT (retratos e cenários em SVG desenhados pelo jogo).
   APP_CT_ART: 'ct-arte.js',
   APP_CT: 'ct.js',
@@ -51,6 +53,7 @@ for (const [placeholder, name] of Object.entries({
   APP_NGTOUR: 'nextgen-tour.js',
   APP_ONLINE: 'online.js',
   APP_ONLINE_CAREER: 'online-career.js',
+  APP_ONLINE_HUB: 'online-hub.js',
   APP_INTERFACE: 'app.js'
 })) {
   const source = await readFile(root + 'src/' + name, 'utf8');
