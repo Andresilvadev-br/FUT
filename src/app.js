@@ -815,7 +815,7 @@
     if (online) {
       const scheduled = online.summary?.mode === 'agendado';
       const cta = online.summary?.live?.active ? btn('Assistir ao vivo','oc-watch','','primary') : career.complete ? btn('Nova temporada', 'next-season', '', 'primary') : scheduled ? btn(icon('lineup',18) + ' Escalar', 'view', 'lineup', 'primary') : btn('Estou pronto', 'advance', '', 'primary');
-      const header = '<header class="world-game-header"><button class="world-game-brand" type="button" data-action="online" aria-label="Voltar às ligas">‹ <b>BRASFC</b><span>WORLD</span></button>' +
+      const header = '<header class="world-game-header"><button class="world-game-brand" type="button" data-action="online" aria-label="Voltar às ligas">‹ <b>BRASFC</b><span>ONLINE · BETA</span></button>' +
         (club ? '<button type="button" class="world-game-club" data-action="drawer" aria-label="Painel do clube">' + crest(club,'small') + '<span><b>' + esc(club.name) + '</b><small>' + money(club.budget) + '</small></span></button>' : '') +
         '<div class="world-game-clock"><small>Próxima rodada</small><b data-world-countdown>' + esc(onlineCountdown()) + '</b></div><div class="world-game-network" data-world-network><i></i>' + (online.connected === false ? 'Reconectando' : online.connected ? 'Conectado' : 'Conectando') + (online.latency == null ? '' : ' · ' + online.latency + ' ms') + '</div>' +
         cta + '</header>';
@@ -826,28 +826,69 @@
     return '<div class="game">' + toolbar(club, portrait ? '' : navigation) + content + (portrait ? navigation : '') + '</div>';
   }
   function onlineOverview(club) {
+    // Central do clube (Next Generation): tudo vem do estado oficial da carreira; nada simulado.
     const next = upcoming(club, 1)[0];
-    const rival = next && career.clubs[next.home === club.id ? next.away : next.home];
-    const avg = Math.round(club.players.reduce((sum,p) => sum + p.fitness, 0) / Math.max(1,club.players.length));
+    const rivalId = next && (next.home === club.id ? next.away : next.home);
+    const rival = rivalId && (career.clubs[rivalId] || V2.team?.(career, rivalId));
+    const humanOf = id => { const i = career.coaches.findIndex(c => c?.clubId === id); return i >= 0 ? career.coaches[i] : null; };
+    const avg = Math.round(club.players.reduce((sum, p) => sum + p.fitness, 0) / Math.max(1, club.players.length));
     const line = V2.lineUp(club, next);
-    const force = Math.round(line.reduce((sum,p) => sum + p.skill, 0) / Math.max(1,line.length));
-    const rank = standing(club).rank;
+    const force = Math.round(line.reduce((sum, p) => sum + p.skill, 0) / Math.max(1, line.length));
+    const table = standing(club);
     const coach = career.coaches[online.index];
-    const hosts = online.summary?.coaches || [];
     const sum = online.summary, own = sum?.owner ?? online.index === 0;
-    const last = career.results.findLast(r => r.home === club.id || r.away === club.id);
+    const hosts = sum?.coaches || [];
+    const results = clubResults(club);
+    const form = results.slice(-5).map(r => outcome(r, club.id));
     const duration = sum?.halfSeconds || 30;
-    const lastScore = last && '<article class="world-online-friends world-latest"><div><small>Último resultado oficial</small><b>' + esc(career.clubs[last.home]?.name || last.home) + ' ' + last.hg + ' × ' + last.ag + ' ' + esc(career.clubs[last.away]?.name || last.away) + '</b></div>' + btn('Ver resultado','oc-last-result','','small') + '</article>';
-    const settings = '<article class="world-online-friends"><h3>Duração da liga</h3><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10,20,30,45].map(n=>option(n, n+' s por tempo',duration)).join('') + '</select>' + btn('Salvar duração','oc-save-duration','','small primary') : '<b>' + duration + ' s por tempo</b>') + '<small>Intervalo de 20s · vale a partir da próxima rodada</small></div></article>';
-
-    return '<section class="world-overview"><header><small>TEMPORADA ' + career.year + ' · ' + esc(calendarLine(career.week,{club})) + '</small><h1>Central do clube</h1></header>' +
-      '<div class="world-match-card"><div class="world-match-bg" aria-hidden="true"></div><div class="world-match-head"><span>' + (next ? esc(compName(next)) : 'Calendário') + '</span><span data-world-countdown>' + esc(onlineCountdown()) + '</span></div>' +
-      (rival ? '<div class="world-versus"><div>' + crest(club,'xl') + '<b>' + esc(club.name) + '</b><small>' + (next.home === club.id ? 'Mandante' : 'Visitante') + '</small></div><span>×</span><div>' + crest(rival,'xl') + '<b>' + esc(rival.name) + '</b><small>' + (next.home === club.id ? 'Visitante' : 'Mandante') + '</small></div></div>' : '<h2>Sem partida agendada</h2>') +
-      '<div class="world-match-actions">' + btn('Preparar escalação','view','lineup','primary') + btn('Calendário','view','agenda') + onlineVoteButton() + '</div></div>' +
-      (lastScore || '') + settings + '<div class="world-metrics"><article><small>Energia do elenco</small><b>' + avg + '%</b>' + bar(avg) + '</article><article><small>Força dos titulares</small><b>' + force + '</b>' + bar(force) + '</article><article><small>Classificação</small><b>' + rank + 'º</b><small>' + esc(standing(club).league.name) + '</small></article></div>' +
-      '<div class="world-shortcuts"><article><h3>Preparação</h3><p>Formação ' + esc(club.tactic.formation) + ' · ' + esc(coach.name) + '</p>' + btn('Escalação e táticas','view','lineup','primary') + btn('Treinamento','view','training') + '</article><article><h3>Mercado</h3><p>' + money(club.budget) + ' disponíveis</p>' + btn('Negociar jogadores','view','market','primary') + btn('Finanças','view','finances') + '</article></div>' +
-      '<div class="world-online-friends"><h3>Treinadores da liga</h3>' + (hosts.length ? hosts.map(p => '<div><span>' + esc(p.name) + (p.index === online.index ? ' (você)' : '') + '</span><small class="' + (p.online ? 'present' : '') + '">' + (p.online ? 'Online' : 'Auxiliar disponível') + (online.summary?.playNowVote?.accepted.includes(p.index) ? ' · confirmou jogar agora' : '') + '</small></div>').join('') : '<p>Carregando…</p>') + '</div></section>';
+    const out = club.players.filter(p => !V2.available(p, next));
+    const expiring = club.players.filter(p => p.contract <= 1 && !p.precontract && !p.retiring).length;
+    const myOffers = (sum?.offers || []).filter(o => o.seller === online.index || o.buyer === online.index);
+    const rivalCoach = rival && humanOf(rival.id);
+    const ready = hosts.find(h => h.index === online.index)?.ready;
+    const readyCount = hosts.filter(h => h.ready).length;
+    const versus = rival
+      ? '<div class="og-versus"><div class="og-side">' + crest(club, 'xl') + '<b>' + esc(club.name) + '</b><small class="human">' + esc(coach?.name || 'Você') + '</small></div>' +
+        '<div class="og-vs"><small>' + esc(compName(next)) + (fixtureRound(next) ? ' · ' + esc(fixtureRound(next)) : '') + '</small><b>×</b><small>' + (next.home === club.id ? 'Em casa' : 'Fora de casa') + '</small></div>' +
+        '<div class="og-side">' + crest(rival, 'xl') + '<b>' + esc(rival.name) + '</b><small' + (rivalCoach ? ' class="human"' : '') + '>' + esc(rivalCoach?.name || 'Computador') + '</small></div></div>'
+      : '<div class="og-versus solo"><div class="og-side">' + crest(club, 'xl') + '<b>' + esc(club.name) + '</b><small>' + (career.complete ? 'Temporada encerrada' : 'Sem partida marcada') + '</small></div></div>';
+    const clock = sum?.live?.active ? '<span class="og-clock on">AO VIVO</span>' : '<span class="og-clock"><b data-world-countdown>' + esc(onlineCountdown()) + '</b></span>';
+    const status = sum?.mode === 'classico' && !career.complete ? '<span class="og-pill' + (ready ? ' ok' : ' warn') + '">' + (ready ? 'Você está pronto' : 'Falta o seu "pronto"') + ' · ' + readyCount + '/' + hosts.length + '</span>' : '';
+    const hero = '<article class="og-feature og-club-hero" style="--club:' + esc(/^#[0-9a-f]{6}$/i.test(club.color || '') ? club.color : '#1c7f6c') + '"><div class="og-feature-glow" aria-hidden="true"></div>' +
+      '<div class="og-feature-top"><span class="og-tag">Próxima partida</span><span class="og-tag ghost">Temporada ' + career.year + ' · ' + esc(calendarLine(career.week, { club })) + '</span>' + clock + '</div>' + versus +
+      '<footer>' + btn(icon('lineup', 18) + ' Preparar escalação', 'view', 'lineup', sum?.live?.active ? 'og-cta' : 'primary og-cta') + onlineVoteButton() + btn('Calendário', 'view', 'agenda') + status + '</footer></article>';
+    // Pendências do clube: só o que existe de fato no estado.
+    const todo = [
+      out.length && ['warn', out.length + (out.length > 1 ? ' jogadores fora' : ' jogador fora') + ' (lesão ou suspensão)', 'Ver elenco', 'squad'],
+      myOffers.length && ['info', myOffers.length + (myOffers.length > 1 ? ' propostas abertas' : ' proposta aberta') + ' com outro treinador', 'Mercado', 'market'],
+      expiring && ['muted', expiring + (expiring > 1 ? ' contratos terminam' : ' contrato termina') + ' nesta temporada', 'Contratos', 'finances'],
+      avg < 70 && ['warn', 'Energia média do elenco em ' + avg + '%: poupe titulares ou ajuste o treino', 'Treino', 'training'],
+    ].filter(Boolean);
+    const pending = todo.length ? '<section class="og-sec og-pending"><header><h2>Pendências do clube</h2><small>' + todo.length + '</small></header><ul>' +
+      todo.map(([kind, text, label, target]) => '<li class="k-' + kind + '"><i aria-hidden="true"></i><div><span>' + esc(text) + '</span></div>' + btn(label, 'view', target, 'small') + '</li>').join('') + '</ul></section>' : '';
+    const dots = form.length ? '<span class="og-form">' + form.map(r => '<i class="r-' + r + '">' + r + '</i>').join('') + '</span>' : '<span class="og-form"><small>sem jogos</small></span>';
+    const kpis = '<div class="og-stats"><div><small>Posição</small><b>' + (table.rank || '–') + 'º</b><span>de ' + table.size + ' · ' + esc(table.league.name) + '</span></div>' +
+      '<div><small>Forma</small>' + dots + '</div>' +
+      '<div><small>Energia</small><b>' + avg + '%</b>' + bar(avg) + '</div>' +
+      '<div><small>Titulares</small><b>' + force + '</b><span>' + esc(club.tactic.formation.replace(/^grade:/, '')) + '</span></div>' +
+      '<div><small>Caixa</small><b>' + esc(money(club.budget)) + '</b><span>' + btn('Finanças', 'view', 'finances', 'small ghost') + '</span></div></div>';
+    // Minitabela: a faixa da classificação em volta do meu clube.
+    const at = Math.max(0, table.rank - 1), from = Math.max(0, Math.min(at - 2, table.rows.length - 5));
+    const mini = '<section class="og-panel"><header><h2>' + esc(table.league.name) + '</h2>' + btn('Tabela completa', 'view', 'tables', 'small ghost') + '</header><ol class="og-mini" start="' + (from + 1) + '">' +
+      table.rows.slice(from, from + 5).map((row, k) => { const team = career.clubs[row.id]; return '<li' + (row.id === club.id ? ' class="me"' : '') + '><span class="pos">' + (from + k + 1) + '</span>' + crest(team, 'tiny') + '<span class="nm">' + esc(team?.name || row.id) + '</span><span class="gp">' + row.games + 'J</span><b>' + row.points + '</b></li>'; }).join('') + '</ol></section>';
+    const recent = '<section class="og-panel"><header><h2>Últimos jogos</h2>' + (results.length ? btn('Ver o último', 'oc-last-result', '', 'small ghost') : '') + '</header>' +
+      (results.length ? '<ul class="og-results">' + results.slice(-3).reverse().map(r => { const o = outcome(r, club.id); return '<li><i class="r-' + o + '">' + o + '</i><span>' + esc(career.clubs[r.home]?.name || r.home) + '</span><b>' + r.hg + ' × ' + r.ag + '</b><span>' + esc(career.clubs[r.away]?.name || r.away) + '</span></li>'; }).join('') + '</ul>' : '<p class="og-dim">A primeira rodada ainda não foi jogada.</p>') + '</section>';
+    const shortcuts = [['lineup', 'Escalação', 'Formação e táticas'], ['squad', 'Elenco', club.players.length + ' jogadores'], ['training', 'CT', 'Treino da semana'], ['market', 'Mercado', 'Comprar e vender'], ['finances', 'Finanças', money(club.budget)], ['base', 'Base', 'Juniores']];
+    const quick = '<section class="og-sec"><header><h2>Atalhos</h2></header><div class="og-quick">' + shortcuts.map(([id, label, hint]) => '<button type="button" class="og-tile" data-umx-press data-action="view" data-value="' + id + '">' + icon(views[id]?.[1] || id, 22) + '<b>' + label + '</b><small>' + esc(hint) + '</small></button>').join('') + '</div></section>';
+    const people = '<section class="og-panel"><header><h2>Treinadores da liga</h2><small class="og-dim">' + hosts.filter(h => h.online).length + ' online</small></header><ul class="og-people">' +
+      (hosts.length ? hosts.map(p => { const team = career.clubs[career.coaches[p.index]?.clubId]; return '<li>' + (team ? crest(team, 'tiny') : '') + '<span><b>' + esc(p.name) + (p.index === online.index ? ' (você)' : '') + '</b><small>' + esc(team?.name || '') + '</small></span><em class="' + (p.online ? 'on' : '') + '">' + (p.online ? 'Online' : p.absent ? 'Ausente' : 'Offline') + (p.ready ? ' · pronto' : '') + (sum?.playNowVote?.accepted?.includes(p.index) ? ' · quer jogar já' : '') + '</em></li>'; }).join('') : '<li class="og-dim">Carregando…</li>') + '</ul></section>';
+    const settings = '<section class="og-panel"><header><h2>Duração da partida</h2></header><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map(n => option(n, n + ' s por tempo', duration)).join('') + '</select>' + btn('Salvar', 'oc-save-duration', '', 'small primary') : '<b>' + duration + ' s por tempo</b>') + '<small class="og-dim">Intervalo de 20 s · vale a partir da próxima rodada</small></div></section>';
+    // Troca rápida: as outras carreiras em andamento, direto daqui (as decisões pendentes vão antes de trocar).
+    const others = (window.BrasfcOnlineCareer?.hub?.().lobby.careers || []).filter(c => c.status === 'running' && c.id !== online.id);
+    const switcher = others.length ? '<section class="og-sec"><header><h2>Outras carreiras</h2></header><div class="og-switch">' + others.map(c => { const card = c.live?.card; return '<button type="button" data-umx-press data-action="oc-switch" data-value="' + esc(c.id) + '">' + (card ? crest({ id: card.clubId, name: card.club, color: card.color }, 'small') : '') + '<span><b>' + esc(card?.club || c.name) + '</b><small>' + esc(c.name) + (card?.rank ? ' · ' + card.rank + 'º' : '') + '</small></span></button>'; }).join('') + '</div></section>' : '';
+    return '<section class="og-club">' + hero + pending + kpis + '<div class="og-cols">' + mini + recent + '</div>' + quick + '<div class="og-cols">' + people + settings + '</div>' + switcher + '</section>';
   }
+
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
     const { board, fans, office } = confidence(club);
@@ -5695,6 +5736,7 @@
       case 'oc-unready': if (online) await onlineReady(false); break;
       case 'oc-watch': await onlineWatch(); return;
       case 'oc-stop-watch': await onlineStopWatching(); return;
+      case 'oc-switch': { if (!online || value === online.id) break; if (online.queue.length) await onlineSync(); await playOnline(value); break; }
       case 'oc-last-result': { const club=selectedClub(); const last=club && career.results.findLast(r=>r.home===club.id||r.away===club.id); if(last){postGame={id:last.id,week:last.week,club:club.id};postMore=false;postFresh=true;view='postgame';render();} return; }
       case 'oc-save-duration': if (online) { const n=Number(document.querySelector('#oc-duration')?.value); const result=await OC().settings(online.id,n); if(online.summary) online.summary.halfSeconds=result.halfSeconds; render(); announce('Duração salva. Vale a partir da próxima rodada.'); } return;
       case 'oc-play-now': if (online?.summary?.playNowVote) {

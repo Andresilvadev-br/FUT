@@ -1,7 +1,7 @@
 /* BRASFC ONLINE · Next Generation — design system próprio do modo online.
    Só vale dentro de .og-shell (Central) e das telas online; a carreira local não usa nada daqui.
    Tokens: superfícies em azul-petróleo escuro, verde-limão como ação, ciano como informação ao vivo. */
-.og-shell {
+.og-shell, .world-game {
   --og-bg:#08131b; --og-s1:#0e1d27; --og-s2:#132733; --og-s3:#1a3240; --og-line:#223b49; --og-line-2:#2f4c5b;
   --og-ink:#ecf4f6; --og-dim:#97aab6; --og-faint:#6b8190;
   --og-lime:#c4f76a; --og-lime-ink:#14250f; --og-cyan:#4fe3d1; --og-gold:#f2c94c; --og-red:#ff7a6e; --og-amber:#f5b44a;
@@ -10,6 +10,8 @@
   --og-shadow:0 10px 30px #0008, 0 1px 0 #ffffff08 inset;
   --og-fast:120ms; --og-mid:220ms; --og-ease:cubic-bezier(.2,.8,.2,1);
   --og-safe-t:env(safe-area-inset-top,0px); --og-safe-b:env(safe-area-inset-bottom,0px); --og-safe-l:env(safe-area-inset-left,0px); --og-safe-r:env(safe-area-inset-right,0px);
+}
+.og-shell {
   padding:0 !important; background:radial-gradient(120% 60% at 10% -10%,#14403d 0%,transparent 55%),radial-gradient(90% 50% at 110% 0%,#16304a 0%,transparent 60%),var(--og-bg) !important;
   color:var(--og-ink); min-height:100dvh; display:flex; flex-direction:column;
 }
@@ -42,13 +44,13 @@
 .og-main { min-width:0; display:grid; gap:var(--og-gap); align-content:start; }
 
 /* ---------- botões ---------- */
-.og-shell .button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; border-radius:var(--og-r2); font-weight:800; white-space:nowrap; transition:transform var(--og-fast) var(--og-ease),filter var(--og-fast),background var(--og-fast); }
-.og-shell .button.small { min-height:34px; padding:6px 12px; font-size:.8rem; }
-.og-shell .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; box-shadow:0 6px 18px #c4f76a2e; }
-.og-shell .button.primary:hover { filter:brightness(1.06); }
-.og-shell .button:not(.primary) { background:var(--og-s2); color:var(--og-ink); border:1px solid var(--og-line-2); }
-.og-shell .button.ghost { background:none; border-color:transparent; color:var(--og-dim); }
-.og-shell .button:active:not(:disabled) { transform:scale(.97); }
+.og-shell .button, .og-club .button { display:inline-flex; align-items:center; justify-content:center; gap:7px; min-height:42px; border-radius:var(--og-r2); font-weight:800; white-space:nowrap; transition:transform var(--og-fast) var(--og-ease),filter var(--og-fast),background var(--og-fast); }
+.og-shell .button.small, .og-club .button.small { min-height:34px; padding:6px 12px; font-size:.8rem; }
+.og-shell .button.primary, .og-club .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; box-shadow:0 6px 18px #c4f76a2e; }
+.og-shell .button.primary:hover, .og-club .button.primary:hover { filter:brightness(1.06); }
+.og-shell .button:not(.primary), .og-club .button:not(.primary) { background:var(--og-s2); color:var(--og-ink); border:1px solid var(--og-line-2); }
+.og-shell .button.ghost, .og-club .button.ghost { background:none; border-color:transparent; color:var(--og-dim); }
+.og-shell .button:active:not(:disabled), .og-club .button:active:not(:disabled) { transform:scale(.97); }
 .og-shell .button:focus-visible, .og-rail button:focus-visible, .og-me:focus-visible, .og-back:focus-visible { outline:2px solid var(--og-cyan); outline-offset:2px; }
 
 /* ---------- peças ---------- */
@@ -63,7 +65,7 @@
 .og-form { display:inline-flex; gap:3px; }
 .og-form i { width:20px; height:20px; display:grid; place-items:center; border-radius:6px; font:900 .62rem/1 inherit; font-style:normal; color:#0b1a12; }
 .og-form .r-V { background:var(--og-lime); } .og-form .r-E { background:#a9b8c2; } .og-form .r-D { background:var(--og-red); }
-.og-shell .og-form small { color:var(--og-faint); font-size:.78rem; text-transform:none; letter-spacing:0; font-weight:600; }
+.og-shell .og-form small, .og-club .og-form small { color:var(--og-faint); font-size:.78rem; text-transform:none; letter-spacing:0; font-weight:600; }
 .og-dim { color:var(--og-dim); margin:0; font-size:.85rem; }
 
 /* ---------- Central: saudação ---------- */
@@ -160,6 +162,67 @@
 .og-main .ocw-hero { border-radius:var(--og-r4); }
 .og-main .world-progress { position:sticky; top:72px; z-index:4; }
 
+
+/* ---------- Central do clube (dentro da liga) ---------- */
+.og-club { display:grid; gap:var(--og-gap); min-width:0; color:var(--og-ink); }
+.og-club .og-stats { grid-template-columns:repeat(5,minmax(0,1fr)); }
+.og-club .og-stats .om-bar, .og-club .og-stats .bar { margin-top:4px; }
+.og-club .og-stats .button.ghost { min-height:0; padding:0; font-size:.75rem; color:var(--og-cyan); }
+.og-club-hero footer .og-pill { margin-left:auto; }
+.og-cols { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--og-gap); min-width:0; }
+.og-panel { display:grid; gap:10px; align-content:start; padding:14px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); min-width:0; }
+.og-panel > header { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+.og-panel h2 { margin:0; font-size:.98rem; }
+.og-panel .button.ghost { color:var(--og-cyan); }
+.og-mini { list-style:none; margin:0; padding:0; display:grid; gap:2px; }
+.og-mini li { display:grid; grid-template-columns:24px auto minmax(0,1fr) auto 34px; align-items:center; gap:8px; padding:6px 8px; border-radius:var(--og-r1); font-size:.85rem; }
+.og-mini li.me { background:#c4f76a17; box-shadow:inset 3px 0 var(--og-lime); font-weight:800; }
+.og-mini .pos { color:var(--og-faint); text-align:right; font-variant-numeric:tabular-nums; }
+.og-mini .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-mini .gp { color:var(--og-faint); font-size:.75rem; }
+.og-mini b { text-align:right; font-variant-numeric:tabular-nums; }
+.og-results { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.og-results li { display:grid; grid-template-columns:22px minmax(0,1fr) auto minmax(0,1fr); align-items:center; gap:8px; padding:8px 10px; border-radius:var(--og-r2); background:var(--og-s2); font-size:.85rem; }
+.og-results li > i { width:22px; height:22px; display:grid; place-items:center; border-radius:6px; font:900 .62rem/1 inherit; font-style:normal; color:#0b1a12; }
+.og-results .r-V { background:var(--og-lime); } .og-results .r-E { background:#a9b8c2; } .og-results .r-D { background:var(--og-red); }
+.og-results li > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-results li > span:last-child { text-align:right; }
+.og-results li > b { font-variant-numeric:tabular-nums; white-space:nowrap; }
+.og-quick { display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:8px; }
+.og-tile { display:grid; justify-items:start; gap:4px; padding:14px; min-height:96px; border-radius:var(--og-r3); border:1px solid var(--og-line); background:var(--og-s1); color:var(--og-ink); font:inherit; text-align:left; cursor:pointer; transition:border-color var(--og-fast),transform var(--og-fast) var(--og-ease),background var(--og-fast); }
+.og-tile svg { color:var(--og-lime); }
+.og-tile b { font-size:.95rem; } .og-tile small { color:var(--og-dim); font-size:.75rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:100%; }
+.og-tile:hover { border-color:var(--og-line-2); background:var(--og-s2); transform:translateY(-2px); }
+.og-tile:active { transform:scale(.98); }
+.og-tile:focus-visible, .og-switch button:focus-visible { outline:2px solid var(--og-cyan); outline-offset:2px; }
+.og-people { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.og-people li { display:flex; align-items:center; gap:9px; padding:6px 4px; min-width:0; }
+.og-people li > span { display:grid; min-width:0; flex:1; }
+.og-people b, .og-people small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-people b { font-size:.86rem; } .og-people small { font-size:.72rem; color:var(--og-dim); }
+.og-people em { font-style:normal; font-size:.72rem; color:var(--og-faint); white-space:nowrap; }
+.og-people em.on { color:var(--og-cyan); font-weight:750; }
+.og-club .world-duration { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.og-switch { display:flex; gap:8px; overflow-x:auto; padding-bottom:4px; scrollbar-width:thin; }
+.og-switch button { flex:none; display:flex; align-items:center; gap:9px; max-width:240px; padding:8px 12px 8px 8px; border-radius:var(--og-r2); border:1px solid var(--og-line); background:var(--og-s1); color:var(--og-ink); font:inherit; text-align:left; cursor:pointer; }
+.og-switch button > span { display:grid; min-width:0; }
+.og-switch b, .og-switch small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-switch small { font-size:.72rem; color:var(--og-dim); }
+.og-pending li.k-info > i { background:var(--og-cyan); } .og-pending li.k-muted > i { background:var(--og-faint); }
+@media (max-width:1100px) { .og-club .og-stats { grid-template-columns:repeat(3,minmax(0,1fr)); } }
+@media (max-width:780px), (max-height:480px) {
+  .og-cols { grid-template-columns:minmax(0,1fr); }
+  .og-club .og-stats { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .og-club .og-stats > div:last-child { grid-column:1 / -1; }
+  .og-quick { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .og-tile { min-height:84px; padding:10px; }
+  .og-club-hero footer .og-pill { margin-left:0; }
+  .og-club-hero footer .og-cta { flex:1 1 100%; }
+}
+@media (max-width:380px) { .og-quick { grid-template-columns:repeat(2,minmax(0,1fr)); } }
+@media (max-height:480px) and (orientation:landscape) { .og-club .og-stats { grid-template-columns:repeat(5,minmax(0,1fr)); } .og-club .og-stats > div:last-child { grid-column:auto; } .og-quick { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+@media (prefers-reduced-motion:reduce) { .og-club *, .og-club *::before { animation:none !important; transition:none !important; } }
+
 @keyframes ogRise { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:none; } }
 @keyframes ogPulse { 50% { opacity:.45; } }
 @keyframes ogShimmer { to { background-position:-200% 0; } }
@@ -204,3 +267,4 @@
 @media (prefers-reduced-motion:reduce) {
   .og-shell *, .og-shell *::before, .og-shell *::after { animation:none !important; transition:none !important; }
 }
+.og-people .crest, .og-mini .crest, .og-next .crest { flex:none; width:24px; height:24px; font-size:.6rem; }
