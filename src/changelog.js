@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.7',
+    date: '2026-12-20',
+    title: "Mercado online com filtros e lista",
+    summary: "O Mercado online agora começa nos filtros e mostra a lista depois, no celular o topo ficou mais compacto e as telas não piscam ao entrar.",
+    highlights: [],
+    novidades: ["Mercado online em duas etapas: Filtros (posição, lado, overall, idade, valor, caixa, salário, características, liga, clube, nacionalidade e marcadores) e Lista", "Lista do Mercado em tabela compacta com força em destaque, gols, assistências, valor e salário, com ordenação", "Filtro Contrato a terminar em 6 meses: pré-contrato sem pagar nada ao clube"],
+    melhorias: ["Celular em pé: cabeçalho do online mais baixo, sem margem repetida no topo", "Mercado cabe nos celulares pequenos"],
+    otimizacoes: [],
+    correcoes: ["Patrocinadores e outras telas online não piscam mais quando escudos, uniformes ou amigos chegam", "Pré-contrato aparece como sem custo e não some com os filtros de preço"],
+  },
+  {
     version: '2.26.6',
     date: '2026-12-20',
     title: "Escudos online e entrada em liga em andamento",

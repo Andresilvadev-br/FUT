@@ -20527,6 +20527,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.26.7",
+    date: "2026-12-20",
+    title: "Mercado online com filtros e lista",
+    summary: "O Mercado online agora começa nos filtros e mostra a lista depois, no celular o topo ficou mais compacto e as telas não piscam ao entrar.",
+    highlights: [],
+    novidades: ["Mercado online em duas etapas: Filtros (posição, lado, overall, idade, valor, caixa, salário, características, liga, clube, nacionalidade e marcadores) e Lista", "Lista do Mercado em tabela compacta com força em destaque, gols, assistências, valor e salário, com ordenação", "Filtro Contrato a terminar em 6 meses: pré-contrato sem pagar nada ao clube"],
+    melhorias: ["Celular em pé: cabeçalho do online mais baixo, sem margem repetida no topo", "Mercado cabe nos celulares pequenos"],
+    otimizacoes: [],
+    correcoes: ["Patrocinadores e outras telas online não piscam mais quando escudos, uniformes ou amigos chegam", "Pré-contrato aparece como sem custo e não some com os filtros de preço"]
+  },
+  {
     version: "2.26.6",
     date: "2026-12-20",
     title: "Escudos online e entrada em liga em andamento",
@@ -36919,7 +36930,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.6", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.7", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
