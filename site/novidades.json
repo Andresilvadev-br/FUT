@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.4",
+  "date": "2026-12-20",
+  "title": "CT, Base e Estádio no visual online",
+  "summary": "As telas de CT, Base e Estádio da carreira online ganharam o mesmo visual das outras telas online.",
+  "items": [
+   "Base online com resumo: juniores, prontos para subir, melhor força e investimento",
+   "Abas do CT e da Base em formato de pílula, com contadores",
+   "Painéis do CT, da Base e do Estádio com o acabamento escuro do online"
+  ]
+ },
+ {
   "version": "2.26.3",
   "date": "2026-12-20",
   "title": "Online: Times, Ranking e História no visual novo",
@@ -30,17 +41,6 @@
    "Excluir liga: o dono apaga a liga (sala de espera, em andamento ou encerrada) digitando o nome para confirmar. Quem estiver jogando volta para a Central Online com o aviso.",
    "Agenda online: confronto em destaque, campanha com aproveitamento, filtro por competição e cartões de próximos jogos e resultados.",
    "Competições online: abas com as suas competições e painel da campanha (posição, pontos, saldo, forma e distância para o líder)."
-  ]
- },
- {
-  "version": "2.26.0",
-  "date": "2026-12-20",
-  "title": "BRASFC Online — Next Generation",
-  "summary": "O modo online ganhou identidade própria: nova Central Online, nova Central do Clube, criador de carreira em etapas e ligas com até 20 treinadores.",
-  "items": [
-   "Central Online: próximo compromisso com contagem regressiva, pendências, suas carreiras e salas de espera numa tela só.",
-   "Central do Clube: confronto da rodada, pendências do elenco, minitabela, últimos resultados, atalhos e troca rápida entre carreiras.",
-   "Criador de carreira em etapas (Identidade, Países, Calendário e Revisão), com até 20 treinadores por liga."
   ]
  }
 ]

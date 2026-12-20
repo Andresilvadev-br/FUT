@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.4',
+    date: '2026-12-20',
+    title: "CT, Base e Estádio no visual online",
+    summary: "As telas de CT, Base e Estádio da carreira online ganharam o mesmo visual das outras telas online.",
+    highlights: [],
+    novidades: ["Base online com resumo: juniores, prontos para subir, melhor força e investimento"],
+    melhorias: ["Abas do CT e da Base em formato de pílula, com contadores", "Painéis do CT, da Base e do Estádio com o acabamento escuro do online"],
+    otimizacoes: [],
+    correcoes: ["Abas de melhorias do Estádio sem texto no celular", "Botões de investimento da Base cortando o texto no celular"],
+  },
+  {
     version: '2.26.3',
     date: '2026-12-20',
     title: "Online: Times, Ranking e História no visual novo",

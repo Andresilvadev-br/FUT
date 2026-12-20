@@ -2741,7 +2741,7 @@
     let body;
     if (tab === 'juniores') {
       const levels = Object.keys(V2.ACADEMY_COST).map(level => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? ' on' : '') +
-        '" data-action="set-academy" data-value="' + level + '"><b>' + '●'.repeat(Number(level)) + '<i>' + '●'.repeat(5 - Number(level)) + '</i></b><small>' + short(cost) + '/rodada</small></button>').join('');
+        '" data-action="set-academy" data-value="' + level + '"><b>' + '●'.repeat(Number(level)) + '<i>' + '●'.repeat(5 - Number(level)) + '</i></b><small>' + short(cost) + (online ? '<span class="og-wide">/rodada</span>' : '/rodada') + '</small></button>').join('');
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) +
         (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : '') + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td class="num evo">' +
         (player.skill > (player.start ?? player.skill) ? '+' + (player.skill - player.start) : '—') + '</td><td>' + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' +
@@ -2765,6 +2765,16 @@
       body = '<div class="tables-grid"><section class="panel"><h3>Cedidos</h3>' + (outRows.length ? tableMarkup(['Jogador', 'Força', 'Clube', 'Eles pagam', 'Você paga/mês'], outRows, 'grid-table compact') : '<p class="muted">Nenhum jogador cedido.</p>') + '</section>' +
         '<section class="panel"><h3>Recebidos</h3>' + (inRows.length ? tableMarkup(['Jogador', 'Força', 'Dono', 'Você paga/mês', 'Opção'], inRows, 'grid-table compact') : '<p class="muted">Nenhum jogador recebido.</p>') + '</section></div>' +
         '<p class="hint">Para emprestar, abra a ficha de um jogador seu e clique em <b>Emprestar</b>. Para pedir um jogador, abra a ficha dele em <b>Times</b> e clique em <b>Pedir emprestado</b>. Os empréstimos valem até o fim da temporada; clubes da IA não cedem titulares.</p>';
+    }
+    if (online) {
+      const ready = club.youth.filter(player => player.age >= 16).length, best = club.youth.reduce((m, player) => Math.max(m, player.skill), 0);
+      const chips = Object.entries(tabs).map(([id, label]) => '<button type="button" role="tab" class="og-chip' + (id === tab ? ' on' : '') + '" aria-selected="' + (id === tab) + '" data-action="base-tab" data-value="' + id + '">' + label +
+        (id === 'juniores' ? ' <small>' + club.youth.length + '</small>' : id === 'peneira' && dot.peneira ? ' <small class="hot">' + left + '</small>' : id === 'emprestimos' ? ' <small>' + (out.length + inn.length) + '</small>' : '') + '</button>').join('');
+      return '<div class="og-page og-base"><div class="board-head"><h1>Base</h1></div>' +
+        '<div class="og-kpis"><div><small>Juniores</small><b>' + club.youth.length + '<em>/' + V2.YOUTH_LIMIT + '</em></b><i class="og-meter"><i style="width:' + Math.round(club.youth.length / V2.YOUTH_LIMIT * 100) + '%"></i></i></div>' +
+        '<div><small>Prontos para subir</small><b>' + ready + '</b></div><div><small>Melhor força</small><b>' + (best ? F(best) : '—') + '</b></div>' +
+        '<div><small>Investimento</small><b>' + '●'.repeat(club.academy) + '<em>' + '●'.repeat(5 - club.academy) + '</em></b></div></div>' +
+        '<div class="og-chips" role="tablist" aria-label="Base">' + chips + '</div>' + body + '</div>';
     }
     return '<div class="board-head"><h1>Base</h1><nav class="subtabs">' + Object.entries(tabs).map(([id, label]) => '<button type="button" class="subtab' + (id === tab ? ' on' : '') +
       '" data-action="base-tab" data-value="' + id + '">' + label + (dot[id] ? '<i class="alert-dot"></i>' : '') + '</button>').join('') + '</nav></div>' + body;

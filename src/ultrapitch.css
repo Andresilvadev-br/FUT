@@ -178,7 +178,7 @@ html[data-mob="land"] .upx-feed li { font-size: .68em; }
 .std-tabs .fin-tab span { font-size: 13px; }
 .std-count { font-size: 12px; font-weight: 600; opacity: .6; margin-left: 6px; }
 .std-bonus { margin: 0 0 10px; font-size: 13px; color: #7ad07a; }
-@media (max-width: 560px) { .std-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .std-tabs .fin-tab-glider { display: none; } .std-tabs .fin-tab.on { background: var(--accent); } }
+@media (max-width: 560px) { .std-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } .std-tabs .fin-tab-glider { display: none; } .std-tabs .fin-tab.on { background: var(--accent); border-radius: 9px; } .std-tabs .fin-tab span { display: inline; } }
 .std-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
 .std-card, .std-style { display: grid; gap: 6px; align-content: start; padding: 12px; border-radius: 12px; background: color-mix(in srgb, currentColor 4%, transparent); border: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
 .std-card header { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
