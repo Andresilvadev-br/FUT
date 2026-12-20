@@ -191,3 +191,9 @@ html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-heigh
 .og-compare tbody tr + tr { border-top:1px solid #ffffff0d; }
 .og-compare tbody th, .og-compare tbody td { background:none !important; border:0 !important; text-transform:none; letter-spacing:0; }
 .og-compare thead th { background:none !important; text-transform:none; letter-spacing:0; }
+/* Celular em pé: o cabeçalho já desce abaixo do relógio/notch (safe-top); o contorno não repete a margem. */
+html[data-mob="port"] .world-game {padding-top:0;}
+html[data-mob="port"] .world-game-header {background:#102630;}
+html[data-mob="port"] .world-game-clock small {display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none;}
+html[data-mob="port"] .world-game-clock small > * {margin:0;}
+html[data-mob="port"] .world-game-clock {align-items:center;}

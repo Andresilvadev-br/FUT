@@ -4644,6 +4644,12 @@ html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-heigh
 .og-compare tbody tr + tr { border-top:1px solid #ffffff0d; }
 .og-compare tbody th, .og-compare tbody td { background:none !important; border:0 !important; text-transform:none; letter-spacing:0; }
 .og-compare thead th { background:none !important; text-transform:none; letter-spacing:0; }
+/* Celular em pé: o cabeçalho já desce abaixo do relógio/notch (safe-top); o contorno não repete a margem. */
+html[data-mob="port"] .world-game {padding-top:0;}
+html[data-mob="port"] .world-game-header {background:#102630;}
+html[data-mob="port"] .world-game-clock small {display:flex;align-items:center;gap:6px;white-space:nowrap;flex:none;}
+html[data-mob="port"] .world-game-clock small > * {margin:0;}
+html[data-mob="port"] .world-game-clock {align-items:center;}
 </style>
   <style>/* BRASFC ONLINE · Next Generation — design system próprio do modo online.
    Só vale dentro de .og-shell (Central) e das telas online; a carreira local não usa nada daqui.
@@ -5295,6 +5301,149 @@ html[data-mob] .world-game .og-base .academy .levels .level small { white-space:
 @media (max-width:560px) { .world-game .std .std-tabs { border-radius:var(--og-r3); } .world-game .std .std-tabs .fin-tab.on { background:var(--og-lime); color:var(--og-lime-ink); } }
 /* Competições no celular: nome do clube numa linha só, com reticências. */
 html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-game .standings td:nth-child(2) { max-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+
+/* ---------- Mercado online: tela de filtros e lista separadas ---------- */
+.world-game .og-mk-strip { display:flex; gap:8px; flex-wrap:wrap; }
+.world-game .og-mk-strip span { flex:1 1 0; min-width:96px; display:grid; gap:2px; padding:8px 12px; border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); }
+.world-game .og-mk-strip small { font-size:.66rem; font-weight:800; letter-spacing:.1em; text-transform:uppercase; color:var(--og-dim); }
+.world-game .og-mk-strip b { font-size:.98rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.world-game .og-mkf { display:grid; gap:14px; padding:var(--og-pad); border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); }
+.world-game .og-mkf-closed { margin:0; display:flex; align-items:center; gap:8px; padding:10px 12px; border-radius:var(--og-r2); background:#ff7a6e14; border:1px solid #ff7a6e40; color:#ffb2aa; font-size:.86rem; }
+.world-game .og-mkf-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 12px; }
+.world-game .og-mkf-field { display:grid; gap:6px; min-width:0; }
+.world-game .og-mkf-field.wide { grid-column:1 / -1; }
+.world-game .og-mkf-field > span:first-child { font-size:.78rem; font-weight:700; color:var(--og-dim); }
+.world-game .og-mkf-field select, .world-game .og-mkf-search input { width:100%; min-height:46px; padding:0 12px; font:inherit; font-size:.95rem; color:var(--og-ink); background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); }
+.world-game .og-mkf-field.on select { border-color:var(--og-lime); box-shadow:0 0 0 1px #c4f76a55 inset; }
+.world-game .og-mkf-search { position:relative; display:flex; align-items:center; }
+.world-game .og-mkf-search .icon { position:absolute; left:12px; color:var(--og-dim); pointer-events:none; }
+.world-game .og-mkf-search input { padding-left:40px; }
+.world-game .og-mkf-search.solo { margin:0; }
+.world-game .og-mkf-range { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:8px; }
+.world-game .og-mkf-range em { font-style:normal; color:var(--og-dim); }
+.world-game .og-step { display:grid; grid-template-columns:auto 40px 1fr 40px; align-items:center; gap:6px; min-height:50px; padding:4px 6px 4px 10px; border-radius:var(--og-r2); background:var(--og-s2); border:1px solid var(--og-line-2); }
+.world-game .og-step small { color:var(--og-dim); font-size:.74rem; }
+.world-game .og-step b { text-align:center; font-size:1.15rem; font-variant-numeric:tabular-nums; }
+.world-game .og-step .og-step-btn { min-height:38px; min-width:38px; padding:0; border-radius:10px; background:var(--og-s3); border:0; color:var(--og-ink); font-size:1.2rem; }
+.world-game .og-step .og-step-btn:disabled { opacity:.35; }
+.world-game .og-mkf-money { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:10px; }
+.world-game .og-mkf-cash, .world-game .og-mkf-flag { display:flex; align-items:center; gap:10px; min-height:50px; padding:8px 12px; text-align:left; font:inherit; color:var(--og-ink); background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); cursor:pointer; transition:border-color var(--og-fast), background var(--og-fast); }
+.world-game .og-mkf-cash span, .world-game .og-mkf-flag span { display:grid; gap:1px; min-width:0; }
+.world-game .og-mkf-cash small { color:var(--og-lime); font-weight:700; }
+.world-game .og-mkf-flag small { color:var(--og-dim); font-size:.74rem; }
+.world-game .og-mkf-cash.on, .world-game .og-mkf-flag.on { border-color:var(--og-lime); background:color-mix(in srgb, var(--og-lime) 12%, var(--og-s2)); }
+.world-game .og-mkf-flags { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.world-game .og-mkf-flag i { flex:none; width:22px; height:22px; border-radius:7px; border:2px solid var(--og-line-2); display:grid; place-items:center; }
+.world-game .og-mkf-flag.on i { background:var(--og-lime); border-color:var(--og-lime); }
+.world-game .og-mkf-flag.on i::after { content:''; width:10px; height:6px; border:solid var(--og-lime-ink); border-width:0 0 2.5px 2.5px; transform:translateY(-1px) rotate(-45deg); }
+.world-game .og-mkf-flag .icon { flex:none; color:var(--og-dim); }
+.world-game .og-mkf-go { position:sticky; bottom:calc(-1 * var(--og-pad)); z-index:2; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.6fr); gap:10px; margin:0 calc(-1 * var(--og-pad)) calc(-1 * var(--og-pad)); padding:12px var(--og-pad) calc(12px + var(--og-safe-b)); background:linear-gradient(180deg, #0e1d27e6, var(--og-s1) 40%); border-top:1px solid var(--og-line); border-radius:0 0 var(--og-r3) var(--og-r3); }
+.world-game .og-mkf-go .button { min-height:52px; border-radius:var(--og-r2); display:inline-flex; align-items:center; justify-content:center; gap:8px; font-weight:800; }
+.world-game .og-mkf-go .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; }
+.world-game .og-mkf-go .button.primary small { font-weight:700; color:inherit; opacity:.72; }
+.world-game .og-mkf-go .button:not(.primary) { background:var(--og-s2); border:1px solid var(--og-line-2); color:var(--og-ink); }
+.world-game .og-mkl-active { display:flex; flex-wrap:wrap; gap:6px; padding:0; background:none; border:0; }
+.world-game .og-mk-pager { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:10px; }
+.world-game .og-mk-pager > span { margin-right:auto; color:var(--og-dim); }
+.world-game .og-mk-pager .button { min-width:44px; min-height:44px; }
+.world-game .og-market.og-mk-filtering > .og-mkf { flex:none; }
+@media (max-width: 720px) {
+  .world-game .og-mk-strip span { padding:6px 10px; min-width:0; }
+}
+@media (max-width: 420px) {
+  .world-game .og-mkf-grid, .world-game .og-mkf-flags { gap:8px; }
+  .world-game .og-mkf-money { grid-template-columns:1fr; }
+  .world-game .og-step { grid-template-columns:auto 36px 1fr 36px; padding-left:8px; }
+  .world-game .og-mkf-flag { padding:8px 10px; }
+  .world-game .og-mkf-flag b { font-size:.86rem; }
+}
+
+/* Redesenho da mesma tela no online (escudos, uniformes, presença, comandos remotos): sem repetir animação de entrada. */
+:root[data-repaint] .world-game *, :root[data-repaint] .world-game *::before, :root[data-repaint] .world-game *::after { animation-delay:0s !important; animation-duration:0s !important; }
+
+/* Mercado online: chave Filtros | Lista e tabela compacta */
+.world-game .og-mk-seg { display:grid; grid-template-columns:1fr 1fr; gap:6px; padding:5px; border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); }
+.world-game .og-mk-seg button { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:46px; border:0; border-radius:10px; background:none; color:var(--og-dim); font:inherit; font-weight:800; cursor:pointer; }
+.world-game .og-mk-seg button.on { background:var(--og-s3); color:var(--og-ink); }
+.world-game .og-mk-seg button.on::after { content:''; position:absolute; bottom:5px; left:50%; width:34px; height:3px; margin-left:-17px; border-radius:3px; background:var(--og-lime); }
+.world-game .og-mk-seg button b { min-width:24px; padding:1px 7px; border-radius:999px; background:#ffffff14; font-size:.74rem; }
+.world-game .og-mk-seg button.on b { background:var(--og-lime); color:var(--og-lime-ink); }
+.world-game .og-mk-seg button:disabled { opacity:.45; cursor:default; }
+.world-game .og-mkl-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.world-game .og-mkl-head > span { font-weight:700; }
+.world-game .og-mkl-sort { position:relative; display:flex; align-items:center; color:var(--og-dim); }
+.world-game .og-mkl-sort .icon { position:absolute; left:10px; pointer-events:none; }
+.world-game .og-mkl-sort select { min-height:42px; padding:0 12px 0 32px; font:inherit; font-weight:700; color:var(--og-ink); background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); }
+.world-game .og-mkl-active { display:flex; flex-wrap:wrap; gap:6px; padding:0; background:none; border:0; }
+.world-game .og-tag.warn { background:#f5b44a1f; color:var(--og-amber); }
+.world-game .og-mkl-table { border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); overflow:hidden; }
+.world-game .og-mkl-cols, .world-game .og-mkr { display:grid; grid-template-columns:44px minmax(0,1fr) 58px 52px 54px 86px; align-items:center; column-gap:8px; }
+.world-game .og-mkl-cols { padding:8px 10px; font-size:.7rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--og-dim); border-bottom:1px solid var(--og-line); }
+.world-game .og-mkl-cols > span:first-child { grid-column:1 / 3; }
+.world-game .og-mkl-cols .on { color:var(--og-ink); text-align:center; }
+.world-game .og-mkl-cols > span:last-child { text-align:right; }
+.world-game .og-mkl { list-style:none; margin:0; padding:0; }
+.world-game .og-mkl li + li { border-top:1px solid #ffffff0a; }
+.world-game .og-mkr { width:100%; min-height:62px; padding:8px 10px; text-align:left; font:inherit; color:var(--og-ink); background:none; border:0; cursor:pointer; animation:ogRise .24s var(--og-ease) both; }
+.world-game .og-mkr:hover, .world-game .og-mkr:focus-visible { background:#ffffff08; }
+.world-game .og-mkr.watched { box-shadow:inset 3px 0 var(--og-gold); }
+.world-game .og-mkr-pos .pos-tag { min-width:38px; }
+.world-game .og-mkr-who { display:grid; gap:3px; min-width:0; }
+.world-game .og-mkr-who > b { display:flex; align-items:center; gap:6px; min-width:0; font-size:.98rem; }
+.world-game .og-mkr-who > b > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.world-game .og-mkr-who > b .icon { flex:none; color:#ff6a5c; fill:#ff6a5c; }
+.world-game .og-mkr-nat { flex:none; padding:1px 4px; border-radius:4px; background:#ffffff14; font-style:normal; font-size:.62rem; letter-spacing:.04em; color:var(--og-dim); }
+.world-game .og-mkr-eye { flex:none; font-style:normal; color:var(--og-gold); font-size:.6rem; }
+.world-game .og-mkr-who > small { display:flex; align-items:center; gap:6px; min-width:0; color:var(--og-dim); font-size:.82rem; }
+.world-game .og-mkr-who > small span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.world-game .og-mkr-who > small .crest { flex:none; }
+.world-game .og-mkr-age { display:grid; gap:2px; }
+.world-game .og-mkr-age b { font-weight:600; } .world-game .og-mkr-age.old b { color:var(--og-amber); } .world-game .og-mkr-age.young b { color:var(--og-cyan); }
+.world-game .og-mkr-age small { color:var(--og-dim); font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.world-game .og-mkr-ga { display:grid; grid-template-columns:1fr 1fr; text-align:center; font-variant-numeric:tabular-nums; }
+.world-game .og-mkr-ga b { font-weight:600; }
+.world-game .og-mkr-ovr { align-self:stretch; display:grid; place-items:center; margin-block:-8px; background:#ffffff07; }
+.world-game .og-mkr-ovr b { font-size:1.2rem; font-weight:900; font-variant-numeric:tabular-nums; }
+.world-game .og-mkr-val { display:grid; justify-items:end; gap:2px; min-width:0; }
+.world-game .og-mkr-val b { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.world-game .og-mkr-val b.free { color:var(--og-lime); }
+.world-game .og-mkr-val small { color:var(--og-dim); font-size:.7rem; white-space:nowrap; }
+.world-game .og-mkr-val .og-tag { padding:1px 6px; font-size:.56rem; }
+@media (max-width: 460px) {
+  .world-game .og-mkl-cols, .world-game .og-mkr { grid-template-columns:36px minmax(0,1fr) 40px 44px 72px; column-gap:6px; padding-inline:8px; }
+  .world-game .og-mkl-cols .og-mkr-ga, .world-game .og-mkr .og-mkr-ga { display:none; }
+  .world-game .og-mkr-pos .pos-tag { min-width:32px; font-size:.7rem; }
+  .world-game .og-mkr-age small { display:none; }
+  .world-game .og-mkr-who > b { font-size:.92rem; }
+  .world-game .og-mkr-who > small { font-size:.76rem; }
+}
+@media (max-width: 720px) {
+  .world-game .og-market > .board-head { display:none; }
+  .world-game .og-market.og-page { gap:10px; }
+  .world-game .og-mk-strip { gap:6px; }
+  .world-game .og-mk-strip span { padding:5px 9px; gap:0; }
+  .world-game .og-mk-strip small { font-size:.6rem; }
+  .world-game .og-mk-strip b { font-size:.9rem; }
+  .world-game .og-mk-seg button { min-height:40px; }
+}
+@media (max-width: 420px) {
+  .world-game .og-mkf-go { grid-template-columns:minmax(0,1fr) minmax(0,1.5fr); gap:8px; }
+  .world-game .og-mkf-go .button { min-height:50px; padding-inline:8px; font-size:.9rem; }
+  .world-game .og-mkf-go .button.primary { flex-wrap:wrap; column-gap:6px; row-gap:0; line-height:1.15; }
+  .world-game .og-mkf-go .button.primary small { flex-basis:100%; text-align:center; font-size:.72rem; }
+  .world-game .og-mkf-go .button:not(.primary) .icon { display:none; }
+}
+@media (max-width: 380px) {
+  .world-game .og-mkf-range { grid-template-columns:1fr; gap:6px; }
+  .world-game .og-mkf-range em { display:none; }
+  .world-game .og-step { grid-template-columns:44px 40px 1fr 40px; }
+}
+@media (max-width: 360px) {
+  .world-game .og-mkl-cols, .world-game .og-mkr { grid-template-columns:30px minmax(0,1fr) 32px 38px 62px; column-gap:5px; padding-inline:6px; }
+  .world-game .og-mkr-pos .pos-tag { min-width:28px; padding-inline:2px; }
+  .world-game .og-mkr-val .og-tag, .world-game .og-mkr-nat { display:none; }
+  .world-game .og-mkl-cols { font-size:.6rem; letter-spacing:.04em; }
+}
 </style>
 </head>
 <body>
@@ -36515,7 +36664,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   const sideLabel = { D: "Direito", E: "Esquerdo", A: "Ambos" };
   let route = "home", view = "squad", draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = "", pending = false, currentCompetition = "";
-  let market = { q: "", pos: "", league: "", club: "", ovr: "", age: "", price: "", trait: "", nat: "" };
+  let market = { q: "", pos: "", league: "", club: "", ovr: "", age: "", price: "", trait: "", nat: "", ovrMin: "", ovrMax: "", ageMin: "", ageMax: "", side: "", priceMax: "", salMax: "", trait2: "", star: "", young: "", ending: "", precon: "", fit: "", afford: "", sort: "" };
   let sortKey = "pos", sortDir = 1, selected = null, browseClub = "", swapPick = "", gridPick = "", presetName = "", modal = null, live = null, ledgerFilter = "mine", leaderKind = "goals", financeTab = "resumo";
   let theme = "dark";
   try {
@@ -37529,7 +37678,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   const marketPrices = [5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8];
   const plain = (text) => String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const MARKET_LIMIT = 600, MARKET_ROW = 34;
-  let marketPage = 0, marketPer = 0, marketTab = "busca", marketFiltersOpen = null;
+  let marketPage = 0, marketPer = 0, marketTab = "busca", marketFiltersOpen = null, marketStage = "filters";
   function fitMarket() {
     var _a2, _b2;
     const box = document.getElementById("market-results"), board = box == null ? void 0 : box.closest(".board");
@@ -37562,6 +37711,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function marketSearch(club) {
     const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split("-").map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [], watched = marketTab === "observados" ? new Set(club.watch || []) : null;
+    const oMin = Number(market.ovrMin) || 0, oMax = Number(market.ovrMax) || 0, aMin = Number(market.ageMin) || 0, aMax = Number(market.ageMax) || 0;
+    const pMax = market.afford ? club.budget : Number(market.priceMax) || 0, sMax = Number(market.salMax) || 0;
+    const halfway = career.week >= Math.ceil(career.lastWeek / 2) && !career.complete;
     for (const other of [...Object.values(career.clubs), ...V2.worldClubs(career)]) {
       if (other.id === club.id || isHuman(other.id)) continue;
       if (market.league && other.country + "-" + other.division !== market.league) continue;
@@ -37576,16 +37728,38 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         if (market.nat && (market.nat === "nac" ? (player.nat || other.country) !== club.country : market.nat === "estr" ? (player.nat || other.country) === club.country : player.nat !== market.nat)) continue;
         if (q && !plain(player.name).includes(q)) continue;
         if (price < Infinity && V2.playerPrice(player) > price) continue;
+        if (oMin || oMax || market.star) {
+          const shown = F(player.skill);
+          if (oMin && shown < oMin || oMax && shown > oMax || market.star && shown < 75) continue;
+        }
+        if (aMin && player.age < aMin || aMax && player.age > aMax || market.young && player.age > 19) continue;
+        const free = player.contract <= 1 && halfway && !player.precontract && !player.retiring;
+        if (pMax && !free && V2.playerPrice(player) > pMax) continue;
+        if (sMax && monthly(player.salary) > sMax) continue;
+        if (market.ending && player.contract > 1) continue;
+        if (market.precon && !(player.contract <= 1 && halfway && !player.precontract && !player.retiring)) continue;
+        if (market.fit && (player.injury || player.ban)) continue;
         found.push([player, other]);
       }
     }
-    found.sort((a, b) => b[0].skill - a[0].skill || a[0].age - b[0].age);
-    if (!market.trait) return { list: found.slice(0, MARKET_LIMIT), total: found.length };
+    const order = {
+      idade: (a, b) => a[0].age - b[0].age || b[0].skill - a[0].skill,
+      valor: (a, b) => V2.playerPrice(a[0]) - V2.playerPrice(b[0]) || b[0].skill - a[0].skill,
+      caro: (a, b) => V2.playerPrice(b[0]) - V2.playerPrice(a[0]),
+      salario: (a, b) => a[0].salary - b[0].salary || b[0].skill - a[0].skill
+    }[market.sort];
+    found.sort(order || ((a, b) => b[0].skill - a[0].skill || a[0].age - b[0].age));
+    const traits = [market.trait, market.trait2].filter(Boolean);
+    if (!traits.length && !market.side) return { list: found.slice(0, MARKET_LIMIT), total: found.length };
     const list = [];
     let total = 0;
-    for (const entry of found) if (attrs(entry[0]).traitsShort.includes(market.trait)) {
-      total++;
-      if (list.length < MARKET_LIMIT) list.push(entry);
+    for (const entry of found) {
+      const a = attrs(entry[0]);
+      if (market.side && a.side !== market.side) continue;
+      if (traits.every((t) => a.traitsShort.includes(t))) {
+        total++;
+        if (list.length < MARKET_LIMIT) list.push(entry);
+      }
     }
     return { list, total };
   }
@@ -37604,7 +37778,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   function marketContent(club) {
     if (marketTab === "propostas") return marketInbox(club);
-    if (marketTab !== "livres") return marketRows(club);
+    if (marketTab !== "livres") return online ? ogMarketRows(club) : marketRows(club);
     const q = plain(market.q.trim());
     const candidates = (career.freeAgents || []).filter(({ player }) => !q || plain(player.name).includes(q)).sort((a, b) => b.player.skill - a.player.skill).slice(0, MARKET_LIMIT);
     const per = marketPer || rowsThatFit(318, MARKET_ROW), pages = Math.ceil(candidates.length / per);
@@ -37628,8 +37802,46 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       return [key2, key2 === "minutes" ? Number(((_a2 = document.querySelector('[data-input="contract-minutes"]')) == null ? void 0 : _a2.value) || 0) : moneyOf("contract-" + key2)];
     }));
   }
+  const OG_MK_PER = 20;
+  const OG_MK_SALARY = [1e4, 25e3, 5e4, 1e5, 2e5, 4e5, 8e5, 15e5];
+  const OG_MK_FLAGS = [
+    ["star", "star", "Estrela", "overall 75+"],
+    ["young", "base", "Só jovens", "até 19 anos"],
+    ["ending", "agenda", "Contrato a terminar", "último ano de contrato"],
+    ["precon", "mail", "Contrato a terminar em 6 meses", "pré-contrato: sem pagar ao clube"],
+    ["afford", "finances", "Cabe no meu caixa", ""],
+    ["fit", "training", "Sem lesão ou suspensão", ""]
+  ];
+  const ogMkActive = () => ["pos", "side", "league", "club", "nat", "trait", "trait2", "ovrMin", "ovrMax", "ageMin", "ageMax", "priceMax", "salMax", "star", "young", "ending", "precon", "afford", "fit"].filter((k) => market[k]).length + (market.q.trim() ? 1 : 0);
+  function ogMkStep(name, label, value, min, max, step) {
+    const now = Number(market[name]) || value;
+    return '<div class="og-step"><small>' + label + "</small>" + btn("−", "mk-step", name + "|" + -step, "og-step-btn", now <= min, ' aria-label="Diminuir ' + label + '"') + "<b>" + now + "</b>" + btn("+", "mk-step", name + "|" + step, "og-step-btn", now >= max, ' aria-label="Aumentar ' + label + '"') + "</div>";
+  }
+  function ogMarketFilters(club, leagues, clubs) {
+    const sel = (name, label, first, items, disabled = false) => '<label class="og-mkf-field' + (market[name] ? " on" : "") + '"><span>' + label + '</span><select data-input="mk-' + name + '"' + (disabled ? " disabled" : "") + '><option value="">' + first + "</option>" + items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? " selected" : "") + ">" + esc(text) + "</option>").join("") + "</select></label>";
+    const nats = marketNations(), home2 = V2.countryName(club.country);
+    const { total } = marketSearch(club);
+    const window2 = V2.marketWindow(career, club);
+    return '<section class="og-mkf" aria-label="Filtros do mercado">' + (window2 ? "" : '<p class="og-mkf-closed">' + icon("agenda", 16) + "Janela fechada: dá para procurar, observar e preparar pré-contratos. As ofertas abrem com a janela.</p>") + '<div class="og-mkf-grid"><label class="og-mkf-field wide"><span>Nome</span><span class="og-mkf-search">' + icon("market", 18) + '<input type="search" data-input="mk-q" placeholder="Em branco para qualquer" value="' + esc(market.q) + '" autocomplete="off"></span></label>' + sel("pos", "Posição", "Qualquer", marketPositions.map(([code, name]) => [code, name])) + sel("side", "Pé / lado", "Qualquer", Object.entries(sideLabel)) + '<div class="og-mkf-field wide"><span>Overall</span><div class="og-mkf-range">' + ogMkStep("ovrMin", "Mín.", 1, 1, 99, 5) + "<em>a</em>" + ogMkStep("ovrMax", "Máx.", 99, 1, 99, 5) + '</div></div><div class="og-mkf-field wide"><span>Valor até</span><div class="og-mkf-money"><select data-input="mk-priceMax"' + (market.afford ? " disabled" : "") + '><option value="">Qualquer</option>' + marketPrices.map((n) => '<option value="' + n + '"' + (String(market.priceMax) === String(n) ? " selected" : "") + ">Até " + esc(words(n)) + "</option>").join("") + '</select><button type="button" class="og-mkf-cash' + (market.afford ? " on" : "") + '" data-action="mk-flag" data-value="afford" aria-pressed="' + !!market.afford + '">' + icon("finances", 18) + "<span><b>Até o meu caixa</b><small>" + esc(short(club.budget)) + "</small></span></button></div></div>" + sel("salMax", "Salário mensal até", "Qualquer", OG_MK_SALARY.map((n) => [n, "Até " + short(n)])) + sel("nat", "Nacionalidade", "Qualquer", [["nac", "Só de " + home2], ["estr", "Estrangeiros"], ...nats.map((code) => [code, V2.countryName(code)])]) + sel("trait", "Característica", "Qualquer", marketTraits) + sel("trait2", "Outra característica", "Qualquer", marketTraits.filter(([code]) => code !== market.trait)) + sel("league", "Joga na liga", "Qualquer", leagues.map(([id2, league]) => [id2, career.definitions[id2.split("-")[0]].name + " · " + league.name])) + sel("club", "Clube", market.league ? "Qualquer" : "Escolha a liga", clubs.map((entry) => [entry.id, entry.name]), !market.league) + '<div class="og-mkf-field wide"><span>Idade</span><div class="og-mkf-range">' + ogMkStep("ageMin", "Mín.", 16, 15, 45, 1) + "<em>a</em>" + ogMkStep("ageMax", "Máx.", 45, 15, 45, 1) + '</div></div></div><div class="og-mkf-flags">' + OG_MK_FLAGS.filter(([key2]) => key2 !== "afford").map(([key2, ic, label, hint]) => '<button type="button" class="og-mkf-flag' + (market[key2] ? " on" : "") + '" data-action="mk-flag" data-value="' + key2 + '" aria-pressed="' + !!market[key2] + '"><i aria-hidden="true"></i>' + icon(ic, 18) + "<span><b>" + label + "</b>" + (hint ? "<small>" + hint + "</small>" : "") + "</span></button>").join("") + '</div><div class="og-mkf-go">' + btn(icon("swap", 18) + "Limpar filtros", "market-clear", "", "") + btn(icon("market", 18) + "Procurar <small data-mk-count>" + grouped.format(total) + (total === 1 ? " jogador" : " jogadores") + "</small>", "mk-stage", "list", "primary", !total) + "</div></section>";
+  }
+  function ogMarketRows(club) {
+    const { list, total } = marketSearch(club);
+    if (!list.length) return '<div class="og-empty"><b>Nenhum jogador com esses filtros.</b><p>Volte aos filtros e afrouxe a busca.</p>' + btn("Ajustar filtros", "mk-stage", "filters", "primary") + "</div>";
+    const pages = Math.ceil(list.length / OG_MK_PER);
+    marketPage = Math.max(0, Math.min(marketPage, pages - 1));
+    const shown = list.slice(marketPage * OG_MK_PER, (marketPage + 1) * OG_MK_PER);
+    const halfway = career.week >= Math.ceil(career.lastWeek / 2) && !career.complete, watch = new Set(club.watch || []);
+    const rows = shown.map(([player, owner]) => {
+      const a = attrs(player), shown2 = F(player.skill), price = V2.playerPrice(player);
+      const canPre = player.contract <= 1 && halfway && !player.precontract && !player.retiring;
+      const flag = player.nat ? '<i class="og-mkr-nat" title="' + esc(V2.countryName(player.nat)) + '">' + esc(player.nat) + "</i>" : "";
+      const note = player.injury ? '<em class="og-tag bad">Lesionado</em>' : canPre ? '<em class="og-tag ok">Pré-contrato</em>' : player.contract <= 1 ? '<em class="og-tag warn">Último ano</em>' : "";
+      return '<li><button type="button" class="og-mkr pos-' + player.position + (watch.has(player.id) ? " watched" : "") + '" data-action="pick" data-value="' + esc(owner.id + "|" + player.id) + '"><span class="og-mkr-pos"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></span><span class="og-mkr-who"><b>' + flag + "<span>" + esc(player.name) + "</span>" + (shown2 >= 75 ? icon("star", 13) : "") + (watch.has(player.id) ? '<i class="og-mkr-eye" title="Observando">●</i>' : "") + "</b><small>" + crest(owner, "tiny") + "<span>" + esc(owner.name) + '</span></small></span><span class="og-mkr-age' + (player.age >= 30 ? " old" : player.age <= 21 ? " young" : "") + '"><b>' + player.age + "a</b><small>" + esc(a.traitsShort.slice(0, 2).join("/") || a.side) + '</small></span><span class="og-mkr-ga"><b>' + (player.goals || 0) + "</b><b>" + (player.assists || 0) + '</b></span><span class="og-mkr-ovr"><b>' + shown2 + '</b></span><span class="og-mkr-val">' + (canPre ? '<b class="free">Sem custo</b><small>só salário · ' + esc(short(monthly(V2.salaryDemand(player)))) + "/mês</small>" : "<b>" + esc(short(price)) + "</b><small>" + esc(short(monthly(player.salary))) + "/mês</small>") + note + "</span></button></li>";
+    }).join("");
+    return '<div class="og-mkl-table"><div class="og-mkl-cols" aria-hidden="true"><span>Jogador</span><span>Idade</span><span class="og-mkr-ga"><b>G</b><b>A</b></span><span class="on">Força</span><span>Valor R$</span></div><ul class="og-mkl">' + rows + '</ul></div><div class="pager og-mk-pager"><span>' + (total > list.length ? "Os " + list.length + " melhores de " + grouped.format(total) : grouped.format(total) + (total > 1 ? " jogadores" : " jogador")) + "</span>" + (pages > 1 ? btn("‹", "market-page", marketPage - 1, "small", marketPage === 0, ' aria-label="Página anterior"') + "<b>" + (marketPage + 1) + " / " + pages + "</b>" + btn("›", "market-page", marketPage + 1, "small", marketPage >= pages - 1, ' aria-label="Próxima página"') : "") + "</div>";
+  }
   function marketView(club) {
-    var _a2, _b2, _c2;
+    var _a2, _b2, _c2, _d2;
     const leagues = Object.entries(career.leagues).filter(([id2]) => career.definitions[id2.split("-")[0]]).sort(([a, x], [b, y]) => career.definitions[a.split("-")[0]].name.localeCompare(career.definitions[b.split("-")[0]].name, "pt-BR") || x.number - y.number || a.localeCompare(b));
     if (V2.worldOn(career)) {
       const playing = new Set(leagues.map(([id2]) => id2));
@@ -37652,7 +37864,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       market.trait && ["trait", ((_b2 = marketTraits.find(([code]) => code === market.trait)) == null ? void 0 : _b2[1]) || market.trait],
       market.ovr && ["ovr", ((_c2 = OVR_BANDS.find(([band]) => band === market.ovr)) == null ? void 0 : _c2[1]) || market.ovr],
       market.age && ["age", "Até " + market.age + " anos"],
-      market.price && ["price", "Até " + words(Number(market.price))]
+      market.price && ["price", "Até " + words(Number(market.price))],
+      market.side && ["side", "Lado " + (sideLabel[market.side] || market.side).toLowerCase()],
+      market.trait2 && ["trait2", ((_d2 = marketTraits.find(([code]) => code === market.trait2)) == null ? void 0 : _d2[1]) || market.trait2],
+      (market.ovrMin || market.ovrMax) && ["ovrMin", "Overall " + (market.ovrMin || 1) + "–" + (market.ovrMax || 99)],
+      (market.ageMin || market.ageMax) && ["ageMin", "Idade " + (market.ageMin || 16) + "–" + (market.ageMax || 45)],
+      market.priceMax && !market.afford && ["priceMax", "Até " + words(Number(market.priceMax))],
+      market.salMax && ["salMax", "Salário até " + short(Number(market.salMax))],
+      ...OG_MK_FLAGS.filter(([key2]) => market[key2]).map(([key2, , label]) => [key2, label])
     ].filter(Boolean);
     const open = marketFiltersOpen ?? !document.documentElement.dataset.mob;
     const chip = (value, text, on, cls = "") => '<button type="button" class="mkf-chip' + (on ? " on" : "") + cls + '" data-action="mk-set" data-value="' + esc(value) + '" aria-pressed="' + on + '">' + text + "</button>";
@@ -37663,7 +37882,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (online) {
       const offers = V2.marketOffers(career, club.id).length + ocOffers().length, watching = (club.watch || []).length;
       const ogTabs = [["busca", "Buscar", ""], ["observados", "Observados", watching], ["livres", "Livres", (career.freeAgents || []).length], ["propostas", "Propostas", offers]].map(([id2, label, k]) => '<button type="button" role="tab" class="og-chip' + (id2 === marketTab ? " on" : "") + (id2 === "propostas" && offers ? " hot" : "") + '" aria-selected="' + (id2 === marketTab) + '" data-action="market-tab" data-value="' + id2 + '">' + label + (k !== "" ? " <small>" + k + "</small>" : "") + "</button>").join("");
-      return '<div class="market fill og-page og-market"><div class="board-head"><h1>Mercado</h1></div><div class="og-kpis"><div><small>Saldo<span class="og-wide"> para contratar</span></small><b>' + money(club.budget) + '</b></div><div><small>Janela</small><b class="' + (window2 ? "og-ok" : "og-off") + '">' + (window2 ? esc(window2[0].toUpperCase() + window2.slice(1)) : "Fechada") + "</b></div><div><small>Observados</small><b>" + watching + "</b></div><div><small>Propostas</small><b>" + offers + (offers ? "<em> aguardando</em>" : "") + '</b></div></div><div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + "</div>" + searching + '<div id="market-results">' + marketContent(club) + "</div></div>";
+      const strip = '<div class="og-mk-strip"><span><small>Caixa</small><b>R$ ' + esc(short(club.budget)) + '</b></span><span><small>Janela</small><b class="' + (window2 ? "og-ok" : "og-off") + '">' + (window2 ? esc(window2[0].toUpperCase() + window2.slice(1)) : "Fechada") + "</b></span><span><small>Propostas</small><b>" + offers + "</b></span></div>";
+      const filtering = marketTab === "busca" && marketStage === "filters";
+      const count2 = ogMkActive();
+      const found = marketTab === "busca" || marketTab === "observados" ? marketSearch(club).total : 0;
+      const seg = marketTab === "busca" ? '<div class="og-mk-seg" role="tablist" aria-label="Filtros ou lista"><button type="button" role="tab" aria-selected="' + filtering + '" class="' + (filtering ? "on" : "") + '" data-action="mk-stage" data-value="filters">' + icon("filter", 18) + "Filtros" + (count2 ? " <b>" + count2 + "</b>" : "") + '</button><button type="button" role="tab" aria-selected="' + !filtering + '" class="' + (filtering ? "" : "on") + '" data-action="mk-stage" data-value="list"' + (found ? "" : " disabled") + ">" + icon("agenda", 18) + "Lista <b>" + (found > 999 ? "999+" : found) + "</b></button></div>" : "";
+      const listHead = marketTab === "busca" || marketTab === "observados" ? '<div class="og-mkl-head"><span>' + grouped.format(found) + (found === 1 ? " jogador encontrado." : " jogadores encontrados.") + '</span><label class="og-mkl-sort">' + icon("swap", 16) + '<select data-input="mk-sort" aria-label="Ordenar">' + [["", "Força"], ["idade", "Mais novos"], ["valor", "Mais baratos"], ["caro", "Mais caros"], ["salario", "Menor salário"]].map(([v, t]) => '<option value="' + v + '"' + (market.sort === v ? " selected" : "") + ">" + t + "</option>").join("") + "</select></label></div>" + (marketTab === "busca" && active.length ? '<div class="mkf-active og-mkl-active">' + active.map(([name, text]) => '<button type="button" class="mkf-tag" data-action="mk-set" data-value="' + name + '|" aria-label="Remover filtro ' + esc(text) + '">' + esc(text) + icon("close", 14) + "</button>").join("") + "</div>" : "") : "";
+      const body = filtering ? ogMarketFilters(club, leagues, clubs) : marketTab === "livres" ? '<label class="og-mkf-search solo">' + icon("market", 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador livre" value="' + esc(market.q) + '" autocomplete="off"></label><div id="market-results">' + marketContent(club) + "</div>" : listHead + '<div id="market-results">' + marketContent(club) + "</div>";
+      return '<div class="market fill og-page og-market' + (filtering ? " og-mk-filtering" : " og-mk-listing") + '"><div class="board-head"><h1>' + (filtering ? "Procurar jogadores" : "Mercado") + "</h1></div>" + strip + '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + "</div>" + seg + body + "</div>";
     }
     return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + "</nav><small>" + (window2 ? "Janela " + window2 : "Janela fechada") + " · Saldo <b>" + money(club.budget) + "</b></small></header>" + searching + '<div id="market-results">' + marketContent(club) + "</div></div>";
   }
@@ -41251,6 +41477,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (career.clubs[id2]) return career.clubs[id2];
     return V2.worldClub(career, id2) ? V2.adoptClub(career, id2) : null;
   }
+  let lastPaintKey = "";
   function render() {
     var _a2, _b2, _c2, _d2;
     linkWorld();
@@ -41265,6 +41492,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const closing = !modal && app.querySelector(".modal-back");
     if (closing) cinema.closeGhost(closing);
     const scrollKey = route + "|" + (route === "career" ? view : "");
+    {
+      const again = !!online && route === "career" && scrollKey + "|" + financeTab + "|" + marketTab + "|" + marketStage === lastPaintKey;
+      lastPaintKey = scrollKey + "|" + financeTab + "|" + marketTab + "|" + marketStage;
+      document.documentElement.toggleAttribute("data-repaint", again);
+    }
     const scrolls = scrollKey === lastScrollKey ? [...app.querySelectorAll(SCROLLERS)].map((node) => [scrollId(node), node.scrollTop, node.scrollLeft]).filter(([, top, left]) => top || left) : [];
     lastScrollKey = scrollKey;
     const drawn = /* @__PURE__ */ new Map();
@@ -42559,7 +42791,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     announce: (message, error) => announce(message, error)
   };
   async function dispatch(action, value) {
-    var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F, _G, _H, _I, _J, _K, _L, _M, _N;
+    var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h, _i, _j, _k, _l, _m, _n, _o, _p, _q, _r, _s, _t, _u, _v, _w, _x, _y, _z, _A, _B, _C, _D, _E, _F, _G, _H, _I, _J, _K, _L, _M, _N, _O;
     if (action.startsWith("online-") && window.BrasfcOnline) {
       await BrasfcOnline.act(action, value);
       return;
@@ -42794,7 +43026,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         render();
         break;
       case "market-clear":
-        market = { q: "", pos: "", league: "", club: "", ovr: "", age: "", price: "", trait: "", nat: "" };
+        market = { q: "", pos: "", league: "", club: "", ovr: "", age: "", price: "", trait: "", nat: "", ovrMin: "", ovrMax: "", ageMin: "", ageMax: "", side: "", priceMax: "", salMax: "", trait2: "", star: "", young: "", ending: "", precon: "", fit: "", afford: "", sort: "" };
         marketPage = 0;
         render();
         break;
@@ -42808,6 +43040,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         market[name] = rest.join("|");
         marketPage = 0;
         if (name === "league") market.club = "";
+        if (name === "ovrMin") market.ovrMax = "";
+        if (name === "ageMin") market.ageMax = "";
         render();
         break;
       }
@@ -42815,8 +43049,40 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         marketTab = value;
         marketPage = 0;
         market.q = "";
+        marketStage = "filters";
         render();
         break;
+      case "mk-stage":
+        marketStage = value === "list" ? "list" : "filters";
+        marketPage = 0;
+        render();
+        (_g = document.querySelector(".og-market")) == null ? void 0 : _g.scrollIntoView({ block: "start" });
+        break;
+      case "mk-flag":
+        if (value in market) {
+          market[value] = market[value] ? "" : "1";
+          marketPage = 0;
+          render();
+        }
+        break;
+      case "mk-step": {
+        const [name, delta] = value.split("|"), defaults = { ovrMin: 1, ovrMax: 99, ageMin: 16, ageMax: 45 }, bounds = { ovrMin: [1, 99], ovrMax: [1, 99], ageMin: [15, 45], ageMax: [15, 45] };
+        if (!(name in defaults)) break;
+        let next = (Number(market[name]) || defaults[name]) + Number(delta);
+        if (Number(delta) > 0 && name === "ovrMin" && next === 6) next = 5;
+        next = Math.max(bounds[name][0], Math.min(bounds[name][1], next));
+        if (name.endsWith("Min")) {
+          const max = Number(market[name.replace("Min", "Max")]) || defaults[name.replace("Min", "Max")];
+          next = Math.min(next, max);
+        } else {
+          const min = Number(market[name.replace("Max", "Min")]) || defaults[name.replace("Max", "Min")];
+          next = Math.max(next, min);
+        }
+        market[name] = next === defaults[name] ? "" : String(next);
+        marketPage = 0;
+        render();
+        break;
+      }
       case "watch-player": {
         const watching = V2.toggleWatch(career, selectedClub().id, value);
         await remember(true);
@@ -42849,7 +43115,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "menu-skip":
         MenuStadium == null ? void 0 : MenuStadium.skip();
-        (_g = document.querySelector(".fc-skip")) == null ? void 0 : _g.remove();
+        (_h = document.querySelector(".fc-skip")) == null ? void 0 : _h.remove();
         break;
       case "rank-tab":
         rankFresh = true;
@@ -42941,20 +43207,20 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         render();
         break;
       case "drawer":
-        (_h = window.BRASFCMobile) == null ? void 0 : _h.drawer();
+        (_i = window.BRASFCMobile) == null ? void 0 : _i.drawer();
         break;
       case "fullscreen":
-        await ((_i = window.BRASFCMobile) == null ? void 0 : _i.fullscreen());
+        await ((_j = window.BRASFCMobile) == null ? void 0 : _j.fullscreen());
         render();
         break;
       case "news":
         await cinema.whatsNew({ history: true });
         break;
       case "nextgen":
-        await ((_j = window.BrasfcNextGen) == null ? void 0 : _j.show({ fresh: 0 }));
+        await ((_k = window.BrasfcNextGen) == null ? void 0 : _k.show({ fresh: 0 }));
         break;
       case "nextgen-tour":
-        await ((_k = window.BrasfcNextGenTour) == null ? void 0 : _k.show());
+        await ((_l = window.BrasfcNextGenTour) == null ? void 0 : _l.show());
         break;
       case "online":
         modal = null;
@@ -42963,7 +43229,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           leaveOnline();
         }
         stopLive();
-        await ((_l = window.BrasfcOnline) == null ? void 0 : _l.open(onlineHooks));
+        await ((_m = window.BrasfcOnline) == null ? void 0 : _m.open(onlineHooks));
         navigate("online");
         break;
       case "graphics":
@@ -43038,13 +43304,13 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           online.summary.joinRequests = (online.summary.joinRequests || []).filter((r) => r.accountId !== request.accountId);
           modal = null;
           render();
-          announce(accept ? request.name + " entrou na liga e assumiu o " + (((_m = career.clubs[result.clubId]) == null ? void 0 : _m.name) || "clube") + "." : "Pedido de " + request.name + " recusado.");
+          announce(accept ? request.name + " entrou na liga e assumiu o " + (((_n = career.clubs[result.clubId]) == null ? void 0 : _n.name) || "clube") + "." : "Pedido de " + request.name + " recusado.");
           onlineJoinPrompt();
         }
         return;
       case "oc-save-duration":
         if (online) {
-          const n = Number((_n = document.querySelector("#oc-duration")) == null ? void 0 : _n.value);
+          const n = Number((_o = document.querySelector("#oc-duration")) == null ? void 0 : _o.value);
           const result = await OC().settings(online.id, n);
           if (online.summary) online.summary.halfSeconds = result.halfSeconds;
           render();
@@ -43052,14 +43318,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         }
         return;
       case "oc-play-now":
-        if ((_o = online == null ? void 0 : online.summary) == null ? void 0 : _o.playNowVote) {
+        if ((_p = online == null ? void 0 : online.summary) == null ? void 0 : _p.playNowVote) {
           const target = online.summary.playNowVote.targetAt;
           const accept = !online.summary.playNowVote.accepted.includes(online.index);
           const result = await OC().playNow(online.id, accept, target);
           if (online) {
             online.summary = { ...online.summary, ...result };
-            if (!((_p = result.live) == null ? void 0 : _p.active)) render();
-            if (((_q = result.live) == null ? void 0 : _q.active) && !live) {
+            if (!((_q = result.live) == null ? void 0 : _q.active)) render();
+            if (((_r = result.live) == null ? void 0 : _r.active) && !live) {
               modal = null;
               render();
             } else if (!result.playNowVote || result.version !== online.version) await onlineCatchUp();
@@ -43132,7 +43398,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "preset-save": {
         const club = lineupTeam();
-        const preset = V2.saveLineupPreset(career, club.id, (_r = document.querySelector('[data-input="preset-name"]')) == null ? void 0 : _r.value);
+        const preset = V2.saveLineupPreset(career, club.id, (_s = document.querySelector('[data-input="preset-name"]')) == null ? void 0 : _s.value);
         await remember(true);
         render();
         announce('Escalação "' + preset.name + '" salva.');
@@ -43150,7 +43416,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "preset-delete": {
         const club = lineupTeam();
-        const preset = (_s = club.tactic.presets) == null ? void 0 : _s[Number(value)];
+        const preset = (_t = club.tactic.presets) == null ? void 0 : _t[Number(value)];
         if (!preset || !confirm('Apagar a escalação salva "' + preset.name + '"?')) break;
         V2.deleteLineupPreset(career, club.id, Number(value));
         await remember(true);
@@ -43164,9 +43430,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           await onlineReady(true);
           break;
         }
-        const trainee = selectedClub(), seenReport = (_t = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _t.last;
+        const trainee = selectedClub(), seenReport = (_u = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _u.last;
         const outcome2 = V2.submitTurn(career, { live: true });
-        const report = ((_u = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _u.last) !== seenReport ? trainee.ct.last : null;
+        const report = ((_v = trainee == null ? void 0 : trainee.ct) == null ? void 0 : _v.last) !== seenReport ? trainee.ct.last : null;
         const showWeek = (label) => centre.play(career, trainee, report, label);
         if ((outcome2 == null ? void 0 : outcome2.round) && !outcome2.round.entries.some((entry) => entry.match)) {
           const first = outcome2.round.week;
@@ -43224,7 +43490,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "live-pause":
         if (live == null ? void 0 : live.online) {
-          onlineAsk({ t: ((_v = online.live.pause) == null ? void 0 : _v.by) === online.index ? "resume" : "pause" });
+          onlineAsk({ t: ((_w = online.live.pause) == null ? void 0 : _w.by) === online.index ? "resume" : "pause" });
           return;
         }
         if (live) {
@@ -43256,7 +43522,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return;
       }
       case "live-focus":
-        if (live && ((_w = live.entries[Number(value)]) == null ? void 0 : _w.match)) {
+        if (live && ((_x = live.entries[Number(value)]) == null ? void 0 : _x.match)) {
           live.focus = Number(value);
           paintLive();
         }
@@ -43277,7 +43543,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           live.upXi = { ...live.upXi, [index]: side };
           const panel = document.querySelector('#live .upx[data-mm="' + index + '"]');
           panel == null ? void 0 : panel.querySelectorAll(".upx-xi .upx-ftabs button").forEach((button) => button.classList.toggle("on", button.dataset.value.endsWith("|" + side)));
-          const mm = (_x = live.mms) == null ? void 0 : _x.find((item) => item.index === Number(index));
+          const mm = (_y = live.mms) == null ? void 0 : _y.find((item) => item.index === Number(index));
           if (mm) {
             mm.xiKey = "";
             upXiPaint(mm);
@@ -43585,9 +43851,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.bid = modal.counter.money;
         modal.counter = null;
         modal.message = "";
-        const salary = digits((_y = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _y.value);
+        const salary = digits((_z = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _z.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_z = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _z.value) || modal.years || 3);
+        modal.years = Number(((_A = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _A.value) || modal.years || 3);
         render();
         break;
       }
@@ -43601,20 +43867,20 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.counter = null;
         const target = findPlayer(modal.from, modal.id);
         if (target) modal.bid = Math.max(0, dealTerms(target, modal.from).asking - swapTotal());
-        const salary = digits((_A = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _A.value);
+        const salary = digits((_B = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _B.value);
         if (salary) modal.salary = Math.round(salary / 4);
-        modal.years = Number(((_B = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _B.value) || modal.years || 3);
+        modal.years = Number(((_C = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _C.value) || modal.years || 3);
         render();
         break;
       }
       case "bid": {
         const club = selectedClub();
         const player = findPlayer(modal.from, modal.id);
-        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_C = document.querySelector('[data-input="bid"]')) == null ? void 0 : _C.value);
+        const amount = value === "clause" ? player == null ? void 0 : player.releaseClause : digits((_D = document.querySelector('[data-input="bid"]')) == null ? void 0 : _D.value);
         if (!player) throw Error("O jogador já saiu desse clube.");
         modal.bid = amount;
-        modal.salary = Math.round(digits((_D = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _D.value) / 4);
-        modal.years = Number(((_E = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _E.value) || 3);
+        modal.salary = Math.round(digits((_E = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _E.value) / 4);
+        modal.years = Number(((_F = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _F.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
         const terms = dealTerms(player, modal.from);
         if (!terms.appeal) {
@@ -43629,7 +43895,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           break;
         }
         const asking = terms.asking;
-        const swapping = !isHuman(modal.from) && value !== "clause" && ((_F = modal.swap) == null ? void 0 : _F.length);
+        const swapping = !isHuman(modal.from) && value !== "clause" && ((_G = modal.swap) == null ? void 0 : _G.length);
         if (!Number.isSafeInteger(amount) || amount < 0 || amount === 0 && !swapping) throw Error("Informe um valor válido.");
         if (amount + modal.terms.bonus > club.budget) {
           modal.message = "Saldo insuficiente para essa oferta.";
@@ -43650,7 +43916,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           const sent = await ocOffer({ action: "create", from: modal.from, playerId: player.id, price: amount, terms: modal.terms });
           modal = null;
           render();
-          announce("Proposta de " + money(sent.event.offer.price) + " por " + player.name + " enviada a " + (((_G = coachOf(sent.event.offer.from)) == null ? void 0 : _G.name) || "outro treinador") + ".");
+          announce("Proposta de " + money(sent.event.offer.price) + " por " + player.name + " enviada a " + (((_H = coachOf(sent.event.offer.from)) == null ? void 0 : _H.name) || "outro treinador") + ".");
           break;
         }
         if (isHuman(modal.from)) {
@@ -43822,7 +44088,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           render();
           break;
         }
-        const label = ((_H = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _H.label) || "";
+        const label = ((_I = pend.options.find((option2) => option2.id === value)) == null ? void 0 : _I.label) || "";
         const answer = pend.type === "press" ? V2.answerPress(career, index, value) : V2.answerBoard(career, index, value);
         modal = null;
         await remember(true);
@@ -43932,12 +44198,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "arena-arch": {
-        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_I = window.UltraStadium) == null ? void 0 : _I.spec(value).family);
+        const club = selectedClub(), job = V2.rebuildArchitecture(career, club.id, value, (_J = window.UltraStadium) == null ? void 0 : _J.spec(value).family);
         arenaPreview = null;
         await remember(true);
         render();
         workStarted();
-        announce("Reforma iniciada: " + (((_J = window.UltraStadium) == null ? void 0 : _J.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
+        announce("Reforma iniciada: " + (((_K = window.UltraStadium) == null ? void 0 : _K.spec(value).label) || "nova arquitetura").toLowerCase() + " em " + count(job.left, "rodada", "rodadas") + ".");
         break;
       }
       case "arena-style": {
@@ -43950,7 +44216,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "stadium-rename": {
-        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_K = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _K.value);
+        const club = selectedClub(), name = V2.renameStadium(career, club.id, (_L = document.querySelector('[data-input="stadium-name"]')) == null ? void 0 : _L.value);
         await remember(true);
         render();
         announce("Estádio renomeado: " + name + ".");
@@ -43958,7 +44224,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "set-ticket": {
         const club = selectedClub();
-        const price = V2.setTicket(career, club.id, (_L = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _L.value);
+        const price = V2.setTicket(career, club.id, (_M = document.querySelector('[data-input="ticket"]')) == null ? void 0 : _M.value);
         await remember(true);
         render();
         announce("Ingresso a " + money(price) + " a partir do próximo jogo em casa.");
@@ -44005,7 +44271,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         break;
       }
       case "take-loan": {
-        const loan = V2.takeLoan(career, selectedClub().id, digits((_M = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _M.value), Number((_N = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _N.value));
+        const loan = V2.takeLoan(career, selectedClub().id, digits((_N = document.querySelector('[data-input="loan-amount"]')) == null ? void 0 : _N.value), Number((_O = document.querySelector('[data-input="loan-term"]')) == null ? void 0 : _O.value));
         await remember(true);
         render();
         announce("Empréstimo de " + money(loan.principal) + " liberado. Parcela de " + money(loan.installment) + " por rodada.");
@@ -44387,8 +44653,13 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       marketPage = 0;
       clearTimeout(marketTimer);
       marketTimer = setTimeout(() => {
-        const box = document.getElementById("market-results");
-        if (box && selectedClub()) box.innerHTML = marketContent(selectedClub());
+        const box = document.getElementById("market-results"), club = selectedClub(), count2 = document.querySelector("[data-mk-count]");
+        if (box && club) box.innerHTML = marketContent(club);
+        else if (count2 && club) {
+          const { total } = marketSearch(club);
+          count2.textContent = grouped.format(total) + (total === 1 ? " jogador" : " jogadores");
+          count2.closest("button").disabled = !total;
+        }
       }, 160);
     } else if (name === "ticket") ticketReadout();
     else if (name === "loan-amount") {
@@ -44446,6 +44717,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         case "mk-age":
         case "mk-price":
         case "mk-nat":
+        case "mk-side":
+        case "mk-trait2":
+        case "mk-priceMax":
+        case "mk-salMax":
+        case "mk-sort":
           market[field.dataset.input.slice(3)] = value;
           marketPage = 0;
           if (field.dataset.input === "mk-league") market.club = "";

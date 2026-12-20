@@ -31,7 +31,7 @@
   const sideLabel = { D: 'Direito', E: 'Esquerdo', A: 'Ambos' };
   let route = 'home', view = 'squad', draft = null, career = null, saveId = null, imported = null, saves = [];
   let db, toastTimer, importing = false, packProgress = '', pending = false, currentCompetition = '';
-  let market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '' };
+  let market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '', ovrMin: '', ovrMax: '', ageMin: '', ageMax: '', side: '', priceMax: '', salMax: '', trait2: '', star: '', young: '', ending: '', precon: '', fit: '', afford: '', sort: '' };
   let sortKey = 'pos', sortDir = 1, selected = null, browseClub = '', swapPick = '', gridPick = '', presetName = '', modal = null, live = null, ledgerFilter = 'mine', leaderKind = 'goals', financeTab = 'resumo';
   let theme = 'dark';
   try { theme = localStorage.getItem(key + 'theme') === 'light' ? 'light' : 'dark'; } catch { /* preferências indisponíveis */ }
@@ -1096,7 +1096,7 @@
   const marketPrices = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const MARKET_LIMIT = 600, MARKET_ROW = 34;
-  let marketPage = 0, marketPer = 0, marketTab = 'busca', marketFiltersOpen = null;
+  let marketPage = 0, marketPer = 0, marketTab = 'busca', marketFiltersOpen = null, marketStage = 'filters';
   // Linhas do mercado pelo espaço que sobrou de verdade na tela (zoom do Windows, filtros em duas linhas…):
   // mede depois de desenhar e, se couber mais ou menos, redesenha só a lista.
   function fitMarket() {
@@ -1132,6 +1132,10 @@
   function marketSearch(club) {
     const q = plain(market.q.trim()), [ovrMin, ovrMax] = market.ovr ? market.ovr.split('-').map(Number) : [0, 0], age = Number(market.age) || 99, price = Number(market.price) || Infinity;
     const found = [], watched = marketTab === 'observados' ? new Set(club.watch || []) : null;
+    // Filtros extras do Mercado online (tela de filtros): faixas de overall e idade, valor/salário máximos e marcadores.
+    const oMin = Number(market.ovrMin) || 0, oMax = Number(market.ovrMax) || 0, aMin = Number(market.ageMin) || 0, aMax = Number(market.ageMax) || 0;
+    const pMax = market.afford ? club.budget : Number(market.priceMax) || 0, sMax = Number(market.salMax) || 0;
+    const halfway = career.week >= Math.ceil(career.lastWeek / 2) && !career.complete;
     for (const other of [...Object.values(career.clubs), ...V2.worldClubs(career)]) {
       if (other.id === club.id || isHuman(other.id)) continue;
       if (market.league && other.country + '-' + other.division !== market.league) continue;
@@ -1144,14 +1148,30 @@
         if (market.nat && (market.nat === 'nac' ? (player.nat || other.country) !== club.country : market.nat === 'estr' ? (player.nat || other.country) === club.country : player.nat !== market.nat)) continue;
         if (q && !plain(player.name).includes(q)) continue;
         if (price < Infinity && V2.playerPrice(player) > price) continue;
+        if (oMin || oMax || market.star) { const shown = F(player.skill); if ((oMin && shown < oMin) || (oMax && shown > oMax) || (market.star && shown < 75)) continue; }
+        if ((aMin && player.age < aMin) || (aMax && player.age > aMax) || (market.young && player.age > 19)) continue;
+        // Pré-contrato: acordo direto com o atleta, sem pagar ao clube; o preço de mercado não conta para ele.
+        const free = player.contract <= 1 && halfway && !player.precontract && !player.retiring;
+        if (pMax && !free && V2.playerPrice(player) > pMax) continue;
+        if (sMax && monthly(player.salary) > sMax) continue;
+        if (market.ending && player.contract > 1) continue;
+        if (market.precon && !(player.contract <= 1 && halfway && !player.precontract && !player.retiring)) continue;
+        if (market.fit && (player.injury || player.ban)) continue;
         found.push([player, other]);
       }
     }
-    found.sort((a, b) => b[0].skill - a[0].skill || a[0].age - b[0].age);
-    if (!market.trait) return { list: found.slice(0, MARKET_LIMIT), total: found.length };
+    const order = { idade: (a, b) => a[0].age - b[0].age || b[0].skill - a[0].skill, valor: (a, b) => V2.playerPrice(a[0]) - V2.playerPrice(b[0]) || b[0].skill - a[0].skill,
+      caro: (a, b) => V2.playerPrice(b[0]) - V2.playerPrice(a[0]), salario: (a, b) => a[0].salary - b[0].salary || b[0].skill - a[0].skill }[market.sort];
+    found.sort(order || ((a, b) => b[0].skill - a[0].skill || a[0].age - b[0].age));
+    const traits = [market.trait, market.trait2].filter(Boolean);
+    if (!traits.length && !market.side) return { list: found.slice(0, MARKET_LIMIT), total: found.length };
     const list = [];
     let total = 0;
-    for (const entry of found) if (attrs(entry[0]).traitsShort.includes(market.trait)) { total++; if (list.length < MARKET_LIMIT) list.push(entry); }
+    for (const entry of found) {
+      const a = attrs(entry[0]);
+      if (market.side && a.side !== market.side) continue;
+      if (traits.every(t => a.traitsShort.includes(t))) { total++; if (list.length < MARKET_LIMIT) list.push(entry); }
+    }
     return { list, total };
   }
   function marketRows(club) {
@@ -1179,7 +1199,7 @@
   }
   function marketContent(club) {
     if (marketTab === 'propostas') return marketInbox(club);
-    if (marketTab !== 'livres') return marketRows(club);
+    if (marketTab !== 'livres') return online ? ogMarketRows(club) : marketRows(club);
     const q = plain(market.q.trim());
     const candidates = (career.freeAgents || []).filter(({ player }) => !q || plain(player.name).includes(q))
       .sort((a, b) => b.player.skill - a.player.skill).slice(0, MARKET_LIMIT);
@@ -1201,6 +1221,71 @@
   }
   function readExtraContract() {
     return Object.fromEntries(['bonus', 'clause', 'appearance', 'minutes'].map(key => [key, key === 'minutes' ? Number(document.querySelector('[data-input="contract-minutes"]')?.value || 0) : moneyOf('contract-' + key)]));
+  }
+  // ---------- Mercado online: primeiro os filtros, depois a lista (Procurar) ----------
+  const OG_MK_PER = 20;
+  const OG_MK_SALARY = [10000, 25000, 50000, 100000, 200000, 400000, 800000, 1500000];
+  const OG_MK_FLAGS = [['star', 'star', 'Estrela', 'overall 75+'], ['young', 'base', 'Só jovens', 'até 19 anos'], ['ending', 'agenda', 'Contrato a terminar', 'último ano de contrato'],
+    ['precon', 'mail', 'Contrato a terminar em 6 meses', 'pré-contrato: sem pagar ao clube'], ['afford', 'finances', 'Cabe no meu caixa', ''], ['fit', 'training', 'Sem lesão ou suspensão', '']];
+  const ogMkActive = () => ['pos', 'side', 'league', 'club', 'nat', 'trait', 'trait2', 'ovrMin', 'ovrMax', 'ageMin', 'ageMax', 'priceMax', 'salMax', 'star', 'young', 'ending', 'precon', 'afford', 'fit'].filter(k => market[k]).length + (market.q.trim() ? 1 : 0);
+  function ogMkStep(name, label, value, min, max, step) {
+    const now = Number(market[name]) || value;
+    return '<div class="og-step"><small>' + label + '</small>' + btn('−', 'mk-step', name + '|' + (-step), 'og-step-btn', now <= min, ' aria-label="Diminuir ' + label + '"') +
+      '<b>' + now + '</b>' + btn('+', 'mk-step', name + '|' + step, 'og-step-btn', now >= max, ' aria-label="Aumentar ' + label + '"') + '</div>';
+  }
+  function ogMarketFilters(club, leagues, clubs) {
+    const sel = (name, label, first, items, disabled = false) => '<label class="og-mkf-field' + (market[name] ? ' on' : '') + '"><span>' + label + '</span><select data-input="mk-' + name + '"' + (disabled ? ' disabled' : '') + '><option value="">' + first + '</option>' +
+      items.map(([value, text]) => '<option value="' + esc(String(value)) + '"' + (String(market[name]) === String(value) ? ' selected' : '') + '>' + esc(text) + '</option>').join('') + '</select></label>';
+    const nats = marketNations(), home = V2.countryName(club.country);
+    const { total } = marketSearch(club);
+    const window = V2.marketWindow(career, club);
+    return '<section class="og-mkf" aria-label="Filtros do mercado">' +
+      (window ? '' : '<p class="og-mkf-closed">' + icon('agenda', 16) + 'Janela fechada: dá para procurar, observar e preparar pré-contratos. As ofertas abrem com a janela.</p>') +
+      '<div class="og-mkf-grid">' +
+        '<label class="og-mkf-field wide"><span>Nome</span><span class="og-mkf-search">' + icon('market', 18) + '<input type="search" data-input="mk-q" placeholder="Em branco para qualquer" value="' + esc(market.q) + '" autocomplete="off"></span></label>' +
+        sel('pos', 'Posição', 'Qualquer', marketPositions.map(([code, name]) => [code, name])) +
+        sel('side', 'Pé / lado', 'Qualquer', Object.entries(sideLabel)) +
+        '<div class="og-mkf-field wide"><span>Overall</span><div class="og-mkf-range">' + ogMkStep('ovrMin', 'Mín.', 1, 1, 99, 5) + '<em>a</em>' + ogMkStep('ovrMax', 'Máx.', 99, 1, 99, 5) + '</div></div>' +
+        '<div class="og-mkf-field wide"><span>Valor até</span><div class="og-mkf-money">' +
+          '<select data-input="mk-priceMax"' + (market.afford ? ' disabled' : '') + '><option value="">Qualquer</option>' + marketPrices.map(n => '<option value="' + n + '"' + (String(market.priceMax) === String(n) ? ' selected' : '') + '>Até ' + esc(words(n)) + '</option>').join('') + '</select>' +
+          '<button type="button" class="og-mkf-cash' + (market.afford ? ' on' : '') + '" data-action="mk-flag" data-value="afford" aria-pressed="' + !!market.afford + '">' + icon('finances', 18) + '<span><b>Até o meu caixa</b><small>' + esc(short(club.budget)) + '</small></span></button></div></div>' +
+        sel('salMax', 'Salário mensal até', 'Qualquer', OG_MK_SALARY.map(n => [n, 'Até ' + short(n)])) +
+        sel('nat', 'Nacionalidade', 'Qualquer', [['nac', 'Só de ' + home], ['estr', 'Estrangeiros'], ...nats.map(code => [code, V2.countryName(code)])]) +
+        sel('trait', 'Característica', 'Qualquer', marketTraits) +
+        sel('trait2', 'Outra característica', 'Qualquer', marketTraits.filter(([code]) => code !== market.trait)) +
+        sel('league', 'Joga na liga', 'Qualquer', leagues.map(([id, league]) => [id, career.definitions[id.split('-')[0]].name + ' · ' + league.name])) +
+        sel('club', 'Clube', market.league ? 'Qualquer' : 'Escolha a liga', clubs.map(entry => [entry.id, entry.name]), !market.league) +
+        '<div class="og-mkf-field wide"><span>Idade</span><div class="og-mkf-range">' + ogMkStep('ageMin', 'Mín.', 16, 15, 45, 1) + '<em>a</em>' + ogMkStep('ageMax', 'Máx.', 45, 15, 45, 1) + '</div></div>' +
+      '</div>' +
+      '<div class="og-mkf-flags">' + OG_MK_FLAGS.filter(([key]) => key !== 'afford').map(([key, ic, label, hint]) =>
+        '<button type="button" class="og-mkf-flag' + (market[key] ? ' on' : '') + '" data-action="mk-flag" data-value="' + key + '" aria-pressed="' + !!market[key] + '"><i aria-hidden="true"></i>' + icon(ic, 18) + '<span><b>' + label + '</b>' + (hint ? '<small>' + hint + '</small>' : '') + '</span></button>').join('') + '</div>' +
+      '<div class="og-mkf-go">' + btn(icon('swap', 18) + 'Limpar filtros', 'market-clear', '', '') + btn(icon('market', 18) + 'Procurar <small data-mk-count>' + grouped.format(total) + (total === 1 ? ' jogador' : ' jogadores') + '</small>', 'mk-stage', 'list', 'primary', !total) + '</div></section>';
+  }
+  function ogMarketRows(club) {
+    const { list, total } = marketSearch(club);
+    if (!list.length) return '<div class="og-empty"><b>Nenhum jogador com esses filtros.</b><p>Volte aos filtros e afrouxe a busca.</p>' + btn('Ajustar filtros', 'mk-stage', 'filters', 'primary') + '</div>';
+    const pages = Math.ceil(list.length / OG_MK_PER);
+    marketPage = Math.max(0, Math.min(marketPage, pages - 1));
+    const shown = list.slice(marketPage * OG_MK_PER, (marketPage + 1) * OG_MK_PER);
+    const halfway = career.week >= Math.ceil(career.lastWeek / 2) && !career.complete, watch = new Set(club.watch || []);
+    // Lista no estilo de tabela compacta: toque na linha abre a ficha com oferta, observar e pré-contrato.
+    const rows = shown.map(([player, owner]) => {
+      const a = attrs(player), shown = F(player.skill), price = V2.playerPrice(player);
+      const canPre = player.contract <= 1 && halfway && !player.precontract && !player.retiring;
+      const flag = player.nat ? '<i class="og-mkr-nat" title="' + esc(V2.countryName(player.nat)) + '">' + esc(player.nat) + '</i>' : '';
+      const note = player.injury ? '<em class="og-tag bad">Lesionado</em>' : canPre ? '<em class="og-tag ok">Pré-contrato</em>' : player.contract <= 1 ? '<em class="og-tag warn">Último ano</em>' : '';
+      return '<li><button type="button" class="og-mkr pos-' + player.position + (watch.has(player.id) ? ' watched' : '') + '" data-action="pick" data-value="' + esc(owner.id + '|' + player.id) + '">' +
+        '<span class="og-mkr-pos"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span></span>' +
+        '<span class="og-mkr-who"><b>' + flag + '<span>' + esc(player.name) + '</span>' + (shown >= 75 ? icon('star', 13) : '') + (watch.has(player.id) ? '<i class="og-mkr-eye" title="Observando">●</i>' : '') + '</b>' +
+          '<small>' + crest(owner, 'tiny') + '<span>' + esc(owner.name) + '</span></small></span>' +
+        '<span class="og-mkr-age' + (player.age >= 30 ? ' old' : player.age <= 21 ? ' young' : '') + '"><b>' + player.age + 'a</b><small>' + esc(a.traitsShort.slice(0, 2).join('/') || a.side) + '</small></span>' +
+        '<span class="og-mkr-ga"><b>' + (player.goals || 0) + '</b><b>' + (player.assists || 0) + '</b></span>' +
+        '<span class="og-mkr-ovr"><b>' + shown + '</b></span>' +
+        '<span class="og-mkr-val">' + (canPre ? '<b class="free">Sem custo</b><small>só salário · ' + esc(short(monthly(V2.salaryDemand(player)))) + '/mês</small>' : '<b>' + esc(short(price)) + '</b><small>' + esc(short(monthly(player.salary))) + '/mês</small>') + note + '</span></button></li>';
+    }).join('');
+    return '<div class="og-mkl-table"><div class="og-mkl-cols" aria-hidden="true"><span>Jogador</span><span>Idade</span><span class="og-mkr-ga"><b>G</b><b>A</b></span><span class="on">Força</span><span>Valor R$</span></div><ul class="og-mkl">' + rows + '</ul></div>' +
+      '<div class="pager og-mk-pager"><span>' + (total > list.length ? 'Os ' + list.length + ' melhores de ' + grouped.format(total) : grouped.format(total) + (total > 1 ? ' jogadores' : ' jogador')) + '</span>' +
+      (pages > 1 ? btn('‹', 'market-page', marketPage - 1, 'small', marketPage === 0, ' aria-label="Página anterior"') + '<b>' + (marketPage + 1) + ' / ' + pages + '</b>' + btn('›', 'market-page', marketPage + 1, 'small', marketPage >= pages - 1, ' aria-label="Próxima página"') : '') + '</div>';
   }
   function marketView(club) {
     const leagues = Object.entries(career.leagues).filter(([id]) => career.definitions[id.split('-')[0]])
@@ -1230,7 +1315,14 @@
       market.trait && ['trait', marketTraits.find(([code]) => code === market.trait)?.[1] || market.trait],
       market.ovr && ['ovr', OVR_BANDS.find(([band]) => band === market.ovr)?.[1] || market.ovr],
       market.age && ['age', 'Até ' + market.age + ' anos'],
-      market.price && ['price', 'Até ' + words(Number(market.price))]
+      market.price && ['price', 'Até ' + words(Number(market.price))],
+      market.side && ['side', 'Lado ' + (sideLabel[market.side] || market.side).toLowerCase()],
+      market.trait2 && ['trait2', marketTraits.find(([code]) => code === market.trait2)?.[1] || market.trait2],
+      (market.ovrMin || market.ovrMax) && ['ovrMin', 'Overall ' + (market.ovrMin || 1) + '–' + (market.ovrMax || 99)],
+      (market.ageMin || market.ageMax) && ['ageMin', 'Idade ' + (market.ageMin || 16) + '–' + (market.ageMax || 45)],
+      market.priceMax && !market.afford && ['priceMax', 'Até ' + words(Number(market.priceMax))],
+      market.salMax && ['salMax', 'Salário até ' + short(Number(market.salMax))],
+      ...OG_MK_FLAGS.filter(([key]) => market[key]).map(([key, , label]) => [key, label])
     ].filter(Boolean);
     const open = marketFiltersOpen ?? !document.documentElement.dataset.mob;
     const chip = (value, text, on, cls = '') => '<button type="button" class="mkf-chip' + (on ? ' on' : '') + cls + '" data-action="mk-set" data-value="' + esc(value) + '" aria-pressed="' + on + '">' + text + '</button>';
@@ -1265,10 +1357,21 @@
       const offers = V2.marketOffers(career, club.id).length + ocOffers().length, watching = (club.watch || []).length;
       const ogTabs = [['busca', 'Buscar', ''], ['observados', 'Observados', watching], ['livres', 'Livres', (career.freeAgents || []).length], ['propostas', 'Propostas', offers]].map(([id, label, k]) =>
         '<button type="button" role="tab" class="og-chip' + (id === marketTab ? ' on' : '') + (id === 'propostas' && offers ? ' hot' : '') + '" aria-selected="' + (id === marketTab) + '" data-action="market-tab" data-value="' + id + '">' + label + (k !== '' ? ' <small>' + k + '</small>' : '') + '</button>').join('');
-      return '<div class="market fill og-page og-market"><div class="board-head"><h1>Mercado</h1></div>' +
-        '<div class="og-kpis"><div><small>Saldo<span class="og-wide"> para contratar</span></small><b>' + money(club.budget) + '</b></div><div><small>Janela</small><b class="' + (window ? 'og-ok' : 'og-off') + '">' + (window ? esc(window[0].toUpperCase() + window.slice(1)) : 'Fechada') + '</b></div>' +
-        '<div><small>Observados</small><b>' + watching + '</b></div><div><small>Propostas</small><b>' + offers + (offers ? '<em> aguardando</em>' : '') + '</b></div></div>' +
-        '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + '</div>' + searching + '<div id="market-results">' + marketContent(club) + '</div></div>';
+      const strip = '<div class="og-mk-strip"><span><small>Caixa</small><b>R$ ' + esc(short(club.budget)) + '</b></span><span><small>Janela</small><b class="' + (window ? 'og-ok' : 'og-off') + '">' + (window ? esc(window[0].toUpperCase() + window.slice(1)) : 'Fechada') + '</b></span>' +
+        '<span><small>Propostas</small><b>' + offers + '</b></span></div>';
+      const filtering = marketTab === 'busca' && marketStage === 'filters';
+      const count = ogMkActive();
+      const found = marketTab === 'busca' || marketTab === 'observados' ? marketSearch(club).total : 0;
+      const seg = marketTab === 'busca' ? '<div class="og-mk-seg" role="tablist" aria-label="Filtros ou lista">' +
+        '<button type="button" role="tab" aria-selected="' + filtering + '" class="' + (filtering ? 'on' : '') + '" data-action="mk-stage" data-value="filters">' + icon('filter', 18) + 'Filtros' + (count ? ' <b>' + count + '</b>' : '') + '</button>' +
+        '<button type="button" role="tab" aria-selected="' + !filtering + '" class="' + (filtering ? '' : 'on') + '" data-action="mk-stage" data-value="list"' + (found ? '' : ' disabled') + '>' + icon('agenda', 18) + 'Lista <b>' + (found > 999 ? '999+' : found) + '</b></button></div>' : '';
+      const listHead = marketTab === 'busca' || marketTab === 'observados' ? '<div class="og-mkl-head"><span>' + grouped.format(found) + (found === 1 ? ' jogador encontrado.' : ' jogadores encontrados.') + '</span>' +
+        '<label class="og-mkl-sort">' + icon('swap', 16) + '<select data-input="mk-sort" aria-label="Ordenar">' + [['', 'Força'], ['idade', 'Mais novos'], ['valor', 'Mais baratos'], ['caro', 'Mais caros'], ['salario', 'Menor salário']].map(([v, t]) => '<option value="' + v + '"' + (market.sort === v ? ' selected' : '') + '>' + t + '</option>').join('') + '</select></label></div>' +
+        (marketTab === 'busca' && active.length ? '<div class="mkf-active og-mkl-active">' + active.map(([name, text]) => '<button type="button" class="mkf-tag" data-action="mk-set" data-value="' + name + '|" aria-label="Remover filtro ' + esc(text) + '">' + esc(text) + icon('close', 14) + '</button>').join('') + '</div>' : '') : '';
+      const body = filtering ? ogMarketFilters(club, leagues, clubs) : marketTab === 'livres' ? '<label class="og-mkf-search solo">' + icon('market', 18) + '<input type="search" data-input="mk-q" placeholder="Buscar jogador livre" value="' + esc(market.q) + '" autocomplete="off"></label><div id="market-results">' + marketContent(club) + '</div>' :
+        listHead + '<div id="market-results">' + marketContent(club) + '</div>';
+      return '<div class="market fill og-page og-market' + (filtering ? ' og-mk-filtering' : ' og-mk-listing') + '"><div class="board-head"><h1>' + (filtering ? 'Procurar jogadores' : 'Mercado') + '</h1></div>' + strip +
+        '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + '</div>' + seg + body + '</div>';
     }
     return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + '</nav><small>' +
       (window ? 'Janela ' + window : 'Janela fechada') + ' · Saldo <b>' + money(club.budget) + '</b></small></header>' +
@@ -4913,6 +5016,7 @@
     if (career.clubs[id]) return career.clubs[id];
     return V2.worldClub(career, id) ? V2.adoptClub(career, id) : null;
   }
+  let lastPaintKey = '';
   function render() {
     linkWorld();
     document.documentElement.dataset.theme = theme; captionTheme();
@@ -4926,6 +5030,11 @@
     if (closing) cinema.closeGhost(closing);
     // Redesenhar não pode jogar a tela para o topo: guarda e devolve a rolagem de cada área rolável da mesma tela.
     const scrollKey = route + '|' + (route === 'career' ? view : '');
+    // Online: a mesma tela é redesenhada quando chegam escudos, uniformes, presença dos amigos ou comandos de outro
+    // aparelho. Só a primeira vez anima a entrada; os redesenhos seguintes aparecem parados (sem piscar).
+    { const again = !!online && route === 'career' && scrollKey + '|' + financeTab + '|' + marketTab + '|' + marketStage === lastPaintKey;
+      lastPaintKey = scrollKey + '|' + financeTab + '|' + marketTab + '|' + marketStage;
+      document.documentElement.toggleAttribute('data-repaint', again); }
     const scrolls = scrollKey === lastScrollKey ? [...app.querySelectorAll(SCROLLERS)].map(node => [scrollId(node), node.scrollTop, node.scrollLeft]).filter(([, top, left]) => top || left) : [];
     lastScrollKey = scrollKey;
     // Imagens já desenhadas voltam para o mesmo lugar: recriar um <img> (logos em SVG) deixa a imagem em branco
@@ -5981,16 +6090,30 @@
       }
       case 'skip-close': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; render(); break;
       case 'skip-tables': modal = career.coaches.length > 1 && !career.complete ? { type: 'turn' } : null; view = 'tables'; render(); break;
-      case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '' }; marketPage = 0; render(); break;
+      case 'market-clear': market = { q: '', pos: '', league: '', club: '', ovr: '', age: '', price: '', trait: '', nat: '', ovrMin: '', ovrMax: '', ageMin: '', ageMax: '', side: '', priceMax: '', salMax: '', trait2: '', star: '', young: '', ending: '', precon: '', fit: '', afford: '', sort: '' }; marketPage = 0; render(); break;
       case 'mk-filters': marketFiltersOpen = !(marketFiltersOpen ?? !document.documentElement.dataset.mob); render(); break;
       case 'mk-set': {
         const [name, ...rest] = value.split('|');
         if (!(name in market) || name === 'q') break;
         market[name] = rest.join('|'); marketPage = 0;
         if (name === 'league') market.club = '';
+        if (name === 'ovrMin') market.ovrMax = '';
+        if (name === 'ageMin') market.ageMax = '';
         render(); break;
       }
-      case 'market-tab': marketTab = value; marketPage = 0; market.q = ''; render(); break;
+      case 'market-tab': marketTab = value; marketPage = 0; market.q = ''; marketStage = 'filters'; render(); break;
+      case 'mk-stage': marketStage = value === 'list' ? 'list' : 'filters'; marketPage = 0; render(); document.querySelector('.og-market')?.scrollIntoView({ block: 'start' }); break;
+      case 'mk-flag': if (value in market) { market[value] = market[value] ? '' : '1'; marketPage = 0; render(); } break;
+      case 'mk-step': {
+        const [name, delta] = value.split('|'), defaults = { ovrMin: 1, ovrMax: 99, ageMin: 16, ageMax: 45 }, bounds = { ovrMin: [1, 99], ovrMax: [1, 99], ageMin: [15, 45], ageMax: [15, 45] };
+        if (!(name in defaults)) break;
+        let next = (Number(market[name]) || defaults[name]) + Number(delta);
+        if (Number(delta) > 0 && name === 'ovrMin' && next === 6) next = 5; // 1 → 5 → 10…
+        next = Math.max(bounds[name][0], Math.min(bounds[name][1], next));
+        if (name.endsWith('Min')) { const max = Number(market[name.replace('Min', 'Max')]) || defaults[name.replace('Min', 'Max')]; next = Math.min(next, max); }
+        else { const min = Number(market[name.replace('Max', 'Min')]) || defaults[name.replace('Max', 'Min')]; next = Math.max(next, min); }
+        market[name] = next === defaults[name] ? '' : String(next); marketPage = 0; render(); break;
+      }
       case 'watch-player': {
         const watching = V2.toggleWatch(career, selectedClub().id, value);
         await remember(true); render(); announce(watching ? 'Jogador adicionado à observação.' : 'Jogador removido da observação.'); break;
@@ -6852,7 +6975,11 @@
     } else if (name === 'mk-q') {
       market.q = event.target.value; marketPage = 0;
       clearTimeout(marketTimer);
-      marketTimer = setTimeout(() => { const box = document.getElementById('market-results'); if (box && selectedClub()) box.innerHTML = marketContent(selectedClub()); }, 160);
+      marketTimer = setTimeout(() => {
+        const box = document.getElementById('market-results'), club = selectedClub(), count = document.querySelector('[data-mk-count]');
+        if (box && club) box.innerHTML = marketContent(club);
+        else if (count && club) { const { total } = marketSearch(club); count.textContent = grouped.format(total) + (total === 1 ? ' jogador' : ' jogadores'); count.closest('button').disabled = !total; }
+      }, 160);
     } else if (name === 'ticket') ticketReadout();
     else if (name === 'loan-amount') {
       const field = event.target, value = digits(field.value);
@@ -6881,7 +7008,7 @@
         case 'screen-pref': window.BRASFCMobile?.setPref(value); announce(value === 'deitada' ? 'Tela deitada.' : value === 'em-pe' ? 'Tela em pé.' : 'A tela gira com o celular.'); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
-        case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price': case 'mk-nat':
+        case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price': case 'mk-nat': case 'mk-side': case 'mk-trait2': case 'mk-priceMax': case 'mk-salMax': case 'mk-sort':
           market[field.dataset.input.slice(3)] = value; marketPage = 0;
           if (field.dataset.input === 'mk-league') market.club = '';
           render(); return;
