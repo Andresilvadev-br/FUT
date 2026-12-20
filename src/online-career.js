@@ -241,7 +241,7 @@ globalThis.BrasfcOnlineCareer = (() => {
     const missing = c.coaches.filter(x => !x.clubId).length;
     const actions = c.status === 'running' ? button('Jogar', 'online-oc-play', c.id, 'primary') :
       (c.owner ? button('Começar carreira', 'online-oc-start', c.id, 'primary', missing > 0) + (missing ? '<span class="ol-hint">Falta' + (missing > 1 ? 'm ' + missing + ' treinadores escolherem' : ' 1 treinador escolher') + ' o clube.</span>' : '') +
-        button('Apagar sala', 'online-oc-leave', 'me', 'small danger') : '<span class="ol-hint">Quem criou a sala começa a carreira.</span>' + button('Sair da sala', 'online-oc-leave', 'me', 'small danger'));
+        button('Excluir sala', 'online-oc-delete', c.id, 'small danger') : '<span class="ol-hint">Quem criou a sala começa a carreira.</span>' + button('Sair da sala', 'online-oc-leave', 'me', 'small danger'));
     const ticket = c.status === 'lobby' && c.inviteCode ? '<div class="ocw-ticket"><div class="ocw-ticket-code"><small>Convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b></div><div class="ocw-ticket-share">' +
       '<a class="button primary oc-wa" href="https://wa.me/?text=' + encodeURIComponent('Bora jogar BRASFC online comigo? Entra na minha carreira "' + c.name + '": ' + inviteLink(c.inviteCode)) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a>' +
       button('Copiar link', 'online-oc-copy', inviteLink(c.inviteCode), 'small') + button('Copiar código', 'online-oc-copy', c.inviteCode, 'small') +
@@ -252,8 +252,20 @@ globalThis.BrasfcOnlineCareer = (() => {
       (c.status === 'lobby' ? '<h3>' + (me?.clubId ? 'Trocar de clube' : 'Escolha seu clube') + '</h3>' + clubSelector(c,taken,me) : '') +
       '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField('oc-admin-duration', c.halfSeconds) + button('Salvar duração','online-oc-duration',c.id,'small primary') + '</div>' : '') + actions + '</div></section>';
   }
+  // Exclusão: o dono confirma digitando o nome. Apaga a liga para todos os treinadores, sem volta.
+  function deleteView() {
+    const c = lobby.careers.find(x => x.id === lobby.deleting);
+    if (!c) { lobby.deleting = null; return ''; }
+    const typed = O()._ui.form['oc-delete-name'] || '';
+    const others = c.coaches.filter(x => !x.me).length;
+    return '<section class="ocw oc-delete"><div class="ocw-hero slim"><div><small class="ocw-kicker">Excluir liga</small><h2>' + esc(c.name) + '</h2></div><div class="ocw-hero-actions">' + button('Cancelar', 'online-oc-delete-cancel', '', 'small') + '</div></div>' +
+      '<form class="ol-form ocw-form oc-delete-form" onsubmit="return false"><div class="ocw-danger" role="alert"><b>Esta ação não tem volta.</b><p>A liga some para ' + (others ? 'você e mais ' + others + (others === 1 ? ' treinador' : ' treinadores') : 'você') + ', com ' + (c.status === 'running' ? 'a temporada, o elenco, o calendário e todo o progresso' : 'a sala e as escolhas de clube') + '. A sua conta e as outras ligas não mudam.</p></div>' +
+      '<label class="field"><span>Digite <b>' + esc(c.name) + '</b> para confirmar</span><input data-online="oc-delete-name" data-input="oc-delete-name" autocomplete="off" maxlength="40" value="' + esc(typed) + '"></label>' +
+      '<div class="ocw-step-nav">' + button('Cancelar', 'online-oc-delete-cancel', '', '') + button('Excluir para sempre', 'online-oc-delete-go', c.id, 'danger') + '</div></form></section>';
+  }
   function section(page) {
     style();
+    if (lobby.deleting) { const view = deleteView(); if (view) return view; }
     if (!lobby.loaded) return '<div class="group"><div class="group-head"><h2>Carreiras online</h2></div><p class="empty">Carregando…</p></div>';
     return lobby.view === 'lobby' && lobby.open ? lobbyView() : page === 'join' ? joinView() : page === 'new' || lobby.view === 'new' ? createView() : globalThis.BrasfcOnlineHub ? globalThis.BrasfcOnlineHub.page() : listView();
   }
@@ -275,6 +287,22 @@ globalThis.BrasfcOnlineCareer = (() => {
         if (to > cur) { const bad = stepProblem(STEPS[cur][0]); if (bad) { app?.announce?.(bad); O().rerender(); return true; } }
         lobby.step = to; O().rerender(); toTop(); return true; }
       case 'online-oc-back': O()._ui.page = 'leagues'; closeLobby(); rerender(); return true;
+      case 'online-oc-delete': lobby.deleting = data; O()._ui.form['oc-delete-name'] = ''; O().rerender(); toTop(); return true;
+      case 'online-oc-delete-cancel': lobby.deleting = null; O().rerender(); return true;
+      case 'online-oc-delete-go': {
+        const c = lobby.careers.find(x => x.id === data);
+        const typed = formVal('oc-delete-name');
+        if (!c) { lobby.deleting = null; O().rerender(); return true; }
+        if (typed.trim().toLowerCase() !== c.name.trim().toLowerCase()) { app?.announce?.('Digite o nome da liga exatamente como aparece para confirmar.'); return true; }
+        await busy('Excluindo liga…', async () => {
+          await call('POST', `/v1/careers/${c.id}/delete`, { body: { confirm: typed } });
+          lobby.deleting = null; closeLobby(); O()._ui.page = 'leagues';
+          lobby.careers = lobby.careers.filter(x => x.id !== c.id);
+          app?.forget?.(c.id);
+          await refresh();
+          app?.announce?.('Liga "' + c.name + '" excluída.');
+        });
+        return true; }
       case 'online-oc-country': if (lobby.picks.has(data)) lobby.picks.delete(data); else if (lobby.picks.size < 8) lobby.picks.add(data); else app?.announce?.('No máximo 8 países por carreira.'); rerender(); return true;
       case 'online-oc-mode': lobby.mode = data; rerender(); return true;
       case 'online-oc-format': lobby.scheduleType = data; rerender(); return true;

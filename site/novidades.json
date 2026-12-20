@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.1",
+  "date": "2026-12-20",
+  "title": "Online: Agenda, Competições, Finanças e excluir ligas",
+  "summary": "Agenda, Competições e Finanças do modo online ganharam o visual novo, e quem criou uma liga agora pode excluí-la.",
+  "items": [
+   "Excluir liga: o dono apaga a liga (sala de espera, em andamento ou encerrada) digitando o nome para confirmar. Quem estiver jogando volta para a Central Online com o aviso.",
+   "Agenda online: confronto em destaque, campanha com aproveitamento, filtro por competição e cartões de próximos jogos e resultados.",
+   "Competições online: abas com as suas competições e painel da campanha (posição, pontos, saldo, forma e distância para o líder)."
+  ]
+ },
+ {
   "version": "2.26.0",
   "date": "2026-12-20",
   "title": "BRASFC Online — Next Generation",
@@ -28,17 +39,6 @@
    "Elenco, ficha do jogador, propostas e mercado exibem G, L, Z, M ou A; passando o mouse aparece a função tática.",
    "Filtro de posição do mercado com os cinco grupos de origem; posições secundárias aparecem ao lado (ex.: Z / L).",
    "Mercado ganhou a coluna Lado (D, E ou A), com o pé preferido que o banco do Brasfoot Next traz para cada jogador."
-  ]
- },
- {
-  "version": "2.25.1",
-  "date": "2026-12-18",
-  "title": "World Online: relógio real e experiência mobile",
-  "summary": "Partidas online continuam no servidor, sem replay obrigatório. Duração por tempo configurável e até 30 rodadas por dia.",
-  "items": [
-   "Duração de 10, 20, 30 ou 45 segundos por tempo, com intervalo de 20 segundos e configuração exclusiva do administrador.",
-   "Até 30 rodadas por dia, sessões consecutivas ou temporada completa.",
-   "Ao entrar na liga, acompanhe a partida em andamento ou confira o último resultado oficial."
   ]
  }
 ]

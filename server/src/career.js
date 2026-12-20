@@ -640,6 +640,20 @@ export class CareerRoom extends DurableObject {
   async fetch(req) {
     const url = new URL(req.url), accountId = req.headers.get('X-Account') || '';
     try {
+      // Exclusão da liga (só chega aqui depois da checagem de dono no Worker): avisa quem estiver conectado,
+      // para a rodada e apaga o save, a mídia e todo o estado da sala.
+      if (url.pathname === '/purge' && req.method === 'POST') {
+        await this.loadMeta();
+        const id = this.meta?.id || url.searchParams.get('id') || '';
+        this.broadcast({ type: 'deleted' });
+        for (const ws of this.ctx.getWebSockets()) { try { ws.close(4001, 'Liga excluída'); } catch { /* já fechou */ } }
+        clearInterval(this.loop); this.loop = null; this.live = null; this.game = null; this.packed = null;
+        if (id) await Promise.all(['estado', 'anterior', 'midia'].map(part => this.env.SAVES.delete(`carreiras/${id}/${part}.json.gz`)));
+        await this.ctx.storage.deleteAlarm();
+        await this.ctx.storage.deleteAll();
+        this.meta = null; this.tickets = null;
+        return reply({ purged: true });
+      }
       if (url.pathname === '/ticket' && req.method === 'POST') {
         await this.loadMeta();
         if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.');

@@ -55,7 +55,7 @@ globalThis.BrasfcOnline = (() => {
     if (options.response) return res;
     const data = await res.json().catch(() => ({}));
     if (res.status === 401 && options.auth !== false) { saveSession(null); ui.me = null; }
-    if (!res.ok && !options.allow?.includes(res.status)) throw Error(data.message || 'O servidor recusou o pedido.');
+    if (!res.ok && !options.allow?.includes(res.status)) throw Object.assign(Error(data.message || 'O servidor recusou o pedido.'), { code: data.error || '', status: res.status });
     if (/\/careers(?:\/|$)/.test(path)) ui.latency = Math.round(performance.now() - started);
     return { status: res.status, data };
   }

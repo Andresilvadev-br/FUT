@@ -414,3 +414,18 @@
   .og-agenda .og-agenda-hero .og-vs em { font-size:.68rem; white-space:normal; max-width:90px; }
   .og-kpis b { font-size:1rem; }
 }
+
+/* Excluir liga */
+.og-shell .ocw-danger, .ocw-danger { border:1px solid rgba(255,92,92,.45); background:rgba(255,72,72,.09); border-radius:14px; padding:14px 16px; margin:0 0 14px; }
+.ocw-danger b { color:#ff8a8a; display:block; margin-bottom:4px; }
+.ocw-danger p { margin:0; opacity:.85; line-height:1.45; }
+.og-shell .oc-delete-form, .oc-delete-form { min-width:0; max-width:100%; grid-template-columns:minmax(0,1fr); }
+.oc-delete-form .ocw-danger { box-sizing:border-box; max-width:100%; }
+.oc-delete-form .field { display:block; min-width:0; }
+.oc-delete-form .field > span { display:block; margin-bottom:6px; }
+.oc-delete-form .field input { display:block; width:100%; max-width:100%; box-sizing:border-box; }
+.oc-delete-form .field b { color:#ff8a8a; }
+.og-shell .button.danger, .oc-delete .button.danger { background:#d94545; border-color:#d94545; color:#fff; }
+.og-shell .button.danger:hover, .oc-delete .button.danger:hover { background:#e85656; }
+.og-shell .button.og-del { color:#ff8a8a; border-color:rgba(255,92,92,.35); }
+.og-shell .button.og-del:hover { background:rgba(255,72,72,.12); }

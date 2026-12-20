@@ -243,3 +243,30 @@ test('modo agendado: horários legados e antecipação somente por unanimidade',
   assert.ok(final.nextRoundAt);
 
 });
+
+test('excluir liga: só o dono, com o nome digitado; apaga sala, saves e avisa quem está conectado', async () => {
+  const lob = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { name: 'Sala Vazia', countries: ['BRA'], mode: 'classico', maxCoaches: 2 } });
+  assert.equal(lob.status, 201);
+  assert.equal((await env.call('POST', `/v1/careers/${lob.data.id}/delete`, { token: a.accessToken, body: { confirm: 'sala vazia' } })).status, 200);
+  assert.equal((await env.call('GET', `/v1/careers/${lob.data.id}`, { token: a.accessToken })).status, 404);
+
+  assert.equal((await env.call('POST', `/v1/careers/${careerId}/delete`, { token: c.accessToken, body: { confirm: 'Liga dos Amigos' } })).status, 403, 'quem não é da liga');
+  assert.equal((await env.call('POST', `/v1/careers/${careerId}/delete`, { token: b.accessToken, body: { confirm: 'Liga dos Amigos' } })).data.error, 'not_owner');
+  assert.equal((await env.call('POST', `/v1/careers/${careerId}/delete`, { token: a.accessToken, body: { confirm: 'Outra' } })).data.error, 'confirm_name');
+
+  const ticket = await env.call('POST', `/v1/careers/${careerId}/ws-ticket`, { token: b.accessToken });
+  const res = await env.mf.dispatchFetch(`https://api.example/v1/careers/${careerId}/ws?ticket=${ticket.data.ticket}`, { headers: { Upgrade: 'websocket' } });
+  const ws = res.webSocket; ws.accept();
+  const events = []; ws.addEventListener('message', e => events.push(JSON.parse(e.data)));
+  await waitFor(() => events.some(e => e.type === 'hello'));
+
+  const del = await env.call('POST', `/v1/careers/${careerId}/delete`, { token: a.accessToken, body: { confirm: ' liga dos amigos ' } });
+  assert.equal(del.status, 200, JSON.stringify(del.data));
+  await waitFor(() => events.some(e => e.type === 'deleted'));
+  assert.equal((await env.call('GET', `/v1/careers/${careerId}`, { token: b.accessToken })).status, 404);
+  assert.equal((await env.call('GET', `/v1/careers/${careerId}/state`, { token: a.accessToken, binary: true })).status, 404);
+  assert.ok(!(await env.call('GET', '/v1/careers', { token: b.accessToken })).data.careers.some(x => x.id === careerId));
+  const bucket = await env.mf.getR2Bucket('SAVES');
+  assert.equal((await bucket.list({ prefix: `carreiras/${careerId}/` })).objects.length, 0, 'saves da liga apagados');
+  assert.equal((await env.call('GET', '/v1/careers', { token: a.accessToken })).status, 200, 'a conta continua');
+});

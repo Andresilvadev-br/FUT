@@ -99,7 +99,7 @@ globalThis.BrasfcOnlineHub = (() => {
   function feature(c) {
     const l = c.live, card = l?.card, me = c.coaches.find(x => x.me);
     const h = C().hub();
-    if (!card) return '<article class="og-feature slim"><div class="og-feature-top"><span class="og-tag">' + esc(c.name) + '</span>' + clockLine(c) + '</div><h2>' + esc(h.clubInfo(c, me?.clubId)?.name || 'Sua carreira') + '</h2><p class="og-dim">Abra a liga para ver o próximo jogo.</p><footer>' + button(icon('play') + 'Jogar', 'online-oc-play', c.id, 'primary og-cta') + '</footer></article>';
+    if (!card) return '<article class="og-feature slim"><div class="og-feature-top"><span class="og-tag">' + esc(c.name) + '</span>' + clockLine(c) + '</div><h2>' + esc(h.clubInfo(c, me?.clubId)?.name || 'Sua carreira') + '</h2><p class="og-dim">Abra a liga para ver o próximo jogo.</p><footer>' + button(icon('play') + 'Jogar', 'online-oc-play', c.id, 'primary og-cta') + delBtn(c) + '</footer></article>';
     const next = card.next, rc = rivalCoach(c);
     const versus = next
       ? '<div class="og-versus"><div class="og-side">' + crestFor(c, card.clubId, card.club, card.color, 'xl') + '<b>' + esc(card.club) + '</b><small>' + esc(me?.name || 'Você') + '</small></div>' +
@@ -115,7 +115,7 @@ globalThis.BrasfcOnlineHub = (() => {
       '<div><small>Caixa</small><b>' + short(card.budget) + '</b><span>Temporada ' + esc(l.year) + '</span></div></div>' +
       '<footer>' + button(icon('play') + (l.live ? 'Assistir ao vivo' : 'Jogar'), 'online-oc-play', c.id, 'primary og-cta') +
       (l.onlineCount > 1 ? '<span class="og-pill on">' + icon('users', 14) + (l.onlineCount - 1) + ' online agora</span>' : '') +
-      (l.offers ? '<span class="og-pill warn">' + l.offers + ' proposta' + (l.offers > 1 ? 's' : '') + '</span>' : '') + '</footer></article>';
+      (l.offers ? '<span class="og-pill warn">' + l.offers + ' proposta' + (l.offers > 1 ? 's' : '') + '</span>' : '') + delBtn(c) + '</footer></article>';
   }
   function careerCard(c, i) {
     const l = c.live, card = l?.card, me = c.coaches.find(x => x.me), h = C().hub();
@@ -128,15 +128,17 @@ globalThis.BrasfcOnlineHub = (() => {
       '<div class="og-card-line"><span>' + (card?.rank ? '<b>' + card.rank + 'º</b> ' + esc(card.league) : esc(c.countries.map(h.countryName).join(' · '))) + '</span>' + (card ? formDots(card.form) : '') + '</div>' +
       (next ? '<div class="og-next"><small>Próximo</small>' + crestFor(c, next.rivalId, next.rival, next.rivalColor, 'tiny') + '<span>' + (next.home ? '' : '@ ') + esc(next.rival) + '</span><small>' + esc(next.comp) + '</small></div>' : '') +
       '<div class="og-card-foot"><span class="ocw-faces">' + faces + '</span>' + clockLine(c) + '</div>' +
-      '<footer>' + button(l?.live ? 'Assistir' : 'Jogar', 'online-oc-play', c.id, 'primary og-cta') + '</footer></article>';
+      '<footer>' + button(l?.live ? 'Assistir' : 'Jogar', 'online-oc-play', c.id, 'primary og-cta') + delBtn(c) + '</footer></article>';
   }
+  // Só quem criou a liga vê o botão; a confirmação (digitar o nome) fica na tela de exclusão.
+  const delBtn = c => c.owner ? button('Excluir', 'online-oc-delete', c.id, 'small ghost og-del') : '';
   function roomCard(c, i) {
     const h = C().hub(), me = c.coaches.find(x => x.me), chosen = c.coaches.filter(x => x.clubId).length;
     const seats = Array.from({ length: c.maxCoaches }, (_, k) => { const x = c.coaches[k]; return x ? h.face(x.name, (x.me ? ' me' : '') + (x.clubId ? '' : ' wait')) : '<span class="ocw-face ghost">+</span>'; }).join('');
     return '<article class="og-room" style="--d:' + Math.min(i, 10) * 40 + 'ms"><header><span class="og-tag">' + icon('users', 14) + 'Sala de espera</span>' + (c.owner ? '<span class="og-tag ghost">Você criou</span>' : '') + '</header>' +
       '<h3>' + esc(c.name) + '</h3><p class="og-dim">' + esc(c.countries.map(h.countryName).join(' · ')) + ' · ' + esc(h.modeText(c)) + '</p>' +
       '<div class="og-seats">' + seats + '</div><p class="og-dim">' + c.coaches.length + '/' + c.maxCoaches + ' treinadores · ' + chosen + ' com clube</p>' +
-      '<footer>' + (me?.clubId ? '<span class="og-pill ok">' + icon('check', 12) + esc(h.clubInfo(c, me.clubId)?.name || 'Clube escolhido') + '</span>' : '<span class="og-pill warn">Sem clube</span>') + button('Abrir sala', 'online-oc-lobby', c.id, 'og-cta') + '</footer></article>';
+      '<footer>' + (me?.clubId ? '<span class="og-pill ok">' + icon('check', 12) + esc(h.clubInfo(c, me.clubId)?.name || 'Clube escolhido') + '</span>' : '<span class="og-pill warn">Sem clube</span>') + button('Abrir sala', 'online-oc-lobby', c.id, 'og-cta') + delBtn(c) + '</footer></article>';
   }
   function pendingList(items) {
     if (!items.length) return '';

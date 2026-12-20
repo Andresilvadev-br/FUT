@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.1',
+    date: '2026-12-20',
+    title: 'Online: Agenda, Competições, Finanças e excluir ligas',
+    summary: 'Agenda, Competições e Finanças do modo online ganharam o visual novo, e quem criou uma liga agora pode excluí-la.',
+    highlights: [],
+    novidades: ['Excluir liga: o dono apaga a liga (sala de espera, em andamento ou encerrada) digitando o nome para confirmar. Quem estiver jogando volta para a Central Online com o aviso.', 'Agenda online: confronto em destaque, campanha com aproveitamento, filtro por competição e cartões de próximos jogos e resultados.', 'Competições online: abas com as suas competições e painel da campanha (posição, pontos, saldo, forma e distância para o líder).'],
+    melhorias: ['Finanças online no mesmo visual da Central do Clube.', 'Botões da agenda empilhados em celulares pequenos, sem cortar.'],
+    otimizacoes: [],
+    correcoes: ['Ao excluir uma liga, os saves dela também são apagados do servidor.'],
+  },
+  {
     version: '2.26.0',
     date: '2026-12-20',
     title: 'BRASFC Online — Next Generation',

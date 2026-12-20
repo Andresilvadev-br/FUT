@@ -5261,6 +5261,14 @@
       if (live?.online && event.live?.active) onlineResync(event.live); else onlineCatchUp();
       return;
     }
+    if (event.type === 'deleted') {
+      const gone = online.id;
+      modal = null; stopLive(); online.queue = []; online.dirty = false; leaveOnline();
+      if (onlineCache?.id === gone) onlineCache = null;
+      await window.BrasfcOnline?.open(onlineHooks); navigate('online');
+      announce('Esta liga foi excluída pelo dono.', true);
+      return;
+    }
     if (event.type === 'play-now-vote') {
       if (online.summary) online.summary.playNowVote = event.vote;
       if (!live && (view === 'overview' || modal?.type === 'online-wait')) render();
@@ -5382,7 +5390,7 @@
         if (!sum.live?.active && (live?.online || sum.version > room.version || (sum.lastRound?.at ?? null) !== room.roundAt)) await onlineRound(sum);
         else if (sum.live?.active && live?.online) onlineResync(sum.live);
         else if (!live) render();
-      } catch (error) { if(online===room) fail(error); }
+      } catch (error) { if (online === room) { if (error?.code === 'career_not_found') onlineEvent({ type: 'deleted' }); else fail(error); } }
     })().finally(() => { catching = null; });
     return catching;
   }
@@ -5660,6 +5668,7 @@
     leagueName: (code, number) => activeCatalog().leagues?.[code]?.divisions?.find(d => d.number === number)?.name,
     money: value => money(value),
     announce: (message, error) => announce(message, error),
+    forget: id => { if (onlineCache?.id === id) onlineCache = null; },
   });
   const onlineHooks = {
     localSaves: () => saves,

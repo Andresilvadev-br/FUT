@@ -4949,6 +4949,133 @@ html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-heigh
 }
 @media (prefers-reduced-motion: reduce) { .og-shell .oc-wizard { animation:none; } }
 @media (max-width:360px) { .og-shell .ocw-steps button { font-size:.6rem; letter-spacing:-.01em; } }
+
+/* ---------- Telas do clube online no visual novo: Agenda, Competições e Finanças ---------- */
+.world-game .og-page .button, .world-game .og-tables-head ~ * .button.og-x { min-height:40px; border-radius:var(--og-r2); font-weight:800; }
+.world-game .og-page .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; box-shadow:0 6px 18px #c4f76a2e; }
+.world-game .og-page .button:not(.primary) { background:var(--og-s2); color:var(--og-ink); border:1px solid var(--og-line-2); }
+.world-game .og-page { display:grid; gap:var(--og-gap); min-width:0; color:var(--og-ink); align-content:start; }
+.world-game .og-page .board-head { margin:0; }
+.world-game .og-chips { display:flex; gap:8px; overflow-x:auto; scrollbar-width:none; padding:2px 0 4px; margin:2px 0 6px; -webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent); mask-image:linear-gradient(90deg,#000 calc(100% - 24px),transparent); }
+.world-game .og-chips::-webkit-scrollbar { display:none; }
+.world-game .og-chip { flex:none; min-height:38px; padding:6px 14px; border-radius:999px; border:1px solid var(--og-line-2); background:var(--og-s1); color:var(--og-dim); font-weight:750; font-size:.85rem; cursor:pointer; white-space:nowrap; transition:background var(--og-fast), color var(--og-fast), border-color var(--og-fast); }
+.world-game .og-chip:hover { color:var(--og-ink); }
+.world-game .og-chip.on { background:color-mix(in srgb, var(--og-lime) 16%, var(--og-s1)); border-color:var(--og-lime); color:var(--og-ink); }
+.world-game .og-empty-note { margin:0; padding:14px; border-radius:var(--og-r2); background:var(--og-s1); color:var(--og-dim); font-size:.9rem; }
+.world-game .og-pill { display:inline-flex; align-items:center; padding:4px 10px; border-radius:999px; font-size:.75rem; font-weight:800; background:#ffffff10; color:var(--og-dim); white-space:nowrap; }
+.world-game .og-pill.ok { background:#c4f76a1f; color:var(--og-lime); }
+.world-game .og-pill.warn { background:#f5b44a22; color:var(--og-amber); }
+
+/* Agenda */
+.og-agenda .og-agenda-hero .og-vs em { font-style:normal; font-variant-numeric:tabular-nums; color:var(--og-cyan); font-weight:850; font-size:.85rem; }
+.og-agenda .og-feature footer .button { min-height:44px; }
+.og-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:10px; }
+.og-kpis > div { display:grid; gap:4px; padding:12px 14px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); min-width:0; }
+.og-kpis small { color:var(--og-dim); font-size:.72rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; }
+.og-kpis b { font-size:1.15rem; font-variant-numeric:tabular-nums; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-kpis em { font-style:normal; color:var(--og-faint); font-size:.78rem; font-weight:650; }
+.og-meter { display:block; height:5px; border-radius:999px; background:var(--og-s3); overflow:hidden; }
+.og-meter > i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg,var(--og-cyan),var(--og-lime)); transition:width var(--og-mid) var(--og-ease); }
+.og-agenda .og-panel h3 { display:flex; align-items:center; gap:8px; margin:0; font-size:1rem; text-transform:none; letter-spacing:0; }
+.og-agenda .og-panel h3 small { padding:2px 8px; border-radius:999px; background:#ffffff10; color:var(--og-dim); font-size:.72rem; }
+.og-matches { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
+.og-match { display:grid; grid-template-columns:62px 44px minmax(0,1fr) auto 28px; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--og-r2); background:var(--og-s2); border:1px solid transparent; min-width:0; animation:og-row-in .25s var(--og-ease) both; }
+.og-match.now { border-color:var(--og-lime); background:color-mix(in srgb, var(--og-lime) 8%, var(--og-s2)); }
+.og-match-when { display:grid; line-height:1.15; min-width:0; }
+.og-match-when b { font-size:.85rem; }
+.og-match-when small { color:var(--og-faint); font-size:.68rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-match-comp { justify-self:start; padding:3px 7px; border-radius:6px; font-size:.64rem; font-weight:900; letter-spacing:.05em; text-transform:uppercase; background:#4fe3d11f; color:var(--og-cyan); }
+.og-match-comp.copa { background:#f2c94c1f; color:var(--og-gold); }
+.og-match-comp.intl { background:#b28cff22; color:#cbb4ff; }
+.og-match-rival { display:flex; align-items:center; gap:8px; min-width:0; }
+.og-match-rival .crest { flex:none; width:26px; height:26px; font-size:.6rem; }
+.og-match-rival > span { display:grid; min-width:0; line-height:1.2; }
+.og-match-rival b { font-size:.92rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-match-rival small { color:var(--og-dim); font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.og-match-score { display:grid; justify-items:end; font-variant-numeric:tabular-nums; }
+.og-match-score b { font-size:1.05rem; }
+.og-match-score small { color:var(--og-faint); font-size:.62rem; }
+.og-match-score.up { color:var(--og-dim); font-size:.78rem; font-weight:750; }
+.og-match.now .og-match-score.up { color:var(--og-lime); }
+.og-res { display:grid; place-items:center; width:26px; height:26px; border-radius:8px; font-size:.75rem; font-weight:900; }
+.og-res.r-V { background:#c4f76a26; color:var(--og-lime); }
+.og-res.r-E { background:#ffffff14; color:var(--og-dim); }
+.og-res.r-D { background:#ff7a6e26; color:var(--og-red); }
+@keyframes og-row-in { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+
+/* Competições: painel da campanha e tabela */
+.world-game .og-tables-head { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+.world-game .og-tables-head .field.inline { margin-left:auto; min-width:0; max-width:100%; }
+.world-game .og-tables-head select { max-width:min(320px, 70vw); }
+.og-campaign { display:grid; grid-template-columns:auto minmax(0,1fr) auto; align-items:center; gap:16px; margin:2px 0 12px; padding:14px 16px; border-radius:var(--og-r3); border:1px solid var(--og-line-2); background:linear-gradient(120deg, color-mix(in srgb, var(--og-lime) 10%, var(--og-s1)), var(--og-s1) 55%); color:var(--og-ink); }
+.og-campaign.cup { grid-template-columns:1fr; }
+.og-campaign-rank { display:grid; justify-items:center; line-height:1; padding-right:16px; border-right:1px solid var(--og-line-2); }
+.og-campaign-rank small, .og-campaign-facts small { color:var(--og-dim); font-size:.68rem; font-weight:750; text-transform:uppercase; letter-spacing:.06em; }
+.og-campaign-rank b { font-size:2.2rem; font-weight:900; color:var(--og-lime); margin:4px 0 2px; }
+.og-campaign-rank em { font-style:normal; color:var(--og-faint); font-size:.75rem; }
+.og-campaign-facts { display:grid; grid-template-columns:repeat(4,minmax(0,auto)); gap:6px 22px; min-width:0; }
+.og-campaign-facts > div { display:grid; gap:3px; min-width:0; }
+.og-campaign-facts b { font-size:1.1rem; font-variant-numeric:tabular-nums; }
+.og-campaign .og-form { display:flex; gap:3px; }
+.og-campaign .og-form i { display:grid; place-items:center; width:20px; height:20px; border-radius:6px; font-style:normal; font-size:.62rem; font-weight:900; }
+.og-campaign .og-form i.r-V { background:#c4f76a26; color:var(--og-lime); }
+.og-campaign .og-form i.r-E { background:#ffffff14; color:var(--og-dim); }
+.og-campaign .og-form i.r-D { background:#ff7a6e26; color:var(--og-red); }
+.og-campaign-note { display:grid; justify-items:end; gap:6px; color:var(--og-dim); font-size:.85rem; text-align:right; }
+.og-campaign.cup .og-campaign-note { display:flex; justify-content:space-between; align-items:center; }
+.og-campaign.cup .og-campaign-note b { color:var(--og-ink); }
+.world-game .standings { border-collapse:separate; border-spacing:0 3px; }
+.world-game .standings thead th { background:none; color:var(--og-faint); font-size:.68rem; letter-spacing:.06em; border:0; }
+.world-game .standings tbody td { background:var(--og-s1); border:0; font-variant-numeric:tabular-nums; }
+.world-game .standings tbody td:first-child { border-radius:10px 0 0 10px; }
+.world-game .standings tbody td:last-child { border-radius:0 10px 10px 0; }
+.world-game .standings tbody tr.is-active td { background:color-mix(in srgb, var(--og-lime) 14%, var(--og-s1)); color:var(--og-ink); }
+.world-game .standings tbody tr.is-active td:first-child { box-shadow:inset 3px 0 0 var(--og-lime); }
+.world-game .standings tbody tr:hover td { background:var(--og-s2); }
+
+/* Finanças: mesma paleta e painéis do online */
+.world-game .fin { --fin-ink:var(--og-ink); color:var(--og-ink); }
+.world-game .fin-hero { border-radius:var(--og-r4); border:1px solid var(--og-line-2); background:linear-gradient(135deg, color-mix(in srgb, var(--club, #1c7f6c) 22%, var(--og-s1)) 0%, var(--og-s1) 55%, var(--og-bg) 100%); box-shadow:0 18px 40px #0007; }
+.world-game .fin-kpi { border-radius:var(--og-r3); border:1px solid var(--og-line); background:var(--og-s1); }
+.world-game .fin-kpi.on { border-color:var(--og-line-2); box-shadow:none; background:var(--og-s2); }
+.world-game .og-fin-head { margin:0 0 10px; }
+.world-game .fin-tabs { background:var(--og-s1); border:1px solid var(--og-line); border-radius:999px; }
+.world-game .fin-tab-glider { background:var(--og-lime); }
+.world-game .fin-tab[aria-selected="true"], .world-game .fin-tab.on { color:var(--og-lime-ink); }
+.world-game :is(.fin-chart, .fin-summary, .fin-deals, .fin-arena, .fin-forecast, .fin-mini-grid > *) { border-radius:var(--og-r3); border-color:var(--og-line); background:var(--og-s1); }
+
+@media (max-width:760px) {
+  .og-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .og-match { grid-template-columns:52px minmax(0,1fr) auto 26px; gap:8px; }
+  .og-match-comp { display:none; }
+  .og-campaign { grid-template-columns:auto minmax(0,1fr); }
+  .og-campaign-facts { grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 14px; }
+  .og-campaign-note { grid-column:1 / -1; justify-items:start; text-align:left; display:flex; flex-wrap:wrap; align-items:center; gap:8px; }
+  .world-game .og-tables-head .field.inline { margin-left:0; width:100%; }
+  .world-game .og-tables-head select { max-width:100%; width:100%; }
+}
+@media (prefers-reduced-motion: reduce) { .og-match { animation:none; } .og-meter > i { transition:none; } }
+@media (max-width:420px) {
+  .og-agenda .og-feature footer { display:grid; grid-template-columns:minmax(0,1fr); }
+  .og-agenda .og-feature footer .button { width:100%; min-width:0; }
+  .og-agenda .og-agenda-hero .og-vs em { font-size:.68rem; white-space:normal; max-width:90px; }
+  .og-kpis b { font-size:1rem; }
+}
+
+/* Excluir liga */
+.og-shell .ocw-danger, .ocw-danger { border:1px solid rgba(255,92,92,.45); background:rgba(255,72,72,.09); border-radius:14px; padding:14px 16px; margin:0 0 14px; }
+.ocw-danger b { color:#ff8a8a; display:block; margin-bottom:4px; }
+.ocw-danger p { margin:0; opacity:.85; line-height:1.45; }
+.og-shell .oc-delete-form, .oc-delete-form { min-width:0; max-width:100%; grid-template-columns:minmax(0,1fr); }
+.oc-delete-form .ocw-danger { box-sizing:border-box; max-width:100%; }
+.oc-delete-form .field { display:block; min-width:0; }
+.oc-delete-form .field > span { display:block; margin-bottom:6px; }
+.oc-delete-form .field input { display:block; width:100%; max-width:100%; box-sizing:border-box; }
+.oc-delete-form .field b { color:#ff8a8a; }
+.og-shell .button.danger, .oc-delete .button.danger { background:#d94545; border-color:#d94545; color:#fff; }
+.og-shell .button.danger:hover, .oc-delete .button.danger:hover { background:#e85656; }
+.og-shell .button.og-del { color:#ff8a8a; border-color:rgba(255,92,92,.35); }
+.og-shell .button.og-del:hover { background:rgba(255,72,72,.12); }
 </style>
 </head>
 <body>
@@ -20018,6 +20145,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.26.1",
+    date: "2026-12-20",
+    title: "Online: Agenda, Competições, Finanças e excluir ligas",
+    summary: "Agenda, Competições e Finanças do modo online ganharam o visual novo, e quem criou uma liga agora pode excluí-la.",
+    highlights: [],
+    novidades: ["Excluir liga: o dono apaga a liga (sala de espera, em andamento ou encerrada) digitando o nome para confirmar. Quem estiver jogando volta para a Central Online com o aviso.", "Agenda online: confronto em destaque, campanha com aproveitamento, filtro por competição e cartões de próximos jogos e resultados.", "Competições online: abas com as suas competições e painel da campanha (posição, pontos, saldo, forma e distância para o líder)."],
+    melhorias: ["Finanças online no mesmo visual da Central do Clube.", "Botões da agenda empilhados em celulares pequenos, sem cortar."],
+    otimizacoes: [],
+    correcoes: ["Ao excluir uma liga, os saves dela também são apagados do servidor."]
+  },
+  {
     version: "2.26.0",
     date: "2026-12-20",
     title: "BRASFC Online — Next Generation",
@@ -34185,7 +34323,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       saveSession(null);
       ui.me = null;
     }
-    if (!res.ok && !((_a = options.allow) == null ? void 0 : _a.includes(res.status))) throw Error(data.message || "O servidor recusou o pedido.");
+    if (!res.ok && !((_a = options.allow) == null ? void 0 : _a.includes(res.status))) throw Object.assign(Error(data.message || "O servidor recusou o pedido."), { code: data.error || "", status: res.status });
     if (/\/careers(?:\/|$)/.test(path)) ui.latency = Math.round(performance.now() - started);
     return { status: res.status, data };
   }
@@ -34808,12 +34946,26 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const taken = new Map(c.coaches.filter((x) => x.clubId).map((x) => [x.clubId, x]));
     const seats = c.coaches.map((x, i) => '<li class="ocw-seat' + (x.clubId ? " set" : "") + (x.me ? " me" : "") + '"' + stagger(i) + ">" + face(x.name) + "<span><b>" + esc(x.name) + "</b><small>" + (x.owner ? "dono · " : "") + "@" + esc(x.username) + '</small></span><span class="ocw-seat-club">' + (x.clubId ? crestOf(c, x.clubId) + "<em>" + esc(clubName(c, x.clubId)) + "</em>" : '<em class="ol-pendente">escolhendo…</em>') + "</span></li>").join("") + (c.maxCoaches > c.coaches.length ? '<li class="ocw-seat vacant"><span class="ocw-face ghost">+</span><span><b>' + (c.maxCoaches - c.coaches.length) + " vagas livres</b><small>Convide seus amigos</small></span></li>" : "");
     const missing = c.coaches.filter((x) => !x.clubId).length;
-    const actions = c.status === "running" ? button("Jogar", "online-oc-play", c.id, "primary") : c.owner ? button("Começar carreira", "online-oc-start", c.id, "primary", missing > 0) + (missing ? '<span class="ol-hint">Falta' + (missing > 1 ? "m " + missing + " treinadores escolherem" : " 1 treinador escolher") + " o clube.</span>" : "") + button("Apagar sala", "online-oc-leave", "me", "small danger") : '<span class="ol-hint">Quem criou a sala começa a carreira.</span>' + button("Sair da sala", "online-oc-leave", "me", "small danger");
+    const actions = c.status === "running" ? button("Jogar", "online-oc-play", c.id, "primary") : c.owner ? button("Começar carreira", "online-oc-start", c.id, "primary", missing > 0) + (missing ? '<span class="ol-hint">Falta' + (missing > 1 ? "m " + missing + " treinadores escolherem" : " 1 treinador escolher") + " o clube.</span>" : "") + button("Excluir sala", "online-oc-delete", c.id, "small danger") : '<span class="ol-hint">Quem criou a sala começa a carreira.</span>' + button("Sair da sala", "online-oc-leave", "me", "small danger");
     const ticket = c.status === "lobby" && c.inviteCode ? '<div class="ocw-ticket"><div class="ocw-ticket-code"><small>Convite</small><b class="ol-code">' + esc(c.inviteCode) + '</b></div><div class="ocw-ticket-share"><a class="button primary oc-wa" href="https://wa.me/?text=' + encodeURIComponent('Bora jogar BRASFC online comigo? Entra na minha carreira "' + c.name + '": ' + inviteLink(c.inviteCode)) + '" target="_blank" rel="noopener">Enviar no WhatsApp</a>' + button("Copiar link", "online-oc-copy", inviteLink(c.inviteCode), "small") + button("Copiar código", "online-oc-copy", c.inviteCode, "small") + '<small class="ol-hint">Quem abrir o link cai direto nesta sala (se não tiver conta, cria na hora e entra).</small></div></div>' : "";
     return '<section class="ocw oc-lobby"><div class="ocw-hero slim"><div><small class="ocw-kicker">' + (c.status === "lobby" ? "Sala de espera" : "Carreira") + "</small><h2>" + esc(c.name) + "</h2><p>" + esc(modeText(c)) + " · " + (c.halfSeconds || 30) + "s por tempo · " + esc(c.countries.map(countryName).join(", ")) + '</p></div><div class="ocw-hero-actions">' + button("Voltar", "online-oc-back", "", "small") + "</div></div>" + ticket + "<h3>Treinadores <small>" + c.coaches.length + "/" + c.maxCoaches + '</small></h3><ul class="ocw-seats">' + seats + "</ul>" + (c.status === "lobby" ? "<h3>" + ((me == null ? void 0 : me.clubId) ? "Trocar de clube" : "Escolha seu clube") + "</h3>" + clubSelector(c, taken, me) : "") + '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField("oc-admin-duration", c.halfSeconds) + button("Salvar duração", "online-oc-duration", c.id, "small primary") + "</div>" : "") + actions + "</div></section>";
   }
+  function deleteView() {
+    const c = lobby.careers.find((x) => x.id === lobby.deleting);
+    if (!c) {
+      lobby.deleting = null;
+      return "";
+    }
+    const typed = O()._ui.form["oc-delete-name"] || "";
+    const others = c.coaches.filter((x) => !x.me).length;
+    return '<section class="ocw oc-delete"><div class="ocw-hero slim"><div><small class="ocw-kicker">Excluir liga</small><h2>' + esc(c.name) + '</h2></div><div class="ocw-hero-actions">' + button("Cancelar", "online-oc-delete-cancel", "", "small") + '</div></div><form class="ol-form ocw-form oc-delete-form" onsubmit="return false"><div class="ocw-danger" role="alert"><b>Esta ação não tem volta.</b><p>A liga some para ' + (others ? "você e mais " + others + (others === 1 ? " treinador" : " treinadores") : "você") + ", com " + (c.status === "running" ? "a temporada, o elenco, o calendário e todo o progresso" : "a sala e as escolhas de clube") + '. A sua conta e as outras ligas não mudam.</p></div><label class="field"><span>Digite <b>' + esc(c.name) + '</b> para confirmar</span><input data-online="oc-delete-name" data-input="oc-delete-name" autocomplete="off" maxlength="40" value="' + esc(typed) + '"></label><div class="ocw-step-nav">' + button("Cancelar", "online-oc-delete-cancel", "", "") + button("Excluir para sempre", "online-oc-delete-go", c.id, "danger") + "</div></form></section>";
+  }
   function section(page) {
     style();
+    if (lobby.deleting) {
+      const view = deleteView();
+      if (view) return view;
+    }
     if (!lobby.loaded) return '<div class="group"><div class="group-head"><h2>Carreiras online</h2></div><p class="empty">Carregando…</p></div>';
     return lobby.view === "lobby" && lobby.open ? lobbyView() : page === "join" ? joinView() : page === "new" || lobby.view === "new" ? createView() : globalThis.BrasfcOnlineHub ? globalThis.BrasfcOnlineHub.page() : listView();
   }
@@ -34832,7 +34984,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     lobby.perDay = 3;
   }
   async function act(action, data) {
-    var _a, _b, _c, _d, _e, _f, _g, _h;
+    var _a, _b, _c, _d, _e, _f, _g, _h, _i;
     switch (action) {
       case "online-oc-new":
         O()._ui.page = "new";
@@ -34862,10 +35014,45 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         closeLobby();
         rerender();
         return true;
+      case "online-oc-delete":
+        lobby.deleting = data;
+        O()._ui.form["oc-delete-name"] = "";
+        O().rerender();
+        toTop();
+        return true;
+      case "online-oc-delete-cancel":
+        lobby.deleting = null;
+        O().rerender();
+        return true;
+      case "online-oc-delete-go": {
+        const c = lobby.careers.find((x) => x.id === data);
+        const typed = formVal("oc-delete-name");
+        if (!c) {
+          lobby.deleting = null;
+          O().rerender();
+          return true;
+        }
+        if (typed.trim().toLowerCase() !== c.name.trim().toLowerCase()) {
+          (_b = app == null ? void 0 : app.announce) == null ? void 0 : _b.call(app, "Digite o nome da liga exatamente como aparece para confirmar.");
+          return true;
+        }
+        await busy("Excluindo liga…", async () => {
+          var _a2, _b2;
+          await call("POST", `/v1/careers/${c.id}/delete`, { body: { confirm: typed } });
+          lobby.deleting = null;
+          closeLobby();
+          O()._ui.page = "leagues";
+          lobby.careers = lobby.careers.filter((x) => x.id !== c.id);
+          (_a2 = app == null ? void 0 : app.forget) == null ? void 0 : _a2.call(app, c.id);
+          await refresh();
+          (_b2 = app == null ? void 0 : app.announce) == null ? void 0 : _b2.call(app, 'Liga "' + c.name + '" excluída.');
+        });
+        return true;
+      }
       case "online-oc-country":
         if (lobby.picks.has(data)) lobby.picks.delete(data);
         else if (lobby.picks.size < 8) lobby.picks.add(data);
-        else (_b = app == null ? void 0 : app.announce) == null ? void 0 : _b.call(app, "No máximo 8 países por carreira.");
+        else (_c = app == null ? void 0 : app.announce) == null ? void 0 : _c.call(app, "No máximo 8 países por carreira.");
         rerender();
         return true;
       case "online-oc-mode":
@@ -34910,7 +35097,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return true;
       }
       case "online-oc-direct": {
-        const id = (_c = field("oc-direct-club")) == null ? void 0 : _c.value;
+        const id = (_d = field("oc-direct-club")) == null ? void 0 : _d.value;
         if (selector(lobby.open).list.some((x) => x.id === id)) lobby.clubId = id;
         rerender();
         return true;
@@ -34931,7 +35118,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return true;
       }
       case "online-oc-join": {
-        const body = { code: (_d = field("oc-code")) == null ? void 0 : _d.value, coachName: (_e = field("oc-coach")) == null ? void 0 : _e.value };
+        const body = { code: (_e = field("oc-code")) == null ? void 0 : _e.value, coachName: (_f = field("oc-coach")) == null ? void 0 : _f.value };
         await busy("Entrando…", async () => {
           var _a2;
           const made = (await call("POST", "/v1/careers/join", { body })).data;
@@ -34955,9 +35142,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         const what = data.startsWith("http") ? "Link" : "Código";
         try {
           await navigator.clipboard.writeText(data);
-          (_f = app == null ? void 0 : app.announce) == null ? void 0 : _f.call(app, what + " copiado.");
+          (_g = app == null ? void 0 : app.announce) == null ? void 0 : _g.call(app, what + " copiado.");
         } catch {
-          (_g = app == null ? void 0 : app.announce) == null ? void 0 : _g.call(app, "Copie: " + data);
+          (_h = app == null ? void 0 : app.announce) == null ? void 0 : _h.call(app, "Copie: " + data);
         }
         return true;
       }
@@ -34977,7 +35164,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         });
         return true;
       case "online-oc-duration": {
-        const duration = Number((_h = field("oc-admin-duration")) == null ? void 0 : _h.value);
+        const duration = Number((_i = field("oc-admin-duration")) == null ? void 0 : _i.value);
         await busy("Salvando duração…", async () => {
           lobby.open = await settings(data, duration);
         });
@@ -35335,10 +35522,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     var _a;
     const l = c.live, card = l == null ? void 0 : l.card, me = c.coaches.find((x) => x.me);
     const h = C().hub();
-    if (!card) return '<article class="og-feature slim"><div class="og-feature-top"><span class="og-tag">' + esc(c.name) + "</span>" + clockLine(c) + "</div><h2>" + esc(((_a = h.clubInfo(c, me == null ? void 0 : me.clubId)) == null ? void 0 : _a.name) || "Sua carreira") + '</h2><p class="og-dim">Abra a liga para ver o próximo jogo.</p><footer>' + button(icon("play") + "Jogar", "online-oc-play", c.id, "primary og-cta") + "</footer></article>";
+    if (!card) return '<article class="og-feature slim"><div class="og-feature-top"><span class="og-tag">' + esc(c.name) + "</span>" + clockLine(c) + "</div><h2>" + esc(((_a = h.clubInfo(c, me == null ? void 0 : me.clubId)) == null ? void 0 : _a.name) || "Sua carreira") + '</h2><p class="og-dim">Abra a liga para ver o próximo jogo.</p><footer>' + button(icon("play") + "Jogar", "online-oc-play", c.id, "primary og-cta") + delBtn(c) + "</footer></article>";
     const next = card.next, rc = rivalCoach(c);
     const versus = next ? '<div class="og-versus"><div class="og-side">' + crestFor(c, card.clubId, card.club, card.color, "xl") + "<b>" + esc(card.club) + "</b><small>" + esc((me == null ? void 0 : me.name) || "Você") + '</small></div><div class="og-vs"><small>' + esc(next.comp || "Partida") + (next.stage ? " · " + esc(next.stage) : "") + "</small><b>×</b><small>" + (next.home ? "Em casa" : "Fora") + '</small></div><div class="og-side">' + crestFor(c, next.rivalId, next.rival, next.rivalColor, "xl") + "<b>" + esc(next.rival) + "</b><small" + (rc ? ' class="human"' : "") + ">" + esc(rc || "Computador") + "</small></div></div>" : '<div class="og-versus solo"><div class="og-side">' + crestFor(c, card.clubId, card.club, card.color, "xl") + "<b>" + esc(card.club) + "</b><small>" + esc((me == null ? void 0 : me.name) || "") + "</small></div></div>";
-    return '<article class="og-feature" style="--club:' + esc(/^#[0-9a-f]{6}$/i.test(card.color || "") ? card.color : "#1c7f6c") + '"><div class="og-feature-glow" aria-hidden="true"></div><div class="og-feature-top"><span class="og-tag">' + icon("bell", 14) + 'Próximo compromisso</span><span class="og-tag ghost">' + esc(c.name) + "</span>" + clockLine(c) + "</div>" + versus + '<div class="og-stats"><div><small>Posição</small><b>' + (card.rank ? card.rank + "º" : "–") + "</b><span>" + (card.size ? "de " + card.size + " · " : "") + esc(card.league) + "</span></div><div><small>Pontos</small><b>" + card.points + "</b><span>" + card.games + (card.games === 1 ? " jogo" : " jogos") + "</span></div><div><small>Forma</small>" + formDots(card.form) + "</div><div><small>Caixa</small><b>" + short(card.budget) + "</b><span>Temporada " + esc(l.year) + "</span></div></div><footer>" + button(icon("play") + (l.live ? "Assistir ao vivo" : "Jogar"), "online-oc-play", c.id, "primary og-cta") + (l.onlineCount > 1 ? '<span class="og-pill on">' + icon("users", 14) + (l.onlineCount - 1) + " online agora</span>" : "") + (l.offers ? '<span class="og-pill warn">' + l.offers + " proposta" + (l.offers > 1 ? "s" : "") + "</span>" : "") + "</footer></article>";
+    return '<article class="og-feature" style="--club:' + esc(/^#[0-9a-f]{6}$/i.test(card.color || "") ? card.color : "#1c7f6c") + '"><div class="og-feature-glow" aria-hidden="true"></div><div class="og-feature-top"><span class="og-tag">' + icon("bell", 14) + 'Próximo compromisso</span><span class="og-tag ghost">' + esc(c.name) + "</span>" + clockLine(c) + "</div>" + versus + '<div class="og-stats"><div><small>Posição</small><b>' + (card.rank ? card.rank + "º" : "–") + "</b><span>" + (card.size ? "de " + card.size + " · " : "") + esc(card.league) + "</span></div><div><small>Pontos</small><b>" + card.points + "</b><span>" + card.games + (card.games === 1 ? " jogo" : " jogos") + "</span></div><div><small>Forma</small>" + formDots(card.form) + "</div><div><small>Caixa</small><b>" + short(card.budget) + "</b><span>Temporada " + esc(l.year) + "</span></div></div><footer>" + button(icon("play") + (l.live ? "Assistir ao vivo" : "Jogar"), "online-oc-play", c.id, "primary og-cta") + (l.onlineCount > 1 ? '<span class="og-pill on">' + icon("users", 14) + (l.onlineCount - 1) + " online agora</span>" : "") + (l.offers ? '<span class="og-pill warn">' + l.offers + " proposta" + (l.offers > 1 ? "s" : "") + "</span>" : "") + delBtn(c) + "</footer></article>";
   }
   function careerCard(c, i) {
     var _a, _b;
@@ -35347,8 +35534,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const clubName = (card == null ? void 0 : card.club) || ((_b = h.clubInfo(c, me == null ? void 0 : me.clubId)) == null ? void 0 : _b.name) || "Seu clube";
     const next = card == null ? void 0 : card.next;
     const faces = c.coaches.slice(0, 5).map((x) => h.face(x.name, x.me ? " me" : "")).join("") + (c.coaches.length > 5 ? '<span class="ocw-face more">+' + (c.coaches.length - 5) + "</span>" : "");
-    return '<article class="og-card" style="--club:' + esc(color) + ";--d:" + Math.min(i, 10) * 40 + 'ms"><header>' + crestFor(c, me == null ? void 0 : me.clubId, clubName, color, "large") + "<div><b>" + esc(clubName) + "</b><small>" + esc(c.name) + "</small></div>" + ((l == null ? void 0 : l.live) ? '<span class="og-pill on">' + icon("live", 12) + "Ao vivo</span>" : "") + '</header><div class="og-card-line"><span>' + ((card == null ? void 0 : card.rank) ? "<b>" + card.rank + "º</b> " + esc(card.league) : esc(c.countries.map(h.countryName).join(" · "))) + "</span>" + (card ? formDots(card.form) : "") + "</div>" + (next ? '<div class="og-next"><small>Próximo</small>' + crestFor(c, next.rivalId, next.rival, next.rivalColor, "tiny") + "<span>" + (next.home ? "" : "@ ") + esc(next.rival) + "</span><small>" + esc(next.comp) + "</small></div>" : "") + '<div class="og-card-foot"><span class="ocw-faces">' + faces + "</span>" + clockLine(c) + "</div><footer>" + button((l == null ? void 0 : l.live) ? "Assistir" : "Jogar", "online-oc-play", c.id, "primary og-cta") + "</footer></article>";
+    return '<article class="og-card" style="--club:' + esc(color) + ";--d:" + Math.min(i, 10) * 40 + 'ms"><header>' + crestFor(c, me == null ? void 0 : me.clubId, clubName, color, "large") + "<div><b>" + esc(clubName) + "</b><small>" + esc(c.name) + "</small></div>" + ((l == null ? void 0 : l.live) ? '<span class="og-pill on">' + icon("live", 12) + "Ao vivo</span>" : "") + '</header><div class="og-card-line"><span>' + ((card == null ? void 0 : card.rank) ? "<b>" + card.rank + "º</b> " + esc(card.league) : esc(c.countries.map(h.countryName).join(" · "))) + "</span>" + (card ? formDots(card.form) : "") + "</div>" + (next ? '<div class="og-next"><small>Próximo</small>' + crestFor(c, next.rivalId, next.rival, next.rivalColor, "tiny") + "<span>" + (next.home ? "" : "@ ") + esc(next.rival) + "</span><small>" + esc(next.comp) + "</small></div>" : "") + '<div class="og-card-foot"><span class="ocw-faces">' + faces + "</span>" + clockLine(c) + "</div><footer>" + button((l == null ? void 0 : l.live) ? "Assistir" : "Jogar", "online-oc-play", c.id, "primary og-cta") + delBtn(c) + "</footer></article>";
   }
+  const delBtn = (c) => c.owner ? button("Excluir", "online-oc-delete", c.id, "small ghost og-del") : "";
   function roomCard(c, i) {
     var _a;
     const h = C().hub(), me = c.coaches.find((x) => x.me), chosen = c.coaches.filter((x) => x.clubId).length;
@@ -35356,7 +35544,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const x = c.coaches[k];
       return x ? h.face(x.name, (x.me ? " me" : "") + (x.clubId ? "" : " wait")) : '<span class="ocw-face ghost">+</span>';
     }).join("");
-    return '<article class="og-room" style="--d:' + Math.min(i, 10) * 40 + 'ms"><header><span class="og-tag">' + icon("users", 14) + "Sala de espera</span>" + (c.owner ? '<span class="og-tag ghost">Você criou</span>' : "") + "</header><h3>" + esc(c.name) + '</h3><p class="og-dim">' + esc(c.countries.map(h.countryName).join(" · ")) + " · " + esc(h.modeText(c)) + '</p><div class="og-seats">' + seats + '</div><p class="og-dim">' + c.coaches.length + "/" + c.maxCoaches + " treinadores · " + chosen + " com clube</p><footer>" + ((me == null ? void 0 : me.clubId) ? '<span class="og-pill ok">' + icon("check", 12) + esc(((_a = h.clubInfo(c, me.clubId)) == null ? void 0 : _a.name) || "Clube escolhido") + "</span>" : '<span class="og-pill warn">Sem clube</span>') + button("Abrir sala", "online-oc-lobby", c.id, "og-cta") + "</footer></article>";
+    return '<article class="og-room" style="--d:' + Math.min(i, 10) * 40 + 'ms"><header><span class="og-tag">' + icon("users", 14) + "Sala de espera</span>" + (c.owner ? '<span class="og-tag ghost">Você criou</span>' : "") + "</header><h3>" + esc(c.name) + '</h3><p class="og-dim">' + esc(c.countries.map(h.countryName).join(" · ")) + " · " + esc(h.modeText(c)) + '</p><div class="og-seats">' + seats + '</div><p class="og-dim">' + c.coaches.length + "/" + c.maxCoaches + " treinadores · " + chosen + " com clube</p><footer>" + ((me == null ? void 0 : me.clubId) ? '<span class="og-pill ok">' + icon("check", 12) + esc(((_a = h.clubInfo(c, me.clubId)) == null ? void 0 : _a.name) || "Clube escolhido") + "</span>" : '<span class="og-pill warn">Sem clube</span>') + button("Abrir sala", "online-oc-lobby", c.id, "og-cta") + delBtn(c) + "</footer></article>";
   }
   function pendingList(items) {
     if (!items.length) return "";
@@ -36224,7 +36412,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -37201,7 +37389,52 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const kind = (_a2 = career.cups[match.comp]) == null ? void 0 : _a2.kind;
     return kind === "nacional" ? ["copa", "Copa"] : kind === "estadual" || kind === "regional" ? ["copa", "Est."] : kind === "selecoes" ? ["intl", "Sel."] : ["intl", "Intl"];
   }
+  let ogAgendaComp = "";
+  function ogAgenda(club) {
+    const cupsNow = V2.cupFixtures(career, true).filter((match) => match.home === club.id || match.away === club.id);
+    const played = clubResults(club);
+    const future = career.complete ? [] : [...cupsNow, ...career.fixtures.filter((fixture) => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))].sort((x, y) => x.week - y.week);
+    const all = [...played, ...future];
+    if (!all.length) return '<div class="board-head"><h1>Agenda</h1></div><div class="og-empty-note">Nenhuma partida marcada nesta temporada.</div>';
+    const comps = [...new Map(all.map((match) => [match.comp, { id: match.comp, tag: compTag(match), name: compName(match) }])).values()];
+    if (ogAgendaComp && !comps.some((c) => c.id === ogAgendaComp)) ogAgendaComp = "";
+    const pick = (list) => ogAgendaComp ? list.filter((match) => match.comp === ogAgendaComp) : list;
+    const results = pick(played), next = pick(future);
+    const wins = results.filter((m) => outcome(m, club.id) === "V").length, draws = results.filter((m) => outcome(m, club.id) === "E").length, losses = results.length - wins - draws;
+    const goals = results.reduce((acc, m) => {
+      const home2 = m.home === club.id;
+      acc[0] += home2 ? m.hg : m.ag;
+      acc[1] += home2 ? m.ag : m.hg;
+      return acc;
+    }, [0, 0]);
+    const rate = results.length ? Math.round((wins * 3 + draws) / (results.length * 3) * 100) : 0;
+    const coachOf2 = (id2) => {
+      var _a2;
+      return ((_a2 = career.coaches.find((c) => (c == null ? void 0 : c.clubId) === id2)) == null ? void 0 : _a2.name) || "";
+    };
+    const card = (match, done) => {
+      const home2 = match.home === club.id, rival = career.clubs[home2 ? match.away : match.home] || { name: "?" };
+      const [cls, tag] = compTag(match), res = done ? outcome(match, club.id) : "";
+      const human = coachOf2(rival.id);
+      const mine = home2 ? match.hg : match.ag, theirs = home2 ? match.ag : match.hg;
+      return '<li class="og-match' + (done ? " done res-" + res : "") + (!done && match.week === career.week ? " now" : "") + '"><span class="og-match-when"><b>' + esc(dateOf(match.week)) + "</b><small>" + esc(fixtureRound(match) || "Semana " + match.week) + '</small></span><span class="og-match-comp ' + cls + '" title="' + esc(compName(match)) + '">' + tag + '</span><span class="og-match-rival">' + crest(rival, "tiny") + "<span><b>" + esc(rival.name) + "</b><small>" + (home2 ? "Em casa" : "Fora") + (human ? " · " + esc(human) : "") + "</small></span></span>" + (done ? '<span class="og-match-score"><b>' + mine + "–" + theirs + "</b>" + (match.forfeit ? "<small>WO</small>" : match.penaltyWinner ? "<small>pên.</small>" : "") + '</span><span class="og-res r-' + res + '">' + res + "</span>" : '<span class="og-match-score up">' + (match.week === career.week ? "Próximo" : "—") + "</span><span></span>") + "</li>";
+    };
+    const lead = next[0];
+    let hero = "";
+    if (lead) {
+      const home2 = lead.home === club.id, rival = career.clubs[home2 ? lead.away : lead.home] || { name: "?" };
+      const side = (team) => {
+        const who = coachOf2(team.id);
+        return "<small" + (who ? ' class="human"' : "") + ">" + esc(who || "Computador") + "</small>";
+      };
+      hero = '<section class="og-feature og-agenda-hero"><div class="og-feature-glow" aria-hidden="true"></div><small class="og-kicker">' + (lead.week === career.week ? "Próximo jogo" : "Próximo compromisso") + " · " + esc(compName(lead)) + (fixtureRound(lead) ? " · " + esc(fixtureRound(lead)) : "") + '</small><div class="og-versus"><span class="og-side">' + crest(home2 ? club : rival, "xl") + "<b>" + esc((home2 ? club : rival).name) + "</b>" + side(home2 ? club : rival) + '</span><span class="og-vs"><b>×</b><small>' + esc(dateOf(lead.week)) + "</small>" + (lead.week === career.week ? "<em data-world-countdown>" + esc(onlineCountdown()) + "</em>" : "") + '</span><span class="og-side">' + crest(home2 ? rival : club, "xl") + "<b>" + esc((home2 ? rival : club).name) + "</b>" + side(home2 ? rival : club) + "</span></div><footer>" + btn(icon("lineup", 18) + " Preparar escalação", "view", "lineup", lead.week === career.week ? "primary og-cta" : "og-cta") + btn("Ver " + esc(compName(lead)), "og-comp-open", lead.comp) + "</footer></section>";
+    }
+    const chips = '<div class="og-chips" role="tablist" aria-label="Competição">' + [{ id: "", tag: ["", "Todas"], name: "Todas" }, ...comps].map((c) => '<button type="button" role="tab" class="og-chip' + (ogAgendaComp === c.id ? " on" : "") + '" aria-selected="' + (ogAgendaComp === c.id) + '" data-action="og-agenda-comp" data-value="' + esc(c.id) + '">' + esc(c.id ? c.name : "Todas") + "</button>").join("") + "</div>";
+    const kpis = '<div class="og-kpis"><div><small>Jogos</small><b>' + results.length + "<em>/" + (results.length + next.length) + "</em></b></div><div><small>Campanha</small><b>" + wins + "V " + draws + "E " + losses + "D</b></div><div><small>Aproveitamento</small><b>" + rate + '%</b><i class="og-meter"><i style="width:' + rate + '%"></i></i></div><div><small>Gols</small><b>' + goals[0] + "<em> pró</em> · " + goals[1] + "<em> contra</em></b></div></div>";
+    return '<div class="og-page og-agenda"><div class="board-head"><h1>Agenda</h1></div>' + hero + kpis + chips + '<div class="og-cols"><section class="og-panel"><h3>Próximos jogos <small>' + next.length + "</small></h3>" + (next.length ? '<ol class="og-matches">' + next.map((m) => card(m, false)).join("") + "</ol>" : '<p class="og-empty-note">Sem jogos marcados.</p>') + '</section><section class="og-panel"><h3>Resultados <small>' + results.length + "</small></h3>" + (results.length ? '<ol class="og-matches">' + results.slice().reverse().map((m) => card(m, true)).join("") + "</ol>" : '<p class="og-empty-note">A temporada ainda não começou.</p>') + "</section></div></div>";
+  }
   function agenda(club) {
+    if (online) return ogAgenda(club);
     const cupsNow = V2.cupFixtures(career, true).filter((match) => match.home === club.id || match.away === club.id);
     const played = clubResults(club).map((match) => ({ match, played: true }));
     const future = career.complete ? [] : [...cupsNow, ...career.fixtures.filter((fixture) => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))].sort((x, y) => x.week - y.week).map((match) => ({ match, played: false }));
@@ -37369,11 +37602,34 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const extra = result.penalties ? '<small class="pg-pens">Pênaltis ' + result.penalties[0] + "–" + result.penalties[1] + "</small>" : result.extraTime ? '<small class="pg-pens">Prorrogação</small>' : "";
     return '<div class="board-head"><h1>Fim de jogo</h1><div class="head-facts"><span>' + esc(compName({ ...result, cup: !career.leagues[result.comp] })) + (round ? " · " + esc(round) : "") + "</span>" + (result.stadium ? "<span>" + esc(result.stadium) + (result.crowd ? " · " + Number(result.crowd).toLocaleString("pt-BR") + " torcedores" : "") + "</span>" : "") + '</div></div><div class="postgame fill' + (fresh ? " pg-anim" : "") + '"><section class="panel pg-score pg-' + verdict + '"><div class="pg-team">' + crest(home2, "xl") + "<b>" + esc(home2.name) + '</b></div><div class="pg-mid"><span class="pg-word">' + word + '</span><strong><span data-pg-count="' + result.hg + '">' + result.hg + '</span><i>×</i><span data-pg-count="' + result.ag + '">' + result.ag + "</span></strong>" + extra + '</div><div class="pg-team">' + crest(away, "xl") + "<b>" + esc(away.name) + "</b></div>" + goals + '<button type="button" class="pg-more" data-action="postgame-more" aria-expanded="' + postMore + '">' + (postMore ? "Menos detalhes" : "Mais detalhes") + " <i>" + (postMore ? "▴" : "▾") + "</i></button></section>" + (postMore ? '<div class="pg-cols"><section class="panel pg-events"><h3>Lances da partida</h3>' + timeline + "</section>" + (st ? '<section class="panel pg-stats"><h3>Estatísticas</h3><ul>' + statRow("Posse de bola", "possession", "%") + statRow("Finalizações", "shots") + statRow("No gol", "onTarget") + statRow("Escanteios", "corners") + statRow("Faltas", "fouls") + statRow("Amarelos", "yellows") + statRow("Vermelhos", "reds") + "</ul></section>" : "") + "</div>" : "") + (table ? '<section class="panel pg-table"><h3>' + esc(table.title) + "</h3>" + table.body + "</section>" : "") + '<div class="pg-actions">' + btn("Continuar " + icon("play", 15), "postgame-done", "", "primary") + "</div></div>";
   }
+  function ogTablesHead(club, selectedId) {
+    var _a2;
+    const own = club.country + "-" + club.division;
+    const mine = [career.leagues[own], ...clubCups(club.id)].filter(Boolean);
+    const tabs = '<div class="og-chips" role="tablist" aria-label="Suas competições">' + mine.map((c) => '<button type="button" role="tab" class="og-chip' + (c.id === selectedId ? " on" : "") + '" aria-selected="' + (c.id === selectedId) + '" data-action="og-comp-open" data-value="' + esc(c.id) + '">' + esc(c.name) + "</button>").join("") + "</div>";
+    let campaign = "";
+    const league = career.leagues[selectedId];
+    if ((_a2 = league == null ? void 0 : league.table) == null ? void 0 : _a2[club.id]) {
+      const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
+      const at = rows.findIndex((r) => r.id === club.id), me = rows[at], top = rows[0];
+      const games = me.games || 0;
+      const lower = career.leagues[league.country + "-" + (league.division + 1)];
+      const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
+      const gap = at ? top.points - me.points + " pts do líder" : rows[1] ? "Líder · " + (me.points - rows[1].points) + " pts à frente" : "Líder";
+      const zone = down && at >= rows.length - down ? '<span class="og-pill warn">Zona de rebaixamento</span>' : down && at >= rows.length - down - 2 ? '<span class="og-pill warn">Perto da zona</span>' : at === 0 ? '<span class="og-pill ok">Na liderança</span>' : "";
+      const form = clubResults(club).filter((m) => m.comp === league.id).slice(-5).map((m) => outcome(m, club.id));
+      campaign = '<section class="og-campaign"><div class="og-campaign-rank"><small>Posição</small><b>' + (at + 1) + "º</b><em>de " + rows.length + '</em></div><div class="og-campaign-facts"><div><small>Pontos</small><b>' + me.points + "</b></div><div><small>Jogos</small><b>" + (games || 0) + "</b></div><div><small>Saldo</small><b>" + ((me.gf ?? 0) - (me.ga ?? 0) > 0 ? "+" : "") + ((me.gf ?? 0) - (me.ga ?? 0)) + '</b></div><div><small>Forma</small><b class="og-form">' + (form.length ? form.map((r) => '<i class="r-' + r + '">' + r + "</i>").join("") : "—") + '</b></div></div><div class="og-campaign-note"><span>' + esc(gap) + "</span>" + zone + "</div></section>";
+    } else if (career.cups[selectedId]) {
+      const status = cupStatus(career.cups[selectedId], club.id);
+      if (status) campaign = '<section class="og-campaign cup"><div class="og-campaign-note"><span>' + esc(career.cups[selectedId].name) + "</span><b>" + esc(status) + "</b></div></section>";
+    }
+    return '<div class="board-head og-tables-head"><h1>Competições</h1><label class="field inline">Outras' + competitionSelect(selectedId) + "</label></div>" + tabs + campaign;
+  }
   function tables(club) {
     var _a2, _b2;
     const own = club ? club.country + "-" + club.division : Object.keys(career.leagues)[0];
     const cup = career.cups[currentCompetition];
-    const head = '<div class="board-head"><h1>Competições</h1><label class="field inline">Competição' + competitionSelect(cup ? cup.id : career.leagues[currentCompetition] ? currentCompetition : own) + "</label></div>";
+    const head = online && club ? ogTablesHead(club, cup ? cup.id : career.leagues[currentCompetition] ? currentCompetition : own) : '<div class="board-head"><h1>Competições</h1><label class="field inline">Competição' + competitionSelect(cup ? cup.id : career.leagues[currentCompetition] ? currentCompetition : own) + "</label></div>";
     if (cup) return head + cupView(club, cup);
     const league = career.leagues[currentCompetition] || career.leagues[own];
     const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
@@ -37844,7 +38100,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     finFresh = false;
     const kpi = (target, kind, label, value, sub, cls = "", extra = "") => '<button type="button" class="fin-kpi' + (target === tab ? " on" : "") + '" data-umx-press data-action="finance-tab" data-value="' + target + '" style="--k:' + finColor(kind) + '"><span class="fin-kpi-ico">' + finIcon(kind, 18) + "</span><small>" + label + "</small>" + value + '<em class="' + cls + '">' + sub + "</em>" + extra + "</button>";
     const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
-    return '<div class="fin' + (fresh ? " fin-fresh" : "") + '"><section class="fin-hero tone-' + health.tone + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="fin-balance"><small>Saldo em caixa</small>' + countMoney(club.budget, club.budget < 0 ? "negative" : "") + '<span class="fin-delta ' + (delta >= 0 ? "up" : "down") + '">' + (delta ? (delta > 0 ? "▲ +" : "▼ ") + short(delta) + " na última rodada" : "Sem variação") + "</span>" + finSpark(club) + '</div><div class="fin-health"><span class="fin-gauge" style="--v:' + health.score + '"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="' + health.score + ' 100" transform="rotate(-90 60 60)"/></svg><b>' + health.score + "</b><small>de 100</small></span><div><small>Saúde financeira</small><strong>" + health.label + "</strong><p>" + esc(health.tip) + '</p></div></div><div class="fin-forecast"><small>Projeção no fim da temporada</small>' + countMoney(projection.projected, projection.projected < 0 ? "negative" : "positive") + '<div class="fin-flow"><span><i class="in"></i>Entra ' + short(projection.income) + '/rodada</span><span><i class="out"></i>Sai ' + short(projection.recurring) + '/rodada</span></div><div class="fin-balance-bar"><i class="in" style="flex:' + Math.max(1, projection.income) + '"></i><i class="out" style="flex:' + Math.max(1, projection.recurring) + '"></i></div><em>' + count(projection.rounds, "rodada restante", "rodadas restantes") + (health.debt ? " · dívida " + short(health.debt) : "") + '</em></div></section><div class="fin-kpis">' + kpi("resumo", "vendas", "Receitas na temporada", countMoney(income, "positive", "short"), pctOf(income, income - costs) + "% do movimento", "positive") + kpi("resumo", "compras", "Despesas na temporada", countMoney(costs, "negative", "short"), "resultado " + (income + costs >= 0 ? "+" : "") + short(income + costs), income + costs >= 0 ? "positive" : "negative") + kpi("contratos", "salarios", "Folha mensal", countMoney(monthly(V2.wagesOf(club)), "", "short"), expiring ? count(expiring, "contrato vencendo", "contratos vencendo") : "Contratos em dia", expiring ? "negative" : "", alerts.contratos ? '<i class="alert-dot"></i>' : "") + kpi("estadio", "bilheteria", "Público médio", '<b class="fin-count">' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>", "ingresso " + money(V2.ticketPrice(club)), "", avg ? bar(avg, V2.capacityOf(club)) : "") + kpi("patrocinio", "patrocinio", "Patrocínios", '<b class="fin-count">' + short(sponsorTotal) + "</b>", "por rodada · " + count(sponsorDeals.length, "marca", "marcas") + " na camisa", alerts.patrocinio ? "negative" : "", alerts.patrocinio ? '<i class="alert-dot"></i>' : "") + kpi("emprestimos", "emprestimos", "Dívida bancária", countMoney(health.debt, health.debt ? "negative" : "", "short"), "limite " + short(V2.loanLimit(career, club)), "") + '</div><nav class="fin-tabs" style="--n:' + Object.keys(financeTabs).length + ";--at:" + Object.keys(financeTabs).indexOf(tab) + '"><span class="fin-tab-glider"></span>' + Object.entries(financeTabs).map(([id2, label]) => '<button type="button" class="fin-tab' + (id2 === tab ? " on" : "") + '" data-action="finance-tab" data-value="' + id2 + '">' + finIcon(FIN_TAB_ICONS[id2], 16) + "<span>" + label + "</span>" + (alerts[id2] ? '<i class="alert-dot"></i>' : "") + "</button>").join("") + '</nav><div class="fin-page" data-tab="' + tab + '">' + views2[tab](club) + "</div></div>";
+    return (online ? '<div class="board-head og-fin-head"><h1>Finanças</h1></div>' : "") + '<div class="fin' + (fresh ? " fin-fresh" : "") + '"><section class="fin-hero tone-' + health.tone + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="fin-balance"><small>Saldo em caixa</small>' + countMoney(club.budget, club.budget < 0 ? "negative" : "") + '<span class="fin-delta ' + (delta >= 0 ? "up" : "down") + '">' + (delta ? (delta > 0 ? "▲ +" : "▼ ") + short(delta) + " na última rodada" : "Sem variação") + "</span>" + finSpark(club) + '</div><div class="fin-health"><span class="fin-gauge" style="--v:' + health.score + '"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="' + health.score + ' 100" transform="rotate(-90 60 60)"/></svg><b>' + health.score + "</b><small>de 100</small></span><div><small>Saúde financeira</small><strong>" + health.label + "</strong><p>" + esc(health.tip) + '</p></div></div><div class="fin-forecast"><small>Projeção no fim da temporada</small>' + countMoney(projection.projected, projection.projected < 0 ? "negative" : "positive") + '<div class="fin-flow"><span><i class="in"></i>Entra ' + short(projection.income) + '/rodada</span><span><i class="out"></i>Sai ' + short(projection.recurring) + '/rodada</span></div><div class="fin-balance-bar"><i class="in" style="flex:' + Math.max(1, projection.income) + '"></i><i class="out" style="flex:' + Math.max(1, projection.recurring) + '"></i></div><em>' + count(projection.rounds, "rodada restante", "rodadas restantes") + (health.debt ? " · dívida " + short(health.debt) : "") + '</em></div></section><div class="fin-kpis">' + kpi("resumo", "vendas", "Receitas na temporada", countMoney(income, "positive", "short"), pctOf(income, income - costs) + "% do movimento", "positive") + kpi("resumo", "compras", "Despesas na temporada", countMoney(costs, "negative", "short"), "resultado " + (income + costs >= 0 ? "+" : "") + short(income + costs), income + costs >= 0 ? "positive" : "negative") + kpi("contratos", "salarios", "Folha mensal", countMoney(monthly(V2.wagesOf(club)), "", "short"), expiring ? count(expiring, "contrato vencendo", "contratos vencendo") : "Contratos em dia", expiring ? "negative" : "", alerts.contratos ? '<i class="alert-dot"></i>' : "") + kpi("estadio", "bilheteria", "Público médio", '<b class="fin-count">' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>", "ingresso " + money(V2.ticketPrice(club)), "", avg ? bar(avg, V2.capacityOf(club)) : "") + kpi("patrocinio", "patrocinio", "Patrocínios", '<b class="fin-count">' + short(sponsorTotal) + "</b>", "por rodada · " + count(sponsorDeals.length, "marca", "marcas") + " na camisa", alerts.patrocinio ? "negative" : "", alerts.patrocinio ? '<i class="alert-dot"></i>' : "") + kpi("emprestimos", "emprestimos", "Dívida bancária", countMoney(health.debt, health.debt ? "negative" : "", "short"), "limite " + short(V2.loanLimit(career, club)), "") + '</div><nav class="fin-tabs" style="--n:' + Object.keys(financeTabs).length + ";--at:" + Object.keys(financeTabs).indexOf(tab) + '"><span class="fin-tab-glider"></span>' + Object.entries(financeTabs).map(([id2, label]) => '<button type="button" class="fin-tab' + (id2 === tab ? " on" : "") + '" data-action="finance-tab" data-value="' + id2 + '">' + finIcon(FIN_TAB_ICONS[id2], 16) + "<span>" + label + "</span>" + (alerts[id2] ? '<i class="alert-dot"></i>' : "") + "</button>").join("") + '</nav><div class="fin-page" data-tab="' + tab + '">' + views2[tab](club) + "</div></div>";
   }
   function finAfterRender() {
     const root = document.querySelector(".fin.fin-fresh");
@@ -41146,7 +41402,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     console.info("[online] Entrada na liga: " + Math.round(performance.now() - started) + " ms");
   }
   async function onlineEvent(event) {
-    var _a2, _b2, _c2;
+    var _a2, _b2, _c2, _d2;
     if (!online) return;
     if (globalThis.BRASFC_ONLINE_DEBUG) console.info("[online] evento", event.type, event.version ?? "", event.by ?? "", event.online ?? "");
     if (event.type === "latency" || event.type === "socket") {
@@ -41164,6 +41420,19 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       if ((modal == null ? void 0 : modal.type) === "online-wait") render();
       if ((live == null ? void 0 : live.online) && ((_a2 = event.live) == null ? void 0 : _a2.active)) onlineResync(event.live);
       else onlineCatchUp();
+      return;
+    }
+    if (event.type === "deleted") {
+      const gone = online.id;
+      modal = null;
+      stopLive();
+      online.queue = [];
+      online.dirty = false;
+      leaveOnline();
+      if ((onlineCache == null ? void 0 : onlineCache.id) === gone) onlineCache = null;
+      await ((_b2 = window.BrasfcOnline) == null ? void 0 : _b2.open(onlineHooks));
+      navigate("online");
+      announce("Esta liga foi excluída pelo dono.", true);
       return;
     }
     if (event.type === "play-now-vote") {
@@ -41199,7 +41468,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
     if (event.type === "live-clock") {
       onlineClock(event);
-      if (((_b2 = online.summary) == null ? void 0 : _b2.live) && !live) {
+      if (((_c2 = online.summary) == null ? void 0 : _c2.live) && !live) {
         online.summary.live.horizon = event.h;
       }
       return;
@@ -41215,7 +41484,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
     if (event.type === "changed") {
       if (event.by !== online.index) onlineApplyRemote(event);
-      if (event.by === -1 && ((_c2 = event.commands) == null ? void 0 : _c2.some((cmd) => cmd.fn === "fireCoach" && cmd.args[0] === online.index))) {
+      if (event.by === -1 && ((_d2 = event.commands) == null ? void 0 : _d2.some((cmd) => cmd.fn === "fireCoach" && cmd.args[0] === online.index))) {
         announce("A diretoria te demitiu por ausência (três dias sem aparecer). Veja as propostas de emprego.", true);
       }
       if (route === "career" && !live) render();
@@ -41338,7 +41607,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         else if (((_c2 = sum.live) == null ? void 0 : _c2.active) && (live == null ? void 0 : live.online)) onlineResync(sum.live);
         else if (!live) render();
       } catch (error) {
-        if (online === room) fail(error);
+        if (online === room) {
+          if ((error == null ? void 0 : error.code) === "career_not_found") onlineEvent({ type: "deleted" });
+          else fail(error);
+        }
       }
     })().finally(() => {
       catching = null;
@@ -41744,7 +42016,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       return (_d2 = (_c2 = (_b2 = (_a2 = activeCatalog().leagues) == null ? void 0 : _a2[code]) == null ? void 0 : _b2.divisions) == null ? void 0 : _c2.find((d) => d.number === number)) == null ? void 0 : _d2.name;
     },
     money: (value) => money(value),
-    announce: (message, error) => announce(message, error)
+    announce: (message, error) => announce(message, error),
+    forget: (id2) => {
+      if ((onlineCache == null ? void 0 : onlineCache.id) === id2) onlineCache = null;
+    }
   });
   const onlineHooks = {
     localSaves: () => saves,
@@ -42188,6 +42463,15 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       case "oc-stop-watch":
         await onlineStopWatching();
         return;
+      case "og-agenda-comp":
+        ogAgendaComp = value || "";
+        render();
+        break;
+      case "og-comp-open":
+        currentCompetition = value || "";
+        view = "tables";
+        render();
+        break;
       case "oc-switch": {
         if (!online || value === online.id) break;
         if (online.queue.length) await onlineSync();

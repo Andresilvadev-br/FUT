@@ -176,6 +176,22 @@ export async function leave(env, auth, id, target) {
   await env.DB.prepare('DELETE FROM career_members WHERE career_id = ? AND account_id = ?').bind(id, who).run();
   return { left: true };
 }
+// Excluir a liga: só o dono, em qualquer fase. Some da lista de todos, com o save e o estado da sala.
+export async function remove(env, auth, id, input) {
+  const row = await requireMember(env, id, auth.accountId);
+  if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Só quem criou a liga pode excluí-la.');
+  if (String(input?.confirm || '').trim().toLowerCase() !== String(row.name || '').trim().toLowerCase()) fail(400, 'confirm_name', 'Digite o nome da liga para confirmar.');
+  if (row.status !== 'lobby') {
+    const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
+    const res = await stub.fetch('https://sala/purge?id=' + encodeURIComponent(id), { method: 'POST', headers: { 'X-Account': auth.accountId } });
+    if (!res.ok) fail(502, 'purge_failed', 'Não foi possível apagar a sala agora. Tente de novo.');
+  }
+  await env.DB.batch([
+    env.DB.prepare('DELETE FROM career_members WHERE career_id = ?').bind(id),
+    env.DB.prepare('DELETE FROM online_careers WHERE id = ?').bind(id),
+  ]);
+  return { deleted: true, id };
+}
 export async function start(env, auth, id) {
   const row = await requireMember(env, id, auth.accountId);
   if (row.owner_id !== auth.accountId) fail(403, 'not_owner', 'Só quem criou a carreira pode começar.');

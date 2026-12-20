@@ -45,6 +45,7 @@ const routes = [
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/settings$/, async (req, env, m) => json(await careers.settings(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['PUT', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/club$/, async (req, env, m) => json(await careers.pickClub(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['DELETE', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/members\/(me|acc_[A-Za-z0-9_-]+)$/, async (req, env, m) => { const a = await auth.authenticate(req, env); return json(await careers.leave(env, a, m[1], m[2] === 'me' ? null : m[2])); }],
+  ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/delete$/, async (req, env, m) => json(await careers.remove(env, await auth.authenticate(req, env), m[1], await body(req, 8 * 1024)))],
   ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/start$/, async (req, env, m) => json(await careers.start(env, await auth.authenticate(req, env), m[1]))],
   ['GET', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/(summary|state|media)$/, async (req, env, m) => careers.room(req, env, await auth.authenticate(req, env), m[1], '/' + m[2])],
   ['POST', /^\/v1\/careers\/(car_[A-Za-z0-9_-]+)\/(commands|ready|play-now|offers)$/, async (req, env, m) => careers.room(req, env, await auth.authenticate(req, env), m[1], '/' + m[2])],
