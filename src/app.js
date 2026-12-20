@@ -1395,7 +1395,53 @@
     const kind = career.cups[match.comp]?.kind;
     return kind === 'nacional' ? ['copa', 'Copa'] : kind === 'estadual' || kind === 'regional' ? ['copa', 'Est.'] : kind === 'selecoes' ? ['intl', 'Sel.'] : ['intl', 'Intl'];
   }
+  // Agenda online (Next Generation): próximo jogo em destaque, filtro por competição, próximos e resultados.
+  let ogAgendaComp = '';
+  function ogAgenda(club) {
+    const cupsNow = V2.cupFixtures(career, true).filter(match => match.home === club.id || match.away === club.id);
+    const played = clubResults(club);
+    const future = career.complete ? [] : [...cupsNow, ...career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))].sort((x, y) => x.week - y.week);
+    const all = [...played, ...future];
+    if (!all.length) return '<div class="board-head"><h1>Agenda</h1></div><div class="og-empty-note">Nenhuma partida marcada nesta temporada.</div>';
+    const comps = [...new Map(all.map(match => [match.comp, { id: match.comp, tag: compTag(match), name: compName(match) }])).values()];
+    if (ogAgendaComp && !comps.some(c => c.id === ogAgendaComp)) ogAgendaComp = '';
+    const pick = list => ogAgendaComp ? list.filter(match => match.comp === ogAgendaComp) : list;
+    const results = pick(played), next = pick(future);
+    const wins = results.filter(m => outcome(m, club.id) === 'V').length, draws = results.filter(m => outcome(m, club.id) === 'E').length, losses = results.length - wins - draws;
+    const goals = results.reduce((acc, m) => { const home = m.home === club.id; acc[0] += home ? m.hg : m.ag; acc[1] += home ? m.ag : m.hg; return acc; }, [0, 0]);
+    const rate = results.length ? Math.round((wins * 3 + draws) / (results.length * 3) * 100) : 0;
+    const coachOf = id => career.coaches.find(c => c?.clubId === id)?.name || '';
+    const card = (match, done) => {
+      const home = match.home === club.id, rival = career.clubs[home ? match.away : match.home] || { name: '?' };
+      const [cls, tag] = compTag(match), res = done ? outcome(match, club.id) : '';
+      const human = coachOf(rival.id);
+      const mine = home ? match.hg : match.ag, theirs = home ? match.ag : match.hg;
+      return '<li class="og-match' + (done ? ' done res-' + res : '') + (!done && match.week === career.week ? ' now' : '') + '">' +
+        '<span class="og-match-when"><b>' + esc(dateOf(match.week)) + '</b><small>' + esc(fixtureRound(match) || 'Semana ' + match.week) + '</small></span>' +
+        '<span class="og-match-comp ' + cls + '" title="' + esc(compName(match)) + '">' + tag + '</span>' +
+        '<span class="og-match-rival">' + crest(rival, 'tiny') + '<span><b>' + esc(rival.name) + '</b><small>' + (home ? 'Em casa' : 'Fora') + (human ? ' · ' + esc(human) : '') + '</small></span></span>' +
+        (done ? '<span class="og-match-score"><b>' + mine + '–' + theirs + '</b>' + (match.forfeit ? '<small>WO</small>' : match.penaltyWinner ? '<small>pên.</small>' : '') + '</span><span class="og-res r-' + res + '">' + res + '</span>'
+          : '<span class="og-match-score up">' + (match.week === career.week ? 'Próximo' : '—') + '</span><span></span>') + '</li>';
+    };
+    const lead = next[0];
+    let hero = '';
+    if (lead) {
+      const home = lead.home === club.id, rival = career.clubs[home ? lead.away : lead.home] || { name: '?' };
+      const side = team => { const who = coachOf(team.id); return '<small' + (who ? ' class="human"' : '') + '>' + esc(who || 'Computador') + '</small>'; };
+      hero = '<section class="og-feature og-agenda-hero"><div class="og-feature-glow" aria-hidden="true"></div><small class="og-kicker">' + (lead.week === career.week ? 'Próximo jogo' : 'Próximo compromisso') + ' · ' + esc(compName(lead)) + (fixtureRound(lead) ? ' · ' + esc(fixtureRound(lead)) : '') + '</small>' +
+        '<div class="og-versus"><span class="og-side">' + crest(home ? club : rival, 'xl') + '<b>' + esc((home ? club : rival).name) + '</b>' + side(home ? club : rival) + '</span><span class="og-vs"><b>×</b><small>' + esc(dateOf(lead.week)) + '</small>' + (lead.week === career.week ? '<em data-world-countdown>' + esc(onlineCountdown()) + '</em>' : '') + '</span>' +
+        '<span class="og-side">' + crest(home ? rival : club, 'xl') + '<b>' + esc((home ? rival : club).name) + '</b>' + side(home ? rival : club) + '</span></div>' +
+        '<footer>' + btn(icon('lineup', 18) + ' Preparar escalação', 'view', 'lineup', lead.week === career.week ? 'primary og-cta' : 'og-cta') + btn('Ver ' + esc(compName(lead)), 'og-comp-open', lead.comp) + '</footer></section>';
+    }
+    const chips = '<div class="og-chips" role="tablist" aria-label="Competição">' + [{ id: '', tag: ['', 'Todas'], name: 'Todas' }, ...comps].map(c => '<button type="button" role="tab" class="og-chip' + (ogAgendaComp === c.id ? ' on' : '') + '" aria-selected="' + (ogAgendaComp === c.id) + '" data-action="og-agenda-comp" data-value="' + esc(c.id) + '">' + esc(c.id ? c.name : 'Todas') + '</button>').join('') + '</div>';
+    const kpis = '<div class="og-kpis"><div><small>Jogos</small><b>' + results.length + '<em>/' + (results.length + next.length) + '</em></b></div><div><small>Campanha</small><b>' + wins + 'V ' + draws + 'E ' + losses + 'D</b></div>' +
+      '<div><small>Aproveitamento</small><b>' + rate + '%</b><i class="og-meter"><i style="width:' + rate + '%"></i></i></div><div><small>Gols</small><b>' + goals[0] + '<em> pró</em> · ' + goals[1] + '<em> contra</em></b></div></div>';
+    return '<div class="og-page og-agenda"><div class="board-head"><h1>Agenda</h1></div>' + hero + kpis + chips +
+      '<div class="og-cols"><section class="og-panel"><h3>Próximos jogos <small>' + next.length + '</small></h3>' + (next.length ? '<ol class="og-matches">' + next.map(m => card(m, false)).join('') + '</ol>' : '<p class="og-empty-note">Sem jogos marcados.</p>') + '</section>' +
+      '<section class="og-panel"><h3>Resultados <small>' + results.length + '</small></h3>' + (results.length ? '<ol class="og-matches">' + results.slice().reverse().map(m => card(m, true)).join('') + '</ol>' : '<p class="og-empty-note">A temporada ainda não começou.</p>') + '</section></div></div>';
+  }
   function agenda(club) {
+    if (online) return ogAgenda(club);
     const cupsNow = V2.cupFixtures(career, true).filter(match => match.home === club.id || match.away === club.id);
     const played = clubResults(club).map(match => ({ match, played: true }));
     const future = career.complete ? [] : [...cupsNow, ...career.fixtures.filter(fixture => fixture.week >= career.week && (fixture.home === club.id || fixture.away === club.id))]
@@ -1570,10 +1616,37 @@
       (table ? '<section class="panel pg-table"><h3>' + esc(table.title) + '</h3>' + table.body + '</section>' : '') +
       '<div class="pg-actions">' + btn('Continuar ' + icon('play', 15), 'postgame-done', '', 'primary') + '</div></div>';
   }
+  // Competições online: abas com as competições do clube, painel da campanha e as outras no seletor.
+  function ogTablesHead(club, selectedId) {
+    const own = club.country + '-' + club.division;
+    const mine = [career.leagues[own], ...clubCups(club.id)].filter(Boolean);
+    const tabs = '<div class="og-chips" role="tablist" aria-label="Suas competições">' + mine.map(c => '<button type="button" role="tab" class="og-chip' + (c.id === selectedId ? ' on' : '') + '" aria-selected="' + (c.id === selectedId) + '" data-action="og-comp-open" data-value="' + esc(c.id) + '">' + esc(c.name) + '</button>').join('') + '</div>';
+    let campaign = '';
+    const league = career.leagues[selectedId];
+    if (league?.table?.[club.id]) {
+      const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
+      const at = rows.findIndex(r => r.id === club.id), me = rows[at], top = rows[0];
+      const games = me.games || 0;
+      const lower = career.leagues[league.country + '-' + (league.division + 1)];
+      const down = lower ? Math.min(league.relegated, Math.floor(rows.length / 2)) : 0;
+      const gap = at ? (top.points - me.points) + ' pts do líder' : rows[1] ? 'Líder · ' + (me.points - rows[1].points) + ' pts à frente' : 'Líder';
+      const zone = down && at >= rows.length - down ? '<span class="og-pill warn">Zona de rebaixamento</span>' : down && at >= rows.length - down - 2 ? '<span class="og-pill warn">Perto da zona</span>' : at === 0 ? '<span class="og-pill ok">Na liderança</span>' : '';
+      const form = clubResults(club).filter(m => m.comp === league.id).slice(-5).map(m => outcome(m, club.id));
+      campaign = '<section class="og-campaign"><div class="og-campaign-rank"><small>Posição</small><b>' + (at + 1) + 'º</b><em>de ' + rows.length + '</em></div>' +
+        '<div class="og-campaign-facts"><div><small>Pontos</small><b>' + me.points + '</b></div><div><small>Jogos</small><b>' + (games || 0) + '</b></div><div><small>Saldo</small><b>' + ((me.gf ?? 0) - (me.ga ?? 0) > 0 ? '+' : '') + ((me.gf ?? 0) - (me.ga ?? 0)) + '</b></div>' +
+        '<div><small>Forma</small><b class="og-form">' + (form.length ? form.map(r => '<i class="r-' + r + '">' + r + '</i>').join('') : '—') + '</b></div></div>' +
+        '<div class="og-campaign-note"><span>' + esc(gap) + '</span>' + zone + '</div></section>';
+    } else if (career.cups[selectedId]) {
+      const status = cupStatus(career.cups[selectedId], club.id);
+      if (status) campaign = '<section class="og-campaign cup"><div class="og-campaign-note"><span>' + esc(career.cups[selectedId].name) + '</span><b>' + esc(status) + '</b></div></section>';
+    }
+    return '<div class="board-head og-tables-head"><h1>Competições</h1><label class="field inline">Outras' + competitionSelect(selectedId) + '</label></div>' + tabs + campaign;
+  }
   function tables(club) {
     const own = club ? club.country + '-' + club.division : Object.keys(career.leagues)[0];
     const cup = career.cups[currentCompetition];
-    const head = '<div class="board-head"><h1>Competições</h1><label class="field inline">Competição' + competitionSelect(cup ? cup.id : (career.leagues[currentCompetition] ? currentCompetition : own)) + '</label></div>';
+    const head = online && club ? ogTablesHead(club, cup ? cup.id : (career.leagues[currentCompetition] ? currentCompetition : own)) :
+      '<div class="board-head"><h1>Competições</h1><label class="field inline">Competição' + competitionSelect(cup ? cup.id : (career.leagues[currentCompetition] ? currentCompetition : own)) + '</label></div>';
     if (cup) return head + cupView(club, cup);
     const league = career.leagues[currentCompetition] || career.leagues[own];
     const rows = V2.sortTable(league.table, career.clubs, league.rulesEdition);
@@ -2179,7 +2252,7 @@
     const kpi = (target, kind, label, value, sub, cls = '', extra = '') => '<button type="button" class="fin-kpi' + (target === tab ? ' on' : '') + '" data-umx-press data-action="finance-tab" data-value="' + target + '" style="--k:' + finColor(kind) + '">' +
       '<span class="fin-kpi-ico">' + finIcon(kind, 18) + '</span><small>' + label + '</small>' + value + '<em class="' + cls + '">' + sub + '</em>' + extra + '</button>';
     const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
-    return '<div class="fin' + (fresh ? ' fin-fresh' : '') + '">' +
+    return (online ? '<div class="board-head og-fin-head"><h1>Finanças</h1></div>' : '') + '<div class="fin' + (fresh ? ' fin-fresh' : '') + '">' +
       '<section class="fin-hero tone-' + health.tone + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
         '<div class="fin-balance"><small>Saldo em caixa</small>' + countMoney(club.budget, club.budget < 0 ? 'negative' : '') +
           '<span class="fin-delta ' + (delta >= 0 ? 'up' : 'down') + '">' + (delta ? (delta > 0 ? '▲ +' : '▼ ') + short(delta) + ' na última rodada' : 'Sem variação') + '</span>' + finSpark(club) + '</div>' +
@@ -5794,6 +5867,8 @@
       case 'oc-unready': if (online) await onlineReady(false); break;
       case 'oc-watch': await onlineWatch(); return;
       case 'oc-stop-watch': await onlineStopWatching(); return;
+      case 'og-agenda-comp': ogAgendaComp = value || ''; render(); break;
+      case 'og-comp-open': currentCompetition = value || ''; view = 'tables'; render(); break;
       case 'oc-switch': { if (!online || value === online.id) break; if (online.queue.length) await onlineSync(); await playOnline(value); break; }
       case 'oc-last-result': { const club=selectedClub(); const last=club && career.results.findLast(r=>r.home===club.id||r.away===club.id); if(last){postGame={id:last.id,week:last.week,club:club.id};postMore=false;postFresh=true;view='postgame';render();} return; }
       case 'oc-save-duration': if (online) { const n=Number(document.querySelector('#oc-duration')?.value); const result=await OC().settings(online.id,n); if(online.summary) online.summary.halfSeconds=result.halfSeconds; render(); announce('Duração salva. Vale a partir da próxima rodada.'); } return;
