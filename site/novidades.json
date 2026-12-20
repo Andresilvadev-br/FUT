@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.27.0",
+  "date": "2026-12-20",
+  "title": "Economia realista",
+  "summary": "Caixa, salários, patrocínios, TV e valores dos jogadores agora em reais de clube de verdade, inclusive nas ligas online em andamento.",
+  "items": [
+   "Economia em escala real: folha de clube grande na casa dos R$ 10 milhões por mês, caixa de dezenas de milhões e craques valendo centenas de milhões",
+   "Carreiras salvas e ligas online são convertidas automaticamente uma única vez, sem perder nada",
+   "Valor dos jogadores com curva mais suave no topo"
+  ]
+ },
+ {
   "version": "2.26.13",
   "date": "2026-12-20",
   "title": "Sincronização online sem avisos falsos",
@@ -25,17 +36,6 @@
   "items": [
    "Limite de treinadores ajustável: na sala da liga, o dono escolhe de 2 a 20 treinadores, mesmo com a temporada em andamento (nunca abaixo de quem já está na liga).",
    "Painel da liga: o botão Configurar leva direto à sala, e a liga cheia indica como aumentar o limite para aceitar novos pedidos."
-  ]
- },
- {
-  "version": "2.26.10",
-  "date": "2026-12-20",
-  "title": "Painel da liga e clima do clube",
-  "summary": "Quem cria a liga vê e responde os pedidos de entrada direto na tela inicial do online, e a Central do clube mostra a confiança da diretoria, torcida, imprensa e o entrosamento.",
-  "items": [
-   "Painel da liga na tela inicial do online: treinadores, quem está online e pedidos para entrar com Aceitar e Recusar",
-   "Clima do clube na Central: diretoria, torcida, imprensa, vestiário, entrosamento e afinidade tática",
-   "Pedido para entrar na liga também aparece nas Pendências da tela inicial"
   ]
  }
 ]

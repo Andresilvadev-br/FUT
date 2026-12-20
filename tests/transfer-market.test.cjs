@@ -7,6 +7,7 @@ require('../src/saves.js');
 
 const catalog = V2.defaultCatalog();
 const ownerId = 'bra-1-1';
+const K = V2.MONEY; // escala da economia (valores de teste escritos na escala antiga)
 const domesticId = 'bra-1-2';
 const foreignId = 'arg-2-2';
 const secondCoachId = 'arg-1-1';
@@ -17,19 +18,19 @@ function scenario(coaches = [ownerId, secondCoachId]) {
   const state = V2.createCareer(catalog, ['BRA', 'ARG'], coaches.map(clubId => ({ clubId, name: clubId })), 'transfer-qa');
   const owner = state.clubs[ownerId];
   const player = owner.players.find(entry => entry.position === 'ATA');
-  Object.assign(player, { skill: 64, age: 20, potential: 9, ceiling: 85, contract: 1, salary: 8000 });
+  Object.assign(player, { skill: 64, age: 20, potential: 9, ceiling: 85, contract: 1, salary: 8000 * K });
   for (const club of Object.values(state.clubs)) {
     club.budget = 0;
     if (club === owner) continue;
     for (const athlete of club.players) {
       athlete.skill = 44;
-      athlete.salary = 3000;
+      athlete.salary = 3000 * K;
     }
   }
   for (const id of [domesticId, foreignId, secondCoachId, 'eng-1-2']) {
     const buyer = state.clubs[id];
     buyer.strength = id === foreignId ? 71 : 69;
-    buyer.budget = id === foreignId ? 6500000 : 12000000;
+    buyer.budget = (id === foreignId ? 6500000 : 12000000) * K;
   }
   for (const athlete of owner.players) {
     if (athlete === player) continue;
@@ -127,7 +128,7 @@ test('uma proposta de um save antigo recebe prazo sem perder seu valor', () => {
 
 test('a CPU compara as ofertas, compra de outro país e transfere o valor uma única vez', () => {
   const { state, player } = scenario([secondCoachId]);
-  state.clubs[foreignId].budget = 12000000;
+  state.clubs[foreignId].budget = 12000000 * K;
   const observe = current => current.offers.filter(offer => offer.kind === 'cpu' && offer.playerId === player.id);
   advance(state);
   const offers = observe(state);
@@ -147,11 +148,11 @@ test('a CPU compara as ofertas, compra de outro país e transfere o valor uma ú
 
 test('clubes com uma alternativa viável seguem negociando quando o alvo principal já tem quatro propostas', () => {
   const { state, player } = scenario();
-  Object.assign(player, { apps: 10, ratingSum: 84, releaseClause: 2000000 });
+  Object.assign(player, { apps: 10, ratingSum: 84, releaseClause: 2000000 * K });
   const alternative = state.clubs[ownerId].players.find(entry => entry.position === player.position && entry !== player);
-  Object.assign(alternative, { skill: 63, age: 20, potential: 8, ceiling: 83, contract: 1, salary: 8000, retiring: false });
+  Object.assign(alternative, { skill: 63, age: 20, potential: 8, ceiling: 83, contract: 1, salary: 8000 * K, retiring: false });
   for (const id of ['bra-1-2', 'bra-1-3', 'bra-1-4', 'bra-1-5', 'arg-2-2', 'arg-2-3']) {
-    Object.assign(state.clubs[id], { strength: 72, budget: 13000000 });
+    Object.assign(state.clubs[id], { strength: 72, budget: 13000000 * K });
   }
   advance(state);
   const primary = V2.marketOffers(state, ownerId, player.id);

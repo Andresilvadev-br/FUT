@@ -227,7 +227,7 @@ test('estádio: obra paga na hora e capacidade nova só ao terminar', () => {
   club.budget = 50e6;
   const before = V2.capacityOf(club), budget = club.budget;
   const works = V2.expandStadium(state, club.id, 2000);
-  assert.equal(club.budget, budget - 2000 * 850);
+  assert.equal(club.budget, budget - 2000 * 850 * V2.MONEY);
   assert.throws(() => V2.expandStadium(state, club.id, 5000), /andamento/);
   for (let i = 0; i < works.total - 1; i++) round(state);
   assert.equal(V2.capacityOf(club), before);
@@ -405,12 +405,12 @@ test('suspensão separada por competição e cartões/lesões no modelo rápido'
 test('diretoria da IA: ingresso pela ocupação, empréstimo no aperto e quitação na folga', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'ia-economia');
   const full = state.clubs['bra-1-3'], empty = state.clubs['bra-1-4'], broke = state.clubs['bra-1-5'];
-  full.occupancy = [1, 1, 1, 1]; empty.occupancy = [.2, .2, .3]; full.budget = 1e5; broke.budget = -1e7;
+  full.occupancy = [1, 1, 1, 1]; empty.occupancy = [.2, .2, .3]; full.budget = 1e5 * V2.MONEY; broke.budget = -1e7 * V2.MONEY;
   round(state);
   assert.ok(V2.ticketPrice(full) > V2.ticketBase(full), 'estádio cheio: ingresso sobe');
   assert.ok(V2.ticketPrice(empty) < V2.ticketBase(empty), 'estádio vazio: ingresso desce');
   assert.equal(broke.loans.length, 1, 'caixa negativo: empréstimo');
-  broke.budget = 1e9;
+  broke.budget = 1e9 * V2.MONEY;
   round(state);
   assert.equal(broke.loans.length, 0, 'caixa folgado: quita');
   assert.equal(state.clubs['bra-1-1'].loans, undefined, 'clube humano não é mexido');
@@ -496,7 +496,7 @@ test('base: peneira com escolha limitada, evolução dos juniores, promoção e 
   V2.signProspect(state, club.id, second.id);
   assert.throws(() => V2.signProspect(state, club.id, third.id), /já escolheu/);
   assert.equal(club.youth.length, founded + 2);
-  assert.equal(club.budget, budget - 2 * 10000 * club.academy);
+  assert.equal(club.budget, budget - 2 * V2.PROSPECT_COST * club.academy);
   V2.setAcademy(state, club.id, 5);
   const start = club.youth.map(p => p.skill);
   while (!state.complete) round(state);

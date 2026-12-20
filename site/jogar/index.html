@@ -10715,6 +10715,7 @@ globalThis.V2 = (() => {
       schema: 1,
       seed,
       dateScale: 1e3,
+      moneyEdition: MONEY_EDITION,
       management: 1,
       financeEdition: 1,
       year: YEAR,
@@ -10758,6 +10759,7 @@ globalThis.V2 = (() => {
     const allClubs = Object.values(state.clubs);
     yield { step: "universo", countries: active.length, clubs: allClubs.filter((club) => !club.guest).length, guests: allClubs.filter((club) => club.guest).length };
     for (const club of allClubs) {
+      for (const player of club.players) if (!player.youth) player.salary = Math.round(baseWage(player.skill) / 100) * 100;
       const budget = Math.round(typicalPayroll(club) * (club.division === 1 ? 22 : 16) / 1e4) * 1e4;
       Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: defaultFormation(club), mentality: "equilibrada", style: "posse", intensity: "Normal", starters: [] }, finances: [] });
     }
@@ -10874,6 +10876,7 @@ globalThis.V2 = (() => {
     var _a, _b, _c, _d;
     restoreResultAccess(state);
     migrateOfferDates(state);
+    migrateMoney(state);
     if ((_a = state.offers) == null ? void 0 : _a.length) refreshMarketOffers(state);
     for (const cup of Object.values(state.cups || {})) {
       if (!cup.phases && !cup.weeks && Number.isInteger(cup.start) && Number.isInteger(cup.interval)) {
@@ -11806,9 +11809,11 @@ globalThis.V2 = (() => {
     const occupancy = clamp(clamp(interest, 0.18, 1.15) * priceEffect(home, ticketPrice(home)), 0.05, 1);
     return { capacity, crowd: Math.round(capacity * occupancy) };
   }
-  const TICKET_BASE = { 1: 15, 2: 15 };
+  const MONEY = 5, TICKET_SCALE = 4, MONEY_EDITION = 2;
+  const TICKET_MIN = 10, TICKET_MAX = 500, LOAN_MIN = 5e5, PROSPECT_COST = 5e4;
+  const TICKET_BASE = { 1: 15 * TICKET_SCALE, 2: 15 * TICKET_SCALE };
   function ticketBase(club) {
-    return Math.round((TICKET_BASE[club.division] || 10) * (1 + 0.08 * arenaGain(club, "seats")));
+    return Math.round((TICKET_BASE[club.division] || 10 * TICKET_SCALE) * (1 + 0.08 * arenaGain(club, "seats")));
   }
   function ticketPrice(club) {
     return club.ticket || ticketBase(club);
@@ -11829,12 +11834,12 @@ globalThis.V2 = (() => {
   function setTicket(state, clubId, price) {
     const club = state.clubs[clubId];
     const value = Math.round(Number(price));
-    if (!club || !(value >= 5 && value <= 300)) throw Error("O ingresso deve custar entre R$ 5 e R$ 300.");
+    if (!club || !(value >= TICKET_MIN && value <= TICKET_MAX)) throw Error("O ingresso deve custar entre R$ " + TICKET_MIN + " e R$ " + TICKET_MAX + ".");
     club.ticket = value;
     return value;
   }
   const WORKS = { 2e3: 6, 5e3: 10, 1e4: 16 };
-  const SEAT_COST = 850;
+  const SEAT_COST = 850 * MONEY;
   const MAX_CAPACITY = 1e5;
   function worksOptions(club) {
     return Object.entries(WORKS).map(([seats, rounds]) => ({ seats: Number(seats), rounds, cost: Number(seats) * SEAT_COST })).filter((option) => capacityOf(club) + option.seats <= Math.min(MAX_CAPACITY, ARENA_STYLES[arenaOf(club).style].max));
@@ -12141,7 +12146,7 @@ globalThis.V2 = (() => {
   }
   function upgradeCost(club, key, level) {
     const def = ARENA_UPGRADES[key];
-    return Math.round((def.fixed + def.seat * capacityOf(club)) * level / 1e4) * 1e4;
+    return Math.round((def.fixed + def.seat * capacityOf(club)) * level * MONEY / 1e4) * 1e4;
   }
   function arenaOptions(club) {
     const now = arenaOf(club), cap = capacityOf(club);
@@ -12155,7 +12160,7 @@ globalThis.V2 = (() => {
         ...def,
         current: id === now.style,
         allowed: cap >= def.min && cap <= def.max,
-        cost: id === now.style ? 0 : Math.round((25e5 + cap * 260) / 1e4) * 1e4,
+        cost: id === now.style ? 0 : Math.round((25e5 + cap * 260) * MONEY / 1e4) * 1e4,
         rounds: 18
       }))
     };
@@ -12190,7 +12195,7 @@ globalThis.V2 = (() => {
     return club.works;
   }
   function architectureCost(club) {
-    return Math.round((9e5 + capacityOf(club) * 70) / 1e4) * 1e4;
+    return Math.round((9e5 + capacityOf(club) * 70) * MONEY / 1e4) * 1e4;
   }
   function rebuildArchitecture(state, clubId, architecture, family2) {
     const club = state.clubs[clubId];
@@ -12213,8 +12218,8 @@ globalThis.V2 = (() => {
     return clean;
   }
   function maintenanceOf(club, payroll = wagesOf(club)) {
-    const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club);
-    return Math.round((Math.min(capacityOf(club) * 1.2, Math.max(2e3, payroll * 0.1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
+    const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club) * MONEY;
+    return Math.round((Math.min(capacityOf(club) * 1.2 * MONEY, Math.max(2e3 * MONEY, payroll * 0.1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
   }
   function wagesOf(club) {
     return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0);
@@ -12497,7 +12502,7 @@ globalThis.V2 = (() => {
     const value = Math.round(Number(amount) / 1e4) * 1e4;
     const rate = LOAN_TERMS[rounds];
     if (rate === void 0) throw Error("Prazo de empréstimo inválido.");
-    if (!(value >= 1e5)) throw Error("O empréstimo mínimo é de R$ 100.000.");
+    if (!(value >= LOAN_MIN)) throw Error("O empréstimo mínimo é de " + money(LOAN_MIN) + ".");
     if (value > loanLimit(state, club)) throw Error("O banco não libera esse valor para o clube.");
     if ((club.loans || []).length >= 3) throw Error("O clube já tem três empréstimos ativos.");
     const interest = Math.round(value * rate);
@@ -12529,10 +12534,10 @@ globalThis.V2 = (() => {
   function salaryDemand(player) {
     const age = player.age || 25;
     const factor = age <= 21 ? 0.85 : age <= 23 ? 0.95 : age <= 30 ? 1.08 : age <= 33 ? 1 : 0.85;
-    return Math.max(1e3, Math.round(baseWage(player.skill) * factor / 100) * 100);
+    return Math.max(1e3 * MONEY, Math.round(baseWage(player.skill) * factor / 100) * 100);
   }
   function baseWage(skill) {
-    return 1e4 * 2 ** ((skill - 62) / 7);
+    return 1e4 * MONEY * 2 ** ((skill - 62) / 7);
   }
   function typicalPayroll(club) {
     return baseWage((club.strength || 60) - 3) * 25;
@@ -12671,7 +12676,7 @@ globalThis.V2 = (() => {
       const wages = wagesOf(club);
       if (club.budget < -wages * 2 && !(club.loans || []).length) {
         const amount = Math.min(loanLimit(state, club), Math.ceil(wages * 8 / 1e4) * 1e4);
-        if (amount >= 1e5) takeLoan(state, club.id, amount, 38);
+        if (amount >= LOAN_MIN) takeLoan(state, club.id, amount, 38);
       } else for (const loan of [...club.loans || []]) {
         if (club.budget > loanPayoff(loan) * 3 + wages * 4) repayLoan(state, club.id, loan.id);
       }
@@ -13593,7 +13598,7 @@ globalThis.V2 = (() => {
   }
   function prizeBase(state, club) {
     var _a;
-    return ((_a = state.leagues[club.country + "-1"]) == null ? void 0 : _a.tv) || 3e5;
+    return ((_a = state.leagues[club.country + "-1"]) == null ? void 0 : _a.tv) || 3e5 * MONEY;
   }
   function cupPrize(state, cup, id, label, factor) {
     const club = state.clubs[id];
@@ -13948,6 +13953,10 @@ globalThis.V2 = (() => {
       ids.add(id);
       keys.add(meeting);
     }
+    for (const fixture of fixtures) for (const id of [fixture.home, fixture.away]) {
+      const club = state.clubs[id];
+      if (club && !club.guest) emergencyCallup(state, club, fixture, humans.has(id));
+    }
     const played = /* @__PURE__ */ new Set();
     const entries = fixtures.map((fixture) => {
       var _a, _b;
@@ -14114,14 +14123,14 @@ globalThis.V2 = (() => {
       const next = cup.teams.slice(0, bracketSize - cup.teams.length);
       for (const result of results) if (result.comp === cup.id) {
         next.push(result.winner);
-        const prize = Math.round((((_b = state.leagues[state.clubs[result.winner].country + "-1"]) == null ? void 0 : _b.tv) || 3e5) * (cup.id === "MUN" ? 2 : 0.5) * 2 ** Math.min(cup.stage, 5) / 1e3) * 1e3;
+        const prize = Math.round((((_b = state.leagues[state.clubs[result.winner].country + "-1"]) == null ? void 0 : _b.tv) || 3e5 * MONEY) * (cup.id === "MUN" ? 2 : 0.5) * 2 ** Math.min(cup.stage, 5) / 1e3) * 1e3;
         cash(state.clubs[result.winner], state.week, "Copa · classificação (" + cup.name + ")", prize, "premios");
       }
       cup.stage++;
       cup.teams = next;
       if (next.length === 1) {
         cup.champion = next[0];
-        cash(state.clubs[cup.champion], state.week, "Título · " + cup.name, Math.round((((_c = state.leagues[state.clubs[cup.champion].country + "-1"]) == null ? void 0 : _c.tv) || 3e5) * (cup.id === "MUN" ? 15 : 6) / 1e3) * 1e3, "premios");
+        cash(state.clubs[cup.champion], state.week, "Título · " + cup.name, Math.round((((_c = state.leagues[state.clubs[cup.champion].country + "-1"]) == null ? void 0 : _c.tv) || 3e5 * MONEY) * (cup.id === "MUN" ? 15 : 6) / 1e3) * 1e3, "premios");
       }
     }
     for (const result of results) {
@@ -14131,9 +14140,9 @@ globalThis.V2 = (() => {
       club.occupancy = [...club.occupancy || [], result.crowd / capacityOf(club)].slice(-5);
       if (club.sanction && --club.sanction.games <= 0) delete club.sanction;
       const screens = arenaGain(club, "screen");
-      if (screens > 0) cash(club, state.week, "Telão e placas de LED", Math.round(result.crowd * 0.9 * screens), "bilheteria");
+      if (screens > 0) cash(club, state.week, "Telão e placas de LED", Math.round(result.crowd * 0.9 * TICKET_SCALE * screens), "bilheteria");
       const extras = arenaIncome(club);
-      if (extras > 0) cash(club, state.week, "Lanchonetes, camarotes e loja", Math.round(result.crowd * extras), "bilheteria");
+      if (extras > 0) cash(club, state.week, "Lanchonetes, camarotes e loja", Math.round(result.crowd * extras * TICKET_SCALE), "bilheteria");
     }
     for (const result of results) if (result.invasion) applyInvasion(state, result);
     roundEconomy(state, results);
@@ -14650,7 +14659,7 @@ globalThis.V2 = (() => {
     return state;
   }
   const staffRoles = { medico: "Médico", fisico: "Preparador físico", auxiliar: "Auxiliar técnico" };
-  const STAFF_PAY = [0, 2e3, 5e3, 12e3, 3e4, 7e4];
+  const STAFF_PAY = [0, 2e3, 5e3, 12e3, 3e4, 7e4].map((pay) => pay * MONEY);
   const MONTH_ROUNDS = 4, STAFF_POOL = 8, STAFF_POOL_MAX = 14;
   const STAFF_NAMES = {
     BRA: [["André", "Marcelo", "Rogério", "Fábio", "Cláudio", "Renato", "Paulo", "Leandro"], ["Camila", "Patrícia", "Renata", "Juliana", "Luciana", "Beatriz"], ["Nogueira", "Teixeira", "Barros", "Figueiredo", "Cardoso", "Moreira", "Peixoto", "Siqueira"]],
@@ -15067,7 +15076,7 @@ globalThis.V2 = (() => {
     return trainClub(state, club, true);
   }
   function skillValue(skill) {
-    return 15e5 * 2 ** ((skill - 62) / 4.5);
+    return 2e7 * 2 ** ((skill - 71) / 5);
   }
   function ageValue(age) {
     return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? 0.7 : 0.45;
@@ -15086,7 +15095,7 @@ globalThis.V2 = (() => {
     const age = player.age || 25;
     const prospect = age <= 23 ? 1 + clamp((player.potential || 5) - 5, -5, 5) * 0.045 : 1;
     const form = (player.apps || 0) >= 6 ? 1 + clamp(player.ratingSum / player.apps - 6.5, -1.5, 1.5) * 0.09 : 1;
-    return Math.max(5e4, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 1e4) * 1e4);
+    return Math.max(2e5, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 1e4) * 1e4);
   }
   const marketWindows = { BRA: [0.26, 0.48, 0.62], ARG: [0.25, 0.49, 0.63], ENG: [0.24, 0.45, 0.56] };
   function marketWindow(state, club, week = state.week) {
@@ -15320,7 +15329,7 @@ globalThis.V2 = (() => {
     worldViews.delete(state);
     nationCache.delete(state);
   }
-  const marketPrice = (amount) => Math.max(1e4, Math.round(amount / 1e4) * 1e4);
+  const marketPrice = (amount) => Math.max(5e4, Math.round(amount / 1e4) * 1e4);
   const marketPair = (buyer, player) => buyer + "|" + player;
   function marketEligible(player) {
     return !player.loan && !player.precontract && !player.retiring;
@@ -15687,7 +15696,7 @@ globalThis.V2 = (() => {
       const shortlist = [];
       for (const position of positions) {
         const target = marketPosition(profile, position);
-        if (target.salaryLimit < 900 || counts[position] > target.depth + 2 || position === "GOL" && counts.GOL >= 3 || counts[position] >= SQUAD_MIN[position] && signings.some((player) => player.position === position)) continue;
+        if (target.salaryLimit < 900 * MONEY || counts[position] > target.depth + 2 || position === "GOL" && counts.GOL >= 3 || counts[position] >= SQUAD_MIN[position] && signings.some((player) => player.position === position)) continue;
         const first = Math.max(0, Math.floor(target.rotationSkill - (counts[position] < target.depth ? 7 : 3)));
         const last = Math.min(100, Math.floor(club.strength + 22 - (club.division - 1) * 3));
         for (let skill = first; skill <= last; skill++) {
@@ -15863,7 +15872,7 @@ globalThis.V2 = (() => {
   }
   const ACADEMY_COST = { 1: 8e3, 2: 18e3, 3: 32e3, 4: 5e4, 5: 75e3 };
   function academyCost(club, level) {
-    return Math.round(ACADEMY_COST[level] * clamp(typicalPayroll(club) / 4e5, 0.25, 1.5) / 100) * 100;
+    return Math.round(ACADEMY_COST[level] * MONEY * clamp(typicalPayroll(club) / (4e5 * MONEY), 0.25, 1.5) / 100) * 100;
   }
   const YOUTH_LIMIT = 10, PENEIRA_PICKS = 2;
   const YOUTH_POSITIONS = ["GOL", "DEF", "DEF", "MEI", "MEI", "ATA", "ATA", "DEF", "MEI"];
@@ -15958,7 +15967,7 @@ globalThis.V2 = (() => {
     if (!prospect) throw Error("Esse garoto não está mais na peneira.");
     if (peneira.picks >= PENEIRA_PICKS) throw Error("Você já escolheu " + PENEIRA_PICKS + " garotos nesta peneira.");
     if (club.youth.length >= YOUTH_LIMIT) throw Error("A base já tem " + YOUTH_LIMIT + " juniores. Promova ou dispense alguém antes.");
-    const cost = 1e4 * club.academy;
+    const cost = PROSPECT_COST * club.academy;
     cash(club, state.week, "Base · contratação de " + prospect.name, -cost, "base");
     peneira.picks++;
     peneira.prospects = peneira.prospects.filter((entry) => entry !== prospect);
@@ -15992,7 +16001,7 @@ globalThis.V2 = (() => {
     delete player.youth;
     delete player.scouted;
     Object.assign(player, {
-      salary: Math.max(2e3, Math.round(salaryDemand(player) * 0.6 / 100) * 100),
+      salary: Math.max(2e3 * MONEY, Math.round(salaryDemand(player) * 0.6 / 100) * 100),
       contract: 3,
       fitness: 100,
       injury: 0,
@@ -16155,6 +16164,34 @@ globalThis.V2 = (() => {
       }
       assignPositions(club);
     }
+  }
+  function emergencyCallup(state, club, fixture, human) {
+    const ready = () => club.players.filter((player) => available(player, fixture));
+    if (ready().length >= 11) return;
+    const called = [];
+    const lacking = () => {
+      var _a;
+      const have = ready();
+      return ((_a = Object.entries({ GOL: 1, DEF: 4, MEI: 3, ATA: 2 }).find(([position, count]) => have.filter((player) => player.position === position).length < count)) == null ? void 0 : _a[0]) || ["DEF", "MEI", "ATA", "MEI", "DEF"][have.length % 5];
+    };
+    for (let guard = 0; ready().length < 11 && guard < 11; guard++) {
+      const position = lacking();
+      const youth = (club.youth || []).filter((player2) => player2.age >= 16);
+      const junior = youth.filter((player2) => player2.position === position).sort((a, b) => b.skill - a.skill)[0] || youth.sort((a, b) => b.skill - a.skill)[0];
+      if (junior) {
+        promoteAcademyPlayer(club, junior);
+        called.push(junior);
+        continue;
+      }
+      const player = freeAgent(state, club, position, "e" + state.week + "-" + guard);
+      if (club.players.some((entry) => entry.id === player.id)) break;
+      club.players.push(player);
+      called.push(player);
+    }
+    if (!called.length) return;
+    assignPositions(club);
+    nationCache.delete(state);
+    if (human) state.news.unshift({ week: state.week, text: "Elenco sem 11 disponíveis: " + called.map((player) => player.name + " (" + player.position + ")").join(", ") + (called.length > 1 ? " foram chamados" : " foi chamado") + " para o " + club.name + " não perder por W.O." });
   }
   function standingOf(state, club) {
     var _a;
@@ -16387,7 +16424,7 @@ globalThis.V2 = (() => {
       else fx = { board: 2, press: 3, fans: 2 };
     } else if (pending.kind === "elogio") {
       if (option === "investimento") {
-        const bonus = Math.round(Math.max(2e5, club.budget * 0.06) / 1e3) * 1e3;
+        const bonus = Math.round(Math.max(2e5 * MONEY, club.budget * 0.06) / 1e3) * 1e3;
         cash(club, state.week, "Aporte da diretoria", bonus, "outros");
         if (office.goal) {
           office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? "Ser campeão" : "Terminar entre os " + (office.goal.rank - 1) + " primeiros", promised: true };
@@ -16944,6 +16981,10 @@ globalThis.V2 = (() => {
   }
   function money(value) {
     const abs = Math.abs(value);
+    if (abs >= 1e9) {
+      const b = Math.round(abs / 1e8) / 10;
+      return "R$ " + String(b).replace(".", ",") + (b >= 2 ? " bilhões" : " bilhão");
+    }
     if (abs >= 1e6) {
       const m = Math.round(abs / 1e5) / 10;
       return "R$ " + String(m).replace(".", ",") + (m >= 2 ? " milhões" : " milhão");
@@ -17004,7 +17045,7 @@ globalThis.V2 = (() => {
   function applyInvasion(state, result) {
     const invasion = result.invasion, club = invasion && state.clubs[invasion.club];
     if (!club) return;
-    const capacity = capacityOf(club), fine = Math.round(capacity * (invasion.kind === "festa" ? 1.5 : 4) / 1e3) * 1e3 || 1e3;
+    const capacity = capacityOf(club), fine = Math.round(capacity * (invasion.kind === "festa" ? 1.5 : 4) * MONEY / 1e3) * 1e3 || 1e3;
     cash(club, state.week, "Multa · invasão de campo", -fine, "outros");
     if (invasion.kind === "protesto") club.sanction = { sector: 0.5, games: 1, reason: "invasão de campo" };
     state.news.unshift({ week: state.week, text: "Torcedores do " + club.name + " invadiram o gramado para " + INVASION_TEXT[invasion.reason] + ". Multa de " + money(fine) + (invasion.kind === "protesto" ? " e metade do estádio interditada no próximo jogo em casa." : ".") });
@@ -17041,6 +17082,44 @@ globalThis.V2 = (() => {
       log: office.log,
       pending: office.pending
     };
+  }
+  function migrateMoney(state) {
+    var _a;
+    if ((state.moneyEdition || 1) >= MONEY_EDITION || !state.clubs) return;
+    const k = MONEY, up = (value) => Number.isFinite(value) ? Math.round(value * k) : value;
+    const scale = (obj, keys) => {
+      if (obj) {
+        for (const key of keys) if (typeof obj[key] === "number") obj[key] = up(obj[key]);
+      }
+    };
+    const terms = (t) => scale(t, ["salary", "bonus", "clause", "appearance"]);
+    const person = (player) => {
+      scale(player, ["salary", "releaseClause", "appearanceBonus"]);
+      if (player.loan) scale(player.loan, ["fee"]);
+      if (player.precontract) terms(player.precontract.terms);
+    };
+    for (const club of Object.values(state.clubs)) {
+      scale(club, ["budget"]);
+      if (club.book) {
+        for (const key of Object.keys(club.book)) if (typeof club.book[key] === "number") club.book[key] = up(club.book[key]);
+      }
+      for (const point of club.cashflow || []) scale(point, ["budget"]);
+      for (const entry of club.finances || []) scale(entry, ["amount"]);
+      for (const player of [...club.players || [], ...club.youth || []]) person(player);
+      for (const deal of [club.sponsor, ...Object.values(club.slotSponsors || {})]) scale(deal, ["perRound", "winBonus"]);
+      for (const member of Object.values(club.staff || {})) scale(member, ["salary"]);
+      for (const loan of club.loans || []) scale(loan, ["principal", "interest", "installment"]);
+      if (Number.isFinite(club.ticket)) club.ticket = clamp(Math.round(club.ticket * TICKET_SCALE), TICKET_MIN, TICKET_MAX);
+    }
+    for (const entry of state.freeAgents || []) if (entry.player) person(entry.player);
+    for (const member of ((_a = state.staffMarket) == null ? void 0 : _a.list) || []) scale(member, ["salary"]);
+    for (const league of Object.values(state.leagues || {})) scale(league, ["tv"]);
+    for (const entry of state.marketLedger || []) scale(entry, ["price"]);
+    for (const offer of state.offers || []) {
+      scale(offer, ["price", "ceiling"]);
+      terms(offer.terms);
+    }
+    state.moneyEdition = MONEY_EDITION;
   }
   const stamp = (year, week) => year * 1e3 + week;
   function migrateOfferDates(state) {
@@ -17787,6 +17866,11 @@ globalThis.V2 = (() => {
     countryRanks,
     defaultOptions,
     ACADEMY_COST,
+    MONEY,
+    TICKET_MIN,
+    TICKET_MAX,
+    LOAN_MIN,
+    PROSPECT_COST,
     YOUTH_LIMIT,
     PENEIRA_PICKS,
     LOAN_SHARES,
@@ -21162,6 +21246,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.27.0",
+    date: "2026-12-20",
+    title: "Economia realista",
+    summary: "Caixa, salários, patrocínios, TV e valores dos jogadores agora em reais de clube de verdade, inclusive nas ligas online em andamento.",
+    highlights: [],
+    novidades: ["Economia em escala real: folha de clube grande na casa dos R$ 10 milhões por mês, caixa de dezenas de milhões e craques valendo centenas de milhões", "Carreiras salvas e ligas online são convertidas automaticamente uma única vez, sem perder nada"],
+    melhorias: ["Valor dos jogadores com curva mais suave no topo", "Ingresso entre R$ 10 e R$ 500, referência de R$ 60", "Valores acima de R$ 1 bilhão aparecem como bilhão", "Ao vivo online sem pulos: a animação acompanha o servidor e o intervalo dura 15 segundos"],
+    otimizacoes: [],
+    correcoes: ["O segundo tempo online não é mais simulado de uma vez depois do intervalo", "Ao vender um titular e ficar sem 11 disponíveis, juniores ou jogadores livres são chamados e o time não perde por W.O."]
+  },
   {
     version: "2.26.13",
     date: "2026-12-20",
@@ -27144,6 +27239,16 @@ globalThis.SponsorArt = (() => {
           return [S(0.05, () => fire(ev))];
       }
     }
+    function compact(max) {
+      let animated = 0;
+      for (const item of d.queue) if (!item.textOnly) animated++;
+      if (animated > max) for (const item of d.queue) {
+        if (!item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
+          item.textOnly = true;
+          if (--animated <= max) break;
+        }
+      }
+    }
     function nextStep() {
       var _a;
       for (let guard = 0; guard < 40; guard++) {
@@ -27675,14 +27780,12 @@ globalThis.SponsorArt = (() => {
       push(ev) {
         d.queue.push(ev);
         if (ev.type === "sub" || ev.type === "red") (d.roster || (d.roster = /* @__PURE__ */ new Set())).add(ev);
-        let animated = 0;
-        for (const item of d.queue) if (!item.textOnly) animated++;
-        if (animated > 7) for (const item of d.queue) {
-          if (!item.textOnly && !["shot", "penalty_miss", "half_time", "full_time", "sub", "red", "extra_half", "second_half"].includes(item.type) && !SHOT_OUTCOMES.has(item.type)) {
-            item.textOnly = true;
-            if (--animated <= 7) break;
-          }
-        }
+        compact(d.keep ?? 7);
+      },
+      // Online (relógio do servidor): com a tela atrasada, guarda menos lances animados na fila (os menores viram texto).
+      compact(max) {
+        d.keep = max;
+        compact(max);
       },
       update,
       // O motor já terminou: lances menores da fila viram só texto; gol, pênalti e o apito final ainda são mostrados.
@@ -35834,7 +35937,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const opts = [.../* @__PURE__ */ new Set([2, 3, 4, 5, 6, 8, 10, 12, 16, 20, c.maxCoaches])].filter((n) => n >= Math.max(2, seated)).sort((a, b) => a - b);
     return '<label class="field">Limite de treinadores<select data-online="' + name + '">' + opts.map((n) => '<option value="' + n + '"' + (n === c.maxCoaches ? " selected" : "") + ">" + n + " treinadores</option>").join("") + "</select><small>Pode mudar com a liga em andamento; nunca abaixo de " + seated + ".</small></label>";
   };
-  const durationField = (name, value = 30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map((n) => '<option value="' + n + '"' + (Number(value) === n ? " selected" : "") + ">" + n + " segundos</option>").join("") + "</select><small>Intervalo fixo de 20 segundos.</small></label>";
+  const durationField = (name, value = 30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map((n) => '<option value="' + n + '"' + (Number(value) === n ? " selected" : "") + ">" + n + " segundos</option>").join("") + "</select><small>Intervalo fixo de 15 segundos.</small></label>";
   const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: "", division: null, clubId: null, picks: /* @__PURE__ */ new Set(["BRA"]), mode: "agendado", scheduleType: "daily", perDay: 3, sequenceCount: 10, max: 4, view: "list", poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null;
   const call = (...args) => O().call(...args);
@@ -36081,7 +36184,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     } else {
       const names = (((_e = lobby.catalog) == null ? void 0 : _e.countries) || []).filter((c) => lobby.picks.has(c.code)).map((c) => c.name);
       const row = (label, value, back) => "<li><span>" + label + "</span><b>" + esc(value) + '</b><button type="button" class="ocw-edit" data-action="online-oc-step" data-value="' + back + '">Alterar</button></li>';
-      body = '<h3>Confira e crie</h3><ul class="ocw-review">' + row("Carreira", O()._ui.form["oc-name"] || "Liga dos amigos", 0) + row("Você", O()._ui.form["oc-coach"] || ((_g = (_f = O().me()) == null ? void 0 : _f.profile) == null ? void 0 : _g.displayName) || "Treinador", 0) + row("Treinadores", "até " + lobby.max, 0) + row("Países", names.join(" · ") || "—", 1) + row("Modo", MODES[lobby.mode] || lobby.mode, 2) + row("Calendário", scheduleSummary(), 2) + row("Cada tempo", (O()._ui.form["oc-half-seconds"] || 30) + " segundos + 20 s de intervalo", 2) + '</ul><p class="ol-hint">Depois de criar, você recebe o link do convite para mandar aos amigos. Cada um escolhe o clube na sala.</p>';
+      body = '<h3>Confira e crie</h3><ul class="ocw-review">' + row("Carreira", O()._ui.form["oc-name"] || "Liga dos amigos", 0) + row("Você", O()._ui.form["oc-coach"] || ((_g = (_f = O().me()) == null ? void 0 : _f.profile) == null ? void 0 : _g.displayName) || "Treinador", 0) + row("Treinadores", "até " + lobby.max, 0) + row("Países", names.join(" · ") || "—", 1) + row("Modo", MODES[lobby.mode] || lobby.mode, 2) + row("Calendário", scheduleSummary(), 2) + row("Cada tempo", (O()._ui.form["oc-half-seconds"] || 30) + " segundos + 15 s de intervalo", 2) + '</ul><p class="ol-hint">Depois de criar, você recebe o link do convite para mandar aos amigos. Cada um escolhe o clube na sala.</p>';
     }
     const problem = stepProblem(id);
     const nav = '<div class="ocw-step-nav">' + (step ? button("Voltar", "online-oc-step", String(step - 1), "") : "<span></span>") + (id === "review" ? button("Criar e abrir a sala", "online-oc-create", "", "primary", !lobby.picks.size) : button("Continuar", "online-oc-step", String(step + 1), "primary")) + "</div>";
@@ -37687,7 +37790,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.13", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.27.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -38376,7 +38479,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const team = career.clubs[(_a3 = career.coaches[p.index]) == null ? void 0 : _a3.clubId];
       return "<li>" + (team ? crest(team, "tiny") : "") + "<span><b>" + esc(p.name) + (p.index === online.index ? " (você)" : "") + "</b><small>" + esc((team == null ? void 0 : team.name) || "") + '</small></span><em class="' + (p.online ? "on" : "") + '">' + (p.online ? "Online" : p.absent ? "Ausente" : "Offline") + (p.ready ? " · pronto" : "") + (((_c3 = (_b3 = sum == null ? void 0 : sum.playNowVote) == null ? void 0 : _b3.accepted) == null ? void 0 : _c3.includes(p.index)) ? " · quer jogar já" : "") + "</em></li>";
     }).join("") : '<li class="og-dim">Carregando…</li>') + "</ul></section>";
-    const settings = '<section class="og-panel"><header><h2>Duração da partida</h2></header><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map((n) => option(n, n + " s por tempo", duration)).join("") + "</select>" + btn("Salvar", "oc-save-duration", "", "small primary") : "<b>" + duration + " s por tempo</b>") + '<small class="og-dim">Intervalo de 20 s · vale a partir da próxima rodada</small></div></section>';
+    const settings = '<section class="og-panel"><header><h2>Duração da partida</h2></header><div class="world-duration">' + (own ? '<select id="oc-duration" aria-label="Segundos por tempo">' + [10, 20, 30, 45].map((n) => option(n, n + " s por tempo", duration)).join("") + "</select>" + btn("Salvar", "oc-save-duration", "", "small primary") : "<b>" + duration + " s por tempo</b>") + '<small class="og-dim">Intervalo de 15 s · vale a partir da próxima rodada</small></div></section>';
     const others = (((_f2 = (_e2 = window.BrasfcOnlineCareer) == null ? void 0 : _e2.hub) == null ? void 0 : _f2.call(_e2).lobby.careers) || []).filter((c) => c.status === "running" && c.id !== online.id);
     const switcher = others.length ? '<section class="og-sec"><header><h2>Outras carreiras</h2></header><div class="og-switch">' + others.map((c) => {
       var _a3;
@@ -38539,7 +38642,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     ["DRI", "Drible"],
     ["FIN", "Finalização"]
   ];
-  const marketPrices = [5e5, 1e6, 2e6, 5e6, 1e7, 2e7, 5e7, 1e8];
+  const marketPrices = [2e6, 5e6, 1e7, 2e7, 5e7, 1e8, 2e8, 5e8];
   const plain = (text) => String(text || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
   const MARKET_LIMIT = 600, MARKET_ROW = 34;
   let marketPage = 0, marketPer = 0, marketTab = "busca", marketFiltersOpen = null, marketStage = "filters";
@@ -38668,7 +38771,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }));
   }
   const OG_MK_PER = 20;
-  const OG_MK_SALARY = [1e4, 25e3, 5e4, 1e5, 2e5, 4e5, 8e5, 15e5];
+  const OG_MK_SALARY = [5e4, 1e5, 2e5, 4e5, 8e5, 15e5, 3e6, 6e6];
   const OG_MK_FLAGS = [
     ["star", "star", "Estrela", "overall 75+"],
     ["young", "base", "Só jovens", "até 19 anos"],
@@ -39332,6 +39435,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       return '<line class="tick" x1="' + (100 + 74 * Math.cos(a)).toFixed(1) + '" y1="' + (100 - 74 * Math.sin(a)).toFixed(1) + '" x2="' + (100 + 68 * Math.cos(a)).toFixed(1) + '" y2="' + (100 - 68 * Math.sin(a)).toFixed(1) + '"/>';
     }).join("") + '</svg><b id="arena-pct">' + Math.round(pct2 * 100) + "%</b><small>de ocupação</small></div>";
   }
+  const ticketPct = (price) => ((price - V2.TICKET_MIN) / (V2.TICKET_MAX - V2.TICKET_MIN) * 100).toFixed(1) + "%";
   function ticketReadout() {
     var _a2;
     const field = document.querySelector('[data-input="ticket"]'), club = selectedClub();
@@ -39348,7 +39452,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const ratio = price / base;
     set("tk-mood", ratio <= 0.8 ? "😄 Torcida adora" : ratio <= 1.1 ? "🙂 Preço justo" : ratio <= 1.4 ? "😐 Torcida reclama" : "😠 Torcida revoltada");
     (_a2 = document.querySelector(".fin-arena .fill")) == null ? void 0 : _a2.setAttribute("stroke-dasharray", (Math.min(1, crowd / cap) * 100).toFixed(1) + " 100");
-    field.style.setProperty("--p", ((price - 5) / 295 * 100).toFixed(1) + "%");
+    field.style.setProperty("--p", ticketPct(price));
     const save = document.querySelector('[data-action="set-ticket"]');
     if (save) save.disabled = price === V2.ticketPrice(club);
   }
@@ -39359,7 +39463,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const price = V2.ticketPrice(club), base = V2.ticketBase(club), crowd = V2.expectedCrowd(club, price);
     const works = club.works;
     queueMicrotask(ticketReadout);
-    return '<div class="fin-stadium"><section class="panel fin-card fin-ticket"><h3>Ingresso</h3>' + stadiumArc(crowd / capacity) + '<div class="tk-slider"><div class="tk-head"><span>Preço do ingresso</span><b id="tk-price">' + money(price) + '</b></div><input type="range" min="5" max="300" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ((price - 5) / 295 * 100).toFixed(1) + "%;--base:" + ((base - 5) / 295 * 100).toFixed(1) + '%"><div class="tk-scale"><span>R$ 5</span><span class="ref">referência ' + money(base) + '</span><span>R$ 300</span></div></div><div class="tk-stats"><div><small>Público estimado</small><b id="tk-crowd">' + crowd.toLocaleString("pt-BR") + '</b></div><div><small>Renda por jogo</small><b id="tk-income" class="positive">' + money(crowd * price) + '</b></div><div><small>Torcida</small><b id="tk-mood">—</b></div></div><div class="actions">' + btn("Definir preço", "set-ticket", "", "primary", true) + '</div><p class="hint">Estimativa para um jogo comum: clássicos e decisões lotam mais. Ingresso barato enche o estádio e agrada a torcida.</p></section><section class="panel fin-card fin-arena-card"><h3>Estádio</h3><div class="fin-arena-head">' + finIcon("estadio", 30) + "<div><b>" + esc(club.stadium || "Estádio") + "</b><small>" + capacity.toLocaleString("pt-BR") + ' lugares</small></div></div><div class="fin-mini-grid"><div><small>Público médio</small><b>' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>" + (avg ? bar(avg, capacity) : "") + '</div><div><small>Manutenção</small><b class="negative">' + short(-V2.maintenanceOf(club)) + "<i>/rodada</i></b></div><div><small>Jogos em casa</small><b>" + homeGames.length + "</b></div><div><small>Melhor público</small><b>" + (homeGames.length ? Math.max(...homeGames.map((result) => result.crowd)).toLocaleString("pt-BR") : "—") + "</b></div></div>" + (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString("pt-BR") + " lugares</b>" + bar(works.total - works.left, works.total, "good") + "<small>Faltam " + count(works.left, "rodada", "rodadas") + ".</small></div>" : '<h3>Ampliação</h3><div class="fin-works">' + V2.worksOptions(club).map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || career.complete) + "</div>").join("") + '</div><p class="hint">A obra é paga na hora; a capacidade nova vale quando termina.</p>') + "</section></div>";
+    return '<div class="fin-stadium"><section class="panel fin-card fin-ticket"><h3>Ingresso</h3>' + stadiumArc(crowd / capacity) + '<div class="tk-slider"><div class="tk-head"><span>Preço do ingresso</span><b id="tk-price">' + money(price) + '</b></div><input type="range" min="' + V2.TICKET_MIN + '" max="' + V2.TICKET_MAX + '" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ticketPct(price) + ";--base:" + ticketPct(base) + '"><div class="tk-scale"><span>' + money(V2.TICKET_MIN) + '</span><span class="ref">referência ' + money(base) + "</span><span>" + money(V2.TICKET_MAX) + '</span></div></div><div class="tk-stats"><div><small>Público estimado</small><b id="tk-crowd">' + crowd.toLocaleString("pt-BR") + '</b></div><div><small>Renda por jogo</small><b id="tk-income" class="positive">' + money(crowd * price) + '</b></div><div><small>Torcida</small><b id="tk-mood">—</b></div></div><div class="actions">' + btn("Definir preço", "set-ticket", "", "primary", true) + '</div><p class="hint">Estimativa para um jogo comum: clássicos e decisões lotam mais. Ingresso barato enche o estádio e agrada a torcida.</p></section><section class="panel fin-card fin-arena-card"><h3>Estádio</h3><div class="fin-arena-head">' + finIcon("estadio", 30) + "<div><b>" + esc(club.stadium || "Estádio") + "</b><small>" + capacity.toLocaleString("pt-BR") + ' lugares</small></div></div><div class="fin-mini-grid"><div><small>Público médio</small><b>' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>" + (avg ? bar(avg, capacity) : "") + '</div><div><small>Manutenção</small><b class="negative">' + short(-V2.maintenanceOf(club)) + "<i>/rodada</i></b></div><div><small>Jogos em casa</small><b>" + homeGames.length + "</b></div><div><small>Melhor público</small><b>" + (homeGames.length ? Math.max(...homeGames.map((result) => result.crowd)).toLocaleString("pt-BR") : "—") + "</b></div></div>" + (works ? '<div class="works"><b>Obra em andamento: +' + works.seats.toLocaleString("pt-BR") + " lugares</b>" + bar(works.total - works.left, works.total, "good") + "<small>Faltam " + count(works.left, "rodada", "rodadas") + ".</small></div>" : '<h3>Ampliação</h3><div class="fin-works">' + V2.worksOptions(club).map((option2) => '<div class="fin-work"><b>+' + option2.seats.toLocaleString("pt-BR") + "</b><small>lugares</small><span>" + short(option2.cost) + " · " + count(option2.rounds, "rodada", "rodadas") + "</span>" + btn("Construir", "expand-stadium", String(option2.seats), "small", club.budget < option2.cost || career.complete) + "</div>").join("") + '</div><p class="hint">A obra é paga na hora; a capacidade nova vale quando termina.</p>') + "</section></div>";
   }
   let arenaPreview = null, stadiumHero = null, arenaGroup = "estrutura";
   const pips = (level, max) => '<span class="std-pips">' + Array.from({ length: max }, (_, i) => "<i" + (i < level ? ' class="on"' : "") + "></i>").join("") + "</span>";
@@ -39550,7 +39654,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     queueMicrotask(loanReadout);
     const limit = V2.loanLimit(career, club);
     const loans = club.loans || [];
-    return '<div class="finance-grid fill"><section class="panel"><h3>Novo empréstimo</h3><ul class="facts"><li><span>Limite do banco</span><b>' + money(limit) + '</b></li></ul><div class="inline-form"><label class="field money-field"><span>Valor</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="loan-amount" value="' + grouped.format(Math.max(1e5, Math.round(limit / 2 / 5e4) * 5e4)) + '"></div><small class="readout" id="loan-words"></small></label><label class="field">Prazo<select data-input="loan-term">' + Object.entries(V2.LOAN_TERMS).map(([rounds, rate]) => option(rounds, rounds + " rodadas · juros de " + Math.round(rate * 100) + "%", "38")).join("") + "</select></label>" + btn("Pegar empréstimo", "take-loan", "", "primary", limit < 1e5 || loans.length >= 3 || career.complete) + '</div><div class="quick">' + [[0.25, "¼ do limite"], [0.5, "Metade"], [1, "Limite todo"]].map(([k, label]) => btn(label, "loan-quick", String(Math.floor(limit * k / 5e4) * 5e4), "small")).join("") + '</div><p class="hint">O banco libera até 60% do valor do elenco mais o equivalente a 40 rodadas da folha de um clube do seu porte, menos o que já está devendo. O saldo pode ficar negativo; o clube se recupera com receitas e vendas. As parcelas são descontadas a cada rodada. Dívida alta derruba a confiança da diretoria.</p></section><section class="panel"><h3>Empréstimos ativos</h3>' + (loans.length ? tableMarkup(["Parcela", "Restam", "Saldo devedor", "Quitar agora", ""], loans.map((loan) => row([
+    return '<div class="finance-grid fill"><section class="panel"><h3>Novo empréstimo</h3><ul class="facts"><li><span>Limite do banco</span><b>' + money(limit) + '</b></li></ul><div class="inline-form"><label class="field money-field"><span>Valor</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="loan-amount" value="' + grouped.format(Math.max(V2.LOAN_MIN, Math.round(limit / 2 / 5e4) * 5e4)) + '"></div><small class="readout" id="loan-words"></small></label><label class="field">Prazo<select data-input="loan-term">' + Object.entries(V2.LOAN_TERMS).map(([rounds, rate]) => option(rounds, rounds + " rodadas · juros de " + Math.round(rate * 100) + "%", "38")).join("") + "</select></label>" + btn("Pegar empréstimo", "take-loan", "", "primary", limit < V2.LOAN_MIN || loans.length >= 3 || career.complete) + '</div><div class="quick">' + [[0.25, "¼ do limite"], [0.5, "Metade"], [1, "Limite todo"]].map(([k, label]) => btn(label, "loan-quick", String(Math.floor(limit * k / 5e4) * 5e4), "small")).join("") + '</div><p class="hint">O banco libera até 60% do valor do elenco mais o equivalente a 40 rodadas da folha de um clube do seu porte, menos o que já está devendo. O saldo pode ficar negativo; o clube se recupera com receitas e vendas. As parcelas são descontadas a cada rodada. Dívida alta derruba a confiança da diretoria.</p></section><section class="panel"><h3>Empréstimos ativos</h3>' + (loans.length ? tableMarkup(["Parcela", "Restam", "Saldo devedor", "Quitar agora", ""], loans.map((loan) => row([
       money(loan.installment),
       count(loan.left, "rodada", "rodadas"),
       money(loan.principal + loan.interest),
@@ -39972,7 +40076,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map((player) => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) + (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : "") + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td class="num evo">' + (player.skill > (player.start ?? player.skill) ? "+" + (player.skill - player.start) : "—") + "</td><td>" + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' + btn("Promover", "promote-youth", player.id, "small primary", player.age < 16) + btn("Dispensar", "release-youth", player.id, "small") + "</td></tr>").join("");
       body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div><p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section><section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + " de " + V2.YOUTH_LIMIT + "</h3></div>" + (rows ? '<div class="table-wrap"><table class="grid-table compact youth-table"><thead><tr><th>Pos</th><th>Nome</th><th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + "</section>";
     } else if (tab === "peneira") {
-      const cards = ((peneira == null ? void 0 : peneira.prospects) || []).map((player) => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + "</div><b>" + esc(player.name) + "</b><small>" + posName[player.position] + " · " + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + "</b></span><span><small>Potencial</small>" + starRow(V2.potentialStars(player.scouted)) + "</span></div>" + btn("Contratar · " + short(1e4 * club.academy), "sign-prospect", player.id, "small primary", left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + "</article>").join("");
+      const cards = ((peneira == null ? void 0 : peneira.prospects) || []).map((player) => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + "</div><b>" + esc(player.name) + "</b><small>" + posName[player.position] + " · " + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + "</b></span><span><small>Potencial</small>" + starRow(V2.potentialStars(player.scouted)) + "</span></div>" + btn("Contratar · " + short(V2.PROSPECT_COST * club.academy), "sign-prospect", player.id, "small primary", left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + "</article>").join("");
       body = '<section class="panel fill"><div class="group-head"><h3>Peneira ' + career.year + '</h3><span class="chip' + (left ? " on" : "") + '">' + left + " de " + V2.PENEIRA_PICKS + " escolhas restantes</span></div>" + (cards ? '<p class="hint">O olheiro estima o potencial de cada garoto. A estimativa melhora com o investimento na base.</p><div class="prospects">' + cards + "</div>" : '<p class="empty">Nenhum garoto disponível. A próxima peneira abre na nova temporada.</p>') + "</section>";
     } else {
       const outRows = out.map(({ player, club: holder }) => row([esc(player.name), F(player.skill), crest(holder, "tiny") + " " + esc(holder.name), pct(player.loan.share), money(monthly(player.salary * (1 - player.loan.share)))]));
@@ -41674,7 +41778,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     for (const mm of live.mms) upFrameOne(mm, elapsed, snap);
   }
   function upFrameOne(mm, elapsed, snap) {
-    var _a2;
+    var _a2, _b2;
     if (!mm.root.isConnected) return;
     const entry = live.entries[mm.index], match = entry.match, dir = mm.dir;
     const auditStart = perfAudit ? performance.now() : 0;
@@ -41685,30 +41789,35 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
     if (perfAudit) perfSample("eventIntake", performance.now() - auditStart);
     const visualStart = perfAudit ? performance.now() : 0;
-    const frozen = pending || live.paused || live.subs !== null || document.hidden;
+    const frozen = pending || live.paused || live.subs !== null && !live.online || document.hidden;
     const running = !(live.waiting || live.done || match.finished || match.phase === "half_time");
     const behindTick = dir.paceTick ?? dir.lagTick;
     const lag = behindTick == null ? 0 : Math.max(0, match.tick - behindTick);
     const slow = slowActive();
     let scale = Math.pow(slow ? 1 : live.speed || 1, 0.9) * Math.min(slow ? 1.25 : 4, 1 + Math.max(0, dir.backlog - 1) * 0.35 + Math.max(0, lag - 50) / 80);
+    if (live.online) {
+      (_a2 = dir.compact) == null ? void 0 : _a2.call(dir, lag > 300 ? 1 : lag > 180 ? 2 : lag > 90 ? 4 : 7);
+      scale = Math.max(scale, 1 + Math.max(0, lag - 20) / 50);
+    }
     if ((match.finished || live.done) && !dir.ended) {
       if (!mm.hurried) {
         mm.hurried = true;
-        (_a2 = dir.hurry) == null ? void 0 : _a2.call(dir);
+        (_b2 = dir.hurry) == null ? void 0 : _b2.call(dir);
       }
       scale *= 2.5;
     } else if (dir.ended) scale = Math.min(scale, 1.6);
     const sp = live.speed || 1;
     let replayMode = sp <= 2 ? "full" : sp <= 4 || slowmoOn() ? "short" : "off";
     if (replayMode === "full" && live.mms.length > 1) replayMode = "short";
+    if (live.online && lag > 150) replayMode = lag > 360 ? "off" : "short";
     dir.replayMode = replayMode;
     dir.highlights = true;
     if (dir.replayActive && !dir.replayHighlight) {
-      if (match.finished || live.done) dir.skipReplay();
+      if (match.finished || live.done || live.online && lag > 240) dir.skipReplay();
       else scale = Math.min(scale, 1.8);
     }
     const real = Math.min(0.05, Math.max(0, elapsed / 1e3));
-    scale = Math.min(6, scale);
+    scale = Math.min(live.online ? 7 : 6, scale);
     mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * (1 - Math.exp(-real * 4));
     const dt = frozen || snap ? 0 : BrasfcPitch.visualDelta(elapsed, mm.scale);
     const ctx = mm.updateContext || (mm.updateContext = {});
@@ -41833,7 +41942,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     liveStats.frames++;
     const elapsed = current.last == null ? 0 : Math.max(0, Math.min(1e3, now - current.last));
     current.last = now;
-    const running = !(pending || document.hidden || current.paused || current.waiting || current.done || current.subs !== null);
+    const running = !(pending || document.hidden || current.paused || current.waiting || current.done || current.subs !== null && !current.online);
     if (current.mm) {
       const start = performance.now();
       mobileFrame(elapsed);
@@ -41853,13 +41962,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           current.tickCredit = 0;
           current.creditSpeed = speed;
         }
-        current.tickCredit = BrasfcPitch.tickCredit(current.tickCredit, elapsed, speed, current.pacePressure);
+        if (current.online) current.tickCredit = Math.min(240, (current.tickCredit || 0) + Math.min(50, elapsed) * ONLINE_TPS * (current.speed || 1) * (1 + Math.min(3, Math.max(0, online.live.horizon - current.tick - 45) / 90)) / 1e3);
+        else current.tickCredit = BrasfcPitch.tickCredit(current.tickCredit, elapsed, speed, current.pacePressure);
         const frameMs = Math.max(4, Math.min(16.67, elapsed || 16.67));
         const simStart = performance.now(), deadline = simStart + Math.max(0.65, Math.min(2.5, frameMs * 0.16));
         const limit = Math.min(deadline, start + frameMs * 0.82);
         let count2 = 0;
-        while (live === current && current.tickCredit >= 1 && count2 < 12 && (performance.now() < limit || count2 === 0 && now - (current.lastSimAt ?? -Infinity) >= 34)) {
-          const ticks = Math.min(2, Math.floor(current.tickCredit), 12 - count2);
+        while (live === current && current.tickCredit >= 1 && count2 < (current.online ? 40 : 12) && (performance.now() < limit || count2 === 0 && now - (current.lastSimAt ?? -Infinity) >= 34)) {
+          const ticks = Math.min(current.online ? 6 : 2, Math.floor(current.tickCredit), (current.online ? 40 : 12) - count2);
           const at = performance.now();
           if (!liveTick(false, ticks)) {
             current.tickCredit = 0;
@@ -41873,7 +41983,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           liveStats.simMs += spent;
           liveStats.maxStepMs = Math.max(liveStats.maxStepMs, spent);
           if (perfAudit) perfSample("simulation", spent);
-          if (current.paused || current.waiting || current.done || current.subs !== null) break;
+          if (current.paused || current.waiting || current.done || current.subs !== null && !current.online) break;
         }
       } else {
         current.tickCredit = 0;
@@ -41914,6 +42024,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       liveStats.paintMs += performance.now() - start;
     }
   }
+  const ONLINE_TPS = 90, ONLINE_JUMP = 1200;
   const SYNC_TICKS = 120;
   function animBehind() {
     var _a2;
@@ -41944,7 +42055,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (!live || pending || document.hidden || live.paused || live.waiting || live.done || live.subs !== null && !live.online) return;
     if (!live.online && (live.introWait || ((_a2 = live.mms) == null ? void 0 : _a2.some((mm) => mm.root.isConnected && mm.dir.intro)))) return;
     const behind = live.online ? online.live.horizon - live.tick : 0;
-    if (live.online && behind > 240) onlineJump();
+    if (live.online && behind > ONLINE_JUMP && online.live.horizon < 1e8) onlineJump();
     if (!live.online && pacedTicks == null && behind < 600 && animBehind()) return;
     let step = pacedTicks ?? TICKS_PER_FRAME * liveSpeed() * (behind > 600 ? 3 : 1);
     const sequential = isSequential();
@@ -42724,7 +42835,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "59097b1abbed8565";
+  const ENGINE_HASH = "92bc3058e9742fce";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
@@ -43227,6 +43338,16 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const room = online;
     const wasWatching = !!(live == null ? void 0 : live.online);
     room.loadingResult = true;
+    const since = performance.now(), current = live;
+    const showing = () => {
+      var _a3;
+      return live === current && (live == null ? void 0 : live.online) && !document.hidden && ((_a3 = live.mms) == null ? void 0 : _a3.some((mm) => mm.root.isConnected && !mm.dir.ended));
+    };
+    while (online === room && showing() && performance.now() - since < 1e4) await new Promise((done) => setTimeout(done, 250));
+    if (online !== room) {
+      room.loadingResult = false;
+      return;
+    }
     (_a2 = room.socket) == null ? void 0 : _a2.setWatching(false);
     stopLive();
     room.live = null;
@@ -43442,6 +43563,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   function onlineJump() {
     const target = online.live.horizon;
+    live.jumps = (live.jumps || 0) + 1;
     onlineAdvance(live.round, live.queues, target, onlineHeld);
     for (const entry of live.entries) if (entry.match) {
       entry.goalsSeen = entry.match.events.filter((event) => event.type === "goal").length;
@@ -43544,7 +43666,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (snap.horizon > live.tick) onlineJump();
   }
   function onlineClock(event) {
-    var _a2;
+    var _a2, _b2;
     const state = online == null ? void 0 : online.live;
     if (!state) return;
     const pausedBefore = state.pause, brkBefore = state.brk;
@@ -43552,7 +43674,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (live == null ? void 0 : live.online) {
       live.speed = event.s || live.speed;
       if (!pausedBefore && event.p) announce(event.p.by === online.index ? "Jogo pausado por você (até 1 minuto)." : "Jogo pausado por " + (((_a2 = career.coaches[event.p.by]) == null ? void 0 : _a2.name) || "um treinador") + ".");
-      if (brkBefore && !event.b) announce("Segundo tempo!");
+      if (brkBefore && !event.b) {
+        const entry = live.subs !== null ? live.entries[live.subs] : null;
+        if (((_b2 = entry == null ? void 0 : entry.match) == null ? void 0 : _b2.phase) === "half_time") closeSubs();
+        announce("Segundo tempo!");
+      }
       live.dirty = true;
     }
   }
@@ -43591,7 +43717,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce("Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 20 segundos.");
+    announce("Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 15 segundos.");
   }
   const seconds = (ms) => Math.max(0, Math.ceil(ms / 1e3)) + "s";
   function onlineKey() {
@@ -43612,16 +43738,23 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => {
-    var _a2, _b2, _c2;
+    var _a2, _b2, _c2, _d2, _e2;
     return {
       tick: live == null ? void 0 : live.tick,
+      jumps: (live == null ? void 0 : live.jumps) || 0,
+      lag: ((live == null ? void 0 : live.mms) || []).map((mm) => {
+        var _a3;
+        const m = (_a3 = live.entries[mm.index]) == null ? void 0 : _a3.match, at = mm.dir.lagTick;
+        return m && at != null ? m.tick - at : 0;
+      }),
+      scale: (_b2 = (_a2 = live == null ? void 0 : live.mms) == null ? void 0 : _a2[0]) == null ? void 0 : _b2.scale,
       online: live == null ? void 0 : live.online,
       subs: live == null ? void 0 : live.subs,
       focus: live == null ? void 0 : live.focus,
       speed: live == null ? void 0 : live.speed,
-      horizon: (_a2 = online == null ? void 0 : online.live) == null ? void 0 : _a2.horizon,
-      brk: (_b2 = online == null ? void 0 : online.live) == null ? void 0 : _b2.brk,
-      released: (_c2 = online == null ? void 0 : online.live) == null ? void 0 : _c2.released,
+      horizon: (_c2 = online == null ? void 0 : online.live) == null ? void 0 : _c2.horizon,
+      brk: (_d2 = online == null ? void 0 : online.live) == null ? void 0 : _d2.brk,
+      released: (_e2 = online == null ? void 0 : online.live) == null ? void 0 : _e2.released,
       matches: live == null ? void 0 : live.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean)
     };
   });

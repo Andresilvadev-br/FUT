@@ -1187,7 +1187,7 @@
   const marketPositions = Object.entries(BASE_LABEL);
   const marketTraits = [['REF', 'Reflexo'], ['COL', 'Colocação'], ['PEN', 'Defesa de pênalti'], ['MAR', 'Marcação'], ['DES', 'Desarme'], ['CAB', 'Cabeceio'],
     ['VEL', 'Velocidade'], ['RES', 'Resistência'], ['PAS', 'Passe'], ['ARM', 'Armação'], ['DRI', 'Drible'], ['FIN', 'Finalização']];
-  const marketPrices = [500000, 1000000, 2000000, 5000000, 10000000, 20000000, 50000000, 100000000];
+  const marketPrices = [2000000, 5000000, 10000000, 20000000, 50000000, 100000000, 200000000, 500000000];
   const plain = text => String(text || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
   const MARKET_LIMIT = 600, MARKET_ROW = 34;
   let marketPage = 0, marketPer = 0, marketTab = 'busca', marketFiltersOpen = null, marketStage = 'filters';
@@ -1319,7 +1319,7 @@
   }
   // ---------- Mercado online: primeiro os filtros, depois a lista (Procurar) ----------
   const OG_MK_PER = 20;
-  const OG_MK_SALARY = [10000, 25000, 50000, 100000, 200000, 400000, 800000, 1500000];
+  const OG_MK_SALARY = [50000, 100000, 200000, 400000, 800000, 1500000, 3000000, 6000000];
   const OG_MK_FLAGS = [['star', 'star', 'Estrela', 'overall 75+'], ['young', 'base', 'Só jovens', 'até 19 anos'], ['ending', 'agenda', 'Contrato a terminar', 'último ano de contrato'],
     ['precon', 'mail', 'Contrato a terminar em 6 meses', 'pré-contrato: sem pagar ao clube'], ['afford', 'finances', 'Cabe no meu caixa', ''], ['fit', 'training', 'Sem lesão ou suspensão', '']];
   const ogMkActive = () => ['pos', 'side', 'league', 'club', 'nat', 'trait', 'trait2', 'ovrMin', 'ovrMax', 'ageMin', 'ageMax', 'priceMax', 'salMax', 'star', 'young', 'ending', 'precon', 'afford', 'fit'].filter(k => market[k]).length + (market.q.trim() ? 1 : 0);
@@ -2163,6 +2163,7 @@
       Array.from({ length: 13 }, (_, i) => { const a = Math.PI * (1 - i / 12); return '<line class="tick" x1="' + (100 + 74 * Math.cos(a)).toFixed(1) + '" y1="' + (100 - 74 * Math.sin(a)).toFixed(1) + '" x2="' + (100 + 68 * Math.cos(a)).toFixed(1) + '" y2="' + (100 - 68 * Math.sin(a)).toFixed(1) + '"/>'; }).join('') +
       '</svg><b id="arena-pct">' + Math.round(pct * 100) + '%</b><small>de ocupação</small></div>';
   }
+  const ticketPct = price => ((price - V2.TICKET_MIN) / (V2.TICKET_MAX - V2.TICKET_MIN) * 100).toFixed(1) + '%';
   // Ingresso no controle deslizante: público, renda e humor da torcida mudam na hora, sem redesenhar a tela.
   function ticketReadout() {
     const field = document.querySelector('[data-input="ticket"]'), club = selectedClub();
@@ -2173,7 +2174,7 @@
     const ratio = price / base;
     set('tk-mood', ratio <= .8 ? '😄 Torcida adora' : ratio <= 1.1 ? '🙂 Preço justo' : ratio <= 1.4 ? '😐 Torcida reclama' : '😠 Torcida revoltada');
     document.querySelector('.fin-arena .fill')?.setAttribute('stroke-dasharray', (Math.min(1, crowd / cap) * 100).toFixed(1) + ' 100');
-    field.style.setProperty('--p', ((price - 5) / 295 * 100).toFixed(1) + '%');
+    field.style.setProperty('--p', ticketPct(price));
     const save = document.querySelector('[data-action="set-ticket"]');
     if (save) save.disabled = price === V2.ticketPrice(club);
   }
@@ -2186,8 +2187,8 @@
     queueMicrotask(ticketReadout);
     return '<div class="fin-stadium"><section class="panel fin-card fin-ticket"><h3>Ingresso</h3>' + stadiumArc(crowd / capacity) +
       '<div class="tk-slider"><div class="tk-head"><span>Preço do ingresso</span><b id="tk-price">' + money(price) + '</b></div>' +
-      '<input type="range" min="5" max="300" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ((price - 5) / 295 * 100).toFixed(1) + '%;--base:' + ((base - 5) / 295 * 100).toFixed(1) + '%">' +
-      '<div class="tk-scale"><span>R$ 5</span><span class="ref">referência ' + money(base) + '</span><span>R$ 300</span></div></div>' +
+      '<input type="range" min="' + V2.TICKET_MIN + '" max="' + V2.TICKET_MAX + '" step="1" data-input="ticket" value="' + price + '" aria-label="Preço do ingresso" style="--p:' + ticketPct(price) + ';--base:' + ticketPct(base) + '">' +
+      '<div class="tk-scale"><span>' + money(V2.TICKET_MIN) + '</span><span class="ref">referência ' + money(base) + '</span><span>' + money(V2.TICKET_MAX) + '</span></div></div>' +
       '<div class="tk-stats"><div><small>Público estimado</small><b id="tk-crowd">' + crowd.toLocaleString('pt-BR') + '</b></div><div><small>Renda por jogo</small><b id="tk-income" class="positive">' + money(crowd * price) + '</b></div><div><small>Torcida</small><b id="tk-mood">—</b></div></div>' +
       '<div class="actions">' + btn('Definir preço', 'set-ticket', '', 'primary', true) + '</div>' +
       '<p class="hint">Estimativa para um jogo comum: clássicos e decisões lotam mais. Ingresso barato enche o estádio e agrada a torcida.</p></section>' +
@@ -2458,10 +2459,10 @@
     const limit = V2.loanLimit(career, club);
     const loans = club.loans || [];
     return '<div class="finance-grid fill"><section class="panel"><h3>Novo empréstimo</h3><ul class="facts"><li><span>Limite do banco</span><b>' + money(limit) + '</b></li></ul>' +
-      '<div class="inline-form"><label class="field money-field"><span>Valor</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="loan-amount" value="' + grouped.format(Math.max(100000, Math.round(limit / 2 / 50000) * 50000)) + '"></div><small class="readout" id="loan-words"></small></label>' +
+      '<div class="inline-form"><label class="field money-field"><span>Valor</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="loan-amount" value="' + grouped.format(Math.max(V2.LOAN_MIN, Math.round(limit / 2 / 50000) * 50000)) + '"></div><small class="readout" id="loan-words"></small></label>' +
       '<label class="field">Prazo<select data-input="loan-term">' + Object.entries(V2.LOAN_TERMS).map(([rounds, rate]) =>
         option(rounds, rounds + ' rodadas · juros de ' + Math.round(rate * 100) + '%', '38')).join('') + '</select></label>' +
-      btn('Pegar empréstimo', 'take-loan', '', 'primary', limit < 100000 || loans.length >= 3 || career.complete) + '</div>' +
+      btn('Pegar empréstimo', 'take-loan', '', 'primary', limit < V2.LOAN_MIN || loans.length >= 3 || career.complete) + '</div>' +
       '<div class="quick">' + [[.25, '¼ do limite'], [.5, 'Metade'], [1, 'Limite todo']].map(([k, label]) => btn(label, 'loan-quick', String(Math.floor(limit * k / 50000) * 50000), 'small')).join('') + '</div>' +
       '<p class="hint">O banco libera até 60% do valor do elenco mais o equivalente a 40 rodadas da folha de um clube do seu porte, menos o que já está devendo. O saldo pode ficar negativo; o clube se recupera com receitas e vendas. As parcelas são descontadas a cada rodada. Dívida alta derruba a confiança da diretoria.</p></section>' +
       '<section class="panel"><h3>Empréstimos ativos</h3>' + (loans.length ? tableMarkup(['Parcela', 'Restam', 'Saldo devedor', 'Quitar agora', ''], loans.map(loan =>
@@ -2952,7 +2953,7 @@
     } else if (tab === 'peneira') {
       const cards = (peneira?.prospects || []).map(player => '<article class="prospect"><div class="prospect-shirt">' + shirt(club, player.position) + '</div><b>' + esc(player.name) + '</b><small>' +
         posName[player.position] + ' · ' + player.age + ' anos</small><div class="prospect-stats"><span><small>Força</small><b>' + F(player.skill) + '</b></span><span><small>Potencial</small>' +
-        starRow(V2.potentialStars(player.scouted)) + '</span></div>' + btn('Contratar · ' + short(10000 * club.academy), 'sign-prospect', player.id, 'small primary', left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + '</article>').join('');
+        starRow(V2.potentialStars(player.scouted)) + '</span></div>' + btn('Contratar · ' + short(V2.PROSPECT_COST * club.academy), 'sign-prospect', player.id, 'small primary', left <= 0 || club.youth.length >= V2.YOUTH_LIMIT) + '</article>').join('');
       body = '<section class="panel fill"><div class="group-head"><h3>Peneira ' + career.year + '</h3><span class="chip' + (left ? ' on' : '') + '">' + left + ' de ' + V2.PENEIRA_PICKS + ' escolhas restantes</span></div>' +
         (cards ? '<p class="hint">O olheiro estima o potencial de cada garoto. A estimativa melhora com o investimento na base.</p><div class="prospects">' + cards + '</div>' :
           '<p class="empty">Nenhum garoto disponível. A próxima peneira abre na nova temporada.</p>') + '</section>';

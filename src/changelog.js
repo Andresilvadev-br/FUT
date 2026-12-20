@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.27.0',
+    date: '2026-12-20',
+    title: "Economia realista",
+    summary: "Caixa, salários, patrocínios, TV e valores dos jogadores agora em reais de clube de verdade, inclusive nas ligas online em andamento.",
+    highlights: [],
+    novidades: ["Economia em escala real: folha de clube grande na casa dos R$ 10 milhões por mês, caixa de dezenas de milhões e craques valendo centenas de milhões", "Carreiras salvas e ligas online são convertidas automaticamente uma única vez, sem perder nada"],
+    melhorias: ["Valor dos jogadores com curva mais suave no topo", "Ingresso entre R$ 10 e R$ 500, referência de R$ 60", "Valores acima de R$ 1 bilhão aparecem como bilhão", "Ao vivo online sem pulos: a animação acompanha o servidor e o intervalo dura 15 segundos"],
+    otimizacoes: [],
+    correcoes: ["O segundo tempo online não é mais simulado de uma vez depois do intervalo", "Ao vender um titular e ficar sem 11 disponíveis, juniores ou jogadores livres são chamados e o time não perde por W.O."],
+  },
+  {
     version: '2.26.13',
     date: '2026-12-20',
     title: "Sincronização online sem avisos falsos",

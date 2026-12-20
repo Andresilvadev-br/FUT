@@ -425,7 +425,7 @@ globalThis.V2 = (() => {
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');
     const state = {
-      schema: 1, seed, dateScale: 1000, management: 1, financeEdition: 1, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
+      schema: 1, seed, dateScale: 1000, moneyEdition: MONEY_EDITION, management: 1, financeEdition: 1, year: YEAR, countries: active, definitions: structuredClone(catalog.leagues),
       catalogName: catalog.name, clubs: structuredClone(clubs), history: [], ...(catalog.sponsors?.length ? { sponsorDefs: structuredClone(catalog.sponsors) } : {}),
       coaches: coaches.map(coach => ({ name: coach.name.trim(), clubId: coach.clubId })),
       latest: null, marketLedger: [], news: [], options: { ...defaultOptions(), ...options },
@@ -457,6 +457,8 @@ globalThis.V2 = (() => {
     const allClubs = Object.values(state.clubs);
     yield { step: 'universo', countries: active.length, clubs: allClubs.filter(club => !club.guest).length, guests: allClubs.filter(club => club.guest).length };
     for (const club of allClubs) {
+      // Salários sempre na escala atual (o banco publicado no servidor pode ter sido gerado com outra escala).
+      for (const player of club.players) if (!player.youth) player.salary = Math.round(baseWage(player.skill) / 100) * 100;
       const budget = Math.round(typicalPayroll(club) * (club.division === 1 ? 22 : 16) / 10000) * 10000;
       // O treinador começa na formação padrão do clube, a mesma mostrada no seletor de time.
       Object.assign(club, { budget, lastTrainingWeek: 0, tactic: { formation: defaultFormation(club), mentality: 'equilibrada', style: 'posse', intensity: 'Normal', starters: [] }, finances: [] });
@@ -566,6 +568,7 @@ globalThis.V2 = (() => {
   function prepareState(state) {
     restoreResultAccess(state);
     migrateOfferDates(state);
+    migrateMoney(state);
     if (state.offers?.length) refreshMarketOffers(state);
     // Saves antigos: copas nacionais chamadas "Copa · País".
     for (const cup of Object.values(state.cups || {})) {
@@ -1332,9 +1335,12 @@ globalThis.V2 = (() => {
   }
 
   /* ---------- economia: ingresso, estádio, TV, patrocínio, empréstimos, contratos ---------- */
-  const TICKET_BASE = { 1: 15, 2: 15 };
+  // Escala da economia (edição 2): tudo em reais de clube de verdade. Saves antigos são convertidos uma vez em migrateMoney.
+  const MONEY = 5, TICKET_SCALE = 4, MONEY_EDITION = 2;
+  const TICKET_MIN = 10, TICKET_MAX = 500, LOAN_MIN = 500000, PROSPECT_COST = 50000;
+  const TICKET_BASE = { 1: 15 * TICKET_SCALE, 2: 15 * TICKET_SCALE };
   // Referência de preço: assentos melhores (acima do padrão do estádio) fazem a torcida aceitar pagar mais.
-  function ticketBase(club) { return Math.round((TICKET_BASE[club.division] || 10) * (1 + .08 * arenaGain(club, 'seats'))); }
+  function ticketBase(club) { return Math.round((TICKET_BASE[club.division] || 10 * TICKET_SCALE) * (1 + .08 * arenaGain(club, 'seats'))); }
   function ticketPrice(club) { return club.ticket || ticketBase(club); }
   // Ingresso acima do preço de referência afasta o público mais do que a renda sobe; abaixo, enche o estádio.
   function priceEffect(club, price) {
@@ -1352,12 +1358,12 @@ globalThis.V2 = (() => {
   function setTicket(state, clubId, price) {
     const club = state.clubs[clubId];
     const value = Math.round(Number(price));
-    if (!club || !(value >= 5 && value <= 300)) throw Error('O ingresso deve custar entre R$ 5 e R$ 300.');
+    if (!club || !(value >= TICKET_MIN && value <= TICKET_MAX)) throw Error('O ingresso deve custar entre R$ ' + TICKET_MIN + ' e R$ ' + TICKET_MAX + '.');
     club.ticket = value;
     return value;
   }
   const WORKS = { 2000: 6, 5000: 10, 10000: 16 };
-  const SEAT_COST = 850;
+  const SEAT_COST = 850 * MONEY;
   const MAX_CAPACITY = 100000;
   function worksOptions(club) {
     return Object.entries(WORKS).map(([seats, rounds]) => ({ seats: Number(seats), rounds, cost: Number(seats) * SEAT_COST }))
@@ -1478,7 +1484,7 @@ globalThis.V2 = (() => {
   }
   function upgradeCost(club, key, level) {
     const def = ARENA_UPGRADES[key];
-    return Math.round((def.fixed + def.seat * capacityOf(club)) * level / 10000) * 10000;
+    return Math.round((def.fixed + def.seat * capacityOf(club)) * level * MONEY / 10000) * 10000;
   }
   function arenaOptions(club) {
     const now = arenaOf(club), cap = capacityOf(club);
@@ -1488,7 +1494,7 @@ globalThis.V2 = (() => {
         return { key, group: def.group, name: def.name, text: def.text, levels: def.levels, level: now[key], max, next: next <= max ? { level: next, cost: upgradeCost(club, key, next), rounds: def.rounds + next * 2 } : null };
       }),
       styles: Object.entries(ARENA_STYLES).map(([id, def]) => ({ id, ...def, current: id === now.style, allowed: cap >= def.min && cap <= def.max,
-        cost: id === now.style ? 0 : Math.round((2500000 + cap * 260) / 10000) * 10000, rounds: 18 })),
+        cost: id === now.style ? 0 : Math.round((2500000 + cap * 260) * MONEY / 10000) * 10000, rounds: 18 })),
     };
   }
   function ensureArena(club) {
@@ -1519,7 +1525,7 @@ globalThis.V2 = (() => {
   }
   // Arquitetura dentro do mesmo estilo (Ultra Stadium): reforma só de aparência, mais barata e rápida que trocar de estilo.
   // A lista de arquiteturas válidas vem do renderizador; aqui só o formato e a família informada são conferidos.
-  function architectureCost(club) { return Math.round((900000 + capacityOf(club) * 70) / 10000) * 10000; }
+  function architectureCost(club) { return Math.round((900000 + capacityOf(club) * 70) * MONEY / 10000) * 10000; }
   function rebuildArchitecture(state, clubId, architecture, family) {
     const club = state.clubs[clubId];
     if (!club) throw Error('Clube não encontrado.');
@@ -1542,8 +1548,8 @@ globalThis.V2 = (() => {
   }
   // Manutenção: pelo tamanho do estádio, limitada a 10% da folha do clube (estádio grande de time pequeno não quebra o clube).
   function maintenanceOf(club, payroll = wagesOf(club)) {
-    const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club);
-    return Math.round((Math.min(capacityOf(club) * 1.2, Math.max(2000, payroll * .1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
+    const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club) * MONEY;
+    return Math.round((Math.min(capacityOf(club) * 1.2 * MONEY, Math.max(2000 * MONEY, payroll * .1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
   }
   // Folha do clube: emprestados recebidos entram só com a parte combinada do salário.
   function wagesOf(club) { return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0); }
@@ -1779,7 +1785,7 @@ globalThis.V2 = (() => {
     const value = Math.round(Number(amount) / 10000) * 10000;
     const rate = LOAN_TERMS[rounds];
     if (rate === undefined) throw Error('Prazo de empréstimo inválido.');
-    if (!(value >= 100000)) throw Error('O empréstimo mínimo é de R$ 100.000.');
+    if (!(value >= LOAN_MIN)) throw Error('O empréstimo mínimo é de ' + money(LOAN_MIN) + '.');
     if (value > loanLimit(state, club)) throw Error('O banco não libera esse valor para o clube.');
     if ((club.loans || []).length >= 3) throw Error('O clube já tem três empréstimos ativos.');
     const interest = Math.round(value * rate);
@@ -1805,10 +1811,10 @@ globalThis.V2 = (() => {
   function salaryDemand(player) {
     const age = player.age || 25;
     const factor = age <= 21 ? .85 : age <= 23 ? .95 : age <= 30 ? 1.08 : age <= 33 ? 1 : .85;
-    return Math.max(1000, Math.round(baseWage(player.skill) * factor / 100) * 100);
+    return Math.max(1000 * MONEY, Math.round(baseWage(player.skill) * factor / 100) * 100);
   }
-  // Salário por rodada: dobra a cada 7 pontos de força (62 ≈ 10 mil, 76 ≈ 40 mil, 90 ≈ 160 mil).
-  function baseWage(skill) { return 10000 * 2 ** ((skill - 62) / 7); }
+  // Salário por rodada: dobra a cada 7 pontos de força (62 ≈ 50 mil, 76 ≈ 200 mil, 90 ≈ 800 mil; ×4 por mês).
+  function baseWage(skill) { return 10000 * MONEY * 2 ** ((skill - 62) / 7); }
   // Folha típica de um elenco do nível do clube: base do patrocínio e do caixa inicial.
   function typicalPayroll(club) { return baseWage((club.strength || 60) - 3) * 25; }
   function renewContract(state, clubId, playerId, years, offer) {
@@ -1943,7 +1949,7 @@ globalThis.V2 = (() => {
       const wages = wagesOf(club);
       if (club.budget < -wages * 2 && !(club.loans || []).length) {
         const amount = Math.min(loanLimit(state, club), Math.ceil(wages * 8 / 10000) * 10000);
-        if (amount >= 100000) takeLoan(state, club.id, amount, 38);
+        if (amount >= LOAN_MIN) takeLoan(state, club.id, amount, 38);
       } else for (const loan of [...(club.loans || [])]) {
         if (club.budget > loanPayoff(loan) * 3 + wages * 4) repayLoan(state, club.id, loan.id);
       }
@@ -2713,7 +2719,7 @@ globalThis.V2 = (() => {
       cup.phases.forEach((phase, p) => { if (!phase.started && phase.dates[0] === state.week) startPhase(state, cup, p); });
     }
   }
-  function prizeBase(state, club) { return state.leagues[club.country + '-1']?.tv || 300000; }
+  function prizeBase(state, club) { return state.leagues[club.country + '-1']?.tv || 300000 * MONEY; }
   function cupPrize(state, cup, id, label, factor) {
     const club = state.clubs[id];
     if (!club || club.guest || !factor) return;
@@ -3154,14 +3160,14 @@ globalThis.V2 = (() => {
       const next = cup.teams.slice(0, bracketSize - cup.teams.length);
       for (const result of results) if (result.comp === cup.id) {
         next.push(result.winner);
-        const prize = Math.round((state.leagues[state.clubs[result.winner].country + '-1']?.tv || 300000) * (cup.id === 'MUN' ? 2 : .5) * 2 ** Math.min(cup.stage, 5) / 1000) * 1000;
+        const prize = Math.round((state.leagues[state.clubs[result.winner].country + '-1']?.tv || 300000 * MONEY) * (cup.id === 'MUN' ? 2 : .5) * 2 ** Math.min(cup.stage, 5) / 1000) * 1000;
         cash(state.clubs[result.winner], state.week, 'Copa · classificação (' + cup.name + ')', prize, 'premios');
       }
       cup.stage++;
       cup.teams = next;
       if (next.length === 1) {
         cup.champion = next[0];
-        cash(state.clubs[cup.champion], state.week, 'Título · ' + cup.name, Math.round((state.leagues[state.clubs[cup.champion].country + '-1']?.tv || 300000) * (cup.id === 'MUN' ? 15 : 6) / 1000) * 1000, 'premios');
+        cash(state.clubs[cup.champion], state.week, 'Título · ' + cup.name, Math.round((state.leagues[state.clubs[cup.champion].country + '-1']?.tv || 300000 * MONEY) * (cup.id === 'MUN' ? 15 : 6) / 1000) * 1000, 'premios');
       }
     }
     for (const result of results) {
@@ -3171,9 +3177,9 @@ globalThis.V2 = (() => {
       club.occupancy = [...(club.occupancy || []), result.crowd / capacityOf(club)].slice(-5);
       if (club.sanction && --club.sanction.games <= 0) delete club.sanction;
       const screens = arenaGain(club, 'screen');
-      if (screens > 0) cash(club, state.week, 'Telão e placas de LED', Math.round(result.crowd * .9 * screens), 'bilheteria');
+      if (screens > 0) cash(club, state.week, 'Telão e placas de LED', Math.round(result.crowd * .9 * TICKET_SCALE * screens), 'bilheteria');
       const extras = arenaIncome(club);
-      if (extras > 0) cash(club, state.week, 'Lanchonetes, camarotes e loja', Math.round(result.crowd * extras), 'bilheteria');
+      if (extras > 0) cash(club, state.week, 'Lanchonetes, camarotes e loja', Math.round(result.crowd * extras * TICKET_SCALE), 'bilheteria');
     }
     for (const result of results) if (result.invasion) applyInvasion(state, result);
     roundEconomy(state, results);
@@ -3632,7 +3638,7 @@ globalThis.V2 = (() => {
      Três profissionais por clube (club.staff), um plano de treinos por dia entre as partidas (club.ct.plan) e a
      recuperação das lesões em dias. Cada clube treina uma única vez por rodada: club.lastTrainingWeek é a trava. */
   const staffRoles = { medico: 'Médico', fisico: 'Preparador físico', auxiliar: 'Auxiliar técnico' };
-  const STAFF_PAY = [0, 2000, 5000, 12000, 30000, 70000];
+  const STAFF_PAY = [0, 2000, 5000, 12000, 30000, 70000].map(pay => pay * MONEY);
   const MONTH_ROUNDS = 4, STAFF_POOL = 8, STAFF_POOL_MAX = 14;
   const STAFF_NAMES = {
     BRA: [['André', 'Marcelo', 'Rogério', 'Fábio', 'Cláudio', 'Renato', 'Paulo', 'Leandro'], ['Camila', 'Patrícia', 'Renata', 'Juliana', 'Luciana', 'Beatriz'], ['Nogueira', 'Teixeira', 'Barros', 'Figueiredo', 'Cardoso', 'Moreira', 'Peixoto', 'Siqueira']],
@@ -4017,7 +4023,7 @@ globalThis.V2 = (() => {
     return trainClub(state, club, true);
   }
   // Valor de mercado: dobra a cada 4,5 pontos de força (na tela, overall 50 ≈ 1,5 mi, 60 ≈ 7 mi, 70 ≈ 33 mi, 75 ≈ 70 mi).
-  function skillValue(skill) { return 1.5e6 * 2 ** ((skill - 62) / 4.5); }
+  function skillValue(skill) { return 20e6 * 2 ** ((skill - 71) / 5); }
   function ageValue(age) { return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? .7 : .45; }
   // Quanto a mais o jogador pede para jogar num time mais fraco (null: não aceita de jeito nenhum).
   function moveAppeal(state, player, buyerId, peers = state.clubs[buyerId]?.players) {
@@ -4034,7 +4040,7 @@ globalThis.V2 = (() => {
     const age = player.age || 25;
     const prospect = age <= 23 ? 1 + clamp((player.potential || 5) - 5, -5, 5) * .045 : 1;
     const form = (player.apps || 0) >= 6 ? 1 + clamp(player.ratingSum / player.apps - 6.5, -1.5, 1.5) * .09 : 1;
-    return Math.max(50000, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 10000) * 10000);
+    return Math.max(200000, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 10000) * 10000);
   }
   // Frações da temporada simulada. Os regulamentos de datas reais não fazem parte deste calendário.
   const marketWindows = { BRA: [.26, .48, .62], ARG: [.25, .49, .63], ENG: [.24, .45, .56] };
@@ -4260,7 +4266,7 @@ globalThis.V2 = (() => {
     worldViews.delete(state);
     nationCache.delete(state);
   }
-  const marketPrice = amount => Math.max(10000, Math.round(amount / 10000) * 10000);
+  const marketPrice = amount => Math.max(50000, Math.round(amount / 10000) * 10000);
   const marketPair = (buyer, player) => buyer + '|' + player;
   function marketEligible(player) { return !player.loan && !player.precontract && !player.retiring; }
   function salePrice(club, player, depth, rank, listed, value = playerPrice(player), payroll = wagesOf(club)) {
@@ -4610,7 +4616,7 @@ globalThis.V2 = (() => {
       const shortlist = [];
       for (const position of positions) {
         const target = marketPosition(profile, position);
-        if (target.salaryLimit < 900 || counts[position] > target.depth + 2 || (position === 'GOL' && counts.GOL >= 3) ||
+        if (target.salaryLimit < 900 * MONEY || counts[position] > target.depth + 2 || (position === 'GOL' && counts.GOL >= 3) ||
             (counts[position] >= SQUAD_MIN[position] && signings.some(player => player.position === position))) continue;
         const first = Math.max(0, Math.floor(target.rotationSkill - (counts[position] < target.depth ? 7 : 3)));
         const last = Math.min(100, Math.floor(club.strength + 22 - (club.division - 1) * 3));
@@ -4800,7 +4806,7 @@ globalThis.V2 = (() => {
   // Investimento por rodada em cada nível da base: melhora a qualidade da peneira, a precisão do olheiro e a evolução dos juniores.
   const ACADEMY_COST = { 1: 8000, 2: 18000, 3: 32000, 4: 50000, 5: 75000 };
   // Custo da base pelo porte do clube: clube pequeno paga menos pelo mesmo nível.
-  function academyCost(club, level) { return Math.round(ACADEMY_COST[level] * clamp(typicalPayroll(club) / 400000, .25, 1.5) / 100) * 100; }
+  function academyCost(club, level) { return Math.round(ACADEMY_COST[level] * MONEY * clamp(typicalPayroll(club) / (400000 * MONEY), .25, 1.5) / 100) * 100; }
   const YOUTH_LIMIT = 10, PENEIRA_PICKS = 2;
   const YOUTH_POSITIONS = ['GOL', 'DEF', 'DEF', 'MEI', 'MEI', 'ATA', 'ATA', 'DEF', 'MEI'];
   function ensureCareerFields(state) {
@@ -4881,7 +4887,7 @@ globalThis.V2 = (() => {
     if (!prospect) throw Error('Esse garoto não está mais na peneira.');
     if (peneira.picks >= PENEIRA_PICKS) throw Error('Você já escolheu ' + PENEIRA_PICKS + ' garotos nesta peneira.');
     if (club.youth.length >= YOUTH_LIMIT) throw Error('A base já tem ' + YOUTH_LIMIT + ' juniores. Promova ou dispense alguém antes.');
-    const cost = 10000 * club.academy;
+    const cost = PROSPECT_COST * club.academy;
     cash(club, state.week, 'Base · contratação de ' + prospect.name, -cost, 'base');
     peneira.picks++;
     peneira.prospects = peneira.prospects.filter(entry => entry !== prospect);
@@ -4914,7 +4920,7 @@ globalThis.V2 = (() => {
     club.youth = club.youth.filter(entry => entry !== player);
     delete player.youth;
     delete player.scouted;
-    Object.assign(player, { salary: Math.max(2000, Math.round(salaryDemand(player) * .6 / 100) * 100), contract: 3, fitness: 100,
+    Object.assign(player, { salary: Math.max(2000 * MONEY, Math.round(salaryDemand(player) * .6 / 100) * 100), contract: 3, fitness: 100,
       injury: 0, ban: 0, yellows: 0, assists: 0, apps: 0, ratingSum: 0, goals: 0, cupBans: {}, cupYellows: {} });
     club.players.push(player);
     assignPositions(club);
@@ -5252,7 +5258,7 @@ globalThis.V2 = (() => {
       else fx = { board: 2, press: 3, fans: 2 };
     } else if (pending.kind === 'elogio') {
       if (option === 'investimento') {
-        const bonus = Math.round(Math.max(200000, club.budget * .06) / 1000) * 1000;
+        const bonus = Math.round(Math.max(200000 * MONEY, club.budget * .06) / 1000) * 1000;
         cash(club, state.week, 'Aporte da diretoria', bonus, 'outros');
         if (office.goal) { office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? 'Ser campeão' : 'Terminar entre os ' + (office.goal.rank - 1) + ' primeiros', promised: true }; promise({ kind: 'posicao', rank: office.goal.rank, text: office.goal.text }); }
         fx = { board: 2 };
@@ -5687,6 +5693,7 @@ globalThis.V2 = (() => {
      tabela de antes da rodada (a mesma que a tela ao vivo enxerga). Consequência: multa e, no protesto, setor interditado. */
   function money(value) {
     const abs = Math.abs(value);
+    if (abs >= 1e9) { const b = Math.round(abs / 1e8) / 10; return 'R$ ' + String(b).replace('.', ',') + (b >= 2 ? ' bilhões' : ' bilhão'); }
     if (abs >= 1e6) { const m = Math.round(abs / 1e5) / 10; return 'R$ ' + String(m).replace('.', ',') + (m >= 2 ? ' milhões' : ' milhão'); }
     return abs >= 1000 ? 'R$ ' + Math.round(abs / 1000) + ' mil' : 'R$ ' + abs;
   }
@@ -5742,7 +5749,7 @@ globalThis.V2 = (() => {
   function applyInvasion(state, result) {
     const invasion = result.invasion, club = invasion && state.clubs[invasion.club];
     if (!club) return;
-    const capacity = capacityOf(club), fine = Math.round(capacity * (invasion.kind === 'festa' ? 1.5 : 4) / 1000) * 1000 || 1000;
+    const capacity = capacityOf(club), fine = Math.round(capacity * (invasion.kind === 'festa' ? 1.5 : 4) * MONEY / 1000) * 1000 || 1000;
     cash(club, state.week, 'Multa · invasão de campo', -fine, 'outros');
     if (invasion.kind === 'protesto') club.sanction = { sector: .5, games: 1, reason: 'invasão de campo' };
     state.news.unshift({ week: state.week, text: 'Torcedores do ' + club.name + ' invadiram o gramado para ' + INVASION_TEXT[invasion.reason] + '. Multa de ' + money(fine) +
@@ -5770,6 +5777,36 @@ globalThis.V2 = (() => {
     const club = state.clubs[office.clubId];
     return { board: Math.round(office.board), fans: Math.round(office.fans), press: Math.round(office.press), squad: Math.round(office.squad), goal: office.goal,
       patience: patienceOf(club), promises: office.promises.filter(p => p.year === state.year), log: office.log, pending: office.pending };
+  }
+  // Economia realista (edição 2): conversão única de todo dinheiro guardado no save. Nada é apagado; caixa, salários,
+  // dívidas, contratos e propostas mudam de escala juntos, então as contas do clube continuam do mesmo tamanho relativo.
+  function migrateMoney(state) {
+    if ((state.moneyEdition || 1) >= MONEY_EDITION || !state.clubs) return;
+    const k = MONEY, up = value => Number.isFinite(value) ? Math.round(value * k) : value;
+    const scale = (obj, keys) => { if (obj) for (const key of keys) if (typeof obj[key] === 'number') obj[key] = up(obj[key]); };
+    const terms = t => scale(t, ['salary', 'bonus', 'clause', 'appearance']);
+    const person = player => {
+      scale(player, ['salary', 'releaseClause', 'appearanceBonus']);
+      if (player.loan) scale(player.loan, ['fee']);
+      if (player.precontract) terms(player.precontract.terms);
+    };
+    for (const club of Object.values(state.clubs)) {
+      scale(club, ['budget']);
+      if (club.book) for (const key of Object.keys(club.book)) if (typeof club.book[key] === 'number') club.book[key] = up(club.book[key]);
+      for (const point of club.cashflow || []) scale(point, ['budget']);
+      for (const entry of club.finances || []) scale(entry, ['amount']);
+      for (const player of [...club.players || [], ...club.youth || []]) person(player);
+      for (const deal of [club.sponsor, ...Object.values(club.slotSponsors || {})]) scale(deal, ['perRound', 'winBonus']);
+      for (const member of Object.values(club.staff || {})) scale(member, ['salary']);
+      for (const loan of club.loans || []) scale(loan, ['principal', 'interest', 'installment']);
+      if (Number.isFinite(club.ticket)) club.ticket = clamp(Math.round(club.ticket * TICKET_SCALE), TICKET_MIN, TICKET_MAX);
+    }
+    for (const entry of state.freeAgents || []) if (entry.player) person(entry.player);
+    for (const member of state.staffMarket?.list || []) scale(member, ['salary']);
+    for (const league of Object.values(state.leagues || {})) scale(league, ['tv']);
+    for (const entry of state.marketLedger || []) scale(entry, ['price']);
+    for (const offer of state.offers || []) { scale(offer, ['price', 'ceiling']); terms(offer.terms); }
+    state.moneyEdition = MONEY_EDITION;
   }
   // Mercado de treinadores. Toda proposta tem prazo em rodadas; quem está sem clube recebe propostas com mais frequência.
   // Os clubes vêm só dos países ativos e sem treinador humano. A faixa (maior, parecido, menor) depende da reputação.
@@ -6386,7 +6423,7 @@ globalThis.V2 = (() => {
 
   return { fireCoach, assertTerms, resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
-    ACADEMY_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
+    ACADEMY_COST, MONEY, TICKET_MIN, TICKET_MAX, LOAN_MIN, PROSPECT_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, boardConfidence, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
