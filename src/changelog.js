@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.6',
+    date: '2026-12-20',
+    title: "Escudos online e entrada em liga em andamento",
+    summary: "Escudos dos clubes em todo o modo online e treinadores entrando em ligas que já começaram, com aprovação do dono.",
+    highlights: [],
+    novidades: ["Liga em andamento: treinadores novos pedem um clube livre e entram assim que o dono aceitar", "Dono da liga recebe uma janela com o pedido ao entrar na carreira (Aceitar, Recusar ou Depois)"],
+    melhorias: ["Escudos chegam primeiro, num pacote pequeno, e ficam guardados no aparelho"],
+    otimizacoes: [],
+    correcoes: ["Escudos dos clubes aparecem na Central Online, no lobby e na escolha de clube"],
+  },
+  {
     version: '2.26.5',
     date: '2026-12-20',
     title: "Online mais rápido",
