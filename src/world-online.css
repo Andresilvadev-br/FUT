@@ -160,3 +160,19 @@ html[data-mob="port"] .world-game .pitch.horiz .slot .gp { width: 64px; max-widt
 html[data-mob="port"] .world-game .pitch.horiz .slot .gp .shirt { width: 22px; height: 22px; }
 html[data-mob="port"] .world-game .pitch .gp-name { font-size: .6rem; padding: 0 5px; }
 html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-height: 1.1; }
+
+/* Indicador de salvamento das ações online. */
+.og-sync { display:inline-flex; align-items:center; gap:4px; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:.68rem; font-weight:750; color:#9fb8b0; background:#ffffff0d; white-space:nowrap; vertical-align:middle; transition:color .2s, background .2s; }
+.og-sync i { width:6px; height:6px; border-radius:50%; background:#b9f969; }
+.og-sync[data-state="pending"] i { background:#f5c451; }
+.og-sync[data-state="saving"] { color:#e8f3ef; }
+.og-sync[data-state="saving"] i { background:#6fd6ff; animation:og-sync-pulse .8s ease-in-out infinite alternate; }
+.og-sync[data-state="error"] { color:#ffd2cc; background:#ff6b5a26; }
+.og-sync[data-state="error"] i { background:#ff6b5a; }
+@keyframes og-sync-pulse { from { opacity:.35; } to { opacity:1; } }
+@media (prefers-reduced-motion: reduce) { .og-sync[data-state="saving"] i { animation:none; } }
+/* Escalação online bloqueada pelo servidor (rodada em jogo ou "pronto" confirmado). */
+.world-game .og-lock { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin:8px 0 6px; padding:10px 12px; border-radius:12px; border:1px solid #f5c45155; background:linear-gradient(90deg,#f5c4511f,#f5c45108); color:#f6e7c1; font-size:.85rem; line-height:1.35; }
+.world-game .og-lock > svg { flex:none; color:#f5c451; }
+.world-game .og-lock > span { flex:1 1 220px; min-width:0; }
+.world-game .og-lock .button { flex:none; min-height:34px; padding:6px 12px; }

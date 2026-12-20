@@ -817,7 +817,7 @@
       const cta = online.summary?.live?.active ? btn('Assistir ao vivo','oc-watch','','primary') : career.complete ? btn('Nova temporada', 'next-season', '', 'primary') : scheduled ? btn(icon('lineup',18) + ' Escalar', 'view', 'lineup', 'primary') : btn('Estou pronto', 'advance', '', 'primary');
       const header = '<header class="world-game-header"><button class="world-game-brand" type="button" data-action="online" aria-label="Voltar às ligas">‹ <b>BRASFC</b><span>ONLINE · BETA</span></button>' +
         (club ? '<button type="button" class="world-game-club" data-action="drawer" aria-label="Painel do clube">' + crest(club,'small') + '<span><b>' + esc(club.name) + '</b><small>' + money(club.budget) + '</small></span></button>' : '') +
-        '<div class="world-game-clock"><small>Próxima rodada</small><b data-world-countdown>' + esc(onlineCountdown()) + '</b></div><div class="world-game-network" data-world-network><i></i>' + (online.connected === false ? 'Reconectando' : online.connected ? 'Conectado' : 'Conectando') + (online.latency == null ? '' : ' · ' + online.latency + ' ms') + '</div>' +
+        '<div class="world-game-clock"><small>Próxima rodada ' + onlineSyncBadge() + '</small><b data-world-countdown>' + esc(onlineCountdown()) + '</b></div><div class="world-game-network" data-world-network><i></i>' + (online.connected === false ? 'Reconectando' : online.connected ? 'Conectado' : 'Conectando') + (online.latency == null ? '' : ' · ' + online.latency + ' ms') + '</div>' +
         cta + '</header>';
       return '<div class="game world-game">' + header + '<div class="world-game-layout">' + content + onlineNavigation(club) + '</div></div>';
     }
@@ -1320,7 +1320,9 @@
     const next = coming, rival = next && teamOf(next.home === club.id ? next.away : next.home);
     const presets = club.tactic.presets || [];
     const pick = gridPick && byId(gridPick);
-    return '<div class="board-head"><h1>Escalação</h1><small class="lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b> (vaga, jogador ou banco). Esc cancela.' :
+    // Online: o servidor recusa mudanças com a rodada em jogo ou com o "pronto" confirmado (modo clássico); avisar antes.
+    const lock = online && onlineLineupLock();
+    return '<div class="board-head"><h1>Escalação</h1>' + (lock ? '<div class="og-lock" role="status">' + icon(lock.icon, 18) + '<span>' + lock.text + '</span>' + (lock.action || '') + '</div>' : '') + '<small class="lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b> (vaga, jogador ou banco). Esc cancela.' :
         'Arraste ou clique no jogador e depois no destino.') + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
       '<span>Força dos titulares <b>' + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span>' + affinityChip(club, coming) + '</div></div>' +
       
@@ -5019,6 +5021,8 @@
         if (online && state === career && !online.replaying) {
           const copy = JSON.parse(JSON.stringify(args));
           online.queue.push({ fn, args: copy });
+          online.syncError = false;
+          queueMicrotask(onlineSyncPaint);
           // A cópia oficial recebe só o que vai ao servidor (marcas de tela, como "já vi", ficam na cópia da interface).
           try { original.call(this, online.base, ...JSON.parse(JSON.stringify(copy))); } catch { online.dirty = true; }
         }
@@ -5026,6 +5030,34 @@
       };
     }
   })();
+  // Situação do salvamento das ações (fila local → servidor), mostrada no topo sem redesenhar a tela.
+  function onlineLineupLock() {
+    const sum = online?.summary;
+    if (!sum) return null;
+    if (sum.live?.active) return { icon: 'play', text: 'A rodada está sendo jogada. Mudanças aqui só depois do apito final; substituições, no ao vivo.', action: btn('Assistir ao vivo', 'oc-watch', '', 'primary') };
+    const me = (sum.coaches || []).find(h => h.index === online.index);
+    if (me?.ready && sum.mode !== 'agendado') return { icon: 'lineup', text: 'Você está pronto. Para mudar o time, cancele o pronto.', action: btn('Cancelar pronto', 'oc-unready', '', '') };
+    return null;
+  }
+  function onlineSyncState() {
+    if (!online) return 'saved';
+    if (online.syncError) return 'error';
+    if (online.inflight) return 'saving';
+    return online.queue.length ? 'pending' : 'saved';
+  }
+  const SYNC_TEXT = { saved: 'Salvo', saving: 'Salvando…', pending: 'Alterado', error: 'Desfeito' };
+  function onlineSyncBadge() {
+    const state = onlineSyncState();
+    return '<span class="og-sync" data-online-sync data-state="' + state + '" role="status" aria-live="polite"><i></i>' + SYNC_TEXT[state] + '</span>';
+  }
+  function onlineSyncPaint() {
+    const node = document.querySelector('[data-online-sync]');
+    if (!node) return;
+    const state = onlineSyncState();
+    if (node.dataset.state === state) return;
+    node.dataset.state = state;
+    node.innerHTML = '<i></i>' + SYNC_TEXT[state];
+  }
   async function onlineSync() {
     if (!online || online.replaying) return;
     const task = async () => {
@@ -5035,8 +5067,9 @@
         list.push({ fn: 'tactic', patch });
         try { applyTacticPatch(online.base.clubs[onlineClub().id], JSON.parse(JSON.stringify(patch))); } catch { online.dirty = true; }
       }
-      if (!list.length) return;
-      online.inflight = true;
+      if (!list.length) { onlineSyncPaint(); return; }
+      online.inflight = true; online.syncError = false;
+      onlineSyncPaint();
       try {
         const started = performance.now();
         const res = await OC().commands(online.id, list, online.version);
@@ -5047,9 +5080,13 @@
         // daqui fica um pouco atrás (clubes dos outros) até a próxima rodada, que parte do estado oficial.
         if (res.stale) online.dirty = true;
         online.inflight = false;
+        onlineSyncPaint();
       } catch (error) {
         if (globalThis.BRASFC_ONLINE_DEBUG) console.info('[online] comando recusado', error.message, JSON.stringify(list).slice(0, 300));
         online.inflight = false;
+        online.syncError = true;
+        onlineSyncPaint();
+        setTimeout(() => { if (online?.syncError) { online.syncError = false; onlineSyncPaint(); } }, 4000);
         await onlineReload();
         throw error;
       }
