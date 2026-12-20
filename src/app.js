@@ -2783,7 +2783,7 @@
   // Com a temporada encerrada, as propostas de fim de temporada aparecem para todos os treinadores.
   const lockedModals = new Set(['retire', 'online-wait']);
   function careerEvent() {
-    if (modal || live || route !== 'career' || career.negotiation) return;
+    if (modal || live || route !== 'career' || career.negotiation || onlineRoundLive()) return;
     // Fim de temporada: a votação dos melhores do campeonato abre uma vez, na liga do primeiro treinador.
     if (career.complete && career.awards && career.awardsSeen !== career.awards.year && !story) {
       career.awardsSeen = career.awards.year;
@@ -2797,7 +2797,7 @@
       if (fired) { career.alerts = career.alerts.filter(entry => entry.coach !== index); modal = { type: 'fired', coach: index, text: fired.text }; return; }
       const fresh = V2.jobsOf(career, index).filter(offer => !offer.seen);
       if (fresh.length) {
-        fresh.forEach(offer => { offer.seen = true; });
+        fresh.forEach(offer => { offer.seen = true; onlineSeen('job', index + ':' + offerKey(offer)); });
         const free = !career.coaches[index].clubId && !career.complete;
         modal = fresh.length > 1 && !free ? { type: 'jobs', coach: index, focus: offerKey(fresh[0]), title: fresh[0].nation ? 'Convites de seleções' : fresh[0].kind === 'fim' ? 'Propostas de fim de temporada' : 'Novas propostas' } :
           { type: 'job', id: fresh[0].id };
@@ -2810,12 +2810,12 @@
     if (!coach.clubId) return;
     // Entrevista coletiva ou reunião com a diretoria (uma por vez; abre uma vez, depois fica no painel do clube).
     const office = V2.officeView(career, index);
-    if (office?.pending && !office.pending.seen && !career.complete) { office.pending.seen = true; modal = { type: 'office', coach: index, id: office.pending.id }; return; }
+    if (office?.pending && !office.pending.seen && !career.complete) { office.pending.seen = true; onlineSeen('office', office.pending.id); modal = { type: 'office', coach: index, id: office.pending.id }; return; }
     const talk = (career.retireTalks || []).find(entry => entry.clubId === coach.clubId && !entry.done);
     if (talk) { modal = { type: 'retire', id: talk.id }; return; }
     const peneira = career.peneira?.[coach.clubId];
     if (peneira && !peneira.seen && peneira.prospects.length && !career.complete) {
-      peneira.seen = true;
+      peneira.seen = true; onlineSeen('peneira', coach.clubId + ':' + career.year);
       modal = { type: 'alert', title: 'Peneira da base', text: peneira.prospects.length + ' garotos fizeram teste no ' + career.clubs[coach.clubId].name + '. Escolha até ' + V2.PENEIRA_PICKS + ' em Base › Peneira.', go: 'base' };
     }
   }
@@ -4997,7 +4997,9 @@
     saveRevision = record.revision;
   }
   async function write() {
-    if (online) return onlineSync();
+    // Online: a tela já mostra o efeito (o motor é o mesmo); o envio segue em segundo plano, em lote, na ordem.
+    // Se o servidor recusar, onlineSync volta ao estado oficial e o aviso aparece.
+    if (online) { onlineSync().catch(fail); return; }
     const target = saveId;
     try {
       const record = await commit(target, career, () => saveRevision);
@@ -5206,6 +5208,8 @@
       const original = ONLINE_ORIGINAL[fn] = V2[fn];
       if (typeof original !== 'function') continue;
       V2[fn] = function (state, ...args) {
+        // Com a rodada rolando no servidor, ele recusa qualquer mudança: barramos aqui, antes de mexer na cópia local.
+        if (online && state === career && !online.replaying && onlineRoundLive()) throw new Error('A rodada está sendo jogada. Faça isso depois do apito final.');
         const out = original.call(this, state, ...args);
         if (online && state === career && !online.replaying) {
           const copy = JSON.parse(JSON.stringify(args));
@@ -5219,6 +5223,19 @@
       };
     }
   })();
+  const onlineRoundLive = () => Boolean(online?.summary?.live?.active);
+  // Marcas de tela ("já vi") de janelas de evento: sobrevivem a cada novo estado oficial, para nada reabrir sozinho.
+  function onlineSeen(kind, id) { if (online) (online.seen ||= new Set()).add(kind + ':' + id); }
+  function onlineReseen() {
+    const seen = online?.seen;
+    if (!seen?.size || !career) return;
+    for (let index = 0; index < career.coaches.length; index++) {
+      const office = V2.officeView(career, index);
+      if (office?.pending && seen.has('office:' + office.pending.id)) office.pending.seen = true;
+      for (const offer of V2.jobsOf(career, index)) if (seen.has('job:' + index + ':' + offerKey(offer))) offer.seen = true;
+    }
+    for (const [clubId, peneira] of Object.entries(career.peneira || {})) if (seen.has('peneira:' + clubId + ':' + career.year)) peneira.seen = true;
+  }
   // Situação do salvamento das ações (fila local → servidor), mostrada no topo sem redesenhar a tela.
   function onlineLineupLock() {
     const sum = online?.summary;
@@ -5292,6 +5309,7 @@
     online.snap = tacticSnap();
     online.dirty = false;
     online.queue = [];
+    onlineReseen();
   }
   async function onlineReload(message) {
     if (!online) return;
@@ -5566,10 +5584,23 @@
     moments(before);
   }
   async function onlineReady(on) {
-    await onlineSync();
-    online.summary = { ...online.summary, ...(await OC().ready(online.id, on)) };
+    // A tela muda na hora (pronto / cancelado); o servidor confirma em seguida e, se recusar, volta como estava.
+    const room = online, before = online.summary;
+    const coaches = (before?.coaches || []).map(h => h.index === online.index ? { ...h, ready: on } : h);
+    online.summary = { ...before, coaches };
     modal = on ? { type: 'online-wait' } : null;
     render();
+    try {
+      await onlineSync();
+      const got = await OC().ready(online.id, on);
+      if (online !== room) return;
+      online.summary = { ...online.summary, ...got };
+    } catch (error) {
+      if (online === room) { online.summary = before; if (modal?.type === 'online-wait') modal = null; render(); }
+      throw error;
+    }
+    if (online !== room) return;
+    if (modal?.type === 'online-wait' || view === 'overview') render();
     // Confere já (quem confirmou por último dispara a rodada) e, enquanto espera, de tempos em tempos: se o WebSocket
     // cair (rede instável, proxy), a rodada aparece mesmo assim.
     if (on) onlineCatchUp();

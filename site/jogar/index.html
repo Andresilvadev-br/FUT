@@ -5293,6 +5293,8 @@ html[data-mob] .world-game .og-base .academy .levels .level { padding:6px 0; ove
 html[data-mob] .world-game .og-base .academy .levels .level b { font-size:.5rem; letter-spacing:0; white-space:nowrap; }
 html[data-mob] .world-game .og-base .academy .levels .level small { white-space:nowrap; overflow-wrap:normal; font-size:.7rem; }
 @media (max-width:560px) { .world-game .std .std-tabs { border-radius:var(--og-r3); } .world-game .std .std-tabs .fin-tab.on { background:var(--og-lime); color:var(--og-lime-ink); } }
+/* Competições no celular: nome do clube numa linha só, com reticências. */
+html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-game .standings td:nth-child(2) { max-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 </style>
 </head>
 <body>
@@ -20361,6 +20363,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.26.5",
+    date: "2026-12-20",
+    title: "Online mais rápido",
+    summary: "As ações da carreira online agora respondem na hora: a tela muda no mesmo instante e o salvamento no servidor acontece em segundo plano.",
+    highlights: [],
+    novidades: ["Ações online respondem na hora, sem esperar o servidor, com envio em lote e na ordem", "Estou pronto e Cancelar pronto mudam a tela no mesmo instante"],
+    melhorias: ["Durante a rodada ao vivo, mudanças são barradas na hora com aviso claro", "Nomes de clube em uma linha na tabela de Competições no celular"],
+    otimizacoes: [],
+    correcoes: ["Janela de evento (como a reunião de início de trabalho) não reabre sozinha durante a rodada ao vivo", "Aviso Desfeito não aparece mais ao tentar mudar algo com a rodada rolando"]
+  },
   {
     version: "2.26.4",
     date: "2026-12-20",
@@ -36662,7 +36675,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.4", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.5", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -38790,7 +38803,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   const lockedModals = /* @__PURE__ */ new Set(["retire", "online-wait"]);
   function careerEvent() {
     var _a2;
-    if (modal || live || route !== "career" || career.negotiation) return;
+    if (modal || live || route !== "career" || career.negotiation || onlineRoundLive()) return;
     if (career.complete && career.awards && career.awardsSeen !== career.awards.year && !story) {
       career.awardsSeen = career.awards.year;
       const leagues = Object.keys(career.awards.leagues);
@@ -38815,6 +38828,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       if (fresh.length) {
         fresh.forEach((offer) => {
           offer.seen = true;
+          onlineSeen("job", index2 + ":" + offerKey(offer));
         });
         const free = !career.coaches[index2].clubId && !career.complete;
         modal = fresh.length > 1 && !free ? { type: "jobs", coach: index2, focus: offerKey(fresh[0]), title: fresh[0].nation ? "Convites de seleções" : fresh[0].kind === "fim" ? "Propostas de fim de temporada" : "Novas propostas" } : { type: "job", id: fresh[0].id };
@@ -38832,6 +38846,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const office = V2.officeView(career, index);
     if ((office == null ? void 0 : office.pending) && !office.pending.seen && !career.complete) {
       office.pending.seen = true;
+      onlineSeen("office", office.pending.id);
       modal = { type: "office", coach: index, id: office.pending.id };
       return;
     }
@@ -38843,6 +38858,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const peneira = (_a2 = career.peneira) == null ? void 0 : _a2[coach.clubId];
     if (peneira && !peneira.seen && peneira.prospects.length && !career.complete) {
       peneira.seen = true;
+      onlineSeen("peneira", coach.clubId + ":" + career.year);
       modal = { type: "alert", title: "Peneira da base", text: peneira.prospects.length + " garotos fizeram teste no " + career.clubs[coach.clubId].name + ". Escolha até " + V2.PENEIRA_PICKS + " em Base › Peneira.", go: "base" };
     }
   }
@@ -41245,7 +41261,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     saveRevision = record.revision;
   }
   async function write() {
-    if (online) return onlineSync();
+    if (online) {
+      onlineSync().catch(fail);
+      return;
+    }
     const target = saveId;
     try {
       const record = await commit(target, career, () => saveRevision);
@@ -41542,6 +41561,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const original = ONLINE_ORIGINAL[fn] = V2[fn];
       if (typeof original !== "function") continue;
       V2[fn] = function(state, ...args) {
+        if (online && state === career && !online.replaying && onlineRoundLive()) throw new Error("A rodada está sendo jogada. Faça isso depois do apito final.");
         const out = original.call(this, state, ...args);
         if (online && state === career && !online.replaying) {
           const copy = JSON.parse(JSON.stringify(args));
@@ -41558,6 +41578,23 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       };
     }
   })();
+  const onlineRoundLive = () => {
+    var _a2, _b2;
+    return Boolean((_b2 = (_a2 = online == null ? void 0 : online.summary) == null ? void 0 : _a2.live) == null ? void 0 : _b2.active);
+  };
+  function onlineSeen(kind, id2) {
+    if (online) (online.seen || (online.seen = /* @__PURE__ */ new Set())).add(kind + ":" + id2);
+  }
+  function onlineReseen() {
+    const seen = online == null ? void 0 : online.seen;
+    if (!(seen == null ? void 0 : seen.size) || !career) return;
+    for (let index = 0; index < career.coaches.length; index++) {
+      const office = V2.officeView(career, index);
+      if ((office == null ? void 0 : office.pending) && seen.has("office:" + office.pending.id)) office.pending.seen = true;
+      for (const offer of V2.jobsOf(career, index)) if (seen.has("job:" + index + ":" + offerKey(offer))) offer.seen = true;
+    }
+    for (const [clubId, peneira] of Object.entries(career.peneira || {})) if (seen.has("peneira:" + clubId + ":" + career.year)) peneira.seen = true;
+  }
   function onlineLineupLock() {
     var _a2;
     const sum = online == null ? void 0 : online.summary;
@@ -41644,6 +41681,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     online.snap = tacticSnap();
     online.dirty = false;
     online.queue = [];
+    onlineReseen();
   }
   async function onlineReload(message) {
     if (!online) return;
@@ -42061,10 +42099,26 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     moments(before);
   }
   async function onlineReady(on) {
-    await onlineSync();
-    online.summary = { ...online.summary, ...await OC().ready(online.id, on) };
+    const room = online, before = online.summary;
+    const coaches = ((before == null ? void 0 : before.coaches) || []).map((h) => h.index === online.index ? { ...h, ready: on } : h);
+    online.summary = { ...before, coaches };
     modal = on ? { type: "online-wait" } : null;
     render();
+    try {
+      await onlineSync();
+      const got = await OC().ready(online.id, on);
+      if (online !== room) return;
+      online.summary = { ...online.summary, ...got };
+    } catch (error) {
+      if (online === room) {
+        online.summary = before;
+        if ((modal == null ? void 0 : modal.type) === "online-wait") modal = null;
+        render();
+      }
+      throw error;
+    }
+    if (online !== room) return;
+    if ((modal == null ? void 0 : modal.type) === "online-wait" || view === "overview") render();
     if (on) onlineCatchUp();
     clearInterval(online.poll);
     if (on) online.poll = setInterval(() => {

@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.26.5",
+  "date": "2026-12-20",
+  "title": "Online mais rápido",
+  "summary": "As ações da carreira online agora respondem na hora: a tela muda no mesmo instante e o salvamento no servidor acontece em segundo plano.",
+  "items": [
+   "Ações online respondem na hora, sem esperar o servidor, com envio em lote e na ordem",
+   "Estou pronto e Cancelar pronto mudam a tela no mesmo instante",
+   "Durante a rodada ao vivo, mudanças são barradas na hora com aviso claro"
+  ]
+ },
+ {
   "version": "2.26.4",
   "date": "2026-12-20",
   "title": "CT, Base e Estádio no visual online",
@@ -30,17 +41,6 @@
    "Elenco online: números do elenco (força, energia, idade e valor), alertas com atalho (lesões, cansaço, contratos) e filtro por setor.",
    "Mercado online: saldo, janela, observados e propostas no topo, abas em destaque e filtros no novo visual.",
    "Escalação online com banco, disponíveis e tática no mesmo visual escuro da Central."
-  ]
- },
- {
-  "version": "2.26.1",
-  "date": "2026-12-20",
-  "title": "Online: Agenda, Competições, Finanças e excluir ligas",
-  "summary": "Agenda, Competições e Finanças do modo online ganharam o visual novo, e quem criou uma liga agora pode excluí-la.",
-  "items": [
-   "Excluir liga: o dono apaga a liga (sala de espera, em andamento ou encerrada) digitando o nome para confirmar. Quem estiver jogando volta para a Central Online com o aviso.",
-   "Agenda online: confronto em destaque, campanha com aproveitamento, filtro por competição e cartões de próximos jogos e resultados.",
-   "Competições online: abas com as suas competições e painel da campanha (posição, pontos, saldo, forma e distância para o líder)."
   ]
  }
 ]

@@ -646,3 +646,5 @@ html[data-mob] .world-game .og-base .academy .levels .level { padding:6px 0; ove
 html[data-mob] .world-game .og-base .academy .levels .level b { font-size:.5rem; letter-spacing:0; white-space:nowrap; }
 html[data-mob] .world-game .og-base .academy .levels .level small { white-space:nowrap; overflow-wrap:normal; font-size:.7rem; }
 @media (max-width:560px) { .world-game .std .std-tabs { border-radius:var(--og-r3); } .world-game .std .std-tabs .fin-tab.on { background:var(--og-lime); color:var(--og-lime-ink); } }
+/* Competições no celular: nome do clube numa linha só, com reticências. */
+html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-game .standings td:nth-child(2) { max-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }

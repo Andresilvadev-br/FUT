@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.5',
+    date: '2026-12-20',
+    title: "Online mais rápido",
+    summary: "As ações da carreira online agora respondem na hora: a tela muda no mesmo instante e o salvamento no servidor acontece em segundo plano.",
+    highlights: [],
+    novidades: ["Ações online respondem na hora, sem esperar o servidor, com envio em lote e na ordem", "Estou pronto e Cancelar pronto mudam a tela no mesmo instante"],
+    melhorias: ["Durante a rodada ao vivo, mudanças são barradas na hora com aviso claro", "Nomes de clube em uma linha na tabela de Competições no celular"],
+    otimizacoes: [],
+    correcoes: ["Janela de evento (como a reunião de início de trabalho) não reabre sozinha durante a rodada ao vivo", "Aviso Desfeito não aparece mais ao tentar mudar algo com a rodada rolando"],
+  },
+  {
     version: '2.26.4',
     date: '2026-12-20',
     title: "CT, Base e Estádio no visual online",
