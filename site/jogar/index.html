@@ -21163,6 +21163,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.26.13",
+    date: "2026-12-20",
+    title: "Sincronização online sem avisos falsos",
+    summary: "O aviso de resultado só aparece quando a rodada termina de verdade, e a sincronização não tira mais o treinador da tela em que está.",
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: ["O aviso 'Resultado oficial atualizado' aparecia a cada reconexão, mesmo sem rodada jogada; agora só aparece quando a rodada termina.", "Ao sincronizar com a liga (reconexão ou ação de outro treinador), o jogo não volta mais sozinho para a Central do clube."]
+  },
+  {
     version: "2.26.12",
     date: "2026-12-20",
     title: "Imersão online: notícias, atividades e pressão da diretoria",
@@ -37676,7 +37687,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.26.12", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.26.13", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -43211,7 +43222,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return catching;
   }
   async function onlineRound(sum) {
-    var _a2, _b2;
+    var _a2, _b2, _c2;
     if (!online || online.loadingResult) return;
     const room = online;
     const wasWatching = !!(live == null ? void 0 : live.online);
@@ -43224,10 +43235,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     document.documentElement.classList.remove("live-online");
     if ((modal == null ? void 0 : modal.type) === "online-wait") modal = null;
     try {
+      const newRound = (((_b2 = sum.lastRound) == null ? void 0 : _b2.at) ?? null) !== room.roundAt;
       const got = await OC().download(room.id);
       if (online !== room) return;
       onlineAdopt(got);
-      room.roundAt = ((_b2 = sum.lastRound) == null ? void 0 : _b2.at) ?? null;
+      room.roundAt = ((_c2 = sum.lastRound) == null ? void 0 : _c2.at) ?? null;
       room.summary = { ...room.summary, ...sum, live: null };
       const club = selectedClub();
       const last = club && career.results.findLast((r) => r.home === club.id || r.away === club.id);
@@ -43236,9 +43248,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         postMore = false;
         postFresh = true;
         view = "postgame";
-      } else view = "overview";
+      } else if (newRound) view = "overview";
       render();
-      announce("Resultado oficial atualizado.");
+      if (newRound || wasWatching) announce("Rodada encerrada: resultados oficiais atualizados.");
     } catch (error) {
       if (online === room) fail(error);
     } finally {

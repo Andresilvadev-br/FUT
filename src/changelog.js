@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.26.13',
+    date: '2026-12-20',
+    title: "Sincronização online sem avisos falsos",
+    summary: "O aviso de resultado só aparece quando a rodada termina de verdade, e a sincronização não tira mais o treinador da tela em que está.",
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: ["O aviso 'Resultado oficial atualizado' aparecia a cada reconexão, mesmo sem rodada jogada; agora só aparece quando a rodada termina.", "Ao sincronizar com a liga (reconexão ou ação de outro treinador), o jogo não volta mais sozinho para a Central do clube."],
+  },
+  {
     version: '2.26.12',
     date: '2026-12-20',
     title: "Imersão online: notícias, atividades e pressão da diretoria",
