@@ -44,6 +44,12 @@ test('treinador novo entra com a carreira rolando, assume um clube da IA e joga 
   assert.equal(summary.joinRequests.length, 1);
   assert.equal(summary.joinRequests[0].clubId, 'bra-1-3');
   assert.equal(summary.joinRequests[0].name, 'Novo');
+  // Painel da liga na Central Online: o cartão do dono traz os pedidos; o de quem pediu, não.
+  const cards = (await env.call('GET', '/v1/careers?cards=1', { token: a.accessToken })).data.careers.find(c => c.id === id);
+  assert.equal(cards.live.owner, true);
+  assert.equal(cards.live.joinRequests.length, 1);
+  assert.equal(cards.live.joinRequests[0].clubId, 'bra-1-3');
+  assert.ok(cards.live.coaches.some(c => c.name === 'Ana' && c.clubId === 'bra-1-1'));
   assert.equal((await env.call('POST', `/v1/careers/${id}/join-requests`, { token: x.accessToken, body: { accountId: x.accountId, accept: true } })).status, 403);
   const accepted = await env.call('POST', `/v1/careers/${id}/join-requests`, { token: a.accessToken, body: { accountId: x.accountId, accept: true } });
   assert.equal(accepted.status, 200, JSON.stringify(accepted.data));

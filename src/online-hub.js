@@ -75,6 +75,7 @@ globalThis.BrasfcOnlineHub = (() => {
       if (l.offers) pending.push({ kind: 'offer', career: c, text: l.offers + (l.offers > 1 ? ' propostas abertas' : ' proposta aberta') + ' entre treinadores', act: ['Ver', 'online-oc-play'] });
       if (l.complete) pending.push({ kind: 'season', career: c, text: 'Temporada encerrada: comece a próxima', act: ['Abrir', 'online-oc-play'] });
     }
+    for (const c of running) for (const r of c.live?.joinRequests || []) pending.push({ kind: 'join', career: c, text: r.name + ' pediu para entrar com o ' + (C().hub().clubInfo(c, r.clubId)?.name || 'clube'), act: ['Ver pedido', 'online-oc-panel'] });
     for (const c of rooms) {
       const me = c.coaches.find(x => x.me), missing = c.coaches.filter(x => !x.clubId).length;
       if (me && !me.clubId) pending.push({ kind: 'club', career: c, text: 'Escolha o seu clube', act: ['Escolher', 'online-oc-lobby'] });
@@ -142,6 +143,20 @@ globalThis.BrasfcOnlineHub = (() => {
       '<div class="og-seats">' + seats + '</div><p class="og-dim">' + c.coaches.length + '/' + c.maxCoaches + ' treinadores · ' + chosen + ' com clube</p>' +
       '<footer>' + (me?.clubId ? '<span class="og-pill ok">' + icon('check', 12) + esc(h.clubInfo(c, me.clubId)?.name || 'Clube escolhido') + '</span>' : '<span class="og-pill warn">Sem clube</span>') + button(c.status === 'running' ? 'Escolher clube' : 'Abrir sala', 'online-oc-lobby', c.id, 'og-cta') + delBtn(c) + '</footer></article>';
   }
+  // Painel da liga (só para quem criou): treinadores, quem está online e os pedidos para entrar, com aceitar e recusar.
+  function leaguePanel(c) {
+    const h = C().hub(), l = c.live || {}, reqs = l.joinRequests || [];
+    const coaches = (l.coaches || c.coaches.map((x, i) => ({ index: i, name: x.name, clubId: x.clubId })));
+    const when = at => new Date(at).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const room = c.maxCoaches - c.coaches.filter(x => x.clubId).length;
+    return '<article class="og-league" id="og-league-' + esc(c.id) + '"><header><div><b>' + esc(c.name) + '</b><small>' + c.coaches.filter(x => x.clubId).length + '/' + c.maxCoaches + ' treinadores · ' + esc(h.modeText(c)) + '</small></div>' + button('Convidar', 'online-oc-lobby', c.id, 'small ghost') + '</header>' +
+      (reqs.length ? '<div class="og-league-req"><h3>' + icon('bell', 15) + 'Pedidos para entrar <small>' + reqs.length + '</small></h3><ul>' + reqs.map(r => {
+        const info = h.clubInfo(c, r.clubId), full = room <= 0;
+        return '<li>' + h.face(r.name, '') + '<div><b>' + esc(r.name) + '</b><small>' + (r.username ? '@' + esc(r.username) + ' · ' : '') + when(r.at) + '</small><span>' + crestFor(c, r.clubId, info?.name, info?.color, 'tiny') + esc(info?.name || r.clubId) + '</span></div>' +
+          '<div class="og-league-act">' + button('Recusar', 'online-oc-join-no', c.id + '|' + r.accountId, 'small danger') + button('Aceitar', 'online-oc-join-ok', c.id + '|' + r.accountId, 'small primary', full || l.live) + '</div></li>';
+      }).join('') + '</ul>' + (l.live ? '<p class="og-dim">A rodada está sendo jogada: aceite depois do apito final.</p>' : room <= 0 ? '<p class="og-dim">A liga está cheia.</p>' : '') + '</div>' : '<p class="og-dim og-league-none">Nenhum pedido para entrar agora.</p>') +
+      '<ul class="og-league-coaches">' + coaches.map(x => { const info = x.clubId ? h.clubInfo(c, x.clubId) : null; return '<li>' + h.face(x.name, '') + '<b>' + esc(x.name) + '</b><span>' + (x.clubId ? crestFor(c, x.clubId, x.club || info?.name, info?.color, 'tiny') + esc(x.club || info?.name || '') : 'sem clube') + '</span>' + (x.online ? '<i class="on" title="Online agora"></i>' : '<i></i>') + '</li>'; }).join('') + '</ul></article>';
+  }
   function pendingList(items) {
     if (!items.length) return '';
     return '<section class="og-sec og-pending"><header><h2>' + icon('bell') + 'Pendências</h2><small>' + items.length + '</small></header><ul>' +
@@ -164,10 +179,12 @@ globalThis.BrasfcOnlineHub = (() => {
       '<p class="og-facts">' + facts.map(([n, label]) => '<span><b>' + n + '</b> ' + label + '</span>').join('') + '</p></div>' +
       '<div class="og-hello-act">' + button(icon('plus') + 'Criar liga', 'online-oc-new', '', 'primary') + quickJoin() + '</div></header>';
     const others = m.running.filter(c => c !== m.featured);
+    const owned = m.running.filter(c => c.owner || c.live?.owner);
     const empty = !m.careers.length ? '<section class="og-empty"><div class="og-empty-art" aria-hidden="true"><i></i><i></i><i></i></div><h2>Sua primeira liga começa aqui</h2><p>Crie uma liga e chame seus amigos pelo WhatsApp, ou entre com o código que alguém te mandou.</p>' + button(icon('plus') + 'Criar liga', 'online-oc-new', '', 'primary') + '</section>' : '';
     return '<section class="og-hub">' + hello + empty +
       (m.featured ? feature(m.featured) : '') + pendingList(m.pending) +
       (others.length ? '<section class="og-sec"><header><h2>' + icon('swap') + 'Minhas carreiras</h2><small>' + m.running.length + '</small></header><div class="og-grid">' + others.map(careerCard).join('') + '</div></section>' : '') +
+      (owned.length ? '<section class="og-sec og-panel-sec"><header><h2>' + icon('users') + 'Painel da liga</h2><small>' + owned.length + '</small></header><div class="og-grid">' + owned.map(leaguePanel).join('') + '</div></section>' : '') +
       (m.rooms.length ? '<section class="og-sec"><header><h2>' + icon('users') + 'Salas de espera</h2><small>' + m.rooms.length + '</small></header><div class="og-grid">' + m.rooms.map(roomCard).join('') + '</div></section>' : '') +
       (m.ended.length ? '<details class="og-sec og-ended"><summary><h2>' + icon('trophy') + 'Encerradas</h2><small>' + m.ended.length + '</small></summary><div class="og-grid">' + m.ended.map((c, i) => roomCard(c, i)).join('') + '</div></details>' : '') +
       '<p class="og-foot">Atualizado ' + (lobby.fetchedAt ? 'às ' + new Date(lobby.fetchedAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : 'agora') + ' · ' + button('Atualizar', 'online-refresh', '', 'small ghost') + '</p></section>';

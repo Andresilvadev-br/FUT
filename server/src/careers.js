@@ -164,7 +164,9 @@ export async function join(req, env, auth, input) {
   if (list.some(m => m.account_id === auth.accountId)) return view(row, list, auth.accountId);
   // Carreira em andamento também recebe treinadores enquanto houver vaga: quem entra escolhe um clube livre e o assume.
   if (row.status !== 'lobby' && row.status !== 'running') fail(409, 'already_started', 'Esta carreira já terminou.');
-  if (list.length >= row.max_coaches) fail(409, 'career_full', 'A carreira está cheia.');
+  // Liga em andamento: quem só pediu um clube (ainda sem clube) não ocupa vaga; o dono decide ao aceitar.
+  const taken = row.status === 'running' ? list.filter(m => m.club_id).length : list.length;
+  if (taken >= row.max_coaches) fail(409, 'career_full', 'A carreira está cheia (' + row.max_coaches + ' treinadores).');
   const profile = await usernameOf(env, auth.accountId);
   await env.DB.batch([
     env.DB.prepare('INSERT INTO career_members (career_id, account_id, coach_name, joined_at) VALUES (?, ?, ?, ?)').bind(row.id, auth.accountId, cleanName(input.coachName, profile.display_name), now()),
@@ -219,6 +221,7 @@ export async function decideJoin(env, auth, id, input) {
   const target = String(input.accountId || '');
   const member = (await members(env, id)).find(m => m.account_id === target);
   if (!member || member.club_id) fail(404, 'no_request', 'Esse pedido não está mais aberto.');
+  if (input.accept && (await members(env, id)).filter(m => m.club_id).length >= row.max_coaches) fail(409, 'career_full', 'A liga já tem ' + row.max_coaches + ' treinadores: recuse o pedido ou aumente o limite.');
   const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
   const res = await stub.fetch('https://sala/join-decide', { method: 'POST', headers: { 'X-Account': auth.accountId }, body: JSON.stringify({ accountId: target, accept: !!input.accept }) });
   const out = await res.json().catch(() => ({}));

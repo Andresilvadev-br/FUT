@@ -312,6 +312,16 @@ globalThis.BrasfcOnlineCareer = (() => {
         lobby.step = to; O().rerender(); toTop(); return true; }
       case 'online-oc-back': O()._ui.page = 'leagues'; closeLobby(); rerender(); return true;
       case 'online-oc-delete': lobby.deleting = data; O()._ui.form['oc-delete-name'] = ''; O().rerender(); toTop(); return true;
+      case 'online-oc-panel': { const el = typeof document !== 'undefined' && document.getElementById('og-league-' + data); el?.scrollIntoView?.({ behavior: 'smooth', block: 'start' }); return true; }
+      case 'online-oc-join-ok': case 'online-oc-join-no': {
+        const [id, accountId] = String(data).split('|'), accept = action === 'online-oc-join-ok';
+        const c = lobby.careers.find(x => x.id === id), r = c?.live?.joinRequests?.find(x => x.accountId === accountId);
+        await busy(accept ? 'Aceitando treinador…' : 'Recusando pedido…', async () => {
+          try { await decideJoin(id, accountId, accept); app?.announce?.(accept ? (r?.name || 'O treinador') + ' entrou na liga e joga a partir da próxima rodada.' : 'Pedido de ' + (r?.name || 'treinador') + ' recusado.'); }
+          catch (error) { app?.announce?.(error?.message || 'Não foi possível responder ao pedido.', true); }
+          await refresh();
+        });
+        rerender(); return true; }
       case 'online-oc-delete-cancel': lobby.deleting = null; O().rerender(); return true;
       case 'online-oc-delete-go': {
         const c = lobby.careers.find(x => x.id === data);

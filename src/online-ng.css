@@ -799,3 +799,37 @@ html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-ga
 .og-joinreq > .muted { margin:0; font-size:.86rem; line-height:1.45; }
 .og-joinreq .actions { display:grid; grid-template-columns:1fr 1fr 1.3fr; gap:8px; width:100%; }
 .og-joinreq .actions .button { min-height:44px; justify-content:center; }
+/* Painel da liga (Central Online, só o dono): pedidos para entrar e treinadores da liga. */
+.og-league { display:grid; gap:12px; padding:14px; border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); min-width:0; scroll-margin-top:12px; }
+.og-league > header { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+.og-league > header div { display:grid; gap:2px; min-width:0; }
+.og-league > header b { font-size:1.02rem; } .og-league > header small { color:var(--og-dim); font-size:.76rem; }
+.og-league h3 { display:flex; align-items:center; gap:6px; margin:0 0 8px; font-size:.8rem; text-transform:uppercase; letter-spacing:.06em; color:var(--og-lime); }
+.og-league h3 small { padding:1px 7px; border-radius:99px; background:var(--og-lime); color:var(--og-lime-ink); font-size:.7rem; }
+.og-league-req { padding:10px; border-radius:var(--og-r2); background:#b9f9690d; border:1px solid #b9f96933; }
+.og-league-req ul, .og-league-coaches { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.og-league-req li { display:grid; grid-template-columns:auto minmax(0,1fr); gap:10px; align-items:center; }
+.og-league-req li > div:not(.og-league-act) { display:grid; gap:2px; min-width:0; }
+.og-league-req li small { color:var(--og-dim); font-size:.72rem; }
+.og-league-req li span:not(.ocw-face) { display:flex; align-items:center; gap:6px; font-size:.84rem; font-weight:700; min-width:0; }
+.og-league-act { grid-column:1 / -1; display:grid; grid-template-columns:1fr 1.4fr; gap:8px; }
+.og-league-act .button { min-height:40px; justify-content:center; }
+.og-league-none { margin:0; font-size:.82rem; }
+.og-league-coaches li { display:grid; grid-template-columns:auto minmax(0,auto) minmax(0,1fr) 10px; gap:8px; align-items:center; font-size:.84rem; }
+.og-league-coaches li span:not(.ocw-face) { display:flex; align-items:center; gap:6px; color:var(--og-dim); min-width:0; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.og-league-coaches li > i { width:8px; height:8px; border-radius:50%; background:#ffffff26; }
+.og-league-coaches li > i.on { background:var(--og-lime); box-shadow:0 0 8px var(--og-lime); }
+.og-pending li.k-join > i { background:var(--og-lime); animation:ogPulse 1.6s infinite; }
+/* Central do clube: clima (diretoria, torcida, imprensa, vestiário, entrosamento). */
+.og-climate ul { list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fit,minmax(220px,1fr)); gap:8px; }
+.og-climate li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:6px 10px; align-items:center; padding:10px 12px; border-radius:var(--og-r2); background:#00000033; border:1px solid #ffffff0d; --tone:var(--og-lime); }
+.og-climate li.t-mid { --tone:#e6c35a; } .og-climate li.t-bad { --tone:#ff7a6b; }
+.og-climate li > div { display:grid; gap:1px; min-width:0; }
+.og-climate li > div b { font-size:.9rem; } .og-climate li > div small { color:var(--og-dim); font-size:.72rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-cl-val { display:grid; justify-items:end; } .og-cl-val b { font-size:1.05rem; font-variant-numeric:tabular-nums; color:var(--tone); } .og-cl-val small { font-size:.66rem; color:var(--og-dim); text-transform:uppercase; letter-spacing:.06em; font-weight:800; }
+.og-cl-bar { grid-column:1 / -1; display:block; height:6px; border-radius:99px; background:#ffffff14; overflow:hidden; }
+.og-cl-bar > i { display:block; height:100%; border-radius:inherit; background:var(--tone); }
+html.online-career[data-mob="port"] .og-climate ul { grid-template-columns:1fr 1fr; gap:6px; }
+html.online-career[data-mob="port"] .og-climate li { padding:8px 9px; gap:4px 6px; }
+html.online-career[data-mob="port"] .og-climate li > div small { display:none; }
+html.online-career[data-mob="port"] .og-climate li > div b { font-size:.8rem; }

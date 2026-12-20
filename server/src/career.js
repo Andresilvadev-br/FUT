@@ -788,7 +788,10 @@ export class CareerRoom extends DurableObject {
         return reply({ status: m.status, mode: m.mode, year: m.year, week: m.week, complete: !!m.complete, nextRoundAt: m.nextRoundAt || null, schedule: m.schedule || null, version: m.version,
           me, ready: !!m.ready[accountId], readyCount: m.coaches.filter(c => m.ready[c.accountId]).length, coachCount: m.coaches.length, onlineCount: m.coaches.filter(c => here.has(c.accountId)).length,
           offers: (m.offers || []).filter(o => o.seller === me || o.buyer === me).length, live: !!(this.live && !this.live.done), lastRound: m.lastRound ? { at: m.lastRound.at } : null,
-          card: m.cards?.[me] || null, rivals: (m.cards || []).map((c, i) => c && i !== me ? { index: i, name: m.coaches[i]?.name, club: c.club, clubId: c.clubId, color: c.color, rank: c.rank, league: c.league } : null).filter(Boolean) });
+          card: m.cards?.[me] || null, owner: accountId === (m.ownerId || m.coaches[0]?.accountId),
+          // Painel da liga: só o dono vê os pedidos de entrada (aceita ou recusa pela Central Online).
+          joinRequests: accountId === (m.ownerId || m.coaches[0]?.accountId) ? (m.joinRequests || []).map(r => ({ ...r })) : [],
+          coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, online: here.has(c.accountId), club: m.cards?.[i]?.club || null, clubId: m.cards?.[i]?.clubId || null })), rivals: (m.cards || []).map((c, i) => c && i !== me ? { index: i, name: m.coaches[i]?.name, club: c.club, clubId: c.clubId, color: c.color, rank: c.rank, league: c.league } : null).filter(Boolean) });
       }
       if (url.pathname === '/state') {
         this.coachOf(accountId);

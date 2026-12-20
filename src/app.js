@@ -690,6 +690,10 @@
   function confidence(club) {
     const index = career.coaches.findIndex(coach => coach.clubId === club.id), office = index >= 0 && V2.officeView(career, index);
     if (office) return { board: office.board, fans: office.fans, office };
+    return { board: V2.boardConfidence(career, club.id), fans: fanEstimate(club) };
+  }
+  // Humor da torcida sem gabinete aberto: forma recente, posição contra a expectativa e preço do ingresso.
+  function fanEstimate(club) {
     const { rank, expected, size } = standing(club);
     const games = leagueOf(club).table[club.id].games;
     const form = clubResults(club).slice(-5).map(result => outcome(result, club.id));
@@ -697,9 +701,26 @@
     const weight = Math.min(1, games / Math.max(4, size - 1));
     const ticket = Math.max(-15, Math.min(8, (V2.ticketBase(club) / V2.ticketPrice(club) - 1) * 20));
     const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
-    const board = V2.boardConfidence(career, club.id);
-    const fans = Math.round(Math.max(5, Math.min(100, 78 + formScore + (expected - rank) * 4 * weight + ticket)));
-    return { board, fans };
+    return Math.round(Math.max(5, Math.min(100, 78 + formScore + (expected - rank) * 4 * weight + ticket)));
+  }
+  // Clima do clube no online: só lê o estado (não abre gabinete nem reunião aqui, para não sair do estado do servidor).
+  function ogClimate(club) {
+    const coach = career.coaches[online?.index ?? career.activeCoach];
+    const o = coach?.office?.clubId === club.id ? coach.office : null;
+    const a = V2.tacticAffinity ? V2.tacticAffinity(career, club, V2.lineUp(club)) : null;
+    const rows = [
+      ['board', 'Diretoria', Math.round(o ? o.board : V2.boardConfidence(career, club.id)), 'Confiança no seu trabalho'],
+      ['fans', 'Torcida', Math.round(o ? o.fans : fanEstimate(club)), 'Humor das arquibancadas'],
+      o && ['press', 'Imprensa', Math.round(o.press), 'Como a mídia fala de você'],
+      o && ['squad', 'Vestiário', Math.round(o.squad), 'Clima com os jogadores'],
+      a && ['sync', 'Entrosamento', a.sync, 'Time acostumado com a ' + liveFormationName(club.tactic.formation)],
+      a && ['know', 'Afinidade tática', a.total, 'Seu conhecimento + entrosamento' + (a.points ? ' · +' + String(a.points).replace('.', ',') + ' nos atributos' : '')],
+    ].filter(Boolean);
+    const tone = v => v >= 65 ? 'ok' : v >= 40 ? 'mid' : 'bad';
+    const word = v => v >= 80 ? 'Ótima' : v >= 65 ? 'Boa' : v >= 40 ? 'Regular' : v >= 25 ? 'Baixa' : 'Crítica';
+    return '<section class="og-panel og-climate"><header><h2>Clima do clube</h2>' + (coach?.warned ? '<span class="og-pill warn">Ultimato da diretoria</span>' : '') + '</header><ul>' +
+      rows.map(([key, label, value, hint]) => '<li class="t-' + tone(value) + '"><div><b>' + label + '</b><small>' + esc(hint) + '</small></div><span class="og-cl-val"><b>' + value + '%</b><small>' + word(value) + '</small></span><i class="og-cl-bar"><i style="width:' + Math.max(3, Math.min(100, value)) + '%"></i></i></li>').join('') +
+      '</ul></section>';
   }
   function objectives(club) {
     const { expected, size, rank, league } = standing(club);
@@ -886,7 +907,7 @@
     // Troca rápida: as outras carreiras em andamento, direto daqui (as decisões pendentes vão antes de trocar).
     const others = (window.BrasfcOnlineCareer?.hub?.().lobby.careers || []).filter(c => c.status === 'running' && c.id !== online.id);
     const switcher = others.length ? '<section class="og-sec"><header><h2>Outras carreiras</h2></header><div class="og-switch">' + others.map(c => { const card = c.live?.card; return '<button type="button" data-umx-press data-action="oc-switch" data-value="' + esc(c.id) + '">' + (card ? crest({ id: card.clubId, name: card.club, color: card.color }, 'small') : '') + '<span><b>' + esc(card?.club || c.name) + '</b><small>' + esc(c.name) + (card?.rank ? ' · ' + card.rank + 'º' : '') + '</small></span></button>'; }).join('') + '</div></section>' : '';
-    return '<section class="og-club">' + hero + pending + kpis + '<div class="og-cols">' + mini + recent + '</div>' + quick + '<div class="og-cols">' + people + settings + '</div>' + switcher + '</section>';
+    return '<section class="og-club">' + hero + pending + kpis + ogClimate(club) + '<div class="og-cols">' + mini + recent + '</div>' + quick + '<div class="og-cols">' + people + settings + '</div>' + switcher + '</section>';
   }
 
   function clubPanel(club) {
