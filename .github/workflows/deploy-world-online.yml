@@ -3,7 +3,7 @@ name: Publicar BRASFC World Online
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: ['release/2.26.9-worker']
     paths: ['.github/workflows/deploy-world-online.yml']
 
 permissions:
@@ -15,7 +15,7 @@ concurrency:
 
 jobs:
   deploy:
-    if: github.repository == 'Andresilvadev-br/FUT' && github.ref == 'refs/heads/main'
+    if: github.repository == 'Andresilvadev-br/FUT' && github.ref == 'refs/heads/release/2.26.9-worker'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -135,7 +135,7 @@ jobs:
       - name: Verificar produção após publicação
         run: |
           url='https://brasfc-world.andre-marciliodev-939.workers.dev'
-          curl --fail --silent --show-error --retry 6 --retry-all-errors "$url/v1/health" | jq -e '.ok == true and .service == "brasfc-world"'
+          curl --fail --silent --show-error --retry 6 --retry-all-errors "$url/v1/health" | jq -e '.ok == true and .service == "brasfc-world" and .onlineProtocol == 3 and .engine == "ecf2699fab7c572e"'
           curl --fail --silent --show-error --retry 3 "$url/v1/auth/methods" > "$RUNNER_TEMP/brasfc-auth-after.json"
           diff -u <(jq -S . "$RUNNER_TEMP/brasfc-auth-before.json") <(jq -S . "$RUNNER_TEMP/brasfc-auth-after.json")
           curl --fail --silent --show-error -D "$RUNNER_TEMP/brasfc-cors.txt" -o /dev/null -H 'Origin: https://brasfc.pages.dev' "$url/v1/health"
