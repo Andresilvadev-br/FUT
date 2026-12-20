@@ -174,7 +174,7 @@ export class CareerRoom extends DurableObject {
     const { id, ownerId, countries, coaches, seed, catalogVersion, mode, schedule } = body;
     const catalog = await loadCatalog(this.env.SAVES, catalogVersion, countries);
     const maxCoaches = Math.max(coaches.length, 5);
-    this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(10, maxCoaches), ...(schedule?.relaxedFitness ? { onlineRelaxedFitness: true } : {}) });
+    this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(20, maxCoaches), ...(schedule?.relaxedFitness ? { onlineRelaxedFitness: true } : {}) });
     const media = stripMedia(this.game);
     this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [] };
     await this.saveMedia(media);

@@ -87,7 +87,7 @@ export async function create(req, env, auth, input) {
   try { schedule = mode === 'agendado' ? makeSchedule(input) : { halfSeconds: halfSeconds(input.halfSeconds) }; }
   catch (error) { fail(400, 'bad_schedule', error.message); }
   const max = Number(input.maxCoaches);
-  if (!Number.isInteger(max) || max < 2 || max > 10) fail(400, 'bad_max', 'De 2 a 10 treinadores.');
+  if (!Number.isInteger(max) || max < 2 || max > 20) fail(400, 'bad_max', 'De 2 a 20 treinadores.');
   const { results } = await env.DB.prepare("SELECT COUNT(*) AS n FROM online_careers WHERE owner_id = ? AND status != 'ended'").bind(auth.accountId).all();
   if (results[0].n >= 5) fail(409, 'too_many_careers', 'Você já tem 5 carreiras online abertas.');
   const id = newId('car_'), t = now(), profile = await usernameOf(env, auth.accountId);

@@ -420,7 +420,7 @@ globalThis.V2 = (() => {
     const clubs = Object.fromEntries(Object.entries(catalog.clubs).filter(([, club]) => activeCountries.has(club.country) && !club.guest));
     // Carreira nova: até 5 treinadores (MultiView mostra todas as partidas ao mesmo tempo). Saves antigos com mais seguem valendo;
     // options.maxCoaches só existe para reproduzir esses saves nos testes.
-    const maxCoaches = Math.min(10, options.maxCoaches || MAX_COACHES);
+    const maxCoaches = Math.min(20, options.maxCoaches || MAX_COACHES);
     if (!active.length || !Object.keys(clubs).length || !coaches.length || coaches.length > maxCoaches) throw Error('Selecione os países e cadastre de um a ' + (maxCoaches === 5 ? 'cinco' : maxCoaches) + ' treinadores.');
     if (new Set(coaches.map(coach => coach.clubId)).size !== coaches.length ||
         coaches.some(coach => !clubs[coach.clubId] || !coach.name.trim())) throw Error('Dê um nome e escolha um clube diferente para cada treinador.');

@@ -16,7 +16,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const keep = () => { for (const el of document.querySelectorAll('[data-online]')) if ('value' in el) O()._ui.form[el.dataset.online] = el.value; };
   const rerender = () => { if (typeof document !== 'undefined') keep(); O().rerender(); };
   const busy = (label, task) => O().busy(label, task);
-  const field = name => document.querySelector('[data-online="' + name + '"]');
+  const field = name => typeof document === 'undefined' ? null : document.querySelector('[data-online="' + name + '"]');
 
   // Convite por link: https://brasfc.pages.dev/jogar/?convite=CÓDIGO. O código fica guardado até a pessoa entrar na
   // conta (criar conta conta também) e então ela cai direto na sala.
@@ -126,25 +126,67 @@ globalThis.BrasfcOnlineCareer = (() => {
       '<label class="field">Nome de treinador<input data-online="oc-coach" maxlength="32" placeholder="' + esc(O().me()?.profile?.displayName || '') + '" value="' + esc(O()._ui.form['oc-coach'] || '') + '"></label>' +
       button('Entrar na liga', 'online-oc-join', '', 'primary') + '</form></section>';
   }
+  // Criador de carreira em etapas. Cada etapa só mostra o que é dela; o que foi digitado fica em _ui.form.
+  const STEPS = [['who','Identidade'],['countries','Países'],['calendar','Calendário'],['review','Revisão']];
+  const MAX_CHOICES = [2, 3, 4, 5, 6, 8, 10, 12, 16, 20];
+  const formVal = (name, fallback = '') => { const el = field(name); return el ? el.value : (O()._ui.form[name] ?? fallback); };
+  function scheduleSummary() {
+    if (lobby.mode !== 'agendado') return 'A rodada começa quando todos confirmam o time.';
+    if (lobby.scheduleType === 'marathon') return 'Maratona: a temporada inteira em sequência, a partir de ' + formVal('oc-start-time', '19:00') + ', com ' + formVal('oc-interval', '5') + ' min para administrar entre as rodadas.';
+    if (lobby.scheduleType === 'sequence') return formVal('oc-sequence-count', '10') + ' rodadas por dia a partir de ' + formVal('oc-start-time', '19:00') + ', uma a cada ' + formVal('oc-interval', '5') + ' min.';
+    const times = Array.from({ length: lobby.perDay }, (_, i) => formVal('oc-time-' + i, defaultTimes()[i])).join(' · ');
+    return lobby.perDay + (lobby.perDay === 1 ? ' rodada' : ' rodadas') + ' por dia: ' + times + '.';
+  }
+  function defaultTimes() {
+    const n = lobby.perDay;
+    return n === 1 ? ['20:00'] : n === 2 ? ['12:00','20:00'] : n === 3 ? ['12:00','18:20','22:00'] : Array.from({length:n},(_,i)=>{const m=480+Math.round(i*840/(n-1));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');});
+  }
+  function stepProblem(id) {
+    if (id === 'countries' && !lobby.picks.size) return 'Escolha pelo menos um país.';
+    if (id === 'calendar' && lobby.mode === 'agendado') {
+      const n = Number(formVal('oc-sequence-count', '10')), gap = Number(formVal('oc-interval', '5'));
+      if (lobby.scheduleType === 'sequence' && !(n >= 1 && n <= 30)) return 'De 1 a 30 rodadas por sessão.';
+      if (!(gap >= 1 && gap <= 60)) return 'O intervalo vai de 1 a 60 minutos.';
+      if (lobby.scheduleType === 'daily') { const t = Array.from({ length: lobby.perDay }, (_, i) => formVal('oc-time-' + i, defaultTimes()[i])); if (t.some(x => !/^\d\d:\d\d$/.test(x)) || new Set(t).size !== t.length) return 'Preencha horários diferentes para cada rodada.'; }
+    }
+    return '';
+  }
   function createView() {
-    const countries = (lobby.catalog?.countries || []).map(c => '<button type="button" class="oc-chip' + (lobby.picks.has(c.code) ? ' on' : '') + '" data-action="online-oc-country" data-value="' + c.code + '" aria-pressed="' + lobby.picks.has(c.code) + '">' +
-      esc(c.name) + ' <small>' + c.clubs + '</small></button>').join('');
-    const modes = { classico: 'A rodada é jogada quando todos confirmam o time. Ideal para jogar junto, ao vivo.', agendado: 'A rodada é jogada no horário marcado (Brasília), com ou sem todo mundo online. O auxiliar comanda quem faltar.' };
-    const mode = Object.entries(MODES).map(([k, v]) => '<button type="button" class="ocw-mode' + (lobby.mode === k ? ' on' : '') + '" data-action="online-oc-mode" data-value="' + k + '" aria-pressed="' + (lobby.mode === k) + '"><b>' + v + '</b><small>' + modes[k] + '</small></button>').join('');
-    const per = '<select data-input="oc-perday" data-online="oc-perday">' + PER_DAY.map(n => '<option value="' + n + '"' + (lobby.perDay === n ? ' selected' : '') + '>' + n + (n===1 ? ' rodada' : ' rodadas') + '</option>').join('') + '</select>';
-    const format = [['daily','Rotina diária','1 a 30 rodadas com horários definidos.'],['sequence','Sessão em sequência','Até 30 rodadas, começando em um horário com intervalos iguais.'],['marathon','Maratona','Uma temporada em sequência, com intervalo para administrar o clube.']].map(([id, title, desc]) => '<button type="button" data-action="online-oc-format" data-value="' + id + '" class="ocw-mode' + (lobby.scheduleType === id ? ' on' : '') + '"><b>' + title + '</b><small>' + desc + '</small></button>').join('');
-    const defaults = lobby.perDay === 1 ? ['20:00'] : lobby.perDay === 2 ? ['12:00','20:00'] : lobby.perDay === 3 ? ['12:00','18:20','22:00'] : Array.from({length:lobby.perDay},(_,i)=>{const m=480+Math.round(i*840/(lobby.perDay-1));return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0');});
-    const times = Array.from({length: lobby.scheduleType === 'daily' ? lobby.perDay : 1}, (_,i) => '<label class="field">' + (lobby.scheduleType !== 'daily' ? 'Hora de início' : 'Horário ' + (i+1)) + '<input type="time" required data-online="' + (lobby.scheduleType==='daily' ? 'oc-time-'+i : 'oc-start-time') + '" value="' + esc(O()._ui.form[lobby.scheduleType==='daily' ? 'oc-time-'+i : 'oc-start-time'] || (lobby.scheduleType !== 'daily' ? '19:00' : defaults[i])) + '"></label>').join('');
-    const schedule = '<div class="world-schedule"><div class="ocw-modes">' + format + '</div>' + (lobby.scheduleType === 'daily' ? '<label class="field">Rodadas por dia' + per + '</label>' : lobby.scheduleType === 'sequence' ? '<label class="field">Rodadas por sessão<input type="number" min="1" max="30" data-online="oc-sequence-count" value="' + esc(O()._ui.form['oc-sequence-count'] || '10') + '"></label>' : '') + '<div class="times">' + times + '</div><label class="field">' + (lobby.scheduleType === 'daily' ? 'Pausa mínima entre rodadas' : 'Intervalo entre inícios') + ' (minutos)<input type="number" min="1" max="60" data-online="oc-interval" value="' + esc(O()._ui.form['oc-interval'] || '5') + '"></label><small>Horário de Brasília. A rodada começa automaticamente; o auxiliar comanda quem não estiver assistindo.' + (lobby.scheduleType !== 'daily' ? ' Se uma rodada demorar além do próximo início, a sequência será atrasada, sem pular partidas.' : ' Se uma rodada ainda estiver em andamento, os próximos horários serão ajustados sem sobreposição.') + '</small></div>';
-    const max = [2, 3, 4, 5, 6, 8, 10].map(n => '<button type="button" class="oc-chip' + (lobby.max === n ? ' on' : '') + '" data-action="online-oc-max" data-value="' + n + '">' + n + '</button>').join('');
-    return '<section class="ocw oc-create"><div class="ocw-hero slim"><div><small class="ocw-kicker">Nova carreira</small><h2>Monte a sua liga</h2><div class="world-step"><b>Configurar</b> › Convidar amigos › Escolher clubes</div></div><div class="ocw-hero-actions">' + button('Voltar', 'online-oc-back', '', 'small') + '</div></div><form class="ol-form ocw-form oc-wizard" onsubmit="return false">' +
-      '<div class="ocw-two"><label class="field">Nome da carreira<input data-online="oc-name" maxlength="32" placeholder="Liga dos amigos" value="' + esc(O()._ui.form['oc-name'] || '') + '"></label>' +
-      '<label class="field">Seu nome de treinador<input data-online="oc-coach" maxlength="32" placeholder="' + esc(O().me()?.profile?.displayName || '') + '" value="' + esc(O()._ui.form['oc-coach'] || '') + '"></label></div>' +
-      '<div class="field">Modo<div class="ocw-modes">' + mode + '</div></div>' +
-      (lobby.mode === 'agendado' ? schedule : '') + durationField('oc-half-seconds', O()._ui.form['oc-half-seconds'] || 30) +
-      '<div class="field">Treinadores (máximo)<div class="oc-chips">' + max + '</div></div>' +
-      '<div class="field">Países jogáveis <small class="ol-hint">' + lobby.picks.size + ' de 8</small><div class="oc-chips oc-countries">' + countries + '</div></div>' +
-      button('Criar e abrir a sala', 'online-oc-create', '', 'primary', !lobby.picks.size) + '</form></section>';
+    const step = Math.max(0, Math.min(STEPS.length - 1, lobby.step || 0)), id = STEPS[step][0];
+    const rail = '<ol class="ocw-steps" aria-label="Etapas">' + STEPS.map(([key, label], i) => '<li class="' + (i < step ? 'done' : i === step ? 'now' : '') + '"' + (i === step ? ' aria-current="step"' : '') + '><button type="button" data-action="online-oc-step" data-value="' + i + '"' + (i > step ? ' disabled' : '') + '><i>' + (i < step ? '✓' : i + 1) + '</i><span>' + label + '</span></button></li>').join('') + '</ol>';
+    let body = '';
+    if (id === 'who') {
+      const max = MAX_CHOICES.map(n => '<button type="button" class="oc-chip' + (lobby.max === n ? ' on' : '') + '" data-action="online-oc-max" data-value="' + n + '" aria-pressed="' + (lobby.max === n) + '">' + n + '</button>').join('');
+      body = '<h3>Quem vai jogar</h3><div class="ocw-two"><label class="field">Nome da carreira<input data-online="oc-name" maxlength="32" placeholder="Liga dos amigos" value="' + esc(O()._ui.form['oc-name'] || '') + '"></label>' +
+        '<label class="field">Seu nome de treinador<input data-online="oc-coach" maxlength="32" placeholder="' + esc(O().me()?.profile?.displayName || '') + '" value="' + esc(O()._ui.form['oc-coach'] || '') + '"></label></div>' +
+        '<div class="field">Treinadores humanos (máximo)<div class="oc-chips">' + max + '</div><small class="ol-hint">Os outros clubes ficam com o computador. Vagas livres podem ser preenchidas até a carreira começar.</small></div>';
+    } else if (id === 'countries') {
+      const countries = (lobby.catalog?.countries || []).map(c => '<button type="button" class="oc-chip' + (lobby.picks.has(c.code) ? ' on' : '') + '" data-action="online-oc-country" data-value="' + c.code + '" aria-pressed="' + lobby.picks.has(c.code) + '">' + esc(c.name) + ' <small>' + c.clubs + '</small></button>').join('');
+      const clubs = (lobby.catalog?.countries || []).filter(c => lobby.picks.has(c.code)).reduce((n, c) => n + (Number(c.clubs) || 0), 0);
+      body = '<h3>Onde a carreira acontece</h3><p class="ol-hint">' + lobby.picks.size + ' de 8 países · ' + clubs + ' clubes jogáveis. As competições continentais entram sozinhas.</p><div class="oc-chips oc-countries">' + (countries || '<span class="ol-hint">Carregando países…</span>') + '</div>';
+    } else if (id === 'calendar') {
+      const modes = { classico: 'A rodada é jogada quando todos confirmam o time. Ideal para jogar junto, ao vivo.', agendado: 'A rodada é jogada no horário marcado (Brasília), com ou sem todo mundo online. O auxiliar comanda quem faltar.' };
+      const mode = Object.entries(MODES).map(([k, v]) => '<button type="button" class="ocw-mode' + (lobby.mode === k ? ' on' : '') + '" data-action="online-oc-mode" data-value="' + k + '" aria-pressed="' + (lobby.mode === k) + '"><b>' + v + '</b><small>' + modes[k] + '</small></button>').join('');
+      const per = '<select data-input="oc-perday" data-online="oc-perday">' + PER_DAY.map(n => '<option value="' + n + '"' + (lobby.perDay === n ? ' selected' : '') + '>' + n + (n===1 ? ' rodada' : ' rodadas') + '</option>').join('') + '</select>';
+      const format = [['daily','Rotina diária','1 a 30 rodadas por dia, com horários definidos.'],['sequence','Sessão em sequência','Até 30 rodadas seguidas, começando num horário, com intervalos iguais.'],['marathon','Maratona','A temporada inteira em sequência, com pausa para administrar o clube.']].map(([k, title, desc]) => '<button type="button" data-action="online-oc-format" data-value="' + k + '" class="ocw-mode' + (lobby.scheduleType === k ? ' on' : '') + '" aria-pressed="' + (lobby.scheduleType === k) + '"><b>' + title + '</b><small>' + desc + '</small></button>').join('');
+      const defaults = defaultTimes();
+      const times = Array.from({length: lobby.scheduleType === 'daily' ? lobby.perDay : 1}, (_,i) => '<label class="field">' + (lobby.scheduleType !== 'daily' ? 'Hora de início' : 'Horário ' + (i+1)) + '<input type="time" required data-online="' + (lobby.scheduleType==='daily' ? 'oc-time-'+i : 'oc-start-time') + '" value="' + esc(O()._ui.form[lobby.scheduleType==='daily' ? 'oc-time-'+i : 'oc-start-time'] || (lobby.scheduleType !== 'daily' ? '19:00' : defaults[i])) + '"></label>').join('');
+      const schedule = '<div class="world-schedule"><div class="ocw-modes">' + format + '</div>' + (lobby.scheduleType === 'daily' ? '<label class="field">Rodadas por dia' + per + '</label>' : lobby.scheduleType === 'sequence' ? '<label class="field">Rodadas por sessão<input type="number" min="1" max="30" data-online="oc-sequence-count" value="' + esc(O()._ui.form['oc-sequence-count'] || '10') + '"></label>' : '') + '<div class="times">' + times + '</div><label class="field">' + (lobby.scheduleType === 'daily' ? 'Pausa mínima entre rodadas' : 'Intervalo entre inícios') + ' (minutos)<input type="number" min="1" max="60" data-online="oc-interval" value="' + esc(O()._ui.form['oc-interval'] || '5') + '"></label><small>Horário de Brasília. A rodada começa automaticamente; o auxiliar comanda quem não estiver assistindo.' + (lobby.scheduleType !== 'daily' ? ' Se uma rodada demorar além do próximo início, a sequência será atrasada, sem pular partidas.' : ' Se uma rodada ainda estiver em andamento, os próximos horários serão ajustados sem sobreposição.') + '</small></div>';
+      body = '<h3>Quando as rodadas acontecem</h3><div class="field">Modo<div class="ocw-modes">' + mode + '</div></div>' + (lobby.mode === 'agendado' ? schedule : '') + durationField('oc-half-seconds', O()._ui.form['oc-half-seconds'] || 30);
+    } else {
+      const names = (lobby.catalog?.countries || []).filter(c => lobby.picks.has(c.code)).map(c => c.name);
+      const row = (label, value, back) => '<li><span>' + label + '</span><b>' + esc(value) + '</b><button type="button" class="ocw-edit" data-action="online-oc-step" data-value="' + back + '">Alterar</button></li>';
+      body = '<h3>Confira e crie</h3><ul class="ocw-review">' +
+        row('Carreira', O()._ui.form['oc-name'] || 'Liga dos amigos', 0) + row('Você', O()._ui.form['oc-coach'] || O().me()?.profile?.displayName || 'Treinador', 0) +
+        row('Treinadores', 'até ' + lobby.max, 0) + row('Países', names.join(' · ') || '—', 1) +
+        row('Modo', MODES[lobby.mode] || lobby.mode, 2) + row('Calendário', scheduleSummary(), 2) + row('Cada tempo', (O()._ui.form['oc-half-seconds'] || 30) + ' segundos + 20 s de intervalo', 2) +
+        '</ul><p class="ol-hint">Depois de criar, você recebe o link do convite para mandar aos amigos. Cada um escolhe o clube na sala.</p>';
+    }
+    const problem = stepProblem(id);
+    const nav = '<div class="ocw-step-nav">' + (step ? button('Voltar', 'online-oc-step', String(step - 1), '') : '<span></span>') +
+      (id === 'review' ? button('Criar e abrir a sala', 'online-oc-create', '', 'primary', !lobby.picks.size) : button('Continuar', 'online-oc-step', String(step + 1), 'primary')) + '</div>';
+    return '<section class="ocw oc-create"><div class="ocw-hero slim"><div><small class="ocw-kicker">Nova carreira · etapa ' + (step + 1) + ' de ' + STEPS.length + '</small><h2>Monte a sua liga</h2></div><div class="ocw-hero-actions">' + button('Cancelar', 'online-oc-back', '', 'small') + '</div></div>' +
+      rail + '<form class="ol-form ocw-form oc-wizard ocw-step-' + id + '" onsubmit="return false">' + body + (problem ? '<p class="ocw-problem" role="alert">' + esc(problem) + '</p>' : '') + nav + '</form></section>';
   }
   // Selector de clube: dados do catálogo do servidor (nenhuma equipe inventada).
   const flag = code => {
@@ -225,7 +267,11 @@ globalThis.BrasfcOnlineCareer = (() => {
   // ---------- ações ----------
   async function act(action, data) {
     switch (action) {
-      case 'online-oc-new': O()._ui.page = 'new'; lobby.view = 'new'; rerender(); return true;
+      case 'online-oc-new': O()._ui.page = 'new'; lobby.view = 'new'; lobby.step = 0; rerender(); return true;
+      case 'online-oc-step': { if (typeof document !== 'undefined') keep(); const to = Math.max(0, Math.min(STEPS.length - 1, Number(data) || 0)); const cur = lobby.step || 0;
+        // Avançar só com a etapa atual válida; voltar é livre.
+        if (to > cur) { const bad = stepProblem(STEPS[cur][0]); if (bad) { app?.announce?.(bad); O().rerender(); return true; } }
+        lobby.step = to; O().rerender(); if (typeof window !== 'undefined') window.scrollTo?.(0, 0); return true; }
       case 'online-oc-back': O()._ui.page = 'leagues'; closeLobby(); rerender(); return true;
       case 'online-oc-country': if (lobby.picks.has(data)) lobby.picks.delete(data); else if (lobby.picks.size < 8) lobby.picks.add(data); else app?.announce?.('No máximo 8 países por carreira.'); rerender(); return true;
       case 'online-oc-mode': lobby.mode = data; rerender(); return true;
@@ -245,8 +291,8 @@ globalThis.BrasfcOnlineCareer = (() => {
         rerender(); return true;
       }
       case 'online-oc-direct': { const id = field('oc-direct-club')?.value; if (selector(lobby.open).list.some(x=>x.id===id)) lobby.clubId=id; rerender(); return true; }
-      case 'online-oc-create': { const body = { name: field('oc-name')?.value, coachName: field('oc-coach')?.value, countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(field('oc-half-seconds')?.value || 30), roundsPerDay: lobby.scheduleType === 'sequence' ? Number(field('oc-sequence-count')?.value) : lobby.perDay, maxCoaches: lobby.max };
-        if (lobby.mode === 'agendado') Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number(field('oc-interval')?.value), times: Array.from({length: lobby.scheduleType === 'daily' ? lobby.perDay : 1}, (_,i) => field(lobby.scheduleType==='daily' ? 'oc-time-'+i : 'oc-start-time')?.value || '') });
+      case 'online-oc-create': { if (typeof document !== 'undefined') keep(); const body = { name: formVal('oc-name'), coachName: formVal('oc-coach'), countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(formVal('oc-half-seconds', 30) || 30), roundsPerDay: lobby.scheduleType === 'sequence' ? Number(formVal('oc-sequence-count', '10')) : lobby.perDay, maxCoaches: lobby.max };
+        if (lobby.mode === 'agendado') Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number(formVal('oc-interval', '5')), times: Array.from({length: lobby.scheduleType === 'daily' ? lobby.perDay : 1}, (_,i) => lobby.scheduleType === 'daily' ? formVal('oc-time-' + i, defaultTimes()[i]) : formVal('oc-start-time', '19:00')) });
         await busy('Criando carreira…', async () => {
         const made = (await call('POST', '/v1/careers', { body })).data;
         O()._ui.page = 'leagues'; lobby.careers = [made,...lobby.careers.filter(c=>c.id!==made.id)]; await openLobby(made.id);

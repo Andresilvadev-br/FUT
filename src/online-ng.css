@@ -268,3 +268,37 @@
   .og-shell *, .og-shell *::before, .og-shell *::after { animation:none !important; transition:none !important; }
 }
 .og-people .crest, .og-mini .crest, .og-next .crest { flex:none; width:24px; height:24px; font-size:.6rem; }
+
+/* ---------- Criador de carreira em etapas ---------- */
+.og-shell .ocw-steps { list-style:none; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin:0 0 14px; padding:0; counter-reset:none; }
+.og-shell .ocw-steps li { position:relative; min-width:0; }
+.og-shell .ocw-steps li + li::before { content:''; position:absolute; top:50%; left:-8px; width:8px; height:2px; background:var(--og-line); }
+.og-shell .ocw-steps li.done + li::before { background:var(--og-lime); }
+.og-shell .ocw-steps button { width:100%; display:flex; align-items:center; gap:8px; min-height:44px; padding:6px 10px; border-radius:12px; border:1px solid var(--og-line); background:var(--og-s1); color:var(--og-dim); font-weight:750; font-size:.85rem; text-align:left; cursor:pointer; transition:border-color var(--og-fast,.15s), background var(--og-fast,.15s); }
+.og-shell .ocw-steps button:disabled { cursor:default; opacity:.6; }
+.og-shell .ocw-steps button > span { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.og-shell .ocw-steps i { flex:none; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; font-style:normal; font-size:.75rem; font-weight:900; background:var(--og-s3); color:var(--og-ink); }
+.og-shell .ocw-steps li.now button { border-color:var(--og-lime); background:color-mix(in srgb, var(--og-lime) 10%, var(--og-s1)); color:var(--og-ink); }
+.og-shell .ocw-steps li.now i, .og-shell .ocw-steps li.done i { background:var(--og-lime); color:#0f1d08; }
+.og-shell .oc-wizard > h3 { margin:0 0 12px; font-size:1.15rem; text-transform:none; letter-spacing:0; }
+.og-shell .oc-wizard { animation:og-step-in .22s ease-out; }
+@keyframes og-step-in { from { opacity:0; transform:translateY(6px); } to { opacity:1; transform:none; } }
+.og-shell .ocw-step-nav { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:18px; padding-top:14px; border-top:1px solid var(--og-line); }
+.og-shell .ocw-step-nav .button { min-width:132px; min-height:44px; }
+.og-shell .ocw-problem { margin:12px 0 0; padding:8px 12px; border-radius:10px; background:#ff6b5a1f; border:1px solid #ff6b5a55; color:#ffd2cc; font-size:.85rem; }
+.og-shell .ocw-review { list-style:none; margin:0; padding:0; border:1px solid var(--og-line); border-radius:14px; overflow:hidden; }
+.og-shell .ocw-review li { display:grid; grid-template-columns:120px minmax(0,1fr) auto; align-items:center; gap:10px; padding:10px 12px; background:var(--og-s1); }
+.og-shell .ocw-review li + li { border-top:1px solid var(--og-line); }
+.og-shell .ocw-review span { color:var(--og-dim); font-size:.82rem; }
+.og-shell .ocw-review b { min-width:0; overflow-wrap:anywhere; font-size:.92rem; }
+.og-shell .ocw-edit { background:none; border:0; color:var(--og-cyan); font-weight:750; font-size:.8rem; cursor:pointer; padding:6px; min-height:32px; }
+@media (max-width:640px) {
+  .og-shell .ocw-steps { gap:6px; }
+  .og-shell .ocw-steps button { flex-direction:column; justify-content:center; gap:3px; padding:6px 2px; font-size:.68rem; text-align:center; min-height:52px; }
+  .og-shell .ocw-steps button > span { max-width:100%; }
+  .og-shell .ocw-review li { grid-template-columns:minmax(0,1fr) auto; }
+  .og-shell .ocw-review li span { grid-column:1 / -1; }
+  .og-shell .ocw-step-nav .button { min-width:0; flex:1; }
+}
+@media (prefers-reduced-motion: reduce) { .og-shell .oc-wizard { animation:none; } }
+@media (max-width:360px) { .og-shell .ocw-steps button { font-size:.6rem; letter-spacing:-.01em; } }

@@ -39,6 +39,12 @@ test('seletor online usa país, divisão e clube e só envia escolha após confi
   assert.equal(requests.filter(r=>r.method==='PUT').length,1);
   assert.equal(career.coaches[0].clubId,'r');
   await online.act('online-oc-new','');
+  html=online.section('new');
+  assert.match(html,/etapa 1 de 4/);
+  assert.match(html,/data-value="20"/);
+  await online.act('online-oc-step','1');
+  assert.match(online.section('new'),/etapa 2 de 4/);
+  await online.act('online-oc-step','2');
   await online.act('online-oc-perday','30');
   html=online.section('new');
   assert.match(html,/value="30" selected>30 rodadas/);
@@ -53,4 +59,8 @@ test('seletor online usa país, divisão e clube e só envia escolha após confi
   assert.match(html,/Maratona/);
   assert.equal((html.match(/type="time"/g)||[]).length,1);
   assert.doesNotMatch(html,/data-online="oc-sequence-count"/);
+  await online.act('online-oc-step','3');
+  html=online.section('new');
+  assert.match(html,/Confira e crie/);
+  assert.match(html,/data-action="online-oc-create"/);
 });
