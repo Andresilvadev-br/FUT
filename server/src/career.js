@@ -4,6 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { V2, ENGINE_HASH } from './engine.generated.js';
 import { loadCatalog } from './catalog.js';
+import { stripMedia, hasMedia } from './media.js';
 import { LiveRound } from './live.js';
 import { nextRoundTime, advanceSession, halfSeconds } from './schedule.js';
 
@@ -95,6 +96,31 @@ export class CareerRoom extends DurableObject {
     this.meta.bytes = this.packed.byteLength;
     await this.saveMeta();
   }
+  // Imagens fora do estado (ver media.js). Carreira nova: antes de gravar. Carreira antiga: na primeira visita depois
+  // da atualização; a versão sobe e os aparelhos conectados baixam o estado novo (bem menor).
+  async saveMedia(media) {
+    if (hasMedia(media)) await this.env.SAVES.put(this.key('midia'), await gz(JSON.stringify(media)));
+    this.meta.media = 1;
+  }
+  async ensureLean() {
+    if (!this.meta || this.meta.media || this.meta.status !== 'running') return;
+    await this.serial(async () => {
+      await this.loadMeta();
+      if (this.meta.media) return;
+      await this.loadGame();
+      const media = stripMedia(this.game);
+      const old = await this.env.SAVES.get(this.key('anterior'));
+      if (old) {
+        const previous = await ungz(old.body);
+        const extra = stripMedia(previous);
+        for (const [id, item] of Object.entries(extra)) media[id] = { ...item, ...(media[id] || {}) };
+        await this.env.SAVES.put(this.key('anterior'), await gz(JSON.stringify(previous)));
+      }
+      await this.saveMedia(media);
+      await this.persist();
+      this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: null });
+    });
+  }
   coachOf(accountId) {
     const i = this.meta.coaches.findIndex(c => c.accountId === accountId);
     if (i < 0) no(403, 'not_member', 'Você não está nesta carreira.');
@@ -147,7 +173,9 @@ export class CareerRoom extends DurableObject {
     const catalog = await loadCatalog(this.env.SAVES, catalogVersion, countries);
     const maxCoaches = Math.max(coaches.length, 5);
     this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(10, maxCoaches), ...(schedule?.relaxedFitness ? { onlineRelaxedFitness: true } : {}) });
+    const media = stripMedia(this.game);
     this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [] };
+    await this.saveMedia(media);
     await this.persist();
     await this.armAlarm();
     return this.summary();
@@ -641,6 +669,13 @@ export class CareerRoom extends DurableObject {
       await this.loadMeta();
       if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.');
       if (!this.live && this.meta.roundRunning !== false) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo
+      if (!this.live) await this.ensureLean();
+      if (url.pathname === '/media') {
+        this.coachOf(accountId);
+        const object = this.meta.media ? await this.env.SAVES.get(this.key('midia')) : null;
+        // Imutável: o aparelho guarda e não pede de novo. Sem imagens (banco sem escudos): objeto vazio.
+        return new Response(object ? object.body : await gz('{}'), { headers: { 'Content-Type': 'application/gzip', 'Cache-Control': 'private, max-age=31536000, immutable' } });
+      }
       if (url.pathname === '/settings' && req.method === 'PUT') {
         const b = await req.json();
         return reply(await this.serial(async () => {

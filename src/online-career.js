@@ -273,6 +273,35 @@ globalThis.BrasfcOnlineCareer = (() => {
     const text = await O().gunzip(res.body);
     return { state: JSON.parse(text), version: Number(res.headers.get('X-Career-Version')), index: Number(res.headers.get('X-Coach-Index')), engine: res.headers.get('X-Engine') || '' };
   }
+  // Escudos e uniformes da carreira: ficam fora do estado (ver server/src/media.js). Baixados uma vez por carreira e
+  // guardados no aparelho (IndexedDB); nas próximas entradas saem do disco sem rede.
+  const MEDIA_DB = 'brasfc-online-midia';
+  const mediaStore = mode => new Promise(resolve => {
+    try {
+      if (!globalThis.indexedDB) return resolve(null);
+      const req = indexedDB.open(MEDIA_DB, 1);
+      req.onupgradeneeded = () => req.result.createObjectStore('m');
+      req.onsuccess = () => resolve(req.result.transaction('m', mode).objectStore('m'));
+      req.onerror = () => resolve(null);
+    } catch { resolve(null); }
+  });
+  const idb = (store, op) => new Promise(resolve => { if (!store) return resolve(null); const r = op(store); r.onsuccess = () => resolve(r.result ?? null); r.onerror = () => resolve(null); });
+  const mediaMemo = new Map();
+  async function media(id) {
+    if (mediaMemo.has(id)) return mediaMemo.get(id);
+    const task = (async () => {
+      const cached = await idb(await mediaStore('readonly'), store => store.get(id));
+      if (cached && typeof cached === 'object') return cached;
+      const res = await call('GET', `/v1/careers/${id}/media`, { response: true });
+      if (!res.ok) throw Error('Não foi possível baixar os escudos.');
+      const value = JSON.parse(await O().gunzip(res.body));
+      if (Object.keys(value).length) idb(await mediaStore('readwrite'), store => store.put(value, id));
+      return value;
+    })();
+    mediaMemo.set(id, task);
+    task.catch(() => mediaMemo.delete(id));
+    return task;
+  }
   const settings = (id, halfSeconds) => call('PUT', `/v1/careers/${id}/settings`, { body: {halfSeconds} }).then(r => r.data);
   const summary = id => call('GET', `/v1/careers/${id}/summary`).then(r => r.data);
   const commands = (id, list, baseVersion) => call('POST', `/v1/careers/${id}/commands`, { body: { commands: list, baseVersion } }).then(r => r.data);
@@ -412,5 +441,5 @@ globalThis.BrasfcOnlineCareer = (() => {
     document.head.appendChild(css);
   }
 
-  return { section, show, reset, act, refresh: () => refresh().then(rerender), setApp: hooks => { app = hooks; style(); }, download, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+  return { section, show, reset, act, refresh: () => refresh().then(rerender), setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
 })();

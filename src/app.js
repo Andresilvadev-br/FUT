@@ -220,11 +220,14 @@
   function option(value, label, expected) {
     return '<option value="' + esc(value) + '"' + (String(value) === String(expected) ? ' selected' : '') + '>' + esc(label) + '</option>';
   }
+  // Online: escudos e uniformes ficam fora do estado oficial e chegam à parte (onlineMedia), já em cache no aparelho.
+  let onlineMedia = null;
+  const pic = (club, key) => club?.[key] || (onlineMedia && club ? onlineMedia[club.id]?.[key] : '') || '';
   function crest(club, size = '') {
     const code = club.name.split(/\s+/).filter(word => word.length > 2 || /^[A-Z]{2,}$/.test(word)).slice(0, 3).map(word => word[0]).join('').toUpperCase() || club.name.slice(0, 2).toUpperCase();
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    const hasImage = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.crest || '');
-    const image = hasImage ? '<img decoding="async" src="' + club.crest + '" alt="">' : esc(code);
+    const hasImage = /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic(club, 'crest') || '');
+    const image = hasImage ? '<img decoding="async" src="' + pic(club, 'crest') + '" alt="">' : esc(code);
     // Escudo com imagem em clube de cor escura (preto, grafite, azul-marinho): fundo claro, senão o escudo some.
     const rgb = [1, 3, 5].map(i => parseInt(color.slice(i, i + 2), 16) / 255), lum = .2126 * rgb[0] + .7152 * rgb[1] + .0722 * rgb[2];
     return '<span class="crest ' + size + (hasImage && lum < .16 ? ' lite' : '') + '" style="--club:' + color + '" aria-hidden="true">' + image + '</span>';
@@ -252,7 +255,7 @@
   }
   function shirt(club, label = '') {
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(club.kit || '')) return '<img class="shirt" decoding="async" src="' + club.kit + '" alt="">';
+    if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic(club, 'kit') || '')) return '<img class="shirt" decoding="async" src="' + pic(club, 'kit') + '" alt="">';
     return '<svg class="shirt" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4l-9 5 3 8 4-2v21h18V15l4 2 3-8-9-5c-1 3-4 5-7 5s-6-2-7-5z" fill="' + color +
       '" stroke="#0007" stroke-width="1.2"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="#fff8" stroke-width="1.5"/>' +
       (label ? '<text x="20" y="27" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">' + esc(label) + '</text>' : '') + '</svg>';
@@ -1940,7 +1943,7 @@
   }
   function loadKitColors(club) {
     if (!club) return Promise.resolve(null);
-    const sources = [club.kit,club.kit2,club.kit3];
+    const sources = [pic(club, 'kit'),pic(club, 'kit2'),pic(club, 'kit3')];
     const old = kitLook.get(club);
     if (old && sources.every((src,i)=>src===old.sources[i])) return old.promise;
     const record = { sources, look: null, ready: false };
@@ -1956,8 +1959,8 @@
   function kitColors(club) {
     if (!club) return null;
     const record = kitLook.get(club);
-    if (record && [club.kit,club.kit2,club.kit3].every((src,i)=>src===record.sources[i])) return record.look;
-    if (!club.kit && !club.kit2 && !club.kit3) return null;
+    if (record && [pic(club, 'kit'),pic(club, 'kit2'),pic(club, 'kit3')].every((src,i)=>src===record.sources[i])) return record.look;
+    if (!pic(club, 'kit') && !pic(club, 'kit2') && !pic(club, 'kit3')) return null;
     loadKitColors(club).then(() => {
       if (!live && (route === 'home' || route === 'career' && view === 'finances' && financeTab === 'patrocinio')) render();
       else if (!live && document.querySelector('[data-stadium-canvas]')) mountStadiumHero();
@@ -1995,7 +1998,7 @@
   }
   // Escudo pequeno no peito (lado esquerdo de quem veste).
   function crestMark(club) {
-    return /^data:image\/png;base64,/.test(club.crest || '') ? '<image href="' + club.crest + '" x="112" y="46" width="20" height="20"/>' : '';
+    return /^data:image\/png;base64,/.test(pic(club, 'crest') || '') ? '<image href="' + pic(club, 'crest') + '" x="112" y="46" width="20" height="20"/>' : '';
   }
   function slotCards(club) {
     return '<div class="slot-grid">' + Object.entries(V2.SPONSOR_SLOTS).map(([slot, info]) => {
@@ -4656,7 +4659,7 @@
     captionSent = want;
     try { window.chrome.webview.postMessage(want); } catch { /* fora da janela própria */ }
   }
-  const SCROLLERS = '.world-shell, .ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal';
+  const SCROLLERS = '.world-shell, .ct-weeks, .board, .table-wrap, .finance-grid, .st-scroll, .rk-stints, .tv-squad, .tv-clubs, .info-panel, .club-panel, .modal .career-event, .modal, .world-game-nav nav';
   let lastScrollKey = '';
   // Identidade de uma área rolável: a classe e a posição entre as iguais (sobrevive ao redesenho da mesma tela).
   function scrollId(node) {
@@ -4713,6 +4716,9 @@
       for (const [key, top, left] of scrolls) { const node = fresh.get(key); if (node) { node.scrollTop = top; node.scrollLeft = left; } }
     }
     if (document.getElementById('market-results')) fitMarket();
+    // Menu online em faixa (celular): a aba atual nunca fica escondida fora da tela.
+    const tab = route === 'career' && online && !scrolls.length && app.querySelector('.world-game-nav nav [aria-current]');
+    if (tab) { const bar = tab.parentElement; if (bar.scrollWidth > bar.clientWidth + 1) { const left = tab.offsetLeft - bar.offsetLeft, right = left + tab.offsetWidth; if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth - 24) bar.scrollLeft = Math.max(0, left - 24); } }
     motionAfterRender();
     if (window.MenuStadium) { if (route === 'home') MenuStadium.show(menuColors()); else MenuStadium.hide(); }
     app.classList.toggle('over-stadium', route === 'home');
@@ -5035,6 +5041,7 @@
     clearInterval(online.poll); clearInterval(online.clockTimer);
     online.socket?.close();
     online = null;
+    onlineMedia = null;
     document.documentElement.classList.remove('online-career');
   }
   async function playOnline(id) {
@@ -5056,6 +5063,8 @@
     route = 'career';
     const room = online;
     online.socket = OC().connect(id, event => { if (online === room) onlineEvent(event); });
+    // Escudos e uniformes em segundo plano: a liga abre na hora (iniciais coloridas) e as imagens entram quando chegam.
+    if (onlineMedia?.__id !== id) { onlineMedia = null; OC().media?.(id).then(map => { if (online === room) { onlineMedia = Object.assign(Object.create(null), map, { __id: id }); render(); } }).catch(() => {}); }
     online.clockTimer = setInterval(() => {
       if (!online || route !== 'career') return;
       document.querySelectorAll('[data-world-countdown]').forEach(el => { el.textContent = onlineCountdown(); });

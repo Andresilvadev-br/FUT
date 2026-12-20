@@ -70,6 +70,26 @@
   .world-game-layout .game-body,.world-game-layout .game-body.squad-side {flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);}
   html[data-mob] .world-game-layout .game-body.squad-side > .board {grid-column:1;grid-row:1;}
   html[data-mob] .world-game-layout .game-body.squad-side > .club-panel {display:none;}
+  /* O Elenco do modo celular reserva 37% para a barra do clube; no online ela fica escondida e a tabela usa a largura toda. */
+  html[data-mob] .world-game-layout .game-body.squad-side {grid-template-columns:minmax(0,1fr);}
+  /* Celular deitado: a carreira local usa trilho lateral (.game em duas colunas); o online tem cabeçalho no topo. */
+  html[data-mob] .game.world-game {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);}
+  html[data-mob="land"] .world-game-header {flex-wrap:nowrap;padding:5px 10px;}
+  /* Mesma margem direita do conteúdo (.board tem 10px): botão do topo, abas e tabela alinhados. */
+  html[data-mob] .world-game-nav {padding-inline:10px;}
+  html[data-mob="land"] .world-game-header .button {min-height:34px;padding-block:6px;}
+  html[data-mob="port"] .world-game-layout .squad-side .squad-table:not(.market-table) :is(th,td):nth-child(5),
+  html[data-mob="port"] .world-game-layout .squad-side .squad-table:not(.market-table) :is(th,td):nth-child(6) {display:table-cell;}
+  html[data-mob] .world-game-layout .market-table td.name {word-break:normal;overflow-wrap:normal;}
+  html[data-mob] .world-game-layout .squad-table:not(.market-table) td.name {word-break:normal;overflow-wrap:normal;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  /* Celular em pé: marca, clube e ação na 1ª linha; relógio da rodada em faixa compacta embaixo. */
+  html[data-mob="port"] .world-game-header {display:grid;grid-template-columns:auto minmax(0,1fr) auto;grid-template-areas:"brand club cta" "clock clock clock";align-items:center;gap:4px 8px;padding:calc(6px + var(--safe-top,0px)) 8px 6px;}
+  html[data-mob="port"] .world-game-brand {grid-area:brand;}
+  html[data-mob="port"] .world-game-club {grid-area:club;}
+  html[data-mob="port"] .world-game-header > .button {grid-area:cta;min-height:38px;padding:7px 12px;white-space:nowrap;font-size:.8rem;}
+  html[data-mob="port"] .world-game-clock {grid-area:clock;display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;min-width:0;}
+  html[data-mob="port"] .world-game-clock b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
+  .world-game-nav nav {-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);padding-right:22px;}
   .world-game-nav {flex:none;border:0;border-bottom:1px solid #2a4550;padding:5px 7px;overflow:hidden;}
   .world-game-nav-heading {display:none;}
   .world-game-nav nav {display:flex;overflow:auto;scrollbar-width:none;}
