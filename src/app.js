@@ -5760,6 +5760,9 @@
     document.documentElement.classList.remove('live-online');
     if (modal?.type === 'online-wait') modal = null;
     try {
+      // Rodada nova de fato x simples sincronização (reconexão, ação de outro treinador): só a rodada nova avisa e
+      // volta para a Central; a sincronização é silenciosa e mantém a tela em que o treinador está.
+      const newRound = (sum.lastRound?.at ?? null) !== room.roundAt;
       const got = await OC().download(room.id);
       if (online !== room) return;
       onlineAdopt(got); room.roundAt = sum.lastRound?.at ?? null;
@@ -5767,8 +5770,9 @@
       const club = selectedClub();
       const last = club && career.results.findLast(r => r.home === club.id || r.away === club.id);
       if (wasWatching && last) { postGame = {id:last.id,week:last.week,club:club.id}; postMore = false; postFresh = true; view='postgame'; }
-      else view='overview';
-      render(); announce('Resultado oficial atualizado.');
+      else if (newRound) view='overview';
+      render();
+      if (newRound || wasWatching) announce('Rodada encerrada: resultados oficiais atualizados.');
     } catch(error) { if(online===room) fail(error); }
     finally { room.loadingResult = false; }
   }
