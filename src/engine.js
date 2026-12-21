@@ -5118,9 +5118,41 @@ globalThis.V2 = (() => {
      e só sobe numa reunião. spent/sold só registram o movimento da temporada. Clubes da IA seguem as regras antigas. */
   const BUDGET_MEETINGS = 3;
   function isCoachClub(state, clubId) { return state.coaches.some(coach => coach.clubId === clubId); }
+  /* Regras de verba das ligas online (state.budgetRules = { from: ano }): na temporada `from` não há teto de
+     transferências e o teto da folha vale 50% a mais; a partir da seguinte, cada clube recebe tetos calculados pelo porte
+     (folha típica de um clube daquele nível) e pelo caixa livre, para que ricos e pobres tenham verba proporcional. */
+  const BUDGET_BOOST = 1.5;
+  const capsActive = state => !!state.budgetRules && state.year > state.budgetRules.from;
+  function fairTransfer(club) {
+    const wages = wagesOf(club), typical = typicalPayroll(club), cash = Math.max(0, club.budget);
+    const free = Math.max(0, club.budget - wages * 6);
+    return Math.round(Math.min(cash, Math.max(typical * 4, free * .5 + typical * 10)) / 1e5) * 1e5;
+  }
   function budgetDefaults(state, club) {
-    const wages = wagesOf(club);
-    return { year: state.year, wage: Math.round(Math.max(wages * 1.12, typicalPayroll(club) * 1.1) / 1000) * 1000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
+    const wages = wagesOf(club), typical = typicalPayroll(club);
+    if (capsActive(state)) {
+      const transfer = fairTransfer(club);
+      return { year: state.year, wage: Math.round(Math.max(wages * 1.1, typical * 1.25) / 1000) * 1000, transfer, transferStart: transfer, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
+    }
+    const boost = state.budgetRules && state.year === state.budgetRules.from ? BUDGET_BOOST : 1;
+    return { year: state.year, wage: Math.round(Math.max(wages * 1.12, typical * 1.1) * boost / 1000) * 1000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
+  }
+  /* Liga online antiga: liga as regras novas uma vez. A temporada atual fica sem teto de transferências e com a folha
+     50% maior (inclusive o que a diretoria já tinha liberado); os tetos calculados começam na próxima temporada.
+     Devolve os nomes dos clubes ajustados (vazio se já estava ligada). */
+  function applyBudgetRules(state) {
+    if (state.budgetRules) return [];
+    state.budgetRules = { from: state.year };
+    const names = [];
+    for (const coach of state.coaches) {
+      const club = coach.clubId && state.clubs[coach.clubId];
+      if (!club) continue;
+      if (club.budgets?.year === state.year) { club.budgets.wage = Math.round(club.budgets.wage * BUDGET_BOOST / 1000) * 1000; delete club.budgets.transfer; delete club.budgets.transferStart; }
+      else club.budgets = budgetDefaults(state, club);
+      names.push(club.name);
+    }
+    if (names.length) state.news.unshift({ week: state.week, text: 'Liga: nesta temporada as contratações não têm teto e o teto da folha salarial subiu 50% para todos os treinadores. A partir da próxima, cada diretoria define tetos de transferências e de salários pelo porte e pelo caixa do clube.' });
+    return names;
   }
   function ensureBudgets(state, club) {
     if (!club || !isCoachClub(state, club.id)) return null;
@@ -5134,7 +5166,8 @@ globalThis.V2 = (() => {
     const budgets = club.budgets?.year === state.year ? club.budgets : budgetDefaults(state, club);
     const coach = state.coaches.find(entry => entry.clubId === clubId);
     const board = coach?.office?.clubId === clubId ? Math.round(coach.office.board) : boardConfidence(state, clubId);
-    return { ...budgets, transfer: Math.max(0, club.budget), payroll: wagesOf(club), room: budgets.wage - wagesOf(club), cash: club.budget, board,
+    const capped = budgets.transfer != null;
+    return { ...budgets, capped, transfer: capped ? Math.max(0, Math.min(club.budget, budgets.transfer)) : Math.max(0, club.budget), payroll: wagesOf(club), room: budgets.wage - wagesOf(club), cash: club.budget, board,
       meetingsLeft: Math.max(0, BUDGET_MEETINGS - budgets.meetings), canMeet: budgets.meetings < BUDGET_MEETINGS && budgets.meetWeek !== state.week && !state.complete,
       rounds: state.complete ? 0 : Math.max(1, state.lastWeek - state.week + 1) };
   }
@@ -5142,17 +5175,21 @@ globalThis.V2 = (() => {
   function checkBudgets(state, club, fee, wage = 0, relief = 0) {
     const budgets = ensureBudgets(state, club);
     if (!budgets) return;
+    if (budgets.transfer != null && fee > 0 && fee > budgets.transfer) throw Error('A verba de transferências da temporada não cobre esse valor (resta ' + money(Math.max(0, budgets.transfer)) + '). Peça mais verba à diretoria em Finanças.');
     const before = wagesOf(club), after = before - relief + wage;
     if (after > before && after > budgets.wage) throw Error('O salário estoura o teto da folha salarial (' + money(budgets.wage * 4) + ' por mês). Peça um teto maior à diretoria em Finanças.');
   }
   function spendBudget(state, club, fee) {
     const budgets = ensureBudgets(state, club);
     if (!budgets || !fee) return;
+    if (budgets.transfer != null) budgets.transfer -= fee;
     budgets.spent += fee;
   }
   function earnBudget(state, club, price) {
     const budgets = ensureBudgets(state, club);
     if (!budgets || !price) return;
+    // Com teto: metade do valor das vendas volta para a verba de contratações.
+    if (budgets.transfer != null) budgets.transfer += Math.round(price * .5);
     budgets.sold += price;
   }
   function seasonBudgets(state) {
@@ -5166,9 +5203,9 @@ globalThis.V2 = (() => {
      kind: 'folha' ('transferencias' é de versões antigas e é recusado). */
   function askBoardBudget(state, clubId, kind) {
     const club = state.clubs[clubId];
-    if (kind === 'transferencias') throw Error('Contratações já podem usar todo o saldo em caixa: não há verba a pedir.');
-    if (kind !== 'folha') throw Error('Pedido inválido.');
+    if (!['transferencias', 'folha'].includes(kind)) throw Error('Pedido inválido.');
     const budgets = ensureBudgets(state, club);
+    if (kind === 'transferencias' && budgets?.transfer == null) throw Error('Contratações já podem usar todo o saldo em caixa: não há verba a pedir.');
     if (!budgets) throw Error('Só o clube do treinador pode pedir verba.');
     if (state.complete) throw Error('A temporada terminou; a diretoria define as verbas da próxima.');
     if (budgets.meetings >= BUDGET_MEETINGS) throw Error('A diretoria já recebeu você ' + BUDGET_MEETINGS + ' vezes nesta temporada.');
@@ -5181,18 +5218,20 @@ globalThis.V2 = (() => {
     // Dinheiro livre: caixa menos uma reserva de 6 rodadas de folha.
     const free = club.budget - wages * 6;
     let reason = '';
-    const wanted = Math.round(budgets.wage * .1 / 1000) * 1000;
-    let granted = Math.max(0, Math.min(wanted, Math.round(free * .4 / rounds / 1000) * 1000));
-    if (granted < wanted * .3) { granted = 0; reason = 'Com o caixa atual, a diretoria não aceita aumentar a folha.'; }
+    const transfer = kind === 'transferencias';
+    const wanted = transfer ? Math.round(Math.max(budgets.transferStart || 0, typicalPayroll(club) * 4) * .25 / 1e5) * 1e5 : Math.round(budgets.wage * .1 / 1000) * 1000;
+    let granted = transfer ? Math.max(0, Math.min(wanted, Math.round(free * .3 / 1e5) * 1e5)) : Math.max(0, Math.min(wanted, Math.round(free * .4 / rounds / 1000) * 1000));
+    if (granted < wanted * .3) { granted = 0; reason = transfer ? 'Com o caixa atual, a diretoria não libera mais dinheiro para contratações.' : 'Com o caixa atual, a diretoria não aceita aumentar a folha.'; }
     if (granted) {
       const chance = clamp((board - 30) / 45, .05, .95);
       if (random(state.seed + '|verba|' + state.year + '|' + state.week + '|' + clubId + '|' + kind)() >= chance) {
         granted = 0; reason = board < 50 ? 'A diretoria não confia no trabalho o bastante para liberar mais dinheiro.' : 'A diretoria preferiu esperar os próximos resultados.';
       }
     }
-    budgets.wage += granted;
+    if (transfer) budgets.transfer += granted; else budgets.wage += granted;
     const fx = granted ? { board: -1 } : { board: -2 };
-    const text = granted ? 'Diretoria aumentou o teto da folha em ' + money(granted * 4) + ' por mês.' : 'Diretoria recusou o pedido de aumento da folha. ' + reason;
+    const text = transfer ? (granted ? 'Diretoria liberou mais ' + money(granted) + ' para contratações.' : 'Diretoria recusou mais verba para contratações. ' + reason)
+      : granted ? 'Diretoria aumentou o teto da folha em ' + money(granted * 4) + ' por mês.' : 'Diretoria recusou o pedido de aumento da folha. ' + reason;
     if (office) { nudge(office, fx); officeLog(office, state, text, fx); }
     state.news.unshift({ week: state.week, text: club.name + ': ' + text });
     return { approved: granted > 0, granted, kind, reason, text, budgets: { ...budgets } };
@@ -6532,7 +6571,7 @@ globalThis.V2 = (() => {
   return { fireCoach, assertTerms, resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, MONEY, TICKET_MIN, TICKET_MAX, LOAN_MIN, PROSPECT_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, budgetView, askBoardBudget, shiftBudget, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, budgetView, askBoardBudget, applyBudgetRules, shiftBudget, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, arenaIncome, arenaSaving, ARENA_CORE, ARENA_GROUPS, rebuildArchitecture, architectureCost, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,

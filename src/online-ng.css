@@ -333,6 +333,21 @@
 .og-agenda .og-panel h3 small { padding:2px 8px; border-radius:999px; background:#ffffff10; color:var(--og-dim); font-size:.72rem; }
 .og-matches { list-style:none; margin:0; padding:0; display:grid; gap:6px; }
 .og-match { display:grid; grid-template-columns:62px 44px minmax(0,1fr) auto 28px; align-items:center; gap:10px; padding:8px 10px; border-radius:var(--og-r2); background:var(--og-s2); border:1px solid transparent; min-width:0; animation:og-row-in .25s var(--og-ease) both; }
+.og-match.done { position:relative; cursor:pointer; transition:border-color var(--og-mid) var(--og-ease), background var(--og-mid) var(--og-ease); }
+.og-match.done:hover, .og-match.done:focus-within { border-color:var(--og-line-2, #ffffff26); background:color-mix(in srgb, #fff 4%, var(--og-s2)); }
+.og-match-hit { position:absolute; inset:0; z-index:1; width:100%; margin:0; padding:0; border:0; border-radius:inherit; background:transparent; cursor:pointer; }
+.og-match-hit:focus-visible { outline:2px solid var(--og-lime); outline-offset:2px; }
+.og-match.done.res-V { box-shadow:inset 3px 0 0 var(--og-lime); } .og-match.done.res-D { box-shadow:inset 3px 0 0 #ff6b6b; } .og-match.done.res-E { box-shadow:inset 3px 0 0 #9aa7b4; }
+.og-form { display:flex; gap:4px; margin-top:2px; }
+.og-form-dot { display:grid; place-items:center; width:22px; height:22px; padding:0; border:0; border-radius:6px; font:inherit; font-size:.68rem; font-weight:900; cursor:pointer; color:#0c1a10; background:#9aa7b4; }
+.og-form-dot.r-V { background:var(--og-lime); } .og-form-dot.r-D { background:#ff6b6b; color:#2a0b0b; }
+.og-res-filter { display:flex; flex-wrap:wrap; gap:6px; }
+.og-res-filter button { display:inline-flex; align-items:center; gap:6px; min-height:40px; padding:0 12px; border-radius:999px; border:1px solid var(--og-line); background:var(--og-s2); color:var(--og-dim); font:inherit; font-size:.8rem; font-weight:700; cursor:pointer; }
+.og-res-filter button b { color:var(--og-ink, #fff); font-variant-numeric:tabular-nums; }
+.og-res-filter button.on { border-color:var(--og-lime); color:var(--og-lime); background:color-mix(in srgb, var(--og-lime) 10%, var(--og-s2)); }
+.og-res-filter button:disabled { opacity:.45; cursor:default; }
+html[data-mob] .og-res-filter button { min-height:44px; } html[data-mob] .og-form-dot { width:30px; height:30px; }
+.og-history-tip { margin:0; color:var(--og-faint); font-size:.76rem; }
 .og-match.now { border-color:var(--og-lime); background:color-mix(in srgb, var(--og-lime) 8%, var(--og-s2)); }
 .og-match-when { display:grid; line-height:1.15; min-width:0; }
 .og-match-when b { font-size:.85rem; }
@@ -760,6 +775,12 @@ html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-ga
 .world-game .og-mkr-val b.free { color:var(--og-lime); }
 .world-game .og-mkr-val small { color:var(--og-dim); font-size:.7rem; white-space:nowrap; }
 .world-game .og-mkr-val .og-tag { padding:1px 6px; font-size:.56rem; }
+/* Valor nunca sai da coluna: a etiqueta (Último ano, Lesionado…) e o salário encolhem com reticências em vez de
+   empurrar a célula para fora da tela no celular. */
+.world-game .og-mkr-val { grid-template-columns:minmax(0,1fr); overflow:hidden; }
+.world-game .og-mkr-val > * { max-width:100%; min-width:0; overflow:hidden; text-overflow:ellipsis; justify-self:end; }
+.world-game .og-mkr-val .og-tag { display:block; letter-spacing:.02em; }
+html[data-mob] .world-game .og-mkr-val .og-tag { text-transform:none; letter-spacing:0; padding-inline:5px; }
 @media (max-width: 460px) {
   .world-game .og-mkl-cols, .world-game .og-mkr { grid-template-columns:36px minmax(0,1fr) 40px 44px 72px; column-gap:6px; padding-inline:8px; }
   .world-game .og-mkl-cols .og-mkr-ga, .world-game .og-mkr .og-mkr-ga { display:none; }

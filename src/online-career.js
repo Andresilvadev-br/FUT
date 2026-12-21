@@ -278,7 +278,63 @@ globalThis.BrasfcOnlineCareer = (() => {
       '<div class="ocw-hero-actions">' + button('Voltar', 'online-oc-back', '', 'small') + '</div></div>' + ticket +
       '<h3>Treinadores <small>' + c.coaches.length + '/' + c.maxCoaches + '</small></h3><ul class="ocw-seats">' + seats + '</ul>' +
       (c.status === 'lobby' || seat ? '<h3>' + (seat ? 'Escolha o clube que vai assumir' : me?.clubId ? 'Trocar de clube' : 'Escolha seu clube') + '</h3>' + clubSelector(c,taken,me) : '') +
-      '<div class="actions oc-actions">' + (c.owner ? '<div class="world-schedule">' + durationField('oc-admin-duration', c.halfSeconds) + button('Salvar duração','online-oc-duration',c.id,'small primary') + '</div><div class="world-schedule">' + maxField('oc-admin-max', c) + button('Salvar limite','online-oc-maxsave',c.id,'small primary') + '</div>' : '') + actions + '</div></section>';
+      '<div class="actions oc-actions">' + actions + '</div>' + (c.owner ? adminPanel(c) : '') + '</section>';
+  }
+  /* Administração da liga (só o dono): calendário (formato, quantidade de rodadas e horários), duração dos tempos e
+     vagas. Tudo num formulário só, salvo de uma vez; o calendário novo vale a partir da próxima rodada marcada. */
+  const pad = n => String(n).padStart(2, '0');
+  const spread = n => n === 1 ? ['20:00'] : n === 2 ? ['12:00', '20:00'] : n === 3 ? ['12:00', '18:00', '22:00'] : Array.from({ length: n }, (_, i) => { const m = 480 + Math.round(i * 840 / (n - 1)); return pad(Math.floor(m / 60)) + ':' + pad(m % 60); });
+  function adminState(c) {
+    if (lobby.adm?.id === c.id) return lobby.adm;
+    const sc = c.schedule || {}, kind = ['daily', 'sequence', 'marathon'].includes(sc.kind) ? sc.kind : 'daily';
+    const per = kind === 'daily' ? Math.max(1, Math.min(30, sc.times?.length || sc.roundsPerDay || 3)) : 3;
+    const form = O()._ui.form;
+    for (const key of Object.keys(form)) if (key.startsWith('oc-adm-')) delete form[key];
+    (kind === 'daily' ? sc.times || spread(per) : []).forEach((t, i) => { form['oc-adm-time-' + i] = t; });
+    form['oc-adm-start'] = kind !== 'daily' && sc.times?.[0] || '19:00';
+    form['oc-adm-count'] = String(kind === 'sequence' ? sc.roundsPerDay || 10 : 10);
+    form['oc-adm-interval'] = String(sc.intervalMinutes || 5);
+    lobby.adm = { id: c.id, kind, per };
+    return lobby.adm;
+  }
+  function adminCalendar(adm) {
+    const v = name => formVal('oc-adm-' + name, '');
+    if (adm.kind === 'daily') {
+      const times = Array.from({ length: adm.per }, (_, i) => v('time-' + i) || spread(adm.per)[i]);
+      return { body: { scheduleType: 'daily', roundsPerDay: adm.per, times, intervalMinutes: Number(v('interval') || 5) }, text: adm.per + (adm.per === 1 ? ' rodada' : ' rodadas') + ' por dia · ' + times.join(', ') };
+    }
+    const start = v('start') || '19:00', gap = Number(v('interval') || 5);
+    if (adm.kind === 'sequence') { const n = Number(v('count') || 10); return { body: { scheduleType: 'sequence', roundsPerDay: n, times: [start], intervalMinutes: gap }, text: n + ' rodadas seguidas a partir de ' + start + ', uma a cada ' + gap + ' min' }; }
+    return { body: { scheduleType: 'marathon', roundsPerDay: 1, times: [start], intervalMinutes: gap }, text: 'Temporada inteira em sequência a partir de ' + start + ', ' + gap + ' min entre rodadas' };
+  }
+  function adminProblem(adm) {
+    const { body } = adminCalendar(adm);
+    if (!(body.intervalMinutes >= 1 && body.intervalMinutes <= 60)) return 'A pausa vai de 1 a 60 minutos.';
+    if (adm.kind === 'sequence' && !(body.roundsPerDay >= 1 && body.roundsPerDay <= 30)) return 'De 1 a 30 rodadas por sessão.';
+    if (body.times.some(x => !/^\d\d:\d\d$/.test(x)) || new Set(body.times).size !== body.times.length) return 'Preencha horários válidos e diferentes.';
+    return '';
+  }
+  function adminPanel(c) {
+    const adm = adminState(c), agendado = c.mode === 'agendado';
+    const ico = path => '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">' + path + '</svg>';
+    const input = (name, type, label, extra = '') => '<label class="field"><span>' + label + '</span><input type="' + type + '" data-online="oc-adm-' + name + '" value="' + esc(O()._ui.form['oc-adm-' + name] || '') + '"' + extra + '></label>';
+    let calendar;
+    if (agendado) {
+      const kinds = [['daily', 'Rotina diária', 'Horários fixos todo dia'], ['sequence', 'Sessão', 'Rodadas seguidas num horário'], ['marathon', 'Maratona', 'Temporada inteira em sequência']]
+        .map(([k, t, d]) => '<button type="button" class="oc-adm-kind' + (adm.kind === k ? ' on' : '') + '" data-action="online-oc-adm-kind" data-value="' + k + '" aria-pressed="' + (adm.kind === k) + '"><b>' + t + '</b><small>' + d + '</small></button>').join('');
+      const per = '<label class="field"><span>Rodadas por dia</span><select data-input="oc-adm-perday" data-online="oc-adm-perday">' + PER_DAY.map(n => '<option value="' + n + '"' + (adm.per === n ? ' selected' : '') + '>' + n + (n === 1 ? ' rodada' : ' rodadas') + '</option>').join('') + '</select></label>';
+      const times = adm.kind === 'daily' ? '<div class="oc-adm-times">' + Array.from({ length: adm.per }, (_, i) => '<label class="oc-adm-time"><small>' + (i + 1) + 'ª</small><input type="time" data-online="oc-adm-time-' + i + '" value="' + esc(O()._ui.form['oc-adm-time-' + i] || spread(adm.per)[i]) + '"></label>').join('') + '</div>' : '';
+      const fields = adm.kind === 'daily' ? '<div class="oc-adm-row">' + per + input('interval', 'number', 'Pausa mínima (min)', ' min="1" max="60"') + '</div>' + times
+        : '<div class="oc-adm-row">' + input('start', 'time', 'Começa às') + (adm.kind === 'sequence' ? input('count', 'number', 'Rodadas por sessão', ' min="1" max="30"') : '') + input('interval', 'number', adm.kind === 'sequence' ? 'Uma a cada (min)' : 'Pausa entre rodadas (min)', ' min="1" max="60"') + '</div>';
+      calendar = '<div class="oc-adm-kinds" role="group" aria-label="Formato do calendário">' + kinds + '</div>' + fields +
+        '<p class="oc-adm-now"><b>Hoje:</b> ' + esc(modeText(c).replace(/^Agendado · /, '')) + '</p><p class="oc-adm-note">Horário de Brasília. O calendário novo vale a partir da próxima rodada; uma rodada em andamento termina normalmente.</p>';
+    } else calendar = '<p class="oc-adm-note">Liga no modo Clássico: a rodada começa quando todos confirmam o time, sem horário marcado.</p>';
+    const dur = '<div class="oc-adm-seg" role="group" aria-label="Duração de cada tempo">' + DURATION.map(n => '<button type="button" class="' + (Number(formVal('oc-adm-duration', c.halfSeconds || 30)) === n ? 'on' : '') + '" data-action="online-oc-adm-dur" data-value="' + n + '">' + n + 's</button>').join('') + '</div><input type="hidden" data-online="oc-adm-duration" value="' + esc(formVal('oc-adm-duration', c.halfSeconds || 30)) + '">';
+    return '<section class="oc-admin" aria-label="Administração da liga"><header><span class="oc-adm-badge">' + ico('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>') + '</span><div><small>Somente você vê isto</small><h3>Administração da liga</h3></div></header>' +
+      '<div class="oc-adm-grid"><article class="oc-adm-card wide"><h4>' + ico('<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>') + ' Calendário das rodadas</h4>' + calendar + '</article>' +
+      '<article class="oc-adm-card"><h4>' + ico('<circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/>') + ' Duração de cada tempo</h4>' + dur + '<p class="oc-adm-note">Mais 15 segundos de intervalo entre os tempos.</p></article>' +
+      '<article class="oc-adm-card"><h4>' + ico('<path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>') + ' Vagas de treinadores</h4>' + maxField('oc-admin-max', c) + '</article></div>' +
+      '<footer>' + (agendado ? '<span class="oc-adm-preview">' + esc(adminCalendar(adm).text) + '</span>' : '<span></span>') + button('Salvar configurações', 'online-oc-admin-save', c.id, 'primary') + '</footer></section>';
   }
   // Exclusão: o dono confirma digitando o nome. Apaga a liga para todos os treinadores, sem volta.
   function deleteView() {
@@ -383,6 +439,21 @@ globalThis.BrasfcOnlineCareer = (() => {
       case 'online-oc-copy': { const what = data.startsWith('http') ? 'Link' : 'Código'; try { await navigator.clipboard.writeText(data); app?.announce?.(what + ' copiado.'); } catch { app?.announce?.('Copie: ' + data); } return true; }
       case 'online-oc-leave': await busy('Saindo…', async () => { await call('DELETE', `/v1/careers/${lobby.open.id}/members/${data}`); closeLobby(); await refresh(); }); return true;
       case 'online-oc-start': await busy('Montando a carreira no servidor…', async () => { const started=(await call('POST', `/v1/careers/${data}/start`)).data; lobby.careers=[started,...lobby.careers.filter(c=>c.id!==data)]; await app?.play?.(data); }); return true;
+      case 'online-oc-adm-kind': keep(); if (lobby.adm) lobby.adm.kind = data; O().rerender(); return true;
+      case 'online-oc-adm-perday': keep(); if (lobby.adm) { lobby.adm.per = Math.max(1, Math.min(30, Number(data) || 1)); const t = spread(lobby.adm.per); for (let i = 0; i < 30; i++) { if (i < t.length) O()._ui.form['oc-adm-time-' + i] = t[i]; else delete O()._ui.form['oc-adm-time-' + i]; } } O().rerender(); return true;
+      case 'online-oc-adm-dur': keep(); O()._ui.form['oc-adm-duration'] = String(data); { const el = field('oc-adm-duration'); if (el) el.value = String(data); } O().rerender(); return true;
+      case 'online-oc-admin-save': {
+        keep();
+        const c = lobby.open, adm = lobby.adm;
+        if (!c || !adm) return true;
+        const problem = c.mode === 'agendado' ? adminProblem(adm) : '';
+        if (problem) { app?.announce?.(problem, true); return true; }
+        const body = { halfSeconds: Number(formVal('oc-adm-duration', c.halfSeconds || 30)), maxCoaches: Number(field('oc-admin-max')?.value || c.maxCoaches), ...(c.mode === 'agendado' ? adminCalendar(adm).body : {}) };
+        await busy('Salvando configurações…', async () => { lobby.open = await call('PUT', `/v1/careers/${data}/settings`, { body }).then(r => r.data); });
+        lobby.adm = null; lobby.careers = lobby.careers.map(x => x.id === lobby.open?.id ? lobby.open : x);
+        app?.announce?.('Configurações da liga salvas.' + (c.mode === 'agendado' ? ' O calendário novo vale a partir da próxima rodada.' : ''));
+        return true;
+      }
       case 'online-oc-maxsave': { const max = Number(field('oc-admin-max')?.value); await busy('Salvando limite…', async () => { lobby.open = await call('PUT', `/v1/careers/${data}/settings`, { body: { maxCoaches: max } }).then(r => r.data); }); app?.announce?.('Limite da liga: ' + max + ' treinadores.'); return true; }
       case 'online-oc-duration': { const duration = Number(field('oc-admin-duration')?.value); await busy('Salvando duração…', async () => { lobby.open = await settings(data,duration); }); return true; }
       case 'online-oc-play': closeLobby(); await busy('Entrando na liga…', () => app?.play?.(data)); return true;
@@ -581,6 +652,21 @@ globalThis.BrasfcOnlineCareer = (() => {
 .oc-clubs{list-style:none;margin:6px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:6px;max-height:420px;overflow:auto}
 .oc-club{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:10px;border:1px solid var(--line,#2c5a43)}.oc-club>.oc-name{flex:1;min-width:0}.oc-club>.crest,.ocw-you>.crest,.ocw-seat-club>.crest{flex:none}
 .oc-club b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.oc-club small{opacity:.7}.oc-club.mine{border-color:#4cc38a;background:rgba(76,195,138,.08)}
+.oc-admin{margin-top:18px;border:1px solid color-mix(in srgb,var(--accent,#c5fb79) 28%,#2a3a46);border-radius:18px;background:linear-gradient(160deg,#10222c,#0b171e 70%);padding:18px;display:grid;gap:14px}
+.oc-admin>header{display:flex;align-items:center;gap:12px}.oc-admin>header h3{margin:0!important;font-size:1.15rem}.oc-admin>header small{color:var(--world-muted,#93a3b3);font-size:.75rem;text-transform:uppercase;letter-spacing:.06em}
+.oc-adm-badge{display:grid;place-items:center;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--accent,#c5fb79) 16%,transparent);color:var(--accent,#c5fb79);flex:none}
+.oc-adm-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.oc-adm-card{display:grid;align-content:start;gap:10px;min-width:0;padding:14px;border-radius:14px;background:#0a1820;border:1px solid #23363f}.oc-adm-card.wide{grid-column:1/-1}
+.oc-adm-card h4{display:flex;align-items:center;gap:8px;margin:0;font-size:.95rem;color:var(--world-ink,#eef3f6)}.oc-adm-card h4 svg{color:var(--accent,#c5fb79)}
+.oc-adm-card .field{display:grid;gap:5px;margin:0;min-width:0}.oc-adm-card .field>span{font-size:.8rem;color:var(--world-muted,#93a3b3)}.oc-adm-card .field small{color:var(--world-muted,#93a3b3)}
+.oc-adm-card input,.oc-adm-card select{box-sizing:border-box;width:100%;min-width:0;min-height:44px}
+.oc-adm-kinds{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}.oc-adm-kind{display:grid;gap:2px;text-align:left;padding:10px 12px;border-radius:12px;border:1px solid #2c414c;background:#10222c;color:inherit;font:inherit;cursor:pointer;min-height:44px}
+.oc-adm-kind small{color:var(--world-muted,#93a3b3);font-size:.75rem;line-height:1.3}.oc-adm-kind.on{border-color:var(--accent,#c5fb79);box-shadow:0 0 0 1px var(--accent,#c5fb79) inset;background:color-mix(in srgb,var(--accent,#c5fb79) 10%,#10222c)}.oc-adm-kind.on b{color:var(--accent,#c5fb79)}
+.oc-adm-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.oc-adm-times{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:8px}.oc-adm-time{display:flex;align-items:center;gap:6px;padding:4px 4px 4px 10px;border-radius:10px;background:#10222c;border:1px solid #23363f}.oc-adm-time small{color:var(--world-muted,#93a3b3);font-weight:700;min-width:22px}.oc-adm-time input{border:0!important;background:transparent!important;padding:6px!important}
+.oc-adm-seg{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;padding:4px;border-radius:12px;background:#10222c;border:1px solid #23363f}.oc-adm-seg button{min-height:40px;border:0;border-radius:9px;background:transparent;color:inherit;font:inherit;font-weight:700;cursor:pointer}.oc-adm-seg button.on{background:var(--accent,#c5fb79);color:#172b18}
+.oc-adm-now,.oc-adm-note{margin:0;font-size:.82rem;color:var(--world-muted,#93a3b3);line-height:1.4}.oc-adm-now b{color:var(--world-ink,#eef3f6)}
+.oc-admin>footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding-top:12px;border-top:1px solid #23363f}.oc-adm-preview{font-size:.85rem;color:var(--accent,#c5fb79);min-width:0;flex:1 1 240px}.oc-admin>footer .button{min-width:200px}
+@media (max-width:700px){.oc-adm-grid{grid-template-columns:1fr}.oc-adm-kinds{grid-template-columns:1fr}.oc-admin{padding:14px}.oc-admin>footer .button{flex:1 1 100%}}
 .oc-div{grid-column:1/-1;font-weight:700;opacity:.75;margin-top:6px}.oc-actions{margin-top:12px;align-items:center}.oc-lobby h3{margin:14px 0 6px}
 .oc-offers{margin:0 0 14px}.oc-offers h3{margin:0 0 8px}.oc-offers ul{list-style:none;margin:0;padding:0;display:grid;gap:8px}
 .oc-offer{display:grid;grid-template-columns:auto auto 1fr auto;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08)}

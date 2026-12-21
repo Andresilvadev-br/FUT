@@ -1650,7 +1650,7 @@
     return kind === 'nacional' ? ['copa', 'Copa'] : kind === 'estadual' || kind === 'regional' ? ['copa', 'Est.'] : kind === 'selecoes' ? ['intl', 'Sel.'] : ['intl', 'Intl'];
   }
   // Agenda online (Next Generation): próximo jogo em destaque, filtro por competição, próximos e resultados.
-  let ogAgendaComp = '';
+  let ogAgendaComp = '', ogAgendaRes = '';
   function ogAgenda(club) {
     const cupsNow = V2.cupFixtures(career, true).filter(match => match.home === club.id || match.away === club.id);
     const played = clubResults(club);
@@ -1661,6 +1661,7 @@
     if (ogAgendaComp && !comps.some(c => c.id === ogAgendaComp)) ogAgendaComp = '';
     const pick = list => ogAgendaComp ? list.filter(match => match.comp === ogAgendaComp) : list;
     const results = pick(played), next = pick(future);
+    const shown = ogAgendaRes ? results.filter(m => outcome(m, club.id) === ogAgendaRes) : results;
     const wins = results.filter(m => outcome(m, club.id) === 'V').length, draws = results.filter(m => outcome(m, club.id) === 'E').length, losses = results.length - wins - draws;
     const goals = results.reduce((acc, m) => { const home = m.home === club.id; acc[0] += home ? m.hg : m.ag; acc[1] += home ? m.ag : m.hg; return acc; }, [0, 0]);
     const rate = results.length ? Math.round((wins * 3 + draws) / (results.length * 3) * 100) : 0;
@@ -1670,7 +1671,8 @@
       const [cls, tag] = compTag(match), res = done ? outcome(match, club.id) : '';
       const human = coachOf(rival.id);
       const mine = home ? match.hg : match.ag, theirs = home ? match.ag : match.hg;
-      return '<li class="og-match' + (done ? ' done res-' + res : '') + (!done && match.week === career.week ? ' now' : '') + '">' +
+      const open = done ? '<button type="button" class="og-match-hit" data-action="og-match-open" data-value="' + esc(match.id + '|' + match.week) + '" aria-label="Ver súmula: ' + esc(club.name + ' ' + mine + ' × ' + theirs + ' ' + rival.name) + '"></button>' : '';
+      return '<li class="og-match' + (done ? ' done res-' + res : '') + (!done && match.week === career.week ? ' now' : '') + '">' + open +
         '<span class="og-match-when"><b>' + esc(dateOf(match.week)) + '</b><small>' + esc(fixtureRound(match) || 'Semana ' + match.week) + '</small></span>' +
         '<span class="og-match-comp ' + cls + '" title="' + esc(compName(match)) + '">' + tag + '</span>' +
         '<span class="og-match-rival">' + crest(rival, 'tiny') + '<span><b>' + esc(rival.name) + '</b><small>' + (home ? 'Em casa' : 'Fora') + (human ? ' · ' + esc(human) : '') + '</small></span></span>' +
@@ -1688,11 +1690,15 @@
         '<footer>' + btn(icon('lineup', 18) + ' Preparar escalação', 'view', 'lineup', lead.week === career.week ? 'primary og-cta' : 'og-cta') + btn('Ver ' + esc(compName(lead)), 'og-comp-open', lead.comp) + '</footer></section>';
     }
     const chips = '<div class="og-chips" role="tablist" aria-label="Competição">' + [{ id: '', tag: ['', 'Todas'], name: 'Todas' }, ...comps].map(c => '<button type="button" role="tab" class="og-chip' + (ogAgendaComp === c.id ? ' on' : '') + '" aria-selected="' + (ogAgendaComp === c.id) + '" data-action="og-agenda-comp" data-value="' + esc(c.id) + '">' + esc(c.id ? c.name : 'Todas') + '</button>').join('') + '</div>';
-    const kpis = '<div class="og-kpis"><div><small>Jogos</small><b>' + results.length + '<em>/' + (results.length + next.length) + '</em></b></div><div><small>Campanha</small><b>' + wins + 'V ' + draws + 'E ' + losses + 'D</b></div>' +
+    const form = results.slice(-5).map(m => { const r = outcome(m, club.id), h = m.home === club.id; return '<button type="button" class="og-form-dot r-' + r + '" data-action="og-match-open" data-value="' + esc(m.id + '|' + m.week) + '" title="' + esc((h ? m.hg + '–' + m.ag : m.ag + '–' + m.hg) + ' × ' + (teamOf(h ? m.away : m.home)?.name || '')) + '">' + r + '</button>'; }).join('');
+    const kpis = '<div class="og-kpis"><div><small>Jogos</small><b>' + results.length + '<em>/' + (results.length + next.length) + '</em></b></div><div><small>Campanha</small><b>' + wins + 'V ' + draws + 'E ' + losses + 'D</b>' + (form ? '<span class="og-form" aria-label="Últimos jogos">' + form + '</span>' : '') + '</div>' +
       '<div><small>Aproveitamento</small><b>' + rate + '%</b><i class="og-meter"><i style="width:' + rate + '%"></i></i></div><div><small>Gols</small><b>' + goals[0] + '<em> pró</em> · ' + goals[1] + '<em> contra</em></b></div></div>';
     return '<div class="og-page og-agenda"><div class="board-head"><h1>Agenda</h1></div>' + hero + kpis + chips +
       '<div class="og-cols"><section class="og-panel"><h3>Próximos jogos <small>' + next.length + '</small></h3>' + (next.length ? '<ol class="og-matches">' + next.map(m => card(m, false)).join('') + '</ol>' : '<p class="og-empty-note">Sem jogos marcados.</p>') + '</section>' +
-      '<section class="og-panel"><h3>Resultados <small>' + results.length + '</small></h3>' + (results.length ? '<ol class="og-matches">' + results.slice().reverse().map(m => card(m, true)).join('') + '</ol>' : '<p class="og-empty-note">A temporada ainda não começou.</p>') + '</section></div></div>';
+      '<section class="og-panel og-history"><h3>Resultados <small>' + results.length + '</small></h3>' +
+        (results.length ? '<div class="og-res-filter" role="tablist" aria-label="Filtrar resultados">' + [['', 'Todos', results.length], ['V', 'Vitórias', wins], ['E', 'Empates', draws], ['D', 'Derrotas', losses]].map(([k, label, n]) => '<button type="button" role="tab" class="' + (ogAgendaRes === k ? 'on' : '') + (k ? ' r-' + k : '') + '" aria-selected="' + (ogAgendaRes === k) + '" data-action="og-agenda-res" data-value="' + k + '"' + (n ? '' : ' disabled') + '>' + label + ' <b>' + n + '</b></button>').join('') + '</div>' +
+          '<p class="og-history-tip">Toque num jogo para ver a súmula: gols, cartões, substituições e estatísticas.</p>' : '') +
+        (shown.length ? '<ol class="og-matches">' + shown.slice().reverse().map(m => card(m, true)).join('') + '</ol>' : '<p class="og-empty-note">' + (results.length ? 'Nenhum jogo com esse resultado.' : 'A temporada ainda não começou.') + '</p>') + '</section></div></div>';
   }
   function agenda(club) {
     if (online) return ogAgenda(club);
@@ -1868,7 +1874,7 @@
         (st ? '<section class="panel pg-stats"><h3>Estatísticas</h3><ul>' + statRow('Posse de bola', 'possession', '%') + statRow('Finalizações', 'shots') + statRow('No gol', 'onTarget') +
           statRow('Escanteios', 'corners') + statRow('Faltas', 'fouls') + statRow('Amarelos', 'yellows') + statRow('Vermelhos', 'reds') + '</ul></section>' : '') + '</div>' : '') +
       (table ? '<section class="panel pg-table"><h3>' + esc(table.title) + '</h3>' + table.body + '</section>' : '') +
-      '<div class="pg-actions">' + btn('Continuar ' + icon('play', 15), 'postgame-done', '', 'primary') + '</div></div>';
+      '<div class="pg-actions">' + (postGame.back === 'agenda' ? btn('Voltar à agenda', 'postgame-done', '', 'primary') : btn('Continuar ' + icon('play', 15), 'postgame-done', '', 'primary')) + '</div></div>';
   }
   // Competições online: abas com as competições do clube, painel da campanha e as outras no seletor.
   function ogTablesHead(club, selectedId) {
@@ -2552,8 +2558,9 @@
     const room = view.room;
     const wagePct = view.wage ? Math.min(100, Math.round(view.payroll / view.wage * 100)) : 0;
     return '<section class="fin-budgets" aria-label="Verbas da temporada">' +
-      '<div class="fin-budget transfer" style="--k:' + finColor('compras') + '"><header><span class="fin-kpi-ico">' + finIcon('compras', 18) + '</span><div><small>Disponível para transferências</small><b>' + money(Math.max(0, view.cash)) + '</b></div></header>' +
-        '<p>Sem teto: taxas de compra, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa. Vendas entram no caixa.</p>' +
+      '<div class="fin-budget transfer" style="--k:' + finColor('compras') + '"><header><span class="fin-kpi-ico">' + finIcon('compras', 18) + '</span><div><small>' + (view.capped ? 'Verba de transferências' : 'Disponível para transferências') + '</small><b>' + money(view.capped ? view.transfer : Math.max(0, view.cash)) + '</b></div></header>' +
+        (view.capped ? '<p>Teto da temporada definido pela diretoria pelo porte e pelo caixa do clube' + (view.transferStart ? ' (começou em ' + short(view.transferStart) + ')' : '') + '. Metade do valor das vendas volta para a verba.</p>'
+          : '<p>Sem teto: taxas de compra, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa. Vendas entram no caixa.</p>') +
         '<ul><li><span>Gasto na temporada</span><b>' + short(view.spent) + '</b></li><li><span>Recebido com vendas</span><b>' + short(view.sold) + '</b></li><li><span>Saldo das negociações</span><b class="' + (view.sold - view.spent >= 0 ? 'positive' : 'negative') + '">' + short(view.sold - view.spent) + '</b></li></ul></div>' +
       '<div class="fin-budget wage' + (room < 0 ? ' over' : '') + '" style="--k:' + finColor('salarios') + '"><header><span class="fin-kpi-ico">' + finIcon('salarios', 18) + '</span><div><small>Teto da folha salarial</small><b>' + money(monthly(view.wage)) + '<em>/mês</em></b></div></header>' +
         '<p>Soma dos salários que o elenco pode ter. Contratações e renovações que passem do teto são barradas.</p>' +
@@ -2566,7 +2573,8 @@
   function budgetFacts(club) {
     const view = V2.budgetView?.(career, club.id);
     return view ? '<li><span>Folga na folha salarial</span><b class="' + (view.room > 0 ? '' : 'negative') + '">' +
-      (view.room > 0 ? words(monthly(view.room)) + ' por mês' : 'teto atingido') + '</b></li>' : '';
+      (view.room > 0 ? words(monthly(view.room)) + ' por mês' : 'teto atingido') + '</b></li>' +
+      (view.capped ? '<li><span>Verba de transferências</span><b class="' + (view.transfer > 0 ? '' : 'negative') + '">' + (view.transfer > 0 ? words(view.transfer) : 'esgotada') + '</b></li>' : '') : '';
   }
   function budgetBoardModal(club) {
     const view = V2.budgetView?.(career, club.id);
@@ -2574,9 +2582,11 @@
     const meet = !view.canMeet;
     const why = view.meetingsLeft ? 'A diretoria já recebeu você nesta rodada. Volte depois do próximo jogo.' : 'As reuniões desta temporada acabaram. O teto é redefinido na próxima.';
     return '<div class="career-event office-event budget-event"><p>Confiança da diretoria: <b>' + view.board + '/100</b>. Com confiança alta e caixa folgado, o pedido costuma sair; com o caixa apertado, a resposta é não. Cada pedido gasta um pouco da paciência da diretoria.</p>' +
-      '<ul class="facts"><li><span>Teto da folha</span><b>' + money(monthly(view.wage)) + '/mês</b></li><li><span>Folha atual</span><b>' + money(monthly(view.payroll)) + '/mês</b></li><li><span>Caixa (livre para transferências)</span><b>' + money(view.cash) + '</b></li></ul>' +
+      '<ul class="facts"><li><span>Teto da folha</span><b>' + money(monthly(view.wage)) + '/mês</b></li><li><span>Folha atual</span><b>' + money(monthly(view.payroll)) + '/mês</b></li>' +
+        (view.capped ? '<li><span>Verba de transferências</span><b>' + money(view.transfer) + '</b></li><li><span>Caixa</span><b>' + money(view.cash) + '</b></li>' : '<li><span>Caixa (livre para transferências)</span><b>' + money(view.cash) + '</b></li>') + '</ul>' +
       '<h3>Pedir à diretoria</h3>' + (meet ? '<p class="muted">' + why + '</p>' : '<p class="muted">' + count(view.meetingsLeft, 'reunião restante', 'reuniões restantes') + ' nesta temporada (uma por rodada).</p>') +
-      '<div class="office-opts">' + '<button type="button" class="office-opt"' + (meet ? ' disabled' : '') + ' data-action="budget-ask" data-value="folha"><b>Pedir um teto maior para a folha</b><small>Libera espaço para salários maiores e mais contratações.</small></button></div>' +
+      '<div class="office-opts">' + '<button type="button" class="office-opt"' + (meet ? ' disabled' : '') + ' data-action="budget-ask" data-value="folha"><b>Pedir um teto maior para a folha</b><small>Libera espaço para salários maiores e mais contratações.</small></button>' +
+        (view.capped ? '<button type="button" class="office-opt"' + (meet ? ' disabled' : '') + ' data-action="budget-ask" data-value="transferencias"><b>Pedir mais verba para contratações</b><small>A diretoria só libera se o caixa permitir.</small></button>' : '') + '</div>' +
       '<div class="actions spaced">' + btn('Fechar', 'close-modal') + '</div></div>';
   }
   // Números do topo sobem do zero quando a tela abre ou troca de aba.
@@ -5731,7 +5741,7 @@
       if (!live && view === 'overview') render();
       return;
     }
-    if (event.type === 'league-settings') { if (online.summary) online.summary.halfSeconds = event.halfSeconds; if (!live) render(); return; }
+    if (event.type === 'league-settings') { if (online.summary) { online.summary.halfSeconds = event.halfSeconds; if (event.schedule) online.summary.schedule = event.schedule; if ('nextRoundAt' in event) online.summary.nextRoundAt = event.nextRoundAt; } if (!live) render(); return; }
     if (event.type === 'live-start') {
       if (online.summary) { online.summary.live = event.live; online.summary.nextRoundAt = null; online.summary.playNowVote = null; }
       if (!live) { modal = null; render(); announce('Rodada iniciada. Você pode assistir agora ou continuar na central.'); }
@@ -6396,6 +6406,12 @@
       case 'og-squad-pos': ogSquadPos = value || ''; render(); break;
       case 'og-fin-contracts': financeTab = 'contratos'; finFresh = true; view = 'finances'; render(); break;
       case 'og-agenda-comp': ogAgendaComp = value || ''; render(); break;
+      case 'og-agenda-res': ogAgendaRes = value || ''; render(); break;
+      case 'og-match-open': {
+        const club = selectedClub(), [id, week] = String(value).split('|');
+        if (club && career.results.some(r => r.id === id && String(r.week) === week)) { postGame = { id, week: Number(week), club: club.id, back: 'agenda' }; postMore = true; postFresh = true; view = 'postgame'; render(); }
+        break;
+      }
       case 'og-comp-open': currentCompetition = value || ''; view = 'tables'; render(); break;
       case 'oc-switch': { if (!online || value === online.id) break; if (online.queue.length) await onlineSync(); await playOnline(value); break; }
       case 'oc-last-result': { const club=selectedClub(); const last=club && career.results.findLast(r=>r.home===club.id||r.away===club.id); if(last){postGame={id:last.id,week:last.week,club:club.id};postMore=false;postFresh=true;view='postgame';render();} return; }
@@ -6651,7 +6667,7 @@
         moments(before);
         break;
       }
-      case 'postgame-done': postGame = null; postMore = false; view = 'lineup'; render(); break;
+      case 'postgame-done': { const back = postGame?.back; postGame = null; postMore = false; view = back || 'lineup'; render(); break; }
       case 'postgame-more': postMore = !postMore; render(); break;
       case 'next-season': {
         if (online) {
@@ -7120,7 +7136,7 @@
       }
     }
   }
-  const instant = ['online-oc-country-step', 'online-oc-division-step', 'online-oc-club-step', 'online-oc-direct', 'postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['og-agenda-res', 'og-match-open', 'online-oc-adm-kind', 'online-oc-adm-dur', 'online-oc-country-step', 'online-oc-division-step', 'online-oc-club-step', 'online-oc-direct', 'postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'nextgen', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'office-open', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
@@ -7259,6 +7275,7 @@
       if (!field.isConnected) return;
       switch (field.dataset.input) {
         case 'oc-perday': await OC().act('online-oc-perday', value); return;
+        case 'oc-adm-perday': await OC().act('online-oc-adm-perday', value); return;
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; await remember(true); render(); return;
         case 'ct-animation': centre.setAnimated(field.checked); return;

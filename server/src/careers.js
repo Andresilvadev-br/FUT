@@ -316,12 +316,22 @@ export async function settings(env, auth, id, input) {
   }
   let duration;
   try { duration = halfSeconds(input.halfSeconds); } catch (error) { fail(400, 'bad_duration', error.message); }
-  const schedule = { ...JSON.parse(row.schedule || '{}'), halfSeconds: duration };
+  const old = JSON.parse(row.schedule || '{}');
+  let schedule = { ...old, halfSeconds: duration }, calendar = null;
+  // Calendário (quantidade de rodadas e horários): só no modo agendado. Vale a partir da próxima rodada marcada.
+  if (input.scheduleType != null) {
+    if (row.mode !== 'agendado') fail(400, 'bad_mode', 'O calendário só existe no modo agendado; no clássico a rodada roda quando todos confirmam.');
+    try { calendar = makeSchedule({ ...input, halfSeconds: duration }); } catch (error) { fail(400, 'bad_schedule', error.message); }
+    // A ficha de cansaço da liga é decidida na criação: não muda com o calendário.
+    calendar.relaxedFitness = !!old.relaxedFitness;
+    schedule = calendar;
+  }
   if (row.status !== 'lobby') {
     const stub = env.CAREERS.get(env.CAREERS.idFromName(id));
-    const res = await stub.fetch('https://sala/settings', { method: 'PUT', headers: { 'X-Account': auth.accountId }, body: JSON.stringify({ halfSeconds: duration }) });
+    const res = await stub.fetch('https://sala/settings', { method: 'PUT', headers: { 'X-Account': auth.accountId }, body: JSON.stringify({ halfSeconds: duration, ...(calendar ? { schedule: calendar } : {}) }) });
     if (!res.ok) { const err = await res.json(); fail(res.status, err.error, err.message); }
   }
+  if (calendar) await audit(env, auth.accountId, 'career.schedule', { id, kind: calendar.kind, rounds: calendar.roundsPerDay, times: calendar.times });
   await env.DB.prepare('UPDATE online_careers SET schedule = ?, updated_at = ? WHERE id = ?').bind(JSON.stringify(schedule), now(), id).run();
   return get(env, auth, id);
 }

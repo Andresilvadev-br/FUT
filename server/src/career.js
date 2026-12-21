@@ -140,6 +140,20 @@ export class CareerRoom extends DurableObject {
       this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: null });
     });
   }
+  // Uma vez por liga: liga as regras de verba (ver applyBudgetRules no motor). Temporada atual sem teto de contratações
+  // e com o teto da folha 50% maior; da próxima em diante, tetos de transferências e de salários calculados por clube.
+  async budgetRulesOnce() {
+    if (!this.meta || this.meta.budgetRules || this.meta.status !== 'running' || this.meta.roundRunning) return;
+    await this.serial(async () => {
+      await this.loadMeta();
+      if (this.meta.budgetRules || this.meta.roundRunning) return;
+      await this.loadGame();
+      V2.applyBudgetRules(this.game);
+      this.meta.budgetRules = 1;
+      await this.persist();
+      this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: null });
+    });
+  }
   coachOf(accountId) {
     const i = this.meta.coaches.findIndex(c => c.accountId === accountId);
     if (i < 0) no(403, 'not_member', 'Você não está nesta carreira.');
@@ -193,8 +207,9 @@ export class CareerRoom extends DurableObject {
     const catalog = await loadCatalog(this.env.SAVES, catalogVersion, countries);
     const maxCoaches = Math.max(coaches.length, 5);
     this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(20, maxCoaches), ...(schedule?.relaxedFitness ? { onlineRelaxedFitness: true } : {}) });
+    this.game.budgetRules = { from: this.game.year };
     const media = stripMedia(this.game);
-    this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [], loanAmnesty: 1 };
+    this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [], loanAmnesty: 1, budgetRules: 1 };
     await this.saveMedia(media);
     await this.persist();
     await this.armAlarm();
@@ -779,6 +794,7 @@ export class CareerRoom extends DurableObject {
       if (!this.live && this.meta.roundRunning !== false) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo
       if (!this.live) await this.ensureLean();
       if (!this.live) await this.forgiveLoans();
+      if (!this.live) await this.budgetRulesOnce();
       if (url.pathname === '/media') {
         this.coachOf(accountId);
         const object = this.meta.media ? await this.env.SAVES.get(this.key('midia')) : null;
@@ -791,9 +807,20 @@ export class CareerRoom extends DurableObject {
           if (accountId !== (this.meta.ownerId || this.meta.coaches[0]?.accountId)) no(403, 'not_owner', 'Somente o administrador.');
           let duration;
           try { duration = halfSeconds(b.halfSeconds); } catch (error) { no(400, 'bad_duration', error.message); }
-          this.meta.schedule = { ...(this.meta.schedule || {}), halfSeconds: duration };
-          await this.saveMeta();
-          this.broadcast({ type: 'league-settings', halfSeconds: duration });
+          if (b.schedule && this.meta.mode === 'agendado') {
+            // Calendário novo (já validado no índice): descarta a sessão em andamento e remarca a próxima rodada. Uma
+            // rodada ao vivo termina normalmente; o novo horário vale depois dela.
+            const { kind, roundsPerDay, times, intervalMinutes, relaxedFitness } = b.schedule;
+            this.meta.schedule = { ...(this.meta.schedule || {}), kind, roundsPerDay, times, intervalMinutes, relaxedFitness, halfSeconds: duration };
+            this.meta.shiftedSchedule = null;
+            this.meta.playNowVote = null;
+            if (!this.meta.roundRunning) { this.meta.nextRoundAt = null; await this.armAlarm(); }
+            else await this.saveMeta();
+          } else {
+            this.meta.schedule = { ...(this.meta.schedule || {}), halfSeconds: duration };
+            await this.saveMeta();
+          }
+          this.broadcast({ type: 'league-settings', halfSeconds: duration, schedule: this.meta.schedule, nextRoundAt: this.meta.nextRoundAt || null });
           return this.summary(accountId);
         }));
       }

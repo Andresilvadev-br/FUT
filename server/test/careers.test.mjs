@@ -71,6 +71,9 @@ test('a carreira do servidor é a mesma que o motor cria com o banco completo', 
   assert.equal(index, 0);
   const row = await env.db.prepare('SELECT seed FROM online_careers WHERE id = ?').bind(careerId).first();
   const local = V2.createCareer(V2.defaultCatalog(), ['BRA'], [{ name: 'André', clubId: 'bra-1-1' }, { name: 'Bia', clubId: 'bra-1-2' }], row.seed, { maxCoaches: 5 });
+  // Liga online nasce com as regras de verba ligadas (sem teto de contratações na 1ª temporada; tetos depois).
+  assert.deepEqual(game.budgetRules, { from: local.year });
+  local.budgetRules = { from: local.year };
   assert.equal(JSON.stringify(V2.prepareState(game)), JSON.stringify(V2.prepareState(JSON.parse(JSON.stringify(local)))));
   assert.equal((await env.call('GET', `/v1/careers/${careerId}/state`, { token: c.accessToken })).status, 403);
 });
@@ -247,7 +250,25 @@ test('modo agendado: horários legados e antecipação somente por unanimidade',
   assert.equal(final.coaches.every(x => !x.ready), true, 'rodada termina sem ninguém assistir');
   assert.ok(final.lastRound.at);
   assert.ok(final.nextRoundAt);
-
+  // Administrador muda o calendário com a liga em andamento: quantidade de rodadas e horários.
+  const put = (token, body) => env.call('PUT', `/v1/careers/${id}/settings`, { token, body: { halfSeconds: 20, ...body } });
+  assert.equal((await put(b.accessToken, { scheduleType: 'daily', roundsPerDay: 2, times: ['10:00', '21:30'], intervalMinutes: 5 })).status, 403, 'só o dono');
+  assert.equal((await put(a.accessToken, { scheduleType: 'daily', roundsPerDay: 2, times: ['10:00', '10:00'], intervalMinutes: 5 })).data.error, 'bad_schedule');
+  const changed = await put(a.accessToken, { scheduleType: 'daily', roundsPerDay: 2, times: ['21:30', '10:00'], intervalMinutes: 5 });
+  assert.equal(changed.status, 200, JSON.stringify(changed.data));
+  assert.deepEqual(changed.data.schedule.times, ['10:00', '21:30']);
+  assert.equal(changed.data.schedule.halfSeconds, 20);
+  const room = (await env.call('GET', `/v1/careers/${id}/summary`, { token: b.accessToken })).data;
+  assert.deepEqual(room.schedule.times, ['10:00', '21:30']);
+  const at = new Date(room.nextRoundAt + -3 * 3600_000);
+  assert.ok(['10:00', '21:30'].includes(String(at.getUTCHours()).padStart(2, '0') + ':' + String(at.getUTCMinutes()).padStart(2, '0')), 'próxima rodada remarcada para um horário novo');
+  const seq = await put(a.accessToken, { scheduleType: 'sequence', roundsPerDay: 6, times: ['19:00'], intervalMinutes: 10 });
+  assert.equal(seq.status, 200, JSON.stringify(seq.data));
+  assert.equal(seq.data.schedule.times.length, 6);
+});
+test('calendário: liga clássica não tem horários', async () => {
+  const r = await env.call('PUT', `/v1/careers/${careerId}/settings`, { token: a.accessToken, body: { halfSeconds: 30, scheduleType: 'daily', roundsPerDay: 1, times: ['20:00'], intervalMinutes: 5 } });
+  assert.equal(r.data.error, 'bad_mode');
 });
 
 test('excluir liga: só o dono, com o nome digitado; apaga sala, saves e avisa quem está conectado', async () => {
