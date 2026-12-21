@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.27.2",
+  "date": "2026-12-20",
+  "title": "Contratações online confiáveis",
+  "summary": "No modo online, a compra de jogadores da IA confere o preço com o servidor antes de confirmar.",
+  "items": [
+   "A carreira online se atualiza sozinha quando outro treinador mexe na liga, sem esperar a próxima rodada"
+  ]
+ },
+ {
   "version": "2.27.1",
   "date": "2026-12-20",
   "title": "Elenco rola no celular",
@@ -23,16 +32,5 @@
   "title": "Sincronização online sem avisos falsos",
   "summary": "O aviso de resultado só aparece quando a rodada termina de verdade, e a sincronização não tira mais o treinador da tela em que está.",
   "items": []
- },
- {
-  "version": "2.26.12",
-  "date": "2026-12-20",
-  "title": "Imersão online: notícias, atividades e pressão da diretoria",
-  "summary": "A Central do clube online ganha notícias, atividades da liga, situação no cargo com ultimato de meta e prazo, negócios concluídos no Mercado e o treinador de cada clube nas tabelas.",
-  "items": [
-   "Central de notícias: manchetes variadas a partir de fatos reais da carreira (transferências, clássicos, zebras, goleadas, eliminações, sequências, títulos, demissões e ultimatos), com prioridade para os treinadores humanos.",
-   "Central de atividades: linha do tempo da liga com filtros de jogos, mercado, treinadores e diretoria.",
-   "Situação no cargo: risco de demissão, confiança da diretoria, meta da temporada e últimas avaliações."
-  ]
  }
 ]

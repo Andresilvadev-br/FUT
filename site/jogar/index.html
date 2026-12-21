@@ -21249,6 +21249,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.27.2",
+    date: "2026-12-20",
+    title: "Contratações online confiáveis",
+    summary: "No modo online, a compra de jogadores da IA confere o preço com o servidor antes de confirmar.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["A carreira online se atualiza sozinha quando outro treinador mexe na liga, sem esperar a próxima rodada"],
+    otimizacoes: [],
+    correcoes: ["Contratar jogadores de clubes da IA no online não falha mais com “O clube vendedor não aceita esse valor”: se o preço mudou, a oferta mostra o valor oficial já preenchido", "A animação de contratado só aparece depois que o servidor confirma a compra"]
+  },
+  {
     version: "2.27.1",
     date: "2026-12-20",
     title: "Elenco rola no celular",
@@ -37803,7 +37814,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.27.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.27.2", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -42970,7 +42981,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         online.latency = Math.round(performance.now() - started);
         online.snap = snap;
         online.version = res.version;
-        if (res.stale) online.dirty = true;
+        if (res.stale) {
+          online.dirty = true;
+          onlineFreshSoon();
+        }
         online.inflight = false;
         onlineSyncPaint();
       } catch (error) {
@@ -43233,6 +43247,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (online.replaying || online.inflight || online.queue.length || !event.commands || event.base !== online.version || live) {
       console.info("[online] ações de outro treinador ficam para o estado oficial", { inflight: online.inflight, fila: online.queue.length, base: event.base, versao: online.version });
       online.dirty = true;
+      onlineFreshSoon();
       return;
     }
     try {
@@ -43251,7 +43266,24 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     } catch (error) {
       console.info("[online] ação de outro treinador não encaixou:", error.message);
       online.dirty = true;
+      onlineFreshSoon();
     }
+  }
+  function onlineFreshSoon(delay = 1200) {
+    if (!online || online.freshTimer) return;
+    const room = online;
+    room.freshTimer = setTimeout(async () => {
+      room.freshTimer = null;
+      if (online !== room || !room.dirty) return;
+      if (room.replaying || room.inflight || room.queue.length || live || modal || pending) {
+        onlineFreshSoon(2500);
+        return;
+      }
+      try {
+        await onlineReload();
+      } catch {
+      }
+    }, delay);
   }
   function ocOffers() {
     var _a2;
@@ -43749,6 +43781,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     else if (playing && state.perCoach > (state.used[me] || 0)) html += btn("Pausar", "live-pause", "", "small");
     return html + btn("Voltar à central", "oc-stop-watch", "", "small") + btn("Tela de jogo", "screen-ui", "", "small");
   }
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineTamper = (fn) => fn(career, online));
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => {
     var _a2, _b2, _c2, _d2, _e2;
@@ -44910,7 +44943,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         modal.salary = Math.round(digits((_E = document.querySelector('[data-input="bid-salary"]')) == null ? void 0 : _E.value) / 4);
         modal.years = Number(((_F = document.querySelector('[data-input="bid-years"]')) == null ? void 0 : _F.value) || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
-        const terms = dealTerms(player, modal.from);
+        let refreshed = false;
+        if (online && !isHuman(modal.from) && (online.dirty || online.queue.length)) {
+          refreshed = true;
+          await onlineSync();
+          if (online.dirty) await onlineReload();
+          if (!findPlayer(modal.from, modal.id)) {
+            modal = null;
+            render();
+            throw Error("O jogador já saiu desse clube.");
+          }
+        }
+        const terms = dealTerms(findPlayer(modal.from, modal.id), modal.from);
         if (!terms.appeal) {
           modal.message = player.name + " não aceita jogar no " + club.name + ".";
           render();
@@ -44982,12 +45026,38 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           break;
         }
         if (amount < asking) {
+          if (refreshed) {
+            modal.bid = asking;
+            modal.message = "O preço mudou: o " + career.clubs[modal.from].name + " agora pede " + words(asking) + ". O valor já foi atualizado, é só confirmar.";
+            render();
+            break;
+          }
           modal.message = career.clubs[modal.from].name + " pede " + words(asking) + ".";
           render();
           break;
         }
         const seller = career.clubs[modal.from];
         const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, modal.terms);
+        if (online) {
+          const offer = modal;
+          try {
+            await onlineSync();
+          } catch (error) {
+            if ((error == null ? void 0 : error.code) !== "price_refused" && !/não aceita esse valor/.test((error == null ? void 0 : error.message) || "")) throw error;
+            const fresh = findPlayer(offer.from, offer.id);
+            if (!fresh) {
+              modal = null;
+              render();
+              throw Error("O jogador já saiu desse clube.");
+            }
+            const ask = V2.askingPrice(career, fresh, offer.from);
+            modal = offer;
+            modal.bid = ask;
+            modal.message = "O preço mudou: o " + career.clubs[offer.from].name + " agora pede " + words(ask) + ". O valor já foi atualizado, é só confirmar.";
+            render();
+            break;
+          }
+        }
         modal = null;
         selected = { club: club.id, id: player.id };
         await remember(true);

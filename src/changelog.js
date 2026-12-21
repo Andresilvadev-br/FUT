@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.27.2',
+    date: '2026-12-20',
+    title: "Contratações online confiáveis",
+    summary: "No modo online, a compra de jogadores da IA confere o preço com o servidor antes de confirmar.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["A carreira online se atualiza sozinha quando outro treinador mexe na liga, sem esperar a próxima rodada"],
+    otimizacoes: [],
+    correcoes: ["Contratar jogadores de clubes da IA no online não falha mais com “O clube vendedor não aceita esse valor”: se o preço mudou, a oferta mostra o valor oficial já preenchido", "A animação de contratado só aparece depois que o servidor confirma a compra"],
+  },
+  {
     version: '2.27.1',
     date: '2026-12-20',
     title: "Elenco rola no celular",
