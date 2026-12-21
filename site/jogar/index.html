@@ -5635,6 +5635,467 @@ html.online-career[data-mob="port"] .og-news-card { padding:11px 11px 11px 14px;
 html.online-career[data-mob="port"] .world-game .standings td .og-ctag { margin-left:26px; }
 @media (prefers-reduced-motion:reduce) { .og-risk, .og-ult-bar > i, .og-news-card, .og-deals li { animation:none !important; } }
 </style>
+  <style>/* BRASFC V2 · tela inicial do celular (mobile-home.js). Tudo com prefixo "mh-": não toca no menu do computador nem
+ * nas telas internas. Paleta própria e escura (o estádio está sempre ao fundo), só transform e opacity nas animações. */
+.mh {
+  --mh-ink: #f3f7ee; --mh-dim: #b9c4b4; --mh-faint: #8a978a; --mh-lime: #c5fb79; --mh-lime-ink: #12200a;
+  --mh-glass: rgba(10, 18, 13, .62); --mh-glass-2: rgba(16, 28, 20, .78); --mh-line: rgba(255, 255, 255, .1); --mh-line-2: rgba(255, 255, 255, .18);
+  --mh-r: 18px; --mh-gap: clamp(8px, 1.6vh, 14px); --mh-pad: max(14px, var(--safe-left, 0px));
+  --mh-spring: cubic-bezier(.2, .9, .25, 1.2); --mh-out: cubic-bezier(.16, 1, .3, 1);
+  position: relative; z-index: 1; min-height: var(--vh, 100vh); height: var(--vh, 100vh); color: var(--mh-ink);
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+  -webkit-tap-highlight-color: transparent; overflow: hidden;
+}
+.mh button { font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.mh .mh-ico { flex: none; }
+/* Paralaxe do estádio: o canvas do menu ganha uma folga de escala e segue a inclinação, via a propriedade translate
+ * (independente de transform), sem redesenhar a cena. */
+html.mh-on .menu-stadium { scale: 1.07; translate: var(--mh-px, 0px) var(--mh-py, 0px); transition: translate .5s var(--mh-out, ease-out); }
+
+/* ---------- cenário: luz ambiente, refletores e partículas ---------- */
+.mh-scene { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+.mh-scene::before { content: ''; position: absolute; inset: 0;
+  background: linear-gradient(180deg, rgba(4, 9, 6, .55) 0%, rgba(4, 9, 6, .2) 34%, rgba(4, 9, 6, .62) 72%, rgba(3, 7, 5, .92) 100%);
+  background: radial-gradient(90% 55% at 50% 0%, color-mix(in srgb, var(--mh-club) 26%, transparent) 0%, transparent 60%),
+    linear-gradient(180deg, rgba(4, 9, 6, .55) 0%, rgba(4, 9, 6, .2) 34%, rgba(4, 9, 6, .62) 72%, rgba(3, 7, 5, .92) 100%); }
+.mh-haze { position: absolute; inset: -20%; background: radial-gradient(40% 30% at 30% 40%, color-mix(in srgb, var(--mh-club) 22%, transparent), transparent 70%),
+  radial-gradient(36% 26% at 72% 58%, color-mix(in srgb, var(--mh-club2) 20%, transparent), transparent 70%); opacity: .7; animation: mh-haze 16s ease-in-out infinite alternate; }
+.mh-beam { position: absolute; top: -30%; width: 46vmax; height: 140%; transform-origin: 50% 0; opacity: .14;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .9), rgba(255, 255, 255, 0) 75%); clip-path: polygon(46% 0, 54% 0, 100% 100%, 0 100%); mix-blend-mode: screen; }
+.mh-beam.a { left: -14%; transform: rotate(-24deg); animation: mh-sweep-a 11s ease-in-out infinite alternate; }
+.mh-beam.b { right: -14%; transform: rotate(24deg); animation: mh-sweep-b 13s ease-in-out infinite alternate; }
+.mh-spark { position: absolute; left: var(--x); bottom: -10px; width: 4px; height: 4px; border-radius: 50%; background: #fff; opacity: 0;
+  box-shadow: 0 0 6px 1px #dfffbf; box-shadow: 0 0 6px 1px color-mix(in srgb, var(--mh-club) 70%, #fff); transform: scale(var(--s)); animation: mh-rise var(--d) linear var(--w) infinite; }
+@keyframes mh-haze { to { transform: translate3d(4%, -3%, 0) scale(1.08); opacity: .95; } }
+@keyframes mh-sweep-a { to { transform: rotate(-8deg); opacity: .2; } }
+@keyframes mh-sweep-b { to { transform: rotate(10deg); opacity: .1; } }
+@keyframes mh-rise { 0% { transform: translate3d(0, 0, 0) scale(var(--s)); opacity: 0; } 12% { opacity: .55; } 80% { opacity: .25; } 100% { transform: translate3d(18px, calc(-1 * var(--vh, 100vh) - 20px), 0) scale(var(--s)); opacity: 0; } }
+
+/* ---------- quadro ---------- */
+.mh-frame { position: relative; z-index: 1; height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: var(--mh-gap);
+  padding: calc(10px + var(--safe-top, 0px)) max(var(--mh-pad), var(--safe-right, 0px)) calc(8px + var(--safe-bottom, 0px)) var(--mh-pad); }
+.mh-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px; min-width: 0; }
+.mh-brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.mh-mark { position: relative; flex: none; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 13px; overflow: hidden;
+  background: linear-gradient(145deg, #d9ff9e, var(--mh-lime) 45%, #7fd23c); color: var(--mh-lime-ink); font-size: 1.45rem; font-style: italic;
+  box-shadow: 0 6px 22px rgba(197, 251, 121, .35), inset 0 1px 0 rgba(255, 255, 255, .6); }
+.mh-mark b { position: relative; z-index: 1; font-weight: 900; }
+.mh-mark i { position: absolute; inset: -40% auto -40% -60%; width: 40%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .85), transparent); transform: skewX(-20deg); animation: mh-shine 5.5s ease-in-out 1.2s infinite; }
+@keyframes mh-shine { 0%, 70% { transform: translateX(0) skewX(-20deg); } 100% { transform: translateX(420%) skewX(-20deg); } }
+.mh-word { display: grid; min-width: 0; }
+.mh-name { font-size: clamp(1.15rem, 5.4vw, 1.5rem); font-weight: 900; letter-spacing: .04em; line-height: 1; white-space: nowrap; }
+.mh-name > span { display: inline-block; }
+.mh-name b { color: var(--mh-lime); }
+.mh-word small { margin-top: 4px; font-size: .68rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--mh-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-top-actions { display: flex; align-items: center; gap: 8px; flex: none; }
+.mh-round { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--mh-line-2); background: var(--mh-glass); cursor: pointer;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .12s var(--mh-out), background .15s; }
+.mh-round.small { width: 40px; height: 40px; }
+.mh-round:active { transform: scale(.92); }
+.mh-round .mh-ico { transition: transform .5s var(--mh-out); }
+.mh-round:active .mh-ico { transform: rotate(60deg); }
+.mh-chip { position: relative; display: flex; align-items: center; gap: 8px; min-height: 44px; max-width: 40vw; padding: 4px 14px 4px 5px; border-radius: 99px; border: 1px solid var(--mh-line-2);
+  background: var(--mh-glass); cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); transition: transform .12s var(--mh-out); }
+.mh-chip:not(.in) { padding-left: 12px; }
+.mh-chip:active { transform: scale(.95); }
+.mh-avatar { display: grid; place-items: center; flex: none; width: 34px; height: 34px; border-radius: 50%; background: linear-gradient(140deg, var(--mh-lime), #59b82c); color: var(--mh-lime-ink); font-weight: 900; }
+.mh-chip-text { display: grid; min-width: 0; text-align: left; line-height: 1.1; }
+.mh-chip-text b { font-size: .84rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-chip-text small { font-size: .72rem; color: var(--mh-dim); }
+.mh-dot { position: absolute; top: 4px; left: 31px; width: 10px; height: 10px; border: 2px solid #0d1811; border-radius: 50%; background: #48d17a; box-shadow: 0 0 0 0 rgba(72, 209, 122, .6); animation: mh-ping 2.4s ease-out infinite; }
+.mh-chip.off .mh-dot { background: #f0a43a; animation: none; }
+.mh-chip:not(.in) .mh-dot { display: none; }
+@keyframes mh-ping { 0% { box-shadow: 0 0 0 0 rgba(72, 209, 122, .55); } 70%, 100% { box-shadow: 0 0 0 8px rgba(72, 209, 122, 0); } }
+
+/* ---------- área principal ---------- */
+.mh-main { display: grid; grid-template-rows: auto minmax(0, 1fr); gap: var(--mh-gap); min-height: 0; }
+.mh-col { display: grid; gap: var(--mh-gap); min-height: 0; align-content: start; }
+.mh-col.secondary { grid-template-rows: auto minmax(0, 1fr); }
+
+/* Card principal: Jogar Online */
+.mh-hero { position: relative; display: grid; gap: 6px; width: 100%; text-align: left; padding: clamp(14px, 2.4vh, 22px) 18px; border: 1px solid rgba(197, 251, 121, .5); border-radius: 22px; cursor: pointer; overflow: hidden; isolation: isolate;
+  background: linear-gradient(150deg, rgba(31, 71, 32, .92) 0%, rgba(12, 34, 18, .94) 55%, rgba(8, 22, 12, .96) 100%);
+  box-shadow: 0 18px 40px rgba(0, 0, 0, .45), 0 0 0 1px rgba(197, 251, 121, .08), inset 0 1px 0 rgba(255, 255, 255, .12); transition: transform .14s var(--mh-out), box-shadow .2s; }
+.mh-hero:active { transform: scale(.975); box-shadow: 0 8px 24px rgba(0, 0, 0, .5), 0 0 26px rgba(197, 251, 121, .25); }
+.mh-hero-glow { position: absolute; z-index: -1; inset: -60% -30% auto auto; width: 90%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle, rgba(197, 251, 121, .38), transparent 62%); animation: mh-glow 6s ease-in-out infinite alternate; }
+@keyframes mh-glow { to { transform: translate3d(-18%, 14%, 0) scale(1.1); opacity: .7; } }
+.mh-hero-pitch { position: absolute; z-index: -1; right: -26px; bottom: -40px; width: 170px; height: 170px; border: 2px solid rgba(255, 255, 255, .09); border-radius: 50%; }
+.mh-hero-pitch i { position: absolute; border: 2px solid rgba(255, 255, 255, .07); }
+.mh-hero-pitch i:nth-child(1) { left: 50%; top: -60px; bottom: -60px; border-width: 0 0 0 2px; }
+.mh-hero-pitch i:nth-child(2) { inset: 36%; border-radius: 50%; background: rgba(255, 255, 255, .05); }
+.mh-hero-pitch i:nth-child(3) { display: none; }
+/* Brilho que atravessa o card de vez em quando */
+.mh-hero::after { content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: -40%; width: 30%; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .1), transparent); transform: skewX(-18deg); animation: mh-pass 7s ease-in-out 2s infinite; }
+@keyframes mh-pass { 0%, 80% { transform: translateX(0) skewX(-18deg); } 100% { transform: translateX(560%) skewX(-18deg); } }
+.mh-hero-top { display: flex; align-items: center; gap: 8px; }
+.mh-beta { padding: 3px 8px; border-radius: 6px; background: var(--mh-lime); color: var(--mh-lime-ink); font-size: .66rem; font-weight: 900; letter-spacing: .14em; }
+.mh-live { display: inline-flex; align-items: center; gap: 6px; font-size: .74rem; font-weight: 600; color: var(--mh-dim); }
+.mh-live i { width: 7px; height: 7px; border-radius: 50%; background: #48d17a; animation: mh-ping 2.4s ease-out infinite; }
+.mh-live.wait i { background: #c9d3c4; animation: mh-blink 1s ease-in-out infinite alternate; }
+.mh-live.down i, .mh-live.off i { background: #f0a43a; animation: none; }
+@keyframes mh-blink { to { opacity: .3; } }
+.mh-hero-title { display: flex; align-items: center; gap: 10px; font-size: clamp(1.5rem, 7.4vw, 2rem); font-weight: 900; letter-spacing: .01em; line-height: 1.05; }
+.mh-hero-title .mh-ico { color: var(--mh-lime); }
+.mh-hero-text { font-size: .9rem; line-height: 1.35; color: var(--mh-dim); max-width: 34ch; }
+.mh-hero-go { display: inline-flex; align-items: center; justify-content: center; gap: 4px; justify-self: start; margin-top: 4px; min-height: 44px; padding: 0 16px 0 18px; border-radius: 12px;
+  background: var(--mh-lime); color: var(--mh-lime-ink); font-weight: 800; font-size: .92rem; box-shadow: 0 6px 18px rgba(197, 251, 121, .32); }
+.mh-hero:active .mh-hero-go .mh-ico { transform: translateX(3px); }
+.mh-hero-go .mh-ico { transition: transform .15s var(--mh-out); }
+
+/* Continuar a última carreira */
+.mh-continue { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 64px; padding: 10px 12px; text-align: left;
+  border: 1px solid var(--mh-line-2); border-radius: var(--mh-r); background: var(--mh-glass-2); cursor: pointer; overflow: hidden; backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  transition: transform .14s var(--mh-out); }
+.mh-continue::before { content: ''; position: absolute; inset: 0 auto 0 0; width: 4px; background: linear-gradient(180deg, var(--c1), var(--c2)); }
+.mh-continue:active { transform: scale(.975); }
+.mh-kit { position: relative; flex: none; width: 42px; height: 42px; border-radius: 12px; overflow: hidden; background: linear-gradient(135deg, var(--c1) 0 50%, var(--c2) 50% 100%); box-shadow: inset 0 0 0 1px rgba(255, 255, 255, .25); }
+.mh-kit i { position: absolute; inset: 10px 13px; border-radius: 3px 3px 6px 6px; background: rgba(255, 255, 255, .22); }
+.mh-cont-body { display: grid; min-width: 0; line-height: 1.2; }
+.mh-cont-body small { font-size: .7rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; color: var(--mh-lime); }
+.mh-cont-body b { font-size: .98rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-cont-body span { font-size: .82rem; color: var(--mh-dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mh-cont-play { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, .1); color: var(--mh-ink); }
+
+/* Atalhos do modo offline */
+.mh-tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.mh-tile { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 10px; align-items: center; min-height: 58px; padding: 9px 10px; text-align: left;
+  border: 1px solid var(--mh-line); border-radius: 16px; background: var(--mh-glass); cursor: pointer; backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: transform .12s var(--mh-out), border-color .15s, background .15s; }
+.mh-tile:active { transform: scale(.955); border-color: rgba(197, 251, 121, .5); background: var(--mh-glass-2); }
+.mh-tile-ico { grid-row: 1 / 3; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: rgba(197, 251, 121, .12); color: var(--mh-lime); }
+.mh-tile b { font-size: .9rem; line-height: 1.12; align-self: end; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.mh-tile small { font-size: .76rem; color: var(--mh-faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; align-self: start; }
+
+/* Novidades: carrossel com encaixe */
+.mh-feed { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 6px; min-height: 0; }
+.mh-feed > header { display: flex; align-items: center; justify-content: space-between; }
+.mh-feed h2 { margin: 0; font-size: .74rem; font-weight: 800; letter-spacing: .14em; text-transform: uppercase; color: var(--mh-dim); }
+.mh-link { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; padding: 0 4px 0 10px; border: 0; background: none; color: var(--mh-lime); font-size: .8rem; font-weight: 700; cursor: pointer; }
+.mh-rail { display: grid; grid-auto-flow: column; grid-auto-columns: 84%; gap: 10px; overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; scrollbar-width: none; min-height: 0;
+  margin: 0 calc(-1 * var(--mh-pad)); padding: 0 var(--mh-pad); scroll-padding: 0 var(--mh-pad); }
+.mh-rail::-webkit-scrollbar { display: none; }
+.mh-news { display: grid; align-content: start; gap: 4px; min-height: 0; padding: 12px 14px; text-align: left; scroll-snap-align: start; border: 1px solid var(--mh-line); border-radius: 16px;
+  background: linear-gradient(160deg, rgba(20, 34, 25, .82), rgba(9, 16, 12, .86)); cursor: pointer; overflow: hidden; transition: transform .12s var(--mh-out); }
+.mh-news.fresh { border-color: rgba(197, 251, 121, .35); }
+.mh-news:active { transform: scale(.97); }
+.mh-news-top { display: flex; align-items: center; gap: 6px; }
+.mh-news-top small { margin-left: auto; font-size: .7rem; color: var(--mh-faint); }
+.mh-ver { padding: 2px 7px; border-radius: 6px; background: rgba(255, 255, 255, .1); font-size: .7rem; font-weight: 800; }
+.mh-new { padding: 2px 7px; border-radius: 6px; background: var(--mh-lime); color: var(--mh-lime-ink); font-size: .64rem; font-weight: 900; letter-spacing: .08em; text-transform: uppercase; }
+.mh-news b { font-size: .95rem; line-height: 1.2; }
+.mh-news > span:last-child { font-size: .8rem; line-height: 1.35; color: var(--mh-dim); display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.mh-dots { display: flex; justify-content: center; gap: 6px; }
+.mh-dots i { width: 6px; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .25); transition: width .25s var(--mh-out), background .25s; }
+.mh-dots i.on { width: 18px; background: var(--mh-lime); }
+
+.mh-foot { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: .72rem; color: var(--mh-faint); min-width: 0; }
+.mh-version b { color: var(--mh-dim); }
+.mh-version em { font-style: normal; color: var(--mh-lime); }
+.mh-db { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------- configurações (folha inferior) ---------- */
+.mh-sheet-back { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, .5); opacity: 0; transition: opacity .2s; }
+.mh-sheet-back.on { opacity: 1; }
+.mh-sheet { position: fixed; z-index: 41; left: 0; right: 0; bottom: 0; max-height: calc(var(--vh, 100vh) - 24px - var(--safe-top, 0px)); overflow-y: auto; overscroll-behavior: contain;
+  padding: 8px max(16px, var(--safe-right, 0px)) calc(14px + var(--safe-bottom, 0px)) max(16px, var(--safe-left, 0px)); border-radius: 24px 24px 0 0; border: 1px solid var(--mh-line-2); border-bottom: 0;
+  background: #0d1811; box-shadow: 0 -20px 50px rgba(0, 0, 0, .5); transform: translateY(105%); transition: transform .26s var(--mh-out); }
+.mh-sheet.on { transform: none; }
+.mh-sheet[hidden], .mh-sheet-back[hidden] { display: none; }
+.mh-grab { display: block; width: 40px; height: 4px; margin: 2px auto 8px; border-radius: 2px; background: rgba(255, 255, 255, .25); }
+.mh-sheet > header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.mh-sheet h2 { margin: 0; font-size: 1.1rem; }
+.mh-sheet-list { display: grid; gap: 4px; }
+.mh-row { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 8px; text-align: left; border: 0; border-radius: 14px; background: transparent; cursor: pointer; transition: background .15s; }
+.mh-row:active { background: rgba(255, 255, 255, .07); }
+.mh-row-ico { display: grid; place-items: center; width: 38px; height: 38px; border-radius: 11px; background: rgba(197, 251, 121, .12); color: var(--mh-lime); }
+.mh-row-text { display: grid; min-width: 0; line-height: 1.2; }
+.mh-row-text b { font-size: .95rem; }
+.mh-row-text small { font-size: .8rem; color: var(--mh-faint); }
+.mh-row > .mh-ico:last-child { color: var(--mh-faint); }
+.mh .mh-switch { appearance: none; -webkit-appearance: none; position: relative; flex: none; padding: 0; border: 0; width: 50px; height: 30px; margin: 0; border-radius: 15px; background: rgba(255, 255, 255, .2); cursor: pointer; transition: background .2s; }
+.mh .mh-switch::after { content: ''; position: absolute; top: 3px; left: 3px; width: 24px; height: 24px; border-radius: 50%; background: #fff; box-shadow: 0 2px 6px rgba(0, 0, 0, .35); transition: transform .28s var(--mh-spring); }
+.mh .mh-switch:checked { background: var(--mh-lime); }
+.mh .mh-switch:checked::after { transform: translateX(20px); }
+.mh .mh-switch:disabled { opacity: .45; }
+.mh button:focus-visible, .mh-switch:focus-visible { outline: 2px solid var(--mh-lime); outline-offset: 2px; }
+
+/* ---------- transição compartilhada (card → tela seguinte) ---------- */
+.mh-portal { position: fixed; z-index: 60; pointer-events: none; border-radius: 22px; transform-origin: 50% 50%;
+  background: linear-gradient(150deg, #1f4720, #0b2112 60%, #07150c); transition: transform .32s cubic-bezier(.3, .8, .2, 1), border-radius .32s, opacity .3s; will-change: transform; }
+.mh-portal.cont { background: linear-gradient(150deg, var(--c1, #1f4720), #0b1510 75%); }
+.mh-portal.out { opacity: 0; transition: opacity .3s ease; }
+
+/* ---------- entrada em sequência ---------- */
+.mh.mh-enter [data-mh-seq]:not(.mh-in) { opacity: 0; transform: translateY(22px); }
+.mh.mh-enter [data-mh-seq].mh-in { transition: opacity .45s var(--mh-out), transform .55s var(--mh-out); }
+.mh.mh-enter .mh-name > span { animation: mh-letter .6s var(--mh-out) both; animation-delay: calc(.18s + var(--l) * .05s); }
+.mh.mh-enter .mh-mark { animation: mh-pop .7s var(--mh-spring) .1s both; }
+@keyframes mh-letter { from { opacity: 0; transform: translateY(12px) rotate(-6deg); } }
+@keyframes mh-pop { from { opacity: 0; transform: scale(.4) rotate(-20deg); } }
+
+/* ---------- celular em pé ---------- */
+/* Em pé o conteúdo encosta embaixo (perto do polegar) e o estádio respira em cima. */
+html[data-mob="port"] .mh-main { grid-template-rows: auto auto; align-content: end; }
+html[data-mob="port"] .mh-col.secondary { grid-template-rows: auto auto; }
+html[data-mob="port"] .mh-tag { display: none; }
+@media (min-height: 800px) {
+  html[data-mob="port"] .mh-hero { padding-block: 24px; gap: 8px; }
+  html[data-mob="port"] .mh-hero-title { font-size: clamp(1.7rem, 8.4vw, 2.2rem); }
+}
+@media (max-height: 700px) {
+  html[data-mob="port"] .mh-hero-text { display: none; }
+  html[data-mob="port"] .mh-hero { gap: 4px; }
+  html[data-mob="port"] .mh-news > span:last-child { -webkit-line-clamp: 2; }
+}
+@media (max-height: 600px) {
+  html[data-mob="port"] .mh-feed { display: none; }
+  html[data-mob="port"] .mh-col.secondary { grid-template-rows: auto; }
+  html[data-mob="port"] .mh-word small { display: none; }
+}
+@media (min-height: 780px) {
+  html[data-mob="port"] .mh-tile { min-height: 66px; }
+}
+/* Larguras até 389 px: o botão da conta fica só com o nome (ou "Entrar"), sem a segunda linha. */
+@media (max-width: 389px) {
+  .mh-chip-text small { display: none; }
+  .mh-chip { max-width: 34vw; padding-right: 12px; }
+  .mh-name { font-size: 1.15rem; }
+}
+/* Telas bem estreitas (320 px): a conta vira só o ícone/avatar para o nome do jogo caber. */
+@media (max-width: 359px) {
+  .mh-chip { padding: 4px; width: 44px; justify-content: center; }
+  .mh-chip:not(.in) { padding-left: 4px; }
+  .mh-chip-text { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .mh-tile { grid-template-columns: 1fr; grid-template-rows: auto; row-gap: 4px; justify-items: start; }
+  .mh-tile-ico { grid-row: auto; width: 32px; height: 32px; }
+  .mh-mark { width: 40px; height: 40px; }
+}
+
+/* ---------- celular deitado: duas colunas, cenário à mostra ---------- */
+html[data-mob="land"] .mh { --mh-gap: 8px; }
+html[data-mob="land"] .mh-frame { padding-top: calc(8px + var(--safe-top, 0px)); padding-bottom: calc(6px + var(--safe-bottom, 0px));
+  padding-left: max(18px, var(--safe-left, 0px)); padding-right: max(18px, var(--safe-right, 0px)); }
+html[data-mob="land"] .mh-main { grid-template-rows: minmax(0, 1fr); grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr); gap: 14px; }
+html[data-mob="land"] .mh-col.primary { align-content: end; }
+html[data-mob="land"] .mh-col.secondary { grid-template-rows: auto minmax(0, 1fr); align-content: stretch; }
+html[data-mob="land"] .mh-hero { padding: 12px 16px; gap: 4px; }
+html[data-mob="land"] .mh-hero-title { font-size: clamp(1.3rem, 3.6vw, 1.75rem); }
+html[data-mob="land"] .mh-hero-text { font-size: .82rem; }
+html[data-mob="land"] .mh-hero-go { min-height: 40px; }
+html[data-mob="land"] .mh-continue { min-height: 56px; padding: 8px 10px; }
+html[data-mob="land"] .mh-tile { min-height: 50px; padding: 6px 8px; }
+html[data-mob="land"] .mh-tile-ico { width: 34px; height: 34px; }
+html[data-mob="land"] .mh-rail { grid-auto-columns: 72%; margin: 0; padding: 0; scroll-padding: 0; }
+html[data-mob="land"] .mh-news { padding: 9px 12px; }
+html[data-mob="land"] .mh-news > span:last-child { -webkit-line-clamp: 2; }
+html[data-mob="land"] .mh-feed { gap: 4px; }
+html[data-mob="land"] .mh-feed > header { min-height: 28px; }
+html[data-mob="land"] .mh-dots { display: none; }
+html[data-mob="land"] .mh-name { font-size: 1.3rem; }
+html[data-mob="land"] .mh-mark { width: 40px; height: 40px; font-size: 1.3rem; }
+html[data-mob="land"] .mh-sheet { left: auto; right: max(12px, var(--safe-right, 0px)); top: max(10px, var(--safe-top, 0px)); bottom: max(10px, var(--safe-bottom, 0px)); width: min(420px, 60vw);
+  max-height: none; border-radius: 22px; border-bottom: 1px solid var(--mh-line-2); padding-bottom: 12px; transform: translateX(110%); }
+html[data-mob="land"] .mh-sheet.on { transform: none; }
+html[data-mob="land"] .mh-grab { display: none; }
+@media (max-height: 360px) {
+  html[data-mob="land"] .mh-feed { display: none; }
+  html[data-mob="land"] .mh-col.secondary { grid-template-rows: auto; align-content: end; }
+  html[data-mob="land"] .mh-tiles { gap: 6px; }
+  html[data-mob="land"] .mh-tile { min-height: 64px; }
+  html[data-mob="land"] .mh-hero-text, html[data-mob="land"] .mh-hero-pitch { display: none; }
+  html[data-mob="land"] .mh-word small { display: none; }
+  html[data-mob="land"] .mh-top .mh-chip-text small { display: none; }
+  html[data-mob="land"] .mh-round, html[data-mob="land"] .mh-chip { min-height: 40px; height: 40px; }
+  html[data-mob="land"] .mh-round { width: 40px; }
+  html[data-mob="land"] .mh-avatar { width: 30px; height: 30px; }
+  html[data-mob="land"] .mh-foot { display: none; }
+  html[data-mob="land"] .mh-news > span:last-child { -webkit-line-clamp: 1; }
+}
+
+/* ---------- primeira abertura: em pé ou deitado ---------- */
+.mh-ask { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; padding: max(16px, var(--safe-top, 0px)) max(16px, var(--safe-right, 0px)) max(16px, var(--safe-bottom, 0px)) max(16px, var(--safe-left, 0px));
+  background: rgba(2, 6, 4, .78); backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); color: #f3f7ee; transition: opacity .2s;
+  font-family: "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+.mh-ask.out { opacity: 0; }
+.mh-ask-card { width: min(440px, 100%); max-height: 100%; overflow: auto; padding: 20px 18px 18px; border-radius: 22px; border: 1px solid rgba(197, 251, 121, .4);
+  background: linear-gradient(155deg, #173a1c, #0b1a10 70%); box-shadow: 0 24px 60px rgba(0, 0, 0, .55); text-align: center; }
+.mh-ask .mh-beta { display: inline-block; padding: 3px 8px; border-radius: 6px; background: #c5fb79; color: #12200a; font-size: .66rem; font-weight: 900; letter-spacing: .14em; }
+.mh-ask h2 { margin: 10px 0 6px; font-size: 1.35rem; }
+.mh-ask p { margin: 0 0 16px; font-size: .9rem; line-height: 1.4; color: #b9c4b4; }
+.mh-ask-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.mh-ask-opts button { display: grid; justify-items: center; align-content: center; gap: 6px; min-height: 140px; padding: 14px 8px; border-radius: 18px; border: 1px solid rgba(255, 255, 255, .18);
+  background: rgba(255, 255, 255, .06); color: #f3f7ee; font: inherit; cursor: pointer; transition: transform .12s, border-color .15s, background .15s; -webkit-tap-highlight-color: transparent; }
+.mh-ask-opts button:active { transform: scale(.96); border-color: #c5fb79; background: rgba(197, 251, 121, .14); }
+.mh-ask-opts button:focus-visible { outline: 2px solid #c5fb79; outline-offset: 2px; }
+.mh-ask-opts svg { color: #c5fb79; }
+.mh-ask-opts b { font-size: 1.05rem; }
+.mh-ask-opts small { font-size: .78rem; color: #8a978a; }
+@media (max-height: 420px) {
+  .mh-ask-card { padding: 14px 16px; }
+  .mh-ask p { margin-bottom: 10px; }
+  .mh-ask-opts button { min-height: 104px; padding: 8px; }
+}
+
+/* Movimento reduzido (sistema ou "reduzir movimento" do jogo): cenário parado, sem entrada nem brilhos. */
+html[data-calm="1"] .mh *, html[data-calm="1"] .mh *::before, html[data-calm="1"] .mh *::after { animation: none !important; }
+html[data-calm="1"] .mh-spark, html[data-calm="1"] .mh-beam { display: none; }
+@media (prefers-reduced-motion: reduce) {
+  .mh *, .mh *::before, .mh *::after { animation: none !important; transition-duration: .01ms !important; }
+  .mh-spark, .mh-beam { display: none; }
+  html.mh-on .menu-stadium { translate: none; }
+}
+</style>
+  <style>/* BRASFC V2 · Movimento do modo online (online-motion.js). Tudo preso a html.online-career. */
+/* Tempos: toque 70ms · botões 120ms · micro 160ms · abas 200ms · janelas 240ms · telas 280ms · reordenar 250-400ms. */
+html.online-career { --om-ease: cubic-bezier(.2,.8,.2,1); --om-spring: cubic-bezier(.34,1.4,.5,1); }
+
+/* Toque: o botão afunda na hora e volta com mola. */
+html.online-career:not([data-om="off"]) .world-game button,
+html.online-career:not([data-om="off"]) .world-game .button,
+html.online-career:not([data-om="off"]) .modal .button { transition: transform 120ms var(--om-spring), background-color 160ms var(--om-ease), color 160ms var(--om-ease), box-shadow 160ms var(--om-ease), opacity 160ms var(--om-ease); }
+html.online-career:not([data-om="off"]):not([data-om="reduced"]) .world-game button:active:not(:disabled),
+html.online-career:not([data-om="off"]):not([data-om="reduced"]) .world-game .button:active:not(:disabled),
+html.online-career:not([data-om="off"]):not([data-om="reduced"]) .modal .button:active:not(:disabled) { transform: scale(.965); transition-duration: 70ms; }
+
+/* Comando enviado: o botão mostra que está indo ao servidor até a resposta redesenhar a tela. */
+html.online-career .om-sending { position: relative; pointer-events: none; opacity: .78; }
+html.online-career .om-sending::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; opacity: .7; transform-origin: left; animation: om-send 900ms var(--om-ease) infinite; }
+html.online-career[data-om="off"] .om-sending::after { animation: none; }
+@keyframes om-send { 0% { transform: scaleX(0); } 60% { transform: scaleX(1); opacity: .7; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* Menu: marcador que desliza até a aba escolhida. */
+html.online-career .world-game-nav nav { position: relative; }
+html.online-career .om-nav-mark { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: #b9f96917; box-shadow: inset 3px 0 #b9f969; pointer-events: none; opacity: 0; }
+html.online-career .world-game-nav nav button { position: relative; z-index: 1; }
+html.online-career .world-game-nav nav.om-marked button[aria-current] { background: none; box-shadow: none; }
+html.online-career .world-game-nav nav:not(.om-marked) .om-nav-mark { display: none; }
+@media (max-width:780px), (max-height:480px) { html.online-career .om-nav-mark { box-shadow: inset 0 -2px #b9f969; } }
+html.online-career[data-mob="port"] .om-nav-mark { background: none; box-shadow: none; }
+html.online-career[data-mob="port"] .om-nav-mark::before { content: ''; position: absolute; top: -3px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: #c4f76a; }
+html.online-career[data-mob="port"] .world-game-nav nav.om-marked button[aria-current]::before { display: none; }
+
+/* Troca de tela: entra pelo lado da aba (equilibrado/ultra) ou só aparece (reduzido). */
+html.online-career .board.om-enter { animation: om-fade 220ms var(--om-ease) both; }
+html.online-career .board.om-enter-r { animation: om-in-r 280ms var(--om-ease) both; }
+html.online-career .board.om-enter-l { animation: om-in-l 280ms var(--om-ease) both; }
+@keyframes om-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes om-in-r { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes om-in-l { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+
+/* Tabela: quem subiu ganha verde, quem caiu ganha vermelho, por pouco mais de um segundo. */
+html.online-career .standings tr.om-up td { animation: om-up 1500ms var(--om-ease); }
+html.online-career .standings tr.om-down td { animation: om-down 1500ms var(--om-ease); }
+@keyframes om-up { 0%, 30% { background-color: #5fd38a33; } 100% { background-color: transparent; } }
+@keyframes om-down { 0%, 30% { background-color: #ff6b6b2b; } 100% { background-color: transparent; } }
+html.online-career .standings tr.om-up td:first-child::after { content: ' ▲'; color: #5fd38a; font-size: .7em; }
+html.online-career .standings tr.om-down td:first-child::after { content: ' ▼'; color: #ff7b7b; font-size: .7em; }
+
+/* Dinheiro e números: cor rápida de ganho ou perda enquanto contam. */
+html.online-career .om-gain { color: #8ff0a8 !important; transition: color 160ms; }
+html.online-career .om-loss { color: #ff9a9a !important; transition: color 160ms; }
+
+/* Fato confirmado (contratação, venda, título, obra): pulso curto no cartão. */
+html.online-career .om-pop { animation: om-pop 600ms var(--om-spring); }
+@keyframes om-pop { 0% { transform: scale(1); } 35% { transform: scale(1.035); box-shadow: 0 0 0 3px #c5fb7955; } 100% { transform: scale(1); } }
+
+/* Janela: cresce do ponto tocado; no celular em pé sobe como folha. */
+html.online-career:is([data-om="balanced"], [data-om="ultra"]):not([data-repaint-modal]) .modal { animation: om-modal 240ms var(--om-ease) both; }
+html.online-career[data-om="reduced"]:not([data-repaint-modal]) .modal { animation: om-fade 180ms var(--om-ease) both; }
+html.online-career[data-mob="port"]:is([data-om="balanced"], [data-om="ultra"]):not([data-repaint-modal]) .modal { animation: om-sheet 260ms var(--om-ease) both; }
+@keyframes om-modal { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes om-sheet { from { opacity: .4; transform: translateY(48px); } to { opacity: 1; transform: none; } }
+
+/* Opções de movimento (janela Opções no online). */
+.om-options { margin-top: 14px; padding: 12px; border: 1px solid #ffffff14; border-radius: 12px; background: #ffffff06; }
+.om-options h3 { margin: 0 0 8px; font-size: .9rem; }
+.om-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.om-levels button { min-height: 44px; padding: 0 12px; border: 1px solid #ffffff1f; border-radius: 10px; background: #ffffff08; color: inherit; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; }
+.om-levels button[aria-checked="true"] { border-color: #b9f969; background: #b9f9691f; color: #c9ff86; }
+.om-options .hint { margin: 8px 0 6px; }
+.om-haptic { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .85rem; cursor: pointer; }
+.om-haptic input { width: 20px !important; height: 20px !important; accent-color: #b9f969; }
+
+/* Desativado: nada se mexe no online (as entradas da camada anterior também param). */
+html.online-career[data-om="off"] .world-game *, html.online-career[data-om="off"] .world-game *::before, html.online-career[data-om="off"] .world-game *::after,
+html.online-career[data-om="off"] .modal, html.online-career[data-om="off"] .modal * { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+html.online-career[data-om="reduced"] .world-game .f6-enter * { animation: none !important; }
+
+/* ---------- Toque e leitura no celular (só online) ----------
+   Áreas de toque de pelo menos 44px e textos de pelo menos 11px onde a auditoria achou menos.
+   Os nomes no campo da escalação ficam um pouco abaixo (espaço do campo), mas maiores que antes. */
+html.online-career[data-mob] .world-game-brand { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+html.online-career[data-mob] .world-game-club { min-height: 44px; }
+html.online-career[data-mob] .world-game-header > .button { min-height: 44px; font-size: max(11px, .8rem); }
+html.online-career[data-mob] :is(.world-game, .modal) .button.small { min-height: 44px; }
+html.online-career[data-mob] :is(.world-game, .modal) :is(.button, button.og-cta) { min-height: 44px; }
+html.online-career[data-mob] .world-game .og-chip { min-height: 44px; font-size: max(11px, .8rem); }
+html.online-career[data-mob] .world-game .og-chip small { font-size: 11px; }
+html.online-career[data-mob] :is(.world-game, .modal) select,
+html.online-career[data-mob] :is(.world-game, .modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) { min-height: 44px; font-size: max(16px, 1rem); }
+html.online-career[data-mob] .world-game .fin-tab { min-height: 44px; }
+html.online-career[data-mob] .world-game-nav button { min-height: 44px; font-size: 11px; }
+html.online-career[data-mob="port"] .world-game-nav button { min-height: 54px; font-size: 11px; line-height: 1.1; }
+html.online-career[data-mob="port"] .world-game-nav button span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; }
+html.online-career[data-mob] .world-game .og-sync { font-size: 11px; }
+html.online-career[data-mob] .world-game-clock b { font-size: max(11px, .8rem); }
+html.online-career[data-mob] .world-game .pos-tag { font-size: 11px; }
+html.online-career[data-mob] .world-game :is(.og-ctag, .tv-value, .og-match-when small, .og-match-score, .fin-gauge small, .fin-balance small, .og-side small, .og-step small, .og-coach-num small, .fit-legend span, .level small, .og-tag) { font-size: max(11px, 1em); }
+html.online-career[data-mob] .world-game .standings th { font-size: 11px; }
+html.online-career[data-mob] .world-game .pitch .gp-name { font-size: 10px; }
+html.online-career[data-mob] .world-game .pitch .gp-meta { font-size: 9px; }
+html.online-career[data-mob="port"] .world-game-header { column-gap: 6px; }
+html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 10px; }
+@media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 8px; font-size: 11px; } }
+/* Tela estreita: o selo "Salvo/Enviando" vira só a bolinha colorida e o nome do clube ganha o espaço. */
+@media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header .og-sync { font-size: 0; padding: 0; gap: 0; } html.online-career[data-mob="port"] .world-game-clock b { max-width: 21vw; } }
+
+/* Escalação online: ao arrastar ou escolher, cada vaga mostra o encaixe do jogador (cálculo do motor). */
+html.online-career .pitch .slot.om-fit-ok { box-shadow: 0 0 0 2px #5fd38a, 0 0 14px #5fd38a55; border-radius: 12px; }
+html.online-career .pitch .slot.om-fit-mid { box-shadow: 0 0 0 2px #f2c14e, 0 0 12px #f2c14e44; border-radius: 12px; }
+html.online-career .pitch .slot.om-fit-bad { box-shadow: 0 0 0 2px #ff6b6b99; border-radius: 12px; opacity: .72; }
+html.online-career .pitch .slot.om-fit-bad.drop-hover { opacity: 1; }
+html.online-career:is([data-om="balanced"], [data-om="ultra"]) .pitch .slot:is(.om-fit-ok, .om-fit-mid) { transition: box-shadow 160ms var(--om-ease), transform 160ms var(--om-ease); }
+html.online-career:is([data-om="balanced"], [data-om="ultra"]) .pitch .slot.drop-hover:is(.om-fit-ok, .om-fit-mid, .om-fit-bad) { transform: scale(1.08); }
+
+/* Partida ao vivo online no celular (Ultra Pitch e intervalo). */
+html.online-career[data-mob] .live .upx-icon { min-width: 44px; min-height: 44px; }
+html.online-career[data-mob] .live footer.actions .button { min-height: 44px; }
+html.online-career[data-mob] .live .ol-live-note { font-size: 11px; }
+html.online-career[data-mob] .live .bf-mland-btns .button { min-height: 44px; font-size: max(11px, .74rem); }
+html.online-career[data-mob] .live .bf-center > .button { min-height: 44px; }
+html.online-career[data-mob="port"] .live .bf-controls select { min-height: 44px; }
+html.online-career[data-mob="land"] .live .bf-subs.mland .bf-controls select { min-height: 36px; height: 36px; font-size: 13px; }
+/* Deitado: o quadro do intervalo (treinador + placar + botões) não pode encolher por cima das reservas. */
+html.online-career[data-mob="land"] .live .live-main:has(.bf-subs.mland) { overflow-y: auto; overscroll-behavior: contain; }
+html.online-career[data-mob="land"] .live .bf-subs.mland { height: auto; min-height: 100%; grid-template-rows: auto auto minmax(150px, 1fr) auto; }
+
+/* Tablet com toque no layout de computador (ex.: 1024x768 deitado): mesmas áreas de toque. */
+@media (pointer: coarse) {
+  html.online-career .world-game-brand { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  html.online-career .world-game-club { min-height: 44px; }
+  html.online-career .world-game-header > .button { min-height: 44px; font-size: max(11px, .8rem); }
+  html.online-career :is(.world-game, .modal) .button.small { min-height: 44px; }
+  html.online-career :is(.world-game, .modal) :is(.button, button.og-cta) { min-height: 44px; }
+  html.online-career .world-game .og-chip { min-height: 44px; font-size: max(11px, .8rem); }
+  html.online-career .world-game .og-chip small { font-size: 11px; }
+  html.online-career :is(.world-game, .modal) select,
+  html.online-career :is(.world-game, .modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) { min-height: 44px; font-size: max(16px, 1rem); }
+  html.online-career .world-game .fin-tab { min-height: 44px; }
+  html.online-career .world-game-nav button { min-height: 44px; font-size: 11px; }
+  html.online-career .world-game .og-sync { font-size: 11px; }
+  html.online-career .world-game-clock b { font-size: max(11px, .8rem); }
+  html.online-career .world-game .pos-tag { font-size: 11px; }
+  html.online-career .world-game :is(.og-ctag, .tv-value, .og-match-when small, .og-match-score, .fin-gauge small, .fin-balance small, .og-side small, .og-step small, .og-coach-num small, .fit-legend span, .level small, .og-tag) { font-size: max(11px, 1em); }
+  html.online-career .world-game .standings th { font-size: 11px; }
+  html.online-career .world-game .pitch .gp-name { font-size: 10px; }
+  html.online-career .world-game .pitch .gp-meta { font-size: 9px; }
+  html.online-career .live .upx-icon { min-width: 44px; min-height: 44px; }
+  html.online-career .live footer.actions .button { min-height: 44px; }
+  html.online-career .live .ol-live-note { font-size: 11px; }
+  html.online-career .live .bf-mland-btns .button { min-height: 44px; font-size: max(11px, .74rem); }
+  html.online-career .live .bf-center > .button { min-height: 44px; }
+}
+</style>
 </head>
 <body>
   <div id="app"></div>
@@ -5929,6 +6390,8 @@ html.online-career[data-mob="port"] .world-game .standings td .og-ctag { margin-
     }
   }
   function back() {
+    var _a2;
+    if ((_a2 = window.BrasfcMobileHome) == null ? void 0 : _a2.back()) return true;
     if (document.querySelector(".mob-more")) {
       more(false);
       return true;
@@ -21405,6 +21868,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.29.0",
+    date: "2026-12-21",
+    title: "Online mais vivo e tela inicial nova no celular",
+    summary: "Tela inicial própria no celular, animações e toques maiores no modo online e empréstimos da liga quitados.",
+    highlights: [],
+    novidades: ["Celular: tela inicial nova, com estádio animado, Jogar Online, continuar carreira e notícias", "Na primeira abertura, o jogo pergunta se você quer jogar em pé ou deitado", "Online: escolha o movimento em Opções (Automático, Desativado, Reduzido, Equilibrado ou Ultra Motion X) e ligue ou desligue a vibração", "Escalação online: ao escolher ou arrastar um jogador, cada vaga mostra se ele encaixa, joga adaptado ou improvisado"],
+    melhorias: ["Online: a tabela mostra quem subiu e quem caiu, e o dinheiro conta até o valor novo", "Online: menu com marcador que desliza e troca de tela pelo lado da aba", "Online no celular e no tablet: botões e áreas de toque maiores e textos mais legíveis", "Online: os empréstimos bancários dos treinadores foram quitados pela liga, sem descontar do caixa"],
+    otimizacoes: ["Online: ações enviadas ao servidor não vão duas vezes com um toque duplo"],
+    correcoes: ["Partida ao vivo online deitado: no intervalo, os botões não ficam mais por cima das reservas"]
+  },
+  {
     version: "2.28.2",
     date: "2026-12-20",
     title: "Transferências sem teto",
@@ -35740,6 +36214,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function saveSession(data) {
     session = data ? { accessToken: data.accessToken, refreshToken: data.refreshToken, accountId: data.accountId, expiresAt: Date.now() + (data.expiresIn - 60) * 1e3 } : null;
     write(KEY, session);
+    if (!session) write("brasfc-online:perfil", null);
   }
   async function raw(method, path, { body, binary, headers = {}, auth = true } = {}) {
     const h = { ...headers };
@@ -35818,6 +36293,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     try {
       const [me, cloud, devs] = await Promise.all([call("GET", "/v1/me"), call("GET", "/v1/saves"), call("GET", "/v1/auth/devices")]);
       ui.me = me.data;
+      write("brasfc-online:perfil", me.data ? { displayName: me.data.displayName, username: me.data.username } : null);
       ui.cloud = cloud.data.saves;
       ui.limits = cloud.data.limits;
       ui.devices = devs.data.devices;
@@ -37713,6 +38189,677 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   return { create };
 })();
 </script>
+  <script>globalThis.BrasfcMobileHome = /* @__PURE__ */ (() => {
+  const HAPTIC = "brasfc-v2:tatil";
+  const esc = (value) => String(value ?? "").replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+  const ICON = {
+    online: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.6 3.9 5.6 3.9 9s-1.3 6.4-3.9 9c-2.6-2.6-3.9-5.6-3.9-9S9.4 5.6 12 3z"/>',
+    play: '<path d="M8 5.5v13l10.5-6.5z"/>',
+    ball: '<circle cx="12" cy="12" r="9"/><path d="M12 7.5l4 2.9-1.5 4.7h-5L8 10.4z"/><path d="M12 3v4.5M16 10.4l4.4-1.3M14.5 15.1l2.7 3.8M9.5 15.1l-2.7 3.8M8 10.4L3.6 9.1"/>',
+    folder: '<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6h4.2l2 2h8.8A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5z"/>',
+    db: '<ellipse cx="12" cy="6" rx="7.5" ry="2.8"/><path d="M4.5 6v6c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8V6M4.5 12v6c0 1.5 3.4 2.8 7.5 2.8s7.5-1.3 7.5-2.8v-6"/>',
+    spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="M18.5 15.5l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/>',
+    gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+    screen: '<rect x="3" y="5" width="18" height="12" rx="2"/><path d="M8 21h8M12 17v4"/>',
+    sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+    moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+    pulse: '<path d="M3 12h4l2-5 4 10 2-5h6"/>',
+    refresh: '<path d="M20 11a8 8 0 0 0-14.6-4.5L4 8M4 4v4h4M4 13a8 8 0 0 0 14.6 4.5L20 16M20 20v-4h-4"/>',
+    history: '<path d="M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 2"/>',
+    close: '<path d="M6 6l12 12M18 6L6 18"/>',
+    chevron: '<path d="M9 6l6 6-6 6"/>',
+    hand: '<path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V11M11 10.5V4.5a1.5 1.5 0 0 1 3 0V11M14 10.5V6a1.5 1.5 0 0 1 3 0v7.5c0 4-2.5 7-6.5 7-2.3 0-3.7-1-5-2.8L3.2 14a1.5 1.5 0 0 1 2.3-1.9L8 14.5"/>'
+  };
+  const icon = (name, size = 20) => '<svg class="mh-ico" width="' + size + '" height="' + size + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + (ICON[name] || "") + "</svg>";
+  const reduced = () => {
+    var _a;
+    return document.documentElement.dataset.calm === "1" || !!((_a = window.matchMedia) == null ? void 0 : _a.call(window, "(prefers-reduced-motion: reduce)").matches);
+  };
+  function hapticOn() {
+    try {
+      return localStorage.getItem(HAPTIC) !== "0";
+    } catch {
+      return true;
+    }
+  }
+  function setHaptic(on) {
+    try {
+      localStorage.setItem(HAPTIC, on ? "1" : "0");
+    } catch {
+    }
+  }
+  const canVibrate = () => typeof navigator !== "undefined" && typeof navigator.vibrate === "function";
+  function buzz(ms = 8) {
+    if (hapticOn() && canVibrate()) {
+      try {
+        navigator.vibrate(ms);
+      } catch {
+      }
+    }
+  }
+  const act = (action, value = "") => ' data-action="' + esc(action) + '" data-value="' + esc(value) + '"';
+  function ago(time) {
+    if (!time) return "";
+    const min = Math.round((Date.now() - time) / 6e4);
+    if (min < 1) return "agora há pouco";
+    if (min < 60) return "há " + min + " min";
+    const h = Math.round(min / 60);
+    if (h < 24) return "há " + h + " h";
+    const d = Math.round(h / 24);
+    return d === 1 ? "ontem" : "há " + d + " dias";
+  }
+  const shortDate = (iso) => {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(iso || "");
+    return m ? m[3] + "/" + m[2] : "";
+  };
+  function html(d) {
+    var _a, _b, _c, _d;
+    const accent = ((_a = d.recentColors) == null ? void 0 : _a[0]) || "#c5fb79", second = ((_b = d.recentColors) == null ? void 0 : _b[1]) || "#1c7f6c";
+    const brand = '<div class="mh-brand" data-mh-seq="0"><span class="mh-mark" aria-hidden="true"><b>B</b><i></i></span><span class="mh-word"><span class="mh-name">' + "BRASFC".split("").map((ch, i) => '<span style="--l:' + i + '">' + ch + "</span>").join("") + ' <b>V2</b></span><small><span class="mh-tag">Manager de futebol · </span>' + esc(d.year) + "</small></span></div>";
+    const who = ((_c = d.me) == null ? void 0 : _c.displayName) || ((_d = d.me) == null ? void 0 : _d.username) || "";
+    const status = '<button type="button" class="mh-chip mh-status' + (d.online ? "" : " off") + (d.signedIn ? " in" : "") + '" data-umx-press' + act("online") + ' aria-label="' + esc(d.signedIn ? "Conta online" + (who ? " de " + who : "") : "Entrar na conta online") + '">' + (d.signedIn ? '<span class="mh-avatar" aria-hidden="true">' + esc((who || "?").slice(0, 1).toUpperCase()) + "</span>" : icon("online", 16)) + '<span class="mh-chip-text"><b>' + esc(d.signedIn ? who.split(/\s+/)[0] || "Conectado" : "Entrar") + "</b><small data-mh-net>" + (d.online ? d.signedIn ? "Online" : "Conta online" : "Sem conexão") + '</small></span><i class="mh-dot" aria-hidden="true"></i></button>';
+    const settings = '<button type="button" class="mh-round" data-umx-press data-mh="settings" aria-haspopup="dialog" aria-label="Configurações">' + icon("gear", 20) + "</button>";
+    const top = '<header class="mh-top">' + brand + '<div class="mh-top-actions" data-mh-seq="1">' + status + settings + "</div></header>";
+    const hero = '<button type="button" class="mh-hero" data-umx-press data-mh-portal data-mh-seq="2"' + act("online") + '><span class="mh-hero-glow" aria-hidden="true"></span><span class="mh-hero-pitch" aria-hidden="true"><i></i><i></i><i></i></span><span class="mh-hero-top"><span class="mh-beta">BETA</span>' + liveTag(d.online) + '</span><span class="mh-hero-title">' + icon("online", 26) + '<span>Jogar Online</span></span><span class="mh-hero-text">' + (d.signedIn ? "Suas ligas com os amigos, rodadas ao vivo e mercado entre treinadores." : "Crie sua liga, chame os amigos e dispute rodadas ao vivo.") + '</span><span class="mh-hero-go">' + (d.signedIn ? "Entrar no World Online" : "Entrar ou criar conta") + icon("chevron", 18) + "</span></button>";
+    const r = d.recent;
+    const cont = r ? '<button type="button" class="mh-continue" data-umx-press data-mh-portal data-mh-seq="3"' + act("load", r.id) + ' style="--c1:' + esc(accent) + ";--c2:" + esc(second) + '"><span class="mh-kit" aria-hidden="true"><i></i></span><span class="mh-cont-body"><small>Continuar carreira · offline</small><b>' + esc(r.label) + "</b><span>Temporada " + esc(r.year) + " · rodada " + esc(r.week) + (r.updated ? " · " + esc(ago(r.updated)) : "") + '</span></span><span class="mh-cont-play" aria-hidden="true">' + icon("play", 18) + "</span></button>" : "";
+    const tile = (ic, title, sub, action, value, extra = "") => '<button type="button" class="mh-tile" data-umx-press' + act(action, value) + extra + '><span class="mh-tile-ico">' + icon(ic, 22) + "</span><b>" + esc(title) + "</b><small>" + esc(sub) + "</small></button>";
+    const tiles = '<nav class="mh-tiles" data-mh-seq="4" aria-label="Modo offline e opções">' + tile("ball", "Novo jogo", "Modo offline", "new", "") + tile("folder", "Carregar", d.saves === 1 ? "1 jogo salvo" : d.saves + " jogos salvos", "route", "saves") + tile("db", "Banco de dados", d.imported ? "Banco completo ativo" : fmt(d.stats.clubs) + " clubes", "route", "packs") + (d.nextgen ? tile("spark", "Next Generation", d.nextgen.sub, d.nextgen.action, "") : tile("screen", "Tela de jogo", d.screenName, "screen-ui", "")) + "</nav>";
+    const cards = (d.news || []).slice(0, 5).map((n, i) => '<button type="button" class="mh-news' + (i ? "" : " fresh") + '" data-umx-press' + act("news") + '><span class="mh-news-top"><span class="mh-ver">v' + esc(n.version) + "</span>" + (i ? "" : '<span class="mh-new">Novo</span>') + "<small>" + esc(shortDate(n.date)) + "</small></span><b>" + esc(n.title) + "</b><span>" + esc(n.summary) + "</span></button>").join("");
+    const news = cards ? '<section class="mh-feed" data-mh-seq="5" aria-label="Novidades e atualizações"><header><h2>Novidades</h2><button type="button" class="mh-link" data-umx-press' + act("news") + ">Ver tudo" + icon("chevron", 14) + '</button></header><div class="mh-rail" data-mh-rail tabindex="0">' + cards + '</div><div class="mh-dots" aria-hidden="true">' + (d.news || []).slice(0, 5).map((_, i) => "<i" + (i ? "" : ' class="on"') + "></i>").join("") + "</div></section>" : "";
+    const up = d.update || {};
+    const foot = '<footer class="mh-foot" data-mh-seq="6"><span class="mh-version">Versão <b>' + esc(d.version) + "</b>" + (up.newer ? " · <em>" + esc(up.latest) + " disponível</em>" : "") + '</span><span class="mh-db">' + esc(d.catalog) + "</span></footer>";
+    const sheet2 = '<div class="mh-sheet-back" data-mh="sheet-close" hidden></div><section class="mh-sheet" role="dialog" aria-modal="true" aria-label="Configurações" hidden><span class="mh-grab" aria-hidden="true"></span><header><h2>Configurações</h2><button type="button" class="mh-round small" data-mh="sheet-close" aria-label="Fechar">' + icon("close", 18) + '</button></header><div class="mh-sheet-list">' + row("spark", "Gráficos e animações", "Do Econômico ao Ultra Cinematic", act("graphics")) + row("screen", "Tela de jogo", d.screenName, act("screen-ui")) + row(d.theme === "dark" ? "sun" : "moon", "Tema " + (d.theme === "dark" ? "claro" : "escuro"), "Trocar as cores da interface", act("theme")) + '<label class="mh-row mh-switch-row"><span class="mh-row-ico">' + icon("hand", 20) + '</span><span class="mh-row-text"><b>Feedback tátil</b><small>' + (canVibrate() ? "Vibração curta ao tocar" : "Este aparelho não vibra pelo navegador") + '</small></span><input type="checkbox" class="mh-switch" data-mh-haptic' + (hapticOn() ? " checked" : "") + (canVibrate() ? "" : " disabled") + "></label>" + row("db", "Banco de dados", d.imported ? "Banco completo ativo" : "Baixar ou importar patch", act("route", "packs")) + row("history", "Histórico de atualizações", "Tudo o que mudou em cada versão", act("news")) + row("refresh", up.checking ? "Verificando…" : "Verificar atualização", "Versão " + d.version + (up.newer ? " · " + up.latest + " disponível" : ""), act("check-update")) + "</div></section>";
+    function row(ic, title, sub, attrs) {
+      return '<button type="button" class="mh-row" data-umx-press' + attrs + '><span class="mh-row-ico">' + icon(ic, 20) + '</span><span class="mh-row-text"><b>' + esc(title) + "</b><small>" + esc(sub) + "</small></span>" + icon("chevron", 16) + "</button>";
+    }
+    const scene = '<div class="mh-scene" aria-hidden="true"><i class="mh-beam a"></i><i class="mh-beam b"></i><i class="mh-haze"></i>' + Array.from({ length: 14 }, (_, i) => '<i class="mh-spark" style="--x:' + (i * 37 + 11) % 100 + "%;--d:" + (7 + i * 13 % 9) + "s;--w:" + i % 5 * -1.7 + "s;--s:" + (0.6 + i % 4 * 0.25) + '"></i>').join("") + "</div>";
+    return '<main class="mh' + (played ? " mh-settled" : "") + '" style="--mh-club:' + esc(accent) + ";--mh-club2:" + esc(second) + '">' + scene + '<div class="mh-frame">' + top + '<div class="mh-main"><div class="mh-col primary">' + hero + cont + '</div><div class="mh-col secondary">' + tiles + news + "</div></div>" + foot + "</div>" + sheet2 + "</main>";
+  }
+  const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+  let server = "", serverAt = 0, checking = null;
+  function liveText(net) {
+    return !net ? "Sem conexão" : server === "ok" ? "Servidor online" : server === "down" ? "Servidor indisponível" : "Verificando servidor…";
+  }
+  function liveTag(net) {
+    return '<span class="mh-live ' + (!net ? "off" : server || "wait") + '"><i></i><span>' + liveText(net) + "</span></span>";
+  }
+  function checkServer(force = false) {
+    var _a;
+    const api = (_a = window.BrasfcOnline) == null ? void 0 : _a.api;
+    if (!api || checking || !navigator.onLine || !force && Date.now() - serverAt < 6e4) return;
+    const ctrl = typeof AbortController === "function" ? new AbortController() : null;
+    const timer = setTimeout(() => ctrl == null ? void 0 : ctrl.abort(), 6e3);
+    checking = fetch(api + "/v1/health", { cache: "no-store", signal: ctrl == null ? void 0 : ctrl.signal }).then((res) => res.ok ? res.json() : null).then((data) => (data == null ? void 0 : data.ok) ? "ok" : "down", () => "down").then((state) => {
+      server = state;
+      serverAt = Date.now();
+      paintLive();
+    }).finally(() => {
+      clearTimeout(timer);
+      checking = null;
+    });
+  }
+  function paintLive() {
+    const tag = root == null ? void 0 : root.querySelector(".mh-live");
+    if (tag) tag.outerHTML = liveTag(navigator.onLine !== false);
+  }
+  let root = null, umx = null, played = false, tiltRaf = 0, tilt = { x: 0, y: 0, tx: 0, ty: 0 }, bound = false, portal = null, railRaf = 0;
+  function seq() {
+    if (played || reduced()) {
+      root.classList.add("mh-settled");
+      played = true;
+      return;
+    }
+    played = true;
+    const items = [...root.querySelectorAll("[data-mh-seq]")].sort((a, b) => a.dataset.mhSeq - b.dataset.mhSeq);
+    root.classList.add("mh-enter");
+    items.forEach((el, i) => {
+      const delay = 120 + i * 70;
+      setTimeout(() => {
+        el.classList.add("mh-in");
+        if (umx) {
+          try {
+            umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring: i < 2 ? "gentle" : "snappy", from: { y: 22, scale: 0.97, opacity: 0 } });
+          } catch {
+          }
+        }
+      }, delay);
+    });
+    setTimeout(() => {
+      root == null ? void 0 : root.classList.add("mh-settled");
+      root == null ? void 0 : root.classList.remove("mh-enter");
+    }, 120 + items.length * 70 + 700);
+  }
+  function aim(x, y) {
+    tilt.tx = Math.max(-1, Math.min(1, x));
+    tilt.ty = Math.max(-1, Math.min(1, y));
+    if (!tiltRaf) tiltRaf = requestAnimationFrame(stepTilt);
+  }
+  function stepTilt() {
+    tiltRaf = 0;
+    if (!root) return;
+    tilt.x += (tilt.tx - tilt.x) * 0.12;
+    tilt.y += (tilt.ty - tilt.y) * 0.12;
+    const s = document.documentElement.style;
+    s.setProperty("--mh-px", (tilt.x * 14).toFixed(2) + "px");
+    s.setProperty("--mh-py", (tilt.y * 10).toFixed(2) + "px");
+    if (Math.abs(tilt.tx - tilt.x) > 4e-3 || Math.abs(tilt.ty - tilt.y) > 4e-3) tiltRaf = requestAnimationFrame(stepTilt);
+  }
+  function onOrient(event) {
+    if (!root || reduced() || event.gamma == null) return;
+    const land = innerWidth > innerHeight;
+    const g = (land ? event.beta : event.gamma) / 30, b = ((land ? -event.gamma : event.beta) - 45) / 30;
+    aim(g, b);
+  }
+  function onMove(event) {
+    if (!root || reduced() || event.pointerType === "mouse" && !root.contains(event.target)) return;
+    aim((event.clientX / innerWidth - 0.5) * 2, (event.clientY / innerHeight - 0.5) * 2);
+  }
+  function onRail(event) {
+    var _a, _b;
+    const rail = (_b = (_a = event.target).closest) == null ? void 0 : _b.call(_a, "[data-mh-rail]");
+    if (!rail || railRaf) return;
+    railRaf = requestAnimationFrame(() => {
+      railRaf = 0;
+      const cards = [...rail.children], center = rail.scrollLeft + rail.clientWidth / 2;
+      let best = 0, dist = Infinity;
+      cards.forEach((card, i) => {
+        const d = Math.abs(card.offsetLeft + card.offsetWidth / 2 - center);
+        if (d < dist) {
+          dist = d;
+          best = i;
+        }
+      });
+      rail.parentElement.querySelectorAll(".mh-dots i").forEach((dot, i) => dot.classList.toggle("on", i === best));
+    });
+  }
+  function sheet(open) {
+    var _a, _b;
+    const s = root == null ? void 0 : root.querySelector(".mh-sheet"), back2 = root == null ? void 0 : root.querySelector(".mh-sheet-back");
+    if (!s) return false;
+    if (open === void 0) open = s.hidden;
+    if (open) {
+      s.hidden = false;
+      back2.hidden = false;
+      requestAnimationFrame(() => {
+        s.classList.add("on");
+        back2.classList.add("on");
+      });
+      if (umx && !reduced()) {
+        try {
+          umx.animate(s, { y: 0 }, { spring: "snappy", from: { y: s.offsetHeight || 320 } });
+        } catch {
+        }
+      }
+      (_a = s.querySelector("button, input")) == null ? void 0 : _a.focus({ preventScroll: true });
+    } else if (!s.hidden) {
+      s.classList.remove("on");
+      back2.classList.remove("on");
+      setTimeout(() => {
+        if (!s.classList.contains("on")) {
+          s.hidden = true;
+          back2.hidden = true;
+        }
+      }, reduced() ? 0 : 220);
+      (_b = root.querySelector('[data-mh="settings"]')) == null ? void 0 : _b.focus({ preventScroll: true });
+    } else return false;
+    return true;
+  }
+  function grow(card) {
+    if (reduced() || portal) return;
+    const r = card.getBoundingClientRect();
+    portal = document.createElement("div");
+    portal.className = "mh-portal" + (card.classList.contains("mh-continue") ? " cont" : "");
+    portal.style.cssText = "left:" + r.left + "px;top:" + r.top + "px;width:" + r.width + "px;height:" + r.height + "px;--c1:" + (getComputedStyle(card).getPropertyValue("--c1") || "") + ";--c2:" + (getComputedStyle(card).getPropertyValue("--c2") || "");
+    document.body.append(portal);
+    const sx = innerWidth / r.width, sy = innerHeight / r.height;
+    const dx = innerWidth / 2 - (r.left + r.width / 2), dy = innerHeight / 2 - (r.top + r.height / 2);
+    requestAnimationFrame(() => {
+      if (portal) portal.style.transform = "translate(" + dx + "px," + dy + "px) scale(" + sx + "," + sy + ")";
+    });
+    const node = portal;
+    const end = () => {
+      node.classList.add("out");
+      setTimeout(() => node.remove(), 320);
+      if (portal === node) portal = null;
+    };
+    const watch = setInterval(() => {
+      if (!root || !document.body.contains(root)) {
+        clearInterval(watch);
+        setTimeout(end, 60);
+      }
+    }, 60);
+    setTimeout(() => {
+      clearInterval(watch);
+      if (node.isConnected && !node.classList.contains("out")) end();
+    }, 1800);
+  }
+  function onClick(event) {
+    if (!root || !root.contains(event.target)) return;
+    const mh = event.target.closest("[data-mh]");
+    if (mh) {
+      event.preventDefault();
+      buzz(6);
+      if (mh.dataset.mh === "settings") sheet(true);
+      else sheet(false);
+      return;
+    }
+    const button = event.target.closest("[data-action]");
+    if (!button) return;
+    buzz(button.classList.contains("mh-hero") ? 14 : 8);
+    if (button.closest(".mh-sheet")) sheet(false);
+    if (button.hasAttribute("data-mh-portal")) grow(button);
+  }
+  function onChange(event) {
+    var _a, _b;
+    if ((_b = (_a = event.target).matches) == null ? void 0 : _b.call(_a, "[data-mh-haptic]")) {
+      setHaptic(event.target.checked);
+      if (event.target.checked) buzz(12);
+    }
+  }
+  function onKey(event) {
+    if (event.key === "Escape" && root && sheet(false)) event.stopPropagation();
+  }
+  function onNet() {
+    const net = root == null ? void 0 : root.querySelector("[data-mh-net]"), chip = root == null ? void 0 : root.querySelector(".mh-status");
+    if (!net || !chip) return;
+    chip.classList.toggle("off", !navigator.onLine);
+    net.textContent = navigator.onLine ? chip.classList.contains("in") ? "Online" : "Conta online" : "Sem conexão";
+    if (navigator.onLine) checkServer(true);
+    else paintLive();
+  }
+  function bind() {
+    if (bound) return;
+    bound = true;
+    document.addEventListener("click", onClick, true);
+    document.addEventListener("change", onChange);
+    document.addEventListener("keydown", onKey, true);
+    document.addEventListener("scroll", onRail, { capture: true, passive: true });
+    addEventListener("pointermove", onMove, { passive: true });
+    addEventListener("deviceorientation", onOrient, { passive: true });
+    addEventListener("online", onNet);
+    addEventListener("offline", onNet);
+  }
+  function unbind() {
+    if (!bound) return;
+    bound = false;
+    document.removeEventListener("click", onClick, true);
+    document.removeEventListener("change", onChange);
+    document.removeEventListener("keydown", onKey, true);
+    document.removeEventListener("scroll", onRail, { capture: true });
+    removeEventListener("pointermove", onMove);
+    removeEventListener("deviceorientation", onOrient);
+    removeEventListener("online", onNet);
+    removeEventListener("offline", onNet);
+  }
+  function mount(node, options = {}) {
+    var _a;
+    if (!node) return unmount();
+    const fresh = node !== root;
+    root = node;
+    umx = options.umx || null;
+    document.documentElement.classList.add("mh-on");
+    bind();
+    if ((_a = window.MenuStadium) == null ? void 0 : _a.intro) MenuStadium.skip();
+    if (fresh) seq();
+    checkServer();
+    askOrientation();
+  }
+  function unmount() {
+    if (!root && !bound) return;
+    root = null;
+    unbind();
+    cancelAnimationFrame(tiltRaf);
+    tiltRaf = 0;
+    cancelAnimationFrame(railRaf);
+    railRaf = 0;
+    document.documentElement.classList.remove("mh-on");
+    document.documentElement.style.removeProperty("--mh-px");
+    document.documentElement.style.removeProperty("--mh-py");
+  }
+  const ASKED = "brasfc-v2:tela-escolhida";
+  function askOrientation() {
+    var _a, _b;
+    const mobile = window.BRASFCMobile;
+    if (!(mobile == null ? void 0 : mobile.setPref) || document.querySelector(".mh-ask")) return;
+    try {
+      if (localStorage.getItem(ASKED)) return;
+    } catch {
+      return;
+    }
+    const phone = (w, h) => '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + " " + h + '" aria-hidden="true"><rect x="2" y="2" width="' + (w - 4) + '" height="' + (h - 4) + '" rx="7" fill="none" stroke="currentColor" stroke-width="2.4"/><rect x="7" y="7" width="' + (w - 14) + '" height="' + (h - 14) + '" rx="3" fill="currentColor" opacity=".22"/></svg>';
+    const web = !mobile.android && ((_a = mobile.canFullscreen) == null ? void 0 : _a.call(mobile));
+    const box = document.createElement("div");
+    box.className = "mh-ask";
+    box.setAttribute("role", "dialog");
+    box.setAttribute("aria-modal", "true");
+    box.setAttribute("aria-labelledby", "mh-ask-title");
+    box.innerHTML = '<section class="mh-ask-card"><span class="mh-beta">NOVO</span><h2 id="mh-ask-title">Como você quer jogar?</h2><p>Escolha a posição da tela. Dá para trocar depois em Opções › Tela do celular.' + (web ? " No navegador o jogo entra em tela cheia para manter a posição." : "") + '</p><div class="mh-ask-opts"><button type="button" data-umx-press data-mh-ask="em-pe">' + phone(34, 56) + '<b>Em pé</b><small>Uma coluna, barra embaixo</small></button><button type="button" data-umx-press data-mh-ask="deitada">' + phone(56, 34) + "<b>Deitado</b><small>Mais completo, tela larga</small></button></div></section>";
+    box.addEventListener("click", (event) => {
+      var _a2, _b2;
+      const pick = (_a2 = event.target.closest("[data-mh-ask]")) == null ? void 0 : _a2.dataset.mhAsk;
+      if (!pick) return;
+      buzz(12);
+      try {
+        localStorage.setItem(ASKED, pick);
+      } catch {
+      }
+      mobile.setPref(pick);
+      if (web && !document.fullscreenElement) (_b2 = mobile.fullscreen) == null ? void 0 : _b2.call(mobile);
+      box.classList.add("out");
+      setTimeout(() => box.remove(), reduced() ? 0 : 220);
+    });
+    document.body.append(box);
+    if (umx && !reduced()) {
+      try {
+        umx.animate(box.firstChild, { y: 0, scale: 1, opacity: 1 }, { spring: "gentle", from: { y: 30, scale: 0.96, opacity: 0 } });
+      } catch {
+      }
+    }
+    (_b = box.querySelector("button")) == null ? void 0 : _b.focus({ preventScroll: true });
+  }
+  function back() {
+    return sheet(false);
+  }
+  return { html, mount, unmount, back, buzz, icon, get mounted() {
+    return !!root;
+  } };
+})();
+</script>
+  <script>(function() {
+  "use strict";
+  var _a, _b, _c;
+  const KEY = "brasfc-v2:movimento-online";
+  const HAPTIC = "brasfc-v2:tatil";
+  const AUTO = "brasfc-v2:movimento-online-auto";
+  const LEVELS = [["auto", "Automático"], ["off", "Desativado"], ["reduced", "Reduzido"], ["balanced", "Equilibrado"], ["ultra", "Ultra Motion X"]];
+  const root = document.documentElement;
+  const store = {
+    get(key) {
+      try {
+        return localStorage.getItem(key);
+      } catch {
+        return null;
+      }
+    },
+    set(key, value) {
+      try {
+        localStorage.setItem(key, value);
+      } catch {
+      }
+    }
+  };
+  const systemReduced = () => {
+    var _a2;
+    return !!((_a2 = window.matchMedia) == null ? void 0 : _a2.call(window, "(prefers-reduced-motion: reduce)").matches);
+  };
+  const pref = () => {
+    const value = store.get(KEY);
+    return LEVELS.some(([id]) => id === value) ? value : "auto";
+  };
+  let measured = null, measuring = false;
+  try {
+    measured = sessionStorage.getItem(AUTO);
+  } catch {
+  }
+  function measure() {
+    if (measured || measuring || typeof requestAnimationFrame !== "function") return;
+    measuring = true;
+    const gaps = [];
+    let last = 0;
+    const step = (now) => {
+      if (last) gaps.push(now - last);
+      last = now;
+      if (gaps.length < 90 && !document.hidden) {
+        requestAnimationFrame(step);
+        return;
+      }
+      measuring = false;
+      if (gaps.length < 30) return;
+      gaps.sort((a, b) => a - b);
+      const p90 = gaps[Math.floor(gaps.length * 0.9)];
+      const cores = navigator.hardwareConcurrency || 4, memory = navigator.deviceMemory || 4;
+      measured = p90 <= 18.5 && cores >= 4 && memory >= 3 ? "ultra" : p90 <= 28 ? "balanced" : "reduced";
+      try {
+        sessionStorage.setItem(AUTO, measured);
+      } catch {
+      }
+      apply();
+    };
+    requestAnimationFrame(step);
+  }
+  function level() {
+    const chosen = pref();
+    if (chosen !== "auto") return chosen;
+    if (systemReduced() || root.dataset.calm === "1") return "reduced";
+    return measured || "balanced";
+  }
+  function apply() {
+    root.dataset.om = level();
+  }
+  const ALLOW = {
+    off: {},
+    reduced: { fade: 1 },
+    balanced: { fade: 1, move: 1, flip: 1, count: 1, nav: 1 },
+    ultra: { fade: 1, move: 1, flip: 1, count: 1, nav: 1, fx: 1 }
+  };
+  const allow = (kind) => {
+    var _a2;
+    return !!((_a2 = ALLOW[level()]) == null ? void 0 : _a2[kind]);
+  };
+  const isOnline = () => root.classList.contains("online-career");
+  const hapticOn = () => store.get(HAPTIC) !== "0";
+  function buzz(ms = 8) {
+    var _a2;
+    if (!hapticOn() || level() === "off") return;
+    try {
+      (_a2 = navigator.vibrate) == null ? void 0 : _a2.call(navigator, ms);
+    } catch {
+    }
+  }
+  const COMMANDS = /* @__PURE__ */ new Set(["advance", "oc-play-now", "next-season", "bid", "offer", "buy", "sell", "accept-offer", "reject-offer", "loan", "train", "build", "sponsor", "auto-lineup"]);
+  const lastTap = /* @__PURE__ */ new WeakMap();
+  let lastPoint = null;
+  function onPointerDown(event) {
+    var _a2, _b2;
+    if (!isOnline()) return;
+    lastPoint = { x: event.clientX, y: event.clientY, t: performance.now() };
+    const target = (_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, "button, [data-action], .og-chip, select");
+    if (!target || target.disabled) return;
+    if (event.pointerType !== "mouse") buzz(target.classList.contains("primary") ? 12 : 6);
+  }
+  function onClick(event) {
+    var _a2, _b2;
+    if (!isOnline()) return;
+    const target = (_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, "[data-action]");
+    if (!target) return;
+    const action = target.dataset.action;
+    if (!COMMANDS.has(action)) return;
+    const now = performance.now(), before2 = lastTap.get(target) || 0;
+    if (now - before2 < 450) {
+      event.stopImmediatePropagation();
+      event.preventDefault();
+      return;
+    }
+    lastTap.set(target, now);
+    target.classList.add("om-sending");
+    setTimeout(() => target.classList.remove("om-sending"), 4e3);
+  }
+  let snap = null, lastKey = "", lastNav = -1, pending = 0;
+  const navIndex = (app) => {
+    const items = [...app.querySelectorAll(".world-game-nav nav button")];
+    return items.findIndex((b) => b.getAttribute("aria-current") === "page");
+  };
+  const rowKey = (row) => {
+    var _a2;
+    return (((_a2 = row.querySelector("td:nth-child(2) .club-label, td:nth-child(2) b, td:nth-child(2)")) == null ? void 0 : _a2.textContent) || "").trim();
+  };
+  const COUNTERS = ".world-game-club small, .og-money, .fin-big, .og-kpi b, [data-om-count]";
+  const parseNumber = (text) => {
+    const match = /(-?\d{1,3}(?:\.\d{3})*(?:,\d+)?|-?\d+(?:,\d+)?)/.exec(text);
+    if (!match) return null;
+    return { value: Number(match[1].replace(/\./g, "").replace(",", ".")), match: match[1], index: match.index, decimals: (match[1].split(",")[1] || "").length };
+  };
+  const seenRows = /* @__PURE__ */ new Map(), seenCounters = /* @__PURE__ */ new Map();
+  function before(app) {
+    snap = isOnline() && app ? { nav: navIndex(app) } : null;
+  }
+  function after(app, ctx) {
+    apply();
+    if (!isOnline() || !app) {
+      lastKey = "";
+      return;
+    }
+    measure();
+    const key = ctx.route + "|" + ctx.view + "|" + (ctx.tab || "");
+    const changedScreen = key !== lastKey;
+    const nav = navIndex(app);
+    lastKey = key;
+    const slide = snap && snap.nav >= 0 && nav !== snap.nav;
+    if (changedScreen) {
+      enterScreen(app, nav, lastNav);
+      lastNav = nav;
+    }
+    countUp(app, key);
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => {
+      placeIndicator(app, slide);
+      flipRows(app, changedScreen);
+    });
+    clearSending(app);
+    snap = null;
+  }
+  function placeIndicator(app, slide) {
+    const bar = app.querySelector(".world-game-nav nav");
+    if (!bar || !bar.isConnected) return;
+    const current = bar.querySelector('[aria-current="page"]');
+    let mark = bar.querySelector(".om-nav-mark");
+    if (!mark) {
+      mark = document.createElement("i");
+      mark.className = "om-nav-mark";
+      mark.setAttribute("aria-hidden", "true");
+      bar.prepend(mark);
+    }
+    if (!current || !allow("nav")) {
+      bar.classList.remove("om-marked");
+      return;
+    }
+    const box = { x: current.offsetLeft, y: current.offsetTop, w: current.offsetWidth, h: current.offsetHeight };
+    Object.assign(mark.style, { width: box.w + "px", height: box.h + "px", transform: "translate(" + box.x + "px," + box.y + "px)", opacity: "1" });
+    bar.classList.add("om-marked");
+    if (slide && lastMark && typeof mark.animate === "function")
+      mark.animate([{ transform: "translate(" + lastMark.x + "px," + lastMark.y + "px)", width: lastMark.w + "px", height: lastMark.h + "px" }, { transform: mark.style.transform, width: box.w + "px", height: box.h + "px" }], { duration: 200, easing: "cubic-bezier(.2,.8,.2,1)" });
+    lastMark = box;
+  }
+  let lastMark = null;
+  function enterScreen(app, nav, previous) {
+    const board = app.querySelector(".board");
+    if (!board || !allow("fade")) return;
+    const dir = previous < 0 || nav < 0 || nav === previous ? 0 : nav > previous ? 1 : -1;
+    board.classList.add(allow("move") && dir ? dir > 0 ? "om-enter-r" : "om-enter-l" : "om-enter");
+    setTimeout(() => board.classList.remove("om-enter", "om-enter-l", "om-enter-r"), 360);
+  }
+  function flipRows(app, entering) {
+    for (const body of app.querySelectorAll(".standings tbody")) {
+      const rows = [...body.children], names = rows.map(rowKey);
+      if (!names.length || names.some((n) => !n)) continue;
+      const table = names.slice().sort().join("|");
+      const old = seenRows.get(table);
+      seenRows.set(table, new Map(names.map((n, i) => [n, i])));
+      if (!old || !allow("fade")) continue;
+      const height = rows[0].getBoundingClientRect().height || 40;
+      rows.forEach((row, pos) => {
+        const was = old.get(names[pos]);
+        if (was == null || was === pos) return;
+        row.classList.add(pos < was ? "om-up" : "om-down");
+        setTimeout(() => row.classList.remove("om-up", "om-down"), 1600);
+        if (!allow("flip") || typeof row.animate !== "function") return;
+        const dy = (was - pos) * height;
+        row.animate([{ transform: "translateY(" + dy + "px)" }, { transform: "none" }], { duration: Math.min(400, 250 + Math.abs(dy) / 4), delay: entering ? 180 : 0, fill: "backwards", easing: "cubic-bezier(.2,.8,.2,1)" });
+      });
+    }
+  }
+  function countUp(app, screen) {
+    app.querySelectorAll(COUNTERS).forEach((node, i) => {
+      const id = (node.closest(".world-game-header") ? "header" : screen) + "|" + node.className + "#" + i;
+      const text = node.textContent, was = seenCounters.get(id);
+      seenCounters.set(id, text);
+      if (was == null || was === text || !allow("count")) return;
+      const from = parseNumber(was), to = parseNumber(text);
+      if (!from || !to || from.value === to.value) return;
+      const head = text.slice(0, to.index), tail = text.slice(to.index + to.match.length);
+      const format = (v) => v.toLocaleString("pt-BR", { minimumFractionDigits: to.decimals, maximumFractionDigits: to.decimals });
+      const start = performance.now(), span = 600;
+      node.classList.add(to.value > from.value ? "om-gain" : "om-loss");
+      const tick = (now) => {
+        if (!node.isConnected) return;
+        const k = Math.min(1, (now - start) / span), e = 1 - Math.pow(1 - k, 3);
+        node.textContent = k >= 1 ? text : head + format(from.value + (to.value - from.value) * e) + tail;
+        if (k < 1) requestAnimationFrame(tick);
+        else setTimeout(() => node.classList.remove("om-gain", "om-loss"), 500);
+      };
+      requestAnimationFrame(tick);
+    });
+  }
+  function clearSending(app) {
+    app.querySelectorAll(".om-sending").forEach((node) => node.classList.remove("om-sending"));
+  }
+  function modalOrigin(modal) {
+    if (!modal || !isOnline()) return;
+    if (lastPoint && performance.now() - lastPoint.t < 600) {
+      const r = modal.getBoundingClientRect();
+      modal.style.transformOrigin = Math.round(lastPoint.x - r.left) + "px " + Math.round(lastPoint.y - r.top) + "px";
+    }
+  }
+  function celebrate(kind, anchor, umx) {
+    var _a2;
+    if (!isOnline() || !allow("fade")) return;
+    const node = typeof anchor === "string" ? document.querySelector(anchor) : anchor;
+    if (node) {
+      node.classList.remove("om-pop");
+      node.getBoundingClientRect();
+      node.classList.add("om-pop");
+      setTimeout(() => node.classList.remove("om-pop"), 700);
+    }
+    if (!allow("fx") || !((_a2 = umx == null ? void 0 : umx.effects) == null ? void 0 : _a2.burst) || !node) return;
+    const r = node.getBoundingClientRect();
+    const colors = { title: "#ffd34d", signing: "#c5fb79", sale: "#7cc8ff", work: "#c5fb79" };
+    try {
+      umx.effects.burst({ x: r.left + r.width / 2, y: r.top + r.height / 2, count: kind === "title" ? 60 : 26, speed: kind === "title" ? 340 : 240, life: kind === "title" ? 1.2 : 0.8, color: colors[kind] || "#c5fb79" });
+    } catch {
+    }
+    buzz(kind === "title" ? 30 : 14);
+  }
+  function optionsHtml() {
+    var _a2;
+    const chosen = pref(), now = level();
+    const auto = chosen === "auto" ? " · agora: " + (((_a2 = LEVELS.find(([id]) => id === now)) == null ? void 0 : _a2[1]) || "") : "";
+    return '<section class="om-options" aria-label="Movimento do modo online"><h3>Movimento no online</h3><div class="om-levels" role="radiogroup">' + LEVELS.map(([id, label]) => '<button type="button" role="radio" aria-checked="' + (id === chosen) + '" data-om-set="' + id + '">' + label + "</button>").join("") + '</div><p class="hint">' + (systemReduced() ? "O sistema pede menos movimento: o Automático fica em Reduzido." : "O Automático mede o aparelho uma vez ao abrir e não fica trocando.") + auto + '</p><label class="om-haptic"><input type="checkbox" data-om-haptic' + (hapticOn() ? " checked" : "") + "> Vibração ao tocar (celular)</label></section>";
+  }
+  function onOptionClick(event) {
+    var _a2, _b2, _c2, _d;
+    const set = (_b2 = (_a2 = event.target).closest) == null ? void 0 : _b2.call(_a2, "[data-om-set]");
+    if (set) {
+      store.set(KEY, set.dataset.omSet);
+      apply();
+      const box = set.closest(".om-options");
+      if (box) box.outerHTML = optionsHtml();
+      return;
+    }
+    const haptic = (_d = (_c2 = event.target).closest) == null ? void 0 : _d.call(_c2, "[data-om-haptic]");
+    if (haptic) {
+      store.set(HAPTIC, haptic.checked ? "1" : "0");
+      if (haptic.checked) buzz(14);
+    }
+  }
+  document.addEventListener("pointerdown", onPointerDown, { capture: true, passive: true });
+  document.addEventListener("click", onClick, true);
+  document.addEventListener("click", onOptionClick);
+  (_c = (_a = window.matchMedia) == null ? void 0 : (_b = _a.call(window, "(prefers-reduced-motion: reduce)")).addEventListener) == null ? void 0 : _c.call(_b, "change", apply);
+  apply();
+  globalThis.BrasfcOnlineMotion = { level, pref, allow, apply, before, after, modalOrigin, celebrate, optionsHtml, buzz, isOnline, LEVELS };
+})();
+</script>
   <script>"use strict";
 (() => {
   var _a, _b, _c, _d, _e, _f;
@@ -37835,8 +38982,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   (_c = window.UltraPitch) == null ? void 0 : _c.packs.load().catch(() => {
   });
+  const onlineStill = () => {
+    var _a2;
+    return !!((_a2 = window.BrasfcOnlineMotion) == null ? void 0 : _a2.isOnline()) && !BrasfcOnlineMotion.allow("move");
+  };
   function motionEnter(el, spring = "page", from = { y: 10, opacity: 0 }) {
-    if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === "1") return;
+    if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === "1" || onlineStill()) return;
     try {
       umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from });
     } catch {
@@ -37854,6 +39005,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }
   }
   function motionAfterRender() {
+    var _a2;
     const key2 = route + "|" + (route === "career" ? view : "") + "|" + ((modal == null ? void 0 : modal.type) || "");
     if (key2 === motionKey) return;
     const [lastRoute, lastView, lastModal] = motionKey.split("|");
@@ -37861,8 +39013,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (modal && modal.type !== lastModal) motionEnter(document.querySelector(".modal"), "snappy", { y: 14, scale: 0.97, opacity: 0 });
     else if (!modal && (route !== lastRoute || view !== lastView)) {
       const page = document.querySelector(route === "career" ? ".board" : "#app > *");
-      motionEnter(page, "page");
-      if (page && !reducedMotion && document.documentElement.dataset.calm !== "1") {
+      if (!((_a2 = window.BrasfcOnlineMotion) == null ? void 0 : _a2.isOnline())) motionEnter(page, "page");
+      if (page && !reducedMotion && document.documentElement.dataset.calm !== "1" && !onlineStill()) {
         page.classList.add("f6-enter");
         setTimeout(() => page.classList.remove("f6-enter"), 420);
       }
@@ -38003,7 +39155,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.28.2", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.29.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -38184,7 +39336,39 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function menuFeature(item) {
     return '<span class="fc-kicker">' + esc(item.kicker) + "</span><h2>" + esc(item.title) + "</h2><p>" + esc(item.text) + '</p><span class="fc-press">' + btn((item.id === "continue" ? "Continuar carreira" : "Abrir") + " ›", item.action, item.value, "primary") + "</span>";
   }
+  function mobileHome() {
+    var _a2, _b2, _c2;
+    const catalog = activeCatalog();
+    const [countries, , clubs, players] = stats(catalog);
+    const ng = window.BrasfcNextGen;
+    const nextgen = ng ? { action: ng.done() === ng.total && window.BrasfcNextGenTour ? "nextgen-tour" : "nextgen", sub: ng.done() === ng.total ? "Reveja as " + ng.total + " etapas" : ng.done() + " de " + ng.total + " etapas" } : null;
+    let me = null;
+    try {
+      me = ((_a2 = window.BrasfcOnline) == null ? void 0 : _a2.signedIn()) ? BrasfcOnline.me() || JSON.parse(localStorage.getItem("brasfc-online:perfil") || "null") : null;
+    } catch {
+      me = null;
+    }
+    return BrasfcMobileHome.html({
+      version: APP_VERSION,
+      year: "Temporada " + V2.YEAR,
+      recent: saves[0] || null,
+      recentColors: menuColors(),
+      saves: saves.length,
+      signedIn: !!((_b2 = window.BrasfcOnline) == null ? void 0 : _b2.signedIn()),
+      me,
+      online: navigator.onLine !== false,
+      news: window.BRASFC_CHANGELOG || [],
+      nextgen,
+      catalog: catalog.name,
+      stats: { countries, clubs, players },
+      imported,
+      theme,
+      update: update || {},
+      screenName: ((_c2 = window.UltraPitch) == null ? void 0 : _c2.active()) ? "UltraPitch 2D" : "Modo Clássico"
+    });
+  }
   function home() {
+    if (document.documentElement.dataset.mob && window.BrasfcMobileHome) return mobileHome();
     const catalog = activeCatalog();
     const items = menuItems();
     const focus = items.find((item) => item.id === menuFocus) || items[0];
@@ -40498,7 +41682,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       body = advancedFields(active, team.tactic.freedom || 2) + individualFields(rows, modal.playerId) + '<div class="actions">' + btn("Restaurar instruções do estilo", "tactics-reset", "", "small") + "</div>";
     } else if (modal.type === "options") {
       title = "Opções";
-      body = '<div class="menu-list">' + btn("Exportar backup desta carreira", "backup", saveId, "big") + btn("Carregar outro jogo", "route", "saves", "big") + btn("Voltar ao menu principal", "route", "home", "big") + '<div class="menu-pair">' + btn("Gráficos e animações", "graphics", "", "big") + btn("Tela de jogo", "screen-ui", "", "big") + '</div><div class="menu-pair">' + btn("Histórico de atualizações", "news", "", "big") + "</div></div>" + screenOptions() + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+      body = '<div class="menu-list">' + btn("Exportar backup desta carreira", "backup", saveId, "big") + btn("Carregar outro jogo", "route", "saves", "big") + btn("Voltar ao menu principal", "route", "home", "big") + '<div class="menu-pair">' + btn("Gráficos e animações", "graphics", "", "big") + btn("Tela de jogo", "screen-ui", "", "big") + '</div><div class="menu-pair">' + btn("Histórico de atualizações", "news", "", "big") + "</div></div>" + screenOptions() + optionToggles() + (online && window.BrasfcOnlineMotion ? BrasfcOnlineMotion.optionsHtml() : "") + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
     } else if (modal.type === "fired") {
       const coach = career.coaches[modal.coach];
       const offers = V2.jobsOf(career, modal.coach);
@@ -42694,9 +43878,26 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (career.clubs[id2]) return career.clubs[id2];
     return V2.worldClub(career, id2) ? V2.adoptClub(career, id2) : null;
   }
+  let factsSeen = null;
+  function onlineFacts() {
+    var _a2;
+    const coach = (_a2 = career == null ? void 0 : career.coaches) == null ? void 0 : _a2[online.index], club = coach && career.clubs[coach.clubId];
+    if (!club) {
+      factsSeen = null;
+      return;
+    }
+    const ids = new Set(club.players.map((p) => p.id)), titles = (coach.titles || []).length;
+    const seen = factsSeen;
+    factsSeen = { room: online.id, club: club.id, ids, titles, budget: club.budget };
+    if (!seen || seen.room !== online.id || seen.club !== club.id || !window.BrasfcOnlineMotion) return;
+    const fx = reducedMotion ? null : umx;
+    if (titles > seen.titles) BrasfcOnlineMotion.celebrate("title", ".world-game-club", fx);
+    else if ([...ids].some((id2) => !seen.ids.has(id2))) BrasfcOnlineMotion.celebrate("signing", ".world-game-club", fx);
+    else if ([...seen.ids].some((id2) => !ids.has(id2)) && club.budget > seen.budget) BrasfcOnlineMotion.celebrate("sale", ".world-game-club", fx);
+  }
   let lastPaintKey = "", lastModalKey = "";
   function render() {
-    var _a2, _b2, _c2, _d2, _e2;
+    var _a2, _b2, _c2, _d2, _e2, _f2, _g, _h;
     linkWorld();
     document.documentElement.dataset.theme = theme;
     captionTheme();
@@ -42727,9 +43928,10 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       drawn.get(key2).push(img);
     }
     app.classList.toggle("world-online-page", route === "online");
+    (_d2 = window.BrasfcOnlineMotion) == null ? void 0 : _d2.before(app);
     app.innerHTML = pages[route]();
     if (drawn.size) for (const img of app.querySelectorAll("img")) {
-      const old = (_d2 = drawn.get(img.getAttribute("src"))) == null ? void 0 : _d2.shift();
+      const old = (_e2 = drawn.get(img.getAttribute("src"))) == null ? void 0 : _e2.shift();
       if (!old) continue;
       for (const { name } of [...old.attributes]) if (!img.hasAttribute(name)) old.removeAttribute(name);
       for (const { name, value } of [...img.attributes]) if (old.getAttribute(name) !== value) old.setAttribute(name, value);
@@ -42755,15 +43957,24 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
     }
     motionAfterRender();
+    (_f2 = window.BrasfcOnlineMotion) == null ? void 0 : _f2.after(app, { route, view: route === "career" ? view : "", tab: financeTab + "|" + marketTab + "|" + marketStage });
+    if (modal && online) (_g = window.BrasfcOnlineMotion) == null ? void 0 : _g.modalOrigin(document.querySelector(".modal"));
+    if (online && route === "career") onlineFacts();
+    if (online && route === "career" && view === "lineup" && gridPick) markFit(gridPick, [...app.querySelectorAll(".pitch .slot.on")]);
     if (window.MenuStadium) {
       if (route === "home") MenuStadium.show(menuColors());
       else MenuStadium.hide();
+    }
+    if (window.BrasfcMobileHome) {
+      const mh = route === "home" && app.querySelector(".mh");
+      if (mh) BrasfcMobileHome.mount(mh, { umx: reducedMotion ? null : umx });
+      else BrasfcMobileHome.unmount();
     }
     app.classList.toggle("over-stadium", route === "home");
     storyAfterRender();
     finAfterRender();
     centre.afterRender();
-    if (focus) (_e2 = document.querySelector('[data-input="bid"]')) == null ? void 0 : _e2.focus();
+    if (focus) (_h = document.querySelector('[data-input="bid"]')) == null ? void 0 : _h.focus();
   }
   function saveSummary(id2, state) {
     return {
@@ -46269,6 +47480,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     var _a2;
     return document.documentElement.dataset.calm === "1" || ((_a2 = window.matchMedia) == null ? void 0 : _a2.call(window, "(prefers-reduced-motion: reduce)").matches);
   };
+  function markFit(id2, targets) {
+    if (!online) return;
+    const club = lineupTeam(), player = club == null ? void 0 : club.players.find((p) => p.id === id2);
+    if (!player) return;
+    const grid = V2.gridOf(club, upcoming(club, 1)[0] || null);
+    const pos = Object.fromEntries(V2.gridSlots(Object.keys(grid)).map((slot) => [slot.key, slot.position]));
+    for (const el of targets) {
+      const key2 = el.dataset.key;
+      if (key2 && pos[key2]) el.classList.add("om-" + fitClass(V2.slotFit(player, pos[key2])));
+    }
+  }
+  const unmarkFit = (targets) => targets == null ? void 0 : targets.forEach((el) => el.classList.remove("om-fit-ok", "om-fit-mid", "om-fit-bad"));
   function dropTargets(id2) {
     const club = lineupTeam();
     const grid = V2.gridOf(club, upcoming(club, 1)[0] || null);
@@ -46375,6 +47598,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     drag.origin = rect;
     drag.targets = dropTargets(drag.id);
     drag.targets.forEach((el) => el.classList.add("drop-ok"));
+    markFit(drag.id, drag.targets);
     drag.chip.classList.add("drag-src");
     document.body.classList.add("is-dragging");
     drag.started = true;
@@ -46414,6 +47638,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   function cleanDrag(d) {
     var _a2, _b2;
     (_a2 = d.targets) == null ? void 0 : _a2.forEach((el) => el.classList.remove("drop-ok", "drop-hover"));
+    unmarkFit(d.targets);
     (_b2 = d.chip) == null ? void 0 : _b2.classList.remove("drag-src");
     document.body.classList.remove("is-dragging");
   }
@@ -46639,7 +47864,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       node.dataset.controls = "";
       live.dirty = true;
     }
-    if (route === "setup" || route === "career" && !live && !drag) render();
+    if (route === "setup" || route === "home" || route === "career" && !live && !drag) render();
   });
   window.addEventListener("resize", () => {
     var _a2;

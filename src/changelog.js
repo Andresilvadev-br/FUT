@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.29.0',
+    date: '2026-12-21',
+    title: "Online mais vivo e tela inicial nova no celular",
+    summary: "Tela inicial própria no celular, animações e toques maiores no modo online e empréstimos da liga quitados.",
+    highlights: [],
+    novidades: ["Celular: tela inicial nova, com estádio animado, Jogar Online, continuar carreira e notícias", "Na primeira abertura, o jogo pergunta se você quer jogar em pé ou deitado", "Online: escolha o movimento em Opções (Automático, Desativado, Reduzido, Equilibrado ou Ultra Motion X) e ligue ou desligue a vibração", "Escalação online: ao escolher ou arrastar um jogador, cada vaga mostra se ele encaixa, joga adaptado ou improvisado"],
+    melhorias: ["Online: a tabela mostra quem subiu e quem caiu, e o dinheiro conta até o valor novo", "Online: menu com marcador que desliza e troca de tela pelo lado da aba", "Online no celular e no tablet: botões e áreas de toque maiores e textos mais legíveis", "Online: os empréstimos bancários dos treinadores foram quitados pela liga, sem descontar do caixa"],
+    otimizacoes: ["Online: ações enviadas ao servidor não vão duas vezes com um toque duplo"],
+    correcoes: ["Partida ao vivo online deitado: no intervalo, os botões não ficam mais por cima das reservas"],
+  },
+  {
     version: '2.28.2',
     date: '2026-12-20',
     title: "Transferências sem teto",

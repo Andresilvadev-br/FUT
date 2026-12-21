@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.29.0",
+  "date": "2026-12-21",
+  "title": "Online mais vivo e tela inicial nova no celular",
+  "summary": "Tela inicial própria no celular, animações e toques maiores no modo online e empréstimos da liga quitados.",
+  "items": [
+   "Celular: tela inicial nova, com estádio animado, Jogar Online, continuar carreira e notícias",
+   "Na primeira abertura, o jogo pergunta se você quer jogar em pé ou deitado",
+   "Online: escolha o movimento em Opções (Automático, Desativado, Reduzido, Equilibrado ou Ultra Motion X) e ligue ou desligue a vibração"
+  ]
+ },
+ {
   "version": "2.28.2",
   "date": "2026-12-20",
   "title": "Transferências sem teto",
@@ -27,15 +38,6 @@
    "Finanças agora mostra duas verbas separadas: a de transferências (compras, luvas, empréstimos) e o teto da folha salarial",
    "Reunião com a diretoria: peça mais verba para contratações ou um teto maior para a folha (até 3 por temporada)",
    "Remaneje dinheiro entre as duas verbas a qualquer momento"
-  ]
- },
- {
-  "version": "2.27.2",
-  "date": "2026-12-20",
-  "title": "Contratações online confiáveis",
-  "summary": "No modo online, a compra de jogadores da IA confere o preço com o servidor antes de confirmar.",
-  "items": [
-   "A carreira online se atualiza sozinha quando outro treinador mexe na liga, sem esperar a próxima rodada"
   ]
  }
 ]
