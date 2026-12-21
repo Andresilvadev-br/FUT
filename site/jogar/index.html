@@ -2161,6 +2161,30 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 .fin-fresh .fin-balance-bar i { animation: rkGrow 1s .3s var(--ease-out) both; }
 .fin-forecast em { font-style: normal; color: var(--faint); font-size: .76rem; }
 
+/* verbas da temporada: transferências × folha salarial, bem separadas */
+.fin-budgets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(190px, .6fr); gap: 10px; }
+.fin-budget { position: relative; display: grid; gap: 8px; align-content: start; padding: 14px 16px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--k) 40%, var(--line)); background: color-mix(in srgb, var(--k) 6%, var(--panel)); min-width: 0; overflow: hidden; }
+.fin-budget::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--k); }
+.fin-budget header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fin-budget header .fin-kpi-ico { margin: 0; flex: none; }
+.fin-budget header small { display: block; color: var(--dim); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.fin-budget header b { display: block; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-budget header em { font-style: normal; font-size: .8rem; color: var(--faint); margin-left: 3px; font-weight: 600; }
+.fin-budget p { margin: 0; color: var(--dim); font-size: .78rem; line-height: 1.35; }
+.fin-budget ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.fin-budget li { display: grid; gap: 1px; min-width: 0; }
+.fin-budget li span { color: var(--faint); font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-budget li b { font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-budget li b.positive { color: var(--good); } .fin-budget li b.negative { color: var(--low); }
+.fin-budget.over { border-color: color-mix(in srgb, var(--low) 60%, var(--line)); }
+.fin-budget-board { display: grid; gap: 10px; align-content: space-between; padding: 14px 16px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.fin-budget-board small { display: block; color: var(--dim); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.fin-budget-board b { display: block; font-size: 1.35rem; font-weight: 800; } .fin-budget-board b em { font-style: normal; font-size: .8rem; color: var(--faint); }
+.fin-budget-board span { display: block; color: var(--faint); font-size: .74rem; }
+.fin-budget-board .button { width: 100%; }
+.budget-event h3 { margin: 14px 0 4px; font-size: .95rem; }
+.budget-event .office-opt[disabled] { opacity: .45; cursor: not-allowed; }
+
 /* cards de indicadores (clicáveis) */
 .fin-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .fin-kpi { position: relative; display: grid; gap: 3px; align-content: start; text-align: left; padding: 12px 14px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; overflow: hidden; min-width: 0;
@@ -2744,6 +2768,7 @@ html[data-mob] .mk-acts { grid-template-columns: 78px 66px 96px; gap: 4px; }
 .crest.lite { background: linear-gradient(160deg, #f4f6f9 0%, #d9dfe6 60%, #b8c1cb 100%); border-color: color-mix(in srgb, var(--club) 60%, #9aa4b0); }
 /* Total da rosca das finanças sempre dentro do anel. */
 .fin-center b { max-width: 100%; font-size: clamp(.95rem, 1.2vw + .4rem, 1.3rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .fin-budgets { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fin-budget-board { grid-column: 1 / -1; } }
 </style>
   <style>/* BRASFC V2 · celular.
  * html[data-mob="land"]: celular deitado. Barra de navegação vira um trilho à esquerda, o painel do clube vira
@@ -3073,6 +3098,7 @@ html[data-mob="port"] .prospects { grid-template-columns: repeat(2, minmax(0, 1f
 html[data-mob="port"] .fin-hero { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .fin-hero > div + div { border-left: 0; border-top: 1px solid var(--line); }
 html[data-mob="port"] .fin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html[data-mob="port"] .fin-budgets { grid-template-columns: minmax(0, 1fr) !important; }
 html[data-mob="port"] .finance-grid, html[data-mob="port"] .fin-page > * { grid-template-columns: minmax(0, 1fr) !important; }
 html[data-mob="port"] .board :is(.cards, .training-grid, .job-board, .rk-split, .kit-layout, .slot-grid, .tvx-grid, .coach-markets) { grid-template-columns: minmax(0, 1fr) !important; }
 
@@ -3908,6 +3934,9 @@ html[data-mob="land"] .market-table :is(th, td) { padding-left: 5px; padding-rig
 html[data-mob="land"] .mk-acts > .mk-gap { display: none; }
 html[data-mob="land"] .mk-acts > :nth-child(3) { grid-column: 1 / -1; }
 html[data-mob="land"] .fin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+html[data-mob="land"] .fin-budgets { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html[data-mob="land"] .fin-budget-board { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
+html[data-mob="land"] .fin-budget-board .button { width: auto; }
 html[data-mob="land"] .std-cols { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="land"] .std-rename { flex-wrap: wrap; }
 html[data-mob="land"] .std-rename input { flex-basis: 160px; }
@@ -5092,6 +5121,8 @@ html.online-career[data-mob="port"] .world-game .og-mkf-go {padding-bottom:10px;
 .world-game .fin { --fin-ink:var(--og-ink); color:var(--og-ink); }
 .world-game .fin-hero { border-radius:var(--og-r4); border:1px solid var(--og-line-2); background:linear-gradient(135deg, color-mix(in srgb, var(--club, #1c7f6c) 22%, var(--og-s1)) 0%, var(--og-s1) 55%, var(--og-bg) 100%); box-shadow:0 18px 40px #0007; }
 .world-game .fin-kpi { border-radius:var(--og-r3); border:1px solid var(--og-line); background:var(--og-s1); }
+.world-game .fin-budget, .world-game .fin-budget-board { border-radius:var(--og-r3); }
+.world-game .fin-budget-board { border:1px solid var(--og-line); background:var(--og-s1); }
 .world-game .fin-kpi.on { border-color:var(--og-line-2); box-shadow:none; background:var(--og-s2); }
 .world-game .og-fin-head { margin:0 0 10px; }
 .world-game .fin-tabs { background:var(--og-s1); border:1px solid var(--og-line); border-radius:999px; }
@@ -12562,7 +12593,9 @@ globalThis.V2 = (() => {
     const terms = { ...offer, years: span };
     assertTerms(terms);
     if (terms.salary < demand || (terms.bonus || 0) > Math.max(0, club.budget)) throw Error("Salário recusado ou saldo insuficiente para as luvas.");
+    checkBudgets(state, club, terms.bonus || 0, terms.salary, player.salary);
     if (terms.bonus) cash(club, state.week, "Luvas · " + player.name, -terms.bonus, "salarios");
+    spendBudget(state, club, terms.bonus || 0);
     setPlayerTerms(player, terms);
     return player;
   }
@@ -14654,6 +14687,7 @@ globalThis.V2 = (() => {
     arrangeSeason(state);
     refreshMarketOffers(state);
     seasonOffices(state);
+    seasonBudgets(state);
     if ((_b = state.transferList) == null ? void 0 : _b.length) state.transferList = state.transferList.filter(({ clubId, playerId }) => {
       var _a2;
       return (_a2 = state.clubs[clubId]) == null ? void 0 : _a2.players.some((player) => player.id === playerId && marketEligible(player));
@@ -15176,7 +15210,9 @@ globalThis.V2 = (() => {
     const appeal = moveAppeal(state, player, clubId);
     const bonus = terms.bonus || 0;
     if (!appeal || terms.salary < Math.round(salaryDemand(player) * appeal * 0.95) || club.budget < bonus) throw Error("O salário ou as luvas não foram aceitos.");
+    checkBudgets(state, club, bonus, terms.salary);
     if (bonus) cash(club, state.week, "Luvas · " + player.name, -bonus, "salarios");
+    spendBudget(state, club, bonus);
     setPlayerTerms(player, terms);
     state.freeAgents.splice(state.freeAgents.indexOf(record), 1);
     club.players.push(player);
@@ -15752,6 +15788,8 @@ globalThis.V2 = (() => {
     const price = agreed !== null ? Math.round(agreed) : selling ? Math.round(playerPrice(player) * 0.8) : playerPrice(player);
     const bonus = (terms == null ? void 0 : terms.bonus) || 0;
     if (destination.budget < price + bonus) throw Error("O clube de destino tem saldo insuficiente.");
+    const salary = terms ? Math.round(terms.salary / 100) * 100 : Math.max(player.salary, salaryDemand(player));
+    checkBudgets(state, destination, price + bonus, salary, budgetRelief);
     detachPlayer(origin, player);
     destination.players.push(player);
     nationCache.delete(state);
@@ -15761,10 +15799,13 @@ globalThis.V2 = (() => {
     if (bonus) cash(destination, state.week, "Luvas · " + player.name, -bonus, "salarios");
     cash(origin, state.week, "Venda · " + player.name, price, "vendas");
     cash(destination, state.week, "Contratação · " + player.name, -price, "compras");
+    spendBudget(state, destination, price + bonus);
+    earnBudget(state, origin, price);
     ledger(state, { playerId, name: player.name, from, to, price }, player);
     return { player, price, origin, destination };
   }
   const SWAP_LIMIT = 2;
+  let budgetRelief = 0;
   const SWAP_STARTERS = { GOL: 1, DEF: 4, MEI: 3, ATA: 3 };
   function swapContext(seller, position) {
     const peers = seller.players.filter((peer) => peer.position === position).map((peer) => peer.skill).sort((a, b) => b - a);
@@ -15858,7 +15899,13 @@ globalThis.V2 = (() => {
       const same = counter && counter.ids.length === ids.length && counter.ids.every((id) => ids.includes(id)) && money2 >= counter.money;
       return { accepted: false, total, asking, values, refused, counter: same ? null : counter };
     }
-    const deal = transfer(state, sellerId, buyerId, targetId, false, money2, terms);
+    budgetRelief = players.reduce((sum, player) => sum + player.salary, 0);
+    let deal;
+    try {
+      deal = transfer(state, sellerId, buyerId, targetId, false, money2, terms);
+    } finally {
+      budgetRelief = 0;
+    }
     for (const player of players) {
       detachPlayer(buyer, player);
       clearPlayerMarket(state, buyerId, player.id);
@@ -16211,6 +16258,141 @@ globalThis.V2 = (() => {
     const debt = (club.loans || []).reduce((sum, loan) => sum + loan.principal + loan.interest, 0);
     return Math.round(clamp(82 + (standing.expected - standing.rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0), 5, 100));
   }
+  const BUDGET_MEETINGS = 3;
+  function isCoachClub(state, clubId) {
+    return state.coaches.some((coach) => coach.clubId === clubId);
+  }
+  function budgetDefaults(state, club) {
+    const wages = wagesOf(club), free = club.budget - wages * 8;
+    return {
+      year: state.year,
+      transfer: Math.max(0, Math.round(free * 0.6 / 1e5) * 1e5),
+      wage: Math.round(Math.max(wages * 1.12, typicalPayroll(club) * 1.1) / 1e3) * 1e3,
+      spent: 0,
+      sold: 0,
+      meetings: 0,
+      meetWeek: -9
+    };
+  }
+  function ensureBudgets(state, club) {
+    var _a;
+    if (!club || !isCoachClub(state, club.id)) return null;
+    if (((_a = club.budgets) == null ? void 0 : _a.year) !== state.year) club.budgets = budgetDefaults(state, club);
+    return club.budgets;
+  }
+  function budgetView(state, clubId) {
+    var _a, _b;
+    const club = state.clubs[clubId];
+    if (!club || !isCoachClub(state, clubId)) return null;
+    const budgets = ((_a = club.budgets) == null ? void 0 : _a.year) === state.year ? club.budgets : budgetDefaults(state, club);
+    const coach = state.coaches.find((entry) => entry.clubId === clubId);
+    const board = ((_b = coach == null ? void 0 : coach.office) == null ? void 0 : _b.clubId) === clubId ? Math.round(coach.office.board) : boardConfidence(state, clubId);
+    return {
+      ...budgets,
+      payroll: wagesOf(club),
+      room: budgets.wage - wagesOf(club),
+      cash: club.budget,
+      board,
+      meetingsLeft: Math.max(0, BUDGET_MEETINGS - budgets.meetings),
+      canMeet: budgets.meetings < BUDGET_MEETINGS && budgets.meetWeek !== state.week && !state.complete,
+      rounds: state.complete ? 0 : Math.max(1, state.lastWeek - state.week + 1)
+    };
+  }
+  function checkBudgets(state, club, fee, wage = 0, relief = 0) {
+    const budgets = ensureBudgets(state, club);
+    if (!budgets) return;
+    if (fee > budgets.transfer) throw Error("A verba de transferências não cobre esse valor (resta " + money(Math.max(0, budgets.transfer)) + "). Peça mais verba à diretoria em Finanças.");
+    const before = wagesOf(club), after = before - relief + wage;
+    if (after > before && after > budgets.wage) throw Error("O salário estoura o teto da folha salarial (" + money(budgets.wage * 4) + " por mês). Peça um teto maior à diretoria em Finanças.");
+  }
+  function spendBudget(state, club, fee) {
+    const budgets = ensureBudgets(state, club);
+    if (!budgets || !fee) return;
+    budgets.transfer -= fee;
+    budgets.spent += fee;
+  }
+  function earnBudget(state, club, price) {
+    const budgets = ensureBudgets(state, club);
+    if (!budgets || !price) return;
+    budgets.transfer += price;
+    budgets.sold += price;
+  }
+  function seasonBudgets(state) {
+    for (const coach of state.coaches) {
+      const club = coach.clubId && state.clubs[coach.clubId];
+      if (club) club.budgets = budgetDefaults(state, club);
+    }
+  }
+  function askBoardBudget(state, clubId, kind) {
+    const club = state.clubs[clubId];
+    if (!["transferencias", "folha"].includes(kind)) throw Error("Pedido inválido.");
+    const budgets = ensureBudgets(state, club);
+    if (!budgets) throw Error("Só o clube do treinador pode pedir verba.");
+    if (state.complete) throw Error("A temporada terminou; a diretoria define as verbas da próxima.");
+    if (budgets.meetings >= BUDGET_MEETINGS) throw Error("A diretoria já recebeu você " + BUDGET_MEETINGS + " vezes nesta temporada.");
+    if (budgets.meetWeek === state.week) throw Error("A diretoria já recebeu você nesta rodada.");
+    budgets.meetings++;
+    budgets.meetWeek = state.week;
+    const index = state.coaches.findIndex((coach) => coach.clubId === clubId);
+    const office = index >= 0 ? ensureOffice(state, index) : null;
+    const board = office ? office.board : boardConfidence(state, clubId);
+    const wages = wagesOf(club), rounds = Math.max(1, state.lastWeek - state.week + 1);
+    const free = club.budget - Math.max(0, budgets.transfer) - wages * 6;
+    let granted = 0, reason = "";
+    if (kind === "transferencias") {
+      const wanted = Math.round(Math.max(budgets.transfer * 0.3, club.budget * 0.08, 1e6 * MONEY) / 1e5) * 1e5;
+      granted = Math.max(0, Math.min(wanted, Math.round(free * 0.5 / 1e5) * 1e5));
+      if (granted < Math.min(wanted, 5e5 * MONEY) * 0.5) {
+        granted = 0;
+        reason = "O caixa não comporta mais gastos com contratações agora.";
+      }
+    } else {
+      const wanted = Math.round(budgets.wage * 0.1 / 1e3) * 1e3;
+      granted = Math.max(0, Math.min(wanted, Math.round(free * 0.4 / rounds / 1e3) * 1e3));
+      if (granted < wanted * 0.3) {
+        granted = 0;
+        reason = "Com o caixa atual, a diretoria não aceita aumentar a folha.";
+      }
+    }
+    if (granted) {
+      const chance = clamp((board - 30) / 45, 0.05, 0.95);
+      if (random(state.seed + "|verba|" + state.year + "|" + state.week + "|" + clubId + "|" + kind)() >= chance) {
+        granted = 0;
+        reason = board < 50 ? "A diretoria não confia no trabalho o bastante para liberar mais dinheiro." : "A diretoria preferiu esperar os próximos resultados.";
+      }
+    }
+    if (kind === "transferencias") budgets.transfer += granted;
+    else budgets.wage += granted;
+    const fx = granted ? { board: -1 } : { board: -2 };
+    const text = granted ? kind === "transferencias" ? "Diretoria liberou mais " + money(granted) + " para contratações." : "Diretoria aumentou o teto da folha em " + money(granted * 4) + " por mês." : "Diretoria recusou o pedido de " + (kind === "transferencias" ? "verba para contratações" : "aumento da folha") + ". " + reason;
+    if (office) {
+      nudge(office, fx);
+      officeLog(office, state, text, fx);
+    }
+    state.news.unshift({ week: state.week, text: club.name + ": " + text });
+    return { approved: granted > 0, granted, kind, reason, text, budgets: { ...budgets } };
+  }
+  function shiftBudget(state, clubId, amount) {
+    const club = state.clubs[clubId], budgets = ensureBudgets(state, club);
+    if (!budgets) throw Error("Só o clube do treinador pode remanejar verbas.");
+    if (state.complete) throw Error("A temporada terminou.");
+    if (!Number.isSafeInteger(amount) || !amount) throw Error("Valor inválido.");
+    const rounds = Math.max(1, state.lastWeek - state.week + 1);
+    if (amount > 0) {
+      if (amount > budgets.transfer) throw Error("A verba de transferências não tem esse valor.");
+      const wage2 = Math.floor(amount / rounds / 100) * 100;
+      if (wage2 < 100) throw Error("Valor pequeno demais para mudar a folha.");
+      budgets.transfer -= wage2 * rounds;
+      budgets.wage += wage2;
+      return { transfer: -wage2 * rounds, wage: wage2 };
+    }
+    const wage = Math.floor(-amount / rounds / 100) * 100;
+    if (wage < 100) throw Error("Valor pequeno demais para mudar a folha.");
+    if (budgets.wage - wage < wagesOf(club)) throw Error("O teto não pode ficar abaixo da folha atual.");
+    budgets.wage -= wage;
+    budgets.transfer += wage * rounds;
+    return { transfer: wage * rounds, wage: -wage };
+  }
   const OFFICE_BASE = { board: 70, fans: 62, press: 55, squad: 62 };
   function patienceOf(club) {
     const size = clamp((club.strength - 55) / 30, 0, 1);
@@ -16428,6 +16610,7 @@ globalThis.V2 = (() => {
       if (option === "investimento") {
         const bonus = Math.round(Math.max(2e5 * MONEY, club.budget * 0.06) / 1e3) * 1e3;
         cash(club, state.week, "Aporte da diretoria", bonus, "outros");
+        earnBudget(state, club, bonus);
         if (office.goal) {
           office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? "Ser campeão" : "Terminar entre os " + (office.goal.rank - 1) + " primeiros", promised: true };
           promise({ kind: "posicao", rank: office.goal.rank, text: office.goal.text });
@@ -17735,6 +17918,7 @@ globalThis.V2 = (() => {
     if (!Number.isSafeInteger(option) || option < 0 || option && option < playerPrice(player)) throw Error("O valor da opção deve atingir o valor de mercado.");
     loanCheck(state, origin, player);
     if (destination.players.length >= 35) throw Error("O clube de destino atingiu o limite do elenco.");
+    checkBudgets(state, destination, fee, Math.round(player.salary * Number(share)));
     detachPlayer(origin, player);
     clearPlayerMarket(state, fromId, playerId);
     destination.players.push(player);
@@ -17743,6 +17927,8 @@ globalThis.V2 = (() => {
     if (fee > 0) {
       cash(destination, state.week, "Taxa de empréstimo · " + player.name, -fee, "compras");
       cash(origin, state.week, "Taxa de empréstimo · " + player.name, fee, "vendas");
+      spendBudget(state, destination, fee);
+      earnBudget(state, origin, fee);
     }
     ledger(state, { playerId: player.id, name: player.name, from: fromId, to: toId, price: fee, loan: true }, player);
     return player;
@@ -17757,6 +17943,7 @@ globalThis.V2 = (() => {
     requireMarket(state, destination);
     if (!Number.isSafeInteger(option) || option < 0 || option && option < playerPrice(player)) throw Error("O valor da opção deve atingir o valor de mercado.");
     loanCheck(state, owner, player);
+    checkBudgets(state, destination, fee, Math.round(player.salary * Number(share)));
     state.loanTalks || (state.loanTalks = {});
     const key = state.year + "-" + state.week;
     if (state.loanTalks[player.id] === key) throw Error("O " + owner.name + " já respondeu sobre esse jogador nesta rodada.");
@@ -17776,8 +17963,12 @@ globalThis.V2 = (() => {
     if (!owner || !loan.option || loan.year !== state.year || player.retiring) throw Error("Opção de compra indisponível.");
     requireMarket(state, club);
     if (club.budget < loan.option) throw Error("Saldo insuficiente para exercer a opção de compra.");
+    const salary = Math.max(player.salary, salaryDemand(player));
+    checkBudgets(state, club, loan.option, salary, Math.round(player.salary * loan.share));
     cash(club, state.week, "Opção de compra · " + player.name, -loan.option, "compras");
     cash(owner, state.week, "Venda · " + player.name, loan.option, "vendas");
+    spendBudget(state, club, loan.option);
+    earnBudget(state, owner, loan.option);
     setPlayerTerms(player, { salary: Math.max(player.salary, salaryDemand(player)), years: 2 });
     delete player.loan;
     ledger(state, { playerId: player.id, name: player.name, from: owner.id, to: clubId, price: loan.option }, player);
@@ -17885,6 +18076,9 @@ globalThis.V2 = (() => {
     convinceToStay,
     acceptRetirement,
     boardConfidence,
+    budgetView,
+    askBoardBudget,
+    shiftBudget,
     boardStatus,
     officeView,
     answerPress,
@@ -21248,6 +21442,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.28.0",
+    date: "2026-12-20",
+    title: "Verbas da diretoria",
+    summary: "Verba de transferências e teto da folha salarial separados, com reunião com a diretoria para pedir mais.",
+    highlights: [],
+    novidades: ["Finanças agora mostra duas verbas separadas: a de transferências (compras, luvas, empréstimos) e o teto da folha salarial", "Reunião com a diretoria: peça mais verba para contratações ou um teto maior para a folha (até 3 por temporada)", "Remaneje dinheiro entre as duas verbas a qualquer momento"],
+    melhorias: ["Vendas reforçam a verba de transferências", "A janela de oferta mostra a verba disponível e a folga na folha"],
+    otimizacoes: [],
+    correcoes: []
+  },
   {
     version: "2.27.2",
     date: "2026-12-20",
@@ -37814,7 +38019,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.27.2", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.28.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -39715,7 +39920,33 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     finFresh = false;
     const kpi = (target, kind, label, value, sub, cls = "", extra = "") => '<button type="button" class="fin-kpi' + (target === tab ? " on" : "") + '" data-umx-press data-action="finance-tab" data-value="' + target + '" style="--k:' + finColor(kind) + '"><span class="fin-kpi-ico">' + finIcon(kind, 18) + "</span><small>" + label + "</small>" + value + '<em class="' + cls + '">' + sub + "</em>" + extra + "</button>";
     const pctOf = (a, b) => b ? Math.round(a / b * 100) : 0;
-    return (online ? '<div class="board-head og-fin-head"><h1>Finanças</h1></div>' : "") + '<div class="fin' + (fresh ? " fin-fresh" : "") + '"><section class="fin-hero tone-' + health.tone + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="fin-balance"><small>Saldo em caixa</small>' + countMoney(club.budget, club.budget < 0 ? "negative" : "") + '<span class="fin-delta ' + (delta >= 0 ? "up" : "down") + '">' + (delta ? (delta > 0 ? "▲ +" : "▼ ") + short(delta) + " na última rodada" : "Sem variação") + "</span>" + finSpark(club) + '</div><div class="fin-health"><span class="fin-gauge" style="--v:' + health.score + '"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="' + health.score + ' 100" transform="rotate(-90 60 60)"/></svg><b>' + health.score + "</b><small>de 100</small></span><div><small>Saúde financeira</small><strong>" + health.label + "</strong><p>" + esc(health.tip) + '</p></div></div><div class="fin-forecast"><small>Projeção no fim da temporada</small>' + countMoney(projection.projected, projection.projected < 0 ? "negative" : "positive") + '<div class="fin-flow"><span><i class="in"></i>Entra ' + short(projection.income) + '/rodada</span><span><i class="out"></i>Sai ' + short(projection.recurring) + '/rodada</span></div><div class="fin-balance-bar"><i class="in" style="flex:' + Math.max(1, projection.income) + '"></i><i class="out" style="flex:' + Math.max(1, projection.recurring) + '"></i></div><em>' + count(projection.rounds, "rodada restante", "rodadas restantes") + (health.debt ? " · dívida " + short(health.debt) : "") + '</em></div></section><div class="fin-kpis">' + kpi("resumo", "vendas", "Receitas na temporada", countMoney(income, "positive", "short"), pctOf(income, income - costs) + "% do movimento", "positive") + kpi("resumo", "compras", "Despesas na temporada", countMoney(costs, "negative", "short"), "resultado " + (income + costs >= 0 ? "+" : "") + short(income + costs), income + costs >= 0 ? "positive" : "negative") + kpi("contratos", "salarios", "Folha mensal", countMoney(monthly(V2.wagesOf(club)), "", "short"), expiring ? count(expiring, "contrato vencendo", "contratos vencendo") : "Contratos em dia", expiring ? "negative" : "", alerts.contratos ? '<i class="alert-dot"></i>' : "") + kpi("estadio", "bilheteria", "Público médio", '<b class="fin-count">' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>", "ingresso " + money(V2.ticketPrice(club)), "", avg ? bar(avg, V2.capacityOf(club)) : "") + kpi("patrocinio", "patrocinio", "Patrocínios", '<b class="fin-count">' + short(sponsorTotal) + "</b>", "por rodada · " + count(sponsorDeals.length, "marca", "marcas") + " na camisa", alerts.patrocinio ? "negative" : "", alerts.patrocinio ? '<i class="alert-dot"></i>' : "") + kpi("emprestimos", "emprestimos", "Dívida bancária", countMoney(health.debt, health.debt ? "negative" : "", "short"), "limite " + short(V2.loanLimit(career, club)), "") + '</div><nav class="fin-tabs" style="--n:' + Object.keys(financeTabs).length + ";--at:" + Object.keys(financeTabs).indexOf(tab) + '"><span class="fin-tab-glider"></span>' + Object.entries(financeTabs).map(([id2, label]) => '<button type="button" class="fin-tab' + (id2 === tab ? " on" : "") + '" data-action="finance-tab" data-value="' + id2 + '">' + finIcon(FIN_TAB_ICONS[id2], 16) + "<span>" + label + "</span>" + (alerts[id2] ? '<i class="alert-dot"></i>' : "") + "</button>").join("") + '</nav><div class="fin-page" data-tab="' + tab + '">' + views2[tab](club) + "</div></div>";
+    return (online ? '<div class="board-head og-fin-head"><h1>Finanças</h1></div>' : "") + '<div class="fin' + (fresh ? " fin-fresh" : "") + '"><section class="fin-hero tone-' + health.tone + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '"><div class="fin-balance"><small>Saldo em caixa</small>' + countMoney(club.budget, club.budget < 0 ? "negative" : "") + '<span class="fin-delta ' + (delta >= 0 ? "up" : "down") + '">' + (delta ? (delta > 0 ? "▲ +" : "▼ ") + short(delta) + " na última rodada" : "Sem variação") + "</span>" + finSpark(club) + '</div><div class="fin-health"><span class="fin-gauge" style="--v:' + health.score + '"><svg viewBox="0 0 120 120"><circle class="track" cx="60" cy="60" r="50"/><circle class="fill" cx="60" cy="60" r="50" pathLength="100" stroke-dasharray="' + health.score + ' 100" transform="rotate(-90 60 60)"/></svg><b>' + health.score + "</b><small>de 100</small></span><div><small>Saúde financeira</small><strong>" + health.label + "</strong><p>" + esc(health.tip) + '</p></div></div><div class="fin-forecast"><small>Projeção no fim da temporada</small>' + countMoney(projection.projected, projection.projected < 0 ? "negative" : "positive") + '<div class="fin-flow"><span><i class="in"></i>Entra ' + short(projection.income) + '/rodada</span><span><i class="out"></i>Sai ' + short(projection.recurring) + '/rodada</span></div><div class="fin-balance-bar"><i class="in" style="flex:' + Math.max(1, projection.income) + '"></i><i class="out" style="flex:' + Math.max(1, projection.recurring) + '"></i></div><em>' + count(projection.rounds, "rodada restante", "rodadas restantes") + (health.debt ? " · dívida " + short(health.debt) : "") + "</em></div></section>" + budgetBand(club) + '<div class="fin-kpis">' + kpi("resumo", "vendas", "Receitas na temporada", countMoney(income, "positive", "short"), pctOf(income, income - costs) + "% do movimento", "positive") + kpi("resumo", "compras", "Despesas na temporada", countMoney(costs, "negative", "short"), "resultado " + (income + costs >= 0 ? "+" : "") + short(income + costs), income + costs >= 0 ? "positive" : "negative") + kpi("contratos", "salarios", "Folha mensal", countMoney(monthly(V2.wagesOf(club)), "", "short"), expiring ? count(expiring, "contrato vencendo", "contratos vencendo") : "Contratos em dia", expiring ? "negative" : "", alerts.contratos ? '<i class="alert-dot"></i>' : "") + kpi("estadio", "bilheteria", "Público médio", '<b class="fin-count">' + (avg ? avg.toLocaleString("pt-BR") : "—") + "</b>", "ingresso " + money(V2.ticketPrice(club)), "", avg ? bar(avg, V2.capacityOf(club)) : "") + kpi("patrocinio", "patrocinio", "Patrocínios", '<b class="fin-count">' + short(sponsorTotal) + "</b>", "por rodada · " + count(sponsorDeals.length, "marca", "marcas") + " na camisa", alerts.patrocinio ? "negative" : "", alerts.patrocinio ? '<i class="alert-dot"></i>' : "") + kpi("emprestimos", "emprestimos", "Dívida bancária", countMoney(health.debt, health.debt ? "negative" : "", "short"), "limite " + short(V2.loanLimit(career, club)), "") + '</div><nav class="fin-tabs" style="--n:' + Object.keys(financeTabs).length + ";--at:" + Object.keys(financeTabs).indexOf(tab) + '"><span class="fin-tab-glider"></span>' + Object.entries(financeTabs).map(([id2, label]) => '<button type="button" class="fin-tab' + (id2 === tab ? " on" : "") + '" data-action="finance-tab" data-value="' + id2 + '">' + finIcon(FIN_TAB_ICONS[id2], 16) + "<span>" + label + "</span>" + (alerts[id2] ? '<i class="alert-dot"></i>' : "") + "</button>").join("") + '</nav><div class="fin-page" data-tab="' + tab + '">' + views2[tab](club) + "</div></div>";
+  }
+  function budgetBand(club) {
+    var _a2;
+    const view2 = (_a2 = V2.budgetView) == null ? void 0 : _a2.call(V2, career, club.id);
+    if (!view2) return "";
+    const left = Math.max(0, view2.transfer), used = view2.spent, room = view2.room;
+    const wagePct = view2.wage ? Math.min(100, Math.round(view2.payroll / view2.wage * 100)) : 0;
+    const transferPct = left + used ? Math.round(used / (left + used) * 100) : 0;
+    return '<section class="fin-budgets" aria-label="Verbas da temporada"><div class="fin-budget transfer" style="--k:' + finColor("compras") + '"><header><span class="fin-kpi-ico">' + finIcon("compras", 18) + "</span><div><small>Verba de transferências</small><b>" + money(left) + "</b></div></header><p>Para taxas de compra, luvas, empréstimos e opções de compra. Vendas voltam para esta verba.</p>" + bar(used, left + used || 1, transferPct >= 90 ? "low" : transferPct >= 60 ? "mid" : "good") + "<ul><li><span>Gasto na temporada</span><b>" + short(used) + "</b></li><li><span>Reforço com vendas</span><b>" + short(view2.sold) + "</b></li><li><span>Usado</span><b>" + transferPct + '%</b></li></ul></div><div class="fin-budget wage' + (room < 0 ? " over" : "") + '" style="--k:' + finColor("salarios") + '"><header><span class="fin-kpi-ico">' + finIcon("salarios", 18) + "</span><div><small>Teto da folha salarial</small><b>" + money(monthly(view2.wage)) + "<em>/mês</em></b></div></header><p>Soma dos salários que o elenco pode ter. Contratações e renovações que passem do teto são barradas.</p>" + bar(view2.payroll, view2.wage || 1, wagePct >= 98 ? "low" : wagePct >= 85 ? "mid" : "good") + "<ul><li><span>Folha atual</span><b>" + short(monthly(view2.payroll)) + "/mês</b></li><li><span>" + (room >= 0 ? "Folga" : "Acima do teto") + '</span><b class="' + (room >= 0 ? "positive" : "negative") + '">' + short(monthly(Math.abs(room))) + "/mês</b></li><li><span>Ocupado</span><b>" + wagePct + '%</b></li></ul></div><div class="fin-budget-board"><div><small>Diretoria</small><b>' + view2.board + "<em>/100</em></b><span>" + (view2.meetingsLeft ? count(view2.meetingsLeft, "reunião disponível", "reuniões disponíveis") + " nesta temporada" : "Sem reuniões nesta temporada") + "</span></div>" + btn("Reunião com a diretoria", "budget-board", "", "primary") + "</div></section>";
+  }
+  function budgetFacts(club) {
+    var _a2;
+    const view2 = (_a2 = V2.budgetView) == null ? void 0 : _a2.call(V2, career, club.id);
+    return view2 ? "<li><span>Verba de transferências</span><b>" + words(Math.max(0, view2.transfer)) + '</b></li><li><span>Folga na folha salarial</span><b class="' + (view2.room > 0 ? "" : "negative") + '">' + (view2.room > 0 ? words(monthly(view2.room)) + " por mês" : "teto atingido") + "</b></li>" : "";
+  }
+  function budgetBoardModal(club) {
+    var _a2;
+    const view2 = (_a2 = V2.budgetView) == null ? void 0 : _a2.call(V2, career, club.id);
+    if (!view2) return "";
+    const rounds = view2.rounds || 1;
+    const opt = (action, value, label, text, off) => '<button type="button" class="office-opt"' + (off ? " disabled" : "") + ' data-action="' + action + '" data-value="' + value + '"><b>' + label + "</b><small>" + text + "</small></button>";
+    const meet = !view2.canMeet;
+    const why = view2.meetingsLeft ? "A diretoria já recebeu você nesta rodada. Volte depois do próximo jogo." : "As reuniões desta temporada acabaram. As verbas são redefinidas na próxima.";
+    const step = Math.max(1e5, Math.round(view2.transfer * 0.1 / 1e5) * 1e5);
+    const stepWage = Math.floor(step / rounds / 100) * 100;
+    return '<div class="career-event office-event budget-event"><p>Confiança da diretoria: <b>' + view2.board + '/100</b>. Com confiança alta e caixa folgado, o pedido costuma sair; com o caixa apertado, a resposta é não. Cada pedido gasta um pouco da paciência da diretoria.</p><ul class="facts"><li><span>Verba de transferências</span><b>' + money(Math.max(0, view2.transfer)) + "</b></li><li><span>Teto da folha</span><b>" + money(monthly(view2.wage)) + "/mês</b></li><li><span>Folha atual</span><b>" + money(monthly(view2.payroll)) + "/mês</b></li><li><span>Caixa</span><b>" + money(view2.cash) + "</b></li></ul><h3>Pedir à diretoria</h3>" + (meet ? '<p class="muted">' + why + "</p>" : '<p class="muted">' + count(view2.meetingsLeft, "reunião restante", "reuniões restantes") + " nesta temporada (uma por rodada).</p>") + '<div class="office-opts">' + opt("budget-ask", "transferencias", "Pedir mais verba para contratações", "Aumenta a verba de transferências se o caixa permitir.", meet) + opt("budget-ask", "folha", "Pedir um teto maior para a folha", "Libera espaço para salários maiores e mais contratações.", meet) + '</div><h3>Remanejar entre as verbas</h3><p class="muted">Sem reunião: o valor vale até o fim da temporada (' + count(rounds, "rodada", "rodadas") + ').</p><div class="office-opts">' + opt("budget-shift", String(stepWage * rounds), "Transferências → folha", "Tira " + short(stepWage * rounds) + " da verba de transferências e sobe o teto em " + short(monthly(stepWage)) + "/mês.", stepWage < 100 || view2.transfer < stepWage * rounds) + opt("budget-shift", String(-stepWage * rounds), "Folha → transferências", "Baixa o teto em " + short(monthly(stepWage)) + "/mês e devolve " + short(stepWage * rounds) + " à verba de transferências.", stepWage < 100 || view2.room < stepWage) + '</div><div class="actions spaced">' + btn("Fechar", "close-modal") + "</div></div>";
   }
   function finAfterRender() {
     const root = document.querySelector(".fin.fin-fresh");
@@ -40326,6 +40557,13 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const arrow = (fx) => Object.entries(fx || {}).filter(([, v]) => Math.abs(v) >= 1).map(([key2, v]) => '<i class="' + (v > 0 ? "up" : "down") + '">' + OFFICE_LABEL[key2] + (v > 0 ? " ▲" : " ▼") + "</i>").join("");
       title = press ? "Entrevista coletiva" : pend.title;
       body = '<div class="career-event office-event">' + (press ? '<p class="press-q"><span aria-hidden="true">🎙️</span> ' + esc(pend.question) + "</p>" : "<p>" + esc(pend.text) + "</p>") + '<div class="office-opts">' + pend.options.map((option2) => '<button type="button" class="office-opt" data-action="office-answer" data-value="' + option2.id + '"><b>' + esc(option2.label) + "</b><small>" + esc(option2.text) + "</small>" + (press ? '<span class="office-fx">' + arrow(V2.stanceEffect(pend.topic, option2.id)) + "</span>" : "") + "</button>").join("") + "</div>" + officeMeters(office) + '<div class="actions spaced">' + btn(press ? "Não falar agora" : "Decidir depois", "close-modal") + "</div></div>";
+    } else if (modal.type === "budget-board") {
+      title = "Reunião com a diretoria";
+      body = budgetBoardModal(club);
+      if (!body) {
+        modal = null;
+        return "";
+      }
     } else if (modal.type === "alert") {
       title = modal.title;
       body = '<div class="career-event"><p>' + esc(modal.text) + '</p><div class="actions spaced">' + (modal.go ? btn("Ver agora", "alert-ok", modal.go, "primary") + btn("Depois", "alert-ok") : btn("Entendi", "alert-ok", "", "primary")) + "</div></div>";
@@ -40348,7 +40586,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       const owner = career.clubs[modal.from];
       title = "Pedir emprestado";
-      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + esc(owner.name) + " · Força " + F(player.skill) + " · " + player.age + ' anos</small></div><ul class="facts"><li><span>Salário/mês</span><b>' + money(monthly(player.salary)) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li><li><span>Seu saldo</span><b>" + money(club.budget) + '</b></li></ul><div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map((share) => option(share, pct(share) + " · " + money(monthly(player.salary * share)) + "/mês", modal.share)).join("") + '</select></label><label class="field">Taxa de empréstimo (R$)' + moneyField("borrow-fee", modal.fee || 0) + '</label></div><label class="field">Opção de compra (R$)' + moneyField("borrow-option", modal.option || 0) + '</label><p class="muted">Até o fim da temporada. O ' + esc(owner.name) + " não cede titulares e responde uma vez por rodada.</p>" + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar pedido", "borrow-send", "", "primary") + btn("Cancelar", "close-modal") + "</div></div>";
+      body = '<div class="offer"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + "</span><b>" + esc(player.name) + "</b><small>" + esc(owner.name) + " · Força " + F(player.skill) + " · " + player.age + ' anos</small></div><ul class="facts"><li><span>Salário/mês</span><b>' + money(monthly(player.salary)) + "</b></li><li><span>Valor de mercado</span><b>" + money(V2.playerPrice(player)) + "</b></li><li><span>Seu saldo</span><b>" + money(club.budget) + "</b></li>" + budgetFacts(club) + '</ul><div class="two-col"><label class="field">Você paga do salário<select data-input="borrow-share">' + V2.LOAN_SHARES.map((share) => option(share, pct(share) + " · " + money(monthly(player.salary * share)) + "/mês", modal.share)).join("") + '</select></label><label class="field">Taxa de empréstimo (R$)' + moneyField("borrow-fee", modal.fee || 0) + '</label></div><label class="field">Opção de compra (R$)' + moneyField("borrow-option", modal.option || 0) + '</label><p class="muted">Até o fim da temporada. O ' + esc(owner.name) + " não cede titulares e responde uma vez por rodada.</p>" + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar pedido", "borrow-send", "", "primary") + btn("Cancelar", "close-modal") + "</div></div>";
     } else if (modal.type === "skipped") {
       const weeks = modal.weeks;
       title = weeks.length > 1 ? "Rodadas simuladas" : "Rodada simulada";
@@ -40426,7 +40664,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       const a = attrs(player), { asking, appeal, demand } = dealTerms(player, modal.from), market2 = V2.playerPrice(player);
       const bid = modal.bid ?? asking, salary = modal.salary || Math.max(player.salary, demand);
       const quick = [[0.85, "−15%"], [0.95, "−5%"], [1, "Preço pedido"], [1.1, "+10%"], [1.25, "+25%"]];
-      body = '<div class="offer"><div class="offer-player big">' + crest(owner, "large") + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + "</span><b>" + esc(player.name) + "</b></div><small>" + esc(owner.name) + " · " + player.age + " anos · " + esc(a.traits.join(" / ")) + '</small></div><b class="op-ovr">' + F(player.skill) + '</b></div><ul class="facts"><li><span>Valor de mercado</span><b>' + words(market2) + "</b></li><li><span>O " + esc(owner.name) + " pede</span><b>" + words(asking) + "</b></li><li><span>Seu saldo</span><b>" + words(club.budget) + "</b></li><li><span>Salário que ele pede para vir</span><b>" + (appeal ? words(demand * 4) + " por mês" : "—") + "</b></li></ul>" + (player.releaseClause ? '<p class="hint">Multa prevista no contrato · ' + money(player.releaseClause) + "</p>" : "") + (!appeal ? '<p class="notice">' + esc(player.name) + " não aceita jogar no " + esc(club.name) + ": o time é fraco demais para ele.</p>" : appeal > 1.05 ? '<p class="hint">Seu time é mais fraco do que ele está acostumado: ele pede ' + Math.round((appeal - 1) * 100) + "% a mais de salário para vir.</p>" : "") + '<label class="field money-field"><span>Quanto você paga ao ' + esc(owner.name) + '</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid" value="' + grouped.format(bid) + '"></div><small class="readout" id="bid-words"></small></label><div class="quick">' + quick.map(([k, label]) => btn(label, "bid-quick", k, "small")).join("") + "</div>" + (isHuman(modal.from) ? "" : swapPicker(club, owner)) + '<div class="two-col"><label class="field money-field"><span>Salário mensal do jogador</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid-salary" value="' + grouped.format(Math.round(salary * 4)) + '"></div><small class="readout" id="salary-words"></small></label><label class="field"><span>Duração do contrato</span><select data-input="bid-years">' + [1, 2, 3, 4].map((years) => option(years, count(years, "temporada", "temporadas") + " além desta", modal.years || 3)).join("") + '</select><small class="readout">Contrato de 3 ou mais temporadas: ele pede 5% a mais.</small></label></div><div class="quick">' + btn("Dar o que ele pede", "salary-quick", 1, "small") + btn("+10% de salário", "salary-quick", 1.1, "small") + "</div>" + extraContractFields(modal.terms) + '<p class="chance" id="bid-chance"></p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar oferta", "bid", "", "primary", !appeal) + (player.releaseClause ? btn("Pagar multa", "bid", "clause", "small", !appeal || player.releaseClause > club.budget) : "") + btn("Cancelar", "close-modal") + "</div></div>";
+      body = '<div class="offer"><div class="offer-player big">' + crest(owner, "large") + '<div><div class="op-name"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + "</span><b>" + esc(player.name) + "</b></div><small>" + esc(owner.name) + " · " + player.age + " anos · " + esc(a.traits.join(" / ")) + '</small></div><b class="op-ovr">' + F(player.skill) + '</b></div><ul class="facts"><li><span>Valor de mercado</span><b>' + words(market2) + "</b></li><li><span>O " + esc(owner.name) + " pede</span><b>" + words(asking) + "</b></li><li><span>Seu saldo</span><b>" + words(club.budget) + "</b></li>" + budgetFacts(club) + "<li><span>Salário que ele pede para vir</span><b>" + (appeal ? words(demand * 4) + " por mês" : "—") + "</b></li></ul>" + (player.releaseClause ? '<p class="hint">Multa prevista no contrato · ' + money(player.releaseClause) + "</p>" : "") + (!appeal ? '<p class="notice">' + esc(player.name) + " não aceita jogar no " + esc(club.name) + ": o time é fraco demais para ele.</p>" : appeal > 1.05 ? '<p class="hint">Seu time é mais fraco do que ele está acostumado: ele pede ' + Math.round((appeal - 1) * 100) + "% a mais de salário para vir.</p>" : "") + '<label class="field money-field"><span>Quanto você paga ao ' + esc(owner.name) + '</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid" value="' + grouped.format(bid) + '"></div><small class="readout" id="bid-words"></small></label><div class="quick">' + quick.map(([k, label]) => btn(label, "bid-quick", k, "small")).join("") + "</div>" + (isHuman(modal.from) ? "" : swapPicker(club, owner)) + '<div class="two-col"><label class="field money-field"><span>Salário mensal do jogador</span><div class="money-input"><i>R$</i><input type="text" inputmode="numeric" data-input="bid-salary" value="' + grouped.format(Math.round(salary * 4)) + '"></div><small class="readout" id="salary-words"></small></label><label class="field"><span>Duração do contrato</span><select data-input="bid-years">' + [1, 2, 3, 4].map((years) => option(years, count(years, "temporada", "temporadas") + " além desta", modal.years || 3)).join("") + '</select><small class="readout">Contrato de 3 ou mais temporadas: ele pede 5% a mais.</small></label></div><div class="quick">' + btn("Dar o que ele pede", "salary-quick", 1, "small") + btn("+10% de salário", "salary-quick", 1.1, "small") + "</div>" + extraContractFields(modal.terms) + '<p class="chance" id="bid-chance"></p>' + (modal.message ? '<p class="notice">' + esc(modal.message) + "</p>" : "") + '<div class="actions spaced">' + btn("Enviar oferta", "bid", "", "primary", !appeal) + (player.releaseClause ? btn("Pagar multa", "bid", "clause", "small", !appeal || player.releaseClause > club.budget) : "") + btn("Cancelar", "close-modal") + "</div></div>";
       queueMicrotask(offerReadout);
     } else if (modal.type === "oc-counter") {
       const offer = ocOffers().find((o) => o.id === modal.id);
@@ -42842,6 +43080,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     "hireFreeAgent",
     "exerciseLoanOption",
     "actMarketOffer",
+    "askBoardBudget",
+    "shiftBudget",
     "setAutoRenew",
     "setAssistantSubs",
     "leaveNation",
@@ -42859,7 +43099,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "92bc3058e9742fce";
+  const ENGINE_HASH = "801b11380d68c159";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
@@ -45177,6 +45417,24 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         await remember(true);
         render();
         announce(answer.stays ? player.name + " aceitou jogar mais uma temporada!" : player.name + " agradeceu, mas manteve a decisão de se aposentar.", !answer.stays);
+        break;
+      }
+      case "budget-board":
+        modal = { type: "budget-board" };
+        render();
+        break;
+      case "budget-ask": {
+        const answer = await V2.askBoardBudget(career, selectedClub().id, value);
+        await remember(true);
+        render();
+        announce(answer.text, !answer.approved);
+        break;
+      }
+      case "budget-shift": {
+        const moved2 = await V2.shiftBudget(career, selectedClub().id, Number(value));
+        await remember(true);
+        render();
+        announce(moved2.wage > 0 ? "Teto da folha +" + short(monthly(moved2.wage)) + "/mês; verba de transferências " + short(moved2.transfer) + "." : "Verba de transferências +" + short(moved2.transfer) + "; teto da folha " + short(monthly(moved2.wage)) + "/mês.");
         break;
       }
       case "office-answer": {

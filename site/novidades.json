@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.28.0",
+  "date": "2026-12-20",
+  "title": "Verbas da diretoria",
+  "summary": "Verba de transferências e teto da folha salarial separados, com reunião com a diretoria para pedir mais.",
+  "items": [
+   "Finanças agora mostra duas verbas separadas: a de transferências (compras, luvas, empréstimos) e o teto da folha salarial",
+   "Reunião com a diretoria: peça mais verba para contratações ou um teto maior para a folha (até 3 por temporada)",
+   "Remaneje dinheiro entre as duas verbas a qualquer momento"
+  ]
+ },
+ {
   "version": "2.27.2",
   "date": "2026-12-20",
   "title": "Contratações online confiáveis",
@@ -25,12 +36,5 @@
    "Carreiras salvas e ligas online são convertidas automaticamente uma única vez, sem perder nada",
    "Valor dos jogadores com curva mais suave no topo"
   ]
- },
- {
-  "version": "2.26.13",
-  "date": "2026-12-20",
-  "title": "Sincronização online sem avisos falsos",
-  "summary": "O aviso de resultado só aparece quando a rodada termina de verdade, e a sincronização não tira mais o treinador da tela em que está.",
-  "items": []
  }
 ]

@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.28.0',
+    date: '2026-12-20',
+    title: "Verbas da diretoria",
+    summary: "Verba de transferências e teto da folha salarial separados, com reunião com a diretoria para pedir mais.",
+    highlights: [],
+    novidades: ["Finanças agora mostra duas verbas separadas: a de transferências (compras, luvas, empréstimos) e o teto da folha salarial", "Reunião com a diretoria: peça mais verba para contratações ou um teto maior para a folha (até 3 por temporada)", "Remaneje dinheiro entre as duas verbas a qualquer momento"],
+    melhorias: ["Vendas reforçam a verba de transferências", "A janela de oferta mostra a verba disponível e a folga na folha"],
+    otimizacoes: [],
+    correcoes: [],
+  },
+  {
     version: '2.27.2',
     date: '2026-12-20',
     title: "Contratações online confiáveis",
