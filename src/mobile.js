@@ -110,6 +110,7 @@ globalThis.BRASFCMobile = (() => {
 
   // Botão Voltar do Android: fecha o que estiver aberto (grade, gaveta, janela). Devolve false se não havia nada.
   function back() {
+    if (window.BrasfcMobileHome?.back()) return true;
     if (document.querySelector('.mob-more')) { more(false); return true; }
     if (root.classList.contains('drawer-open')) { drawer(false); return true; }
     const open = document.querySelector('.upd-root, .cine-settings, .modal-back, .gs-back, .bf-subs');

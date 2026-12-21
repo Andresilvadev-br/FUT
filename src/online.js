@@ -22,6 +22,7 @@ globalThis.BrasfcOnline = (() => {
   function saveSession(data) {
     session = data ? { accessToken: data.accessToken, refreshToken: data.refreshToken, accountId: data.accountId, expiresAt: Date.now() + (data.expiresIn - 60) * 1000 } : null;
     write(KEY, session);
+    if (!session) write('brasfc-online:perfil', null);
   }
   async function raw(method, path, { body, binary, headers = {}, auth = true } = {}) {
     const h = { ...headers };
@@ -84,7 +85,7 @@ globalThis.BrasfcOnline = (() => {
     if (!session) { ui.loaded = true; return; }
     try {
       const [me, cloud, devs] = await Promise.all([call('GET', '/v1/me'), call('GET', '/v1/saves'), call('GET', '/v1/auth/devices')]);
-      ui.me = me.data; ui.cloud = cloud.data.saves; ui.limits = cloud.data.limits; ui.devices = devs.data.devices;
+      ui.me = me.data; write('brasfc-online:perfil', me.data ? { displayName: me.data.displayName, username: me.data.username } : null); ui.cloud = cloud.data.saves; ui.limits = cloud.data.limits; ui.devices = devs.data.devices;
     } catch (error) { if (!ui.offline) throw error; }
     finally { ui.loaded = true; }
   }

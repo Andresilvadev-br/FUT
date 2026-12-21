@@ -387,7 +387,20 @@
     return '<span class="fc-kicker">' + esc(item.kicker) + '</span><h2>' + esc(item.title) + '</h2><p>' + esc(item.text) + '</p>' +
       '<span class="fc-press">' + btn((item.id === 'continue' ? 'Continuar carreira' : 'Abrir') + ' ›', item.action, item.value, 'primary') + '</span>';
   }
+  // Celular: tela inicial própria (mobile-home.js), com os mesmos destinos do menu do computador.
+  function mobileHome() {
+    const catalog = activeCatalog();
+    const [countries, , clubs, players] = stats(catalog);
+    const ng = window.BrasfcNextGen;
+    const nextgen = ng ? { action: ng.done() === ng.total && window.BrasfcNextGenTour ? 'nextgen-tour' : 'nextgen', sub: ng.done() === ng.total ? 'Reveja as ' + ng.total + ' etapas' : ng.done() + ' de ' + ng.total + ' etapas' } : null;
+    let me = null;
+    try { me = window.BrasfcOnline?.signedIn() ? BrasfcOnline.me() || JSON.parse(localStorage.getItem('brasfc-online:perfil') || 'null') : null; } catch { me = null; }
+    return BrasfcMobileHome.html({ version: APP_VERSION, year: 'Temporada ' + V2.YEAR, recent: saves[0] || null, recentColors: menuColors(), saves: saves.length,
+      signedIn: !!window.BrasfcOnline?.signedIn(), me, online: navigator.onLine !== false, news: window.BRASFC_CHANGELOG || [], nextgen,
+      catalog: catalog.name, stats: { countries, clubs, players }, imported, theme, update: update || {}, screenName: window.UltraPitch?.active() ? 'UltraPitch 2D' : 'Modo Clássico' });
+  }
   function home() {
+    if (document.documentElement.dataset.mob && window.BrasfcMobileHome) return mobileHome();
     const catalog = activeCatalog();
     const items = menuItems();
     const focus = items.find(item => item.id === menuFocus) || items[0];
@@ -5212,6 +5225,7 @@
     if (tab) { const bar = tab.parentElement; if (bar.scrollWidth > bar.clientWidth + 1) { const left = tab.offsetLeft - bar.offsetLeft, right = left + tab.offsetWidth; if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth - 24) bar.scrollLeft = Math.max(0, left - 24); } }
     motionAfterRender();
     if (window.MenuStadium) { if (route === 'home') MenuStadium.show(menuColors()); else MenuStadium.hide(); }
+    if (window.BrasfcMobileHome) { const mh = route === 'home' && app.querySelector('.mh'); if (mh) BrasfcMobileHome.mount(mh, { umx: reducedMotion ? null : umx }); else BrasfcMobileHome.unmount(); }
     app.classList.toggle('over-stadium', route === 'home');
     storyAfterRender();
     finAfterRender();
@@ -7614,7 +7628,7 @@
   window.addEventListener('brasfc-layout', () => {
     const node = document.querySelector('#live');
     if (live && node) { node.dataset.controls = ''; live.dirty = true; }
-    if (route === 'setup' || (route === 'career' && !live && !drag)) render();
+    if (route === 'setup' || route === 'home' || (route === 'career' && !live && !drag)) render();
   });
   window.addEventListener('resize', () => { if (live?.mms?.length) { mobileMeasure(); live.dirty = true; } });
   window.addEventListener('resize', () => {

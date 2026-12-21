@@ -19,6 +19,9 @@ for (const [placeholder, name] of Object.entries({
   APP_WORLD_STYLES: 'world-online.css',
   // Next Generation online: design system próprio (Central Online e telas da liga).
   APP_ONLINE_NG_STYLES: 'online-ng.css',
+  // Tela inicial do celular (isolada, prefixo mh-).
+  APP_MOBILE_HOME_STYLES: 'mobile-home.css',
+  APP_MOBILE_HOME: 'mobile-home.js',
   // Arte do CT (retratos e cenários em SVG desenhados pelo jogo).
   APP_CT_ART: 'ct-arte.js',
   APP_CT: 'ct.js',
