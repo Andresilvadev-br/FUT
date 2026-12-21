@@ -18,14 +18,14 @@ html.online-career[data-om="off"] .om-sending::after { animation: none; }
 
 /* Menu: marcador que desliza até a aba escolhida. */
 html.online-career .world-game-nav nav { position: relative; }
-html.online-career .om-nav-mark { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: #b9f96917; box-shadow: inset 3px 0 #b9f969; pointer-events: none; opacity: 0; transition: transform 200ms var(--om-ease), width 200ms var(--om-ease), height 200ms var(--om-ease), opacity 160ms; }
+html.online-career .om-nav-mark { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: #b9f96917; box-shadow: inset 3px 0 #b9f969; pointer-events: none; opacity: 0; }
 html.online-career .world-game-nav nav button { position: relative; z-index: 1; }
-html.online-career:is([data-om="balanced"], [data-om="ultra"]) .world-game-nav button[aria-current] { background: none; box-shadow: none; }
-html.online-career:not([data-om="balanced"]):not([data-om="ultra"]) .om-nav-mark { display: none; }
+html.online-career .world-game-nav nav.om-marked button[aria-current] { background: none; box-shadow: none; }
+html.online-career .world-game-nav nav:not(.om-marked) .om-nav-mark { display: none; }
 @media (max-width:780px), (max-height:480px) { html.online-career .om-nav-mark { box-shadow: inset 0 -2px #b9f969; } }
 html.online-career[data-mob="port"] .om-nav-mark { background: none; box-shadow: none; }
 html.online-career[data-mob="port"] .om-nav-mark::before { content: ''; position: absolute; top: -3px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: #c4f76a; }
-html.online-career[data-mob="port"]:is([data-om="balanced"], [data-om="ultra"]) .world-game-nav button[aria-current]::before { display: none; }
+html.online-career[data-mob="port"] .world-game-nav nav.om-marked button[aria-current]::before { display: none; }
 
 /* Troca de tela: entra pelo lado da aba (equilibrado/ultra) ou só aparece (reduzido). */
 html.online-career .board.om-enter { animation: om-fade 220ms var(--om-ease) both; }
@@ -121,3 +121,30 @@ html.online-career[data-mob="land"] .live .bf-subs.mland .bf-controls select { m
 /* Deitado: o quadro do intervalo (treinador + placar + botões) não pode encolher por cima das reservas. */
 html.online-career[data-mob="land"] .live .live-main:has(.bf-subs.mland) { overflow-y: auto; overscroll-behavior: contain; }
 html.online-career[data-mob="land"] .live .bf-subs.mland { height: auto; min-height: 100%; grid-template-rows: auto auto minmax(150px, 1fr) auto; }
+
+/* Tablet com toque no layout de computador (ex.: 1024x768 deitado): mesmas áreas de toque. */
+@media (pointer: coarse) {
+  html.online-career .world-game-brand { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  html.online-career .world-game-club { min-height: 44px; }
+  html.online-career .world-game-header > .button { min-height: 44px; font-size: max(11px, .8rem); }
+  html.online-career :is(.world-game, .modal) .button.small { min-height: 44px; }
+  html.online-career :is(.world-game, .modal) :is(.button, button.og-cta) { min-height: 44px; }
+  html.online-career .world-game .og-chip { min-height: 44px; font-size: max(11px, .8rem); }
+  html.online-career .world-game .og-chip small { font-size: 11px; }
+  html.online-career :is(.world-game, .modal) select,
+  html.online-career :is(.world-game, .modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) { min-height: 44px; font-size: max(16px, 1rem); }
+  html.online-career .world-game .fin-tab { min-height: 44px; }
+  html.online-career .world-game-nav button { min-height: 44px; font-size: 11px; }
+  html.online-career .world-game .og-sync { font-size: 11px; }
+  html.online-career .world-game-clock b { font-size: max(11px, .8rem); }
+  html.online-career .world-game .pos-tag { font-size: 11px; }
+  html.online-career .world-game :is(.og-ctag, .tv-value, .og-match-when small, .og-match-score, .fin-gauge small, .fin-balance small, .og-side small, .og-step small, .og-coach-num small, .fit-legend span, .level small, .og-tag) { font-size: max(11px, 1em); }
+  html.online-career .world-game .standings th { font-size: 11px; }
+  html.online-career .world-game .pitch .gp-name { font-size: 10px; }
+  html.online-career .world-game .pitch .gp-meta { font-size: 9px; }
+  html.online-career .live .upx-icon { min-width: 44px; min-height: 44px; }
+  html.online-career .live footer.actions .button { min-height: 44px; }
+  html.online-career .live .ol-live-note { font-size: 11px; }
+  html.online-career .live .bf-mland-btns .button { min-height: 44px; font-size: max(11px, .74rem); }
+  html.online-career .live .bf-center > .button { min-height: 44px; }
+}

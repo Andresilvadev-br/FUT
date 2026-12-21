@@ -139,7 +139,8 @@
     if (modal && modal.type !== lastModal) motionEnter(document.querySelector('.modal'), 'snappy', { y: 14, scale: .97, opacity: 0 });
     else if (!modal && (route !== lastRoute || view !== lastView)) {
       const page = document.querySelector(route === 'career' ? '.board' : '#app > *');
-      motionEnter(page, 'page');
+      // Online: a entrada da tela é a transição direcional de online-motion.css (não as duas ao mesmo tempo).
+      if (!window.BrasfcOnlineMotion?.isOnline()) motionEnter(page, 'page');
       // Fase 06: linhas de tabela e listas entram em cascata curta só na troca de tela (CSS .f6-enter em premium.css).
       if (page && !reducedMotion && document.documentElement.dataset.calm !== '1' && !onlineStill()) { page.classList.add('f6-enter'); setTimeout(() => page.classList.remove('f6-enter'), 420); }
     }

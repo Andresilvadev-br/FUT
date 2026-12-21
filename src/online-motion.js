@@ -84,7 +84,7 @@
   }
 
   /* ---------- antes e depois do redesenho ---------- */
-  let snap = null, lastKey = '', lastNav = -1;
+  let snap = null, lastKey = '', lastNav = -1, pending = 0;
   const navIndex = app => { const items = [...app.querySelectorAll('.world-game-nav nav button')]; return items.findIndex(b => b.getAttribute('aria-current') === 'page'); };
   const rowKey = row => (row.querySelector('td:nth-child(2) .club-label, td:nth-child(2) b, td:nth-child(2)')?.textContent || '').trim();
   // Valores de dinheiro e números que sobem e descem com contagem curta (o servidor manda o valor final).
@@ -108,37 +108,30 @@
     const changedScreen = key !== lastKey;
     const nav = navIndex(app);
     lastKey = key;
-    placeIndicator(app, snap && snap.nav >= 0 && nav !== snap.nav);
+    const slide = snap && snap.nav >= 0 && nav !== snap.nav;
     if (changedScreen) { enterScreen(app, nav, lastNav); lastNav = nav; }
-    flipRows(app, changedScreen);
     countUp(app, key);
+    // Medidas (posição da aba, altura da linha) no próximo quadro, junto do layout que o navegador já faria:
+    // nenhuma leitura forçada no meio do redesenho.
+    cancelAnimationFrame(pending);
+    pending = requestAnimationFrame(() => { placeIndicator(app, slide); flipRows(app, changedScreen); });
     clearSending(app);
     snap = null;
   }
   // Indicador da aba atual que desliza entre as abas do menu online.
   function placeIndicator(app, slide) {
     const bar = app.querySelector('.world-game-nav nav');
-    const current = bar?.querySelector('[aria-current="page"]');
-    if (!bar) return;
+    if (!bar || !bar.isConnected) return;
+    const current = bar.querySelector('[aria-current="page"]');
     let mark = bar.querySelector('.om-nav-mark');
     if (!mark) { mark = document.createElement('i'); mark.className = 'om-nav-mark'; mark.setAttribute('aria-hidden', 'true'); bar.prepend(mark); }
-    if (!current) { mark.style.opacity = '0'; return; }
-    const horizontal = bar.scrollWidth > bar.clientWidth + 1 || getComputedStyle(bar).flexDirection === 'row';
-    const set = () => {
-      mark.style.opacity = '1';
-      mark.style.width = current.offsetWidth + 'px';
-      mark.style.height = current.offsetHeight + 'px';
-      mark.style.transform = 'translate(' + current.offsetLeft + 'px,' + current.offsetTop + 'px)';
-    };
-    if (slide && allow('nav') && lastMark) {
-      mark.style.transition = 'none';
-      mark.style.width = lastMark.w + 'px'; mark.style.height = lastMark.h + 'px';
-      mark.style.transform = 'translate(' + lastMark.x + 'px,' + lastMark.y + 'px)';
-      mark.getBoundingClientRect();
-      mark.style.transition = '';
-      requestAnimationFrame(set);
-    } else { mark.style.transition = 'none'; set(); mark.getBoundingClientRect(); mark.style.transition = ''; }
-    lastMark = { x: current.offsetLeft, y: current.offsetTop, w: current.offsetWidth, h: current.offsetHeight, horizontal };
+    if (!current || !allow('nav')) { bar.classList.remove('om-marked'); return; }
+    const box = { x: current.offsetLeft, y: current.offsetTop, w: current.offsetWidth, h: current.offsetHeight };
+    Object.assign(mark.style, { width: box.w + 'px', height: box.h + 'px', transform: 'translate(' + box.x + 'px,' + box.y + 'px)', opacity: '1' });
+    bar.classList.add('om-marked');
+    if (slide && lastMark && typeof mark.animate === 'function')
+      mark.animate([{ transform: 'translate(' + lastMark.x + 'px,' + lastMark.y + 'px)', width: lastMark.w + 'px', height: lastMark.h + 'px' }, { transform: mark.style.transform, width: box.w + 'px', height: box.h + 'px' }], { duration: 200, easing: 'cubic-bezier(.2,.8,.2,1)' });
+    lastMark = box;
   }
   let lastMark = null;
   // Troca de tela: entra pelo lado da aba escolhida (direita se a aba fica depois, esquerda se fica antes).
@@ -146,8 +139,6 @@
     const board = app.querySelector('.board');
     if (!board || !allow('fade')) return;
     const dir = previous < 0 || nav < 0 || nav === previous ? 0 : nav > previous ? 1 : -1;
-    board.classList.remove('om-enter', 'om-enter-l', 'om-enter-r');
-    board.getBoundingClientRect();
     board.classList.add(allow('move') && dir ? (dir > 0 ? 'om-enter-r' : 'om-enter-l') : 'om-enter');
     setTimeout(() => board.classList.remove('om-enter', 'om-enter-l', 'om-enter-r'), 360);
   }
