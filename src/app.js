@@ -114,8 +114,10 @@
   } catch { umx = null; }
   // Pacotes gráficos (estádios, cores, faixas, sons): carregados do aparelho ao abrir o jogo, sem internet.
   window.UltraPitch?.packs.load().catch(() => {});
+  // No online, o nível de movimento escolhido (online-motion.js) manda: Desativado e Reduzido não usam molas.
+  const onlineStill = () => !!window.BrasfcOnlineMotion?.isOnline() && !BrasfcOnlineMotion.allow('move');
   function motionEnter(el, spring = 'page', from = { y: 10, opacity: 0 }) {
-    if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === '1') return;
+    if (!umx || !el || reducedMotion || document.documentElement.dataset.calm === '1' || onlineStill()) return;
     try { umx.animate(el, { y: 0, scale: 1, opacity: 1 }, { spring, from }); } catch { /* sem animação */ }
   }
   // Obra iniciada no menu Estádio: o quadro da obra entra com mola e solta um estouro de partículas.
@@ -139,7 +141,7 @@
       const page = document.querySelector(route === 'career' ? '.board' : '#app > *');
       motionEnter(page, 'page');
       // Fase 06: linhas de tabela e listas entram em cascata curta só na troca de tela (CSS .f6-enter em premium.css).
-      if (page && !reducedMotion && document.documentElement.dataset.calm !== '1') { page.classList.add('f6-enter'); setTimeout(() => page.classList.remove('f6-enter'), 420); }
+      if (page && !reducedMotion && document.documentElement.dataset.calm !== '1' && !onlineStill()) { page.classList.add('f6-enter'); setTimeout(() => page.classList.remove('f6-enter'), 420); }
     }
   }
 
@@ -3214,7 +3216,7 @@
     } else if (modal.type === 'options') {
       title = 'Opções';
       body = '<div class="menu-list">' + btn('Exportar backup desta carreira', 'backup', saveId, 'big') + btn('Carregar outro jogo', 'route', 'saves', 'big') +
-        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Tela de jogo', 'screen-ui', '', 'big') + '</div><div class="menu-pair">' + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + screenOptions() + optionToggles() + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
+        btn('Voltar ao menu principal', 'route', 'home', 'big') + '<div class="menu-pair">' + btn('Gráficos e animações', 'graphics', '', 'big') + btn('Tela de jogo', 'screen-ui', '', 'big') + '</div><div class="menu-pair">' + btn('Histórico de atualizações', 'news', '', 'big') + '</div></div>' + screenOptions() + optionToggles() + (online && window.BrasfcOnlineMotion ? BrasfcOnlineMotion.optionsHtml() : '') + '<p class="hint">O jogo salva automaticamente depois de cada ação.</p>' + updateBox();
     } else if (modal.type === 'fired') {
       const coach = career.coaches[modal.coach];
       const offers = V2.jobsOf(career, modal.coach);
@@ -5172,6 +5174,20 @@
     if (career.clubs[id]) return career.clubs[id];
     return V2.worldClub(career, id) ? V2.adoptClub(career, id) : null;
   }
+  // Fatos confirmados pelo estado oficial (não por clique): jogador novo no elenco, venda com dinheiro entrando, título.
+  let factsSeen = null;
+  function onlineFacts() {
+    const coach = career?.coaches?.[online.index], club = coach && career.clubs[coach.clubId];
+    if (!club) { factsSeen = null; return; }
+    const ids = new Set(club.players.map(p => p.id)), titles = (coach.titles || []).length;
+    const seen = factsSeen;
+    factsSeen = { room: online.id, club: club.id, ids, titles, budget: club.budget };
+    if (!seen || seen.room !== online.id || seen.club !== club.id || !window.BrasfcOnlineMotion) return;
+    const fx = reducedMotion ? null : umx;
+    if (titles > seen.titles) BrasfcOnlineMotion.celebrate('title', '.world-game-club', fx);
+    else if ([...ids].some(id => !seen.ids.has(id))) BrasfcOnlineMotion.celebrate('signing', '.world-game-club', fx);
+    else if ([...seen.ids].some(id => !ids.has(id)) && club.budget > seen.budget) BrasfcOnlineMotion.celebrate('sale', '.world-game-club', fx);
+  }
   let lastPaintKey = '', lastModalKey = '';
   function render() {
     linkWorld();
@@ -5207,6 +5223,7 @@
       drawn.get(key).push(img);
     }
     app.classList.toggle('world-online-page', route === 'online');
+    window.BrasfcOnlineMotion?.before(app);
     app.innerHTML = pages[route]();
     if (drawn.size) for (const img of app.querySelectorAll('img')) {
       const old = drawn.get(img.getAttribute('src'))?.shift();
@@ -5224,6 +5241,9 @@
     const tab = route === 'career' && online && !scrolls.length && app.querySelector('.world-game-nav nav [aria-current]');
     if (tab) { const bar = tab.parentElement; if (bar.scrollWidth > bar.clientWidth + 1) { const left = tab.offsetLeft - bar.offsetLeft, right = left + tab.offsetWidth; if (left < bar.scrollLeft || right > bar.scrollLeft + bar.clientWidth - 24) bar.scrollLeft = Math.max(0, left - 24); } }
     motionAfterRender();
+    window.BrasfcOnlineMotion?.after(app, { route, view: route === 'career' ? view : '', tab: financeTab + '|' + marketTab + '|' + marketStage });
+    if (modal && online) window.BrasfcOnlineMotion?.modalOrigin(document.querySelector('.modal'));
+    if (online && route === 'career') onlineFacts();
     if (window.MenuStadium) { if (route === 'home') MenuStadium.show(menuColors()); else MenuStadium.hide(); }
     if (window.BrasfcMobileHome) { const mh = route === 'home' && app.querySelector('.mh'); if (mh) BrasfcMobileHome.mount(mh, { umx: reducedMotion ? null : umx }); else BrasfcMobileHome.unmount(); }
     app.classList.toggle('over-stadium', route === 'home');

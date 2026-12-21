@@ -1,0 +1,103 @@
+/* BRASFC V2 · Movimento do modo online (online-motion.js). Tudo preso a html.online-career. */
+/* Tempos: toque 70ms · botões 120ms · micro 160ms · abas 200ms · janelas 240ms · telas 280ms · reordenar 250-400ms. */
+html.online-career { --om-ease: cubic-bezier(.2,.8,.2,1); --om-spring: cubic-bezier(.34,1.4,.5,1); }
+
+/* Toque: o botão afunda na hora e volta com mola. */
+html.online-career:not([data-om="off"]) .world-game button,
+html.online-career:not([data-om="off"]) .world-game .button,
+html.online-career:not([data-om="off"]) .modal .button { transition: transform 120ms var(--om-spring), background-color 160ms var(--om-ease), color 160ms var(--om-ease), box-shadow 160ms var(--om-ease), opacity 160ms var(--om-ease); }
+html.online-career:not([data-om="off"]):not([data-om="reduced"]) .world-game button:active:not(:disabled),
+html.online-career:not([data-om="off"]):not([data-om="reduced"]) .world-game .button:active:not(:disabled),
+html.online-career:not([data-om="off"]):not([data-om="reduced"]) .modal .button:active:not(:disabled) { transform: scale(.965); transition-duration: 70ms; }
+
+/* Comando enviado: o botão mostra que está indo ao servidor até a resposta redesenhar a tela. */
+html.online-career .om-sending { position: relative; pointer-events: none; opacity: .78; }
+html.online-career .om-sending::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: 4px; height: 2px; border-radius: 2px; background: currentColor; opacity: .7; transform-origin: left; animation: om-send 900ms var(--om-ease) infinite; }
+html.online-career[data-om="off"] .om-sending::after { animation: none; }
+@keyframes om-send { 0% { transform: scaleX(0); } 60% { transform: scaleX(1); opacity: .7; } 100% { transform: scaleX(1); opacity: 0; } }
+
+/* Menu: marcador que desliza até a aba escolhida. */
+html.online-career .world-game-nav nav { position: relative; }
+html.online-career .om-nav-mark { position: absolute; left: 0; top: 0; z-index: 0; border-radius: 9px; background: #b9f96917; box-shadow: inset 3px 0 #b9f969; pointer-events: none; opacity: 0; transition: transform 200ms var(--om-ease), width 200ms var(--om-ease), height 200ms var(--om-ease), opacity 160ms; }
+html.online-career .world-game-nav nav button { position: relative; z-index: 1; }
+html.online-career:is([data-om="balanced"], [data-om="ultra"]) .world-game-nav button[aria-current] { background: none; box-shadow: none; }
+html.online-career:not([data-om="balanced"]):not([data-om="ultra"]) .om-nav-mark { display: none; }
+@media (max-width:780px), (max-height:480px) { html.online-career .om-nav-mark { box-shadow: inset 0 -2px #b9f969; } }
+html.online-career[data-mob="port"] .om-nav-mark { background: none; box-shadow: none; }
+html.online-career[data-mob="port"] .om-nav-mark::before { content: ''; position: absolute; top: -3px; left: 50%; width: 28px; height: 3px; margin-left: -14px; border-radius: 0 0 3px 3px; background: #c4f76a; }
+html.online-career[data-mob="port"]:is([data-om="balanced"], [data-om="ultra"]) .world-game-nav button[aria-current]::before { display: none; }
+
+/* Troca de tela: entra pelo lado da aba (equilibrado/ultra) ou só aparece (reduzido). */
+html.online-career .board.om-enter { animation: om-fade 220ms var(--om-ease) both; }
+html.online-career .board.om-enter-r { animation: om-in-r 280ms var(--om-ease) both; }
+html.online-career .board.om-enter-l { animation: om-in-l 280ms var(--om-ease) both; }
+@keyframes om-fade { from { opacity: 0; } to { opacity: 1; } }
+@keyframes om-in-r { from { opacity: 0; transform: translateX(18px); } to { opacity: 1; transform: none; } }
+@keyframes om-in-l { from { opacity: 0; transform: translateX(-18px); } to { opacity: 1; transform: none; } }
+
+/* Tabela: quem subiu ganha verde, quem caiu ganha vermelho, por pouco mais de um segundo. */
+html.online-career .standings tr.om-up td { animation: om-up 1500ms var(--om-ease); }
+html.online-career .standings tr.om-down td { animation: om-down 1500ms var(--om-ease); }
+@keyframes om-up { 0%, 30% { background-color: #5fd38a33; } 100% { background-color: transparent; } }
+@keyframes om-down { 0%, 30% { background-color: #ff6b6b2b; } 100% { background-color: transparent; } }
+html.online-career .standings tr.om-up td:first-child::after { content: ' ▲'; color: #5fd38a; font-size: .7em; }
+html.online-career .standings tr.om-down td:first-child::after { content: ' ▼'; color: #ff7b7b; font-size: .7em; }
+
+/* Dinheiro e números: cor rápida de ganho ou perda enquanto contam. */
+html.online-career .om-gain { color: #8ff0a8 !important; transition: color 160ms; }
+html.online-career .om-loss { color: #ff9a9a !important; transition: color 160ms; }
+
+/* Fato confirmado (contratação, venda, título, obra): pulso curto no cartão. */
+html.online-career .om-pop { animation: om-pop 600ms var(--om-spring); }
+@keyframes om-pop { 0% { transform: scale(1); } 35% { transform: scale(1.035); box-shadow: 0 0 0 3px #c5fb7955; } 100% { transform: scale(1); } }
+
+/* Janela: cresce do ponto tocado; no celular em pé sobe como folha. */
+html.online-career:is([data-om="balanced"], [data-om="ultra"]):not([data-repaint-modal]) .modal { animation: om-modal 240ms var(--om-ease) both; }
+html.online-career[data-om="reduced"]:not([data-repaint-modal]) .modal { animation: om-fade 180ms var(--om-ease) both; }
+html.online-career[data-mob="port"]:is([data-om="balanced"], [data-om="ultra"]):not([data-repaint-modal]) .modal { animation: om-sheet 260ms var(--om-ease) both; }
+@keyframes om-modal { from { opacity: 0; transform: scale(.94); } to { opacity: 1; transform: none; } }
+@keyframes om-sheet { from { opacity: .4; transform: translateY(48px); } to { opacity: 1; transform: none; } }
+
+/* Opções de movimento (janela Opções no online). */
+.om-options { margin-top: 14px; padding: 12px; border: 1px solid #ffffff14; border-radius: 12px; background: #ffffff06; }
+.om-options h3 { margin: 0 0 8px; font-size: .9rem; }
+.om-levels { display: flex; flex-wrap: wrap; gap: 6px; }
+.om-levels button { min-height: 44px; padding: 0 12px; border: 1px solid #ffffff1f; border-radius: 10px; background: #ffffff08; color: inherit; font: inherit; font-size: .82rem; font-weight: 650; cursor: pointer; }
+.om-levels button[aria-checked="true"] { border-color: #b9f969; background: #b9f9691f; color: #c9ff86; }
+.om-options .hint { margin: 8px 0 6px; }
+.om-haptic { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: .85rem; cursor: pointer; }
+.om-haptic input { width: 20px !important; height: 20px !important; accent-color: #b9f969; }
+
+/* Desativado: nada se mexe no online (as entradas da camada anterior também param). */
+html.online-career[data-om="off"] .world-game *, html.online-career[data-om="off"] .world-game *::before, html.online-career[data-om="off"] .world-game *::after,
+html.online-career[data-om="off"] .modal, html.online-career[data-om="off"] .modal * { animation-duration: 1ms !important; animation-iteration-count: 1 !important; transition-duration: 1ms !important; }
+html.online-career[data-om="reduced"] .world-game .f6-enter * { animation: none !important; }
+
+/* ---------- Toque e leitura no celular (só online) ----------
+   Áreas de toque de pelo menos 44px e textos de pelo menos 11px onde a auditoria achou menos.
+   Os nomes no campo da escalação ficam um pouco abaixo (espaço do campo), mas maiores que antes. */
+html.online-career[data-mob] .world-game-brand { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+html.online-career[data-mob] .world-game-club { min-height: 44px; }
+html.online-career[data-mob] .world-game-header > .button { min-height: 44px; font-size: max(11px, .8rem); }
+html.online-career[data-mob] :is(.world-game, .modal) .button.small { min-height: 44px; }
+html.online-career[data-mob] :is(.world-game, .modal) :is(.button, button.og-cta) { min-height: 44px; }
+html.online-career[data-mob] .world-game .og-chip { min-height: 44px; font-size: max(11px, .8rem); }
+html.online-career[data-mob] .world-game .og-chip small { font-size: 11px; }
+html.online-career[data-mob] :is(.world-game, .modal) select,
+html.online-career[data-mob] :is(.world-game, .modal) input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="hidden"]) { min-height: 44px; font-size: max(16px, 1rem); }
+html.online-career[data-mob] .world-game .fin-tab { min-height: 44px; }
+html.online-career[data-mob] .world-game-nav button { min-height: 44px; font-size: 11px; }
+html.online-career[data-mob="port"] .world-game-nav button { min-height: 54px; font-size: 11px; line-height: 1.1; }
+html.online-career[data-mob="port"] .world-game-nav button span { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; text-align: center; }
+html.online-career[data-mob] .world-game .og-sync { font-size: 11px; }
+html.online-career[data-mob] .world-game-clock b { font-size: max(11px, .8rem); }
+html.online-career[data-mob] .world-game .pos-tag { font-size: 11px; }
+html.online-career[data-mob] .world-game :is(.og-ctag, .tv-value, .og-match-when small, .og-match-score, .fin-gauge small, .fin-balance small, .og-side small, .og-step small, .og-coach-num small, .fit-legend span, .level small, .og-tag) { font-size: max(11px, 1em); }
+html.online-career[data-mob] .world-game .standings th { font-size: 11px; }
+html.online-career[data-mob] .world-game .pitch .gp-name { font-size: 10px; }
+html.online-career[data-mob] .world-game .pitch .gp-meta { font-size: 9px; }
+html.online-career[data-mob="port"] .world-game-header { column-gap: 6px; }
+html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 10px; }
+@media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 8px; font-size: 11px; } }
+/* Tela estreita: o selo "Salvo/Enviando" vira só a bolinha colorida e o nome do clube ganha o espaço. */
+@media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header .og-sync { font-size: 0; padding: 0; gap: 0; } html.online-career[data-mob="port"] .world-game-clock b { max-width: 21vw; } }

@@ -22,6 +22,8 @@ for (const [placeholder, name] of Object.entries({
   // Tela inicial do celular (isolada, prefixo mh-).
   APP_MOBILE_HOME_STYLES: 'mobile-home.css',
   APP_MOBILE_HOME: 'mobile-home.js',
+  APP_ONLINE_MOTION_STYLES: 'online-motion.css',
+  APP_ONLINE_MOTION: 'online-motion.js',
   // Arte do CT (retratos e cenários em SVG desenhados pelo jogo).
   APP_CT_ART: 'ct-arte.js',
   APP_CT: 'ct.js',
