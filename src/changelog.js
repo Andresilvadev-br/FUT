@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.27.1',
+    date: '2026-12-20',
+    title: "Elenco rola no celular",
+    summary: "No modo online, deslizar o dedo sobre a lista do Elenco volta a rolar a tela.",
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: ["Elenco online no celular: deslizar sobre a lista de jogadores agora rola a página até o fim"],
+  },
+  {
     version: '2.27.0',
     date: '2026-12-20',
     title: "Economia realista",

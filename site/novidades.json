@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.27.1",
+  "date": "2026-12-20",
+  "title": "Elenco rola no celular",
+  "summary": "No modo online, deslizar o dedo sobre a lista do Elenco volta a rolar a tela.",
+  "items": []
+ },
+ {
   "version": "2.27.0",
   "date": "2026-12-20",
   "title": "Economia realista",
@@ -26,16 +33,6 @@
    "Central de notícias: manchetes variadas a partir de fatos reais da carreira (transferências, clássicos, zebras, goleadas, eliminações, sequências, títulos, demissões e ultimatos), com prioridade para os treinadores humanos.",
    "Central de atividades: linha do tempo da liga com filtros de jogos, mercado, treinadores e diretoria.",
    "Situação no cargo: risco de demissão, confiança da diretoria, meta da temporada e últimas avaliações."
-  ]
- },
- {
-  "version": "2.26.11",
-  "date": "2026-12-20",
-  "title": "Limite de treinadores ajustável",
-  "summary": "O dono da liga pode mudar o limite de treinadores a qualquer momento, inclusive com a liga em andamento.",
-  "items": [
-   "Limite de treinadores ajustável: na sala da liga, o dono escolhe de 2 a 20 treinadores, mesmo com a temporada em andamento (nunca abaixo de quem já está na liga).",
-   "Painel da liga: o botão Configurar leva direto à sala, e a liga cheia indica como aumentar o limite para aceitar novos pedidos."
   ]
  }
 ]
