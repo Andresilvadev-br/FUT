@@ -6,6 +6,7 @@ import { V2, ENGINE_HASH } from './engine.generated.js';
 import { loadCatalog } from './catalog.js';
 import { stripMedia, hasMedia } from './media.js';
 import { coachCards } from './cards.js';
+import { forgiveCoachLoans } from './loans.js';
 import { LiveRound } from './live.js';
 import { nextRoundTime, advanceSession, halfSeconds } from './schedule.js';
 
@@ -123,6 +124,22 @@ export class CareerRoom extends DurableObject {
       this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: null });
     });
   }
+  // Uma vez por liga (pedido do administrador do jogo): quita os empréstimos bancários ativos dos clubes de treinador
+  // sem descontar do caixa. Empréstimos tomados depois seguem as regras normais. A versão sobe e os aparelhos baixam o
+  // estado novo.
+  async forgiveLoans() {
+    if (!this.meta || this.meta.loanAmnesty || this.meta.status !== 'running' || this.meta.roundRunning) return;
+    await this.serial(async () => {
+      await this.loadMeta();
+      if (this.meta.loanAmnesty || this.meta.roundRunning) return;
+      await this.loadGame();
+      const cleared = forgiveCoachLoans(this.game);
+      this.meta.loanAmnesty = 1;
+      if (!cleared.length) { await this.saveMeta(); return; }
+      await this.persist();
+      this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: null });
+    });
+  }
   coachOf(accountId) {
     const i = this.meta.coaches.findIndex(c => c.accountId === accountId);
     if (i < 0) no(403, 'not_member', 'Você não está nesta carreira.');
@@ -177,7 +194,7 @@ export class CareerRoom extends DurableObject {
     const maxCoaches = Math.max(coaches.length, 5);
     this.game = V2.createCareer(catalog, countries, coaches.map(c => ({ name: c.name, clubId: c.clubId })), seed, { maxCoaches: Math.min(20, maxCoaches), ...(schedule?.relaxedFitness ? { onlineRelaxedFitness: true } : {}) });
     const media = stripMedia(this.game);
-    this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [] };
+    this.meta = { id, ownerId: ownerId || coaches[0]?.accountId, roundRunning: false, version: 0, status: 'running', mode, schedule: schedule || null, catalogVersion, coaches: coaches.map(c => ({ accountId: c.accountId, name: c.name, username: c.username, clubId: c.clubId, seen: Date.now() })), ready: {}, rounds: 0, offers: [], loanAmnesty: 1 };
     await this.saveMedia(media);
     await this.persist();
     await this.armAlarm();
@@ -761,6 +778,7 @@ export class CareerRoom extends DurableObject {
       if (!this.meta) no(404, 'career_missing', 'Carreira não encontrada.');
       if (!this.live && this.meta.roundRunning !== false) await this.recoverLive(); // servidor reiniciou no meio de uma rodada ao vivo
       if (!this.live) await this.ensureLean();
+      if (!this.live) await this.forgiveLoans();
       if (url.pathname === '/media') {
         this.coachOf(accountId);
         const object = this.meta.media ? await this.env.SAVES.get(this.key('midia')) : null;
