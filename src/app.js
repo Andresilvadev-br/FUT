@@ -2533,13 +2533,12 @@
   function budgetBand(club) {
     const view = V2.budgetView?.(career, club.id);
     if (!view) return '';
-    const left = Math.max(0, view.transfer), used = view.spent, room = view.room;
+    const room = view.room;
     const wagePct = view.wage ? Math.min(100, Math.round(view.payroll / view.wage * 100)) : 0;
-    const transferPct = left + used ? Math.round(used / (left + used) * 100) : 0;
     return '<section class="fin-budgets" aria-label="Verbas da temporada">' +
-      '<div class="fin-budget transfer" style="--k:' + finColor('compras') + '"><header><span class="fin-kpi-ico">' + finIcon('compras', 18) + '</span><div><small>Verba de transferências</small><b>' + money(left) + '</b></div></header>' +
-        '<p>Para taxas de compra, luvas, empréstimos e opções de compra. Vendas voltam para esta verba.</p>' +
-        bar(used, left + used || 1, transferPct >= 90 ? 'low' : transferPct >= 60 ? 'mid' : 'good') + '<ul><li><span>Gasto na temporada</span><b>' + short(used) + '</b></li><li><span>Reforço com vendas</span><b>' + short(view.sold) + '</b></li><li><span>Usado</span><b>' + transferPct + '%</b></li></ul></div>' +
+      '<div class="fin-budget transfer" style="--k:' + finColor('compras') + '"><header><span class="fin-kpi-ico">' + finIcon('compras', 18) + '</span><div><small>Disponível para transferências</small><b>' + money(Math.max(0, view.cash)) + '</b></div></header>' +
+        '<p>Sem teto: taxas de compra, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa. Vendas entram no caixa.</p>' +
+        '<ul><li><span>Gasto na temporada</span><b>' + short(view.spent) + '</b></li><li><span>Recebido com vendas</span><b>' + short(view.sold) + '</b></li><li><span>Saldo das negociações</span><b class="' + (view.sold - view.spent >= 0 ? 'positive' : 'negative') + '">' + short(view.sold - view.spent) + '</b></li></ul></div>' +
       '<div class="fin-budget wage' + (room < 0 ? ' over' : '') + '" style="--k:' + finColor('salarios') + '"><header><span class="fin-kpi-ico">' + finIcon('salarios', 18) + '</span><div><small>Teto da folha salarial</small><b>' + money(monthly(view.wage)) + '<em>/mês</em></b></div></header>' +
         '<p>Soma dos salários que o elenco pode ter. Contratações e renovações que passem do teto são barradas.</p>' +
         bar(view.payroll, view.wage || 1, wagePct >= 98 ? 'low' : wagePct >= 85 ? 'mid' : 'good') + '<ul><li><span>Folha atual</span><b>' + short(monthly(view.payroll)) + '/mês</b></li><li><span>' + (room >= 0 ? 'Folga' : 'Acima do teto') + '</span><b class="' + (room >= 0 ? 'positive' : 'negative') + '">' + short(monthly(Math.abs(room))) + '/mês</b></li><li><span>Ocupado</span><b>' + wagePct + '%</b></li></ul></div>' +
@@ -2547,29 +2546,21 @@
         btn('Reunião com a diretoria', 'budget-board', '', 'primary') + '</div>' +
     '</section>';
   }
-  // Linhas das verbas nas janelas de negociação.
+  // Folga da folha nas janelas de negociação (o saldo em caixa já aparece ao lado).
   function budgetFacts(club) {
     const view = V2.budgetView?.(career, club.id);
-    return view ? '<li><span>Verba de transferências</span><b>' + words(Math.max(0, view.transfer)) + '</b></li><li><span>Folga na folha salarial</span><b class="' + (view.room > 0 ? '' : 'negative') + '">' +
+    return view ? '<li><span>Folga na folha salarial</span><b class="' + (view.room > 0 ? '' : 'negative') + '">' +
       (view.room > 0 ? words(monthly(view.room)) + ' por mês' : 'teto atingido') + '</b></li>' : '';
   }
   function budgetBoardModal(club) {
     const view = V2.budgetView?.(career, club.id);
     if (!view) return '';
-    const rounds = view.rounds || 1;
-    const opt = (action, value, label, text, off) => '<button type="button" class="office-opt"' + (off ? ' disabled' : '') + ' data-action="' + action + '" data-value="' + value + '"><b>' + label + '</b><small>' + text + '</small></button>';
     const meet = !view.canMeet;
-    const why = view.meetingsLeft ? 'A diretoria já recebeu você nesta rodada. Volte depois do próximo jogo.' : 'As reuniões desta temporada acabaram. As verbas são redefinidas na próxima.';
-    const step = Math.max(100000, Math.round(view.transfer * .1 / 100000) * 100000);
-    const stepWage = Math.floor(step / rounds / 100) * 100;
+    const why = view.meetingsLeft ? 'A diretoria já recebeu você nesta rodada. Volte depois do próximo jogo.' : 'As reuniões desta temporada acabaram. O teto é redefinido na próxima.';
     return '<div class="career-event office-event budget-event"><p>Confiança da diretoria: <b>' + view.board + '/100</b>. Com confiança alta e caixa folgado, o pedido costuma sair; com o caixa apertado, a resposta é não. Cada pedido gasta um pouco da paciência da diretoria.</p>' +
-      '<ul class="facts"><li><span>Verba de transferências</span><b>' + money(Math.max(0, view.transfer)) + '</b></li><li><span>Teto da folha</span><b>' + money(monthly(view.wage)) + '/mês</b></li><li><span>Folha atual</span><b>' + money(monthly(view.payroll)) + '/mês</b></li><li><span>Caixa</span><b>' + money(view.cash) + '</b></li></ul>' +
+      '<ul class="facts"><li><span>Teto da folha</span><b>' + money(monthly(view.wage)) + '/mês</b></li><li><span>Folha atual</span><b>' + money(monthly(view.payroll)) + '/mês</b></li><li><span>Caixa (livre para transferências)</span><b>' + money(view.cash) + '</b></li></ul>' +
       '<h3>Pedir à diretoria</h3>' + (meet ? '<p class="muted">' + why + '</p>' : '<p class="muted">' + count(view.meetingsLeft, 'reunião restante', 'reuniões restantes') + ' nesta temporada (uma por rodada).</p>') +
-      '<div class="office-opts">' + opt('budget-ask', 'transferencias', 'Pedir mais verba para contratações', 'Aumenta a verba de transferências se o caixa permitir.', meet) +
-        opt('budget-ask', 'folha', 'Pedir um teto maior para a folha', 'Libera espaço para salários maiores e mais contratações.', meet) + '</div>' +
-      '<h3>Remanejar entre as verbas</h3><p class="muted">Sem reunião: o valor vale até o fim da temporada (' + count(rounds, 'rodada', 'rodadas') + ').</p>' +
-      '<div class="office-opts">' + opt('budget-shift', String(stepWage * rounds), 'Transferências → folha', 'Tira ' + short(stepWage * rounds) + ' da verba de transferências e sobe o teto em ' + short(monthly(stepWage)) + '/mês.', stepWage < 100 || view.transfer < stepWage * rounds) +
-        opt('budget-shift', String(-stepWage * rounds), 'Folha → transferências', 'Baixa o teto em ' + short(monthly(stepWage)) + '/mês e devolve ' + short(stepWage * rounds) + ' à verba de transferências.', stepWage < 100 || view.room < stepWage) + '</div>' +
+      '<div class="office-opts">' + '<button type="button" class="office-opt"' + (meet ? ' disabled' : '') + ' data-action="budget-ask" data-value="folha"><b>Pedir um teto maior para a folha</b><small>Libera espaço para salários maiores e mais contratações.</small></button></div>' +
       '<div class="actions spaced">' + btn('Fechar', 'close-modal') + '</div></div>';
   }
   // Números do topo sobem do zero quando a tela abre ou troca de aba.
@@ -6874,11 +6865,6 @@
         const answer = await V2.askBoardBudget(career, selectedClub().id, value);
         await remember(true); render();
         announce(answer.text, !answer.approved); break;
-      }
-      case 'budget-shift': {
-        const moved = await V2.shiftBudget(career, selectedClub().id, Number(value));
-        await remember(true); render();
-        announce(moved.wage > 0 ? 'Teto da folha +' + short(monthly(moved.wage)) + '/mês; verba de transferências ' + short(moved.transfer) + '.' : 'Verba de transferências +' + short(moved.transfer) + '; teto da folha ' + short(monthly(moved.wage)) + '/mês.'); break;
       }
       case 'office-answer': {
         const index = modal?.coach ?? career.activeCoach, office = V2.officeView(career, index), pend = office?.pending;

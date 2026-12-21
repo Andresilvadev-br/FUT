@@ -5113,15 +5113,14 @@ globalThis.V2 = (() => {
     return Math.round(clamp(82 + (standing.expected - standing.rank) * 7 * weight + (club.budget < 0 ? -15 : 0) + (debt > Math.max(0, club.budget) * 2 ? -8 : 0), 5, 100));
   }
   /* ---------- Verbas da temporada (só clubes de treinador) ----------
-     A diretoria separa o dinheiro em duas verbas: a de transferências (taxas, luvas, empréstimos e opções de compra) e o
-     teto da folha salarial (salário por rodada que o elenco pode somar). Vendas reforçam a verba de transferências. O
-     caixa continua valendo: a verba nunca autoriza gastar o que o clube não tem. Clubes da IA seguem as regras antigas. */
+     Contratações (taxas, luvas, empréstimos e opções de compra) podem usar todo o saldo em caixa, sem teto. A folha
+     salarial é separada: o teto (salário por rodada que o elenco pode somar) é definido pela diretoria a cada temporada
+     e só sobe numa reunião. spent/sold só registram o movimento da temporada. Clubes da IA seguem as regras antigas. */
   const BUDGET_MEETINGS = 3;
   function isCoachClub(state, clubId) { return state.coaches.some(coach => coach.clubId === clubId); }
   function budgetDefaults(state, club) {
-    const wages = wagesOf(club), free = club.budget - wages * 8;
-    return { year: state.year, transfer: Math.max(0, Math.round(free * .6 / 100000) * 100000),
-      wage: Math.round(Math.max(wages * 1.12, typicalPayroll(club) * 1.1) / 1000) * 1000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
+    const wages = wagesOf(club);
+    return { year: state.year, wage: Math.round(Math.max(wages * 1.12, typicalPayroll(club) * 1.1) / 1000) * 1000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
   }
   function ensureBudgets(state, club) {
     if (!club || !isCoachClub(state, club.id)) return null;
@@ -5135,27 +5134,26 @@ globalThis.V2 = (() => {
     const budgets = club.budgets?.year === state.year ? club.budgets : budgetDefaults(state, club);
     const coach = state.coaches.find(entry => entry.clubId === clubId);
     const board = coach?.office?.clubId === clubId ? Math.round(coach.office.board) : boardConfidence(state, clubId);
-    return { ...budgets, payroll: wagesOf(club), room: budgets.wage - wagesOf(club), cash: club.budget, board,
+    return { ...budgets, transfer: Math.max(0, club.budget), payroll: wagesOf(club), room: budgets.wage - wagesOf(club), cash: club.budget, board,
       meetingsLeft: Math.max(0, BUDGET_MEETINGS - budgets.meetings), canMeet: budgets.meetings < BUDGET_MEETINGS && budgets.meetWeek !== state.week && !state.complete,
       rounds: state.complete ? 0 : Math.max(1, state.lastWeek - state.week + 1) };
   }
-  // fee: dinheiro que sai da verba de transferências; wage: salário por rodada que entra na folha; relief: salário que sai.
+  // fee: dinheiro das contratações (só o caixa limita); wage: salário por rodada que entra na folha; relief: salário que sai.
   function checkBudgets(state, club, fee, wage = 0, relief = 0) {
     const budgets = ensureBudgets(state, club);
     if (!budgets) return;
-    if (fee > budgets.transfer) throw Error('A verba de transferências não cobre esse valor (resta ' + money(Math.max(0, budgets.transfer)) + '). Peça mais verba à diretoria em Finanças.');
     const before = wagesOf(club), after = before - relief + wage;
     if (after > before && after > budgets.wage) throw Error('O salário estoura o teto da folha salarial (' + money(budgets.wage * 4) + ' por mês). Peça um teto maior à diretoria em Finanças.');
   }
   function spendBudget(state, club, fee) {
     const budgets = ensureBudgets(state, club);
     if (!budgets || !fee) return;
-    budgets.transfer -= fee; budgets.spent += fee;
+    budgets.spent += fee;
   }
   function earnBudget(state, club, price) {
     const budgets = ensureBudgets(state, club);
     if (!budgets || !price) return;
-    budgets.transfer += price; budgets.sold += price;
+    budgets.sold += price;
   }
   function seasonBudgets(state) {
     for (const coach of state.coaches) {
@@ -5163,11 +5161,13 @@ globalThis.V2 = (() => {
       if (club) club.budgets = budgetDefaults(state, club);
     }
   }
-  /* Reunião com a diretoria para pedir verba. Até três por temporada, uma por rodada. A resposta depende da confiança da
-     diretoria e do caixa: com o caixa apertado, ela recusa mesmo confiando no treinador. kind: 'transferencias' | 'folha'. */
+  /* Reunião com a diretoria para pedir um teto maior para a folha. Até três por temporada, uma por rodada. A resposta
+     depende da confiança da diretoria e do caixa: com o caixa apertado, ela recusa mesmo confiando no treinador.
+     kind: 'folha' ('transferencias' é de versões antigas e é recusado). */
   function askBoardBudget(state, clubId, kind) {
     const club = state.clubs[clubId];
-    if (!['transferencias', 'folha'].includes(kind)) throw Error('Pedido inválido.');
+    if (kind === 'transferencias') throw Error('Contratações já podem usar todo o saldo em caixa: não há verba a pedir.');
+    if (kind !== 'folha') throw Error('Pedido inválido.');
     const budgets = ensureBudgets(state, club);
     if (!budgets) throw Error('Só o clube do treinador pode pedir verba.');
     if (state.complete) throw Error('A temporada terminou; a diretoria define as verbas da próxima.');
@@ -5178,53 +5178,28 @@ globalThis.V2 = (() => {
     const office = index >= 0 ? ensureOffice(state, index) : null;
     const board = office ? office.board : boardConfidence(state, clubId);
     const wages = wagesOf(club), rounds = Math.max(1, state.lastWeek - state.week + 1);
-    // Dinheiro livre: caixa menos o que já está prometido em verba e uma reserva de 6 rodadas de folha.
-    const free = club.budget - Math.max(0, budgets.transfer) - wages * 6;
-    let granted = 0, reason = '';
-    if (kind === 'transferencias') {
-      const wanted = Math.round(Math.max(budgets.transfer * .3, club.budget * .08, 1000000 * MONEY) / 100000) * 100000;
-      granted = Math.max(0, Math.min(wanted, Math.round(free * .5 / 100000) * 100000));
-      if (granted < Math.min(wanted, 500000 * MONEY) * .5) { granted = 0; reason = 'O caixa não comporta mais gastos com contratações agora.'; }
-    } else {
-      const wanted = Math.round(budgets.wage * .1 / 1000) * 1000;
-      granted = Math.max(0, Math.min(wanted, Math.round(free * .4 / rounds / 1000) * 1000));
-      if (granted < wanted * .3) { granted = 0; reason = 'Com o caixa atual, a diretoria não aceita aumentar a folha.'; }
-    }
+    // Dinheiro livre: caixa menos uma reserva de 6 rodadas de folha.
+    const free = club.budget - wages * 6;
+    let reason = '';
+    const wanted = Math.round(budgets.wage * .1 / 1000) * 1000;
+    let granted = Math.max(0, Math.min(wanted, Math.round(free * .4 / rounds / 1000) * 1000));
+    if (granted < wanted * .3) { granted = 0; reason = 'Com o caixa atual, a diretoria não aceita aumentar a folha.'; }
     if (granted) {
       const chance = clamp((board - 30) / 45, .05, .95);
       if (random(state.seed + '|verba|' + state.year + '|' + state.week + '|' + clubId + '|' + kind)() >= chance) {
         granted = 0; reason = board < 50 ? 'A diretoria não confia no trabalho o bastante para liberar mais dinheiro.' : 'A diretoria preferiu esperar os próximos resultados.';
       }
     }
-    if (kind === 'transferencias') budgets.transfer += granted; else budgets.wage += granted;
+    budgets.wage += granted;
     const fx = granted ? { board: -1 } : { board: -2 };
-    const text = granted ? (kind === 'transferencias' ? 'Diretoria liberou mais ' + money(granted) + ' para contratações.' : 'Diretoria aumentou o teto da folha em ' + money(granted * 4) + ' por mês.') :
-      'Diretoria recusou o pedido de ' + (kind === 'transferencias' ? 'verba para contratações' : 'aumento da folha') + '. ' + reason;
+    const text = granted ? 'Diretoria aumentou o teto da folha em ' + money(granted * 4) + ' por mês.' : 'Diretoria recusou o pedido de aumento da folha. ' + reason;
     if (office) { nudge(office, fx); officeLog(office, state, text, fx); }
     state.news.unshift({ week: state.week, text: club.name + ': ' + text });
     return { approved: granted > 0, granted, kind, reason, text, budgets: { ...budgets } };
   }
-  /* Remanejar entre as verbas (sem reunião): amount > 0 tira da verba de transferências e sobe o teto da folha pelo que
-     resta da temporada; amount < 0 baixa o teto (só a folga não usada) e devolve o valor à verba de transferências. */
-  function shiftBudget(state, clubId, amount) {
-    const club = state.clubs[clubId], budgets = ensureBudgets(state, club);
-    if (!budgets) throw Error('Só o clube do treinador pode remanejar verbas.');
-    if (state.complete) throw Error('A temporada terminou.');
-    if (!Number.isSafeInteger(amount) || !amount) throw Error('Valor inválido.');
-    const rounds = Math.max(1, state.lastWeek - state.week + 1);
-    if (amount > 0) {
-      if (amount > budgets.transfer) throw Error('A verba de transferências não tem esse valor.');
-      const wage = Math.floor(amount / rounds / 100) * 100;
-      if (wage < 100) throw Error('Valor pequeno demais para mudar a folha.');
-      budgets.transfer -= wage * rounds; budgets.wage += wage;
-      return { transfer: -wage * rounds, wage };
-    }
-    const wage = Math.floor(-amount / rounds / 100) * 100;
-    if (wage < 100) throw Error('Valor pequeno demais para mudar a folha.');
-    if (budgets.wage - wage < wagesOf(club)) throw Error('O teto não pode ficar abaixo da folha atual.');
-    budgets.wage -= wage; budgets.transfer += wage * rounds;
-    return { transfer: wage * rounds, wage: -wage };
-  }
+  // Remanejar verbas saiu (contratações usam todo o caixa). Fica a função para versões antigas do app: o pedido é recusado.
+  function shiftBudget() { throw Error('Não há mais verba de transferências para remanejar: contratações usam todo o saldo em caixa.'); }
+
   /* ---------- Relações e pressão (treinador humano) ----------
      Diretoria, torcida, imprensa e elenco (0–100) mudam devagar, rodada a rodada: resultado contra o esperado pelo
      confronto, meta da temporada, finanças, entrevistas e promessas. Cada clube tem a sua paciência (os grandes cobram
@@ -5385,7 +5360,6 @@ globalThis.V2 = (() => {
       if (option === 'investimento') {
         const bonus = Math.round(Math.max(200000 * MONEY, club.budget * .06) / 1000) * 1000;
         cash(club, state.week, 'Aporte da diretoria', bonus, 'outros');
-        earnBudget(state, club, bonus);
         if (office.goal) { office.goal = { ...office.goal, rank: Math.max(1, office.goal.rank - 1), text: office.goal.rank - 1 <= 1 ? 'Ser campeão' : 'Terminar entre os ' + (office.goal.rank - 1) + ' primeiros', promised: true }; promise({ kind: 'posicao', rank: office.goal.rank, text: office.goal.text }); }
         fx = { board: 2 };
       } else fx = { board: 3, press: 2 };
