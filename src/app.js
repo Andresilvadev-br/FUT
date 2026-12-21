@@ -1472,9 +1472,10 @@
         '<span class="og-mkr-who"><b>' + flag + '<span>' + esc(player.name) + '</span>' + (shown >= 75 ? icon('star', 13) : '') + (watch.has(player.id) ? '<i class="og-mkr-eye" title="Observando">●</i>' : '') + '</b>' +
           '<small>' + crest(owner, 'tiny') + '<span>' + esc(owner.name) + '</span></small></span>' +
         '<span class="og-mkr-age' + (player.age >= 30 ? ' old' : player.age <= 21 ? ' young' : '') + '"><b>' + player.age + 'a</b><small>' + esc(a.traitsShort.slice(0, 2).join('/') || a.side) + '</small></span>' +
-        '<span class="og-mkr-ga"><b>' + (player.goals || 0) + '</b><b>' + (player.assists || 0) + '</b></span>' +
-        '<span class="og-mkr-ovr"><b>' + shown + '</b></span>' +
-        '<span class="og-mkr-val">' + (canPre ? '<b class="free">Sem custo</b><small>só salário · ' + esc(short(monthly(V2.salaryDemand(player)))) + '/mês</small>' : '<b>' + esc(short(price)) + '</b><small>' + esc(short(monthly(player.salary))) + '/mês</small>') + note + '</span></button></li>';
+        '<span class="og-mkr-ga" title="Gols e assistências na temporada"><b><i>G</i>' + (player.goals || 0) + '</b><b><i>A</i>' + (player.assists || 0) + '</b></span>' +
+        '<span class="og-mkr-ovr"><small>Força</small><b>' + shown + '</b></span>' +
+        '<span class="og-mkr-val">' + (canPre ? '<b class="free">Sem custo</b><small>só salário · ' + esc(short(monthly(V2.salaryDemand(player)))) + '/mês</small>' : '<b>' + esc(short(price)) + '</b><small>' + esc(short(monthly(player.salary))) + '/mês</small>') + '</span>' +
+        (note ? '<span class="og-mkr-note">' + note + '</span>' : '') + '</button></li>';
     }).join('');
     return '<div class="og-mkl-table"><div class="og-mkl-cols" aria-hidden="true"><span>Jogador</span><span>Idade</span><span class="og-mkr-ga"><b>G</b><b>A</b></span><span class="on">Força</span><span>Valor R$</span></div><ul class="og-mkl">' + rows + '</ul></div>' +
       '<div class="pager og-mk-pager"><span>' + (total > list.length ? 'Os ' + list.length + ' melhores de ' + grouped.format(total) : grouped.format(total) + (total > 1 ? ' jogadores' : ' jogador')) + '</span>' +
