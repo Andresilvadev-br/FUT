@@ -2125,7 +2125,9 @@
       const force = F(top.reduce((sum, player) => sum + player.skill, 0) / Math.max(1, top.length));
       const who = coach ? (coach.clubId === club?.id ? 'Você' : coach.name) : (target.manager?.name || 'Computador');
       const left = '<aside class="tv-left"><label class="field">País<select data-input="teams-country">' + countryList.map(([code, name]) => option(code, name, target.country)).join('') + '</select></label>' +
-        (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map(division => option(String(division.number), division.name, String(target.division))).join('') + '</select></label>' : '') + list + '</aside>';
+        (divisions.length > 1 ? '<label class="field">Divisão<select data-input="teams-division">' + divisions.map(division => option(String(division.number), division.name, String(target.division))).join('') + '</select></label>' : '') +
+        // Celular: a lista de clubes vira um seletor (a faixa rolável cortava o último clube na borda).
+        (document.documentElement.dataset.mob ? '<label class="field og-tv-club">Clube<select data-input="teams-club">' + members.map(entry => option(entry.id, entry.name + (entry.id === club?.id ? ' (seu clube)' : ''), target.id)).join('') + '</select></label>' : list) + '</aside>';
       return '<div class="tv fill og-teams">' + left + '<section class="tv-main"><header class="og-feature og-team-hero" style="--club:' + (/^#[0-9a-f]{6}$/i.test(target.color) ? target.color : '#1c7f6c') + '"><div class="og-feature-glow" aria-hidden="true"></div>' +
         '<div class="og-team-id">' + crest(target, 'xl') + '<div><small class="og-kicker">' + esc(where) + '</small><h2>' + esc(target.name) + '</h2>' +
         '<span class="og-team-coach' + (coach ? ' human' : '') + '">' + (target.id === club?.id ? '<span class="og-pill ok">Seu clube</span>' : coach ? '<span class="og-pill on">Treinador humano</span>' : '') + esc(who) + '</span></div></div>' +
@@ -7474,6 +7476,7 @@
           if (first) { browseClub = first.id; render(); }
           break;
         }
+        case 'teams-club': if (career.clubs[value]) { browseClub = value; render(); } break;
         case 'teams-division': {
           const target = career.clubs[browseClub] || selectedClub();
           const first = Object.values(career.clubs).filter(entry => entry.country === target.country && !entry.guest && entry.division === Number(value)).sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))[0];

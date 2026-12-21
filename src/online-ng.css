@@ -665,8 +665,9 @@ html[data-mob] .world-game .og-base .academy .levels .level { padding:6px 0; ove
 html[data-mob] .world-game .og-base .academy .levels .level b { font-size:.5rem; letter-spacing:0; white-space:nowrap; }
 html[data-mob] .world-game .og-base .academy .levels .level small { white-space:nowrap; overflow-wrap:normal; font-size:.7rem; }
 @media (max-width:560px) { .world-game .std .std-tabs { border-radius:var(--og-r3); } .world-game .std .std-tabs .fin-tab.on { background:var(--og-lime); color:var(--og-lime-ink); } }
-/* Competições no celular: nome do clube numa linha só, com reticências. */
-html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-game .standings td:nth-child(2) { max-width:0; width:100%; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* Competições no celular: o nome do clube ocupa a sobra da linha e quebra em duas se precisar (nunca cortado). */
+html[data-mob] .world-game tr.zone-int td:nth-child(2), html[data-mob] .world-game .standings td:nth-child(2) { max-width:0; width:100%; }
+html[data-mob] .world-game .standings td:nth-child(2), html[data-mob] .world-game .standings td:nth-child(2) *, html[data-mob] .world-game tr.zone-int td:nth-child(2) * { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.2; }
 
 /* ---------- Mercado online: tela de filtros e lista separadas ---------- */
 .world-game .og-mk-strip { display:flex; gap:8px; flex-wrap:wrap; }
@@ -1085,3 +1086,18 @@ html[data-mob] .world-game .field.presets .preset-save input { width:100%; min-w
 html[data-mob] .world-game .drop-list.rest:empty { min-height:44px; display:grid; grid-template-columns:minmax(0,1fr); place-items:center; }
 html[data-mob] .world-game .drop-list.rest:empty::after { content:'Todos os jogadores estão no time ou no banco.'; padding:6px 10px; color:var(--og-dim); font-size:.8rem; text-align:center; }
 html[data-mob] .world-game .opponent { flex-wrap:wrap; }
+/* CT no celular: as 5 abas em grade de 2 colunas (todas visíveis, nada saindo da borda). */
+html[data-mob] .world-game .ct-page .board-head .tabs { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:6px; overflow:visible; -webkit-mask-image:none; mask-image:none; flex-wrap:wrap; }
+html[data-mob] .world-game .ct-page .board-head .tabs .button { min-height:44px; white-space:normal; line-height:1.15; text-align:center; }
+html[data-mob] .world-game .ct-page .board-head .tabs .button:last-child:nth-child(odd) { grid-column:1 / -1; }
+html[data-mob] .world-game .og-teams .tv-left { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:8px; }
+html[data-mob] .world-game .og-teams .og-tv-club { grid-column:1 / -1; }
+/* Sem reticências: textos quebram linha onde faltaria espaço (auditoria de truncamento). */
+.world-game .og-feature-top .og-tag { white-space:normal; overflow:visible; text-overflow:clip; max-width:100%; }
+.world-game .og-match-when small, .world-game .og-match-rival b, .world-game .og-match-rival small { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.2; }
+.world-game .og-kpis b { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+.world-game .og-kpis b em { white-space:nowrap; }
+.world-game :is(.og-people, .og-coaches, .rk-coaches) li small, .world-game .og-hist small { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+.world-game .fin-tab span { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.15; text-align:center; }
+/* Central online: excluir fica no canto oposto do "Jogar" (ação destrutiva longe da principal; a exclusão ainda pede confirmação). */
+.og-shell .og-feature footer .button.og-del { margin-left:auto; }
