@@ -5244,6 +5244,7 @@
     window.BrasfcOnlineMotion?.after(app, { route, view: route === 'career' ? view : '', tab: financeTab + '|' + marketTab + '|' + marketStage });
     if (modal && online) window.BrasfcOnlineMotion?.modalOrigin(document.querySelector('.modal'));
     if (online && route === 'career') onlineFacts();
+    if (online && route === 'career' && view === 'lineup' && gridPick) markFit(gridPick, [...app.querySelectorAll('.pitch .slot.on')]);
     if (window.MenuStadium) { if (route === 'home') MenuStadium.show(menuColors()); else MenuStadium.hide(); }
     if (window.BrasfcMobileHome) { const mh = route === 'home' && app.querySelector('.mh'); if (mh) BrasfcMobileHome.mount(mh, { umx: reducedMotion ? null : umx }); else BrasfcMobileHome.unmount(); }
     app.classList.toggle('over-stadium', route === 'home');
@@ -7379,6 +7380,17 @@
   /* ---------- escalação: arrastar e soltar ---------- */
   let drag = null;
   const reduceMotion = () => document.documentElement.dataset.calm === '1' || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+  // Online: ao arrastar ou escolher um jogador, cada vaga do campo mostra se ele encaixa (verde), adapta (amarelo)
+  // ou improvisa (vermelho), pela mesma conta de encaixe que o motor usa (V2.slotFit).
+  function markFit(id, targets) {
+    if (!online) return;
+    const club = lineupTeam(), player = club?.players.find(p => p.id === id);
+    if (!player) return;
+    const grid = V2.gridOf(club, upcoming(club, 1)[0] || null);
+    const pos = Object.fromEntries(V2.gridSlots(Object.keys(grid)).map(slot => [slot.key, slot.position]));
+    for (const el of targets) { const key = el.dataset.key; if (key && pos[key]) el.classList.add('om-' + fitClass(V2.slotFit(player, pos[key]))); }
+  }
+  const unmarkFit = targets => targets?.forEach(el => el.classList.remove('om-fit-ok', 'om-fit-mid', 'om-fit-bad'));
   function dropTargets(id) {
     const club = lineupTeam();
     const grid = V2.gridOf(club, upcoming(club, 1)[0] || null);
@@ -7463,6 +7475,7 @@
     drag.ghost = ghost; drag.offX = event.clientX - rect.left; drag.offY = event.clientY - rect.top; drag.origin = rect;
     drag.targets = dropTargets(drag.id);
     drag.targets.forEach(el => el.classList.add('drop-ok'));
+    markFit(drag.id, drag.targets);
     drag.chip.classList.add('drag-src');
     document.body.classList.add('is-dragging');
     drag.started = true;
@@ -7494,6 +7507,7 @@
   }
   function cleanDrag(d) {
     d.targets?.forEach(el => el.classList.remove('drop-ok', 'drop-hover'));
+    unmarkFit(d.targets);
     d.chip?.classList.remove('drag-src');
     document.body.classList.remove('is-dragging');
   }

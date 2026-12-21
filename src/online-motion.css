@@ -101,3 +101,11 @@ html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 10
 @media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 8px; font-size: 11px; } }
 /* Tela estreita: o selo "Salvo/Enviando" vira só a bolinha colorida e o nome do clube ganha o espaço. */
 @media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header .og-sync { font-size: 0; padding: 0; gap: 0; } html.online-career[data-mob="port"] .world-game-clock b { max-width: 21vw; } }
+
+/* Escalação online: ao arrastar ou escolher, cada vaga mostra o encaixe do jogador (cálculo do motor). */
+html.online-career .pitch .slot.om-fit-ok { box-shadow: 0 0 0 2px #5fd38a, 0 0 14px #5fd38a55; border-radius: 12px; }
+html.online-career .pitch .slot.om-fit-mid { box-shadow: 0 0 0 2px #f2c14e, 0 0 12px #f2c14e44; border-radius: 12px; }
+html.online-career .pitch .slot.om-fit-bad { box-shadow: 0 0 0 2px #ff6b6b99; border-radius: 12px; opacity: .72; }
+html.online-career .pitch .slot.om-fit-bad.drop-hover { opacity: 1; }
+html.online-career:is([data-om="balanced"], [data-om="ultra"]) .pitch .slot:is(.om-fit-ok, .om-fit-mid) { transition: box-shadow 160ms var(--om-ease), transform 160ms var(--om-ease); }
+html.online-career:is([data-om="balanced"], [data-om="ultra"]) .pitch .slot.drop-hover:is(.om-fit-ok, .om-fit-mid, .om-fit-bad) { transform: scale(1.08); }
