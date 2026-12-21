@@ -4519,6 +4519,43 @@ globalThis.V2 = (() => {
     const offers = candidates.slice(0, Math.max(0, 5 - existing.length)).map(({ profile, quote }) => addMarketOffer(state, profile, quote, 'incoming'));
     return [...existing, ...offers];
   }
+  /* Venda imediata (ligas online): vender é sempre na hora, com ou sem interesse dos clubes. O vendedor recebe 80% do
+     valor de mercado; compra o clube do computador com janela aberta, vaga no elenco e caixa para pagar (o mais rico do
+     mesmo país primeiro, depois o mais rico do mundo). Mesmo motor no aparelho e no servidor: escolha determinística. */
+  const QUICK_SALE = 0.8;
+  function quickSalePrice(player) { return Math.round(playerPrice(player) * QUICK_SALE / 1000) * 1000; }
+  function quickSaleBuyer(state, clubId, player) {
+    const club = state.clubs[clubId], price = quickSalePrice(player);
+    const humans = new Set(state.coaches.map(coach => coach.clubId));
+    const buyers = Object.values(state.clubs).filter(buyer => buyer.id !== clubId && !humans.has(buyer.id) && !buyer.guest && marketActive(state, buyer) &&
+      marketWindow(state, buyer) && buyer.players.length < 32 && buyer.budget >= price);
+    buyers.sort((a, b) => (b.country === club.country) - (a.country === club.country) || b.budget - a.budget || a.id.localeCompare(b.id));
+    return buyers[0] || null;
+  }
+  // Prévia da venda (a tela mostra antes de confirmar): { buyer, price } ou { error }.
+  function quickSaleCheck(state, clubId, playerId) {
+    const club = state.clubs[clubId], player = club?.players.find(entry => entry.id === playerId);
+    if (state.complete) return { error: 'A janela reabre na próxima temporada.' };
+    if (!state.coaches.some(coach => coach.clubId === clubId)) return { error: 'Só o treinador do clube pode vender.' };
+    if (!player) return { error: 'O jogador já saiu do elenco.' };
+    if (player.loan) return { error: 'Jogador emprestado não pode ser negociado.' };
+    if (player.precontract || player.retiring) return { error: 'Este jogador firmou pré-contrato ou vai se aposentar.' };
+    if (!marketEligible(player)) return { error: 'Este jogador não pode ser vendido agora.' };
+    if (!canRelease(club, player)) return { error: 'O elenco precisa manter um mínimo de jogadores nessa posição: contrate outro antes de vender.' };
+    if (!marketWindow(state, club)) return { error: 'A janela de transferências está fechada.' };
+    const buyer = quickSaleBuyer(state, clubId, player);
+    if (!buyer) return { error: 'Nenhum clube tem caixa para pagar esse valor agora.' };
+    return { buyer, price: quickSalePrice(player) };
+  }
+  function quickSell(state, clubId, playerId) {
+    const club = state.clubs[clubId], player = club?.players.find(entry => entry.id === playerId);
+    const check = quickSaleCheck(state, clubId, playerId);
+    if (check.error) throw Error(check.error);
+    const buyer = check.buyer;
+    const done = transfer(state, clubId, buyer.id, playerId, true, quickSalePrice(player));
+    state.news.unshift({ week: state.week, text: club.name + ' vendeu ' + player.name + ' ao ' + buyer.name + ' por ' + money(done.price) + '.' });
+    return { player: done.player.name, buyer: buyer.name, buyerId: buyer.id, price: done.price };
+  }
   function marketCooling(state, buyer, player) {
     return (state.marketDeclined?.[marketPair(buyer, player)] || 0) >= state.week;
   }
@@ -6571,7 +6608,7 @@ globalThis.V2 = (() => {
   return { fireCoach, assertTerms, resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
     ACADEMY_COST, MONEY, TICKET_MIN, TICKET_MAX, LOAN_MIN, PROSPECT_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
-    acceptRetirement, boardConfidence, budgetView, askBoardBudget, applyBudgetRules, shiftBudget, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
+    acceptRetirement, boardConfidence, budgetView, askBoardBudget, applyBudgetRules, quickSell, quickSalePrice, quickSaleBuyer, quickSaleCheck, shiftBudget, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
     roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, arenaIncome, arenaSaving, ARENA_CORE, ARENA_GROUPS, rebuildArchitecture, architectureCost, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,

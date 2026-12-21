@@ -25,7 +25,7 @@ export const COMMANDS = {
   deleteLineupPreset: { club: 1 }, setTraining: { club: 1 }, autoTraining: { club: 1 }, copyTraining: { club: 1 }, train: { club: 1 },
   setTicket: { club: 1 }, setAcademy: { club: 1 }, expandStadium: { club: 1 }, renameStadium: { club: 1 }, upgradeArena: { club: 1 },
   restyleArena: { club: 1 }, rebuildArchitecture: { club: 1 }, takeLoan: { club: 1 }, repayLoan: { club: 1 }, toggleWatch: { club: 1 },
-  listMarketPlayer: { club: 1 }, unlistMarketPlayer: { club: 1 }, releasePlayer: { club: 1 }, releaseYouth: { club: 1 },
+  listMarketPlayer: { club: 1 }, unlistMarketPlayer: { club: 1 }, quickSell: { club: 1 }, releasePlayer: { club: 1 }, releaseYouth: { club: 1 },
   promoteYouth: { club: 1 }, signProspect: { club: 1 }, negotiateSponsor: { club: 1 }, chooseSponsor: { club: 1 },
   chooseSlotSponsor: { club: 1 }, chooseTv: { club: 1 }, renewContract: { club: 1 }, convinceToStay: { club: 1 },
   acceptRetirement: { club: 1 }, hireStaff: { club: 1 }, fireStaff: { club: 1 }, hireFreeAgent: { club: 1 },

@@ -136,3 +136,25 @@ test('verbas offline: sem regras novas, nada muda', () => {
   assert.equal(view.capped, false);
   assert.equal(view.transfer, state.clubs['bra-1-1'].budget);
 });
+
+test('venda imediata: vende na hora a um clube do computador e o vendedor recebe 80% do valor', () => {
+  const state = career('venda-imediata');
+  const me = state.clubs['bra-1-1'];
+  openWindow(state, me);
+  const player = me.players.filter(p => !p.loan && p.position === 'MEI').sort((a, b) => a.skill - b.skill)[0];
+  const value = V2.playerPrice(player), cash = me.budget;
+  const out = V2.quickSell(state, me.id, player.id);
+  assert.equal(out.price, V2.quickSalePrice(player));
+  assert.ok(Math.abs(out.price - value * 0.8) <= 1000, '80% do valor');
+  assert.equal(me.budget, cash + out.price, 'dinheiro entra na hora');
+  assert.ok(!me.players.includes(player), 'jogador saiu');
+  assert.ok(state.clubs[out.buyerId].players.includes(player), 'foi para o comprador');
+  assert.ok(!state.coaches.some(c => c.clubId === out.buyerId), 'comprador é do computador');
+  // Determinístico (aparelho e servidor chegam ao mesmo comprador).
+  const again = career('venda-imediata'); openWindow(again, again.clubs['bra-1-1']);
+  assert.equal(V2.quickSell(again, 'bra-1-1', player.id).buyerId, out.buyerId);
+  // Janela fechada: não vende.
+  const closed = career('venda-fechada');
+  while (V2.marketWindow(closed, closed.clubs['bra-1-1'])) round(closed);
+  assert.throws(() => V2.quickSell(closed, 'bra-1-1', closed.clubs['bra-1-1'].players[5].id), /janela/i);
+});

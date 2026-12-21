@@ -1062,7 +1062,7 @@
   function playerActions(club, pick, owner) {
     const own = owner.id === club.id, human = isHuman(owner.id);
     return (pick.loan ? '<small class="loan-note">Emprestado ' + (own ? 'pelo ' + esc(career.clubs[pick.loan.from]?.name || '') : 'ao ' + esc(owner.name)) + ' até o fim da temporada</small>' :
-        own ? btn('Vender', 'sell', pick.id, 'small', career.complete) + btn('Emprestar', 'lend-open', pick.id, 'small', career.complete) :
+        own ? btn(online ? 'Vender agora · ' + short(V2.quickSalePrice(pick)) : 'Vender', 'sell', pick.id, 'small', career.complete) + btn('Emprestar', 'lend-open', pick.id, 'small', career.complete) :
         btn(human ? 'Propor ao treinador' : 'Fazer oferta', 'offer', owner.id + '|' + pick.id, 'small primary', career.complete) + (human ? '' : btn('Pedir emprestado', 'borrow-open', owner.id + '|' + pick.id, 'small', career.complete)) +
         (window.BRASFCMobile?.layout ? btn(club.watch?.includes(pick.id) ? 'Deixar de observar' : 'Observar', 'watch-player', pick.id, 'small') +
           (pick.contract <= 1 && career.week >= Math.ceil(career.lastWeek / 2) && !career.complete && !pick.precontract && !pick.retiring ? btn('Pré-contrato', 'precontract-open', owner.id + '|' + pick.id, 'small') : '') : ''));
@@ -3421,6 +3421,15 @@
         '<label class="field">Quanto você pede (R$)' + moneyField('oc-counter', Math.round(offer.price * 1.2 / 10000) * 10000) + '</label>' +
         '<p class="muted">Uma contraproposta só. Depois, a decisão é de ' + esc(career.coaches[offer.buyer]?.name || 'quem comprou') + '.</p>' +
         '<div class="actions spaced">' + btn('Enviar contraproposta', 'oc-offer', 'counter:' + offer.id, 'primary') + btn('Voltar', 'show-offer') + '</div></div>';
+    } else if (modal.type === 'quick-sell') {
+      const player = club.players.find(entry => entry.id === modal.playerId);
+      if (!player) { modal = null; return ''; }
+      const price = V2.quickSalePrice(player), check = V2.quickSaleCheck(career, club.id, player.id), buyer = check.buyer || null;
+      title = 'Vender ' + player.name;
+      body = '<div class="offer incoming quick-sell"><div class="offer-player"><span class="pos-tag pos-' + player.position + '">' + baseCode(player) + '</span><b>' + esc(player.name) + '</b><small>Força ' + F(player.skill) + ' · ' + player.age + ' anos · valor ' + money(V2.playerPrice(player)) + '</small></div>' +
+        '<ul class="facts"><li><span>Você recebe na hora (80% do valor)</span><b class="positive">' + money(price) + '</b></li>' + (buyer ? '<li><span>Comprador</span><b>' + crest(buyer, 'tiny') + ' ' + esc(buyer.name) + '</b></li>' : '') + '</ul>' +
+        (buyer ? '<p class="muted">A venda é imediata e não tem volta: o jogador sai do elenco agora e o dinheiro entra no caixa.</p>' : '<p class="negative">' + esc(check.error) + '</p>') +
+        '<div class="actions spaced">' + btn('Vender agora por ' + short(price), 'quick-sell', player.id, 'primary', !buyer) + btn('Cancelar', 'close-modal') + '</div></div>';
     } else if (modal.type === 'market-inbox') {
       title = 'Propostas de transferência';
       body = marketInbox(club, modal.playerId);
@@ -5489,7 +5498,7 @@
      refeita com o mesmo motor, a partir do mesmo estado, só para mostrar os jogos, e o hash confere com o oficial. */
   const ONLINE_FNS = ['moveInGrid', 'applyShape', 'autoGrid', 'saveLineupPreset', 'loadLineupPreset', 'deleteLineupPreset', 'setTraining', 'autoTraining', 'copyTraining',
     'train', 'setTicket', 'setAcademy', 'expandStadium', 'renameStadium', 'upgradeArena', 'restyleArena', 'rebuildArchitecture', 'takeLoan', 'repayLoan', 'toggleWatch',
-    'listMarketPlayer', 'unlistMarketPlayer', 'releasePlayer', 'releaseYouth', 'promoteYouth', 'signProspect', 'negotiateSponsor', 'chooseSponsor', 'chooseSlotSponsor',
+    'listMarketPlayer', 'unlistMarketPlayer', 'quickSell', 'releasePlayer', 'releaseYouth', 'promoteYouth', 'signProspect', 'negotiateSponsor', 'chooseSponsor', 'chooseSlotSponsor',
     'chooseTv', 'renewContract', 'convinceToStay', 'acceptRetirement', 'hireStaff', 'fireStaff', 'hireFreeAgent', 'exerciseLoanOption', 'actMarketOffer', 'askBoardBudget', 'shiftBudget', 'setAutoRenew',
     'setAssistantSubs', 'leaveNation', 'answerPress', 'answerBoard', 'swapOffer', 'signPrecontract', 'activateReleaseClause', 'requestLoan', 'transfer', 'acceptJob',
     'declineJob', 'toggleCallup', 'autoCallup'];
@@ -7038,10 +7047,20 @@
       }
       case 'sell': {
         const club = selectedClub();
+        // Online: só existe venda imediata (80% do valor, na hora).
+        if (online) { modal = { type: 'quick-sell', playerId: value }; render(); break; }
         const offers = V2.listMarketPlayer(career, club.id, value);
         offers.forEach(offer => { offer.seen = true; });
         modal = { type: 'market-inbox', playerId: value };
         await remember(true); render(); break;
+      }
+      case 'quick-sell': {
+        const club = selectedClub();
+        const out = await V2.quickSell(career, club.id, value);
+        modal = null; selected = null;
+        await remember(true); render();
+        announce(out.player + ' vendido ao ' + out.buyer + ' por ' + money(out.price) + '.');
+        break;
       }
       case 'oc-offer': {
         const [verb, id] = value.split(':');
