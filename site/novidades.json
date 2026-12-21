@@ -1,5 +1,12 @@
 [
  {
+  "version": "2.29.1",
+  "date": "2026-12-21",
+  "title": "Novidades com rolagem no celular",
+  "summary": "A janela de novidades cabe na tela do celular, rola por dentro e o botão de continuar fica sempre visível.",
+  "items": []
+ },
+ {
   "version": "2.29.0",
   "date": "2026-12-21",
   "title": "Online mais vivo e tela inicial nova no celular",
@@ -27,17 +34,6 @@
   "summary": "Contratação online não desfaz mais depois de parecer concluída; criar conta não bloqueia por erros de senha.",
   "items": [
    "Criar conta: errar a senha ou escolher um nome já usado não bloqueia mais"
-  ]
- },
- {
-  "version": "2.28.0",
-  "date": "2026-12-20",
-  "title": "Verbas da diretoria",
-  "summary": "Verba de transferências e teto da folha salarial separados, com reunião com a diretoria para pedir mais.",
-  "items": [
-   "Finanças agora mostra duas verbas separadas: a de transferências (compras, luvas, empréstimos) e o teto da folha salarial",
-   "Reunião com a diretoria: peça mais verba para contratações ou um teto maior para a folha (até 3 por temporada)",
-   "Remaneje dinheiro entre as duas verbas a qualquer momento"
   ]
  }
 ]

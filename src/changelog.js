@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.29.1',
+    date: '2026-12-21',
+    title: "Novidades com rolagem no celular",
+    summary: "A janela de novidades cabe na tela do celular, rola por dentro e o botão de continuar fica sempre visível.",
+    highlights: [],
+    novidades: [],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: ["Celular (iPhone): a janela de novidades não rolava e escondia o botão de continuar; agora ela cabe na tela, a lista rola e o botão fica sempre visível"],
+  },
+  {
     version: '2.29.0',
     date: '2026-12-21',
     title: "Online mais vivo e tela inicial nova no celular",

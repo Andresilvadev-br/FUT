@@ -1198,3 +1198,9 @@ html[data-mob="land"] .mkf-group { grid-template-columns: repeat(auto-fit, minma
   html[data-mob="land"] .mk-acts > button { padding: 3px 5px; font-size: .7rem; }
   html[data-mob="land"] .market-table :is(th, td) { padding-left: 3px; padding-right: 3px; }
 }
+/* Novidades e ajustes no celular: a janela ocupa a altura útil da tela (definida, também no Safari do iPhone),
+   a lista rola por dentro e o botão de continuar fica sempre visível. */
+html[data-mob] :is(.cine-news, .cine-settings) { grid-template-rows: minmax(0, 1fr); }
+html[data-mob] .cine-news .wn { height: 100%; max-height: none; }
+html[data-mob] .cine-settings .gs { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+html[data-mob] .wn-details, html[data-mob] .wn-history { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
