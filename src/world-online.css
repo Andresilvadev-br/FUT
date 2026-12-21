@@ -17,13 +17,7 @@
 .world-game-network { display:flex; align-items:center; gap:6px; white-space:nowrap; }
 .world-game-network i { width:7px;height:7px;background:#b9f969;border-radius:50%; }
 .world-game-header .button.primary,.world-overview .button.primary { background:#b9f969; border:0; color:#182b19; }
-.world-game-layout { min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 194px; }
-.world-game-nav { min-width:0; overflow:auto; padding:14px 10px; background:#0e202b; border-left:1px solid var(--world-edge); }
-.world-game-nav-heading { font-size:.7rem;color:#8da3ae;text-transform:uppercase;letter-spacing:.09em;padding:8px 10px; }
-.world-game-nav nav { display:grid; gap:4px; }
-.world-game-nav button { display:flex; align-items:center; gap:10px; padding:10px; min-height:42px; border:0; border-radius:9px; background:none; color:#acbec8; font:inherit; font-size:.85rem; font-weight:650; text-align:left; cursor:pointer; }
-.world-game-nav button[aria-current] { background:#b9f96917; box-shadow:inset 3px 0 #b9f969; color:#b9f969; }
-.world-game-nav button:hover { background:#ffffff08; color:#f0f6f5; }
+.world-game-layout { min-height:0; display:grid; grid-template-columns:minmax(0,1fr); }
 .world-game-layout .game-body { grid-template-columns:minmax(0,1fr); min-width:0; }
 .world-game-layout .game-body > .club-panel,.world-game-layout .game-body > .info-panel { display:none; }
 .world-game-layout .game-body.squad-side { grid-template-columns:215px minmax(0,1fr); }
@@ -59,14 +53,13 @@ html:not([data-mob]) .world-game .pitch .gp { background:linear-gradient(140deg,
 .world-game .pitch .gp.picked {outline:2px solid #b9f969;border-radius:9px;}
 .world-game .pitch .gp-name {text-shadow:none;color:#f2f8f5;}
 .world-game .pitch .gp-meta {color:#cbe4de;}
-@media (max-width:1120px){.world-game-layout .game-body.squad-side {grid-template-columns:minmax(0,1fr);}.world-game-layout .game-body.squad-side > .club-panel {display:none;}.world-game-layout {grid-template-columns:minmax(0,1fr) 168px;}}
+@media (max-width:1120px){.world-game-layout .game-body.squad-side {grid-template-columns:minmax(0,1fr);}.world-game-layout .game-body.squad-side > .club-panel {display:none;}}
 @media (max-width:780px), (max-height:480px) {
   .world-game-header { padding:8px;gap:8px;flex-wrap:wrap; }
   .world-game-brand {font-size:.8rem;}.world-game-brand span {display:none;}
   .world-game-club {border:0;padding-left:0;flex:1;}.world-game-club small {font-size:.67rem;}
   .world-game-clock {margin-left:0;font-size:.7rem;}.world-game-clock b{font-size:.85rem;}
   .world-game-network {display:none;}
-  .world-game-layout {display:flex;flex-direction:column-reverse;overflow:hidden;}
   .world-game-layout .game-body,.world-game-layout .game-body.squad-side {flex:1;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);}
   html[data-mob] .world-game-layout .game-body.squad-side > .board {grid-column:1;grid-row:1;}
   html[data-mob] .world-game-layout .game-body.squad-side > .club-panel {display:none;}
@@ -75,8 +68,6 @@ html:not([data-mob]) .world-game .pitch .gp { background:linear-gradient(140deg,
   /* Celular deitado: a carreira local usa trilho lateral (.game em duas colunas); o online tem cabeçalho no topo. */
   html[data-mob] .game.world-game {display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr);}
   html[data-mob="land"] .world-game-header {flex-wrap:nowrap;padding:5px 10px;}
-  /* Mesma margem direita do conteúdo (.board tem 10px): botão do topo, abas e tabela alinhados. */
-  html[data-mob] .world-game-nav {padding-inline:10px;}
   html[data-mob="land"] .world-game-header .button {min-height:34px;padding-block:6px;}
   html[data-mob="port"] .world-game-layout .squad-side .squad-table:not(.market-table) :is(th,td):nth-child(5),
   html[data-mob="port"] .world-game-layout .squad-side .squad-table:not(.market-table) :is(th,td):nth-child(6) {display:table-cell;}
@@ -89,13 +80,6 @@ html:not([data-mob]) .world-game .pitch .gp { background:linear-gradient(140deg,
   html[data-mob="port"] .world-game-header > .button {grid-area:cta;min-height:38px;padding:7px 12px;white-space:nowrap;font-size:.8rem;}
   html[data-mob="port"] .world-game-clock {grid-area:clock;display:flex;align-items:baseline;justify-content:space-between;gap:8px;text-align:left;min-width:0;}
   html[data-mob="port"] .world-game-clock b {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;}
-  .world-game-nav nav {-webkit-mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);mask-image:linear-gradient(90deg,#000 calc(100% - 26px),transparent);padding-right:22px;}
-  .world-game-nav {flex:none;border:0;border-bottom:1px solid #2a4550;padding:5px 7px;overflow:hidden;}
-  .world-game-nav-heading {display:none;}
-  .world-game-nav nav {display:flex;overflow:auto;scrollbar-width:none;}
-  .world-game-nav button {flex:none;min-height:36px;gap:5px;padding:8px;font-size:.73rem;white-space:nowrap;}
-  .world-game-nav button svg {width:16px;height:16px;}
-  .world-game-nav button[aria-current] {box-shadow:inset 0 -2px #b9f969;}
   .world-game .board {padding:10px;}
   .world-overview {gap:10px;}.world-match-card {padding:12px;}.world-metrics {gap:6px;}.world-metrics article {padding:10px;}.world-metrics b {font-size:1.3rem;}.world-shortcuts {gap:8px;}.world-shortcuts article {padding:10px;}
 }
@@ -218,15 +202,6 @@ html.online-career[data-mob="port"] .world-game-clock small > * {font-size:.62re
 html.online-career[data-mob="port"] .world-game-clock b {font-size:.74rem;max-width:92px;}
 html.online-career[data-mob="port"] .world-game-header > .button {min-height:34px;padding:5px 10px;font-size:.74rem;border-radius:10px;}
 html.online-career[data-mob="port"] .world-game-header > .button svg {width:15px;height:15px;}
-/* Menu embaixo: o conteúdo rola por dentro e o menu fica sempre à mão do polegar. */
-html.online-career[data-mob="port"] .world-game-layout {flex-direction:column;}
-html.online-career[data-mob="port"] .world-game-nav {padding:3px 0 calc(3px + var(--safe-bottom,0px));border-bottom:0;border-top:1px solid #ffffff17;background:#0b1a22;}
-html.online-career[data-mob="port"] .world-game-nav nav {gap:0;padding-right:0;}
-html.online-career[data-mob="port"] .world-game-nav button {position:relative;flex:0 0 20%;flex-direction:column;justify-content:center;gap:3px;min-height:50px;padding:5px 2px;font-size:.62rem;font-weight:700;color:#8ea4b0;background:none;box-shadow:none;border-radius:0;white-space:nowrap;}
-html.online-career[data-mob="port"] .world-game-nav button span {max-width:100%;overflow:hidden;text-overflow:ellipsis;}
-html.online-career[data-mob="port"] .world-game-nav button svg {width:21px;height:21px;}
-html.online-career[data-mob="port"] .world-game-nav button[aria-current] {color:#c4f76a;background:none;box-shadow:none;}
-html.online-career[data-mob="port"] .world-game-nav button[aria-current]::before {content:'';position:absolute;top:-3px;left:50%;width:28px;height:3px;margin-left:-14px;border-radius:0 0 3px 3px;background:#c4f76a;}
 /* Conteúdo: o menu embaixo já diz onde você está, então sai o título grande; números e listas mais densos. */
 html.online-career[data-mob="port"] .world-game .board {padding:8px;}
 html.online-career[data-mob="port"] .world-game .board-head :is(h1,.eyebrow) {display:none;}

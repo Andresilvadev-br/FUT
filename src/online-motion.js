@@ -85,7 +85,7 @@
 
   /* ---------- antes e depois do redesenho ---------- */
   let snap = null, lastKey = '', lastNav = -1, pending = 0;
-  const navIndex = app => { const items = [...app.querySelectorAll('.world-game-nav nav button')]; return items.findIndex(b => b.getAttribute('aria-current') === 'page'); };
+  const navIndex = app => { const items = [...app.querySelectorAll('.og-nav nav button')]; return items.findIndex(b => b.getAttribute('aria-current') === 'page'); };
   const rowKey = row => (row.querySelector('td:nth-child(2) .club-label, td:nth-child(2) b, td:nth-child(2)')?.textContent || '').trim();
   // Valores de dinheiro e números que sobem e descem com contagem curta (o servidor manda o valor final).
   const COUNTERS = '.world-game-club small, .og-money, .fin-big, .og-kpi b, [data-om-count]';
@@ -120,7 +120,7 @@
   }
   // Indicador da aba atual que desliza entre as abas do menu online.
   function placeIndicator(app, slide) {
-    const bar = app.querySelector('.world-game-nav nav');
+    const bar = app.querySelector('.og-nav nav');
     if (!bar || !bar.isConnected) return;
     const current = bar.querySelector('[aria-current="page"]');
     let mark = bar.querySelector('.om-nav-mark');

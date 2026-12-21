@@ -924,3 +924,114 @@ html.online-career[data-mob="port"] .og-risk { width:88px; } html.online-career[
 html.online-career[data-mob="port"] .og-news-card { padding:11px 11px 11px 14px; }
 html.online-career[data-mob="port"] .world-game .standings td .og-ctag { margin-left:26px; }
 @media (prefers-reduced-motion:reduce) { .og-risk, .og-ult-bar > i, .og-news-card, .og-deals li { animation:none !important; } }
+
+/* ---------- Navegação online (5 áreas) ----------
+   Computador/tablet: menu lateral à esquerda, agrupado e retrátil. Celular em pé: barra embaixo.
+   Celular deitado: trilho fino à esquerda. Tudo preso a .world-game (a carreira local não muda). */
+.world-game-layout { grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+.world-game-layout > :not(.og-nav) { grid-column:2; grid-row:1; min-width:0; min-height:0; }
+.world-game-layout > .og-nav { grid-column:1; grid-row:1; min-height:0; }
+.og-nav-side { display:flex; flex-direction:column; width:212px; min-width:0; padding:10px 8px 8px; background:#0c1c25; border-right:1px solid var(--og-line); transition:width var(--og-mid) var(--og-ease); }
+.og-nav-side nav { position:relative; display:grid; align-content:start; gap:2px; flex:1; min-height:0; overflow-y:auto; overflow-x:hidden; scrollbar-width:thin; }
+.og-nav-side .og-nav-group { padding:12px 10px 4px; font-size:.68rem; font-weight:800; letter-spacing:.09em; text-transform:uppercase; color:var(--og-faint); white-space:nowrap; }
+.og-nav-side .og-nav-group:first-child { padding-top:4px; }
+.og-nav-side nav button, .og-nav-slim { position:relative; z-index:1; display:flex; align-items:center; gap:11px; width:100%; min-height:42px; padding:9px 11px; border:0; border-radius:10px; background:none; color:#acbec8; font:inherit; font-size:.9rem; font-weight:700; text-align:left; cursor:pointer; white-space:nowrap; }
+.og-nav-side nav button svg, .og-nav-slim svg { flex:none; }
+.og-nav-side nav button span, .og-nav-slim span { min-width:0; }
+.og-nav-side nav button:hover, .og-nav-slim:hover { background:#ffffff0a; color:var(--og-ink); }
+.og-nav-side nav button[aria-current] { background:#c4f76a17; box-shadow:inset 3px 0 var(--og-lime); color:var(--og-lime); }
+.og-nav-side nav button:focus-visible, .og-nav-slim:focus-visible, .og-nav-bar button:focus-visible { outline:2px solid var(--og-cyan); outline-offset:-2px; }
+.og-nav-slim { flex:none; margin-top:6px; border-top:1px solid var(--og-line); border-radius:0 0 10px 10px; color:var(--og-faint); font-size:.8rem; }
+.og-nav-side.slim { width:64px; }
+.og-nav-side.slim .og-nav-group { height:1px; padding:0; margin:8px 10px; overflow:hidden; font-size:0; background:var(--og-line); }
+.og-nav-side.slim nav button, .og-nav-side.slim .og-nav-slim { justify-content:center; padding-inline:0; }
+.og-nav-side.slim nav button span, .og-nav-side.slim .og-nav-slim span { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+/* Marcador que desliza (online-motion.js): no menu lateral é a barra verde à esquerda. */
+html.online-career .og-nav nav .om-nav-mark { position:absolute; left:0; top:0; z-index:0; border-radius:10px; background:#c4f76a17; box-shadow:inset 3px 0 var(--og-lime); pointer-events:none; opacity:0; }
+html.online-career .og-nav nav.om-marked button[aria-current] { background:none; box-shadow:none; }
+html.online-career .og-nav nav:not(.om-marked) .om-nav-mark { display:none; }
+/* Tablet estreito (layout de computador até 1120px): o menu começa recolhido só se faltar espaço. */
+@media (max-width:1100px) { .og-nav-side:not(.slim) { width:188px; } }
+@media (max-width:860px) { .og-nav-side { width:64px; } .og-nav-side .og-nav-group { height:1px; padding:0; margin:8px 10px; overflow:hidden; font-size:0; background:var(--og-line); } .og-nav-side nav button, .og-nav-side .og-nav-slim { justify-content:center; padding-inline:0; } .og-nav-side nav button span, .og-nav-side .og-nav-slim { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); } }
+
+/* Celular em pé: barra de 5 áreas embaixo, à mão do polegar; "Jogar" no centro, destacado. */
+html[data-mob="port"] .world-game-layout { grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; }
+html[data-mob="port"] .world-game-layout > :not(.og-nav) { grid-column:1; grid-row:1; }
+html[data-mob="port"] .world-game-layout > .og-nav { grid-column:1; grid-row:2; }
+.og-nav-bar { min-width:0; background:#0a1820; border-top:1px solid #ffffff14; }
+html[data-mob="port"] .og-nav-bar { padding:4px max(4px, var(--og-safe-l)) calc(4px + var(--safe-bottom, var(--og-safe-b))) max(4px, var(--og-safe-r)); }
+.og-nav-bar nav { position:relative; display:grid; grid-template-columns:repeat(5, minmax(0,1fr)); gap:2px; }
+.og-nav-bar .og-nav-item { position:relative; z-index:1; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px; min-width:0; min-height:56px; padding:4px 2px; border:0; border-radius:14px; background:none; color:#8ea4b0; font:inherit; font-size:11px; font-weight:750; line-height:1.15; cursor:pointer; -webkit-tap-highlight-color:transparent; }
+.og-nav-bar .og-nav-label { max-width:100%; text-align:center; overflow-wrap:anywhere; }
+.og-nav-bar .og-nav-ico { position:relative; display:grid; place-items:center; width:44px; height:28px; border-radius:999px; transition:background var(--og-mid) var(--og-ease), color var(--og-mid) var(--og-ease); }
+.og-nav-bar .og-nav-item[aria-current] { color:var(--og-ink); }
+.og-nav-bar .og-nav-item[aria-current] .og-nav-ico { background:#c4f76a26; color:var(--og-lime); }
+.og-nav-bar .og-nav-play .og-nav-ico { width:48px; height:32px; background:var(--og-lime); color:var(--og-lime-ink); box-shadow:0 4px 14px #c4f76a40; }
+.og-nav-bar .og-nav-play[aria-current] .og-nav-ico { background:var(--og-lime); color:var(--og-lime-ink); box-shadow:0 0 0 3px #c4f76a40, 0 4px 14px #c4f76a55; }
+.og-nav-bar .og-nav-play { color:var(--og-ink); }
+.og-nav-dot { position:absolute; top:-2px; right:-2px; width:11px; height:11px; border-radius:50%; background:var(--og-amber); box-shadow:0 0 0 2px #0a1820; }
+.og-nav-play.alert-live .og-nav-dot { background:#ff5a4e; animation:og-dot-pulse 1.4s ease-in-out infinite; }
+@keyframes og-dot-pulse { 50% { box-shadow:0 0 0 2px #0a1820, 0 0 0 6px #ff5a4e44; } }
+@media (prefers-reduced-motion:reduce) { .og-nav-play.alert-live .og-nav-dot { animation:none; } }
+html[data-mob="port"] .og-nav-bar .om-nav-mark { display:none; }
+/* Celular deitado: trilho de 5 áreas à esquerda (a altura é pouca: nada de barra embaixo). */
+html[data-mob="land"] .world-game-layout { grid-template-columns:auto minmax(0,1fr); grid-template-rows:minmax(0,1fr); }
+html[data-mob="land"] .og-nav-bar { width:calc(72px + var(--og-safe-l)); padding:4px 4px 4px max(4px, var(--og-safe-l)); border-top:0; border-right:1px solid #ffffff14; overflow-y:auto; }
+html[data-mob="land"] .og-nav-bar nav { grid-template-columns:minmax(0,1fr); grid-auto-rows:minmax(48px,1fr); height:100%; min-height:min-content; }
+html[data-mob="land"] .og-nav-bar .og-nav-item { min-height:48px; font-size:11px; gap:2px; }
+html[data-mob="land"] .og-nav-bar .og-nav-ico { height:26px; }
+html[data-mob="land"] .og-nav-bar .om-nav-mark { display:none; }
+
+/* Folha "Mais": no celular sobe de baixo; no computador é uma janela comum. */
+.modal.og-sheet { width:min(560px, 100%); }
+.og-more { display:grid; gap:14px; }
+.og-more-grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(140px,1fr)); gap:8px; }
+.og-more-list { display:grid; gap:6px; }
+.og-more-tile { display:grid; grid-template-columns:auto minmax(0,1fr); grid-template-rows:auto auto; column-gap:12px; row-gap:1px; align-items:center; min-height:56px; padding:10px 12px; border:1px solid var(--og-line, #223b49); border-radius:14px; background:var(--og-s1, #0e1d27); color:var(--og-ink, #ecf4f6); font:inherit; text-align:left; cursor:pointer; }
+.og-more-tile svg { grid-row:1 / span 2; color:var(--og-lime, #c4f76a); }
+.og-more-tile b { font-size:.92rem; min-width:0; overflow-wrap:anywhere; }
+.og-more-tile small { color:var(--og-dim, #97aab6); font-size:.76rem; min-width:0; overflow-wrap:anywhere; }
+.og-more-tile:not(:has(small)) b { grid-row:1 / span 2; }
+.og-more-tile[aria-current] { border-color:var(--og-lime, #c4f76a); background:color-mix(in srgb, #c4f76a 10%, #0e1d27); }
+.og-more-tile:hover { background:var(--og-s2, #132733); }
+.og-more-list .og-more-tile svg { color:var(--og-dim, #97aab6); }
+html[data-mob] .modal-back:has(.og-sheet) { align-items:end; padding:0; }
+html[data-mob] .modal.og-sheet { width:100%; max-width:none; max-height:min(86vh, calc(var(--vh, 100vh) - 40px)); border-radius:22px 22px 0 0; padding-bottom:calc(14px + var(--safe-bottom, env(safe-area-inset-bottom, 0px))); animation:og-sheet-in 240ms var(--og-ease, ease-out); }
+html[data-mob="land"] .modal.og-sheet { width:min(620px, 100%); margin-inline:auto; }
+html[data-mob="port"] .og-more-grid { grid-template-columns:repeat(2, minmax(0,1fr)); }
+@keyframes og-sheet-in { from { transform:translateY(40px); opacity:.4; } to { transform:none; opacity:1; } }
+@media (prefers-reduced-motion:reduce) { html[data-mob] .modal.og-sheet { animation:none; } }
+.world-game .og-agenda-idle { position:relative; margin:8px 0 12px; color:var(--og-dim); font-size:.95rem; }
+/* Abas da Equipe no celular: segmentado com 4 partes iguais, sempre visível no topo da tela. */
+.world-game .og-subnav { position:sticky; top:-8px; z-index:3; display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:3px; margin:-2px 0 10px; padding:4px; border-radius:14px; background:#0a1820f2; border:1px solid var(--og-line); backdrop-filter:blur(8px); }
+.world-game .og-subnav button { min-height:44px; min-width:0; padding:4px 2px; border:0; border-radius:10px; background:none; color:var(--og-dim); font:inherit; font-size:max(12px, .82rem); font-weight:800; overflow-wrap:anywhere; line-height:1.1; cursor:pointer; }
+.world-game .og-subnav button[aria-current] { background:var(--og-s3); color:var(--og-lime); box-shadow:0 1px 0 #ffffff12 inset; }
+html[data-mob="port"] .world-game-header .world-game-clock b { max-width:none; overflow:visible; white-space:nowrap; }
+
+/* ---------- Central do Clube v3 ---------- */
+.og-club-v3 .og-club-grid { display:grid; grid-template-columns:minmax(0,1.65fr) minmax(300px,1fr); gap:var(--og-gap); align-items:start; }
+.og-club-v3 .og-club-main, .og-club-v3 .og-club-side { display:grid; gap:var(--og-gap); min-width:0; align-content:start; }
+.og-club-v3 .og-club-side .og-climate ul { grid-template-columns:minmax(0,1fr); }
+.og-club-v3 .og-club-side .og-board-top { grid-template-columns:auto minmax(0,1fr); }
+@media (max-width:1180px) { .og-club-v3 .og-club-grid { grid-template-columns:minmax(0,1fr); } .og-club-v3 .og-club-side .og-climate ul { grid-template-columns:repeat(auto-fit, minmax(240px,1fr)); } }
+/* Pendências: a linha inteira é o botão (área de toque grande, nada de botãozinho no canto). */
+.og-pending li { padding:0; background:none; border:0; }
+.og-pending .og-todo { display:flex; align-items:center; gap:12px; width:100%; min-height:52px; padding:10px 14px; border-radius:var(--og-r2); background:var(--og-s1); border:1px solid var(--og-line); color:var(--og-ink); font:inherit; text-align:left; cursor:pointer; transition:background var(--og-fast), border-color var(--og-fast); }
+.og-pending .og-todo:hover { background:var(--og-s2); border-color:var(--og-line-2); }
+.og-pending .og-todo > i { width:10px; height:10px; border-radius:50%; flex:none; background:var(--og-amber); }
+.og-pending li.k-info .og-todo > i { background:var(--og-cyan); } .og-pending li.k-muted .og-todo > i { background:var(--og-faint); }
+.og-pending .og-todo-text { flex:1; min-width:0; font-size:.9rem; overflow-wrap:anywhere; }
+.og-pending .og-todo-go { flex:none; color:var(--og-lime); font-weight:800; font-size:.85rem; white-space:nowrap; }
+html[data-mob="port"] .og-pending .og-todo { align-items:flex-start; flex-wrap:wrap; row-gap:4px; }
+html[data-mob="port"] .og-pending .og-todo > i { margin-top:5px; }
+html[data-mob="port"] .og-pending .og-todo-text { flex-basis:calc(100% - 30px); }
+html[data-mob="port"] .og-pending .og-todo-go { margin-left:22px; }
+/* Minitabela: o nome inteiro do clube (quebra em duas linhas se precisar), nunca cortado. */
+.og-club-v3 .og-mini .nm, .og-club-v3 .og-mini .nm > * { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.2; }
+.og-club-v3 .og-mini li { grid-template-columns:22px auto minmax(0,1fr) auto 28px; gap:8px; }
+/* Celular: caixa ocupa a linha toda, sem altura sobrando; filtros das atividades quebram linha em vez de sumir na borda. */
+html[data-mob="port"] .og-club .og-stats > div:last-child { grid-column:1 / -1; grid-template-columns:minmax(0,1fr) auto; align-items:center; }
+html[data-mob="port"] .og-club .og-stats > div:last-child small { grid-column:1 / -1; }
+html[data-mob="port"] .og-club .og-stats > div:last-child span { justify-self:end; grid-row:2; grid-column:2; }
+html[data-mob] .og-feed .og-chips { flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; padding-right:0; }
+.og-club-v3 .og-club-main > .og-cols { grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
