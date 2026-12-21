@@ -5503,7 +5503,7 @@
         online.version = res.version;
         // Outro treinador mexeu na carreira desde a nossa versão: o servidor aplicou as nossas ações por cima; a cópia
         // daqui fica um pouco atrás (clubes dos outros) até a próxima rodada, que parte do estado oficial.
-        if (res.stale) online.dirty = true;
+        if (res.stale) { online.dirty = true; onlineFreshSoon(); }
         online.inflight = false;
         onlineSyncPaint();
       } catch (error) {
@@ -5673,7 +5673,7 @@
   function onlineApplyRemote(event) {
     if (online.replaying || online.inflight || online.queue.length || !event.commands || event.base !== online.version || live) {
       console.info('[online] ações de outro treinador ficam para o estado oficial', { inflight: online.inflight, fila: online.queue.length, base: event.base, versao: online.version });
-      online.dirty = true; return;
+      online.dirty = true; onlineFreshSoon(); return;
     }
     try {
       for (const state of [online.base, career]) {
@@ -5688,7 +5688,19 @@
         }
       }
       online.version = event.version;
-    } catch (error) { console.info('[online] ação de outro treinador não encaixou:', error.message); online.dirty = true; }
+    } catch (error) { console.info('[online] ação de outro treinador não encaixou:', error.message); online.dirty = true; onlineFreshSoon(); }
+  }
+  // Cópia atrasada (ações de outro treinador que não encaixaram): baixa o estado oficial assim que a tela estiver livre,
+  // para preços, caixas e elencos baterem com o servidor sem esperar a próxima rodada.
+  function onlineFreshSoon(delay = 1200) {
+    if (!online || online.freshTimer) return;
+    const room = online;
+    room.freshTimer = setTimeout(async () => {
+      room.freshTimer = null;
+      if (online !== room || !room.dirty) return;
+      if (room.replaying || room.inflight || room.queue.length || live || modal || pending) { onlineFreshSoon(2500); return; }
+      try { await onlineReload(); } catch { /* tenta de novo na próxima ação */ }
+    }, delay);
   }
   /* ---------- transferências entre treinadores (Fase 07) ----------
      A proposta fica na sala do servidor. Quem vende aceita, recusa ou pede mais (uma vez); quem compra aceita ou recusa
@@ -6052,6 +6064,7 @@
     return html + btn('Voltar à central','oc-stop-watch','','small') + btn('Tela de jogo','screen-ui','','small');
   }
   // Diagnóstico (só com BRASFC_ONLINE_DEBUG): estado da rodada ao vivo neste aparelho.
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineTamper = fn => fn(career, online));
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => ({ tick: live?.tick, jumps: live?.jumps || 0, lag: (live?.mms || []).map(mm => { const m = live.entries[mm.index]?.match, at = mm.dir.lagTick; return m && at != null ? m.tick - at : 0; }), scale: live?.mms?.[0]?.scale, online: live?.online, subs: live?.subs, focus: live?.focus, speed: live?.speed, horizon: online?.live?.horizon,
     brk: online?.live?.brk, released: online?.live?.released, matches: live?.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean) }));
@@ -6649,7 +6662,15 @@
         modal.salary = Math.round(digits(document.querySelector('[data-input="bid-salary"]')?.value) / 4);
         modal.years = Number(document.querySelector('[data-input="bid-years"]')?.value || 3);
         modal.terms = { ...readExtraContract(), salary: modal.salary, years: modal.years };
-        const terms = dealTerms(player, modal.from);
+        // Online: com a cópia atrasada, o preço daqui pode não bater com o do servidor. Atualiza antes de decidir.
+        let refreshed = false;
+        if (online && !isHuman(modal.from) && (online.dirty || online.queue.length)) {
+          refreshed = true;
+          await onlineSync();
+          if (online.dirty) await onlineReload();
+          if (!findPlayer(modal.from, modal.id)) { modal = null; render(); throw Error('O jogador já saiu desse clube.'); }
+        }
+        const terms = dealTerms(findPlayer(modal.from, modal.id), modal.from);
         if (!terms.appeal) { modal.message = player.name + ' não aceita jogar no ' + club.name + '.'; render(); break; }
         const demand = terms.demand * (modal.years >= 3 ? 1.05 : 1);
         if (modal.salary < Math.round(demand * .95)) {
@@ -6700,11 +6721,26 @@
           break;
         }
         if (amount < asking) {
+          if (refreshed) { modal.bid = asking; modal.message = 'O preço mudou: o ' + career.clubs[modal.from].name + ' agora pede ' + words(asking) + '. O valor já foi atualizado, é só confirmar.'; render(); break; }
           modal.message = career.clubs[modal.from].name + ' pede ' + words(asking) + '.';
           render(); break;
         }
         const seller = career.clubs[modal.from];
         const deal = V2.transfer(career, modal.from, club.id, player.id, false, amount, modal.terms);
+        if (online) {
+          // Só comemora depois que o servidor confirma. Se o vendedor pedir outro valor lá, mostra o preço oficial.
+          const offer = modal;
+          try { await onlineSync(); }
+          catch (error) {
+            if (error?.code !== 'price_refused' && !/não aceita esse valor/.test(error?.message || '')) throw error;
+            const fresh = findPlayer(offer.from, offer.id);
+            if (!fresh) { modal = null; render(); throw Error('O jogador já saiu desse clube.'); }
+            const ask = V2.askingPrice(career, fresh, offer.from);
+            modal = offer; modal.bid = ask;
+            modal.message = 'O preço mudou: o ' + career.clubs[offer.from].name + ' agora pede ' + words(ask) + '. O valor já foi atualizado, é só confirmar.';
+            render(); break;
+          }
+        }
         modal = null;
         selected = { club: club.id, id: player.id };
         await remember(true); render(); announce(deal.player.name + ' contratado por ' + money(deal.price) + '.');
