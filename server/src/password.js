@@ -46,13 +46,14 @@ function recoveryCode() {
 const normCode = code => String(code || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 
 export async function register(req, env, input) {
-  await rateLimit(env, 'register:' + clientIp(req), 5, 60 * 60_000);
   const username = normalizeUsername(input.username);
   const displayName = cleanDisplayName(input.displayName ?? input.username);
   checkPassword(input.password, username);
   const dev = device(input.device);
   const taken = await env.DB.prepare('SELECT 1 FROM profiles WHERE username = ?').bind(username).first();
   if (taken) fail(409, 'username_taken', 'Este nome de usuário já está em uso.');
+  // Só conta quem passou na validação: errar a senha ou escolher um nome já usado não bloqueia ninguém.
+  await rateLimit(env, 'register:' + clientIp(req), 10, 60 * 60_000);
   const pw = await hashPassword(input.password), code = recoveryCode(), id = newId('acc_'), t = now();
   try {
     await env.DB.batch([

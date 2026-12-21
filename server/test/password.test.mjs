@@ -87,6 +87,15 @@ test('excluir conta apaga a senha e libera o nome; Google desligado não aceita 
 
 test('limite de contas novas por IP', async () => {
   let last;
-  for (let i = 0; i < 6; i++) last = await register('spam_' + i, 'Spam#Conta' + i, '10.7.7.7');
+  for (let i = 0; i < 11; i++) last = await register('spam_' + i, 'Spam#Conta' + i, '10.7.7.7');
   assert.equal(last.status, 429);
+});
+
+test('errar a senha ou o nome ao criar a conta não bloqueia', async () => {
+  for (let i = 0; i < 15; i++) {
+    const bad = await register('tenta_' + i, '123', '10.8.8.8');
+    assert.notEqual(bad.status, 429);
+  }
+  const ok = await register('tenta_certo', 'Senha#Boa2026', '10.8.8.8');
+  assert.equal(ok.status, 201);
 });
