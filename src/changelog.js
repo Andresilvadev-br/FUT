@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.28.1',
+    date: '2026-12-20',
+    title: "Compras online sem volta",
+    summary: "Contratação online não desfaz mais depois de parecer concluída; criar conta não bloqueia por erros de senha.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Criar conta: errar a senha ou escolher um nome já usado não bloqueia mais"],
+    otimizacoes: [],
+    correcoes: ["Online: a contratação não aparece como concluída e depois volta; se o clube pedir outro valor, a janela mostra o preço novo para confirmar"],
+  },
+  {
     version: '2.28.0',
     date: '2026-12-20',
     title: "Verbas da diretoria",

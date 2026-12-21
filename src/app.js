@@ -6126,6 +6126,7 @@
   }
   // Diagnóstico (só com BRASFC_ONLINE_DEBUG): estado da rodada ao vivo neste aparelho.
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineTamper = fn => fn(career, online));
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineWrite = () => write());
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => ({ tick: live?.tick, jumps: live?.jumps || 0, lag: (live?.mms || []).map(mm => { const m = live.entries[mm.index]?.match, at = mm.dir.lagTick; return m && at != null ? m.tick - at : 0; }), scale: live?.mms?.[0]?.scale, online: live?.online, subs: live?.subs, focus: live?.focus, speed: live?.speed, horizon: online?.live?.horizon,
     brk: online?.live?.brk, released: online?.live?.released, matches: live?.entries.map((entry, i) => entry.match && [i, entry.match.tick, entry.match.phase, entry.match.period, entry.onlineBreak || 0]).filter(Boolean) }));

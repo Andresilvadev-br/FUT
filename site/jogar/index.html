@@ -21443,6 +21443,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.28.1",
+    date: "2026-12-20",
+    title: "Compras online sem volta",
+    summary: "Contratação online não desfaz mais depois de parecer concluída; criar conta não bloqueia por erros de senha.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Criar conta: errar a senha ou escolher um nome já usado não bloqueia mais"],
+    otimizacoes: [],
+    correcoes: ["Online: a contratação não aparece como concluída e depois volta; se o clube pedir outro valor, a janela mostra o preço novo para confirmar"]
+  },
+  {
     version: "2.28.0",
     date: "2026-12-20",
     title: "Verbas da diretoria",
@@ -38019,7 +38030,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.28.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.28.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -42832,7 +42843,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   async function write() {
     if (online) {
-      onlineSync().catch(fail);
+      onlineSync().catch((error) => setTimeout(() => {
+        if (!(error == null ? void 0 : error.claimed)) fail(error);
+      }, 60));
       return;
     }
     const target = saveId;
@@ -43137,7 +43150,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         const out = original.call(this, state, ...args);
         if (online && state === career && !online.replaying) {
           const copy = JSON.parse(JSON.stringify(args));
-          online.queue.push({ fn, args: copy });
+          online.queue.push({ fn, args: copy, seq: online.seq = (online.seq || 0) + 1 });
           online.syncError = false;
           queueMicrotask(onlineSyncPaint);
           try {
@@ -43217,7 +43230,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       onlineSyncPaint();
       try {
         const started = performance.now();
-        const res = await OC().commands(online.id, list, online.version);
+        const res = await OC().commands(online.id, list.map(({ seq, ...command }) => command), online.version);
         online.latency = Math.round(performance.now() - started);
         online.snap = snap;
         online.version = res.version;
@@ -43231,6 +43244,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         if (globalThis.BRASFC_ONLINE_DEBUG) console.info("[online] comando recusado", error.message, JSON.stringify(list).slice(0, 300));
         online.inflight = false;
         online.syncError = true;
+        for (const command of list) if (command.seq) online.failed.set(command.seq, error);
         onlineSyncPaint();
         setTimeout(() => {
           if (online == null ? void 0 : online.syncError) {
@@ -43242,9 +43256,27 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         throw error;
       }
     };
-    online.syncing = (online.syncing || Promise.resolve()).catch(() => {
+    const want = online.seq || 0, run = online.syncing = (online.syncing || Promise.resolve()).catch(() => {
     }).then(task);
-    return online.syncing;
+    const claim = () => {
+      let first = null;
+      for (const [seq, error] of (online == null ? void 0 : online.failed) || []) if (seq <= want) {
+        first || (first = error);
+        online.failed.delete(seq);
+      }
+      return first;
+    };
+    try {
+      await run;
+    } catch (error) {
+      claim();
+      throw error;
+    }
+    const missed = claim();
+    if (missed) {
+      missed.claimed = true;
+      throw missed;
+    }
   }
   function onlineAdopt(got) {
     online.base = V2.prepareState(structuredClone(got.state));
@@ -43294,7 +43326,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     saveId = null;
     savedState = null;
     saveRevision = 0;
-    online = { id: id2, index: got.index, engine: got.engine, queue: [], summary: sum, socket: null, replaying: false, roundAt: ((_a2 = sum == null ? void 0 : sum.lastRound) == null ? void 0 : _a2.at) ?? null, seenOffers: /* @__PURE__ */ new Set() };
+    online = { id: id2, index: got.index, engine: got.engine, queue: [], failed: /* @__PURE__ */ new Map(), summary: sum, socket: null, replaying: false, roundAt: ((_a2 = sum == null ? void 0 : sum.lastRound) == null ? void 0 : _a2.at) ?? null, seenOffers: /* @__PURE__ */ new Set() };
     onlineAdopt(got);
     if (got.engine && got.engine !== ENGINE_HASH) announce("Atualize o jogo: o servidor está com uma versão mais nova do motor.", true);
     document.documentElement.classList.add("online-career");
@@ -44022,6 +44054,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return html + btn("Voltar à central", "oc-stop-watch", "", "small") + btn("Tela de jogo", "screen-ui", "", "small");
   }
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineTamper = (fn) => fn(career, online));
+  globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineWrite = () => write());
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineBase = async () => online && { version: online.version, dirty: !!online.dirty, sha: await OC().sha256(JSON.stringify(online.base)) });
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineLive = () => {
     var _a2, _b2, _c2, _d2, _e2;

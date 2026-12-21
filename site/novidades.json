@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.28.1",
+  "date": "2026-12-20",
+  "title": "Compras online sem volta",
+  "summary": "Contratação online não desfaz mais depois de parecer concluída; criar conta não bloqueia por erros de senha.",
+  "items": [
+   "Criar conta: errar a senha ou escolher um nome já usado não bloqueia mais"
+  ]
+ },
+ {
   "version": "2.28.0",
   "date": "2026-12-20",
   "title": "Verbas da diretoria",
@@ -25,16 +34,5 @@
   "title": "Elenco rola no celular",
   "summary": "No modo online, deslizar o dedo sobre a lista do Elenco volta a rolar a tela.",
   "items": []
- },
- {
-  "version": "2.27.0",
-  "date": "2026-12-20",
-  "title": "Economia realista",
-  "summary": "Caixa, salários, patrocínios, TV e valores dos jogadores agora em reais de clube de verdade, inclusive nas ligas online em andamento.",
-  "items": [
-   "Economia em escala real: folha de clube grande na casa dos R$ 10 milhões por mês, caixa de dezenas de milhões e craques valendo centenas de milhões",
-   "Carreiras salvas e ligas online são convertidas automaticamente uma única vez, sem perder nada",
-   "Valor dos jogadores com curva mais suave no topo"
-  ]
  }
 ]
