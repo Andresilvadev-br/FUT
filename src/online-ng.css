@@ -458,6 +458,8 @@
 .world-game .og-page .squad-table .chip.warn, .world-game .og-page .squad-table .chip.loan { background:#f5b44a24; color:var(--og-amber); }
 .world-game .og-page .squad-table .trait { border-radius:6px; background:var(--og-s3); border-color:transparent; color:var(--og-dim); }
 .world-game .og-squad .squad-wrap { max-height:none; }
+/* A tabela não rola sozinha no online: o deslize em cima dela precisa passar para a página (contain prendia o dedo). */
+.world-game .squad-wrap { overscroll-behavior:auto; }
 @media (max-width:1100px) { .og-kpis.og-kpis-5 { grid-template-columns:repeat(3,minmax(0,1fr)); } }
 @media (max-width:760px) {
   .og-kpis.og-kpis-5 { grid-template-columns:repeat(6,minmax(0,1fr)); gap:6px; }
