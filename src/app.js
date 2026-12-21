@@ -5266,7 +5266,8 @@
   async function write() {
     // Online: a tela já mostra o efeito (o motor é o mesmo); o envio segue em segundo plano, em lote, na ordem.
     // Se o servidor recusar, onlineSync volta ao estado oficial e o aviso aparece.
-    if (online) { onlineSync().catch(fail); return; }
+    // Quem pediu a ação e espera por ela (a compra, por exemplo) mostra o erro do jeito certo: aqui só avisa o que sobrou.
+    if (online) { onlineSync().catch(error => setTimeout(() => { if (!error?.claimed) fail(error); }, 60)); return; }
     const target = saveId;
     try {
       const record = await commit(target, career, () => saveRevision);
@@ -5480,7 +5481,7 @@
         const out = original.call(this, state, ...args);
         if (online && state === career && !online.replaying) {
           const copy = JSON.parse(JSON.stringify(args));
-          online.queue.push({ fn, args: copy });
+          online.queue.push({ fn, args: copy, seq: online.seq = (online.seq || 0) + 1 });
           online.syncError = false;
           queueMicrotask(onlineSyncPaint);
           // A cópia oficial recebe só o que vai ao servidor (marcas de tela, como "já vi", ficam na cópia da interface).
@@ -5545,7 +5546,7 @@
       onlineSyncPaint();
       try {
         const started = performance.now();
-        const res = await OC().commands(online.id, list, online.version);
+        const res = await OC().commands(online.id, list.map(({ seq, ...command }) => command), online.version);
         online.latency = Math.round(performance.now() - started);
         online.snap = snap;
         online.version = res.version;
@@ -5558,14 +5559,26 @@
         if (globalThis.BRASFC_ONLINE_DEBUG) console.info('[online] comando recusado', error.message, JSON.stringify(list).slice(0, 300));
         online.inflight = false;
         online.syncError = true;
+        // Guarda a recusa para cada ação do lote: quem a pediu recebe o erro mesmo que outro envio a tenha levado.
+        for (const command of list) if (command.seq) online.failed.set(command.seq, error);
         onlineSyncPaint();
         setTimeout(() => { if (online?.syncError) { online.syncError = false; onlineSyncPaint(); } }, 4000);
         await onlineReload();
         throw error;
       }
     };
-    online.syncing = (online.syncing || Promise.resolve()).catch(() => {}).then(task);
-    return online.syncing;
+    const want = online.seq || 0, run = online.syncing = (online.syncing || Promise.resolve()).catch(() => {}).then(task);
+    // Responde pelas ações feitas até aqui: se um envio anterior levou uma delas e o servidor recusou, o erro vem para cá.
+    const claim = () => {
+      let first = null;
+      for (const [seq, error] of online?.failed || []) if (seq <= want) { first ||= error; online.failed.delete(seq); }
+      return first;
+    };
+    try { await run; }
+    catch (error) { claim(); throw error; }
+    const missed = claim();
+    // A recusa chegou por outro envio (que só avisaria em segundo plano): a partir daqui o erro é de quem pediu.
+    if (missed) { missed.claimed = true; throw missed; }
   }
   function onlineAdopt(got) {
     online.base = V2.prepareState(structuredClone(got.state));
@@ -5608,7 +5621,7 @@
     if (sum && got.version < sum.version) got = await OC().download(id);
     stopLive(); leaveOnline(); centre.reset();
     saveId = null; savedState = null; saveRevision = 0;
-    online = { id, index: got.index, engine: got.engine, queue: [], summary: sum, socket: null, replaying: false, roundAt: sum?.lastRound?.at ?? null, seenOffers: new Set() };
+    online = { id, index: got.index, engine: got.engine, queue: [], failed: new Map(), summary: sum, socket: null, replaying: false, roundAt: sum?.lastRound?.at ?? null, seenOffers: new Set() };
     onlineAdopt(got);
     if (got.engine && got.engine !== ENGINE_HASH) announce('Atualize o jogo: o servidor está com uma versão mais nova do motor.', true);
     document.documentElement.classList.add('online-career');
