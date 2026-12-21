@@ -109,3 +109,15 @@ html.online-career .pitch .slot.om-fit-bad { box-shadow: 0 0 0 2px #ff6b6b99; bo
 html.online-career .pitch .slot.om-fit-bad.drop-hover { opacity: 1; }
 html.online-career:is([data-om="balanced"], [data-om="ultra"]) .pitch .slot:is(.om-fit-ok, .om-fit-mid) { transition: box-shadow 160ms var(--om-ease), transform 160ms var(--om-ease); }
 html.online-career:is([data-om="balanced"], [data-om="ultra"]) .pitch .slot.drop-hover:is(.om-fit-ok, .om-fit-mid, .om-fit-bad) { transform: scale(1.08); }
+
+/* Partida ao vivo online no celular (Ultra Pitch e intervalo). */
+html.online-career[data-mob] .live .upx-icon { min-width: 44px; min-height: 44px; }
+html.online-career[data-mob] .live footer.actions .button { min-height: 44px; }
+html.online-career[data-mob] .live .ol-live-note { font-size: 11px; }
+html.online-career[data-mob] .live .bf-mland-btns .button { min-height: 44px; font-size: max(11px, .74rem); }
+html.online-career[data-mob] .live .bf-center > .button { min-height: 44px; }
+html.online-career[data-mob="port"] .live .bf-controls select { min-height: 44px; }
+html.online-career[data-mob="land"] .live .bf-subs.mland .bf-controls select { min-height: 36px; height: 36px; font-size: 13px; }
+/* Deitado: o quadro do intervalo (treinador + placar + botões) não pode encolher por cima das reservas. */
+html.online-career[data-mob="land"] .live .live-main:has(.bf-subs.mland) { overflow-y: auto; overscroll-behavior: contain; }
+html.online-career[data-mob="land"] .live .bf-subs.mland { height: auto; min-height: 100%; grid-template-rows: auto auto minmax(150px, 1fr) auto; }
