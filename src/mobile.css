@@ -326,6 +326,7 @@ html[data-mob="port"] .prospects { grid-template-columns: repeat(2, minmax(0, 1f
 html[data-mob="port"] .fin-hero { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="port"] .fin-hero > div + div { border-left: 0; border-top: 1px solid var(--line); }
 html[data-mob="port"] .fin-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html[data-mob="port"] .fin-budgets { grid-template-columns: minmax(0, 1fr) !important; }
 html[data-mob="port"] .finance-grid, html[data-mob="port"] .fin-page > * { grid-template-columns: minmax(0, 1fr) !important; }
 html[data-mob="port"] .board :is(.cards, .training-grid, .job-board, .rk-split, .kit-layout, .slot-grid, .tvx-grid, .coach-markets) { grid-template-columns: minmax(0, 1fr) !important; }
 
@@ -1161,6 +1162,9 @@ html[data-mob="land"] .market-table :is(th, td) { padding-left: 5px; padding-rig
 html[data-mob="land"] .mk-acts > .mk-gap { display: none; }
 html[data-mob="land"] .mk-acts > :nth-child(3) { grid-column: 1 / -1; }
 html[data-mob="land"] .fin-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+html[data-mob="land"] .fin-budgets { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+html[data-mob="land"] .fin-budget-board { grid-column: 1 / -1; grid-template-columns: 1fr auto; align-items: center; }
+html[data-mob="land"] .fin-budget-board .button { width: auto; }
 html[data-mob="land"] .std-cols { grid-template-columns: minmax(0, 1fr); }
 html[data-mob="land"] .std-rename { flex-wrap: wrap; }
 html[data-mob="land"] .std-rename input { flex-basis: 160px; }

@@ -574,6 +574,30 @@ td.w { color: var(--good); } td.l { color: var(--low); }
 .fin-fresh .fin-balance-bar i { animation: rkGrow 1s .3s var(--ease-out) both; }
 .fin-forecast em { font-style: normal; color: var(--faint); font-size: .76rem; }
 
+/* verbas da temporada: transferências × folha salarial, bem separadas */
+.fin-budgets { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(190px, .6fr); gap: 10px; }
+.fin-budget { position: relative; display: grid; gap: 8px; align-content: start; padding: 14px 16px; border-radius: 13px; border: 1px solid color-mix(in srgb, var(--k) 40%, var(--line)); background: color-mix(in srgb, var(--k) 6%, var(--panel)); min-width: 0; overflow: hidden; }
+.fin-budget::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 4px; background: var(--k); }
+.fin-budget header { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.fin-budget header .fin-kpi-ico { margin: 0; flex: none; }
+.fin-budget header small { display: block; color: var(--dim); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.fin-budget header b { display: block; font-size: 1.35rem; font-weight: 800; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-budget header em { font-style: normal; font-size: .8rem; color: var(--faint); margin-left: 3px; font-weight: 600; }
+.fin-budget p { margin: 0; color: var(--dim); font-size: .78rem; line-height: 1.35; }
+.fin-budget ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.fin-budget li { display: grid; gap: 1px; min-width: 0; }
+.fin-budget li span { color: var(--faint); font-size: .68rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fin-budget li b { font-size: .86rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fin-budget li b.positive { color: var(--good); } .fin-budget li b.negative { color: var(--low); }
+.fin-budget.over { border-color: color-mix(in srgb, var(--low) 60%, var(--line)); }
+.fin-budget-board { display: grid; gap: 10px; align-content: space-between; padding: 14px 16px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel); min-width: 0; }
+.fin-budget-board small { display: block; color: var(--dim); font-size: .7rem; text-transform: uppercase; letter-spacing: .06em; font-weight: 700; }
+.fin-budget-board b { display: block; font-size: 1.35rem; font-weight: 800; } .fin-budget-board b em { font-style: normal; font-size: .8rem; color: var(--faint); }
+.fin-budget-board span { display: block; color: var(--faint); font-size: .74rem; }
+.fin-budget-board .button { width: 100%; }
+.budget-event h3 { margin: 14px 0 4px; font-size: .95rem; }
+.budget-event .office-opt[disabled] { opacity: .45; cursor: not-allowed; }
+
 /* cards de indicadores (clicáveis) */
 .fin-kpis { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .fin-kpi { position: relative; display: grid; gap: 3px; align-content: start; text-align: left; padding: 12px 14px 12px; border-radius: 13px; border: 1px solid var(--line); background: var(--panel); color: var(--ink); cursor: pointer; overflow: hidden; min-width: 0;
@@ -1157,3 +1181,4 @@ html[data-mob] .mk-acts { grid-template-columns: 78px 66px 96px; gap: 4px; }
 .crest.lite { background: linear-gradient(160deg, #f4f6f9 0%, #d9dfe6 60%, #b8c1cb 100%); border-color: color-mix(in srgb, var(--club) 60%, #9aa4b0); }
 /* Total da rosca das finanças sempre dentro do anel. */
 .fin-center b { max-width: 100%; font-size: clamp(.95rem, 1.2vw + .4rem, 1.3rem); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1100px) { .fin-budgets { grid-template-columns: repeat(2, minmax(0, 1fr)); } .fin-budget-board { grid-column: 1 / -1; } }

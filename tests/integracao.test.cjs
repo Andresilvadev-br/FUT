@@ -623,6 +623,9 @@ test('mercado de treinadores: propostas no fim da temporada, de várias faixas, 
   assert.ok(!state.jobOffers.some(o => o.id === keep.id), 'proposta expirou');
 });
 
+// Verbas da diretoria folgadas: o teste é sobre outra regra.
+const roomy = (state, id) => { state.clubs[id].budgets = { year: state.year, transfer: 1e13, wage: 1e13, spent: 0, sold: 0, meetings: 0, meetWeek: -9 }; };
+
 test('empréstimo de jogadores: interessados, salário dividido, sem venda e volta no fim da temporada', () => {
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'emprestimo');
   const club = state.clubs['bra-1-1'];
@@ -641,6 +644,7 @@ test('empréstimo de jogadores: interessados, salário dividido, sem venda e vol
   assert.ok(club.finances.some(f => f.label === 'Salários de jogadores emprestados' && f.amount === -Math.round(reserve.salary * .5)));
   // Pedido a um clube da IA: titular é recusado; reserva pode ser cedido.
   const owner = state.clubs['bra-1-3'];
+  roomy(state, club.id);
   const starter = V2.lineUp(owner)[5];
   assert.equal(V2.requestLoan(state, club.id, owner.id, starter.id, 1, 0).accepted, false);
   const bench = owner.players.filter(p => !V2.lineUp(owner).includes(p) && p.position !== 'GOL').sort((a, b) => a.skill - b.skill)[0];
@@ -712,6 +716,7 @@ test('fim do empréstimo: quem volta com contrato vencendo é reintegrado, não 
   const owner = state.clubs['bra-1-4'], me = state.clubs['bra-1-1'];
   const starters = new Set(V2.lineUp(owner).map(p => p.id));
   const guys = owner.players.filter(p => !starters.has(p.id) && p.position !== 'GOL').slice(0, 2);
+  roomy(state, me.id);
   for (const p of guys) { V2.lendPlayer(state, owner.id, me.id, p.id, 1, 0); Object.assign(p, { contract: 1, age: 29, potential: 3, skill: 40, salary: 900000 }); }
   // Elenco cheio no dono: antes, ele dispensava quem voltava com o contrato no fim.
   while (owner.players.length < 30) owner.players.push({ ...structuredClone(guys[0]), id: owner.id + ':x' + owner.players.length, contract: 3, skill: 80, salary: 1000 });
@@ -757,6 +762,7 @@ test('mundo completo: ligas não escolhidas vendem jogadores e os convidados das
   const me = state.clubs['bra-1-1'];
   me.budget = 5e9;
   while (!V2.marketWindow(state, me)) round(state);
+  roomy(state, me.id);
   V2.transfer(state, club.id, me.id, player.id, false, V2.playerPrice(player) * 2);
   assert.ok(me.players.some(p => p.id === player.id) && !club.players.some(p => p.id === player.id));
   // A IA não compra de convidados.

@@ -28,7 +28,7 @@ export const COMMANDS = {
   promoteYouth: { club: 1 }, signProspect: { club: 1 }, negotiateSponsor: { club: 1 }, chooseSponsor: { club: 1 },
   chooseSlotSponsor: { club: 1 }, chooseTv: { club: 1 }, renewContract: { club: 1 }, convinceToStay: { club: 1 },
   acceptRetirement: { club: 1 }, hireStaff: { club: 1 }, fireStaff: { club: 1 }, hireFreeAgent: { club: 1 },
-  exerciseLoanOption: { club: 1 }, actMarketOffer: { club: 1 },
+  exerciseLoanOption: { club: 1 }, actMarketOffer: { club: 1 }, askBoardBudget: { club: 1 }, shiftBudget: { club: 1 },
   setAutoRenew: { coach: 1 }, setAssistantSubs: { coach: 1 }, leaveNation: { coach: 1 }, answerPress: { coach: 1 }, answerBoard: { coach: 1 },
   // Mercado com clubes da IA: o comprador é o clube do treinador e o motor avalia a resposta do outro lado.
   swapOffer: { club: 2 }, signPrecontract: { club: 2, cpu: 1 }, activateReleaseClause: { club: 2, cpu: 1 }, requestLoan: { club: 1 },

@@ -79,12 +79,16 @@ test('temporada contabiliza copas, títulos e acesso antes de recriar o calendá
   assert.equal(Object.keys(state.leagues['BRA-1'].table).length, 8);
 });
 
+// Verbas da diretoria folgadas: o teste é sobre outra regra.
+const roomy = (state, id) => { state.clubs[id].budgets = { year: state.year, transfer: 1e13, wage: 1e13, spent: 0, sold: 0, meetings: 0, meetWeek: -9 }; };
+
 test('transferência move o jogador e conserva os valores negociados', () => {
   const state = newSave();
   const from = 'bra-1-3', to = state.coaches[0].clubId;
   const a = state.clubs[from], b = state.clubs[to];
   const player = a.players.find(entry => entry.position === 'ATA');
   b.budget += V2.playerPrice(player);
+  roomy(state, to);
   const total = a.budget + b.budget;
   const sale = V2.transfer(state, from, to, player.id);
   assert.ok(b.players.includes(player));
@@ -99,6 +103,7 @@ test('transferência fica no histórico público com o treinador responsável e 
   const from = 'bra-1-3', to = state.coaches[0].clubId;
   const player = state.clubs[from].players.find(entry => entry.position === 'ATA');
   state.clubs[to].budget += V2.playerPrice(player);
+  roomy(state, to);
   V2.transfer(state, from, to, player.id);
   const row = state.marketLedger[0];
   assert.equal(row.playerId, player.id);
