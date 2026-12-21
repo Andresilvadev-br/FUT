@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.28.2',
+    date: '2026-12-20',
+    title: "Transferências sem teto",
+    summary: "Contratações usam todo o saldo em caixa; o teto da folha salarial continua separado.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Transferências sem teto: compras, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa", "O teto da folha salarial continua separado; a reunião com a diretoria serve para pedir um teto maior"],
+    otimizacoes: [],
+    correcoes: [],
+  },
+  {
     version: '2.28.1',
     date: '2026-12-20',
     title: "Compras online sem volta",

@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.28.2",
+  "date": "2026-12-20",
+  "title": "Transferências sem teto",
+  "summary": "Contratações usam todo o saldo em caixa; o teto da folha salarial continua separado.",
+  "items": [
+   "Transferências sem teto: compras, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa",
+   "O teto da folha salarial continua separado; a reunião com a diretoria serve para pedir um teto maior"
+  ]
+ },
+ {
   "version": "2.28.1",
   "date": "2026-12-20",
   "title": "Compras online sem volta",
@@ -27,12 +37,5 @@
   "items": [
    "A carreira online se atualiza sozinha quando outro treinador mexe na liga, sem esperar a próxima rodada"
   ]
- },
- {
-  "version": "2.27.1",
-  "date": "2026-12-20",
-  "title": "Elenco rola no celular",
-  "summary": "No modo online, deslizar o dedo sobre a lista do Elenco volta a rolar a tela.",
-  "items": []
  }
 ]
