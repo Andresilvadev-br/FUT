@@ -3671,7 +3671,15 @@ var BRASFC_MOTOR = (() => {
       __publicField(this, "profilesDirty", true);
       __publicField(this, "athleticChange", false);
       __publicField(this, "shooter");
+      __publicField(this, "penaltyShot", false);
+      /**
+       * Sorteios só dos registros da bola parada (lateral, tiro de meta, falta direta, mão na bola, cera). Gerador próprio,
+       * com semente derivada: não consome nada do sorteio da partida nem do sorteio dos jogadores, então placar,
+       * estatísticas, notas e cansaço continuam exatamente os mesmos.
+       */
+      __publicField(this, "extras");
       this.actors = createRng(deriveSeed(this.seed, "fast-action-actors"));
+      this.extras = createRng(deriveSeed(this.seed, "fast-restarts"));
       this.simulation = createFastSimulation(this.seed, options.context, (event) => this.record(event));
     }
     setupFor(side) {
@@ -3699,8 +3707,17 @@ var BRASFC_MOTOR = (() => {
           if (event.penalty) return keeper(player, state) && player.attributes.finalizacao < 75 ? 0 : Math.pow(skill / 100, 4);
           return keeper(player, state) ? 0 : scoringRole[slots[state.slot].position] * skill;
         }) ?? this.onPitch(side)[0];
-        this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
-        if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
+        this.penaltyShot = !!event.penalty;
+        const foul = !event.penalty && event.look && !event.look.counter ? this.recentFoul(OTHER3[side]) : void 0;
+        const distance = event.look ? 105 - event.look.x : 0;
+        const direct = !!foul && distance >= 17 && distance <= 34 && Math.abs(event.look.y - 34) < 20 && this.extras.next() < 0.85;
+        if (direct) {
+          annotate(foul, { freeKick: true });
+          this.emit("free_kick", { side, player: this.shooter?.id, data: { direct: true } });
+        }
+        const handball = !!event.penalty && this.extras.next() < 0.2;
+        this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty, ...handball ? { handball: true } : {} } });
+        if (event.look) annotate(this.events.at(-1) ?? null, { look: direct ? { ...event.look, freeKick: true } : event.look });
       } else if (type === "goal") {
         this.score[side]++;
         const assist = event.penalty || event.ownGoal ? void 0 : this.pick(side, (player) => player.position === "GOL" ? 0 : player.attributes.passe, this.shooter?.id)?.id;
@@ -3711,6 +3728,7 @@ var BRASFC_MOTOR = (() => {
         this.emit(type, { side: OTHER3[side], player: this.teams[OTHER3[side]].gkId, other: this.shooter?.id });
       } else if (type === "shot_blocked" || type === "shot_off" || type === "penalty_miss") {
         this.emit(type, { side, player: this.shooter?.id });
+        if (type === "shot_off" && !this.penaltyShot) this.emit("goal_kick", { side: OTHER3[side], player: this.teams[OTHER3[side]].gkId });
       } else if (type === "yellow" || type === "red") {
         const active = this.onPitch(side).length;
         const eligible = type === "red" && active <= 7 ? void 0 : this.pick(side, (player, state) => type === "yellow" && state.yellow > 0 && active <= 7 ? 0 : (player.attributes.desarme + player.attributes.forca) * (this.options.context.calmCards && type === "yellow" && state.yellow > 0 ? 0.18 : 1));
@@ -3730,8 +3748,19 @@ var BRASFC_MOTOR = (() => {
       } else {
         if (type === "corner") this.stoppageSeconds += 6;
         if (type === "foul") this.stoppageSeconds += 12;
-        this.emit(type, { side, player: this.pick(side, (player) => player.attributes.passe)?.id });
+        const player = this.pick(side, (player2) => player2.attributes.passe)?.id;
+        const roll = type === "foul" || type === "pass_fail" ? this.extras.next() : 1;
+        this.emit(type, { side, player, ...type === "foul" && roll < 0.05 ? { data: { handball: true } } : {} });
+        if (type === "pass_fail" && roll < 0.38) this.emit("throw_in", { side: OTHER3[side] });
+        else if (type === "pass_fail" && roll < 0.46) this.emit("goal_kick", { side: OTHER3[side], player: this.teams[OTHER3[side]].gkId });
       }
+    }
+    recentFoul(side) {
+      for (let i = this.events.length - 1; i >= 0 && this.events[i].tick >= this.tick - MINUTE - 1; i--) {
+        const e = this.events[i];
+        if (e.type === "foul" && e.side === side && !e.visual?.freeKick) return e;
+      }
+      return void 0;
     }
     shootoutTeam(side) {
       const setup = this.setupFor(side), players = new Map(setup.players.map((player) => [player.id, player]));
@@ -3772,6 +3801,11 @@ var BRASFC_MOTOR = (() => {
         }
         for (const state of this.states.values()) if (state.sentOff) dismissals[state.side]++;
         const share = this.simulation.block(this.elapsedMinute - 1, 1, condition, dismissals.away - dismissals.home);
+        const lead = this.score.home - this.score.away;
+        if (this.elapsedMinute >= 75 && lead && this.extras.next() < 0.07) {
+          const slow = lead > 0 ? "home" : "away";
+          this.emit("time_wasting", { side: slow, player: this.teams[slow].gkId });
+        }
         this.possession.home += share;
         this.possession.away += 100 - share;
         this.profilesDirty || (this.profilesDirty = this.athleticChange);

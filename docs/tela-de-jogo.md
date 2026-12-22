@@ -64,6 +64,12 @@ Numa rodada nova, os dois times fazem a entrada antes da saída de bola:
 2. Formam a fila de frente para a câmera no meio-campo.
 3. Acenam para a torcida. A torcida se levanta e, nos jogos grandes, acende sinalizadores.
 
+Depois do aceno vêm as cerimônias, todas só animação:
+
+- **Hino e foto oficial**: só em final, clássico, jogo de seleção ou jogo marcado como grande. Os times ficam perfilados para o hino e depois cada um posa para a foto, com uma fileira de pé e outra agachada.
+- **Cumprimentos**: em todo jogo, a fila do visitante passa à frente da fila do mandante apertando a mão de cada um.
+- **Cara ou coroa**: os capitães e o árbitro se encontram no círculo central.
+
 O relógio da partida só começa depois disso.
 
 A entrada pode ser desligada em **Torcida e efeitos**. Ela não aparece:
@@ -82,6 +88,36 @@ No gol:
 - o time que sofreu fica parado, cabisbaixo.
 
 A torcida reage. Com iluminação de nível 3 ou mais, há show de luzes nos gols do mandante.
+
+### Realismo da animação
+
+A partida em 2.5D segue estas regras. Todas são só desenho: placar, estatísticas e notas são os do motor.
+
+- **Atletas**: velocidade, aceleração e fôlego vêm dos atributos. O cansaço aparece no fim do jogo, com mãos nos joelhos e, depois dos 70', cãibras (no máximo duas por jogo).
+- **Bola**: curva, quique, domínio que escapa num primeiro toque pesado, desvio na perna do zagueiro e gramado molhado na chuva. Ninguém corre mais rápido que um velocista, e não há passe de 60 m rasteiro nem bola alçada do meio-campo.
+- **Arbitragem**: lei da vantagem, falta tática com amarelo, reclamação em volta do árbitro, placa de acréscimos e árbitro que acompanha a jogada.
+- **Sem a bola**: linha de impedimento que sobe, goleiro repondo com a mão, rolando ou chutando, tiro de meta curto com os zagueiros abertos, laterais.
+- **Entre os lances**: parada para hidratação no calor, troca de bola, lamento depois da chance perdida, festa depois de uma defesa.
+- **Contexto do placar**: quem perde adianta o time no fim, quem ganha recua e faz cera (o árbitro aponta o relógio e a torcida vaia). No último escanteio, o goleiro de quem perde vai para a área.
+- **Jogadas**: tabelinha, bola enfiada, bicicleta, peixinho, voleio, cavadinha, drible no goleiro, falta direta por cima da barreira, falta ensaiada e escanteio curto. O goleiro defende encaixando, espalmando, com a ponta dos dedos, com a perna ou saindo no abafa.
+- **Fim de jogo**: troca de camisas, vencedores aplaudindo a torcida, perdedores consolando quem ficou no chão.
+- **Pênaltis ao vivo**: no mata-mata empatado, a disputa é mostrada cobrança por cobrança. O resultado é o mesmo que vai para a súmula, porque usa a mesma semente (`V2.shootoutPreview`).
+- **Prorrogação**: cada time faz uma roda perto do seu banco, bebendo água, antes de recomeçar.
+
+### O que o motor registra
+
+O motor rápido registra a bola parada:
+
+- lateral (`throw_in`) e tiro de meta (`goal_kick`);
+- falta direta (`free_kick` com `direct`);
+- mão na bola (`handball` na falta ou no pênalti);
+- cera (`time_wasting`).
+
+Os sorteios desses registros vêm de um gerador próprio, com semente derivada da partida (`fast-restarts`). Por isso nenhum resultado muda: placar, estatísticas, notas e cansaço continuam os mesmos.
+
+Uma versão antiga do jogo ignora esses eventos. Quando eles existem, o diretor deixa de inventar laterais e cera e mostra o que o motor marcou.
+
+O gol olímpico não é registrado. O motor sempre credita uma assistência ao gol de jogada, e tirar essa assistência mudaria as estatísticas.
 
 ## MultiView
 
@@ -104,6 +140,8 @@ Em telas pequenas ou com muitas partidas, a UltraPitch reduz sozinha o detalhe: 
 - `tests/ultrapitch.test.cjs` cobre preferências, MultiView, grade, validação de pacotes e o estádio pelo clube.
 - `tests/pitch2d.test.cjs` cobre a entrada pelo túnel (ninguém teleporta, todos terminam em campo) e a comemoração do gol.
 - `tests/estadio.test.cjs` cobre as obras, a evolução do estádio e os investimentos da CPU.
+- `node tools/audit-ultrapitch.cjs <partidas> <velocidades>` mede o realismo em partidas inteiras: saltos, corrida irreal, passes gigantes, sobreposição, goleiro fora da área e desfechos não mostrados. `AUD_SHOOT=1` força uma disputa de pênaltis; `AUD_ENTRANCE=1` liga a entrada com as cerimônias de jogo grande.
+- `node tools/filmar-partida.cjs <pasta> <segundos> [--entrada]` grava um vídeo da partida.
 
 ## Para a próxima versão (changelog)
 

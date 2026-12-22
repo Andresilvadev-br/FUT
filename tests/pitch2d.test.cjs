@@ -25,7 +25,7 @@ test('Ultra Cinematic: abertura da transmissão (vista aérea) antes da entrada,
   dir.skipOpening(); run(dir, .2);
   assert.equal(dir.opening, null, 'um toque pula a abertura');
   assert.equal(dir.intro, true, 'depois vem a entrada pelo túnel');
-  run(dir, 16);
+  run(dir, 24); // entrada + cumprimentos e cara ou coroa
   assert.equal(dir.intro, false, 'entrada termina');
   // sem pulo: a abertura termina sozinha no tempo dela
   const d2 = window.BrasfcPitch.create(); d2.sync(squad()); d2.start('home', { entrance: true, opening: 6 });
@@ -44,7 +44,7 @@ test('entrada pelo túnel: saem do vestiário, fazem a fila no meio-campo e só 
   assert.ok([...dir.players.values()].every(p => p.y > 100), 'todos começam no túnel');
   run(dir, 4);
   assert.equal(dir.intro, true, 'ainda entrando');
-  run(dir, 14);
+  run(dir, 20); // fila, aceno, cumprimentos e cara ou coroa
   assert.equal(dir.intro, false, 'entrada termina');
   const ys = [...dir.players.values()].map(p => p.y);
   assert.ok(ys.every(y => y < 100), 'todos em campo');

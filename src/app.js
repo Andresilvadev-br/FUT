@@ -4355,6 +4355,33 @@
     mobileRoster(mm);
   }
   const mobileIcon = { save: '🧤', shot_off: '↗', shot_blocked: '⛔', corner: '⚑', foul: '✋', offside: '🚩', whistle: '⏱', invasion: '🏃' };
+  // Atleta na animação: atributos do motor (velocidade, força, passe, domínio...), pé bom e características do catálogo.
+  // Só visual: a animação lê, o motor decide.
+  const pitchAthCache = new Map();
+  function pitchAthlete(item, teamId) {
+    const player = item.player || {}, cached = pitchAthCache.get(player.id);
+    if (cached) return cached;
+    let foot = 'D', traits = [];
+    try {
+      const card = teamOf(teamId).players?.find(entry => entry.id === player.id);
+      if (card) { const info = attrs(card); foot = info.side === 'E' ? 'E' : info.side === 'A' ? 'A' : 'D'; traits = info.traitsShort || []; }
+    } catch { /* atleta sem ficha no catálogo: pé direito, sem características */ }
+    const ath = window.BrasfcPitch.athFrom(player.attributes, { foot, traits, age: player.age });
+    if (pitchAthCache.size > 4000) pitchAthCache.clear();
+    pitchAthCache.set(player.id, ath);
+    return ath;
+  }
+  // Energia ao vivo dos 22 (a cada ~1 s) e o contexto da partida (minuto mostrado, placar, clima, horário, clássico).
+  function pitchLive(mm, match) {
+    const now = performance.now();
+    if (now - (mm.energyAt || 0) < 1000) return;
+    mm.energyAt = now;
+    const map = new Map();
+    for (const side of ['home', 'away']) for (const state of match.onPitch(side)) if (!state.sentOff) map.set(state.id, state.condition ?? state.energy ?? 90);
+    mm.dir.energy?.(map);
+    const atmo = mm.view?.atmosphere;
+    mm.dir.context?.({ minute: mm.minute ?? 0, wet: atmo?.wet || 0, rain: atmo?.rain || 0, weather: mm.model?.weather || '', time: mm.model?.time || '', big: Boolean(mm.model?.label), label: mm.model?.label || '', seed: mm.model?.seed || 0, period: match.period || 1, added: match.added || 0 });
+  }
   // Jogadores em campo: a posição da grade de cada um vira a "casa" dele no campo (mandante ataca para a direita).
   function mobileRoster(mm) {
     const match = live.entries[mm.index].match;
@@ -4372,7 +4399,8 @@
     for (const side of ['home', 'away']) {
       for (const item of V2.liveSquad(match, side).onPitch) {
         const keeper = item.slotPos === 'GOL', f = keeper ? 0 : Math.max(.08, Math.min(1, (100 - item.y) / 90));
-        list.push({ id: item.id, side, keeper, f, bu: keeper ? 3 : 8 + f * 38, bv: 10 + Math.max(0, Math.min(100, item.x)) * .8, seed: (String(item.id).split('').reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 628 / 100 });
+        list.push({ id: item.id, side, keeper, f, bu: keeper ? 3 : 8 + f * 38, bv: 10 + Math.max(0, Math.min(100, item.x)) * .8, seed: (String(item.id).split('').reduce((h, c) => h * 31 + c.charCodeAt(0) | 0, 7) >>> 0) % 628 / 100,
+          ath: pitchAthlete(item, live.entries[mm.index].fixture[side]), cond: item.condition });
         mm.labels.set(item.id, { number: item.player.number || item.slot + 1, name: shortName(item.player.name) });
       }
     }
@@ -4500,10 +4528,15 @@
     // Motor rápido: a própria chance diz de onde saiu o chute e como nasceu (contra-ataque, pelo lado, quantos passes).
     const look = shot.visual?.look;
     if (look) {
+      // Cobrança direta registrada pelo motor: o chute sai da própria falta, sem construção.
+      if (look.freeKick) return { kind: 'setpiece' };
       const ids = [];
       for (let i = at - 1; i >= 0 && list[i].tick === shot.tick && ids.length < 4; i--) if (list[i].type === 'pass' && list[i].side === side && list[i].player) ids.unshift(list[i].player);
       const u = look.x / 105 * 100, v = look.y / 68 * 100;
-      const kind = look.counter ? 'counter' : look.wide && Math.abs(look.y - 34) > 7 ? 'cross' : look.passes >= 3 ? 'tiki' : (shot.data?.xg || 0) >= .25 ? 'through' : look.pressure >= .178 ? 'solo' : 'build';
+      // Tabelinha: quem finaliza tocou antes na mesma jogada (deu e recebeu de volta). Bola enfiada: chance clara
+      // com poucos passes. Só o desenho da jogada muda; finalizador, garçom e ponto do chute são os do motor.
+      const xg = shot.data?.xg || 0, gave = ids.slice(0, -1).includes(shot.player);
+      const kind = look.counter ? 'counter' : look.wide && Math.abs(look.y - 34) > 7 ? 'cross' : gave ? 'onetwo' : xg >= .25 && look.passes <= 2 ? 'through' : look.passes >= 3 ? 'tiki' : xg >= .25 ? 'through' : look.pressure >= .178 ? 'solo' : 'build';
       return { kind, passes: ids, low: true, at: side === 'home' ? [u, v] : [100 - u, 100 - v], span: 0 };
     }
     let cross = null, won = null, aerial = false, start = shot.tick;
@@ -4657,7 +4690,11 @@
         break;
       case 'penalty_miss': push(() => { say('penalty_miss', name(event.player) + ' perde o pênalti'); bubble('Pênalti perdido!'); view.react('miss', side); }); break;
       case 'corner': push(() => { say('corner', 'Escanteio para ' + team(side)); view.react('chance', side); }); break;
-      case 'foul': push(() => { say('foul', 'Falta de ' + team(side)); bubble('Falta'); view.react('foul', side); }); break;
+      case 'foul': push(() => { say('foul', (info.handball ? 'Mão na bola · ' : 'Falta de ') + team(side)); bubble(info.handball ? 'Mão na bola' : 'Falta'); view.react('foul', side); }); break;
+      // Bola parada registrada pelo motor (realismo I): lateral e tiro de meta só no campo; falta direta e cera no relato.
+      case 'throw_in': case 'goal_kick': push(); break;
+      case 'free_kick': push(() => { if (info.direct) { say('foul', 'Falta perigosa · ' + name(event.player) + ' vai cobrar direto'); bubble('Falta perigosa'); view.react('chance', side); } }); break;
+      case 'time_wasting': push(() => say('whistle', 'Cera de ' + team(side) + ' · o árbitro aponta o relógio')); break;
       case 'offside': push(() => { say('offside', 'Impedimento · ' + team(side)); bubble('Impedimento'); view.react('offside', side); }); break;
       case 'goal_disallowed': push(() => {
         const why = { impedimento: 'impedimento', falta: 'falta no ataque', mao: 'toque de mão' }[event.data?.reason] || event.data?.reason || 'impedimento';
@@ -4683,6 +4720,15 @@
         // Final decidida no tempo de jogo (jogo único ou volta, somando a ida): o campeão ergue a taça e dá a volta olímpica.
         const champ = finalChampion(entry.fixture, v.home.goals, v.away.goals);
         if (champ) (live.mms?.find(item => item.index === mm.index) || mm).dir.finale?.({ champion: champ });
+        // Empate no mata-mata: a disputa de pênaltis é mostrada ao vivo, cobrança por cobrança, com o resultado que vai
+        // para a súmula (mesma semente). Na final, o vencedor dos pênaltis ergue a taça depois.
+        const shootout = V2.shootoutPreview?.(entry);
+        if (shootout) {
+          const current = live.mms?.find(item => item.index === mm.index) || mm;
+          current.dir.shootout?.(shootout);
+          say('whistle', 'Vai para os pênaltis!', '');
+          if (!champ && entry.fixture?.cup && /^Final( · volta)?$/.test(String(entry.fixture.stage || ''))) current.dir.finale?.({ champion: shootout.winner });
+        }
         // Derrota em casa: vaia no apito. Invasão: só quando o motor da carreira decidiu que ela acontece (mesma regra, mesma semente).
         if (v.away.goals > v.home.goals) setTimeout(() => view.react('boo', 'home'), 900);
         const invasion = V2.pitchInvasion?.(career, entry.fixture, v.home.goals, v.away.goals);
@@ -4728,7 +4774,7 @@
     // Online: o relógio do servidor não espera. Atrasado, o campo mostra só o que importa (chutes, gols, cartões,
     // pênaltis, substituições) e o resto vira texto; o ritmo sobe aos poucos e o replay encurta.
     if (live.online) { dir.compact?.(lag > 300 ? 1 : lag > 180 ? 2 : lag > 90 ? 4 : 7); scale = Math.max(scale, 1 + Math.max(0, lag - 20) / 50); }
-    if ((match.finished || live.done) && !dir.ended) { if (!mm.hurried) { mm.hurried = true; dir.hurry?.(); } scale *= 2.5; }
+    if ((match.finished || live.done) && !dir.ended && !dir.ceremony) { if (!mm.hurried) { mm.hurried = true; dir.hurry?.(); } scale *= 2.5; }
     else if (dir.ended) scale = Math.min(scale, 1.6);
     // Replay do gol: completo em 1x/2x, curto em 4x, com vários jogos na tela ou em 8x com "Lance em 1x" ligado; nenhum
     // em 8x sem ele. Jogo acabado: pula.
@@ -4747,6 +4793,7 @@
     mm.scale = mm.scale == null || snap ? scale : mm.scale + (scale - mm.scale) * (1 - Math.exp(-real * 4));
     const dt = frozen || snap ? 0 : BrasfcPitch.visualDelta(elapsed, mm.scale);
     const ctx = mm.updateContext ||= {}; ctx.running = running; ctx.share = mm.share;
+    pitchLive(mm, match);
     // Passos visuais menores evitam a bola e os jogadores saltarem em 4x/8x.
     if (dt > .06) { dir.update(dt / 2, ctx); dir.update(dt / 2, ctx); }
     else dir.update(dt, ctx);

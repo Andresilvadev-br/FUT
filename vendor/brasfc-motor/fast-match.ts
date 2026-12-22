@@ -21,10 +21,18 @@ export class FastMatch extends Match {
   private profilesDirty = true;
   private athleticChange = false;
   private shooter: PlayerState | undefined;
+  private penaltyShot = false;
+  /**
+   * Sorteios só dos registros da bola parada (lateral, tiro de meta, falta direta, mão na bola, cera). Gerador próprio,
+   * com semente derivada: não consome nada do sorteio da partida nem do sorteio dos jogadores, então placar,
+   * estatísticas, notas e cansaço continuam exatamente os mesmos.
+   */
+  private readonly extras;
 
   constructor(private readonly options: Options) {
     super({ ...options, rules: matchEngineRules(options.context) }, true);
     this.actors = createRng(deriveSeed(this.seed, 'fast-action-actors'));
+    this.extras = createRng(deriveSeed(this.seed, 'fast-restarts'));
     this.simulation = createFastSimulation(this.seed, options.context, event => this.record(event));
   }
 
@@ -57,9 +65,20 @@ export class FastMatch extends Match {
         if (event.penalty) return keeper(player, state) && player.attributes.finalizacao < 75 ? 0 : Math.pow(skill / 100, 4);
         return keeper(player, state) ? 0 : scoringRole[slots[state.slot].position] * skill;
       }) ?? this.onPitch(side)[0];
-      this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty } });
+      this.penaltyShot = !!event.penalty;
+      // Falta direta: chance de 17 a 34 m, sem ser no contra-ataque, logo depois de uma falta do rival (neste minuto ou no anterior).
+      // A falta e o chute são os do motor; o registro só diz que o chute foi a cobrança.
+      const foul = !event.penalty && event.look && !event.look.counter ? this.recentFoul(OTHER[side]) : undefined;
+      const distance = event.look ? 105 - event.look.x : 0;
+      const direct = !!foul && distance >= 17 && distance <= 34 && Math.abs(event.look!.y - 34) < 20 && this.extras.next() < .85;
+      if (direct) {
+        annotate(foul!, { freeKick: true });
+        this.emit('free_kick', { side, player: this.shooter?.id, data: { direct: true } });
+      }
+      const handball = !!event.penalty && this.extras.next() < .2;
+      this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty, ...(handball ? { handball: true } : {}) } });
       // Onde e como a chance nasceu, só para a animação (fora dos dados do evento).
-      if (event.look) annotate(this.events.at(-1) ?? null, { look: event.look });
+      if (event.look) annotate(this.events.at(-1) ?? null, { look: direct ? { ...event.look, freeKick: true } : event.look });
     } else if (type === 'goal') {
       this.score[side]++;
       const assist = event.penalty || event.ownGoal ? undefined : this.pick(side, player => player.position === 'GOL' ? 0 : player.attributes.passe, this.shooter?.id)?.id;
@@ -70,6 +89,8 @@ export class FastMatch extends Match {
       this.emit(type, { side: OTHER[side], player: this.teams[OTHER[side]].gkId, other: this.shooter?.id });
     } else if (type === 'shot_blocked' || type === 'shot_off' || type === 'penalty_miss') {
       this.emit(type, { side, player: this.shooter?.id });
+      // Chute para fora (não de pênalti): tiro de meta do goleiro rival.
+      if (type === 'shot_off' && !this.penaltyShot) this.emit('goal_kick', { side: OTHER[side], player: this.teams[OTHER[side]].gkId });
     } else if (type === 'yellow' || type === 'red') {
       const active = this.onPitch(side).length;
       const eligible = type === 'red' && active <= 7 ? undefined : this.pick(side, (player, state) =>
@@ -91,8 +112,21 @@ export class FastMatch extends Match {
     } else {
       if (type === 'corner') this.stoppageSeconds += 6;
       if (type === 'foul') this.stoppageSeconds += 12;
-      this.emit(type, { side, player: this.pick(side, player => player.attributes.passe)?.id });
+      const player = this.pick(side, player => player.attributes.passe)?.id;
+      const roll = type === 'foul' || type === 'pass_fail' ? this.extras.next() : 1;
+      this.emit(type, { side, player, ...(type === 'foul' && roll < .05 ? { data: { handball: true } } : {}) });
+      // Passe errado: parte das bolas sai pela lateral ou pela linha de fundo.
+      if (type === 'pass_fail' && roll < .38) this.emit('throw_in', { side: OTHER[side] });
+      else if (type === 'pass_fail' && roll < .46) this.emit('goal_kick', { side: OTHER[side], player: this.teams[OTHER[side]].gkId });
     }
+  }
+
+  private recentFoul(side: Side) {
+    for (let i = this.events.length - 1; i >= 0 && this.events[i].tick >= this.tick - MINUTE - 1; i--) {
+      const e = this.events[i];
+      if (e.type === 'foul' && e.side === side && !(e as { visual?: { freeKick?: boolean } }).visual?.freeKick) return e;
+    }
+    return undefined;
   }
 
   shootoutTeam(side: Side) {
@@ -138,6 +172,12 @@ export class FastMatch extends Match {
       }
       for (const state of this.states.values()) if (state.sentOff) dismissals[state.side]++;
       const share = this.simulation.block(this.elapsedMinute - 1, 1, condition, dismissals.away - dismissals.home);
+      // Cera: quem vence no fim demora para repor. Só registro (o acréscimo do motor não muda).
+      const lead = this.score.home - this.score.away;
+      if (this.elapsedMinute >= 75 && lead && this.extras.next() < .07) {
+        const slow = lead > 0 ? 'home' : 'away';
+        this.emit('time_wasting', { side: slow, player: this.teams[slow].gkId });
+      }
       this.possession.home += share;
       this.possession.away += 100 - share;
       this.profilesDirty ||= this.athleticChange;

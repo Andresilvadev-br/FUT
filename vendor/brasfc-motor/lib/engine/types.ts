@@ -142,7 +142,7 @@ export type EventType =
 	| 'pass' | 'pass_fail' | 'interception' | 'dribble' | 'dribble_fail' | 'tackle' | 'cross' | 'clearance'
 	| 'shot' | 'shot_saved' | 'shot_off' | 'shot_blocked' | 'goal' | 'goal_disallowed' | 'aerial'
 	| 'corner' | 'throw_in' | 'goal_kick' | 'free_kick' | 'penalty' | 'penalty_miss' | 'foul' | 'offside'
-	| 'yellow' | 'red' | 'injury' | 'sub' | 'tactic';
+	| 'yellow' | 'red' | 'injury' | 'sub' | 'tactic' | 'time_wasting';
 
 export interface MatchEvent {
 	tick: number;
