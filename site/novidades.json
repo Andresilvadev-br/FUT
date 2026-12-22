@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.31.0",
+  "date": "2026-12-22",
+  "title": "UltraPitch com realismo de verdade",
+  "summary": "A partida 2.5D ficou parecida com futebol de verdade: atletas com físico, bola com física, arbitragem, bola parada, cerimônias e pênaltis ao vivo. O placar continua sendo o do motor.",
+  "items": [
+   "Pênaltis ao vivo: no mata-mata empatado, a disputa é mostrada cobrança por cobrança, com o mesmo resultado da súmula",
+   "Cerimônias: cumprimentos e cara ou coroa em todo jogo; hino e foto oficial em final, clássico e jogo de seleção; troca de camisas e agradecimento à torcida no fim",
+   "Jogadas novas: tabelinha, bola enfiada, bicicleta, peixinho, voleio, cavadinha, drible no goleiro, falta direta por cima da barreira, falta ensaiada e escanteio curto"
+  ]
+ },
+ {
   "version": "2.30.0",
   "date": "2026-12-22",
   "title": "Online redesenhado, venda imediata e painel da liga",
@@ -26,16 +37,6 @@
    "Celular: tela inicial nova, com estádio animado, Jogar Online, continuar carreira e notícias",
    "Na primeira abertura, o jogo pergunta se você quer jogar em pé ou deitado",
    "Online: escolha o movimento em Opções (Automático, Desativado, Reduzido, Equilibrado ou Ultra Motion X) e ligue ou desligue a vibração"
-  ]
- },
- {
-  "version": "2.28.2",
-  "date": "2026-12-20",
-  "title": "Transferências sem teto",
-  "summary": "Contratações usam todo o saldo em caixa; o teto da folha salarial continua separado.",
-  "items": [
-   "Transferências sem teto: compras, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa",
-   "O teto da folha salarial continua separado; a reunião com a diretoria serve para pedir um teto maior"
   ]
  }
 ]

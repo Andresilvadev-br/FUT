@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.31.0',
+    date: '2026-12-22',
+    title: "UltraPitch com realismo de verdade",
+    summary: "A partida 2.5D ficou parecida com futebol de verdade: atletas com físico, bola com física, arbitragem, bola parada, cerimônias e pênaltis ao vivo. O placar continua sendo o do motor.",
+    highlights: [],
+    novidades: ["Pênaltis ao vivo: no mata-mata empatado, a disputa é mostrada cobrança por cobrança, com o mesmo resultado da súmula", "Cerimônias: cumprimentos e cara ou coroa em todo jogo; hino e foto oficial em final, clássico e jogo de seleção; troca de camisas e agradecimento à torcida no fim", "Jogadas novas: tabelinha, bola enfiada, bicicleta, peixinho, voleio, cavadinha, drible no goleiro, falta direta por cima da barreira, falta ensaiada e escanteio curto", "Goleiro defende de vários jeitos: encaixa, espalma, ponta dos dedos, com a perna ou saindo no abafa", "O motor registra lateral, tiro de meta, falta direta, mão na bola e cera, e a animação mostra o que ele marcou"],
+    melhorias: ["Atletas com velocidade, aceleração e fôlego dos atributos; cansaço no fim do jogo e cãibras depois dos 70'", "Bola com curva, quique, domínio que escapa, desvio na perna do zagueiro e gramado molhado na chuva", "Arbitragem: lei da vantagem, falta tática, reclamação em volta do árbitro e placa de acréscimos", "Sem a bola: linha de impedimento que sobe, reposição do goleiro, tiro de meta curto e laterais", "Contexto do placar: quem perde adianta o time, quem ganha faz cera e ouve vaia, goleiro vai para a área no último escanteio", "Entre os lances: parada para hidratação no calor, lamento da chance perdida e festa depois da defesa"],
+    otimizacoes: [],
+    correcoes: ["Placas de publicidade legíveis", "Faixas da torcida não ficam mais cobertas por bandeiras nem por cadeiras vazias", "Sem corrida mais rápida que um velocista, passe gigante rasteiro ou bola alçada do meio-campo", "Menos jogadores empilhados no mesmo lugar"],
+  },
+  {
     version: '2.30.0',
     date: '2026-12-22',
     title: "Online redesenhado, venda imediata e painel da liga",
