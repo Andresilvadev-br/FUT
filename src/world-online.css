@@ -143,7 +143,7 @@ html[data-mob="port"] .world-game .pitch.horiz { aspect-ratio: 105 / 94 !importa
 html[data-mob="port"] .world-game .pitch.horiz .slot .gp { width: 64px; max-width: 64px; gap: 0; }
 html[data-mob="port"] .world-game .pitch.horiz .slot .gp .shirt { width: 22px; height: 22px; }
 html[data-mob="port"] .world-game .pitch .gp-name { font-size: .6rem; padding: 0 5px; }
-html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .5rem; line-height: 1.1; }
+html[data-mob="port"] .world-game .pitch .gp-meta { font-size: .64rem; line-height: 1.1; }
 
 /* Indicador de salvamento das ações online. */
 .og-sync { display:inline-flex; align-items:center; gap:4px; margin-left:6px; padding:1px 7px; border-radius:999px; font-size:.68rem; font-weight:750; color:#9fb8b0; background:#ffffff0d; white-space:nowrap; vertical-align:middle; transition:color .2s, background .2s; }
@@ -211,7 +211,7 @@ html.online-career[data-mob="port"] .world-game .og-page {gap:8px;}
 html.online-career[data-mob="port"] .world-game .og-kpis:not(.og-kpis-5) {grid-template-columns:repeat(auto-fit,minmax(76px,1fr));gap:5px;}
 html.online-career[data-mob="port"] .world-game .og-kpis.og-kpis-5 {gap:5px;}
 html.online-career[data-mob="port"] .world-game .og-kpis > div {padding:7px 9px;gap:1px;border-radius:10px;}
-html.online-career[data-mob="port"] .world-game .og-kpis small {font-size:.58rem;}
+html.online-career[data-mob="port"] .world-game .og-kpis small {font-size:.66rem;}
 html.online-career[data-mob="port"] .world-game .og-kpis b {font-size:.9rem;}
 html.online-career[data-mob="port"] .world-game .og-kpis em {font-size:.66rem;}
 html.online-career[data-mob="port"] .world-game .og-chip {min-height:32px;padding:4px 11px;font-size:.78rem;}

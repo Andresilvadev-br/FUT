@@ -7,7 +7,8 @@
     "motor": "node tools/bundle-motor.mjs",
     "build": "node tools/build.mjs",
     "pretest": "python3 tools/test-fixtures.py",
-    "test": "node --test tests/*.test.*"
+    "test": "node --test tests/*.test.*",
+    "audit:online": "node tools/build.mjs && node tools/audit-online/audit.mjs"
   },
   "devDependencies": {
     "esbuild": "0.25.12"

@@ -577,7 +577,7 @@ html[data-mob] .og-res-filter button { min-height:44px; } html[data-mob] .og-for
   .og-team-id h2 { font-size:1.2rem; }
   .og-team-facts { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
   .og-team-facts b { font-size:.98rem; }
-  .og-team-facts small { font-size:.58rem; letter-spacing:.02em; }
+  .og-team-facts small { font-size:.66rem; letter-spacing:.02em; }
 }
 html[data-mob] .world-game .og-teams .tv-left { display:grid; grid-template-columns:repeat(auto-fit,minmax(140px,1fr)); gap:8px; }
 html[data-mob] .world-game .og-teams .tv-clubs { grid-column:1 / -1; display:flex; overflow-x:auto; overflow-y:hidden; max-height:none; gap:6px; padding:6px; scrollbar-width:none; }
@@ -662,7 +662,7 @@ html[data-mob] .world-game .og-teams .tv-club { flex:none; min-height:40px; padd
 .world-game .std .std-tabs { border-radius:999px; }
 .world-game .std .std-facts > * { border-radius:var(--og-r2); }
 html[data-mob] .world-game .og-base .academy .levels .level { padding:6px 0; overflow:hidden; }
-html[data-mob] .world-game .og-base .academy .levels .level b { font-size:.5rem; letter-spacing:0; white-space:nowrap; }
+html[data-mob] .world-game .og-base .academy .levels .level b { font-size:.66rem; letter-spacing:0; white-space:normal; line-height:1.1; }
 html[data-mob] .world-game .og-base .academy .levels .level small { white-space:nowrap; overflow-wrap:normal; font-size:.7rem; }
 @media (max-width:560px) { .world-game .std .std-tabs { border-radius:var(--og-r3); } .world-game .std .std-tabs .fin-tab.on { background:var(--og-lime); color:var(--og-lime-ink); } }
 /* Competições no celular: o nome do clube ocupa a sobra da linha e quebra em duas se precisar (nunca cortado). */
@@ -775,7 +775,7 @@ html[data-mob] .world-game .standings td:nth-child(2), html[data-mob] .world-gam
 .world-game .og-mkr-val b { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
 .world-game .og-mkr-val b.free { color:var(--og-lime); }
 .world-game .og-mkr-val small { color:var(--og-dim); font-size:.7rem; white-space:nowrap; }
-.world-game .og-mkr-val .og-tag { padding:1px 6px; font-size:.56rem; }
+.world-game .og-mkr-val .og-tag { padding:1px 6px; font-size:.66rem; }
 @media (max-width: 720px) {
   .world-game .og-market > .board-head { display:none; }
   .world-game .og-market.og-page { gap:10px; }
@@ -1101,3 +1101,35 @@ html[data-mob] .world-game .og-teams .og-tv-club { grid-column:1 / -1; }
 .world-game .fin-tab span { white-space:normal; overflow:visible; text-overflow:clip; line-height:1.15; text-align:center; }
 /* Central online: excluir fica no canto oposto do "Jogar" (ação destrutiva longe da principal; a exclusão ainda pede confirmação). */
 .og-shell .og-feature footer .button.og-del { margin-left:auto; }
+
+/* ================= Zero texto cortado (auditoria permanente: npm run audit:online) =================
+   Só no online. Onde antes havia reticências, o texto quebra linha (nome inteiro sempre visível). */
+:is(.world-game, .og-shell, html.online-career .modal-back, html:has(.og-shell) .modal-back) :is(
+  .world-game-club b, .world-game-club small, .og-me b, .og-me small, .og-side small, .og-stats span,
+  .og-card header b, .og-card header small, .og-card-line > span:first-child, .og-next > span, .og-next > small:last-child,
+  .og-pending li b, .og-mini .nm, .og-results li > span, .og-tile small, .og-people b, .og-people small, .og-switch b, .og-switch small,
+  .og-rail button span, .ocw-steps button > span, .og-team-id h2, .og-coaches b, .og-coaches small, .og-moves b, .og-moves small,
+  .og-mk-strip b, .og-mkr-who > b > span, .og-mkr-who > small span, .og-mkr-age small, .og-league-coaches li span:not(.ocw-face),
+  .og-climate li > div small, .og-ctag, .og-deal-club > span, .og-tag.ghost, .og-pill.ok, .og-compare thead th,
+  .rk-step b, .rk-step > small, .rk-name b, .rk-club b, .rk-club span, .rk-stint b, .fin-budget li span, .board-head .lineup-help, .opponent b, .pg-goals li span, .scorers .who, .ct-rival b, .og-kpis.og-kpis-5 small, .gp-name, .squad-table td.name
+) { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; }
+:is(.world-game, .og-shell) .og-tag.ghost { max-width:100%; }
+.world-game-club b { line-height:1.15; }
+html[data-mob] .world-game-layout .squad-table:not(.market-table) td.name { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:break-word; line-height:1.2; }
+/* Nome no gramado: até duas linhas, centralizado, sem reticências. */
+.world-game .pitch .gp-name { line-height:1.1; text-align:center; hyphens:manual; }
+html[data-mob] .world-game .pitch .gp-name { border-radius:8px; }
+.world-game .fin-budget li span { line-height:1.2; }
+.world-game .board-head:has(.lineup-help) { flex-wrap:wrap; }
+/* Letra mínima legível no online (a auditoria reprova abaixo de 10px). Piso único em vez de remendos por tela. */
+:is(.world-game, .og-shell, html.online-career .modal-back, html:has(.og-shell) .modal-back) :is(
+  .world-game-club small, .og-mk-strip small, .og-kpis small, .og-kpis em, .og-team-facts small, .og-logo em, .slot > span,
+  .rk-filters label.field, .og-campaign-facts small, .og-campaign-rank small, .og-campaign-rank em, .og-form i, .fin-gauge small,
+  .rk-ring small, .og-stats small, .squad-table th button.sort, .og-vs em, .fin-health small, .fin-forecast small, .pos-tag,
+  .og-form-dot, .levels .level b, .levels .level i, .levels .level small, .fin-budget small, .grid-table th, .gp-name,
+  .fin-budget li span, .rk-name small, .world-game-brand span, td.name .chip, .preset-row small, .og-risk small, .og-match-comp
+) { font-size:10.5px !important; }
+:is(.world-game, html.online-career .modal-back) :is(.gp-pos, .gp-meta, .gp-meta span) { font-size:10.5px !important; }
+/* KPIs no celular estreito: cada caixa com largura para o rótulo inteiro ("Aproveitamento"). */
+html.online-career[data-mob="port"] .world-game .og-kpis:not(.og-kpis-5) { grid-template-columns:repeat(auto-fit, minmax(min(118px,100%),1fr)); }
+.world-game .og-kpis small { overflow-wrap:anywhere; }

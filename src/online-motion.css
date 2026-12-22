@@ -83,7 +83,7 @@ html.online-career[data-mob] .world-game .pos-tag { font-size: 11px; }
 html.online-career[data-mob] .world-game :is(.og-ctag, .tv-value, .og-match-when small, .og-match-score, .fin-gauge small, .fin-balance small, .og-side small, .og-step small, .og-coach-num small, .fit-legend span, .level small, .og-tag) { font-size: max(11px, 1em); }
 html.online-career[data-mob] .world-game .standings th { font-size: 11px; }
 html.online-career[data-mob] .world-game .pitch .gp-name { font-size: 10px; }
-html.online-career[data-mob] .world-game .pitch .gp-meta { font-size: 9px; }
+html.online-career[data-mob] .world-game .pitch .gp-meta { font-size: 10px; }
 html.online-career[data-mob="port"] .world-game-header { column-gap: 6px; }
 html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 10px; }
 @media (max-width: 389px) { html.online-career[data-mob="port"] .world-game-header > .button { padding: 0 8px; font-size: 11px; } }
@@ -128,7 +128,7 @@ html.online-career[data-mob="land"] .live .bf-subs.mland { height: auto; min-hei
   html.online-career .world-game :is(.og-ctag, .tv-value, .og-match-when small, .og-match-score, .fin-gauge small, .fin-balance small, .og-side small, .og-step small, .og-coach-num small, .fit-legend span, .level small, .og-tag) { font-size: max(11px, 1em); }
   html.online-career .world-game .standings th { font-size: 11px; }
   html.online-career .world-game .pitch .gp-name { font-size: 10px; }
-  html.online-career .world-game .pitch .gp-meta { font-size: 9px; }
+  html.online-career .world-game .pitch .gp-meta { font-size: 10px; }
   html.online-career .live .upx-icon { min-width: 44px; min-height: 44px; }
   html.online-career .live footer.actions .button { min-height: 44px; }
   html.online-career .live .ol-live-note { font-size: 11px; }
