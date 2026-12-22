@@ -55,6 +55,11 @@ function extreme(state, coachIndex) {
   club.name = LONG_CLUB[0]; club.budget = 9876543210;
   rivals.forEach((c, i) => { c.name = LONG_CLUB[i + 1]; c.budget = i ? -123456789 : c.budget; });
   club.players.slice(0, 3).forEach((p, i) => { p.name = LONG_PLAYER[i]; p.salary = 98765432; });
+  // Estados que a rodada sorteada nem sempre produz: suspenso, lesionado e pendurado (com nome longo).
+  const [banned, injured, booked] = club.players.slice(3, 6);
+  if (banned) { banned.ban = 2; banned.name = 'Valdemar Aparecido dos Santos Nogueira'; }
+  if (injured) { injured.injury = 12; injured.name = 'Cristiano Henrique Bittencourt Lacerda'; }
+  if (booked) booked.yellows = 2;
   if (state.coaches[coachIndex]) state.coaches[coachIndex].name = 'Treinador Com Um Nome Extremamente Comprido da Silva';
   return state;
 }
@@ -173,6 +178,8 @@ async function main() {
           await page.evaluate(() => document.querySelector('.og-mkr')?.click()); await page.waitForTimeout(600); await measure('mercado-ficha'); await closeModals();
         }
         if (view === 'squad') {
+          // Linha com etiqueta de situação (suspenso, lesionado) visível na tela.
+          if (await page.evaluate(() => { const chip = document.querySelector('.squad-table .chip.out'); chip?.scrollIntoView({ block: 'center' }); return !!chip; })) await measure('elenco-situacao', false);
           await page.locator('.squad-table tbody tr[data-action="pick"], .squad-table tbody [data-action="pick"]').nth(8).click().catch(() => {}); await page.waitForTimeout(500);
           if (await page.locator('.modal').count()) await measure('elenco-ficha', false);
           const sell = page.locator('[data-action="sell"]:visible');

@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.30.0",
+  "date": "2026-12-22",
+  "title": "Online redesenhado, venda imediata e painel da liga",
+  "summary": "Modo online com navegação nova em 5 áreas, nada cortado em nenhuma tela, venda de jogadores na hora e configuração completa da liga pelo dono.",
+  "items": [
+   "Online: venda imediata de jogadores; um clube do computador compra na hora e você recebe 80% do valor de mercado",
+   "Online: o dono da liga configura calendário, quantidade de rodadas, horários, pausa, duração dos tempos e vagas num painel só",
+   "Online: verbas por temporada; da próxima temporada em diante, tetos de transferências e salários pelo porte e pelo caixa de cada clube"
+  ]
+ },
+ {
   "version": "2.29.1",
   "date": "2026-12-21",
   "title": "Novidades com rolagem no celular",
@@ -25,15 +36,6 @@
   "items": [
    "Transferências sem teto: compras, luvas, empréstimos e opções de compra podem usar todo o saldo em caixa",
    "O teto da folha salarial continua separado; a reunião com a diretoria serve para pedir um teto maior"
-  ]
- },
- {
-  "version": "2.28.1",
-  "date": "2026-12-20",
-  "title": "Compras online sem volta",
-  "summary": "Contratação online não desfaz mais depois de parecer concluída; criar conta não bloqueia por erros de senha.",
-  "items": [
-   "Criar conta: errar a senha ou escolher um nome já usado não bloqueia mais"
   ]
  }
 ]

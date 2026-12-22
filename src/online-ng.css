@@ -1127,9 +1127,13 @@ html[data-mob] .world-game .pitch .gp-name { border-radius:8px; }
   .rk-filters label.field, .og-campaign-facts small, .og-campaign-rank small, .og-campaign-rank em, .og-form i, .fin-gauge small,
   .rk-ring small, .og-stats small, .squad-table th button.sort, .og-vs em, .fin-health small, .fin-forecast small, .pos-tag,
   .og-form-dot, .levels .level b, .levels .level i, .levels .level small, .fin-budget small, .grid-table th, .gp-name,
-  .fin-budget li span, .rk-name small, .world-game-brand span, td.name .chip, .preset-row small, .og-risk small, .og-match-comp
+  .fin-budget li span, .rk-name small, .world-game-brand span, td.name .chip, .preset-row small, .og-risk small, .og-match-comp,
+  .fin-budget-board small, .fin-kpi small, .gp-status, .card-mark, .squad-table th
 ) { font-size:10.5px !important; }
 :is(.world-game, html.online-career .modal-back) :is(.gp-pos, .gp-meta, .gp-meta span) { font-size:10.5px !important; }
 /* KPIs no celular estreito: cada caixa com largura para o rótulo inteiro ("Aproveitamento"). */
 html.online-career[data-mob="port"] .world-game .og-kpis:not(.og-kpis-5) { grid-template-columns:repeat(auto-fit, minmax(min(118px,100%),1fr)); }
 .world-game .og-kpis small { overflow-wrap:anywhere; }
+/* Etiquetas de situação (suspenso, lesionado) na linha do elenco: quebram para a linha de baixo em vez de vazar. */
+.world-game .squad-table .chip { white-space:normal; display:inline-block; max-width:100%; vertical-align:middle; }
+.world-game .pitch .gp-status { white-space:normal; text-align:center; line-height:1.1; }

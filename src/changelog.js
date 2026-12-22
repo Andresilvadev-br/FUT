@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.30.0',
+    date: '2026-12-22',
+    title: "Online redesenhado, venda imediata e painel da liga",
+    summary: "Modo online com navegação nova em 5 áreas, nada cortado em nenhuma tela, venda de jogadores na hora e configuração completa da liga pelo dono.",
+    highlights: [],
+    novidades: ["Online: venda imediata de jogadores; um clube do computador compra na hora e você recebe 80% do valor de mercado", "Online: o dono da liga configura calendário, quantidade de rodadas, horários, pausa, duração dos tempos e vagas num painel só", "Online: verbas por temporada; da próxima temporada em diante, tetos de transferências e salários pelo porte e pelo caixa de cada clube"],
+    melhorias: ["Online no celular: barra fixa com Central, Equipe, Jogar, Mercado e Mais; deitado, um trilho lateral", "Online no PC: menu lateral em grupos que pode ser recolhido", "Central do Clube reorganizada: próxima partida com a ação certa e lista do que falta resolver", "Partidas: forma recente, filtro por resultado e súmula de qualquer jogo", "Mercado no celular em cartões com nome, força, clube, idade, valor e salário", "Times no celular: seletor de clube ao lado de país e divisão"],
+    otimizacoes: ["Online: auditoria visual automática em 19 tamanhos de tela, do celular de 320px ao monitor 2560px"],
+    correcoes: ["Online: nomes de clubes, jogadores e treinadores não são mais cortados com reticências; o texto quebra linha", "Online no celular: rótulos pequenos demais ficaram legíveis", "Online: Excluir liga não fica mais colado ao botão Jogar"],
+  },
+  {
     version: '2.29.1',
     date: '2026-12-21',
     title: "Novidades com rolagem no celular",

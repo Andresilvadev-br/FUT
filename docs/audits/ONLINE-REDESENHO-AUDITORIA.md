@@ -44,8 +44,10 @@ Arquivos: `tools/audit-online/audit.mjs` e `tools/audit-online/server.mjs`.
    - erro de JavaScript.
 
    Conta como aviso, não como falha: alvo de toque menor que 44px no celular e letra entre 10 e 11px.
-5. **Dados extremos:** em 5 tamanhos o estado que o navegador recebe é trocado por nomes enormes (clube de 64
-   letras, jogador de 54, treinador de 52), caixa de R$ 9,8 bilhões, caixa negativo e salários de 98 milhões.
+5. **Dados extremos:** em 5 tamanhos o estado que o navegador recebe é trocado por casos-limite:
+   - nomes enormes (clube de 64 letras, jogador de 54, treinador de 52);
+   - caixa de R$ 9,8 bilhões, caixa negativo e salários de 98 milhões;
+   - um jogador suspenso, um lesionado e um pendurado.
 6. **Interações:**
    - cada destino do menu abre a tela certa e marca o item ativo;
    - a folha "Mais" abre, leva a Finanças e fecha;
@@ -72,9 +74,12 @@ Pré-requisito: as dependências de `server/` instaladas (`cd server && npm ci`)
 
 ## Resultado
 
-Última matriz completa: 19 tamanhos sem falhas de corte, estouro ou JavaScript. Restam **4 falhas de letra
-menor que 10px** (celulares de 412 e 430px e tablets em pé), ainda em correção. Este relatório será atualizado
-quando a matriz fechar em zero.
+Matriz final (`out/auditoria-online/2026-12-22T01-17-25/`): **0 falhas**.
+- **480 capturas** de tela: 19 tamanhos e 5 com dados extremos.
+- **208 de 208 interações** aprovadas.
+- **0 erros de JavaScript.**
+- Restam 700 avisos, que não reprovam: alvos de toque menores que 44px (cabeçalhos de ordenação, níveis da base)
+  e letras entre 10 e 11px.
 
 ### Como o resultado chegou a zero
 
@@ -87,6 +92,7 @@ O próprio comando apontou o que corrigir, em rodadas sucessivas:
 | Matriz completa | 5 | Rótulos das verbas em Finanças e dica da Escalação no tablet deitado |
 | Regra de letra mínima | 78 | No celular o online usa fonte base de 14px: rótulos em `rem` ficavam com 8 a 9,8px |
 | 320px | 10 → 0 | Nomes no gramado, nível da base, cabeçalho do ranking, "Aproveitamento" fora da caixa, gol contra cortado na súmula |
+| Matriz completa | 57 → 5 → 16 → 0 | Rótulos de Finanças, Ranking e Base; uma rodada sorteou um jogador suspenso: etiqueta "Suspenso" miúda no gramado e vazando a tela no elenco deitado. Desde então os dados extremos sempre incluem um suspenso, um lesionado e um pendurado |
 
 Nenhuma correção esconde conteúdo. Não foram usados `display:none`, escala, fonte menor ou reticências para
 "passar" na auditoria. Onde havia reticências, o texto passou a quebrar linha.
