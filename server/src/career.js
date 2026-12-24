@@ -488,6 +488,7 @@ export class CareerRoom extends DurableObject {
       try {
         for (const d of live.updatePresence(here)) this.broadcast({ type: 'live-decision', d });
         live.tick(Date.now(), here);
+        for (const d of live.takeOutbox()) this.broadcast({ type: 'live-decision', d });
       }
       catch (error) { console.error('live tick', error?.stack || error); }
       this.broadcast(live.clock(here));
@@ -533,6 +534,7 @@ export class CareerRoom extends DurableObject {
     const here = this.connected();
     for (const d of this.live.updatePresence(here)) this.broadcast({ type: 'live-decision', d });
     this.live.tick(Date.now(), here);
+    for (const d of this.live.takeOutbox()) this.broadcast({ type: 'live-decision', d });
     if (this.live.done) { await this.serial(() => this.endLive()); return null; }
     this.runLoop();
     return this.live;
@@ -561,10 +563,11 @@ export class CareerRoom extends DurableObject {
       if (ws.deserializeAttachment()?.watching !== true) throw Error('Entre na partida ao vivo para comandar.');
       const here = this.connected();
       if (data.t === 'decide') {
-        const record = live.decide(index, data);
-        this.broadcast({ type: 'live-decision', d: record });
+        const records = [].concat(live.decide(index, data));
+        for (const record of records) this.broadcast({ type: 'live-decision', d: record });
         this.ctx.storage.put('live', { ...live.record(), ...this.liveInfo }).catch(() => {});
-        return answer(true, { d: record });
+        this.broadcast(live.clock(here)); // trocou o lesionado: a parada médica acabou
+        return answer(true, { d: records[0], ds: records });
       }
       if (data.t === 'speed') live.vote(index, Number(data.v));
       else if (data.t === 'pause') live.pauseBy(index, now);
@@ -601,6 +604,7 @@ export class CareerRoom extends DurableObject {
         const here = this.connected();
         for (const d of this.live.updatePresence(here)) this.broadcast({ type: 'live-decision', d });
         this.live.tick(Date.now(), here);
+        for (const d of this.live.takeOutbox()) this.broadcast({ type: 'live-decision', d });
         if (this.live.done) await this.serial(() => this.endLive());
         else { await this.ctx.storage.put('live', { ...this.live.record(), ...this.liveInfo }); await this.ctx.storage.setAlarm(Date.now() + 1000); }
       }

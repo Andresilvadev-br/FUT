@@ -4,7 +4,7 @@ const MIN = 60_000, DAY = 1440 * MIN, OFFSET = -3 * 60 * MIN;
 const validTime = time => typeof time === 'string' && /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(time);
 const minuteOf = time => { const [h, m] = time.split(':').map(Number); return h * 60 + m; };
 export const HALF_SECONDS = [10, 20, 30, 45];
-export const DEFAULT_HALF_SECONDS = 30;
+export const DEFAULT_HALF_SECONDS = 45; // ligas novas: a animação acompanha melhor o relógio (as antigas mantêm o que escolheram)
 export function halfSeconds(value = DEFAULT_HALF_SECONDS) {
   const n = Number(value);
   if (!HALF_SECONDS.includes(n)) throw Error('Escolha 10, 20, 30 ou 45 segundos por tempo.');

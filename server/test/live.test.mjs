@@ -145,7 +145,7 @@ test('auxiliar assume ao perder presença e devolve o comando ao voltar', () => 
   assert.ok(returned.some(d=>d.entry===entry && d.side===side && d.change.assistant===false));
 });
 
-test('tempos fixos de 10, 20, 30 e 45s, intervalo de 15s e retomada sem espectadores', () => {
+test('tempos fixos de 10, 20, 30 e 45s, acréscimos ao vivo, intervalo de 15s e retomada sem espectadores', () => {
   const text = roundWithHumans();
   for (const half of [10,20,30,45]) {
     const {game,round}=open(text);
@@ -154,16 +154,102 @@ test('tempos fixos de 10, 20, 30 e 45s, intervalo de 15s e retomada sem espectad
     live.tick(start+half*1000-1,here);
     assert.equal(live.brk,null, 'ainda no primeiro tempo');
     live.tick(start+half*1000,here);
-    assert.ok(live.brk);
-    assert.equal(live.brk.until,start+half*1000+15000);
+    assert.equal(live.brk,null, 'acréscimos: o primeiro tempo continua depois do tempo regulamentar');
+    let now=start+half*1000;
+    while (!live.brk) { now+=50; live.tick(now,here); }
+    // O intervalo começa quando o jogo de maior acréscimo chega nele, no mesmo ritmo do tempo regulamentar.
+    const added=Math.max(...live.live().map(([,e])=>e.match.tick))-2700;
+    const expected=start+half*1000+added*half*1000/2700;
+    assert.ok(Math.abs(live.brk.until-15000-expected)<=half*1000*31/2700+60, 'intervalo no fim dos acréscimos');
+    const brkAt=live.brk.until-15000;
     const again=open(text);
     const recovered=new LiveRound({game:again.game,round:again.round,...live.record()});
-    recovered.tick(start+half*1000+14999,here);
+    recovered.tick(brkAt+14999,here);
     assert.ok(recovered.brk,'intervalo não acaba antes de 15s');
-    recovered.tick(start+half*2000+15000,here);
+    recovered.tick(brkAt+15000+half*1000+60000,here);
     assert.equal(recovered.done,true,'quadro recuperado fecha a partida sem assistir');
     assert.throws(()=>live.vote(0,8),/configurações/);
     V2.finishRound(again.game,again.round);
     assert.equal(JSON.stringify(again.game),replay(text,recovered.decisions),'resultado oficial idêntico');
   }
+});
+
+test('intervalo: com todos os treinadores prontos o segundo tempo começa na hora', () => {
+  const text = roundWithHumans();
+  const {game,round}=open(text);
+  const here=new Set([0,1]);
+  const live=new LiveRound({game,round,startedAt:0,halfSeconds:30,participants:[0,1],last:0});
+  let now=0; while (!live.brk) { now+=250; live.tick(now,here); }
+  for (const i of live.brk.coaches) live.breakReady(i);
+  now+=250; live.tick(now,here);
+  assert.equal(live.brk,null,'segundo tempo sem esperar os 15 s');
+  assert.ok(live.live().every(([,e])=>e.match.phase==='second_half'));
+});
+
+test('pausas: no máximo 3 por rodada somando todos os treinadores', () => {
+  const text = roundWithHumans();
+  const {game,round}=open(text);
+  const here=new Set([0,1]);
+  const live=new LiveRound({game,round,startedAt:0,halfSeconds:30,participants:[0,1],last:0});
+  live.pauseBy(0,0); live.resumeBy(0); live.pauseBy(0,0); live.resumeBy(0);
+  live.pauseBy(1,0); live.resumeBy(1);
+  assert.throws(()=>live.pauseBy(1,0),/3 pausas/);
+  void here;
+});
+
+test('trocas confirmadas juntas usam uma parada só; sem paradas, o servidor recusa e avisa', () => {
+  const text = roundWithHumans();
+  const {game,round}=open(text);
+  const here=new Set([0,1]);
+  const live=new LiveRound({game,round,startedAt:0,halfSeconds:30,participants:[],last:0});
+  live.participants=[0,1].filter(i=>live.matchesOf(i).length);
+  const coach=live.participants[0], entry=live.matchesOf(coach)[0], side=live.sideOf(coach,entry)[0], match=round.entries[entry].match;
+  let now=0; const run=ms=>{ const end=now+ms; while (now<end) { now+=50; live.tick(now,here); } };
+  run(2000);
+  const squad=V2.liveSquad(match,side), outs=squad.onPitch.filter(p=>p.slotPos!=='GOL').map(p=>p.id), bench=squad.bench.map(p=>p.id);
+  const ds=live.decide(coach,{entry,side,change:{subs:[{out:outs[0],in:bench[0]},{out:outs[1],in:bench[1]}]}});
+  assert.equal(ds.length,2); assert.equal(ds[0].tick,ds[1].tick,'mesmo tick');
+  run(3000);
+  assert.equal(match.teams[side].windows.length,1,'duas trocas, uma parada');
+  // Mais duas paradas (uma troca cada, longe uma da outra): a quarta parada é recusada na hora.
+  live.decide(coach,{entry,side,change:{sub:{out:outs[2],in:bench[2]}}}); run(3000);
+  live.decide(coach,{entry,side,change:{sub:{out:outs[3],in:bench[3]}}}); run(3000);
+  assert.equal(match.teams[side].windows.length,3);
+  assert.throws(()=>live.decide(coach,{entry,side,change:{sub:{out:outs[4],in:bench[4]}}}),/paradas/);
+  while (!live.done) { now+=250; live.tick(now,here); }
+  V2.finishRound(game,round);
+  assert.equal(replay(text,live.decisions),JSON.stringify(game),'o replay continua idêntico');
+});
+
+test('parada médica: lesão no time de quem assiste para o jogo; sem troca, o servidor põe o reserva', () => {
+  // Procura uma rodada com lesão num time de treinador.
+  let text = roundWithHumans(), found = null;
+  for (let tries = 0; tries < 12 && !found; tries++) {
+    const {game,round}=open(text);
+    const here=new Set([0,1]);
+    const live=new LiveRound({game,round,startedAt:0,halfSeconds:30,participants:[],last:0});
+    live.participants=[0,1].filter(i=>live.matchesOf(i).length);
+    // Treinadores que desligaram o auxiliar de trocas (com ele ligado, a CPU já tira o lesionado).
+    const off=[];
+    for (const c of live.participants) for (const entry of live.matchesOf(c)) for (const side of live.sideOf(c,entry)) {
+      V2.liveDecide(round.entries[entry].match,side,{assistant:false}); off.push({entry,side,change:{assistant:false},tick:0});
+    }
+    live.initial(off);
+    let now=0, stop=null;
+    while (!live.done && now < 400000) {
+      now+=250; live.tick(now,here);
+      if (live.pause?.medical && !stop) stop={ ...live.pause.medical, at: now, until: live.pause.until };
+    }
+    if (stop) found={ stop, live, game, round, text };
+    else { V2.finishRound(game,round); text=JSON.stringify(game); }
+  }
+  assert.ok(found,'houve lesão num time de treinador');
+  const { stop, live, game, round } = found;
+  assert.equal(stop.until-stop.at+250 >= 20000-250, true, 'parada de até 20 s');
+  const match=round.entries[stop.entry].match;
+  const out=match.events.find(e=>e.type==='sub'&&e.other===stop.player&&e.side===stop.side);
+  assert.ok(out,'o lesionado saiu');
+  assert.ok(live.decisions.some(d=>d.by===-1&&d.change.sub?.out===stop.player),'troca feita pelo servidor');
+  V2.finishRound(game,round);
+  assert.equal(replay(found.text,live.decisions),JSON.stringify(game),'o replay continua idêntico');
 });

@@ -512,6 +512,9 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
 .bf-bench { min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-content: start; }
 .bf-bench-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: .7rem; color: #9fc4a6; text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 2px; }
 .bf-bench-head b { color: #f4f1a6; letter-spacing: 0; text-transform: none; font-size: .74rem; }
+/* Online: trocas preparadas, confirmadas juntas numa parada só. */
+.bf-staged { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; margin-bottom: 2px; border: 1px dashed #f4f1a6; border-radius: 6px; background: rgba(244, 241, 166, .08); }
+.bf-staged small { flex: 1 1 100%; color: #f4f1a6; font-size: .68rem; line-height: 1.25; }
 .bf-bench > .muted { grid-column: 1 / -1; }
 .bf-sub { display: grid; justify-items: center; gap: 0; padding: 2px 1px; border-radius: 6px; border: 1px solid transparent; background: none; color: #eef6ee; font-size: .68rem; line-height: 1.15; }
 .bf-sub .shirt { width: 28px; height: 28px; }
@@ -38141,7 +38144,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const opts = [.../* @__PURE__ */ new Set([2, 3, 4, 5, 6, 8, 10, 12, 16, 20, c.maxCoaches])].filter((n) => n >= Math.max(2, seated)).sort((a, b) => a - b);
     return '<label class="field">Limite de treinadores<select data-online="' + name + '">' + opts.map((n) => '<option value="' + n + '"' + (n === c.maxCoaches ? " selected" : "") + ">" + n + " treinadores</option>").join("") + "</select><small>Pode mudar com a liga em andamento; nunca abaixo de " + seated + ".</small></label>";
   };
-  const durationField = (name, value = 30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map((n) => '<option value="' + n + '"' + (Number(value) === n ? " selected" : "") + ">" + n + " segundos</option>").join("") + "</select><small>Intervalo fixo de 15 segundos.</small></label>";
+  const durationField = (name, value = 45) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map((n) => '<option value="' + n + '"' + (Number(value) === n ? " selected" : "") + ">" + n + " segundos</option>").join("") + "</select><small>45 s é o padrão: dá tempo de ver os lances e mexer no time. Intervalo de até 15 s (acaba antes se todos estiverem prontos).</small></label>";
   const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: "", division: null, clubId: null, picks: /* @__PURE__ */ new Set(["BRA"]), mode: "agendado", scheduleType: "daily", perDay: 3, sequenceCount: 10, max: 4, view: "list", poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null;
   const call = (...args) => O().call(...args);
@@ -38672,7 +38675,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       case "online-oc-create": {
         if (typeof document !== "undefined") keep();
-        const body = { name: formVal("oc-name"), coachName: formVal("oc-coach"), countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(formVal("oc-half-seconds", 30) || 30), roundsPerDay: lobby.scheduleType === "sequence" ? Number(formVal("oc-sequence-count", "10")) : lobby.perDay, maxCoaches: lobby.max };
+        const body = { name: formVal("oc-name"), coachName: formVal("oc-coach"), countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(formVal("oc-half-seconds", 45) || 45), roundsPerDay: lobby.scheduleType === "sequence" ? Number(formVal("oc-sequence-count", "10")) : lobby.perDay, maxCoaches: lobby.max };
         if (lobby.mode === "agendado") Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number(formVal("oc-interval", "5")), times: Array.from({ length: lobby.scheduleType === "daily" ? lobby.perDay : 1 }, (_, i) => lobby.scheduleType === "daily" ? formVal("oc-time-" + i, defaultTimes()[i]) : formVal("oc-start-time", "19:00")) });
         await busy("Criando carreira…", async () => {
           var _a2;
@@ -43728,9 +43731,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       var _a3;
       return F(((_a3 = club.players.find((player) => player.id === id2)) == null ? void 0 : _a3.skill) ?? "");
     };
-    const subs = squad2.pending.filter((item) => item.type === "sub");
+    const staged = onlineStaged(entry, side);
+    const subs = [...squad2.pending.filter((item) => item.type === "sub"), ...onlineQueuedSubs(entry, side), ...staged.map((x) => ({ type: "sub", inId: x.in, outId: x.out }))];
     const pendingIn = new Set(subs.map((item) => item.inId)), pendingOut = new Set(subs.map((item) => item.outId));
     const left = squad2.subsLeft - subs.length;
+    const stops = live.online && human ? onlineStops(entry, side) : null;
     const picked = (id2) => live.pick === id2 && live.pickSide === side;
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
     const top = squad2.onPitch.reduce((lead, item) => !lead || item.rating > lead.rating ? item : lead, null);
@@ -43751,7 +43756,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const shapes = Object.keys(V2.formations);
     const select = (label, name, options, value) => "<label>" + label + '<select data-input="live-tactic" data-name="' + name + '" data-side="' + side + '">' + options.map(([key2, text]) => option(String(key2), text, String(value))).join("") + "</select></label>";
     const controls = human ? '<div class="bf-controls">' + select("Formação", "formation", [...shapes.includes(current) ? [] : [[current, liveFormationName(current) + " (atual)"]], ...shapes.map((value) => [value, value])], current) + select("Mentalidade", "mentality", Object.entries(V2.mentalities), squad2.mentality) + select("Estilo", "style", Object.entries(V2.humanStyles), squad2.style) + select("Marcação", "intensity", [["Baixa", "Leve"], ["Normal", "Normal"], ["Alta", "Forte"]], squad2.instructions.agressividade >= 4 ? "Alta" : squad2.instructions.agressividade <= 2 ? "Baixa" : "Normal") + select("Ataques", "corridor", [[1, "Pelo meio"], [2, "Misto"], [3, "Pelas laterais"]], squad2.instructions.corredor) + '<label class="check"><input type="checkbox" data-input="live-assistant" data-side="' + side + '"' + (squad2.ai ? " checked" : "") + "> Assistente faz as trocas</label></div>" : '<div class="bf-controls readonly"><span><small>Treinador</small>' + (waiting ? esc(waiting.name) + " · aguarda a vez" : isHuman(clubId) ? "Humano" : esc(((_b2 = (_a2 = career.clubs[clubId]) == null ? void 0 : _a2.manager) == null ? void 0 : _b2.name) || "CPU")) + "</span><span><small>Mentalidade</small>" + esc(V2.mentalities[squad2.mentality] || "—") + "</span><span><small>Estilo</small>" + esc(V2.playStyles[squad2.style] || "—") + "</span></div>";
-    return '<section class="bf-side ' + side + (human ? " human" : " cpu") + '" style="--club:' + color + ";--club-ink:" + inkFor(color) + '"><header class="bf-side-head">' + crest(club, "large") + "<div><b>" + esc(club.name) + "</b><small>" + esc(liveFormationName(current)) + (human ? "" : waiting ? " · vez de outro treinador" : " · só consulta") + '</small></div><b class="bf-side-score">' + score + '</b></header><div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + " " + (left === 1 ? "troca" : "trocas") + "</b></div>" + (bench || '<p class="muted">Sem reservas.</p>') + '</div><div class="bf-pitch' + (landPitch() ? " horiz" : "") + '" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + "</div></div>" + controls + "</section>";
+    return '<section class="bf-side ' + side + (human ? " human" : " cpu") + '" style="--club:' + color + ";--club-ink:" + inkFor(color) + '"><header class="bf-side-head">' + crest(club, "large") + "<div><b>" + esc(club.name) + "</b><small>" + esc(liveFormationName(current)) + (human ? "" : waiting ? " · vez de outro treinador" : " · só consulta") + '</small></div><b class="bf-side-score">' + score + '</b></header><div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + " " + (left === 1 ? "troca" : "trocas") + (stops ? " · " + stops.left + " " + (stops.left === 1 ? "parada" : "paradas") : "") + "</b></div>" + (bench || '<p class="muted">Sem reservas.</p>') + '</div><div class="bf-pitch' + (landPitch() ? " horiz" : "") + '" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + "</div></div>" + controls + "</section>";
+  }
+  function stagedBar(entry) {
+    return ["home", "away"].map((side) => {
+      const staged = onlineStaged(entry, side);
+      if (!staged.length) return "";
+      const name = (id2) => {
+        var _a2;
+        return esc(shortName(((_a2 = entry.match.player(id2)) == null ? void 0 : _a2.name) || ""));
+      };
+      return '<div class="bf-staged"><small><b>' + count(staged.length, "troca preparada", "trocas preparadas") + "</b> · entram juntas, numa parada só: " + staged.map((x) => name(x.out) + " → " + name(x.in)).join(", ") + "</small>" + btn("Confirmar " + (staged.length > 1 ? staged.length + " trocas" : "troca"), "live-subs-send", side, "small primary") + btn("Desfazer", "live-subs-undo", side, "small") + "</div>";
+    }).join("");
   }
   function subsMarkup() {
     var _a2;
@@ -43763,9 +43779,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (landPitch()) {
       const own = live.actor || humanSidesOf(entry)[0] || "home";
       const shown = live.mobSide || own, rival = shown === "home" ? "away" : "home";
-      return '<div class="bf-subs mland' + (live.actor ? " turn-" + live.actor : "") + '">' + subsSide(entry, shown) + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-mini"><b>' + esc(view2.clock.label) + "</b><span>" + view2.home.goals + " × " + view2.away.goals + "</span><small>" + esc(view2.clock.period) + "</small></div>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + '<div class="bf-mland-btns">' + btn(shown === own ? "Ver " + esc(teamOf(entry.fixture[rival]).name) : "Voltar ao meu time", "live-view-side", shown === own ? rival : own, "small") + btn(backLabel(), "live-back", "", "primary") + "</div></section></div>";
+      return '<div class="bf-subs mland' + (live.actor ? " turn-" + live.actor : "") + '">' + subsSide(entry, shown) + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-mini"><b>' + esc(view2.clock.label) + "</b><span>" + view2.home.goals + " × " + view2.away.goals + "</span><small>" + esc(view2.clock.period) + "</small></div>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + stagedBar(entry) + '<div class="bf-mland-btns">' + btn(shown === own ? "Ver " + esc(teamOf(entry.fixture[rival]).name) : "Voltar ao meu time", "live-view-side", shown === own ? rival : own, "small") + btn(backLabel(), "live-back", "", "primary") + "</div></section></div>";
     }
-    return '<div class="bf-subs' + (live.actor ? " turn-" + live.actor : "") + '">' + subsSide(entry, "home") + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-clock"><b>' + view2.clock.label + "</b><small>" + view2.clock.period + '</small></div><div class="bf-scoreboard"><span>' + view2.home.goals + "</span><i>×</i><span>" + view2.away.goals + '</span></div><p class="bf-venue">' + esc(home2.stadium || "Estádio") + "<small>" + entry.crowd.toLocaleString("pt-BR") + " torcedores</small></p>" + statsTable(view2) + '<ul class="bf-events center">' + view2.highlights.slice(-8).map((item) => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + "</li>").join("") + "</ul>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + btn(backLabel(), "live-back", "", "primary") + "</section>" + subsSide(entry, "away") + "</div>";
+    return '<div class="bf-subs' + (live.actor ? " turn-" + live.actor : "") + '">' + subsSide(entry, "home") + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-clock"><b>' + view2.clock.label + "</b><small>" + view2.clock.period + '</small></div><div class="bf-scoreboard"><span>' + view2.home.goals + "</span><i>×</i><span>" + view2.away.goals + '</span></div><p class="bf-venue">' + esc(home2.stadium || "Estádio") + "<small>" + entry.crowd.toLocaleString("pt-BR") + " torcedores</small></p>" + statsTable(view2) + '<ul class="bf-events center">' + view2.highlights.slice(-8).map((item) => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + "</li>").join("") + "</ul>" + (hint ? '<p class="hint">' + hint + "</p>" : "") + stagedBar(entry) + btn(backLabel(), "live-back", "", "primary") + "</section>" + subsSide(entry, "away") + "</div>";
   }
   function turnMarkup(entry) {
     const coach = live.actor ? coachOfSide(entry, live.actor) : null;
@@ -43786,16 +43802,77 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return next ? "✓ Confirmar · vez de " + esc(career.coaches[next.coach].name) : "✓ Confirmar e voltar ao jogo";
   }
   async function liveSwap(side, outId, inId) {
+    var _a2, _b2;
     const entry = live.entries[live.subs];
     live.pick = null;
     live.pickSide = null;
     live.pickWhere = null;
+    if (live.online && !onlineHeld(entry.match, live.subs)) {
+      const staged = onlineStaged(entry, side), squad2 = V2.liveSquad(entry.match, side);
+      const busy = [...squad2.pending.filter((d) => d.type === "sub"), ...onlineQueuedSubs(entry, side)].length;
+      if (staged.some((x) => x.out === outId || x.in === inId)) {
+        announce("Esse jogador já está numa troca preparada.", true);
+        paintLive();
+        return;
+      }
+      if (squad2.subsLeft - busy - staged.length <= 0) {
+        announce("Sem substituições restantes.", true);
+        paintLive();
+        return;
+      }
+      staged.push({ out: outId, in: inId });
+      const med = (_b2 = (_a2 = online.live) == null ? void 0 : _a2.pause) == null ? void 0 : _b2.medical;
+      if (med && med.entry === live.subs && med.side === side && outId === med.player) {
+        await onlineSendStaged(side, entry);
+        return;
+      }
+      announce("Troca preparada. Prepare as outras e toque em Confirmar: entram todas na mesma parada.");
+      paintLive();
+      return;
+    }
     try {
       await decide(entry, side, { sub: { out: outId, in: inId } });
     } catch (error) {
       fail(error);
     }
     paintLive();
+  }
+  function onlineStaged(entry, side) {
+    var _a2;
+    if (!(live == null ? void 0 : live.online)) return [];
+    const key2 = live.entries.indexOf(entry) + "|" + side;
+    return (_a2 = live.staged || (live.staged = {}))[key2] || (_a2[key2] = []);
+  }
+  function onlineQueuedSubs(entry, side) {
+    var _a2;
+    if (!(live == null ? void 0 : live.online)) return [];
+    const index = live.entries.indexOf(entry);
+    return (((_a2 = live.queues) == null ? void 0 : _a2[index]) || []).filter((d) => d.side === side && d.change.sub && d.tick > entry.match.tick).map((d) => ({ type: "sub", inId: d.change.sub.in, outId: d.change.sub.out }));
+  }
+  function onlineStops(entry, side) {
+    var _a2;
+    const match = entry.match, team = match.teams[side], max = match.rules.maxWindows || 3, index = live.entries.indexOf(entry);
+    const at = (tick) => Math.ceil(tick / 60) * 60;
+    const used = /* @__PURE__ */ new Set([
+      ...team.windows || [],
+      ...(((_a2 = live.queues) == null ? void 0 : _a2[index]) || []).filter((d) => d.side === side && d.change.sub && d.tick > match.tick).map((d) => at(d.tick)),
+      ...match.pending(side).some((d) => d.type === "sub") ? [at(match.tick)] : []
+    ]);
+    return { left: Math.max(0, max - used.size), max };
+  }
+  async function onlineSendStaged(side, entry = live.entries[live.subs]) {
+    const staged = onlineStaged(entry, side);
+    if (!staged.length) return true;
+    const subs = staged.splice(0);
+    try {
+      await decide(entry, side, subs.length === 1 ? { sub: subs[0] } : { subs });
+      return true;
+    } catch (error) {
+      fail(error);
+      return false;
+    } finally {
+      paintLive();
+    }
   }
   async function livePlace(side, a, b) {
     const entry = live.entries[live.subs];
@@ -44173,7 +44250,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     list.innerHTML = rows.map((item) => {
       var _a2, _b2;
       return "<li" + (item.injured ? ' class="hurt"' : "") + '><i class="upx-pos">' + esc(item.slotPos || "") + "</i><b>" + (((_a2 = item.player) == null ? void 0 : _a2.number) || item.slot + 1) + "</b><span>" + esc(shortName(((_b2 = item.player) == null ? void 0 : _b2.name) || "")) + (item.yellow ? ' <i class="upx-card y"></i>' : "") + (item.injured ? " ✚" : "") + '</span><em class="upx-energy" style="--v:' + item.condition + '%" data-low="' + (item.condition < 55 ? 1 : 0) + '"><i></i><small>' + item.condition + '</small></em><strong class="upx-rate ' + tone(item.rating) + '">' + item.rating.toFixed(1) + "</strong></li>";
-    }).join("") + '<li class="upx-xi-foot"><small>' + count(squad2.subsLeft, "troca restante", "trocas restantes") + "</small></li>";
+    }).join("") + '<li class="upx-xi-foot"><small>' + count(squad2.subsLeft, "troca restante", "trocas restantes") + (live.online && coachIndexOf(live.entries[mm.index].fixture[side]) === (online == null ? void 0 : online.index) ? " · " + count(onlineStops(live.entries[mm.index], side).left, "parada", "paradas") : "") + "</small></li>";
   }
   function upPanelMarkup(index, area) {
     const entry = live.entries[index], model = upModel(index);
@@ -44381,6 +44458,31 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const row2 = (label, a, b) => "<span>" + a + "</span><small>" + label + "</small><span>" + b + "</span>";
     return '<div class="mm-poss"><b>' + view2.home.possession + '%</b><span><i style="width:' + view2.home.possession + '%"></i></span><b>' + view2.away.possession + '%</b></div><div class="mm-rows">' + row2("Gols esperados (xG)", (view2.home.xg || 0).toFixed(1), (view2.away.xg || 0).toFixed(1)) + row2("Finalizações", view2.home.shots, view2.away.shots) + row2("No gol", view2.home.onTarget, view2.away.onTarget) + row2("Escanteios", view2.home.corners ?? 0, view2.away.corners ?? 0) + row2("Faltas", view2.home.fouls ?? 0, view2.away.fouls ?? 0) + row2("Cartões", (view2.home.yellows || 0) + (view2.home.reds ? " · " + view2.home.reds + "V" : ""), (view2.away.yellows || 0) + (view2.away.reds ? " · " + view2.away.reds + "V" : "")) + "</div>";
   }
+  function shownStats(mm, match, view2, tick) {
+    var _a2, _b2;
+    const events = match.events;
+    let n = events.length;
+    while (n > 0 && events[n - 1].tick > tick) n--;
+    if (n === events.length) return view2;
+    if (((_a2 = mm.shownKey) == null ? void 0 : _a2.n) !== n || mm.shownKey.source !== events) {
+      const slice = events.slice(0, n), stats3 = V2.motor.teamStatsFromEvents(slice), xg2 = { home: 0, away: 0 };
+      for (const e of slice) if (e.type === "shot" && xg2[e.side] !== void 0) xg2[e.side] += Number(((_b2 = e.data) == null ? void 0 : _b2.xg) ?? 0);
+      mm.shownKey = { n, source: events, stats: stats3, xg: xg2 };
+    }
+    const { stats: stats2, xg } = mm.shownKey;
+    const side = (key2) => ({
+      ...view2[key2],
+      shots: stats2[key2].shots,
+      onTarget: stats2[key2].shotsOnTarget,
+      offTarget: Math.max(0, stats2[key2].shots - stats2[key2].shotsOnTarget),
+      xg: Math.round(xg[key2] * 100) / 100,
+      corners: stats2[key2].corners,
+      fouls: stats2[key2].fouls,
+      yellows: stats2[key2].yellows,
+      reds: stats2[key2].reds
+    });
+    return { ...view2, home: side("home"), away: side("away") };
+  }
   function mobilePaint() {
     for (const mm of (live == null ? void 0 : live.mms) || []) mobilePaintOne(mm);
   }
@@ -44415,10 +44517,12 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
     }
     upClock(mm, match, clock);
-    const progress = Math.round((match.finished ? 1 : clock.progress) * 100) + "%";
+    const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
+    const seen = lagTick != null && !match.finished ? V2.eventClock(match, lagTick) : null;
+    const progress = Math.round((match.finished ? 1 : seen ? Math.min(1, seen.minute / (match.period > 2 ? 120 : 90)) : clock.progress) * 100) + "%";
     if (mm.el.progress.style.width !== progress) mm.el.progress.style.width = progress;
     if (!((_a2 = mm.el.stats.closest(".upx-float")) == null ? void 0 : _a2.hidden)) {
-      const stats2 = mobileStats(view2);
+      const stats2 = mobileStats(lagTick != null ? shownStats(mm, match, view2, lagTick) : view2);
       if (stats2 !== mm.stats) {
         mm.el.stats.innerHTML = stats2;
         mm.stats = stats2;
@@ -45308,6 +45412,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         }
         if (intervene) break;
       }
+      if (live.online && entry.match.applied) {
+        const applied = entry.match.applied;
+        for (let i = entry.appliedSeen ?? 0; i < applied.length; i++) {
+          const a = applied[i];
+          if (a.rejected && coachIndexOf(entry.fixture[a.side]) === online.index) announce("Mudança não feita: " + a.rejected + ".", true);
+        }
+        entry.appliedSeen = applied.length;
+      }
       const events = entry.match.events;
       let goals = entry.goalsSeen || 0;
       const goalCursor = entry.goalCursor ?? 0;
@@ -45322,8 +45434,9 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       entry.checkedEvents = events.length;
       if (live.online) {
-        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period) {
+        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period && onlineAnimAt(index)) {
           entry.onlineBreak = entry.match.period;
+          entry.breakWait = null;
           onlineBreakOpen(index);
         }
       } else if (stopAtBreak()) {
@@ -46452,7 +46565,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       if (!live) {
         modal = null;
         render();
-        announce("Rodada iniciada. Você pode assistir agora ou continuar na central.");
+        announce("Rodada iniciada! Toque em Assistir para comandar o time; até lá, o auxiliar comanda por você.");
       }
       return;
     }
@@ -46637,7 +46750,17 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       var _a3;
       return live === current && (live == null ? void 0 : live.online) && !document.hidden && ((_a3 = live.mms) == null ? void 0 : _a3.some((mm) => mm.root.isConnected && !mm.dir.ended));
     };
-    while (online === room && showing() && performance.now() - since < 1e4) await new Promise((done) => setTimeout(done, 250));
+    const decider = /* @__PURE__ */ new Map();
+    const shooting = () => {
+      var _a3;
+      return live === current && ((_a3 = live == null ? void 0 : live.mms) == null ? void 0 : _a3.some((mm) => {
+        var _a4;
+        if (!mm.root.isConnected || mm.dir.ended) return false;
+        if (!decider.has(mm.index)) decider.set(mm.index, Boolean((_a4 = V2.shootoutPreview) == null ? void 0 : _a4.call(V2, live.entries[mm.index])));
+        return decider.get(mm.index) || mm.dir.shoot || mm.dir.ceremony;
+      }));
+    };
+    while (online === room && showing() && performance.now() - since < (shooting() ? 9e4 : 1e4)) await new Promise((done) => setTimeout(done, 250));
     if (online !== room) {
       room.loadingResult = false;
       return;
@@ -46689,9 +46812,11 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     await onlineLiveStart({ ...sum.live, version: sum.version });
   }
   async function onlineStopWatching() {
-    var _a2;
+    var _a2, _b2, _c2;
     if (!online) return;
-    (_a2 = online.socket) == null ? void 0 : _a2.setWatching(false);
+    const playing = (_b2 = (_a2 = online.live) == null ? void 0 : _a2.participants) == null ? void 0 : _b2.includes(online.index);
+    (_c2 = online.socket) == null ? void 0 : _c2.setWatching(false);
+    if (playing) announce("Você saiu da partida: o auxiliar comanda o seu time até você voltar a assistir.");
     stopLive();
     online.live = null;
     online.replaying = false;
@@ -46913,6 +47038,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         votes: snap.votes || {},
         used: snap.pausesUsed || {},
         perCoach: snap.pausesPerCoach || 2,
+        perRound: snap.pausesPerRound || 3,
         participants: snap.participants || [],
         seen: new Set((snap.decisions || []).map((d) => d.seq)),
         roundAt: online.roundAt,
@@ -46960,20 +47086,34 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (snap.horizon > live.tick) onlineJump();
   }
   function onlineClock(event) {
-    var _a2, _b2;
+    var _a2, _b2, _c2;
     const state = online == null ? void 0 : online.live;
     if (!state) return;
     const pausedBefore = state.pause, brkBefore = state.brk;
     Object.assign(state, { horizon: event.h, pause: event.p, brk: event.b, released: event.r || {}, votes: event.v || {}, used: event.u || {}, pl: event.pl || 0, bl: event.bl || 0, at: performance.now() });
     if (live == null ? void 0 : live.online) {
       live.speed = event.s || live.speed;
-      if (!pausedBefore && event.p) announce(event.p.by === online.index ? "Jogo pausado por você (até 1 minuto)." : "Jogo pausado por " + (((_a2 = career.coaches[event.p.by]) == null ? void 0 : _a2.name) || "um treinador") + ".");
+      if (!pausedBefore && ((_a2 = event.p) == null ? void 0 : _a2.medical)) onlineMedical(event.p);
+      else if (!pausedBefore && event.p) announce(event.p.by === online.index ? "Jogo pausado por você (até 1 minuto)." : "Jogo pausado por " + (((_b2 = career.coaches[event.p.by]) == null ? void 0 : _b2.name) || "um treinador") + ".");
       if (brkBefore && !event.b) {
         const entry = live.subs !== null ? live.entries[live.subs] : null;
-        if (((_b2 = entry == null ? void 0 : entry.match) == null ? void 0 : _b2.phase) === "half_time") closeSubs();
+        if (((_c2 = entry == null ? void 0 : entry.match) == null ? void 0 : _c2.phase) === "half_time") closeSubs();
         announce("Segundo tempo!");
       }
       live.dirty = true;
+    }
+  }
+  function onlineMedical(pause) {
+    var _a2;
+    const m = pause.medical, entry = live.entries[m.entry], name = ((_a2 = entry == null ? void 0 : entry.match.player(m.player)) == null ? void 0 : _a2.name) || "Jogador";
+    if (pause.by !== online.index) {
+      announce("Parada médica: " + name + " se machucou (" + teamOf(entry.fixture[m.side]).name + "). O jogo volta em instantes.");
+      return;
+    }
+    announce("Parada médica: " + name + " se machucou. Escolha quem entra ou toque em Continuar. Em 20 s, o auxiliar põe o reserva da posição.", true);
+    if (live.subs === null) {
+      Object.assign(live, { subs: m.entry, actor: m.side, forced: false, pick: m.player, pickSide: m.side, pickWhere: "pitch", advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
+      paintLive();
     }
   }
   function onlineDecision(d) {
@@ -46994,8 +47134,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const index = live.entries.indexOf(entry);
     const res = await online.socket.ask({ t: "decide", entry: index, side, change });
     if (!res.ok) throw Error(res.error || "O servidor recusou a mudança.");
-    onlineDecision(res.d);
-    if (res.d.tick > entry.match.tick) announce("Mudança enviada: vale em instantes, no mesmo lance para todos.");
+    for (const d of res.ds || [res.d]) onlineDecision(d);
+    if (res.d.tick > entry.match.tick) announce(change.subs ? count(change.subs.length, "troca enviada", "trocas enviadas") + ": entram juntas na próxima parada, para todos." : "Mudança enviada: vale em instantes, no mesmo lance para todos.");
   }
   async function onlineAsk(message, done) {
     var _a2;
@@ -47007,11 +47147,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (done) announce(done);
     return true;
   }
+  function onlineAnimAt(index) {
+    var _a2;
+    const entry = live.entries[index], mm = (_a2 = live.mms) == null ? void 0 : _a2.find((item) => item.index === index && item.root.isConnected);
+    if (!mm || document.hidden || mm.dir.ended || mm.dir.caughtUp && mm.dir.seen >= entry.match.events.length) return true;
+    entry.breakWait || (entry.breakWait = performance.now());
+    return performance.now() - entry.breakWait > 6e3;
+  }
   function onlineBreakOpen(index) {
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce("Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 15 segundos.");
+    announce("Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa quando todos estiverem prontos, ou em 15 segundos.");
   }
   const seconds = (ms) => Math.max(0, Math.ceil(ms / 1e3)) + "s";
   function onlineKey() {
@@ -47022,12 +47169,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return JSON.stringify([state.pause, (_a2 = state.brk) == null ? void 0 : _a2.ready, !!state.brk, state.used, state.votes, state.myVote, state.pause ? Math.ceil((state.pl - since) / 1e3) : 0, state.brk ? Math.ceil((state.bl - since) / 1e3) : 0]);
   }
   function onlineControls() {
+    var _a2;
     const state = online.live, me = online.index, playing = state.participants.includes(me);
     const since = state.at ? performance.now() - state.at : 0;
     let html = '<span class="ol-live-note">' + state.halfSeconds + "s por tempo · ao vivo</span>";
     if (state.brk) html += '<span class="ol-live-note">Intervalo · ' + seconds(state.bl - since) + "</span>";
+    else if ((_a2 = state.pause) == null ? void 0 : _a2.medical) html += '<span class="ol-live-note">Parada médica · ' + seconds(state.pl - since) + "</span>" + (state.pause.by === me ? btn("Continuar sem trocar", "live-pause", "", "small") : "");
     else if (state.pause) html += '<span class="ol-live-note">Pausa · ' + seconds(state.pl - since) + "</span>" + (state.pause.by === me ? btn("Continuar", "live-pause", "", "small primary") : "");
-    else if (playing && state.perCoach > (state.used[me] || 0)) html += btn("Pausar", "live-pause", "", "small");
+    else if (playing && state.perCoach > (state.used[me] || 0) && Object.values(state.used || {}).reduce((a, b) => a + b, 0) < (state.perRound || 3)) html += btn("Pausar", "live-pause", "", "small");
     return html + btn("Voltar à central", "oc-stop-watch", "", "small") + btn("Tela de jogo", "screen-ui", "", "small");
   }
   globalThis.BRASFC_ONLINE_DEBUG && (globalThis.__onlineTamper = (fn) => fn(career, online));
@@ -47972,8 +48121,21 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         return;
       case "live-back":
         if (live && live.subs !== null) {
+          if (live.online) {
+            for (const side of ["home", "away"]) if (onlineStaged(live.entries[live.subs], side).length) await onlineSendStaged(side);
+          }
+          if (!live || live.subs === null) return;
           live.mobSide = null;
           closeSubs();
+          paintLive();
+        }
+        return;
+      case "live-subs-send":
+        if ((live == null ? void 0 : live.online) && live.subs !== null) await onlineSendStaged(value);
+        return;
+      case "live-subs-undo":
+        if ((live == null ? void 0 : live.online) && live.subs !== null) {
+          onlineStaged(live.entries[live.subs], value).length = 0;
           paintLive();
         }
         return;

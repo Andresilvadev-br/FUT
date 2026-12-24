@@ -12,7 +12,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const maxField = (name, c) => { const seated = c.status === 'lobby' ? c.coaches.length : c.coaches.filter(x => x.clubId).length;
     const opts = [...new Set([2, 3, 4, 5, 6, 8, 10, 12, 16, 20, c.maxCoaches])].filter(n => n >= Math.max(2, seated)).sort((a, b) => a - b);
     return '<label class="field">Limite de treinadores<select data-online="' + name + '">' + opts.map(n => '<option value="' + n + '"' + (n === c.maxCoaches ? ' selected' : '') + '>' + n + ' treinadores</option>').join('') + '</select><small>Pode mudar com a liga em andamento; nunca abaixo de ' + seated + '.</small></label>'; };
-  const durationField = (name, value=30) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map(n => '<option value="' + n + '"' + (Number(value)===n ? ' selected' : '') + '>' + n + ' segundos</option>').join('') + '</select><small>Intervalo fixo de 15 segundos.</small></label>';
+  const durationField = (name, value=45) => '<label class="field">Duração de cada tempo<select data-online="' + name + '">' + DURATION.map(n => '<option value="' + n + '"' + (Number(value)===n ? ' selected' : '') + '>' + n + ' segundos</option>').join('') + '</select><small>45 s é o padrão: dá tempo de ver os lances e mexer no time. Intervalo de até 15 s (acaba antes se todos estiverem prontos).</small></label>';
   const lobby = { careers: [], catalog: null, open: null, clubs: {}, country: '', division: null, clubId: null, picks: new Set(['BRA']), mode: 'agendado', scheduleType: 'daily', perDay: 3, sequenceCount: 10, max: 4, view: 'list', poll: null, loaded: false, clock: 0, fetchedAt: 0 };
   let app = null; // ganchos do jogo (app.js): play(id), crest(clubId), announce
   const call = (...args) => O().call(...args);
@@ -415,7 +415,7 @@ globalThis.BrasfcOnlineCareer = (() => {
         rerender(); return true;
       }
       case 'online-oc-direct': { const id = field('oc-direct-club')?.value; if (selector(lobby.open).list.some(x=>x.id===id)) lobby.clubId=id; rerender(); return true; }
-      case 'online-oc-create': { if (typeof document !== 'undefined') keep(); const body = { name: formVal('oc-name'), coachName: formVal('oc-coach'), countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(formVal('oc-half-seconds', 30) || 30), roundsPerDay: lobby.scheduleType === 'sequence' ? Number(formVal('oc-sequence-count', '10')) : lobby.perDay, maxCoaches: lobby.max };
+      case 'online-oc-create': { if (typeof document !== 'undefined') keep(); const body = { name: formVal('oc-name'), coachName: formVal('oc-coach'), countries: [...lobby.picks], mode: lobby.mode, halfSeconds: Number(formVal('oc-half-seconds', 45) || 45), roundsPerDay: lobby.scheduleType === 'sequence' ? Number(formVal('oc-sequence-count', '10')) : lobby.perDay, maxCoaches: lobby.max };
         if (lobby.mode === 'agendado') Object.assign(body, { scheduleType: lobby.scheduleType, intervalMinutes: Number(formVal('oc-interval', '5')), times: Array.from({length: lobby.scheduleType === 'daily' ? lobby.perDay : 1}, (_,i) => lobby.scheduleType === 'daily' ? formVal('oc-time-' + i, defaultTimes()[i]) : formVal('oc-start-time', '19:00')) });
         await busy('Criando carreira…', async () => {
         const made = (await call('POST', '/v1/careers', { body })).data;

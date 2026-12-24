@@ -3687,9 +3687,11 @@
     const waiting = isHuman(clubId) && !entry.match.finished && !human ? coachOfSide(entry, side) : null;
     const squad = V2.liveSquad(entry.match, side), score = V2.liveView(entry.match)[side].goals;
     const skill = id => F(club.players.find(player => player.id === id)?.skill ?? '');
-    const subs = squad.pending.filter(item => item.type === 'sub');
+    const staged = onlineStaged(entry, side);
+    const subs = [...squad.pending.filter(item => item.type === 'sub'), ...onlineQueuedSubs(entry, side), ...staged.map(x => ({ type: 'sub', inId: x.in, outId: x.out }))];
     const pendingIn = new Set(subs.map(item => item.inId)), pendingOut = new Set(subs.map(item => item.outId));
     const left = squad.subsLeft - subs.length;
+    const stops = live.online && human ? onlineStops(entry, side) : null;
     const picked = id => live.pick === id && live.pickSide === side;
     const color = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
     // O melhor em campo do time ganha uma estrela (só depois de algum lance, para não marcar todo mundo com 6,0).
@@ -3728,8 +3730,18 @@
       '<div class="bf-controls readonly"><span><small>Treinador</small>' + (waiting ? esc(waiting.name) + ' · aguarda a vez' : isHuman(clubId) ? 'Humano' : esc(career.clubs[clubId]?.manager?.name || 'CPU')) + '</span><span><small>Mentalidade</small>' + esc(V2.mentalities[squad.mentality] || '—') + '</span><span><small>Estilo</small>' + esc(V2.playStyles[squad.style] || '—') + '</span></div>';
     return '<section class="bf-side ' + side + (human ? ' human' : ' cpu') + '" style="--club:' + color + ';--club-ink:' + inkFor(color) + '">' +
       '<header class="bf-side-head">' + crest(club, 'large') + '<div><b>' + esc(club.name) + '</b><small>' + esc(liveFormationName(current)) + (human ? '' : waiting ? ' · vez de outro treinador' : ' · só consulta') + '</small></div><b class="bf-side-score">' + score + '</b></header>' +
-      '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
+      '<div class="bf-side-body"><div class="bf-bench" data-ldrop="' + side + '|bench"><div class="bf-bench-head"><span>Reservas</span><b>' + left + ' ' + (left === 1 ? 'troca' : 'trocas') + (stops ? ' · ' + stops.left + ' ' + (stops.left === 1 ? 'parada' : 'paradas') : '') + '</b></div>' + (bench || '<p class="muted">Sem reservas.</p>') + '</div>' +
       '<div class="bf-pitch' + (landPitch() ? ' horiz' : '') + '" data-ldrop="' + side + '|pitch"><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slotsFree + pitch + '</div></div>' + controls + '</section>';
+  }
+  // Online: barra das trocas preparadas (entram juntas numa parada só), ao lado do botão de voltar ao jogo.
+  function stagedBar(entry) {
+    return ['home', 'away'].map(side => {
+      const staged = onlineStaged(entry, side);
+      if (!staged.length) return '';
+      const name = id => esc(shortName(entry.match.player(id)?.name || ''));
+      return '<div class="bf-staged"><small><b>' + count(staged.length, 'troca preparada', 'trocas preparadas') + '</b> · entram juntas, numa parada só: ' + staged.map(x => name(x.out) + ' → ' + name(x.in)).join(', ') + '</small>' +
+        btn('Confirmar ' + (staged.length > 1 ? staged.length + ' trocas' : 'troca'), 'live-subs-send', side, 'small primary') + btn('Desfazer', 'live-subs-undo', side, 'small') + '</div>';
+    }).join('');
   }
   function subsMarkup() {
     const entry = live.entries[live.subs];
@@ -3743,14 +3755,14 @@
       const shown = live.mobSide || own, rival = shown === 'home' ? 'away' : 'home';
       return '<div class="bf-subs mland' + (live.actor ? ' turn-' + live.actor : '') + '">' + subsSide(entry, shown) + '<section class="bf-center">' + turnMarkup(entry) +
         '<div class="bf-mini"><b>' + esc(view.clock.label) + '</b><span>' + view.home.goals + ' × ' + view.away.goals + '</span><small>' + esc(view.clock.period) + '</small></div>' +
-        (hint ? '<p class="hint">' + hint + '</p>' : '') +
+        (hint ? '<p class="hint">' + hint + '</p>' : '') + stagedBar(entry) +
         '<div class="bf-mland-btns">' + btn(shown === own ? 'Ver ' + esc(teamOf(entry.fixture[rival]).name) : 'Voltar ao meu time', 'live-view-side', shown === own ? rival : own, 'small') + btn(backLabel(), 'live-back', '', 'primary') + '</div></section></div>';
     }
     return '<div class="bf-subs' + (live.actor ? ' turn-' + live.actor : '') + '">' + subsSide(entry, 'home') + '<section class="bf-center">' + turnMarkup(entry) + '<div class="bf-clock"><b>' + view.clock.label + '</b><small>' + view.clock.period + '</small></div>' +
       '<div class="bf-scoreboard"><span>' + view.home.goals + '</span><i>×</i><span>' + view.away.goals + '</span></div>' +
       '<p class="bf-venue">' + esc(home.stadium || 'Estádio') + '<small>' + entry.crowd.toLocaleString('pt-BR') + ' torcedores</small></p>' + statsTable(view) +
       '<ul class="bf-events center">' + view.highlights.slice(-8).map(item => '<li class="' + item.side + '">' + highlightLine(item).slice(4, -5) + '</li>').join('') + '</ul>' +
-      (hint ? '<p class="hint">' + hint + '</p>' : '') + btn(backLabel(), 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
+      (hint ? '<p class="hint">' + hint + '</p>' : '') + stagedBar(entry) + btn(backLabel(), 'live-back', '', 'primary') + '</section>' + subsSide(entry, 'away') + '</div>';
   }
   // Quem está com a vez: personagem do treinador, clube, motivo da parada e a fila (confirmados, agora, aguardando).
   function turnMarkup(entry) {
@@ -3776,9 +3788,48 @@
   async function liveSwap(side, outId, inId) {
     const entry = live.entries[live.subs];
     live.pick = null; live.pickSide = null; live.pickWhere = null;
+    // Online com a bola rolando: as trocas ficam preparadas e entram juntas (uma parada só, como no futebol).
+    if (live.online && !onlineHeld(entry.match, live.subs)) {
+      const staged = onlineStaged(entry, side), squad = V2.liveSquad(entry.match, side);
+      const busy = [...squad.pending.filter(d => d.type === 'sub'), ...onlineQueuedSubs(entry, side)].length;
+      if (staged.some(x => x.out === outId || x.in === inId)) { announce('Esse jogador já está numa troca preparada.', true); paintLive(); return; }
+      if (squad.subsLeft - busy - staged.length <= 0) { announce('Sem substituições restantes.', true); paintLive(); return; }
+      staged.push({ out: outId, in: inId });
+      // Parada médica: a troca do lesionado vai na hora (com as outras preparadas), e o jogo volta.
+      const med = online.live?.pause?.medical;
+      if (med && med.entry === live.subs && med.side === side && outId === med.player) { await onlineSendStaged(side, entry); return; }
+      announce('Troca preparada. Prepare as outras e toque em Confirmar: entram todas na mesma parada.');
+      paintLive(); return;
+    }
     try { await decide(entry, side, { sub: { out: outId, in: inId } }); }
     catch (error) { fail(error); }
     paintLive();
+  }
+  // Online: trocas preparadas (ainda não enviadas), as já marcadas no servidor e as paradas que sobram.
+  function onlineStaged(entry, side) {
+    if (!live?.online) return [];
+    const key = live.entries.indexOf(entry) + '|' + side;
+    return (live.staged ||= {})[key] ||= [];
+  }
+  function onlineQueuedSubs(entry, side) {
+    if (!live?.online) return [];
+    const index = live.entries.indexOf(entry);
+    return (live.queues?.[index] || []).filter(d => d.side === side && d.change.sub && d.tick > entry.match.tick).map(d => ({ type: 'sub', inId: d.change.sub.in, outId: d.change.sub.out }));
+  }
+  function onlineStops(entry, side) {
+    const match = entry.match, team = match.teams[side], max = match.rules.maxWindows || 3, index = live.entries.indexOf(entry);
+    const at = tick => Math.ceil(tick / 60) * 60;
+    const used = new Set([...(team.windows || []), ...(live.queues?.[index] || []).filter(d => d.side === side && d.change.sub && d.tick > match.tick).map(d => at(d.tick)),
+      ...(match.pending(side).some(d => d.type === 'sub') ? [at(match.tick)] : [])]);
+    return { left: Math.max(0, max - used.size), max };
+  }
+  async function onlineSendStaged(side, entry = live.entries[live.subs]) {
+    const staged = onlineStaged(entry, side);
+    if (!staged.length) return true;
+    const subs = staged.splice(0);
+    try { await decide(entry, side, subs.length === 1 ? { sub: subs[0] } : { subs }); return true; }
+    catch (error) { fail(error); return false; }
+    finally { paintLive(); }
   }
   async function livePlace(side, a, b) {
     const entry = live.entries[live.subs];
@@ -4132,7 +4183,7 @@
       '<span>' + esc(shortName(item.player?.name || '')) + (item.yellow ? ' <i class="upx-card y"></i>' : '') + (item.injured ? ' ✚' : '') + '</span>' +
       '<em class="upx-energy" style="--v:' + item.condition + '%" data-low="' + (item.condition < 55 ? 1 : 0) + '"><i></i><small>' + item.condition + '</small></em>' +
       '<strong class="upx-rate ' + tone(item.rating) + '">' + item.rating.toFixed(1) + '</strong></li>').join('') +
-      '<li class="upx-xi-foot"><small>' + count(squad.subsLeft, 'troca restante', 'trocas restantes') + '</small></li>';
+      '<li class="upx-xi-foot"><small>' + count(squad.subsLeft, 'troca restante', 'trocas restantes') + (live.online && coachIndexOf(live.entries[mm.index].fixture[side]) === online?.index ? ' · ' + count(onlineStops(live.entries[mm.index], side).left, 'parada', 'paradas') : '') + '</small></li>';
   }
   function upPanelMarkup(index, area) {
     const entry = live.entries[index], model = upModel(index);
@@ -4306,6 +4357,22 @@
       '<div class="mm-rows">' + row('Gols esperados (xG)', (view.home.xg || 0).toFixed(1), (view.away.xg || 0).toFixed(1)) + row('Finalizações', view.home.shots, view.away.shots) + row('No gol', view.home.onTarget, view.away.onTarget) + row('Escanteios', view.home.corners ?? 0, view.away.corners ?? 0) +
       row('Faltas', view.home.fouls ?? 0, view.away.fouls ?? 0) + row('Cartões', (view.home.yellows || 0) + (view.home.reds ? ' · ' + view.home.reds + 'V' : ''), (view.away.yellows || 0) + (view.away.reds ? ' · ' + view.away.reds + 'V' : '')) + '</div>';
   }
+  // Estatísticas só com os lances que a animação já mostrou (finalizações, xG, escanteios, faltas e cartões).
+  function shownStats(mm, match, view, tick) {
+    const events = match.events;
+    let n = events.length;
+    while (n > 0 && events[n - 1].tick > tick) n--;
+    if (n === events.length) return view;
+    if (mm.shownKey?.n !== n || mm.shownKey.source !== events) {
+      const slice = events.slice(0, n), stats = V2.motor.teamStatsFromEvents(slice), xg = { home: 0, away: 0 };
+      for (const e of slice) if (e.type === 'shot' && xg[e.side] !== undefined) xg[e.side] += Number(e.data?.xg ?? 0);
+      mm.shownKey = { n, source: events, stats, xg };
+    }
+    const { stats, xg } = mm.shownKey;
+    const side = key => ({ ...view[key], shots: stats[key].shots, onTarget: stats[key].shotsOnTarget, offTarget: Math.max(0, stats[key].shots - stats[key].shotsOnTarget),
+      xg: Math.round(xg[key] * 100) / 100, corners: stats[key].corners, fouls: stats[key].fouls, yellows: stats[key].yellows, reds: stats[key].reds });
+    return { ...view, home: side('home'), away: side('away') };
+  }
   function mobilePaint() { for (const mm of live?.mms || []) mobilePaintOne(mm); }
   // "Fim" só quando o apito final aparece no campo; até lá, o minuto do lance que está sendo mostrado.
   function upClock(mm, match, clock) {
@@ -4339,10 +4406,14 @@
       if (changed && umx && !reduceMotion()) { try { umx.animate(mm.el.score, { scale: 1 }, { spring: 'wobble', from: { scale: 1.45 } }); } catch { /* sem animação */ } }
     }
     upClock(mm, match, clock);
-    const progress = Math.round((match.finished ? 1 : clock.progress) * 100) + '%';
+    // Barra e estatísticas no minuto que está na tela (o motor costuma estar à frente, principalmente no online):
+    // nada de finalização ou cartão aparecer antes do lance.
+    const lagTick = mm.dir.ended ? null : mm.dir.lagTick;
+    const seen = lagTick != null && !match.finished ? V2.eventClock(match, lagTick) : null;
+    const progress = Math.round((match.finished ? 1 : seen ? Math.min(1, seen.minute / (match.period > 2 ? 120 : 90)) : clock.progress) * 100) + '%';
     if (mm.el.progress.style.width !== progress) mm.el.progress.style.width = progress;
     if (!mm.el.stats.closest('.upx-float')?.hidden) {
-      const stats = mobileStats(view);
+      const stats = mobileStats(lagTick != null ? shownStats(mm, match, view, lagTick) : view);
       if (stats !== mm.stats) { mm.el.stats.innerHTML = stats; mm.stats = stats; }
     }
     upXiPaint(mm);
@@ -4995,6 +5066,15 @@
         for (let i = count; i < entry.match.events.length; i++) if (needsCoach(entry.match.events[i])) { intervene = true; break; }
         if (intervene) break;
       }
+      // Online: mudança do meu time que o motor recusou na hora de valer (ex.: as paradas acabaram, o jogador saiu antes).
+      if (live.online && entry.match.applied) {
+        const applied = entry.match.applied;
+        for (let i = entry.appliedSeen ?? 0; i < applied.length; i++) {
+          const a = applied[i];
+          if (a.rejected && coachIndexOf(entry.fixture[a.side]) === online.index) announce('Mudança não feita: ' + a.rejected + '.', true);
+        }
+        entry.appliedSeen = applied.length;
+      }
       // Processa apenas o sufixo de eventos novo, sem percorrer todos os gols a cada lote.
       const events = entry.match.events;
       let goals = entry.goalsSeen || 0;
@@ -5012,7 +5092,9 @@
       // Intervalo: o jogo para e cada treinador dele ganha a própria janela, na ordem de criação. Online, a janela do
       // meu time abre sozinha (sem travar ninguém) e o segundo tempo começa quando o servidor liberar.
       if (live.online) {
-        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period) { entry.onlineBreak = entry.match.period; onlineBreakOpen(index); }
+        // A janela abre quando a animação chega ao intervalo (até 6 s de espera): antes, os últimos lances do tempo
+        // passavam correndo por trás dela.
+        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period && onlineAnimAt(index)) { entry.onlineBreak = entry.match.period; entry.breakWait = null; onlineBreakOpen(index); }
       } else if (stopAtBreak()) {
         entry.breakPeriod = entry.match.period;
         for (const side of coachSides(entry)) queueIntervention(index, side, entry.match.period === 2 ? 'extra' : entry.match.period === 3 ? 'extra-half' : 'half');
@@ -5889,7 +5971,7 @@
     if (event.type === 'league-settings') { if (online.summary) { online.summary.halfSeconds = event.halfSeconds; if (event.schedule) online.summary.schedule = event.schedule; if ('nextRoundAt' in event) online.summary.nextRoundAt = event.nextRoundAt; } if (!live) render(); return; }
     if (event.type === 'live-start') {
       if (online.summary) { online.summary.live = event.live; online.summary.nextRoundAt = null; online.summary.playNowVote = null; }
-      if (!live) { modal = null; render(); announce('Rodada iniciada. Você pode assistir agora ou continuar na central.'); }
+      if (!live) { modal = null; render(); announce('Rodada iniciada! Toque em Assistir para comandar o time; até lá, o auxiliar comanda por você.'); }
       return;
     }
     if (event.type === 'live-clock') { onlineClock(event); if (online.summary?.live && !live) { online.summary.live.horizon = event.h; } return; }
@@ -6022,7 +6104,14 @@
     // Assistindo: o campinho termina os últimos lances (até 10 s) antes do resultado; o placar oficial é o mesmo.
     const since = performance.now(), current = live;
     const showing = () => live === current && live?.online && !document.hidden && live.mms?.some(mm => mm.root.isConnected && !mm.dir.ended);
-    while (online === room && showing() && performance.now() - since < 10000) await new Promise(done => setTimeout(done, 250));
+    // Disputa de pênaltis na tela: espera ela terminar (até 90 s), em vez de cortar no meio das cobranças.
+    const decider = new Map();
+    const shooting = () => live === current && live?.mms?.some(mm => {
+      if (!mm.root.isConnected || mm.dir.ended) return false;
+      if (!decider.has(mm.index)) decider.set(mm.index, Boolean(V2.shootoutPreview?.(live.entries[mm.index])));
+      return decider.get(mm.index) || mm.dir.shoot || mm.dir.ceremony;
+    });
+    while (online === room && showing() && performance.now() - since < (shooting() ? 90000 : 10000)) await new Promise(done => setTimeout(done, 250));
     if (online !== room) { room.loadingResult = false; return; }
     room.socket?.setWatching(false);
     stopLive(); room.live = null; room.replaying = false; room.pendingSum = null;
@@ -6056,7 +6145,9 @@
   }
   async function onlineStopWatching() {
     if (!online) return;
-    online.socket?.setWatching(false); stopLive(); online.live=null; online.replaying=false;
+    const playing = online.live?.participants?.includes(online.index);
+    online.socket?.setWatching(false);
+    if (playing) announce('Você saiu da partida: o auxiliar comanda o seu time até você voltar a assistir.'); stopLive(); online.live=null; online.replaying=false;
     document.documentElement.classList.remove('live-online');
     await onlineReload(); view='overview'; render();
   }
@@ -6213,7 +6304,7 @@
       if (!out?.round) throw Error('A rodada não abriu aqui.');
       const queues = onlineQueues(snap.decisions);
       online.live = { horizon: snap.horizon, lead: snap.lead, released: snap.released || {}, pause: snap.pause, brk: snap.brk, votes: snap.votes || {},
-        used: snap.pausesUsed || {}, perCoach: snap.pausesPerCoach || 2, participants: snap.participants || [], seen: new Set((snap.decisions || []).map(d => d.seq)),
+        used: snap.pausesUsed || {}, perCoach: snap.pausesPerCoach || 2, perRound: snap.pausesPerRound || 3, participants: snap.participants || [], seen: new Set((snap.decisions || []).map(d => d.seq)),
         roundAt: online.roundAt, halfSeconds:snap.halfSeconds || online.summary?.halfSeconds || 30, pl: 0, bl: snap.brk ? Math.max(0,snap.brk.until-Date.now()) : 0 };
       onlineAdvance(out.round, queues, snap.horizon, onlineHeld);
       preloadRoundKits(out.round).catch(()=>{});
@@ -6247,7 +6338,8 @@
     Object.assign(state, { horizon: event.h, pause: event.p, brk: event.b, released: event.r || {}, votes: event.v || {}, used: event.u || {}, pl: event.pl || 0, bl: event.bl || 0, at: performance.now() });
     if (live?.online) {
       live.speed = event.s || live.speed;
-      if (!pausedBefore && event.p) announce(event.p.by === online.index ? 'Jogo pausado por você (até 1 minuto).' : 'Jogo pausado por ' + (career.coaches[event.p.by]?.name || 'um treinador') + '.');
+      if (!pausedBefore && event.p?.medical) onlineMedical(event.p);
+      else if (!pausedBefore && event.p) announce(event.p.by === online.index ? 'Jogo pausado por você (até 1 minuto).' : 'Jogo pausado por ' + (career.coaches[event.p.by]?.name || 'um treinador') + '.');
       if (brkBefore && !event.b) {
         // O intervalo acabou no servidor (tempo esgotado ou todos prontos): a janela fecha e o jogo segue, sem esperar o "Voltar".
         const entry = live.subs !== null ? live.entries[live.subs] : null;
@@ -6255,6 +6347,17 @@
         announce('Segundo tempo!');
       }
       live.dirty = true;
+    }
+  }
+  // Parada médica: lesão no meu time (sem o auxiliar). O jogo para para todos até eu trocar ou tocar em Continuar;
+  // em 20 s sem decisão, o servidor põe o reserva da mesma posição.
+  function onlineMedical(pause) {
+    const m = pause.medical, entry = live.entries[m.entry], name = entry?.match.player(m.player)?.name || 'Jogador';
+    if (pause.by !== online.index) { announce('Parada médica: ' + name + ' se machucou (' + teamOf(entry.fixture[m.side]).name + '). O jogo volta em instantes.'); return; }
+    announce('Parada médica: ' + name + ' se machucou. Escolha quem entra ou toque em Continuar. Em 20 s, o auxiliar põe o reserva da posição.', true);
+    if (live.subs === null) {
+      Object.assign(live, { subs: m.entry, actor: m.side, forced: false, pick: m.player, pickSide: m.side, pickWhere: 'pitch', advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
+      paintLive();
     }
   }
   function onlineDecision(d) {
@@ -6273,8 +6376,8 @@
     const index = live.entries.indexOf(entry);
     const res = await online.socket.ask({ t: 'decide', entry: index, side, change });
     if (!res.ok) throw Error(res.error || 'O servidor recusou a mudança.');
-    onlineDecision(res.d);
-    if (res.d.tick > entry.match.tick) announce('Mudança enviada: vale em instantes, no mesmo lance para todos.');
+    for (const d of res.ds || [res.d]) onlineDecision(d);
+    if (res.d.tick > entry.match.tick) announce(change.subs ? count(change.subs.length, 'troca enviada', 'trocas enviadas') + ': entram juntas na próxima parada, para todos.' : 'Mudança enviada: vale em instantes, no mesmo lance para todos.');
   }
   async function onlineAsk(message, done) {
     const res = await online?.socket?.ask(message);
@@ -6282,12 +6385,19 @@
     if (done) announce(done);
     return true;
   }
+  // A animação do jogo já mostrou tudo o que o motor jogou (ou não está na tela)?
+  function onlineAnimAt(index) {
+    const entry = live.entries[index], mm = live.mms?.find(item => item.index === index && item.root.isConnected);
+    if (!mm || document.hidden || mm.dir.ended || (mm.dir.caughtUp && mm.dir.seen >= entry.match.events.length)) return true;
+    entry.breakWait ||= performance.now();
+    return performance.now() - entry.breakWait > 6000;
+  }
   // Intervalo do meu jogo: abre a janela de substituições sem travar ninguém.
   function onlineBreakOpen(index) {
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa automaticamente após 15 segundos.');
+    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa quando todos estiverem prontos, ou em 15 segundos.');
   }
   const seconds = ms => Math.max(0, Math.ceil(ms / 1000)) + 's';
   // Muda quando o rodapé online precisa ser redesenhado (pausa, intervalo, votos, contagem regressiva).
@@ -6302,8 +6412,9 @@
     const since = state.at ? performance.now() - state.at : 0;
     let html = '<span class="ol-live-note">' + state.halfSeconds + 's por tempo · ao vivo</span>';
     if (state.brk) html += '<span class="ol-live-note">Intervalo · ' + seconds(state.bl - since) + '</span>';
+    else if (state.pause?.medical) html += '<span class="ol-live-note">Parada médica · ' + seconds(state.pl - since) + '</span>' + (state.pause.by===me ? btn('Continuar sem trocar','live-pause','','small') : '');
     else if (state.pause) html += '<span class="ol-live-note">Pausa · ' + seconds(state.pl - since) + '</span>' + (state.pause.by===me ? btn('Continuar','live-pause','','small primary') : '');
-    else if (playing && state.perCoach > (state.used[me]||0)) html += btn('Pausar','live-pause','','small');
+    else if (playing && state.perCoach > (state.used[me]||0) && Object.values(state.used || {}).reduce((a, b) => a + b, 0) < (state.perRound || 3)) html += btn('Pausar','live-pause','','small');
     return html + btn('Voltar à central','oc-stop-watch','','small') + btn('Tela de jogo','screen-ui','','small');
   }
   // Diagnóstico (só com BRASFC_ONLINE_DEBUG): estado da rodada ao vivo neste aparelho.
@@ -6775,7 +6886,14 @@
         return;
       }
       case 'live-expand': if (live) { live.expanded = value === '' ? null : Number(value); paintLive(); } return;
-      case 'live-back': if (live && live.subs !== null) { live.mobSide = null; closeSubs(); paintLive(); } return;
+      case 'live-back': if (live && live.subs !== null) {
+        // Online: trocas preparadas e não confirmadas vão antes de fechar (nada se perde ao voltar ao jogo).
+        if (live.online) for (const side of ['home', 'away']) if (onlineStaged(live.entries[live.subs], side).length) await onlineSendStaged(side);
+        if (!live || live.subs === null) return;
+        live.mobSide = null; closeSubs(); paintLive();
+      } return;
+      case 'live-subs-send': if (live?.online && live.subs !== null) await onlineSendStaged(value); return;
+      case 'live-subs-undo': if (live?.online && live.subs !== null) { onlineStaged(live.entries[live.subs], value).length = 0; paintLive(); } return;
       case 'live-view-side': if (live && live.subs !== null && ['home', 'away'].includes(value)) { live.mobSide = value; live.pick = null; live.pickSide = null; live.pickWhere = null; paintLive(); } return;
       case 'live-pick': {
         const [side, id, where] = value.split('|');

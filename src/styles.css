@@ -493,6 +493,9 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
 .bf-bench { min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-content: start; }
 .bf-bench-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: .7rem; color: #9fc4a6; text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 2px; }
 .bf-bench-head b { color: #f4f1a6; letter-spacing: 0; text-transform: none; font-size: .74rem; }
+/* Online: trocas preparadas, confirmadas juntas numa parada só. */
+.bf-staged { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; margin-bottom: 2px; border: 1px dashed #f4f1a6; border-radius: 6px; background: rgba(244, 241, 166, .08); }
+.bf-staged small { flex: 1 1 100%; color: #f4f1a6; font-size: .68rem; line-height: 1.25; }
 .bf-bench > .muted { grid-column: 1 / -1; }
 .bf-sub { display: grid; justify-items: center; gap: 0; padding: 2px 1px; border-radius: 6px; border: 1px solid transparent; background: none; color: #eef6ee; font-size: .68rem; line-height: 1.15; }
 .bf-sub .shirt { width: 28px; height: 28px; }
