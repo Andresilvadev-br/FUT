@@ -6913,6 +6913,7 @@
         const played = career.results.length, mineClub = selectedClub();
         if (online && (live.replay || live.online)) {
           V2.finishRound(career, live.round);
+          V2.compactResults(career); // o mesmo enxugamento do servidor: o hash do estado continua batendo
           stopLive();
           await onlineFinish(before, played);
           break;

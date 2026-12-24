@@ -12140,6 +12140,19 @@ globalThis.V2 = (() => {
     club.book || (club.book = {});
     club.book[kind] = (club.book[kind] || 0) + amount;
   }
+  const RESULT_DETAIL = ["playerLines", "moments", "tactical", "simulation"];
+  function compactResults(state, keep = 256) {
+    const results = state.results || [], managed = new Set(state.coaches.map((coach) => coach.clubId).filter(Boolean));
+    let trimmed = 0;
+    for (let i = 0; i < results.length - keep; i++) {
+      const result = results[i];
+      if (managed.has(result.home) || managed.has(result.away) || !RESULT_DETAIL.some((key) => key in result)) continue;
+      for (const key of RESULT_DETAIL) delete result[key];
+      delete result.players;
+      trimmed++;
+    }
+    return trimmed;
+  }
   function publicReports(results) {
     var _a, _b;
     const index = /* @__PURE__ */ new Map();
@@ -13117,8 +13130,8 @@ globalThis.V2 = (() => {
     if (club.sponsor && club.sponsor.until >= state.year) throw Error("O clube já tem patrocinador nesta temporada.");
     let offer = sponsorOffers(state, club)[Number(index)];
     if (offer == null ? void 0 : offer.withdrawn) {
-      offer = sponsorOffers(state, club).find((entry) => !entry.withdrawn);
-      if (!offer || Number(index) !== 2) throw Error("Essa empresa retirou a proposta.");
+      if (Number(index) !== 2) throw Error("Essa empresa retirou a proposta.");
+      offer = sponsorOffers(state, club).find((entry) => !entry.withdrawn) || offer;
     }
     if (!offer) throw Error("Proposta de patrocínio inválida.");
     club.sponsor = { name: offer.name, scope: offer.scope, ...offer.kind ? { kind: offer.kind } : {}, ...offer.sponsorId ? { sponsorId: offer.sponsorId } : {}, perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
@@ -18912,6 +18925,7 @@ globalThis.V2 = (() => {
     clamp,
     fictionalPlayer,
     defaultCatalog,
+    compactResults,
     roundRobin,
     sortTable,
     createCareer,
@@ -22190,6 +22204,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.32.0",
+    date: "2026-12-24",
+    title: "Partida online ao vivo sem falhas",
+    summary: "Ligas longas sem travar, trocas que não se perdem, intervalo que respeita o Pronto, parada médica, acréscimos ao vivo e estatísticas no tempo da animação.",
+    highlights: [],
+    novidades: ["Online: prepare várias trocas e confirme juntas, numa parada só; o banco mostra trocas e paradas restantes", "Online: parada médica quando um jogador do seu time se machuca com o auxiliar desligado; você escolhe quem entra ou o reserva da posição entra em 20 s"],
+    melhorias: ["Online: o segundo tempo começa na hora quando todos os treinadores tocam em Pronto", "Online: acréscimos jogados ao vivo, no mesmo ritmo do jogo", "Online: estatísticas e barra de tempo acompanham o minuto da animação, sem adiantar lances", "Online: a janela do intervalo abre quando a animação chega ao intervalo", "Online: avisos de quando o auxiliar comanda o seu time", "Online: ligas novas com 45 segundos por tempo como padrão"],
+    otimizacoes: [],
+    correcoes: ['Online: ligas com a temporada avançada não travam mais com "Erro no servidor da carreira" ao fechar a rodada (o servidor estourava a memória); o save ficou cerca de 40% menor', "Fim de rodada não trava mais quando todas as propostas de patrocínio de um clube foram retiradas", "Online: trocas não somem mais quando as 3 paradas já foram usadas; o jogo recusa e avisa", "Online: o botão Pronto do intervalo agora funciona", "Online: no máximo 3 pausas por rodada somando todos os treinadores", "Online: mudança recusada pelo motor agora aparece na tela", "Online: a disputa de pênaltis ao vivo não é mais cortada no meio"]
+  },
   {
     version: "2.31.0",
     date: "2026-12-22",
@@ -40791,7 +40816,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.31.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.32.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -46198,7 +46223,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "9a4411c5ded86a3a";
+  const ENGINE_HASH = "4d44f6cf8e99d7bb";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
@@ -48182,6 +48207,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         const played = career.results.length, mineClub = selectedClub();
         if (online && (live.replay || live.online)) {
           V2.finishRound(career, live.round);
+          V2.compactResults(career);
           stopLive();
           await onlineFinish(before, played);
           break;

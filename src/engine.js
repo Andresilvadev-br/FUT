@@ -1048,6 +1048,23 @@ globalThis.V2 = (() => {
     club.book ||= {};
     club.book[kind] = (club.book[kind] || 0) + amount;
   }
+  // Carreira online: os resultados antigos de jogos sem clube de treinador perdem os detalhes que nenhuma tela nem o
+  // motor leem (notas por jogador, lances menores, tática e revisão). Ficam placar, gols, estatísticas, público e
+  // estádio. As 256 partidas mais recentes ficam inteiras (os relatórios de adversário leem só elas). Sem isso, o
+  // estado de uma temporada longa passava do limite de memória do servidor.
+  const RESULT_DETAIL = ['playerLines', 'moments', 'tactical', 'simulation'];
+  function compactResults(state, keep = 256) {
+    const results = state.results || [], managed = new Set(state.coaches.map(coach => coach.clubId).filter(Boolean));
+    let trimmed = 0;
+    for (let i = 0; i < results.length - keep; i++) {
+      const result = results[i];
+      if (managed.has(result.home) || managed.has(result.away) || !RESULT_DETAIL.some(key => key in result)) continue;
+      for (const key of RESULT_DETAIL) delete result[key];
+      delete result.players;
+      trimmed++;
+    }
+    return trimmed;
+  }
   function publicReports(results) {
     const index = new Map();
     for (let i = results.length - 1; i >= Math.max(0, results.length - 256); i--) {
@@ -1674,8 +1691,9 @@ globalThis.V2 = (() => {
     let offer = sponsorOffers(state, club)[Number(index)];
     if (offer?.withdrawn) {
       // Na assinatura automática, se a proposta equilibrada foi retirada, fica a primeira ainda de pé.
-      offer = sponsorOffers(state, club).find(entry => !entry.withdrawn);
-      if (!offer || Number(index) !== 2) throw Error('Essa empresa retirou a proposta.');
+      if (Number(index) !== 2) throw Error('Essa empresa retirou a proposta.');
+      // Todas retiradas: a automática fica com a equilibrada mesmo (antes o erro travava o fim da rodada).
+      offer = sponsorOffers(state, club).find(entry => !entry.withdrawn) || offer;
     }
     if (!offer) throw Error('Proposta de patrocínio inválida.');
     club.sponsor = { name: offer.name, scope: offer.scope, ...(offer.kind ? { kind: offer.kind } : {}), ...(offer.sponsorId ? { sponsorId: offer.sponsorId } : {}), perRound: offer.perRound, winBonus: offer.winBonus, until: state.year + offer.seasons - 1 };
@@ -6623,6 +6641,6 @@ globalThis.V2 = (() => {
     acceptRetirement, shootoutPreview, boardConfidence, budgetView, askBoardBudget, applyBudgetRules, quickSell, quickSalePrice, quickSaleBuyer, quickSaleCheck, shiftBudget, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
-    roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, arenaIncome, arenaSaving, ARENA_CORE, ARENA_GROUPS, rebuildArchitecture, architectureCost, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
+    compactResults, roundRobin, sortTable, createCareer, careerSteps, prepareState, beginRound, finishRound, cupStageName, liveView, liveSquad, liveDecide, liveClock, eventClock: (match, tick) => clockOf(tick, match.periodStarts?.[1] || 0, match.periodStarts?.slice(2) || []), ticketPrice, ticketBase, priceEffect, expectedCrowd, capacityOf, setTicket, worksOptions, expandStadium, MAX_COACHES, maintenanceOf, arenaOf, arenaOptions, arenaRating, arenaPull, arenaIncome, arenaSaving, ARENA_CORE, ARENA_GROUPS, rebuildArchitecture, architectureCost, upgradeArena, restyleArena, renameStadium, ARENA_STYLES, ARENA_UPGRADES, wagesOf, sponsorOffers, chooseSponsor, negotiateSponsor, SPONSOR_SLOTS, slotOffers, chooseSlotSponsor, sponsorsOf, seatManagers, reviewManagers, managerList, hireManager, coachRanking, coachStints, clubRanking, efficiency, coachProfile: id => M.COACH_PROFILES[id] || null, SPONSOR_SCOPES, sponsorDef: (state, id) => (state.sponsorDefs || []).find(def => def.id === id) || null,
     humanPlays, skipQuietWeeks, LOAN_TERMS, askingPrice, moveAppeal, marketOffers, marketListings, listMarketPlayer, unlistMarketPlayer, actMarketOffer, loanLimit, academyCost, tvOffers, tvIncome, chooseTv, baseWage, skillValue, typicalPayroll, takeLoan, repayLoan, loanPayoff, salaryDemand, renewContract, contractEnd, autoRenewOn, setAutoRenew, assistantSubsOn, setAssistantSubs, assistantOff, lineUp, benchOf, available, banFor, cupFixtures, resumeRound, teamSetup, strength, engineProfile, submitTurn, nextSeason, train, playerPrice, transfer };
 })();

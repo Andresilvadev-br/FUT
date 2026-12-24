@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.32.0',
+    date: '2026-12-24',
+    title: "Partida online ao vivo sem falhas",
+    summary: "Ligas longas sem travar, trocas que não se perdem, intervalo que respeita o Pronto, parada médica, acréscimos ao vivo e estatísticas no tempo da animação.",
+    highlights: [],
+    novidades: ["Online: prepare várias trocas e confirme juntas, numa parada só; o banco mostra trocas e paradas restantes", "Online: parada médica quando um jogador do seu time se machuca com o auxiliar desligado; você escolhe quem entra ou o reserva da posição entra em 20 s"],
+    melhorias: ["Online: o segundo tempo começa na hora quando todos os treinadores tocam em Pronto", "Online: acréscimos jogados ao vivo, no mesmo ritmo do jogo", "Online: estatísticas e barra de tempo acompanham o minuto da animação, sem adiantar lances", "Online: a janela do intervalo abre quando a animação chega ao intervalo", "Online: avisos de quando o auxiliar comanda o seu time", "Online: ligas novas com 45 segundos por tempo como padrão"],
+    otimizacoes: [],
+    correcoes: ["Online: ligas com a temporada avançada não travam mais com \"Erro no servidor da carreira\" ao fechar a rodada (o servidor estourava a memória); o save ficou cerca de 40% menor", "Fim de rodada não trava mais quando todas as propostas de patrocínio de um clube foram retiradas", "Online: trocas não somem mais quando as 3 paradas já foram usadas; o jogo recusa e avisa", "Online: o botão Pronto do intervalo agora funciona", "Online: no máximo 3 pausas por rodada somando todos os treinadores", "Online: mudança recusada pelo motor agora aparece na tela", "Online: a disputa de pênaltis ao vivo não é mais cortada no meio"],
+  },
+  {
     version: '2.31.0',
     date: '2026-12-22',
     title: "UltraPitch com realismo de verdade",

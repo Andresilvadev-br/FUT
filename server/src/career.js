@@ -10,7 +10,7 @@ import { forgiveCoachLoans } from './loans.js';
 import { LiveRound } from './live.js';
 import { nextRoundTime, advanceSession, halfSeconds } from './schedule.js';
 
-const gz = async text => new Uint8Array(await new Response(new Blob([text]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+import { gz, packState } from './pack.js';
 const ungz = async body => JSON.parse(await new Response(body.pipeThrough(new DecompressionStream('gzip'))).text());
 const reply = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8' } });
 const refuse = (status, error, message) => reply({ error, message }, status);
@@ -84,13 +84,15 @@ export class CareerRoom extends DurableObject {
       this.packed = bytes;
     }
     this.game = V2.prepareState(await ungz(new Blob([bytes]).stream()));
+    // Saves gravados antes do enxugamento dos resultados antigos: a memória cai já na leitura (a simulação não lê
+    // esses detalhes; o estado final é o mesmo, e o aparelho enxuga igual no fim da rodada).
+    V2.compactResults(this.game);
     return this.game;
   }
   async persist(previous = false) {
-    const text = JSON.stringify(this.game);
     const archive = previous && this.packed ? this.env.SAVES.put(this.key('anterior'), this.packed) : Promise.resolve();
-    const [packed, digest] = await Promise.all([gz(text), crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)), archive]);
-    this.meta.sha = [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+    const [{ packed, sha }] = await Promise.all([packState(this.game), archive]);
+    this.meta.sha = sha;
     await this.env.SAVES.put(this.key('estado'), packed);
     this.packed = packed;
     this.meta.version++;
@@ -117,7 +119,7 @@ export class CareerRoom extends DurableObject {
         const previous = await ungz(old.body);
         const extra = stripMedia(previous);
         for (const [id, item] of Object.entries(extra)) media[id] = { ...item, ...(media[id] || {}) };
-        await this.env.SAVES.put(this.key('anterior'), await gz(JSON.stringify(previous)));
+        await this.env.SAVES.put(this.key('anterior'), (await packState(previous)).packed);
       }
       await this.saveMedia(media);
       await this.persist();
@@ -415,7 +417,7 @@ export class CareerRoom extends DurableObject {
     this.broadcast({ type: 'round-start', reason });
     const before = { week: this.game.week, year: this.game.year };
     let round;
-    try { round = this.openRound(); }
+    try { round = await this.openRound(); }
     catch (error) { this.meta.roundRunning = false; throw error; }
     const human = round.entries.some(entry => entry.match);
     if (human) return this.startLive(round, reason, before);
@@ -429,8 +431,10 @@ export class CareerRoom extends DurableObject {
   }
   // A rodada parte do estado exatamente como foi gravado (o mesmo que os clientes baixam), para o aparelho refazer
   // a rodada lance a lance com o mesmo motor.
-  openRound() {
-    this.game = V2.prepareState(JSON.parse(JSON.stringify(this.game)));
+  // Relê o save gravado (em vez de clonar o estado pela memória: com a temporada longa, isso era o triplo do estado).
+  async openRound() {
+    if (this.packed || !this.game) { this.game = null; await this.loadGame(); }
+    else this.game = V2.prepareState(JSON.parse(JSON.stringify(this.game)));
     if (this.game.liveLog) delete this.game.liveLog;
     let out = null;
     for (let guard = 0; guard <= this.game.coaches.length && !out?.round; guard++) out = V2.submitTurn(this.game, { live: true });
@@ -443,6 +447,7 @@ export class CareerRoom extends DurableObject {
       V2.finishRound(this.game, round);
       // Rodada sem jogo de humano passa direto também as semanas seguintes sem jogo (pausas do calendário).
       if (!human && this.game.coaches.every(c => c.clubId || c.nation)) V2.skipQuietWeeks(this.game);
+      V2.compactResults(this.game);
     } finally { this.meta.roundRunning = false; }
     this.meta.ready = {};
     if (this.game.complete && this.meta.shiftedSchedule) this.meta.shiftedSchedule.pending = [];
@@ -525,8 +530,8 @@ export class CareerRoom extends DurableObject {
     if (saved.stateVersion != null && this.meta.version > saved.stateVersion && this.meta.lastRound?.week === saved.before?.week && this.meta.lastRound?.year === saved.before?.year) {
       this.meta.roundRunning = false; await this.ctx.storage.delete('live'); await this.armAlarm(); return null;
     }
-    this.game = null; await this.loadGame();
-    const round = this.openRound();
+    this.game = null;
+    const round = await this.openRound();
     this.meta.roundRunning = true;
     this.live = new LiveRound({ game: this.game, round, ...saved, halfSeconds: saved.halfSeconds || this.meta.schedule?.halfSeconds || 30, clock: this.clock() });
     this.liveInfo = { reason: saved.reason, before: saved.before, stateVersion: saved.stateVersion ?? this.meta.version };
