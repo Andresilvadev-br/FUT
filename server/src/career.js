@@ -432,8 +432,8 @@ export class CareerRoom extends DurableObject {
   // A rodada parte do estado exatamente como foi gravado (o mesmo que os clientes baixam), para o aparelho refazer
   // a rodada lance a lance com o mesmo motor.
   // Relê o save gravado (em vez de clonar o estado pela memória: com a temporada longa, isso era o triplo do estado).
-  async openRound() {
-    if (this.packed || !this.game) { this.game = null; await this.loadGame(); }
+  async openRound(reload = true) {
+    if (!this.game || (reload && this.packed)) { this.game = null; await this.loadGame(); }
     else this.game = V2.prepareState(JSON.parse(JSON.stringify(this.game)));
     if (this.game.liveLog) delete this.game.liveLog;
     let out = null;
@@ -442,11 +442,16 @@ export class CareerRoom extends DurableObject {
     return out.round;
   }
   async closeRound(round, reason, before, decisions) {
+    if (!this.meta) await this.loadMeta();
+    if (!this.meta) return;
+    // O estado na memória já passou desta rodada (um fechamento anterior caiu depois do finishRound): só grava.
+    const closed = this.game.complete || this.game.week !== before.week || this.game.year !== before.year;
     try {
       const human = round.entries.some(entry => entry.match);
-      V2.finishRound(this.game, round);
+      if (closed) { /* rodada já aplicada ao estado */ }
+      else V2.finishRound(this.game, round);
       // Rodada sem jogo de humano passa direto também as semanas seguintes sem jogo (pausas do calendário).
-      if (!human && this.game.coaches.every(c => c.clubId || c.nation)) V2.skipQuietWeeks(this.game);
+      if (!closed && !human && this.game.coaches.every(c => c.clubId || c.nation)) V2.skipQuietWeeks(this.game);
       V2.compactResults(this.game);
     } finally { this.meta.roundRunning = false; }
     this.meta.ready = {};
@@ -457,6 +462,22 @@ export class CareerRoom extends DurableObject {
     this.meta.nextRoundAt = null;
     this.meta.lastRound = { year: before.year, week: before.week, at: Date.now(), reason, decisions };
     await this.persist(true);
+    await this.ctx.storage.delete('live');
+    await this.armAlarm();
+    this.broadcast({ type: 'round', version: this.meta.version, sha: this.meta.sha, week: this.game.week, year: this.game.year, lastRound: this.meta.lastRound, nextRoundAt: this.meta.nextRoundAt });
+  }
+
+  // Fim do fechamento de uma rodada que já está no save (ver restoreLive): a sala volta a bater com o estado gravado.
+  async settleClosed(saved) {
+    this.meta.roundRunning = false;
+    this.meta.ready = {};
+    if (this.game.complete && this.meta.shiftedSchedule) this.meta.shiftedSchedule.pending = [];
+    this.meta.rounds++;
+    this.expireOffers();
+    this.meta.nextRoundAt = null;
+    this.meta.lastRound = { year: saved.before.year, week: saved.before.week, at: Date.now(), reason: saved.reason, decisions: saved.decisions || [] };
+    V2.compactResults(this.game);
+    await this.persist(false);
     await this.ctx.storage.delete('live');
     await this.armAlarm();
     this.broadcast({ type: 'round', version: this.meta.version, sha: this.meta.sha, week: this.game.week, year: this.game.year, lastRound: this.meta.lastRound, nextRoundAt: this.meta.nextRoundAt });
@@ -531,7 +552,15 @@ export class CareerRoom extends DurableObject {
       this.meta.roundRunning = false; await this.ctx.storage.delete('live'); await this.armAlarm(); return null;
     }
     this.game = null;
-    const round = await this.openRound();
+    await this.loadGame();
+    // O save já está depois desta rodada: o servidor caiu entre gravar o estado e gravar a sala. Refazer a rodada
+    // em cima dele jogaria outra semana com as decisões desta; só termina o fechamento.
+    if (saved.before && (this.game.complete || this.game.week !== saved.before.week || this.game.year !== saved.before.year)) {
+      console.warn('rodada já gravada no save; terminando o fechamento', saved.before, { week: this.game.week, year: this.game.year });
+      await this.serial(() => this.settleClosed(saved));
+      return null;
+    }
+    const round = await this.openRound(false);
     this.meta.roundRunning = true;
     this.live = new LiveRound({ game: this.game, round, ...saved, halfSeconds: saved.halfSeconds || this.meta.schedule?.halfSeconds || 30, clock: this.clock() });
     this.liveInfo = { reason: saved.reason, before: saved.before, stateVersion: saved.stateVersion ?? this.meta.version };

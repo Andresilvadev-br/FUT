@@ -3781,6 +3781,8 @@
       '<div><small>' + (live.forced ? esc(REASONS[live.reason] || 'Parada') + ' · vez de' : 'Treinador') + '</small><b>' + esc(coach.name) + '</b><small>' + esc(club.name) + '</small></div></div>' + switcher + strip;
   }
   function backLabel() {
+    // Intervalo online: Voltar é o "Pronto" do treinador (o segundo tempo começa quando todos tocarem).
+    if (!live.forced && live.online && online.live?.brk && live.subs !== null && live.entries[live.subs]?.match && onlineHeld(live.entries[live.subs].match, live.subs)) return '✓ Pronto para o 2º tempo';
     if (!live.forced) return '⚽ Voltar ao jogo';
     const next = [...live.queue].sort((a, b) => a.coach - b.coach || a.entry - b.entry)[0];
     return next ? '✓ Confirmar · vez de ' + esc(career.coaches[next.coach].name) : '✓ Confirmar e voltar ao jogo';
@@ -5039,7 +5041,8 @@
     const sequential = isSequential();
     if (live.online) {
       const cap = onlineCap();
-      if (live.tick >= cap) { if (paint) paintLive(); return; }
+      // Relógio parado no limite do servidor (intervalo): a janela do intervalo ainda pode estar esperando a animação.
+      if (live.tick >= cap) { onlineBreakCheck(); if (paint) paintLive(); return; }
       step = Math.min(step, cap - live.tick);
     }
     live.tick += step;
@@ -5094,7 +5097,7 @@
       if (live.online) {
         // A janela abre quando a animação chega ao intervalo (até 6 s de espera): antes, os últimos lances do tempo
         // passavam correndo por trás dela.
-        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period && onlineAnimAt(index)) { entry.onlineBreak = entry.match.period; entry.breakWait = null; onlineBreakOpen(index); }
+        onlineBreakCheck(index);
       } else if (stopAtBreak()) {
         entry.breakPeriod = entry.match.period;
         for (const side of coachSides(entry)) queueIntervention(index, side, entry.match.period === 2 ? 'extra' : entry.match.period === 3 ? 'extra-half' : 'half');
@@ -6392,12 +6395,18 @@
     entry.breakWait ||= performance.now();
     return performance.now() - entry.breakWait > 6000;
   }
+  function onlineBreakCheck(only = null) {
+    for (const [index, entry] of live.activeEntries) {
+      if ((only !== null && index !== only) || !onlineHeld(entry.match, index) || (entry.onlineBreak || 0) >= entry.match.period || !onlineAnimAt(index)) continue;
+      entry.onlineBreak = entry.match.period; entry.breakWait = null; onlineBreakOpen(index);
+    }
+  }
   // Intervalo do meu jogo: abre a janela de substituições sem travar ninguém.
   function onlineBreakOpen(index) {
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce('Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa quando todos estiverem prontos, ou em 15 segundos.');
+    announce('Intervalo! Ajuste o time e toque em Pronto. O segundo tempo começa quando todos estiverem prontos, ou em 15 segundos.');
   }
   const seconds = ms => Math.max(0, Math.ceil(ms / 1000)) + 's';
   // Muda quando o rodapé online precisa ser redesenhado (pausa, intervalo, votos, contagem regressiva).

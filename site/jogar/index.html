@@ -510,8 +510,8 @@ tr.zone-up { --zone: var(--good); } tr.zone-down { --zone: var(--low); } tr.zone
 .bf-side.away .bf-side-body { grid-template-columns: minmax(0, 1fr) 168px; }
 .bf-side.away .bf-bench { order: 2; }
 .bf-bench { min-height: 0; overflow: hidden; display: grid; grid-template-columns: 1fr 1fr; gap: 2px; align-content: start; }
-.bf-bench-head { grid-column: 1 / -1; display: flex; justify-content: space-between; align-items: baseline; font-size: .7rem; color: #9fc4a6; text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 2px; }
-.bf-bench-head b { color: #f4f1a6; letter-spacing: 0; text-transform: none; font-size: .74rem; }
+.bf-bench-head { grid-column: 1 / -1; display: flex; flex-wrap: wrap; column-gap: 8px; justify-content: space-between; align-items: baseline; font-size: .7rem; color: #9fc4a6; text-transform: uppercase; letter-spacing: .06em; padding: 0 2px 2px; }
+.bf-bench-head b { white-space: nowrap; color: #f4f1a6; letter-spacing: 0; text-transform: none; font-size: .74rem; }
 /* Online: trocas preparadas, confirmadas juntas numa parada só. */
 .bf-staged { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; padding: 4px; margin-bottom: 2px; border: 1px dashed #f4f1a6; border-radius: 6px; background: rgba(244, 241, 166, .08); }
 .bf-staged small { flex: 1 1 100%; color: #f4f1a6; font-size: .68rem; line-height: 1.25; }
@@ -43822,6 +43822,8 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     return '<div class="bf-turn" data-turn="' + (live.turnKey || 0) + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c") + '">' + coachFace(coach.name, club, "large") + "<div><small>" + (live.forced ? esc(REASONS[live.reason] || "Parada") + " · vez de" : "Treinador") + "</small><b>" + esc(coach.name) + "</b><small>" + esc(club.name) + "</small></div></div>" + switcher + strip;
   }
   function backLabel() {
+    var _a2, _b2;
+    if (!live.forced && live.online && ((_a2 = online.live) == null ? void 0 : _a2.brk) && live.subs !== null && ((_b2 = live.entries[live.subs]) == null ? void 0 : _b2.match) && onlineHeld(live.entries[live.subs].match, live.subs)) return "✓ Pronto para o 2º tempo";
     if (!live.forced) return "⚽ Voltar ao jogo";
     const next = [...live.queue].sort((a, b) => a.coach - b.coach || a.entry - b.entry)[0];
     return next ? "✓ Confirmar · vez de " + esc(career.coaches[next.coach].name) : "✓ Confirmar e voltar ao jogo";
@@ -45409,6 +45411,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (live.online) {
       const cap = onlineCap();
       if (live.tick >= cap) {
+        onlineBreakCheck();
         if (paint) paintLive();
         return;
       }
@@ -45459,11 +45462,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       }
       entry.checkedEvents = events.length;
       if (live.online) {
-        if (stopAtBreak() && (entry.onlineBreak || 0) < entry.match.period && onlineAnimAt(index)) {
-          entry.onlineBreak = entry.match.period;
-          entry.breakWait = null;
-          onlineBreakOpen(index);
-        }
+        onlineBreakCheck(index);
       } else if (stopAtBreak()) {
         entry.breakPeriod = entry.match.period;
         for (const side of coachSides(entry)) queueIntervention(index, side, entry.match.period === 2 ? "extra" : entry.match.period === 3 ? "extra-half" : "half");
@@ -47179,11 +47178,19 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     entry.breakWait || (entry.breakWait = performance.now());
     return performance.now() - entry.breakWait > 6e3;
   }
+  function onlineBreakCheck(only = null) {
+    for (const [index, entry] of live.activeEntries) {
+      if (only !== null && index !== only || !onlineHeld(entry.match, index) || (entry.onlineBreak || 0) >= entry.match.period || !onlineAnimAt(index)) continue;
+      entry.onlineBreak = entry.match.period;
+      entry.breakWait = null;
+      onlineBreakOpen(index);
+    }
+  }
   function onlineBreakOpen(index) {
     const entry = live.entries[index], sides = coachSides(entry);
     if (!sides.length || live.subs !== null) return;
     Object.assign(live, { subs: index, actor: sides[0], forced: false, pick: null, pickSide: null, pickWhere: null, advancedSide: null, mobSide: null, turnKey: (live.turnKey || 0) + 1 });
-    announce("Intervalo! Ajuste o time e toque em Voltar quando estiver pronto. O segundo tempo começa quando todos estiverem prontos, ou em 15 segundos.");
+    announce("Intervalo! Ajuste o time e toque em Pronto. O segundo tempo começa quando todos estiverem prontos, ou em 15 segundos.");
   }
   const seconds = (ms) => Math.max(0, Math.ceil(ms / 1e3)) + "s";
   function onlineKey() {

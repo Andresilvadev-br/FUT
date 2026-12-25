@@ -28,8 +28,9 @@ const requireCjs = createRequire(import.meta.url);
 requireCjs('../../src/motor-brasfc.js'); requireCjs('../../src/engine.js');
 export const V2test = globalThis.V2;
 
-export async function start(extra = {}) {
+export async function start(extra = {}, { migrate = true, ...options } = {}) {
   const mf = new Miniflare({
+    ...options,
     modules: true, modulesRules: [{ type: 'ESModule', include: ['**/*.js'] }], modulesRoot: here, scriptPath: here + 'src/index.js', compatibilityDate: '2025-09-01',
     d1Databases: ['DB'], r2Buckets: ['MEDIA', 'SAVES'], durableObjects: { CAREERS: 'CareerRoom' },
     bindings: { GOOGLE_CLIENT_IDS: CLIENT_ID + ',outro-android.apps.googleusercontent.com', GOOGLE_CLIENT_ID_WEB: CLIENT_ID, ALLOWED_ORIGINS: 'https://jogo.example', PUBLIC_URL: 'https://api.example', ...extra },
@@ -39,7 +40,7 @@ export async function start(extra = {}) {
     },
   });
   const db = await mf.getD1Database('DB');
-  for (const f of readdirSync(here + 'migrations').sort()) {
+  if (migrate) for (const f of readdirSync(here + 'migrations').sort()) {
     const sql = readFileSync(here + 'migrations/' + f, 'utf8').replace(/--[^\n]*/g, '');
     for (const stmt of sql.split(';').map(s => s.trim()).filter(Boolean)) await db.prepare(stmt).run();
   }
