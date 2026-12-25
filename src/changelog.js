@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.32.1',
+    date: '2026-12-25',
+    title: "Intervalo no celular e rodada que não trava",
+    summary: "A janela do intervalo volta a abrir no celular com o campo animado, e uma queda do servidor no fim da rodada não trava mais a liga.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Online: no intervalo, o botão diz \"Pronto para o 2º tempo\""],
+    otimizacoes: ["Online: teste automático da partida ao vivo no navegador (trocas, intervalo e fim da rodada)"],
+    correcoes: ["Online no celular: a janela do intervalo (trocas e Pronto) não abria com o Ultra Pitch", "Online: se o servidor caísse no meio do fechamento da rodada, a liga travava com \"Esta rodada já foi encerrada\"; agora ele termina o fechamento sem repetir a rodada", "Online: o cabeçalho do banco não gruda mais \"Reservas\" no contador de trocas"],
+  },
+  {
     version: '2.32.0',
     date: '2026-12-24',
     title: "Partida online ao vivo sem falhas",

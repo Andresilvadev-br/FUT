@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.32.1",
+  "date": "2026-12-25",
+  "title": "Intervalo no celular e rodada que não trava",
+  "summary": "A janela do intervalo volta a abrir no celular com o campo animado, e uma queda do servidor no fim da rodada não trava mais a liga.",
+  "items": [
+   "Online: no intervalo, o botão diz \"Pronto para o 2º tempo\""
+  ]
+ },
+ {
   "version": "2.32.0",
   "date": "2026-12-24",
   "title": "Partida online ao vivo sem falhas",
@@ -31,12 +40,5 @@
    "Online: o dono da liga configura calendário, quantidade de rodadas, horários, pausa, duração dos tempos e vagas num painel só",
    "Online: verbas por temporada; da próxima temporada em diante, tetos de transferências e salários pelo porte e pelo caixa de cada clube"
   ]
- },
- {
-  "version": "2.29.1",
-  "date": "2026-12-21",
-  "title": "Novidades com rolagem no celular",
-  "summary": "A janela de novidades cabe na tela do celular, rola por dentro e o botão de continuar fica sempre visível.",
-  "items": []
  }
 ]
