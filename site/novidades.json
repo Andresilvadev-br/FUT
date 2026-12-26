@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.33.0",
+  "date": "2026-12-26",
+  "title": "Preços e salários mais pé no chão",
+  "summary": "Valor de mercado com teto de 120 mi (só os melhores do mundo chegam perto) e salários dos jogadores pela metade. Receitas dos clubes continuam iguais.",
+  "items": [
+   "Valor de mercado sobe mais devagar com a força: 70 ≈ 10 mi, 80 ≈ 23 mi, 90 ≈ 53 mi; acima de 80 mi o preço amortece e nunca passa de 120 mi",
+   "Salário dos jogadores pela metade (um jogador de 89 de força passa de cerca de 2,9 mi para 1,4 mi por mês)",
+   "Saves e ligas online em andamento são convertidos uma vez ao abrir: contratos atuais, pré-contratos e propostas com o salário novo"
+  ]
+ },
+ {
   "version": "2.32.3",
   "date": "2026-12-26",
   "title": "Dono da liga encerra a temporada",
@@ -27,17 +38,6 @@
   "summary": "A janela do intervalo volta a abrir no celular com o campo animado, e uma queda do servidor no fim da rodada não trava mais a liga.",
   "items": [
    "Online: no intervalo, o botão diz \"Pronto para o 2º tempo\""
-  ]
- },
- {
-  "version": "2.32.0",
-  "date": "2026-12-24",
-  "title": "Partida online ao vivo sem falhas",
-  "summary": "Ligas longas sem travar, trocas que não se perdem, intervalo que respeita o Pronto, parada médica, acréscimos ao vivo e estatísticas no tempo da animação.",
-  "items": [
-   "Online: prepare várias trocas e confirme juntas, numa parada só; o banco mostra trocas e paradas restantes",
-   "Online: parada médica quando um jogador do seu time se machuca com o auxiliar desligado; você escolhe quem entra ou o reserva da posição entra em 20 s",
-   "Online: o segundo tempo começa na hora quando todos os treinadores tocam em Pronto"
   ]
  }
 ]

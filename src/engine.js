@@ -1353,7 +1353,9 @@ globalThis.V2 = (() => {
 
   /* ---------- economia: ingresso, estádio, TV, patrocínio, empréstimos, contratos ---------- */
   // Escala da economia (edição 2): tudo em reais de clube de verdade. Saves antigos são convertidos uma vez em migrateMoney.
-  const MONEY = 5, TICKET_SCALE = 4, MONEY_EDITION = 2;
+  const MONEY = 5, TICKET_SCALE = 4, MONEY_EDITION = 3;
+  // Edição 3: salários de jogador pela metade; receitas, caixa e folha de referência dos clubes não mudam.
+  const WAGE_SCALE = .5;
   const TICKET_MIN = 10, TICKET_MAX = 500, LOAN_MIN = 500000, PROSPECT_COST = 50000;
   const TICKET_BASE = { 1: 15 * TICKET_SCALE, 2: 15 * TICKET_SCALE };
   // Referência de preço: assentos melhores (acima do padrão do estádio) fazem a torcida aceitar pagar mais.
@@ -1564,12 +1566,15 @@ globalThis.V2 = (() => {
     return clean;
   }
   // Manutenção: pelo tamanho do estádio, limitada a 10% da folha do clube (estádio grande de time pequeno não quebra o clube).
-  function maintenanceOf(club, payroll = wagesOf(club)) {
+  function maintenanceOf(club, payroll = refPayroll(club)) {
     const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club) * MONEY;
     return Math.round((Math.min(capacityOf(club) * 1.2 * MONEY, Math.max(2000 * MONEY, payroll * .1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
   }
   // Folha do clube: emprestados recebidos entram só com a parte combinada do salário.
   function wagesOf(club) { return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0); }
+  // Folha na escala de referência (antes dos salários caírem pela metade): mede o porte do clube para TV, patrocínio,
+  // audiência e manutenção, que continuam do mesmo tamanho.
+  function refPayroll(club) { return wagesOf(club) / WAGE_SCALE; }
   function median(values) {
     const list = [...values].sort((a, b) => a - b);
     return list.length ? list[Math.floor(list.length / 2)] : 0;
@@ -1577,7 +1582,7 @@ globalThis.V2 = (() => {
   // Cota de TV por rodada, igual para a divisão inteira: proporcional à folha típica da liga.
   function leagueTv(state, league) {
     const ids = Object.keys(league.table);
-    return Math.round(median(ids.map(id => wagesOf(state.clubs[id]))) * .5 / 1000) * 1000;
+    return Math.round(median(ids.map(id => refPayroll(state.clubs[id]))) * .5 / 1000) * 1000;
   }
   // Patrocinadores fictícios por alcance. Marcas reais só entram por pacote com licença declarada (state.sponsorDefs).
   // Marcas inspiradas no conceito de patrocinadores reais do futebol, com nomes próprios (sem logos nem nomes reais).
@@ -1648,7 +1653,7 @@ globalThis.V2 = (() => {
     const league = state.leagues[club.country + '-' + club.division];
     const tv = league?.tv || leagueTv(state, league || { table: { [club.id]: {} } });
     const typical = typicalPayroll(club);
-    const commercialPayroll = clamp(wagesOf(club), typical, typical * 1.25);
+    const commercialPayroll = clamp(refPayroll(club), typical, typical * 1.25);
     const exposure = clamp(.9 + .06 * audience(state, club), 1, 1.3);
     return Math.round(Math.max(tv * .3, commercialPayroll * (club.division === 1 ? .35 : .38) * exposure) * SPONSOR_MASTER_FACTOR / 1000) * 1000;
   }
@@ -1753,7 +1758,7 @@ globalThis.V2 = (() => {
   // Audiência: a folha do clube comparada à da liga (clube grande tem mais torcida e mais estrelas).
   function audience(state, club) {
     const league = state.leagues[club.country + '-' + club.division];
-    const size = entry => Math.max(wagesOf(entry), typicalPayroll(entry));
+    const size = entry => Math.max(refPayroll(entry), typicalPayroll(entry));
     const ids = league ? Object.keys(league.table) : [club.id];
     return clamp(size(club) / Math.max(1, median(ids.map(id => size(state.clubs[id])))), .5, 8);
   }
@@ -1831,10 +1836,11 @@ globalThis.V2 = (() => {
     const factor = age <= 21 ? .85 : age <= 23 ? .95 : age <= 30 ? 1.08 : age <= 33 ? 1 : .85;
     return Math.max(1000 * MONEY, Math.round(baseWage(player.skill) * factor / 100) * 100);
   }
-  // Salário por rodada: dobra a cada 7 pontos de força (62 ≈ 50 mil, 76 ≈ 200 mil, 90 ≈ 800 mil; ×4 por mês).
-  function baseWage(skill) { return 10000 * MONEY * 2 ** ((skill - 62) / 7); }
-  // Folha típica de um elenco do nível do clube: base do patrocínio e do caixa inicial.
-  function typicalPayroll(club) { return baseWage((club.strength || 60) - 3) * 25; }
+  // Salário por rodada: dobra a cada 7 pontos de força (62 ≈ 25 mil, 76 ≈ 100 mil, 90 ≈ 400 mil; ×4 por mês).
+  function baseWage(skill) { return 10000 * MONEY * WAGE_SCALE * 2 ** ((skill - 62) / 7); }
+  // Folha de referência do nível do clube: base do patrocínio, do caixa inicial e dos limites. Fica na escala de antes
+  // dos salários caírem pela metade, para as receitas continuarem do mesmo tamanho.
+  function typicalPayroll(club) { return baseWage((club.strength || 60) - 3) / WAGE_SCALE * 25; }
   function renewContract(state, clubId, playerId, years, offer) {
     const club = state.clubs[clubId];
     const player = club?.players.find(entry => entry.id === playerId);
@@ -4056,7 +4062,11 @@ globalThis.V2 = (() => {
     return trainClub(state, club, true);
   }
   // Valor de mercado: dobra a cada 4,5 pontos de força (na tela, overall 50 ≈ 1,5 mi, 60 ≈ 7 mi, 70 ≈ 33 mi, 75 ≈ 70 mi).
-  function skillValue(skill) { return 20e6 * 2 ** ((skill - 71) / 5); }
+  // Valor de mercado: até 60 de força dobra a cada 5 pontos; acima, a cada 8,3 (70 ≈ 10 mi, 80 ≈ 23 mi, 90 ≈ 53 mi,
+  // 95 ≈ 80 mi). Acima de 80 mi o preço amortece e nunca passa de 120 mi: só os melhores do mundo chegam perto.
+  const PRICE_SOFT = 80e6, PRICE_CAP = 120e6;
+  function skillValue(skill) { return skill <= 60 ? 20e6 * 2 ** ((skill - 71) / 5) : 20e6 * 2 ** (-11 / 5) * 2 ** ((skill - 60) / 8.3); }
+  function priceCap(value) { return value <= PRICE_SOFT ? value : PRICE_SOFT + (PRICE_CAP - PRICE_SOFT) * (1 - Math.exp(-(value - PRICE_SOFT) / (PRICE_CAP - PRICE_SOFT))); }
   function ageValue(age) { return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? .7 : .45; }
   // Quanto a mais o jogador pede para jogar num time mais fraco (null: não aceita de jeito nenhum).
   function moveAppeal(state, player, buyerId, peers = state.clubs[buyerId]?.players) {
@@ -4073,7 +4083,7 @@ globalThis.V2 = (() => {
     const age = player.age || 25;
     const prospect = age <= 23 ? 1 + clamp((player.potential || 5) - 5, -5, 5) * .045 : 1;
     const form = (player.apps || 0) >= 6 ? 1 + clamp(player.ratingSum / player.apps - 6.5, -1.5, 1.5) * .09 : 1;
-    return Math.max(200000, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 10000) * 10000);
+    return Math.max(200000, Math.round(priceCap(skillValue(player.skill) * ageValue(age) * prospect * form) / 10000) * 10000);
   }
   // Frações da temporada simulada. Os regulamentos de datas reais não fazem parte deste calendário.
   const marketWindows = { BRA: [.26, .48, .62], ARG: [.25, .49, .63], ENG: [.24, .45, .56] };
@@ -4301,7 +4311,7 @@ globalThis.V2 = (() => {
     worldViews.delete(state);
     nationCache.delete(state);
   }
-  const marketPrice = amount => Math.max(50000, Math.round(amount / 10000) * 10000);
+  const marketPrice = amount => Math.max(50000, Math.round(priceCap(amount) / 10000) * 10000);
   const marketPair = (buyer, player) => buyer + '|' + player;
   function marketEligible(player) { return !player.loan && !player.precontract && !player.retiring; }
   function salePrice(club, player, depth, rank, listed, value = playerPrice(player), payroll = wagesOf(club)) {
@@ -4323,7 +4333,7 @@ globalThis.V2 = (() => {
     const domesticPayroll = wagesOf(club);
     const payroll = domesticPayroll + owed;
     const installments = (club.loans || []).reduce((sum, loan) => sum + loan.installment, 0);
-    const maintenance = maintenanceOf(club, domesticPayroll);
+    const maintenance = maintenanceOf(club);
     const overhead = installments + maintenance + academyCost(club, club.academy || 1) + staffCost(club);
     const typical = typicalPayroll(club);
     const leagueTV = state.leagues[club.country + '-' + club.division]?.tv || 0;
@@ -5988,6 +5998,19 @@ globalThis.V2 = (() => {
   // dívidas, contratos e propostas mudam de escala juntos, então as contas do clube continuam do mesmo tamanho relativo.
   function migrateMoney(state) {
     if ((state.moneyEdition || 1) >= MONEY_EDITION || !state.clubs) return;
+    if ((state.moneyEdition || 1) < 2) migrateMoney2(state);
+    halveWages(state);
+    state.moneyEdition = MONEY_EDITION;
+  }
+  // Edição 3: salários de jogador (contratos, pré-contratos, livres e propostas abertas) caem pela metade, uma vez.
+  function halveWages(state) {
+    const half = obj => { if (obj && typeof obj.salary === 'number') obj.salary = Math.max(1000 * MONEY, Math.round(obj.salary * WAGE_SCALE / 100) * 100); };
+    const person = player => { half(player); if (player.precontract) half(player.precontract.terms); };
+    for (const club of Object.values(state.clubs)) for (const player of [...club.players || [], ...club.youth || []]) person(player);
+    for (const entry of state.freeAgents || []) if (entry.player) person(entry.player);
+    for (const offer of state.offers || []) half(offer.terms);
+  }
+  function migrateMoney2(state) {
     const k = MONEY, up = value => Number.isFinite(value) ? Math.round(value * k) : value;
     const scale = (obj, keys) => { if (obj) for (const key of keys) if (typeof obj[key] === 'number') obj[key] = up(obj[key]); };
     const terms = t => scale(t, ['salary', 'bonus', 'clause', 'appearance']);
@@ -6012,7 +6035,14 @@ globalThis.V2 = (() => {
     for (const league of Object.values(state.leagues || {})) scale(league, ['tv']);
     for (const entry of state.marketLedger || []) scale(entry, ['price']);
     for (const offer of state.offers || []) { scale(offer, ['price', 'ceiling']); terms(offer.terms); }
-    state.moneyEdition = MONEY_EDITION;
+  }
+  // Edição 3: salários de jogador (contratos, pré-contratos, livres e propostas abertas) caem pela metade, uma vez.
+  function halveWages(state) {
+    const half = obj => { if (obj && typeof obj.salary === 'number') obj.salary = Math.max(1000 * MONEY, Math.round(obj.salary * WAGE_SCALE / 100) * 100); };
+    const person = player => { half(player); if (player.precontract) half(player.precontract.terms); };
+    for (const club of Object.values(state.clubs)) for (const player of [...club.players || [], ...club.youth || []]) person(player);
+    for (const entry of state.freeAgents || []) if (entry.player) person(entry.player);
+    for (const offer of state.offers || []) half(offer.terms);
   }
   // Mercado de treinadores. Toda proposta tem prazo em rodadas; quem está sem clube recebe propostas com mais frequência.
   // Os clubes vêm só dos países ativos e sem treinador humano. A faixa (maior, parecido, menor) depende da reputação.

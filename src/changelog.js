@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.33.0',
+    date: '2026-12-26',
+    title: "Preços e salários mais pé no chão",
+    summary: "Valor de mercado com teto de 120 mi (só os melhores do mundo chegam perto) e salários dos jogadores pela metade. Receitas dos clubes continuam iguais.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Valor de mercado sobe mais devagar com a força: 70 ≈ 10 mi, 80 ≈ 23 mi, 90 ≈ 53 mi; acima de 80 mi o preço amortece e nunca passa de 120 mi", "Salário dos jogadores pela metade (um jogador de 89 de força passa de cerca de 2,9 mi para 1,4 mi por mês)", "Saves e ligas online em andamento são convertidos uma vez ao abrir: contratos atuais, pré-contratos e propostas com o salário novo", "TV, patrocínio, bilheteria e caixa dos clubes não mudam: sobra mais dinheiro para contratar"],
+    otimizacoes: [],
+    correcoes: [],
+  },
+  {
     version: '2.32.3',
     date: '2026-12-26',
     title: "Dono da liga encerra a temporada",

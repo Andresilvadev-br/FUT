@@ -291,7 +291,8 @@ test('economia: preço exponencial, contrato de TV e empréstimo grande', () => 
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'tv');
   const club = state.clubs['bra-1-1'];
   const p = (skill, age = 26) => V2.playerPrice({ skill, age });
-  assert.ok(p(90) > p(80) * 3.5 && p(80) > p(70) * 3.5, 'valor dobra a cada 5 pontos');
+  assert.ok(p(90) > p(80) * 2 && p(80) > p(70) * 2, "valor sobe rápido com a força");
+  assert.ok(p(99, 21) <= 120e6 && p(95, 23) > 80e6 && p(85) < 50e6, "teto de 120 mi só para os melhores do mundo");
   assert.ok(V2.salaryDemand({ skill: 90, age: 27 }) > V2.salaryDemand({ skill: 62, age: 27 }) * 10);
   const offers = V2.tvOffers(state, club);
   assert.deepEqual(offers.map(o => o.id), ['liga', 'ppv', 'longo']);
@@ -554,7 +555,7 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   let guard = 0;
   while (!state.coaches[0].fired && guard++ < 30 && !state.complete) {
     for (const row of Object.values(league.table)) if (row.id !== id) row.points += 3;
-    state.clubs[id].budget = -5e6;
+    state.clubs[id].budget = -50e6;
     // Sob ultimato, o time não pontua: a meta fica impossível e a demissão vem antes do prazo.
     const ultimatum = state.coaches[0].ultimatum;
     if (ultimatum) league.table[id].points = ultimatum.points;

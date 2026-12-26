@@ -91,7 +91,10 @@ test('verbas: nova temporada redefine o teto e zera o movimento', () => {
   const state = career('verbas-temporada');
   const me = state.clubs['bra-1-1'];
   V2.askBoardBudget(state, me.id, 'folha');
-  while (!state.complete) round(state);
+  // O teste é das verbas: a diretoria fica satisfeita para o treinador não ser demitido no meio da simulação.
+  const keep = coach => { if (coach.office) coach.office.board = 80; coach.ultimatum = null; coach.warned = false; };
+  while (!state.complete) { keep(state.coaches[0]); round(state); }
+  assert.equal(state.coaches[0].clubId, me.id);
   V2.nextSeason(state);
   assert.equal(me.budgets.year, state.year);
   assert.equal(me.budgets.meetings, 0);

@@ -12553,7 +12553,8 @@ globalThis.V2 = (() => {
     const occupancy = clamp(clamp(interest, 0.18, 1.15) * priceEffect(home, ticketPrice(home)), 0.05, 1);
     return { capacity, crowd: Math.round(capacity * occupancy) };
   }
-  const MONEY = 5, TICKET_SCALE = 4, MONEY_EDITION = 2;
+  const MONEY = 5, TICKET_SCALE = 4, MONEY_EDITION = 3;
+  const WAGE_SCALE = 0.5;
   const TICKET_MIN = 10, TICKET_MAX = 500, LOAN_MIN = 5e5, PROSPECT_COST = 5e4;
   const TICKET_BASE = { 1: 15 * TICKET_SCALE, 2: 15 * TICKET_SCALE };
   function ticketBase(club) {
@@ -12961,12 +12962,15 @@ globalThis.V2 = (() => {
     club.stadium = clean;
     return clean;
   }
-  function maintenanceOf(club, payroll = wagesOf(club)) {
+  function maintenanceOf(club, payroll = refPayroll(club)) {
     const extra = ARENA_KEYS.reduce((sum, key) => sum + Math.max(0, arenaGain(club, key)) * ARENA_UPGRADES[key].upkeep, 0) * capacityOf(club) * MONEY;
     return Math.round((Math.min(capacityOf(club) * 1.2 * MONEY, Math.max(2e3 * MONEY, payroll * 0.1)) + extra) * (1 - arenaSaving(club)) / 100) * 100;
   }
   function wagesOf(club) {
     return club.players.reduce((sum, player) => sum + Math.round(player.salary * (player.loan ? player.loan.share : 1)), 0);
+  }
+  function refPayroll(club) {
+    return wagesOf(club) / WAGE_SCALE;
   }
   function median(values) {
     const list = [...values].sort((a, b) => a - b);
@@ -12974,7 +12978,7 @@ globalThis.V2 = (() => {
   }
   function leagueTv(state, league) {
     const ids = Object.keys(league.table);
-    return Math.round(median(ids.map((id) => wagesOf(state.clubs[id]))) * 0.5 / 1e3) * 1e3;
+    return Math.round(median(ids.map((id) => refPayroll(state.clubs[id]))) * 0.5 / 1e3) * 1e3;
   }
   const SPONSORS_GLOBAL = [
     ["Tribanda", "esporte"],
@@ -13083,7 +13087,7 @@ globalThis.V2 = (() => {
     const league = state.leagues[club.country + "-" + club.division];
     const tv = (league == null ? void 0 : league.tv) || leagueTv(state, league || { table: { [club.id]: {} } });
     const typical = typicalPayroll(club);
-    const commercialPayroll = clamp(wagesOf(club), typical, typical * 1.25);
+    const commercialPayroll = clamp(refPayroll(club), typical, typical * 1.25);
     const exposure = clamp(0.9 + 0.06 * audience(state, club), 1, 1.3);
     return Math.round(Math.max(tv * 0.3, commercialPayroll * (club.division === 1 ? 0.35 : 0.38) * exposure) * SPONSOR_MASTER_FACTOR / 1e3) * 1e3;
   }
@@ -13198,7 +13202,7 @@ globalThis.V2 = (() => {
   }
   function audience(state, club) {
     const league = state.leagues[club.country + "-" + club.division];
-    const size = (entry) => Math.max(wagesOf(entry), typicalPayroll(entry));
+    const size = (entry) => Math.max(refPayroll(entry), typicalPayroll(entry));
     const ids = league ? Object.keys(league.table) : [club.id];
     return clamp(size(club) / Math.max(1, median(ids.map((id) => size(state.clubs[id])))), 0.5, 8);
   }
@@ -13281,10 +13285,10 @@ globalThis.V2 = (() => {
     return Math.max(1e3 * MONEY, Math.round(baseWage(player.skill) * factor / 100) * 100);
   }
   function baseWage(skill) {
-    return 1e4 * MONEY * 2 ** ((skill - 62) / 7);
+    return 1e4 * MONEY * WAGE_SCALE * 2 ** ((skill - 62) / 7);
   }
   function typicalPayroll(club) {
-    return baseWage((club.strength || 60) - 3) * 25;
+    return baseWage((club.strength || 60) - 3) / WAGE_SCALE * 25;
   }
   function renewContract(state, clubId, playerId, years, offer) {
     const club = state.clubs[clubId];
@@ -15833,8 +15837,12 @@ globalThis.V2 = (() => {
     if (club.lastTrainingWeek === state.week) throw Error("Os treinos até a próxima partida já foram feitos.");
     return trainClub(state, club, true);
   }
+  const PRICE_SOFT = 8e7, PRICE_CAP = 12e7;
   function skillValue(skill) {
-    return 2e7 * 2 ** ((skill - 71) / 5);
+    return skill <= 60 ? 2e7 * 2 ** ((skill - 71) / 5) : 2e7 * 2 ** (-11 / 5) * 2 ** ((skill - 60) / 8.3);
+  }
+  function priceCap(value) {
+    return value <= PRICE_SOFT ? value : PRICE_SOFT + (PRICE_CAP - PRICE_SOFT) * (1 - Math.exp(-(value - PRICE_SOFT) / (PRICE_CAP - PRICE_SOFT)));
   }
   function ageValue(age) {
     return age <= 21 ? 1.35 : age <= 24 ? 1.2 : age <= 29 ? 1 : age <= 32 ? 0.7 : 0.45;
@@ -15853,7 +15861,7 @@ globalThis.V2 = (() => {
     const age = player.age || 25;
     const prospect = age <= 23 ? 1 + clamp((player.potential || 5) - 5, -5, 5) * 0.045 : 1;
     const form = (player.apps || 0) >= 6 ? 1 + clamp(player.ratingSum / player.apps - 6.5, -1.5, 1.5) * 0.09 : 1;
-    return Math.max(2e5, Math.round(skillValue(player.skill) * ageValue(age) * prospect * form / 1e4) * 1e4);
+    return Math.max(2e5, Math.round(priceCap(skillValue(player.skill) * ageValue(age) * prospect * form) / 1e4) * 1e4);
   }
   const marketWindows = { BRA: [0.26, 0.48, 0.62], ARG: [0.25, 0.49, 0.63], ENG: [0.24, 0.45, 0.56] };
   function marketWindow(state, club, week = state.week) {
@@ -16089,7 +16097,7 @@ globalThis.V2 = (() => {
     worldViews.delete(state);
     nationCache.delete(state);
   }
-  const marketPrice = (amount) => Math.max(5e4, Math.round(amount / 1e4) * 1e4);
+  const marketPrice = (amount) => Math.max(5e4, Math.round(priceCap(amount) / 1e4) * 1e4);
   const marketPair = (buyer, player) => buyer + "|" + player;
   function marketEligible(player) {
     return !player.loan && !player.precontract && !player.retiring;
@@ -16113,7 +16121,7 @@ globalThis.V2 = (() => {
     const domesticPayroll = wagesOf(club);
     const payroll = domesticPayroll + owed;
     const installments = (club.loans || []).reduce((sum, loan) => sum + loan.installment, 0);
-    const maintenance = maintenanceOf(club, domesticPayroll);
+    const maintenance = maintenanceOf(club);
     const overhead = installments + maintenance + academyCost(club, club.academy || 1) + staffCost(club);
     const typical = typicalPayroll(club);
     const leagueTV = ((_a = state.leagues[club.country + "-" + club.division]) == null ? void 0 : _a.tv) || 0;
@@ -18024,8 +18032,25 @@ globalThis.V2 = (() => {
     };
   }
   function migrateMoney(state) {
-    var _a;
     if ((state.moneyEdition || 1) >= MONEY_EDITION || !state.clubs) return;
+    if ((state.moneyEdition || 1) < 2) migrateMoney2(state);
+    halveWages(state);
+    state.moneyEdition = MONEY_EDITION;
+  }
+  function halveWages(state) {
+    const half = (obj) => {
+      if (obj && typeof obj.salary === "number") obj.salary = Math.max(1e3 * MONEY, Math.round(obj.salary * WAGE_SCALE / 100) * 100);
+    };
+    const person = (player) => {
+      half(player);
+      if (player.precontract) half(player.precontract.terms);
+    };
+    for (const club of Object.values(state.clubs)) for (const player of [...club.players || [], ...club.youth || []]) person(player);
+    for (const entry of state.freeAgents || []) if (entry.player) person(entry.player);
+    for (const offer of state.offers || []) half(offer.terms);
+  }
+  function migrateMoney2(state) {
+    var _a;
     const k = MONEY, up = (value) => Number.isFinite(value) ? Math.round(value * k) : value;
     const scale = (obj, keys) => {
       if (obj) {
@@ -18059,7 +18084,18 @@ globalThis.V2 = (() => {
       scale(offer, ["price", "ceiling"]);
       terms(offer.terms);
     }
-    state.moneyEdition = MONEY_EDITION;
+  }
+  function halveWages(state) {
+    const half = (obj) => {
+      if (obj && typeof obj.salary === "number") obj.salary = Math.max(1e3 * MONEY, Math.round(obj.salary * WAGE_SCALE / 100) * 100);
+    };
+    const person = (player) => {
+      half(player);
+      if (player.precontract) half(player.precontract.terms);
+    };
+    for (const club of Object.values(state.clubs)) for (const player of [...club.players || [], ...club.youth || []]) person(player);
+    for (const entry of state.freeAgents || []) if (entry.player) person(entry.player);
+    for (const offer of state.offers || []) half(offer.terms);
   }
   const stamp = (year, week) => year * 1e3 + week;
   function migrateOfferDates(state) {
@@ -22204,6 +22240,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.33.0",
+    date: "2026-12-26",
+    title: "Preços e salários mais pé no chão",
+    summary: "Valor de mercado com teto de 120 mi (só os melhores do mundo chegam perto) e salários dos jogadores pela metade. Receitas dos clubes continuam iguais.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Valor de mercado sobe mais devagar com a força: 70 ≈ 10 mi, 80 ≈ 23 mi, 90 ≈ 53 mi; acima de 80 mi o preço amortece e nunca passa de 120 mi", "Salário dos jogadores pela metade (um jogador de 89 de força passa de cerca de 2,9 mi para 1,4 mi por mês)", "Saves e ligas online em andamento são convertidos uma vez ao abrir: contratos atuais, pré-contratos e propostas com o salário novo", "TV, patrocínio, bilheteria e caixa dos clubes não mudam: sobra mais dinheiro para contratar"],
+    otimizacoes: [],
+    correcoes: []
+  },
   {
     version: "2.32.3",
     date: "2026-12-26",
@@ -40850,7 +40897,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.32.3", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.33.0", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -46285,7 +46332,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "4d44f6cf8e99d7bb";
+  const ENGINE_HASH = "e888d0be5359bb4a";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
