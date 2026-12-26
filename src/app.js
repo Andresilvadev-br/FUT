@@ -916,9 +916,10 @@
   function onlineVoteButton() {
     if (online?.summary?.live?.active) return btn('Assistir ao vivo', 'oc-watch', '', 'primary');
     const vote = online?.summary?.playNowVote;
-    if (!vote || live || career?.complete) return '';
-    const voted = vote.accepted.includes(online.index);
-    return btn((voted ? 'Cancelar voto' : 'Jogar agora') + ' (' + vote.count + '/' + vote.total + ')', 'oc-play-now', voted ? 'cancel' : 'accept', voted ? '' : 'primary', false, ' title="Antecipar a rodada se todos os treinadores aceitarem"');
+    if (!vote || live || (vote.voters && !vote.voters.includes(online.index))) return '';
+    const voted = vote.accepted.includes(online.index), season = vote.nextSeason || career?.complete;
+    return btn((voted ? 'Cancelar voto' : season ? 'Começar próxima temporada' : 'Jogar agora') + ' (' + vote.count + '/' + vote.total + ')', 'oc-play-now', voted ? 'cancel' : 'accept', voted ? '' : 'primary', false,
+      ' title="' + (season ? 'Começar a próxima temporada agora' : 'Antecipar a rodada') + ' se todos os treinadores ativos aceitarem (quem está sem clube ou sumiu há 48 h não conta)"');
   }
   // Navegação online em 5 áreas. Celular em pé: barra embaixo; celular deitado: trilho à esquerda;
   // computador e tablet: menu lateral agrupado e retrátil. A carreira local não usa nada disto.

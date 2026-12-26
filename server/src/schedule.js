@@ -44,7 +44,8 @@ export function makeSchedule(input) {
 export function nextRoundTime(schedule, now, { lastRoundAt = null, lastStartAt = null, complete = false, shifted = null } = {}) {
   if (!schedule?.times?.length) return null;
   const gap = (schedule.intervalMinutes || 0) * MIN;
-  if (!complete && shifted?.pending?.length) {
+  // Temporada encerrada no meio da sessão: a próxima começa no horário seguinte da mesma sessão.
+  if (shifted?.pending?.length) {
     const planned = shifted.pending[0];
     // Sem sobrepor jogos: se o horário já passou, atrasa a sessão e dá a pausa configurada.
     return schedule.kind === 'daily' ? Math.max(planned, now + 1000, (lastRoundAt || now) + gap) : planned > now ? planned : Math.max(now + 1000, (lastRoundAt || now) + gap);

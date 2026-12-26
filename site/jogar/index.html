@@ -41475,9 +41475,16 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     var _a2, _b2, _c2;
     if ((_b2 = (_a2 = online == null ? void 0 : online.summary) == null ? void 0 : _a2.live) == null ? void 0 : _b2.active) return btn("Assistir ao vivo", "oc-watch", "", "primary");
     const vote = (_c2 = online == null ? void 0 : online.summary) == null ? void 0 : _c2.playNowVote;
-    if (!vote || live || (career == null ? void 0 : career.complete)) return "";
-    const voted = vote.accepted.includes(online.index);
-    return btn((voted ? "Cancelar voto" : "Jogar agora") + " (" + vote.count + "/" + vote.total + ")", "oc-play-now", voted ? "cancel" : "accept", voted ? "" : "primary", false, ' title="Antecipar a rodada se todos os treinadores aceitarem"');
+    if (!vote || live || vote.voters && !vote.voters.includes(online.index)) return "";
+    const voted = vote.accepted.includes(online.index), season = vote.nextSeason || (career == null ? void 0 : career.complete);
+    return btn(
+      (voted ? "Cancelar voto" : season ? "Começar próxima temporada" : "Jogar agora") + " (" + vote.count + "/" + vote.total + ")",
+      "oc-play-now",
+      voted ? "cancel" : "accept",
+      voted ? "" : "primary",
+      false,
+      ' title="' + (season ? "Começar a próxima temporada agora" : "Antecipar a rodada") + ' se todos os treinadores ativos aceitarem (quem está sem clube ou sumiu há 48 h não conta)"'
+    );
   }
   const OG_AREAS = [
     ["overview", "Central", "home", ["overview"]],

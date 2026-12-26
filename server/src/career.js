@@ -161,12 +161,27 @@ export class CareerRoom extends DurableObject {
     if (i < 0) no(403, 'not_member', 'Você não está nesta carreira.');
     return i;
   }
+  // Quem vota para antecipar: treinadores com time (clube ou seleção) que não estão ausentes (48 h sem sinal).
+  // Quem sumiu ou ficou sem clube não trava a liga.
+  playNowVoters() {
+    const m = this.meta, now = Date.now();
+    const playing = i => (m.cards ? !!m.cards[i] : true) || !!this.game?.coaches?.[i]?.nation;
+    const voters = m.coaches.flatMap((c, i) => playing(i) && !this.absent(c, now) ? [i] : []);
+    return voters.length ? voters : m.coaches.flatMap((c, i) => playing(i) ? [i] : []);
+  }
   playNowStatus() {
     const m = this.meta;
-    if (m.mode !== 'agendado' || !m.nextRoundAt || m.roundRunning || m.complete) return null;
+    if (m.mode !== 'agendado' || !m.nextRoundAt || m.roundRunning) return null;
     const votes = m.playNowVote?.targetAt === m.nextRoundAt ? m.playNowVote.votes : {};
-    const accepted = m.coaches.flatMap((c, i) => votes[c.accountId] ? [i] : []);
-    return { targetAt: m.nextRoundAt, accepted, count: accepted.length, total: m.coaches.length };
+    const voters = this.playNowVoters();
+    const accepted = voters.filter(i => votes[m.coaches[i].accountId]);
+    return { targetAt: m.nextRoundAt, accepted, voters, count: accepted.length, total: voters.length, nextSeason: !!m.complete };
+  }
+  // Temporada encerrada: começa a próxima (mesmo comando que o aparelho aplica ao receber o aviso).
+  async startNextSeason() {
+    V2.nextSeason(this.game); this.meta.offers = [];
+    await this.persist();
+    this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: [{ fn: 'nextSeason', args: [] }] });
   }
   async setPlayNowVote(accountId, body) {
     return this.serial(async () => {
@@ -181,7 +196,7 @@ export class CareerRoom extends DurableObject {
       const vote = this.playNowStatus();
       await this.saveMeta();
       this.broadcast({ type: 'play-now-vote', vote });
-      if (vote.count === vote.total) await this.playRound('antecipada por unanimidade', true);
+      if (vote.total && vote.count === vote.total) await this.playUntilMatch('antecipada por unanimidade', true);
       return this.summary(accountId);
     });
   }
@@ -405,12 +420,24 @@ export class CareerRoom extends DurableObject {
   // Joga a rodada com o motor: cada treinador entrega o time na ordem, o último dispara a rodada. Quem não confirmou
   // (modo agendado) joga com o time como está: o auxiliar escala (o motor completa a escalação de quem não mexeu).
   // Com treinador conectado e jogo de humano na rodada, ela é jogada ao vivo (Ultra Pitch Online); senão, de uma vez.
-  async playRound(reason, early = false) {
+  // Horário (ou voto) do agendado: joga até chegar a um jogo de verdade. Semanas sem jogo de nenhum treinador e a
+  // virada de temporada passam na hora, no mesmo horário (antes cada uma gastava um horário e parecia que não iniciava).
+  async playUntilMatch(reason, early = false) {
+    for (let step = 0; step < 4; step++) {
+      if (this.game.complete) await this.startNextSeason();
+      await this.playRound(reason, early, step > 0);
+      if (this.meta.roundRunning || this.meta.status !== 'running') return;
+      if (!this.game.complete && V2.humanPlays?.(this.game) === false) return; // parou por proposta de emprego
+    }
+  }
+  async playRound(reason, early = false, sameSlot = false) {
     if (this.meta.roundRunning) no(409, 'round_running', 'A rodada já está sendo jogada.');
-    const scheduledAt = this.meta.nextRoundAt;
-    const startedAt = !early && scheduledAt ? Math.min(Date.now(), Math.max(scheduledAt, this.meta.lastRound?.at || 0)) : Date.now();
-    this.meta.shiftedSchedule = advanceSession(this.meta.schedule, scheduledAt, startedAt, this.meta.shiftedSchedule, early);
-    this.meta.lastStartAt = startedAt;
+    if (!sameSlot) {
+      const scheduledAt = this.meta.nextRoundAt;
+      const startedAt = !early && scheduledAt ? Math.min(Date.now(), Math.max(scheduledAt, this.meta.lastRound?.at || 0)) : Date.now();
+      this.meta.shiftedSchedule = advanceSession(this.meta.schedule, scheduledAt, startedAt, this.meta.shiftedSchedule, early);
+      this.meta.lastStartAt = startedAt;
+    }
     this.meta.playNowVote = null;
     this.meta.roundRunning = true;
     this.meta.nextRoundAt = null;
@@ -451,7 +478,7 @@ export class CareerRoom extends DurableObject {
       if (closed) { /* rodada já aplicada ao estado */ }
       else V2.finishRound(this.game, round);
       // Rodada sem jogo de humano passa direto também as semanas seguintes sem jogo (pausas do calendário).
-      if (!closed && !human && this.game.coaches.every(c => c.clubId || c.nation)) V2.skipQuietWeeks(this.game);
+      if (!closed && !human) this.skipQuiet();
       V2.compactResults(this.game);
     } finally { this.meta.roundRunning = false; }
     this.meta.ready = {};
@@ -467,6 +494,22 @@ export class CareerRoom extends DurableObject {
     this.broadcast({ type: 'round', version: this.meta.version, sha: this.meta.sha, week: this.game.week, year: this.game.year, lastRound: this.meta.lastRound, nextRoundAt: this.meta.nextRoundAt });
   }
 
+  // Semanas sem jogo de nenhum treinador passam de uma vez (pausas do calendário, fim de temporada só com jogos da IA).
+  // Treinador sem clube presente: para quando ele recebe uma proposta de emprego nova (o prazo dela corre por semana).
+  skipQuiet() {
+    const g = this.game, now = Date.now();
+    const waiting = new Set(g.coaches.flatMap((c, i) => !c.clubId && !c.nation && this.meta.coaches[i] && !this.absent(this.meta.coaches[i], now) ? [i] : []));
+    if (!waiting.size) return V2.skipQuietWeeks(g);
+    const seen = new Set((g.jobOffers || []).map(o => o.id));
+    const weeks = [];
+    while (!g.complete && weeks.length < 300) {
+      const step = V2.skipQuietWeeks(g, 1);
+      if (!step.length) break;
+      weeks.push(...step);
+      if ((g.jobOffers || []).some(o => waiting.has(o.coach) && !seen.has(o.id))) break;
+    }
+    return weeks;
+  }
   // Fim do fechamento de uma rodada que já está no save (ver restoreLive): a sala volta a bater com o estado gravado.
   async settleClosed(saved) {
     this.meta.roundRunning = false;
@@ -651,8 +694,7 @@ export class CareerRoom extends DurableObject {
       if (await this.sweep()) return;
       const due = this.meta.mode === 'agendado' && this.meta.nextRoundAt && Date.now() >= this.meta.nextRoundAt - 2000;
       if (due && !this.meta.roundRunning) {
-        if (this.game.complete) { V2.nextSeason(this.game); this.meta.offers = []; await this.persist(); this.broadcast({ type: 'changed', version: this.meta.version, base: this.meta.version - 1, by: -1, commands: [{ fn: 'nextSeason', args: [] }] }); }
-        await this.playRound('horário marcado');
+        await this.playUntilMatch('horário marcado');
       } else if (!this.live) await this.armAlarm();
     });
   }
