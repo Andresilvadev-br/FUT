@@ -161,23 +161,14 @@ export class CareerRoom extends DurableObject {
     if (i < 0) no(403, 'not_member', 'Você não está nesta carreira.');
     return i;
   }
-  // Quem vota para antecipar: treinadores com time (clube ou seleção) que não estão ausentes (48 h sem sinal).
-  // Quem sumiu ou ficou sem clube não trava a liga.
-  playNowVoters() {
-    const m = this.meta, now = Date.now();
-    const playing = i => (m.cards ? !!m.cards[i] : true) || !!this.game?.coaches?.[i]?.nation;
-    const voters = m.coaches.flatMap((c, i) => playing(i) && !this.absent(c, now) ? [i] : []);
-    return voters.length ? voters : m.coaches.flatMap((c, i) => playing(i) ? [i] : []);
-  }
+  ownerIndex() { const m = this.meta, id = m.ownerId || m.coaches[0]?.accountId; return m.coaches.findIndex(c => c.accountId === id); }
+  // Antecipar a rodada (ou começar a próxima temporada) é decisão só do dono da liga. Os campos de votação seguem no
+  // formato antigo para aparelhos ainda não atualizados.
   playNowStatus() {
     const m = this.meta;
-    if (m.mode !== 'agendado' || !m.nextRoundAt || m.roundRunning) return null;
-    const votes = m.playNowVote?.targetAt === m.nextRoundAt ? m.playNowVote.votes : {};
-    const voters = this.playNowVoters();
-    const accepted = voters.filter(i => votes[m.coaches[i].accountId]);
-    // O dono da liga decide sozinho; sem ele, vale a unanimidade de quem está ativo.
-    const ownerId = m.ownerId || m.coaches[0]?.accountId, owner = m.coaches.findIndex(c => c.accountId === ownerId);
-    return { targetAt: m.nextRoundAt, accepted, voters, count: accepted.length, total: voters.length, owner, ownerVoted: !!votes[ownerId], nextSeason: !!m.complete };
+    if (m.mode !== 'agendado' || !m.nextRoundAt || m.roundRunning || m.seasonEnding) return null;
+    const owner = this.ownerIndex();
+    return { targetAt: m.nextRoundAt, owner, ownerOnly: true, accepted: [], voters: [owner], count: 0, total: 1, nextSeason: !!m.complete };
   }
   // Temporada encerrada: começa a próxima (mesmo comando que o aparelho aplica ao receber o aviso).
   async startNextSeason() {
@@ -188,24 +179,77 @@ export class CareerRoom extends DurableObject {
   async setPlayNowVote(accountId, body) {
     return this.serial(async () => {
       await this.loadMeta(); await this.loadGame();
-      this.touch(this.coachOf(accountId));
+      const me = this.coachOf(accountId);
+      this.touch(me);
+      if (me !== this.ownerIndex()) no(403, 'owner_only', 'Só o dono da liga pode adiantar a rodada.');
       const current = this.playNowStatus();
       if (!current) no(409, 'vote_unavailable', 'Não há uma rodada futura disponível para antecipar.');
       if (body?.targetAt != null && Number(body.targetAt) !== current.targetAt) no(409, 'schedule_changed', 'A rodada mudou. Confira o novo horário.');
-      if (this.meta.playNowVote?.targetAt !== current.targetAt) this.meta.playNowVote = { targetAt: current.targetAt, votes: {} };
-      if (body?.accept === false) delete this.meta.playNowVote.votes[accountId];
-      else this.meta.playNowVote.votes[accountId] = true;
-      const vote = this.playNowStatus();
-      await this.saveMeta();
-      this.broadcast({ type: 'play-now-vote', vote });
-      if (vote.ownerVoted || (vote.total && vote.count === vote.total)) await this.playUntilMatch('antecipada por unanimidade', true);
+      if (body?.accept === false) return this.summary(accountId);
+      await this.playUntilMatch('adiantada pelo dono da liga', true);
       return this.summary(accountId);
     });
+  }
+  // Dono da liga: encerra a temporada na hora (o que falta é simulado com o mesmo motor, os jogos dos treinadores
+  // com as escalações salvas) e começa a próxima. Temporada longa vai em partes de ~8 s de processamento, gravando
+  // entre elas e seguindo pelo alarme: um pedido sozinho não passa do limite do servidor.
+  async endSeason(accountId) {
+    return this.serial(async () => {
+      await this.loadMeta(); await this.loadGame();
+      const me = this.coachOf(accountId);
+      this.touch(me);
+      if (me !== this.ownerIndex()) no(403, 'owner_only', 'Só o dono da liga pode encerrar a temporada.');
+      if (this.meta.status !== 'running') no(409, 'not_running', 'A liga não está em andamento.');
+      if (this.meta.roundRunning || this.live) no(409, 'round_running', 'Espere a rodada ao vivo terminar.');
+      if (!this.meta.seasonEnding) this.meta.seasonEnding = { year: this.game.year, week: this.game.week, at: Date.now() };
+      await this.continueEndSeason();
+      return this.summary(accountId);
+    });
+  }
+  async continueEndSeason(budget = Number(this.env.END_SEASON_BUDGET) || 8000) {
+    const job = this.meta.seasonEnding, t0 = Date.now();
+    if (!job) return;
+    if (!this.game.complete) {
+      this.meta.roundRunning = true;
+      try {
+        for (let guard = 0; !this.game.complete && guard < 400 && Date.now() - t0 < budget; guard++) {
+          let out = null;
+          for (let i = 0; i <= this.game.coaches.length && !out?.round; i++) out = V2.submitTurn(this.game, { live: true });
+          if (!out?.round) throw Error('A rodada não abriu.');
+          for (const entry of out.round.entries) while (entry.match && !entry.match.finished) entry.match.step();
+          V2.finishRound(this.game, out.round);
+          V2.skipQuietWeeks(this.game);
+        }
+        V2.compactResults(this.game);
+      } catch (error) {
+        this.game = null; this.packed = null; this.meta.seasonEnding = null; await this.saveMeta(); throw error;
+      } finally { this.meta.roundRunning = false; }
+      this.meta.ready = {};
+      this.meta.rounds++;
+      this.expireOffers();
+      this.meta.nextRoundAt = null;
+      if (!this.game.complete) {
+        // Falta mais: grava o que já foi e continua daqui a pouco.
+        await this.persist(true);
+        await this.ctx.storage.setAlarm(Date.now() + 200);
+        this.broadcast({ type: 'round', version: this.meta.version, sha: this.meta.sha, week: this.game.week, year: this.game.year, lastRound: this.meta.lastRound, nextRoundAt: null });
+        return;
+      }
+      if (this.meta.shiftedSchedule) this.meta.shiftedSchedule.pending = [];
+      this.meta.lastRound = { year: job.year, week: job.week, at: Date.now(), reason: 'temporada encerrada pelo dono da liga', decisions: [] };
+      await this.persist(true);
+      this.broadcast({ type: 'round', version: this.meta.version, sha: this.meta.sha, week: this.game.week, year: this.game.year, lastRound: this.meta.lastRound, nextRoundAt: null });
+    }
+    this.meta.seasonEnding = null;
+    await this.startNextSeason();
+    this.meta.nextRoundAt = null;
+    await this.armAlarm();
+    this.broadcast({ type: 'schedule', nextRoundAt: this.meta.nextRoundAt });
   }
   summary(accountId) {
     const m = this.meta;
     return { id: m.id, engine: ENGINE_HASH, status: m.status, mode: m.mode, version: m.version, year: m.year, week: m.week, complete: m.complete, bytes: m.bytes,
-      sha: m.sha, owner: !!accountId && accountId === (m.ownerId || m.coaches[0]?.accountId), halfSeconds: m.schedule?.halfSeconds || 30, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null, playNowVote: this.playNowStatus(),
+      sha: m.sha, seasonEnding: !!m.seasonEnding, owner: !!accountId && accountId === (m.ownerId || m.coaches[0]?.accountId), halfSeconds: m.schedule?.halfSeconds || 30, me: accountId ? m.coaches.findIndex(c => c.accountId === accountId) : -1, schedule: m.schedule || null, nextRoundAt: m.nextRoundAt || null, playNowVote: this.playNowStatus(),
       coaches: m.coaches.map((c, i) => ({ index: i, name: c.name, username: c.username, clubId: this.game ? this.game.coaches[i]?.clubId ?? null : c.clubId, ready: !!m.ready[c.accountId], online: this.onlineSet().has(c.accountId),
         seenAt: c.seen || null, absent: this.absent(c) })),
       joinRequests: accountId && accountId === (m.ownerId || m.coaches[0]?.accountId) ? (m.joinRequests || []).map(r => ({ accountId: r.accountId, name: r.name, username: r.username, clubId: r.clubId, at: r.at })) : undefined,
@@ -692,6 +736,7 @@ export class CareerRoom extends DurableObject {
     await this.serial(async () => {
       await this.loadMeta(); await this.loadGame();
       if (this.meta.status !== 'running') return;
+      if (this.meta.seasonEnding) return this.continueEndSeason();
       // Ausências: 48 h sem sinal não travam a rodada clássica; 72 h, a diretoria demite.
       if (await this.sweep()) return;
       const due = this.meta.mode === 'agendado' && this.meta.nextRoundAt && Date.now() >= this.meta.nextRoundAt - 2000;
@@ -935,6 +980,7 @@ export class CareerRoom extends DurableObject {
       if (url.pathname === '/commands' && req.method === 'POST') return reply(await this.command(accountId, await req.json()));
       if (url.pathname === '/offers' && req.method === 'POST') return reply(await this.offers(accountId, await req.json()));
       if (url.pathname === '/ready' && req.method === 'POST') { const b = await req.json(); return reply(await this.setReady(accountId, !!b.ready)); }
+      if (url.pathname === '/end-season' && req.method === 'POST') return reply(await this.endSeason(accountId));
       if (url.pathname === '/play-now' && req.method === 'POST') {
         const body = await req.json().catch(() => ({}));
         return reply(await this.setPlayNowVote(accountId, body));

@@ -535,6 +535,7 @@ globalThis.BrasfcOnlineCareer = (() => {
   const ready = (id, on) => call('POST', `/v1/careers/${id}/ready`, { body: { ready: on } }).then(r => r.data);
   const decideJoin = (id, accountId, accept) => call('POST', `/v1/careers/${id}/join-requests`, { body: { accountId, accept } }).then(r => r.data);
   const playNow = (id, accept, targetAt) => call('POST', `/v1/careers/${id}/play-now`, { body: { accept, targetAt } }).then(r => r.data);
+  const endSeason = id => call('POST', `/v1/careers/${id}/end-season`, { body: {} }).then(r => r.data);
   const offers = (id, body) => call('POST', `/v1/careers/${id}/offers`, { body }).then(r => r.data);
   async function sha256(text) {
     const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
@@ -688,5 +689,5 @@ globalThis.BrasfcOnlineCareer = (() => {
   const hub = () => ({ lobby, countryName, clubInfo, modeText, face, crest: (id, info, size) => app?.crest ? app.crest(id, info, size) : '', crestOf, now: () => Date.now() + (lobby.clock || 0), money: n => app?.money ? app.money(n) : String(n) });
   // Só o que já está no aparelho (a Central nunca baixa os 4 MB de escudos de uma carreira que não foi aberta).
   const cachedMedia = async id => mediaMemo.has(id) ? mediaMemo.get(id).catch(() => null) : idb(await mediaStore('readonly'), store => store.get(id));
-  return { hub, cachedMedia, crestsFor, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, decideJoin, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
+  return { hub, cachedMedia, crestsFor, section, show, reset, act, refresh: () => refresh().then(rerender), refreshQuiet: refresh, setApp: hooks => { app = hooks; style(); }, download, media, summary, settings, commands, ready, playNow, endSeason, decideJoin, offers, connect, sha256, hasInvite: () => !!pendingInvite(), inviteLink };
 })();

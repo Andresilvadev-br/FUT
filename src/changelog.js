@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.32.3',
+    date: '2026-12-26',
+    title: "Dono da liga encerra a temporada",
+    summary: "No online, só o dono da liga adianta a rodada e agora também pode encerrar a temporada e começar a próxima na hora.",
+    highlights: [],
+    novidades: ["Online: botão \"Encerrar temporada\" para o dono da liga: o que falta do calendário é simulado na hora (seus jogos com a escalação salva) e a temporada seguinte começa"],
+    melhorias: ["Online agendado: \"Jogar agora\" e \"Começar próxima temporada\" são só do dono da liga, sem votação dos outros treinadores"],
+    otimizacoes: ["Online: temporada longa é encerrada em partes no servidor, sem estourar o tempo de um pedido"],
+    correcoes: [],
+  },
+  {
     version: '2.32.2',
     date: '2026-12-26',
     title: "Virada de temporada online sem travar",

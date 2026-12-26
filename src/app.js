@@ -913,17 +913,27 @@
     const pad = n => String(n).padStart(2, '0');
     return pad(Math.floor(left / 3600)) + ':' + pad(Math.floor(left / 60) % 60) + ':' + pad(left % 60);
   }
+  // Encerramento em partes: confere a sala até a temporada nova começar.
+  function onlineEndWatch(id, tries = 0) {
+    setTimeout(async () => {
+      if (online?.id !== id || tries > 120) return;
+      try {
+        const sum = await OC().summary?.(id);
+        if (sum && online?.id === id) { online.summary = { ...online.summary, ...sum }; if (!sum.seasonEnding) { await onlineCatchUp(); render(); announce('Temporada ' + sum.year + ' começou.'); return; } }
+      } catch {}
+      onlineEndWatch(id, tries + 1);
+    }, 2000);
+  }
   function onlineVoteButton() {
     if (online?.summary?.live?.active) return btn('Assistir ao vivo', 'oc-watch', '', 'primary');
-    const vote = online?.summary?.playNowVote;
-    const isOwner = vote?.owner === online.index;
-    if (!vote || live || (!isOwner && vote.voters && !vote.voters.includes(online.index))) return '';
-    const voted = vote.accepted.includes(online.index), season = vote.nextSeason || career?.complete;
-    const label = season ? 'Começar próxima temporada' : 'Jogar agora';
-    // Dono da liga: o voto dele basta (sem contador). Os outros pedem; vale também se todos os ativos aceitarem.
-    if (isOwner) return btn(label, 'oc-play-now', 'accept', 'primary', false, ' title="Você é o dono da liga: ' + (season ? 'começa a próxima temporada' : 'a rodada começa') + ' agora."');
-    return btn((voted ? 'Cancelar voto' : label) + ' (' + vote.count + '/' + vote.total + ')', 'oc-play-now', voted ? 'cancel' : 'accept', voted ? '' : 'primary', false,
-      ' title="' + (season ? 'Começar a próxima temporada agora' : 'Antecipar a rodada') + ' se todos os treinadores ativos aceitarem ou o dono da liga decidir"');
+    // Adiantar a rodada e encerrar a temporada: só o dono da liga.
+    if (live || !online?.summary?.owner || online.summary.status === 'finished') return '';
+    if (online.summary.seasonEnding) return btn('Encerrando a temporada…', 'oc-end-season', '', '', true);
+    const vote = online.summary.playNowVote, season = vote?.nextSeason || career?.complete;
+    const play = vote ? btn(season ? 'Começar próxima temporada' : 'Jogar agora', 'oc-play-now', 'accept', 'primary', false,
+      ' title="Você é o dono da liga: ' + (season ? 'a próxima temporada começa' : 'a rodada começa') + ' agora."') : '';
+    const end = career && !career.complete ? btn('Encerrar temporada', 'oc-end-season', '', 'danger', false, ' title="Simula o que falta da temporada e começa a próxima"') : '';
+    return play + end;
   }
   // Navegação online em 5 áreas. Celular em pé: barra embaixo; celular deitado: trilho à esquerda;
   // computador e tablet: menu lateral agrupado e retrátil. A carreira local não usa nada disto.
@@ -6698,6 +6708,17 @@
         onlineJoinPrompt();
       } return;
       case 'oc-save-duration': if (online) { const n=Number(document.querySelector('#oc-duration')?.value); const result=await OC().settings(online.id,n); if(online.summary) online.summary.halfSeconds=result.halfSeconds; render(); announce('Duração salva. Vale a partir da próxima rodada.'); } return;
+      case 'oc-end-season': if (online?.summary?.owner && career) {
+        if (!confirm('Encerrar a temporada ' + career.year + ' agora?\n\nO que falta do calendário é simulado na hora (seus jogos com a escalação salva), os campeões saem e a temporada ' + (career.year + 1) + ' começa. Não tem volta.')) return;
+        const id = online.id;
+        announce('Encerrando a temporada…');
+        const result = await OC().endSeason(id);
+        if (online?.id === id) {
+          online.summary = { ...online.summary, ...result }; await onlineCatchUp(); render();
+          announce(result.seasonEnding ? 'Simulando o resto da temporada. A próxima começa em instantes.' : 'Temporada ' + result.year + ' começou.');
+          if (result.seasonEnding) onlineEndWatch(id);
+        }
+      } return;
       case 'oc-play-now': if (online?.summary?.playNowVote) {
         const target = online.summary.playNowVote.targetAt;
         const accept = value ? value === 'accept' : !online.summary.playNowVote.accepted.includes(online.index);

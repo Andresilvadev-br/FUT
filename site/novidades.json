@@ -1,5 +1,15 @@
 [
  {
+  "version": "2.32.3",
+  "date": "2026-12-26",
+  "title": "Dono da liga encerra a temporada",
+  "summary": "No online, só o dono da liga adianta a rodada e agora também pode encerrar a temporada e começar a próxima na hora.",
+  "items": [
+   "Online: botão \"Encerrar temporada\" para o dono da liga: o que falta do calendário é simulado na hora (seus jogos com a escalação salva) e a temporada seguinte começa",
+   "Online agendado: \"Jogar agora\" e \"Começar próxima temporada\" são só do dono da liga, sem votação dos outros treinadores"
+  ]
+ },
+ {
   "version": "2.32.2",
   "date": "2026-12-26",
   "title": "Virada de temporada online sem travar",
@@ -28,17 +38,6 @@
    "Online: prepare várias trocas e confirme juntas, numa parada só; o banco mostra trocas e paradas restantes",
    "Online: parada médica quando um jogador do seu time se machuca com o auxiliar desligado; você escolhe quem entra ou o reserva da posição entra em 20 s",
    "Online: o segundo tempo começa na hora quando todos os treinadores tocam em Pronto"
-  ]
- },
- {
-  "version": "2.31.0",
-  "date": "2026-12-22",
-  "title": "UltraPitch com realismo de verdade",
-  "summary": "A partida 2.5D ficou parecida com futebol de verdade: atletas com físico, bola com física, arbitragem, bola parada, cerimônias e pênaltis ao vivo. O placar continua sendo o do motor.",
-  "items": [
-   "Pênaltis ao vivo: no mata-mata empatado, a disputa é mostrada cobrança por cobrança, com o mesmo resultado da súmula",
-   "Cerimônias: cumprimentos e cara ou coroa em todo jogo; hino e foto oficial em final, clássico e jogo de seleção; troca de camisas e agradecimento à torcida no fim",
-   "Jogadas novas: tabelinha, bola enfiada, bicicleta, peixinho, voleio, cavadinha, drible no goleiro, falta direta por cima da barreira, falta ensaiada e escanteio curto"
   ]
  }
 ]
