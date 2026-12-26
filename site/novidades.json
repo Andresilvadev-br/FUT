@@ -1,5 +1,14 @@
 [
  {
+  "version": "2.33.1",
+  "date": "2026-12-26",
+  "title": "Contratações sem teto de verba",
+  "summary": "Online: a verba de transferências que voltava na segunda temporada saiu de vez. Contratar só depende do dinheiro em caixa.",
+  "items": [
+   "Online: contratações nunca têm teto de verba, em nenhuma temporada; só o caixa limita (o teto da folha salarial continua)"
+  ]
+ },
+ {
   "version": "2.33.0",
   "date": "2026-12-26",
   "title": "Preços e salários mais pé no chão",
@@ -29,15 +38,6 @@
    "Online agendado: o dono da liga toca em \"Jogar agora\" (ou \"Começar próxima temporada\") e a rodada começa, sem esperar os outros",
    "Online agendado: quando o cronômetro zera, a partida começa; as semanas sem jogo e a virada de temporada passam no mesmo horário",
    "Online agendado: temporada encerrada no meio da sessão recomeça no horário seguinte, não no outro dia"
-  ]
- },
- {
-  "version": "2.32.1",
-  "date": "2026-12-25",
-  "title": "Intervalo no celular e rodada que não trava",
-  "summary": "A janela do intervalo volta a abrir no celular com o campo animado, e uma queda do servidor no fim da rodada não trava mais a liga.",
-  "items": [
-   "Online: no intervalo, o botão diz \"Pronto para o 2º tempo\""
   ]
  }
 ]

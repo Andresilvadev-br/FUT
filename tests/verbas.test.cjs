@@ -101,7 +101,7 @@ test('verbas: nova temporada redefine o teto e zera o movimento', () => {
   assert.equal(me.budgets.spent, 0);
 });
 
-test('verbas online: temporada atual sem teto de contratações e folha +50%; na seguinte, tetos calculados', () => {
+test('verbas online: contratações nunca têm teto; folha +50% na temporada atual e teto pelo porte depois', () => {
   const state = career('verbas-regras');
   const me = state.clubs['bra-1-1'];
   const before = V2.budgetView(state, me.id);
@@ -114,22 +114,17 @@ test('verbas online: temporada atual sem teto de contratações e folha +50%; na
   assert.equal(now.capped, false, 'sem teto de contratações nesta temporada');
   assert.equal(now.transfer, me.budget);
   assert.match(state.news[0].text, /50%/);
-  // Próxima temporada: tetos dos dois lados, proporcionais ao porte e ao caixa.
+  // Próxima temporada: só o teto da folha (pelo porte); contratações continuam usando todo o caixa.
   state.year++; delete me.budgets;
   const next = V2.budgetView(state, me.id);
-  assert.equal(next.capped, true);
-  assert.ok(next.transfer > 0 && next.transfer <= me.budget, 'verba de transferências entre zero e o caixa');
+  assert.equal(next.capped, false, 'sem teto de contratações em nenhuma temporada');
+  assert.equal(next.transfer, me.budget);
   assert.ok(next.wage >= next.payroll, 'teto da folha cobre a folha atual');
-  const club = me; club.budgets = { ...next, year: state.year }; delete club.budgets.capped; delete club.budgets.payroll; delete club.budgets.room; delete club.budgets.cash;
-  const spend = club.budgets.transfer;
-  const player = me.players.find(p => !p.loan); player.contract = 1;
-  club.budgets.wage = 1e12; club.budgets.transfer = 1000;
-  assert.throws(() => V2.renewContract(state, me.id, player.id, 2, { salary: player.salary, years: 2, bonus: 5000 }), /verba de transferências/);
-  club.budgets.transfer = spend;
-  // Pedido de verba de contratações agora existe (antes era recusado).
-  me.budget = 4e8;
-  const answer = V2.askBoardBudget(state, me.id, 'transferencias');
-  assert.equal(answer.kind, 'transferencias');
+  assert.throws(() => V2.askBoardBudget(state, me.id, 'transferencias'), /não há verba a pedir/);
+  // Save com verba antiga: ao abrir, o teto some.
+  me.budgets = { year: state.year, wage: next.wage, transfer: 1000, transferStart: 5000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
+  V2.prepareState(state);
+  assert.equal(V2.budgetView(state, me.id).capped, false);
 });
 
 test('verbas offline: sem regras novas, nada muda', () => {

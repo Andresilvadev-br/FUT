@@ -569,6 +569,8 @@ globalThis.V2 = (() => {
     restoreResultAccess(state);
     migrateOfferDates(state);
     migrateMoney(state);
+    // Verba de transferências saiu de vez: contratações só dependem do caixa (saves com teto ficam sem ele).
+    for (const club of Object.values(state.clubs || {})) if (club.budgets && club.budgets.transfer != null) { delete club.budgets.transfer; delete club.budgets.transferStart; }
     if (state.offers?.length) refreshMarketOffers(state);
     // Saves antigos: copas nacionais chamadas "Copa · País".
     for (const cup of Object.values(state.cups || {})) {
@@ -5195,22 +5197,14 @@ globalThis.V2 = (() => {
      e só sobe numa reunião. spent/sold só registram o movimento da temporada. Clubes da IA seguem as regras antigas. */
   const BUDGET_MEETINGS = 3;
   function isCoachClub(state, clubId) { return state.coaches.some(coach => coach.clubId === clubId); }
-  /* Regras de verba das ligas online (state.budgetRules = { from: ano }): na temporada `from` não há teto de
-     transferências e o teto da folha vale 50% a mais; a partir da seguinte, cada clube recebe tetos calculados pelo porte
-     (folha típica de um clube daquele nível) e pelo caixa livre, para que ricos e pobres tenham verba proporcional. */
+  /* Regras de verba das ligas online (state.budgetRules = { from: ano }): contratações nunca têm teto (só o caixa
+     limita). Na temporada `from` o teto da folha vale 50% a mais; a partir da seguinte, o teto da folha é calculado pelo
+     porte (folha típica de um clube daquele nível). */
   const BUDGET_BOOST = 1.5;
   const capsActive = state => !!state.budgetRules && state.year > state.budgetRules.from;
-  function fairTransfer(club) {
-    const wages = wagesOf(club), typical = typicalPayroll(club), cash = Math.max(0, club.budget);
-    const free = Math.max(0, club.budget - wages * 6);
-    return Math.round(Math.min(cash, Math.max(typical * 4, free * .5 + typical * 10)) / 1e5) * 1e5;
-  }
   function budgetDefaults(state, club) {
     const wages = wagesOf(club), typical = typicalPayroll(club);
-    if (capsActive(state)) {
-      const transfer = fairTransfer(club);
-      return { year: state.year, wage: Math.round(Math.max(wages * 1.1, typical * 1.25) / 1000) * 1000, transfer, transferStart: transfer, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
-    }
+    if (capsActive(state)) return { year: state.year, wage: Math.round(Math.max(wages * 1.1, typical * 1.25) / 1000) * 1000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
     const boost = state.budgetRules && state.year === state.budgetRules.from ? BUDGET_BOOST : 1;
     return { year: state.year, wage: Math.round(Math.max(wages * 1.12, typical * 1.1) * boost / 1000) * 1000, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
   }
@@ -5228,7 +5222,7 @@ globalThis.V2 = (() => {
       else club.budgets = budgetDefaults(state, club);
       names.push(club.name);
     }
-    if (names.length) state.news.unshift({ week: state.week, text: 'Liga: nesta temporada as contratações não têm teto e o teto da folha salarial subiu 50% para todos os treinadores. A partir da próxima, cada diretoria define tetos de transferências e de salários pelo porte e pelo caixa do clube.' });
+    if (names.length) state.news.unshift({ week: state.week, text: 'Liga: as contratações não têm teto (só o caixa limita) e, nesta temporada, o teto da folha salarial subiu 50% para todos os treinadores. A partir da próxima, cada diretoria define o teto da folha pelo porte do clube.' });
     return names;
   }
   function ensureBudgets(state, club) {

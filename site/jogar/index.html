@@ -11608,6 +11608,10 @@ globalThis.V2 = (() => {
     restoreResultAccess(state);
     migrateOfferDates(state);
     migrateMoney(state);
+    for (const club of Object.values(state.clubs || {})) if (club.budgets && club.budgets.transfer != null) {
+      delete club.budgets.transfer;
+      delete club.budgets.transferStart;
+    }
     if ((_a = state.offers) == null ? void 0 : _a.length) refreshMarketOffers(state);
     for (const cup of Object.values(state.cups || {})) {
       if (!cup.phases && !cup.weeks && Number.isInteger(cup.start) && Number.isInteger(cup.interval)) {
@@ -17028,17 +17032,9 @@ globalThis.V2 = (() => {
   }
   const BUDGET_BOOST = 1.5;
   const capsActive = (state) => !!state.budgetRules && state.year > state.budgetRules.from;
-  function fairTransfer(club) {
-    const wages = wagesOf(club), typical = typicalPayroll(club), cash2 = Math.max(0, club.budget);
-    const free = Math.max(0, club.budget - wages * 6);
-    return Math.round(Math.min(cash2, Math.max(typical * 4, free * 0.5 + typical * 10)) / 1e5) * 1e5;
-  }
   function budgetDefaults(state, club) {
     const wages = wagesOf(club), typical = typicalPayroll(club);
-    if (capsActive(state)) {
-      const transfer2 = fairTransfer(club);
-      return { year: state.year, wage: Math.round(Math.max(wages * 1.1, typical * 1.25) / 1e3) * 1e3, transfer: transfer2, transferStart: transfer2, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
-    }
+    if (capsActive(state)) return { year: state.year, wage: Math.round(Math.max(wages * 1.1, typical * 1.25) / 1e3) * 1e3, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
     const boost = state.budgetRules && state.year === state.budgetRules.from ? BUDGET_BOOST : 1;
     return { year: state.year, wage: Math.round(Math.max(wages * 1.12, typical * 1.1) * boost / 1e3) * 1e3, spent: 0, sold: 0, meetings: 0, meetWeek: -9 };
   }
@@ -17057,7 +17053,7 @@ globalThis.V2 = (() => {
       } else club.budgets = budgetDefaults(state, club);
       names.push(club.name);
     }
-    if (names.length) state.news.unshift({ week: state.week, text: "Liga: nesta temporada as contratações não têm teto e o teto da folha salarial subiu 50% para todos os treinadores. A partir da próxima, cada diretoria define tetos de transferências e de salários pelo porte e pelo caixa do clube." });
+    if (names.length) state.news.unshift({ week: state.week, text: "Liga: as contratações não têm teto (só o caixa limita) e, nesta temporada, o teto da folha salarial subiu 50% para todos os treinadores. A partir da próxima, cada diretoria define o teto da folha pelo porte do clube." });
     return names;
   }
   function ensureBudgets(state, club) {
@@ -22240,6 +22236,17 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "2.33.1",
+    date: "2026-12-26",
+    title: "Contratações sem teto de verba",
+    summary: "Online: a verba de transferências que voltava na segunda temporada saiu de vez. Contratar só depende do dinheiro em caixa.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Online: contratações nunca têm teto de verba, em nenhuma temporada; só o caixa limita (o teto da folha salarial continua)"],
+    otimizacoes: [],
+    correcoes: ["Online: a partir da segunda temporada a diretoria voltava a impor uma verba de transferências; ligas em andamento ficam sem esse teto ao abrir"]
+  },
   {
     version: "2.33.0",
     date: "2026-12-26",
@@ -40897,7 +40904,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.33.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.33.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -46332,7 +46339,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "e888d0be5359bb4a";
+  const ENGINE_HASH = "ca5b775e3c6e0fb1";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;

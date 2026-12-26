@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.33.1',
+    date: '2026-12-26',
+    title: "Contratações sem teto de verba",
+    summary: "Online: a verba de transferências que voltava na segunda temporada saiu de vez. Contratar só depende do dinheiro em caixa.",
+    highlights: [],
+    novidades: [],
+    melhorias: ["Online: contratações nunca têm teto de verba, em nenhuma temporada; só o caixa limita (o teto da folha salarial continua)"],
+    otimizacoes: [],
+    correcoes: ["Online: a partir da segunda temporada a diretoria voltava a impor uma verba de transferências; ligas em andamento ficam sem esse teto ao abrir"],
+  },
+  {
     version: '2.33.0',
     date: '2026-12-26',
     title: "Preços e salários mais pé no chão",
