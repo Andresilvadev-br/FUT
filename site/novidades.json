@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.34.0",
+  "date": "2026-12-26",
+  "title": "Capitão, batedores e uniforme reserva",
+  "summary": "Escolha o capitão e quem bate pênalti, falta e cada escanteio, monte o uniforme reserva e jogue no celular sempre em pé, com telas feitas para ele.",
+  "items": [
+   "Escalação: novo menu \"Capitão e bola parada\" com cinco funções: capitão, pênaltis, faltas, escanteio pela direita e escanteio pela esquerda. Cada uma mostra a nota de cada titular naquela cobrança; o Automático põe o melhor em campo",
+   "Quem bate conta no resultado: finalização e frieza no pênalti, técnica na falta direta, cruzamento na bola parada pelos escanteios. O capitão em campo dá até +2 de frieza e concentração ao time; se sair, a braçadeira passa adiante",
+   "No gramado da Escalação, a braçadeira (C) marca o capitão"
+  ]
+ },
+ {
   "version": "2.33.1",
   "date": "2026-12-26",
   "title": "Contratações sem teto de verba",
@@ -27,17 +38,6 @@
   "items": [
    "Online: botão \"Encerrar temporada\" para o dono da liga: o que falta do calendário é simulado na hora (seus jogos com a escalação salva) e a temporada seguinte começa",
    "Online agendado: \"Jogar agora\" e \"Começar próxima temporada\" são só do dono da liga, sem votação dos outros treinadores"
-  ]
- },
- {
-  "version": "2.32.2",
-  "date": "2026-12-26",
-  "title": "Virada de temporada online sem travar",
-  "summary": "No modo agendado, a temporada nova começa de verdade: semanas sem jogo passam na hora e o dono da liga pode jogar agora sozinho.",
-  "items": [
-   "Online agendado: o dono da liga toca em \"Jogar agora\" (ou \"Começar próxima temporada\") e a rodada começa, sem esperar os outros",
-   "Online agendado: quando o cronômetro zera, a partida começa; as semanas sem jogo e a virada de temporada passam no mesmo horário",
-   "Online agendado: temporada encerrada no meio da sessão recomeça no horário seguinte, não no outro dia"
   ]
  }
 ]

@@ -41,6 +41,8 @@ export const COMMANDS = {
   } },
   acceptJob: { offer: 1 }, declineJob: { offer: 1 },
   toggleCallup: { nation: 1 }, autoCallup: { nation: 1 },
+  // Capitão, batedores e uniforme reserva do próprio clube.
+  setSetPiece: { club: 1 }, setAwayKit: { club: 1 },
 };
 const TACTIC_KEYS = ['formation', 'mentality', 'style', 'intensity', 'corridor'];
 // Ausência (Fase 07): sem sinal por 48 h o treinador fica "ausente" (o auxiliar escala e ele não trava a rodada); com

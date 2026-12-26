@@ -1714,7 +1714,10 @@
       const side = ev.side, def = other(side);
       const header = next && next.type === 'shot' && next.side === side && !next.data?.penalty ? P(next.player) : null;
       const taker = P(ev.player) && P(ev.player) !== header ? P(ev.player) : field(side).sort((a, b) => a.f - b.f)[Math.floor(field(side).length / 2)];
-      const top = d.ball.y < 50;
+      // Lado do escanteio: o do motor (revisão 13, com o batedor daquele lado) ou onde a bola saiu. Quem ataca para a
+      // direita (x crescente) tem a esquerda em cima (y pequeno); o visitante, espelhado.
+      const flank = ev.data?.flank;
+      const top = flank ? (flank === 'left') === (side === 'home') : d.ball.y < 50;
       const fx = X(side, 99.2), fy = top ? 1.6 : 98.4;
       // Árbitro no escanteio: na linha da grande área, do lado oposto ao da cobrança, de frente para a pequena área.
       refTo(X(side, 84.5), top ? 66 : 34, 7);

@@ -288,7 +288,8 @@ globalThis.BrasfcMobileHome = (() => {
   const ASKED = 'brasfc-v2:tela-escolhida';
   function askOrientation() {
     const mobile = window.BRASFCMobile;
-    if (!mobile?.setPref || document.querySelector('.mh-ask')) return;
+    // Celular joga sempre em pé: não há o que perguntar (a pergunta fica só para o tablet).
+    if (!mobile?.setPref || mobile.phone || document.querySelector('.mh-ask')) return;
     try { if (localStorage.getItem(ASKED)) return; } catch { return; }
     const phone = (w, h) => '<svg width="' + w + '" height="' + h + '" viewBox="0 0 ' + w + ' ' + h + '" aria-hidden="true"><rect x="2" y="2" width="' + (w - 4) + '" height="' + (h - 4) + '" rx="7" fill="none" stroke="currentColor" stroke-width="2.4"/>' +
       '<rect x="7" y="7" width="' + (w - 14) + '" height="' + (h - 14) + '" rx="3" fill="currentColor" opacity=".22"/></svg>';
@@ -297,7 +298,7 @@ globalThis.BrasfcMobileHome = (() => {
     box.className = 'mh-ask';
     box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-labelledby', 'mh-ask-title');
     box.innerHTML = '<section class="mh-ask-card"><span class="mh-beta">NOVO</span><h2 id="mh-ask-title">Como você quer jogar?</h2>' +
-      '<p>Escolha a posição da tela. Dá para trocar depois em Opções › Tela do celular.' + (web ? ' No navegador o jogo entra em tela cheia para manter a posição.' : '') + '</p>' +
+      '<p>Escolha a posição da tela. Dá para trocar depois em Opções › Tela do tablet.' + (web ? ' No navegador o jogo entra em tela cheia para manter a posição.' : '') + '</p>' +
       '<div class="mh-ask-opts"><button type="button" data-umx-press data-mh-ask="em-pe">' + phone(34, 56) + '<b>Em pé</b><small>Uma coluna, barra embaixo</small></button>' +
       '<button type="button" data-umx-press data-mh-ask="deitada">' + phone(56, 34) + '<b>Deitado</b><small>Mais completo, tela larga</small></button></div></section>';
     box.addEventListener('click', event => {

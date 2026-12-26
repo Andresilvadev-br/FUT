@@ -156,7 +156,7 @@ async function main() {
       if (m.truncated.length) fails.push('texto cortado: ' + m.truncated.slice(0, 4).join(' · '));
       const unreadable = m.tiny.filter(t => parseFloat(t.split(' ').at(-1)) < 10);
       if (unreadable.length) fails.push('letra menor que 10px: ' + unreadable.slice(0, 4).join(' · '));
-      report.screens[screen] = { ok: !fails.length, fails, smallTargets: m.small.length, smallSample: m.small.slice(0, 6), tinyText: m.tiny.length, tinySample: m.tiny.slice(0, 6), required };
+      report.screens[screen] = { ok: !fails.length, fails, smallTargets: m.small.length, smallSample: m.small.slice(0, 80), tinyText: m.tiny.length, tinySample: m.tiny.slice(0, 80), required };
       results.failures += fails.length; results.warnings += (m.small.length ? 1 : 0) + (m.tiny.length ? 1 : 0);
       await page.screenshot({ path: path.join(dir, screen + '.png') });
     };

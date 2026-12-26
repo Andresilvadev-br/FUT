@@ -1,7 +1,7 @@
 /* BRASFC ONLINE · Next Generation — design system próprio do modo online.
    Só vale dentro de .og-shell (Central) e das telas online; a carreira local não usa nada daqui.
    Tokens: superfícies em azul-petróleo escuro, verde-limão como ação, ciano como informação ao vivo. */
-.og-shell, .world-game {
+.og-shell, .world-game, .og-off {
   --og-bg:#08131b; --og-s1:#0e1d27; --og-s2:#132733; --og-s3:#1a3240; --og-line:#223b49; --og-line-2:#2f4c5b;
   --og-ink:#ecf4f6; --og-dim:#97aab6; --og-faint:#6b8190;
   --og-lime:#c4f76a; --og-lime-ink:#14250f; --og-cyan:#4fe3d1; --og-gold:#f2c94c; --og-red:#ff7a6e; --og-amber:#f5b44a;
@@ -709,10 +709,10 @@ html[data-mob] .world-game .standings td:nth-child(2), html[data-mob] .world-gam
 .world-game .og-mkf-go .button.primary { background:var(--og-lime); color:var(--og-lime-ink); border:0; }
 .world-game .og-mkf-go .button.primary small { font-weight:700; color:inherit; opacity:.72; }
 .world-game .og-mkf-go .button:not(.primary) { background:var(--og-s2); border:1px solid var(--og-line-2); color:var(--og-ink); }
-.world-game .og-mkl-active { display:flex; flex-wrap:wrap; gap:6px; padding:0; background:none; border:0; }
-.world-game .og-mk-pager { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:10px; }
-.world-game .og-mk-pager > span { margin-right:auto; color:var(--og-dim); }
-.world-game .og-mk-pager .button { min-width:44px; min-height:44px; }
+:is(.world-game, .og-off) .og-mkl-active { display:flex; flex-wrap:wrap; gap:6px; padding:0; background:none; border:0; }
+:is(.world-game, .og-off) .og-mk-pager { display:flex; align-items:center; justify-content:flex-end; gap:10px; padding-top:10px; }
+:is(.world-game, .og-off) .og-mk-pager > span { margin-right:auto; color:var(--og-dim); }
+:is(.world-game, .og-off) .og-mk-pager .button { min-width:44px; min-height:44px; }
 .world-game .og-market.og-mk-filtering > .og-mkf { flex:none; }
 @media (max-width: 720px) {
   .world-game .og-mk-strip span { padding:6px 10px; min-width:0; }
@@ -736,46 +736,46 @@ html[data-mob] .world-game .standings td:nth-child(2), html[data-mob] .world-gam
 .world-game .og-mk-seg button b { min-width:24px; padding:1px 7px; border-radius:999px; background:#ffffff14; font-size:.74rem; }
 .world-game .og-mk-seg button.on b { background:var(--og-lime); color:var(--og-lime-ink); }
 .world-game .og-mk-seg button:disabled { opacity:.45; cursor:default; }
-.world-game .og-mkl-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
-.world-game .og-mkl-head > span { font-weight:700; }
-.world-game .og-mkl-sort { position:relative; display:flex; align-items:center; color:var(--og-dim); }
-.world-game .og-mkl-sort .icon { position:absolute; left:10px; pointer-events:none; }
-.world-game .og-mkl-sort select { min-height:42px; padding:0 12px 0 32px; font:inherit; font-weight:700; color:var(--og-ink); background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); }
-.world-game .og-mkl-active { display:flex; flex-wrap:wrap; gap:6px; padding:0; background:none; border:0; }
-.world-game .og-tag.warn { background:#f5b44a1f; color:var(--og-amber); }
-.world-game .og-mkl-table { border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); overflow:hidden; }
-.world-game .og-mkl-cols, .world-game .og-mkr { display:grid; grid-template-columns:44px minmax(0,1fr) 58px 52px 54px 86px; align-items:center; column-gap:8px; }
-.world-game .og-mkl-cols { padding:8px 10px; font-size:.7rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--og-dim); border-bottom:1px solid var(--og-line); }
-.world-game .og-mkl-cols > span:first-child { grid-column:1 / 3; }
-.world-game .og-mkl-cols .on { color:var(--og-ink); text-align:center; }
-.world-game .og-mkl-cols > span:last-child { text-align:right; }
-.world-game .og-mkl { list-style:none; margin:0; padding:0; }
-.world-game .og-mkl li + li { border-top:1px solid #ffffff0a; }
-.world-game .og-mkr { width:100%; min-height:62px; padding:8px 10px; text-align:left; font:inherit; color:var(--og-ink); background:none; border:0; cursor:pointer; animation:ogRise .24s var(--og-ease) both; }
-.world-game .og-mkr:hover, .world-game .og-mkr:focus-visible { background:#ffffff08; }
-.world-game .og-mkr.watched { box-shadow:inset 3px 0 var(--og-gold); }
-.world-game .og-mkr-pos .pos-tag { min-width:38px; }
-.world-game .og-mkr-who { display:grid; gap:3px; min-width:0; }
-.world-game .og-mkr-who > b { display:flex; align-items:center; gap:6px; min-width:0; font-size:.98rem; }
-.world-game .og-mkr-who > b > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.world-game .og-mkr-who > b .icon { flex:none; color:#ff6a5c; fill:#ff6a5c; }
-.world-game .og-mkr-nat { flex:none; padding:1px 4px; border-radius:4px; background:#ffffff14; font-style:normal; font-size:.62rem; letter-spacing:.04em; color:var(--og-dim); }
-.world-game .og-mkr-eye { flex:none; font-style:normal; color:var(--og-gold); font-size:.6rem; }
-.world-game .og-mkr-who > small { display:flex; align-items:center; gap:6px; min-width:0; color:var(--og-dim); font-size:.82rem; }
-.world-game .og-mkr-who > small span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.world-game .og-mkr-who > small .crest { flex:none; }
-.world-game .og-mkr-age { display:grid; gap:2px; }
-.world-game .og-mkr-age b { font-weight:600; } .world-game .og-mkr-age.old b { color:var(--og-amber); } .world-game .og-mkr-age.young b { color:var(--og-cyan); }
-.world-game .og-mkr-age small { color:var(--og-dim); font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.world-game .og-mkr-ga { display:grid; grid-template-columns:1fr 1fr; text-align:center; font-variant-numeric:tabular-nums; }
-.world-game .og-mkr-ga b { font-weight:600; }
-.world-game .og-mkr-ovr { align-self:stretch; display:grid; place-items:center; margin-block:-8px; background:#ffffff07; }
-.world-game .og-mkr-ovr b { font-size:1.2rem; font-weight:900; font-variant-numeric:tabular-nums; }
-.world-game .og-mkr-val { display:grid; justify-items:end; gap:2px; min-width:0; }
-.world-game .og-mkr-val b { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
-.world-game .og-mkr-val b.free { color:var(--og-lime); }
-.world-game .og-mkr-val small { color:var(--og-dim); font-size:.7rem; white-space:nowrap; }
-.world-game .og-mkr-val .og-tag { padding:1px 6px; font-size:.66rem; }
+:is(.world-game, .og-off) .og-mkl-head { display:flex; align-items:center; justify-content:space-between; gap:10px; }
+:is(.world-game, .og-off) .og-mkl-head > span { font-weight:700; }
+:is(.world-game, .og-off) .og-mkl-sort { position:relative; display:flex; align-items:center; color:var(--og-dim); }
+:is(.world-game, .og-off) .og-mkl-sort .icon { position:absolute; left:10px; pointer-events:none; }
+:is(.world-game, .og-off) .og-mkl-sort select { min-height:42px; padding:0 12px 0 32px; font:inherit; font-weight:700; color:var(--og-ink); background:var(--og-s2); border:1px solid var(--og-line-2); border-radius:var(--og-r2); }
+:is(.world-game, .og-off) .og-mkl-active { display:flex; flex-wrap:wrap; gap:6px; padding:0; background:none; border:0; }
+:is(.world-game, .og-off) .og-tag.warn { background:#f5b44a1f; color:var(--og-amber); }
+:is(.world-game, .og-off) .og-mkl-table { border-radius:var(--og-r3); background:var(--og-s1); border:1px solid var(--og-line); overflow:hidden; }
+:is(.world-game, .og-off) .og-mkl-cols, :is(.world-game, .og-off) .og-mkr { display:grid; grid-template-columns:44px minmax(0,1fr) 58px 52px 54px 86px; align-items:center; column-gap:8px; }
+:is(.world-game, .og-off) .og-mkl-cols { padding:8px 10px; font-size:.7rem; font-weight:800; letter-spacing:.08em; text-transform:uppercase; color:var(--og-dim); border-bottom:1px solid var(--og-line); }
+:is(.world-game, .og-off) .og-mkl-cols > span:first-child { grid-column:1 / 3; }
+:is(.world-game, .og-off) .og-mkl-cols .on { color:var(--og-ink); text-align:center; }
+:is(.world-game, .og-off) .og-mkl-cols > span:last-child { text-align:right; }
+:is(.world-game, .og-off) .og-mkl { list-style:none; margin:0; padding:0; }
+:is(.world-game, .og-off) .og-mkl li + li { border-top:1px solid #ffffff0a; }
+:is(.world-game, .og-off) .og-mkr { width:100%; min-height:62px; padding:8px 10px; text-align:left; font:inherit; color:var(--og-ink); background:none; border:0; cursor:pointer; animation:ogRise .24s var(--og-ease) both; }
+:is(.world-game, .og-off) .og-mkr:hover, :is(.world-game, .og-off) .og-mkr:focus-visible { background:#ffffff08; }
+:is(.world-game, .og-off) .og-mkr.watched { box-shadow:inset 3px 0 var(--og-gold); }
+:is(.world-game, .og-off) .og-mkr-pos .pos-tag { min-width:38px; }
+:is(.world-game, .og-off) .og-mkr-who { display:grid; gap:3px; min-width:0; }
+:is(.world-game, .og-off) .og-mkr-who > b { display:flex; align-items:center; gap:6px; min-width:0; font-size:.98rem; }
+:is(.world-game, .og-off) .og-mkr-who > b > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:is(.world-game, .og-off) .og-mkr-who > b .icon { flex:none; color:#ff6a5c; fill:#ff6a5c; }
+:is(.world-game, .og-off) .og-mkr-nat { flex:none; padding:1px 4px; border-radius:4px; background:#ffffff14; font-style:normal; font-size:.62rem; letter-spacing:.04em; color:var(--og-dim); }
+:is(.world-game, .og-off) .og-mkr-eye { flex:none; font-style:normal; color:var(--og-gold); font-size:.6rem; }
+:is(.world-game, .og-off) .og-mkr-who > small { display:flex; align-items:center; gap:6px; min-width:0; color:var(--og-dim); font-size:.82rem; }
+:is(.world-game, .og-off) .og-mkr-who > small span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+:is(.world-game, .og-off) .og-mkr-who > small .crest { flex:none; }
+:is(.world-game, .og-off) .og-mkr-age { display:grid; gap:2px; }
+:is(.world-game, .og-off) .og-mkr-age b { font-weight:600; } :is(.world-game, .og-off) .og-mkr-age.old b { color:var(--og-amber); } :is(.world-game, .og-off) .og-mkr-age.young b { color:var(--og-cyan); }
+:is(.world-game, .og-off) .og-mkr-age small { color:var(--og-dim); font-size:.72rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+:is(.world-game, .og-off) .og-mkr-ga { display:grid; grid-template-columns:1fr 1fr; text-align:center; font-variant-numeric:tabular-nums; }
+:is(.world-game, .og-off) .og-mkr-ga b { font-weight:600; }
+:is(.world-game, .og-off) .og-mkr-ovr { align-self:stretch; display:grid; place-items:center; margin-block:-8px; background:#ffffff07; }
+:is(.world-game, .og-off) .og-mkr-ovr b { font-size:1.2rem; font-weight:900; font-variant-numeric:tabular-nums; }
+:is(.world-game, .og-off) .og-mkr-val { display:grid; justify-items:end; gap:2px; min-width:0; }
+:is(.world-game, .og-off) .og-mkr-val b { font-weight:700; font-variant-numeric:tabular-nums; white-space:nowrap; }
+:is(.world-game, .og-off) .og-mkr-val b.free { color:var(--og-lime); }
+:is(.world-game, .og-off) .og-mkr-val small { color:var(--og-dim); font-size:.7rem; white-space:nowrap; }
+:is(.world-game, .og-off) .og-mkr-val .og-tag { padding:1px 6px; font-size:.66rem; }
 @media (max-width: 720px) {
   .world-game .og-market > .board-head { display:none; }
   .world-game .og-market.og-page { gap:10px; }
@@ -1019,66 +1019,66 @@ html[data-mob] .og-feed .og-chips { flex-wrap:wrap; overflow:visible; -webkit-ma
 .og-club-v3 .og-club-main > .og-cols { grid-template-columns:repeat(auto-fit, minmax(min(420px, 100%), 1fr)); }
 
 /* ---------- Mercado: linha (computador) e card (celular), sem cortar nenhum texto ---------- */
-.world-game .og-mkr { grid-template-areas:"pos who age ga ovr val" "pos who age ga ovr note"; grid-template-columns:44px minmax(0,1fr) 72px 60px 54px 104px; grid-template-rows:auto auto; row-gap:3px; }
-.world-game .og-mkl-cols { grid-template-columns:44px minmax(0,1fr) 72px 60px 54px 104px; }
-.world-game .og-mkr > .og-mkr-pos { grid-area:pos; } .world-game .og-mkr > .og-mkr-who { grid-area:who; } .world-game .og-mkr > .og-mkr-age { grid-area:age; }
-.world-game .og-mkr > .og-mkr-ga { grid-area:ga; } .world-game .og-mkr > .og-mkr-ovr { grid-area:ovr; margin-block:-8px; } .world-game .og-mkr > .og-mkr-val { grid-area:val; } .world-game .og-mkr > .og-mkr-note { grid-area:note; justify-self:end; }
-.world-game .og-mkr-who > b > span, .world-game .og-mkr-who > small span, .world-game .og-mkr-age small { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
-.world-game .og-mkr-ga i { font-style:normal; position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
-.world-game .og-mkr-ovr small { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
-.world-game .og-mkr > .og-mkr-ovr { position:relative; }
-.world-game .og-mkr:not(:has(.og-mkr-note)) { grid-template-areas:"pos who age ga ovr val" "pos who age ga ovr val"; }
-.world-game .og-mkr-note .og-tag { white-space:nowrap; }
+:is(.world-game, .og-off) .og-mkr { grid-template-areas:"pos who age ga ovr val" "pos who age ga ovr note"; grid-template-columns:44px minmax(0,1fr) 72px 60px 54px 104px; grid-template-rows:auto auto; row-gap:3px; }
+:is(.world-game, .og-off) .og-mkl-cols { grid-template-columns:44px minmax(0,1fr) 72px 60px 54px 104px; }
+:is(.world-game, .og-off) .og-mkr > .og-mkr-pos { grid-area:pos; } :is(.world-game, .og-off) .og-mkr > .og-mkr-who { grid-area:who; } :is(.world-game, .og-off) .og-mkr > .og-mkr-age { grid-area:age; }
+:is(.world-game, .og-off) .og-mkr > .og-mkr-ga { grid-area:ga; } :is(.world-game, .og-off) .og-mkr > .og-mkr-ovr { grid-area:ovr; margin-block:-8px; } :is(.world-game, .og-off) .og-mkr > .og-mkr-val { grid-area:val; } :is(.world-game, .og-off) .og-mkr > .og-mkr-note { grid-area:note; justify-self:end; }
+:is(.world-game, .og-off) .og-mkr-who > b > span, :is(.world-game, .og-off) .og-mkr-who > small span, :is(.world-game, .og-off) .og-mkr-age small { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
+:is(.world-game, .og-off) .og-mkr-ga i { font-style:normal; position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+:is(.world-game, .og-off) .og-mkr-ovr small { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); }
+:is(.world-game, .og-off) .og-mkr > .og-mkr-ovr { position:relative; }
+:is(.world-game, .og-off) .og-mkr:not(:has(.og-mkr-note)) { grid-template-areas:"pos who age ga ovr val" "pos who age ga ovr val"; }
+:is(.world-game, .og-off) .og-mkr-note .og-tag { white-space:nowrap; }
 /* Celular (ou janela estreita): card de 4 linhas. */
-@media (max-width:700px) { .world-game .og-mkl-table .og-mkl-cols { display:none; } }
-html[data-mob] .world-game .og-mkl-cols { display:none; }
+@media (max-width:700px) { :is(.world-game, .og-off) .og-mkl-table .og-mkl-cols { display:none; } }
+html[data-mob] :is(.world-game, .og-off) .og-mkl-cols { display:none; }
 @media (max-width:700px) {
-  .world-game .og-mkr, .world-game .og-mkr:not(:has(.og-mkr-note)) { grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto; grid-template-areas:"pos name ovr" "club club age" "val val ga" "note note note"; row-gap:6px; column-gap:10px; padding:12px; min-height:0; }
+  :is(.world-game, .og-off) .og-mkr, :is(.world-game, .og-off) .og-mkr:not(:has(.og-mkr-note)) { grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto; grid-template-areas:"pos name ovr" "club club age" "val val ga" "note note note"; row-gap:6px; column-gap:10px; padding:12px; min-height:0; }
 }
-html[data-mob] .world-game .og-mkr, html[data-mob] .world-game .og-mkr:not(:has(.og-mkr-note)) { grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto; grid-template-areas:"pos name ovr" "club club age" "val val ga" "note note note"; row-gap:6px; column-gap:10px; padding:12px; min-height:0; }
-.world-game .og-mkr :is(.og-mkr-who) { min-width:0; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr, html[data-mob] :is(.world-game, .og-off) .og-mkr:not(:has(.og-mkr-note)) { grid-template-columns:auto minmax(0,1fr) auto; grid-template-rows:auto; grid-template-areas:"pos name ovr" "club club age" "val val ga" "note note note"; row-gap:6px; column-gap:10px; padding:12px; min-height:0; }
+:is(.world-game, .og-off) .og-mkr :is(.og-mkr-who) { min-width:0; }
 @media (max-width:700px) {
-  .world-game .og-mkr .og-mkr-who { display:contents; }
-  .world-game .og-mkr .og-mkr-who > b { grid-area:name; align-self:center; font-size:1rem; }
-  .world-game .og-mkr .og-mkr-who > small { grid-area:club; font-size:.84rem; }
-  .world-game .og-mkr .og-mkr-ovr { grid-area:ovr; margin:0; padding:4px 10px; border-radius:10px; background:#ffffff0d; display:flex; align-items:baseline; gap:6px; align-self:center; }
-  .world-game .og-mkr .og-mkr-ovr small { position:static; width:auto; height:auto; clip:auto; color:var(--og-dim); font-size:.72rem; font-weight:700; }
-  .world-game .og-mkr .og-mkr-ovr b { font-size:1.1rem; }
-  .world-game .og-mkr .og-mkr-age { grid-area:age; display:flex; align-items:baseline; gap:6px; justify-content:end; text-align:right; }
-  .world-game .og-mkr .og-mkr-age small { display:inline; font-size:.74rem; }
-  .world-game .og-mkr .og-mkr-val { grid-area:val; display:flex; flex-wrap:wrap; align-items:baseline; justify-items:start; column-gap:8px; row-gap:2px; padding-top:6px; border-top:1px solid #ffffff0d; }
-  .world-game .og-mkr .og-mkr-val b { font-size:1rem; }
-  .world-game .og-mkr .og-mkr-val small { font-size:.8rem; }
-  .world-game .og-mkr .og-mkr-ga { grid-area:ga; display:flex; gap:10px; align-self:end; padding-top:6px; border-top:1px solid #ffffff0d; color:var(--og-dim); font-size:.84rem; }
-  .world-game .og-mkr .og-mkr-ga i { position:static; width:auto; height:auto; clip:auto; margin-right:3px; color:var(--og-faint); font-weight:800; }
-  .world-game .og-mkr .og-mkr-note { grid-area:note; justify-self:start; }
-  .world-game .og-mkr .og-mkr-note .og-tag { font-size:.74rem; padding:3px 9px; }
-  .world-game .og-mkr .og-mkr-pos .pos-tag { min-width:34px; font-size:.75rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-who { display:contents; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-who > b { grid-area:name; align-self:center; font-size:1rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-who > small { grid-area:club; font-size:.84rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-ovr { grid-area:ovr; margin:0; padding:4px 10px; border-radius:10px; background:#ffffff0d; display:flex; align-items:baseline; gap:6px; align-self:center; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-ovr small { position:static; width:auto; height:auto; clip:auto; color:var(--og-dim); font-size:.72rem; font-weight:700; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-ovr b { font-size:1.1rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-age { grid-area:age; display:flex; align-items:baseline; gap:6px; justify-content:end; text-align:right; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-age small { display:inline; font-size:.74rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-val { grid-area:val; display:flex; flex-wrap:wrap; align-items:baseline; justify-items:start; column-gap:8px; row-gap:2px; padding-top:6px; border-top:1px solid #ffffff0d; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-val b { font-size:1rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-val small { font-size:.8rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-ga { grid-area:ga; display:flex; gap:10px; align-self:end; padding-top:6px; border-top:1px solid #ffffff0d; color:var(--og-dim); font-size:.84rem; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-ga i { position:static; width:auto; height:auto; clip:auto; margin-right:3px; color:var(--og-faint); font-weight:800; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-note { grid-area:note; justify-self:start; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-note .og-tag { font-size:.74rem; padding:3px 9px; }
+  :is(.world-game, .og-off) .og-mkr .og-mkr-pos .pos-tag { min-width:34px; font-size:.75rem; }
 }
-html[data-mob] .world-game .og-mkr .og-mkr-who { display:contents; }
-html[data-mob] .world-game .og-mkr .og-mkr-who > b { grid-area:name; align-self:center; font-size:1rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-who > small { grid-area:club; font-size:.84rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-ovr { grid-area:ovr; margin:0; padding:4px 10px; border-radius:10px; background:#ffffff0d; display:flex; align-items:baseline; gap:6px; align-self:center; }
-html[data-mob] .world-game .og-mkr .og-mkr-ovr small { position:static; width:auto; height:auto; clip:auto; color:var(--og-dim); font-size:.72rem; font-weight:700; }
-html[data-mob] .world-game .og-mkr .og-mkr-ovr b { font-size:1.1rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-age { grid-area:age; display:flex; align-items:baseline; gap:6px; justify-content:end; text-align:right; }
-html[data-mob] .world-game .og-mkr .og-mkr-age small { display:inline; font-size:.74rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-val { grid-area:val; display:flex; flex-wrap:wrap; align-items:baseline; justify-items:start; column-gap:8px; row-gap:2px; padding-top:6px; border-top:1px solid #ffffff0d; }
-html[data-mob] .world-game .og-mkr .og-mkr-val b { font-size:1rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-val small { font-size:.8rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-ga { grid-area:ga; display:flex; gap:10px; align-self:end; padding-top:6px; border-top:1px solid #ffffff0d; color:var(--og-dim); font-size:.84rem; }
-html[data-mob] .world-game .og-mkr .og-mkr-ga i { position:static; width:auto; height:auto; clip:auto; margin-right:3px; color:var(--og-faint); font-weight:800; }
-html[data-mob] .world-game .og-mkr .og-mkr-note { grid-area:note; justify-self:start; }
-html[data-mob] .world-game .og-mkr .og-mkr-note .og-tag { font-size:.74rem; padding:3px 9px; }
-html[data-mob] .world-game .og-mkr .og-mkr-pos .pos-tag { min-width:34px; font-size:.75rem; }
-html[data-mob="land"] .world-game .og-mkl { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
-html[data-mob="land"] .world-game .og-mkl li + li { border-top:0; }
-html[data-mob="land"] .world-game .og-mkl li { border-bottom:1px solid #ffffff0a; }
-html[data-mob="land"] .world-game .og-mkl li:nth-child(odd) { border-right:1px solid #ffffff0a; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-who { display:contents; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-who > b { grid-area:name; align-self:center; font-size:1rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-who > small { grid-area:club; font-size:.84rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-ovr { grid-area:ovr; margin:0; padding:4px 10px; border-radius:10px; background:#ffffff0d; display:flex; align-items:baseline; gap:6px; align-self:center; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-ovr small { position:static; width:auto; height:auto; clip:auto; color:var(--og-dim); font-size:.72rem; font-weight:700; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-ovr b { font-size:1.1rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-age { grid-area:age; display:flex; align-items:baseline; gap:6px; justify-content:end; text-align:right; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-age small { display:inline; font-size:.74rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-val { grid-area:val; display:flex; flex-wrap:wrap; align-items:baseline; justify-items:start; column-gap:8px; row-gap:2px; padding-top:6px; border-top:1px solid #ffffff0d; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-val b { font-size:1rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-val small { font-size:.8rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-ga { grid-area:ga; display:flex; gap:10px; align-self:end; padding-top:6px; border-top:1px solid #ffffff0d; color:var(--og-dim); font-size:.84rem; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-ga i { position:static; width:auto; height:auto; clip:auto; margin-right:3px; color:var(--og-faint); font-weight:800; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-note { grid-area:note; justify-self:start; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-note .og-tag { font-size:.74rem; padding:3px 9px; }
+html[data-mob] :is(.world-game, .og-off) .og-mkr .og-mkr-pos .pos-tag { min-width:34px; font-size:.75rem; }
+html[data-mob="land"] :is(.world-game, .og-off) .og-mkl { display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); }
+html[data-mob="land"] :is(.world-game, .og-off) .og-mkl li + li { border-top:0; }
+html[data-mob="land"] :is(.world-game, .og-off) .og-mkl li { border-bottom:1px solid #ffffff0a; }
+html[data-mob="land"] :is(.world-game, .og-off) .og-mkl li:nth-child(odd) { border-right:1px solid #ffffff0a; }
 /* Faixas de filtros e abas: no celular quebram linha em vez de sumir na borda. */
 html[data-mob] .world-game .og-chips { flex-wrap:wrap; overflow:visible; -webkit-mask-image:none; mask-image:none; padding-right:0; }
-@media (max-width:700px) { .world-game .og-mkr:not(:has(.og-mkr-note)) { grid-template-areas:"pos name ovr" "club club age" "val val ga"; } }
-html[data-mob] .world-game .og-mkr:not(:has(.og-mkr-note)) { grid-template-areas:"pos name ovr" "club club age" "val val ga"; }
+@media (max-width:700px) { :is(.world-game, .og-off) .og-mkr:not(:has(.og-mkr-note)) { grid-template-areas:"pos name ovr" "club club age" "val val ga"; } }
+html[data-mob] :is(.world-game, .og-off) .og-mkr:not(:has(.og-mkr-note)) { grid-template-areas:"pos name ovr" "club club age" "val val ga"; }
 /* Escalação no celular: escalações salvas em bloco próprio (campo de nome inteiro) e lista vazia compacta. */
 html[data-mob] .world-game .field.presets { grid-column:1 / -1; display:grid; gap:8px; }
 html[data-mob] .world-game .field.presets .preset-save { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; width:100%; }
@@ -1093,7 +1093,7 @@ html[data-mob] .world-game .ct-page .board-head .tabs .button:last-child:nth-chi
 html[data-mob] .world-game .og-teams .tv-left { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px,1fr)); gap:8px; }
 html[data-mob] .world-game .og-teams .og-tv-club { grid-column:1 / -1; }
 /* Sem reticências: textos quebram linha onde faltaria espaço (auditoria de truncamento). */
-.world-game .og-feature-top .og-tag { white-space:normal; overflow:visible; text-overflow:clip; max-width:100%; }
+:is(.world-game, .og-off) .og-feature-top .og-tag { white-space:normal; overflow:visible; text-overflow:clip; max-width:100%; }
 .world-game .og-match-when small, .world-game .og-match-rival b, .world-game .og-match-rival small { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; line-height:1.2; }
 .world-game .og-kpis b { white-space:normal; overflow:visible; text-overflow:clip; overflow-wrap:anywhere; }
 .world-game .og-kpis b em { white-space:nowrap; }
@@ -1129,11 +1129,15 @@ html[data-mob] .world-game .pitch .gp-name { border-radius:8px; }
   .og-form-dot, .levels .level b, .levels .level i, .levels .level small, .fin-budget small, .grid-table th, .gp-name,
   .fin-budget li span, .rk-name small, .world-game-brand span, td.name .chip, .preset-row small, .og-risk small, .og-match-comp,
   .fin-budget-board small, .fin-kpi small, .gp-status, .card-mark, .squad-table th
-) { font-size:10.5px !important; }
-:is(.world-game, html.online-career .modal-back) :is(.gp-pos, .gp-meta, .gp-meta span) { font-size:10.5px !important; }
+) { font-size:var(--og-min-label, 10.5px) !important; }
+:is(.world-game, html.online-career .modal-back) :is(.gp-pos, .gp-meta, .gp-meta span) { font-size:var(--og-min-pitch, 10.5px) !important; }
+/* Celular: o piso sobe para 12 px (rótulos) e 11 px (nomes e números sobre o campo). */
+html[data-mob] { --og-min-label:12px; --og-min-pitch:11px; }
 /* KPIs no celular estreito: cada caixa com largura para o rótulo inteiro ("Aproveitamento"). */
 html.online-career[data-mob="port"] .world-game .og-kpis:not(.og-kpis-5) { grid-template-columns:repeat(auto-fit, minmax(min(118px,100%),1fr)); }
 .world-game .og-kpis small { overflow-wrap:anywhere; }
 /* Etiquetas de situação (suspenso, lesionado) na linha do elenco: quebram para a linha de baixo em vez de vazar. */
 .world-game .squad-table .chip { white-space:normal; display:inline-block; max-width:100%; vertical-align:middle; }
 .world-game .pitch .gp-status { white-space:normal; text-align:center; line-height:1.1; }
+/* Cabeçalhos de tabela no celular: 11 px e sem espaçamento extra, para "Overall" e "Energia" não se encostarem. */
+html[data-mob] :is(.world-game, .og-shell, html.online-career .modal-back) :is(.squad-table th, .squad-table th button.sort, .grid-table th) { font-size:11px !important; letter-spacing:.01em !important; }

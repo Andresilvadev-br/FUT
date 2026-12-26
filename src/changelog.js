@@ -3,6 +3,31 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.34.0',
+    date: '2026-12-26',
+    title: "Capitão, batedores e uniforme reserva",
+    summary: "Escolha o capitão e quem bate pênalti, falta e cada escanteio, monte o uniforme reserva e jogue no celular sempre em pé, com telas feitas para ele.",
+    highlights: [],
+    novidades: [
+      "Escalação: novo menu \"Capitão e bola parada\" com cinco funções: capitão, pênaltis, faltas, escanteio pela direita e escanteio pela esquerda. Cada uma mostra a nota de cada titular naquela cobrança; o Automático põe o melhor em campo",
+      "Quem bate conta no resultado: finalização e frieza no pênalti, técnica na falta direta, cruzamento na bola parada pelos escanteios. O capitão em campo dá até +2 de frieza e concentração ao time; se sair, a braçadeira passa adiante",
+      "No gramado da Escalação, a braçadeira (C) marca o capitão",
+      "Uniforme reserva: escolha a cor da camisa e do detalhe. Fora de casa, o time entra com ele quando a camisa titular se confunde com a do mandante",
+      "Na partida, o escanteio sai pelo lado sorteado e quem cobra é o batedor daquele lado (aparece no lance)",
+      "Celular só em pé: a tela não gira mais; se o aparelho for deitado, um aviso pede para voltar à vertical. No tablet a escolha continua em Opções"
+    ],
+    melhorias: [
+      "Celular: o Mercado da carreira offline usa a mesma lista em cartões do online, sem cabeçalhos encavalados nem nomes cortados",
+      "Celular: Elenco com o painel do clube em um cartão que abre e fecha no topo, e as colunas da tabela de volta",
+      "Celular em pé: Escalação, Times e trocas na partida com o campo vertical, maior e sem nomes encavalados",
+      "Celular: botões, abas, cabeçalhos de tabela e links com área de toque de 44 px; letras pequenas sobem para 11–12 px"
+    ],
+    otimizacoes: [],
+    correcoes: [
+      "Online no celular: cabeçalhos \"Overall\" e \"Energia\" do Elenco não se encostam mais"
+    ],
+  },
+  {
     version: '2.33.1',
     date: '2026-12-26',
     title: "Contratações sem teto de verba",

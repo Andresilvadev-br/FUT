@@ -252,3 +252,18 @@ test('cores de uniformes: extração antes do jogo e reserva real para visitante
   const fallback=UP.kitPair(UP.palette(flamengo,red),UP.palette(sport,red));
   assert.notEqual(fallback.away,red.a);
 });
+
+test('uniforme reserva escolhido pelo treinador entra quando a camisa titular se confunde com a do mandante', () => {
+  const home = UP.palette({ id: 'a', color: '#d7263d' }, null);
+  const clash = { id: 'b', color: '#c41f30', kit2: { a: '#f4d03f', b: '#0f2a5c' } };
+  const pair = UP.kitPair(home, UP.palette(clash, null));
+  assert.equal(pair.away, '#f4d03f');
+  assert.equal(pair.awayIndex, 2);
+  assert.equal(pair.awayLook.b, '#0f2a5c');
+  // Sem conflito de cores, o visitante joga com a titular.
+  const calm = UP.kitPair(UP.palette({ id: 'c', color: '#f4f4f2' }, null), UP.palette(clash, null));
+  assert.equal(calm.away, '#c41f30');
+  // Sem reserva escolhido: um automático que contraste (como antes).
+  const auto = UP.kitPair(home, UP.palette({ id: 'd', color: '#c41f30' }, null));
+  assert.notEqual(auto.away, '#c41f30');
+});

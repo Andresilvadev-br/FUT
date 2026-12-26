@@ -52,6 +52,8 @@ export interface TeamTactic {
 	roles?: RoleId[];
 	freedom?: number;
 	captains?: string[];
+	/** Batedores escolhidos pelo treinador (ids). Ausente, fora de campo ou expulso = o melhor em campo bate. */
+	takers?: { penalty?: string; freeKick?: string; cornerRight?: string; cornerLeft?: string };
 	playerOrders?: PlayerOrders;
 }
 

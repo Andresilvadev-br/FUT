@@ -18,4 +18,4 @@ export { bestEleven, bestBench, lineupScore, slotValue, slotFit, positionExecuti
 export { initialTacticalState, learnFromMatch, syncSquad, teamMastery, engineFamiliarity, sanitizeTacticalState } from '#lib/domain/tactical.ts';
 export { sanitizeInstructions, overridesOf, valueAt, optionIndex } from '#lib/engine/instructions.ts';
 export { PLAYER_ORDERS, isPlayerOrder, fitsOrder } from '#lib/domain/player-orders.ts';
-export { level5, loadAdjustedPlan, matchEngineRules, simulateFastModel, shootoutFromPlayers } from './v2-football.ts';
+export { level5, loadAdjustedPlan, matchEngineRules, simulateFastModel, shootoutFromPlayers, TAKER_SCORE, takerOf } from './v2-football.ts';

@@ -16,6 +16,8 @@ export interface FixtureContext {
   calmCards?: boolean;
   shortStoppage?: boolean;
   realisticShots?: boolean;
+  /** Revisão 13: capitão e batedores escolhidos pelo treinador contam no lance. */
+  setPieces?: boolean;
   projection?: 'initial' | 'measured' | 'territorial';
   country?: string;
   tier?: number;
@@ -132,6 +134,34 @@ export type FastEvent = { type: 'goal' | 'yellow' | 'red' | 'injury' | 'penalty_
 type FastStats = { shots: number; onTarget: number; xg: number; fouls: number; corners: number; yellows: number; reds: number; penalties: number; injuries: number; possession: number };
 const empty = (): FastStats => ({ shots: 0, onTarget: 0, xg: 0, fouls: 0, corners: 0, yellows: 0, reds: 0, penalties: 0, injuries: 0, possession: 0 });
 
+type TakerKind = 'penalty' | 'freeKick' | 'cornerRight' | 'cornerLeft';
+type Athlete = TeamSetup['players'][number];
+/**
+ * Nota de cada cobrança (0–100). Pênalti: finalização e frieza. Falta direta: técnica, finalização e frieza.
+ * Escanteio: cruzamento, técnica e passe.
+ */
+export const TAKER_SCORE: Record<TakerKind, (player: Athlete) => number> = {
+  penalty: ({ attributes: a }) => (a.finalizacao + a.compostura) / 2,
+  freeKick: ({ attributes: a }) => (a.tecnica * 2 + a.finalizacao + a.compostura) / 4,
+  cornerRight: ({ attributes: a }) => (a.cruzamento * 2 + a.tecnica + a.passe) / 4,
+  cornerLeft: ({ attributes: a }) => (a.cruzamento * 2 + a.tecnica + a.passe) / 4,
+};
+/** O escolhido pelo treinador, se estiver na lista; senão o de melhor nota (goleiro só se for o escolhido). */
+export function takerOf<T extends Athlete>(players: T[], chosen: string | undefined, kind: TakerKind): T | undefined {
+  const own = chosen ? players.find(player => player.id === chosen) : undefined;
+  if (own) return own;
+  const score = TAKER_SCORE[kind];
+  return players.filter(player => player.position !== 'GOL').reduce<T | undefined>((top, player) => !top || score(player) > score(top) ? player : top, undefined);
+}
+/** Qualidade de quem cobra, entre os titulares em campo. Escanteio: a média dos dois lados. */
+export function takerSkill(setup: TeamSetup, kind: 'penalty' | 'freeKick' | 'corner') {
+  const lineup = new Set(setup.tactic.lineup.filter(Boolean));
+  const field = setup.players.filter(player => lineup.has(player.id));
+  const kinds: TakerKind[] = kind === 'corner' ? ['cornerRight', 'cornerLeft'] : [kind];
+  const notes = kinds.map(k => { const player = takerOf(field, setup.tactic.takers?.[k], k); return player ? TAKER_SCORE[k](player) : null; }).filter((n): n is number => n !== null);
+  return notes.length ? notes.reduce((a, b) => a + b, 0) / notes.length : null;
+}
+
 /** Partida rápida em blocos de jogo. Cada gol sai de uma finalização amostrada, com qualidade e alvo. */
 export function createFastSimulation(seed: number, context: FixtureContext = {}, record?: (event: FastEvent) => void) {
   const sides = ['home', 'away'] as const;
@@ -146,7 +176,8 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
   const score = { home: 0, away: 0 };
   const stats = { home: empty(), away: empty() };
   const events: FastEvent[] = [];
-  const emit = (event: FastEvent) => { if (record) record(event); else events.push(event); };
+  // O registro pode devolver um fator para a conversão do chute (falta direta cobrada pelo batedor, revisão 13).
+  const emit = (event: FastEvent): number | void => { if (record) return record(event); events.push(event); };
   const homeAdvantage = context.homeAdvantage !== false ? .095 : 0;
   const ceiling = territorial ? .63 : measuredPace ? .72 : unified ? .66 : .78;
   let setups: Record<Side, TeamSetup>;
@@ -212,7 +243,10 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
           const attack = projectPossession(rng, finish, marking, counter, start >= 60 ? goalDiff : 0,
             record ? outcome => emit({ type: outcome, minute: start + minutes, side }) : undefined, !!context.realisticShots);
           if (attack) {
-            const setPieces = record && corners > 0 && chances.length === 0 ? 1 + ((setups[side].familiarity?.setPieces ?? 60) - 60) * .008 : 1;
+            // Bola parada: treino do time e a qualidade de quem cobra (escolhido pelo treinador ou o melhor em campo).
+            const delivery = context.setPieces && record && corners > 0 && chances.length === 0 ? takerSkill(setups[side], 'corner') : null;
+            const setPieces = record && corners > 0 && chances.length === 0 ? (1 + ((setups[side].familiarity?.setPieces ?? 60) - 60) * .008) *
+              (delivery === null ? 1 : clamp(1 + (delivery - 66) * .004, .92, 1.08)) : 1;
             chances.push({ xg: chanceAt(attack.x, attack.y, attack.pressure, tuning.conversion * setPieces, false, !!context.realisticShots), offside: attack.offside,
                 // Só para a animação: de onde saiu o chute e como a jogada nasceu (não muda nenhum sorteio).
                 look: { x: attack.x, y: attack.y, wide: attack.wide, counter: attack.transition, passes: attack.passes, pressure: attack.pressure } });
@@ -226,7 +260,9 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
         const kick = i === shoots;
         const minute = start + rng.int(1, minutes);
         const roll = territorial ? 0 : rng.next();
-        const raw = kick ? PENALTY_XG : roll < .65 ? .045 : roll < .93 ? .145 : .31;
+        // Pênalti: a conversão depende de quem bate (o mesmo sorteio; só a chance muda).
+        const taker = context.setPieces && kick && setups ? takerSkill(setups[side], 'penalty') : null;
+        const raw = kick ? PENALTY_XG * (taker === null ? 1 : clamp(1 + (taker - 74) * .005, .86, 1.09)) : roll < .65 ? .045 : roll < .93 ? .145 : .31;
         const xg = kick ? raw : territorial ? chances[i].xg : unified ? opportunity(raw, tuning.conversion, sign * balance * .47 + edge[side] * .44)
           : clamp(raw * Math.exp(sign * balance * .49 + edge[side]) * tuning.conversion / (1 + .18 * Math.abs(balance)), .025, .62);
         const blocked = marking && !kick ? clamp(.14 + (marking.backline - 60) * .003 + (marking.instructions.compactacao - 3) * .018, .07, .28) : 0;
@@ -242,11 +278,12 @@ export function createFastSimulation(seed: number, context: FixtureContext = {},
         }
         s.shots++;
         s.xg += xg;
-        if (record) emit({ type: 'shot', minute, side, xg, ...(kick ? { penalty: true } : {}), ...(!kick && chances[i]?.look ? { look: chances[i].look } : {}) });
+        const boost = record ? emit({ type: 'shot', minute, side, xg, ...(kick ? { penalty: true } : {}), ...(!kick && chances[i]?.look ? { look: chances[i].look } : {}) }) : undefined;
+        const converts = typeof boost === 'number' ? clamp(conversion * boost, .01, .97) : conversion;
         const blockedShot = !!blocked && rng.next() < blocked;
         if (!blockedShot && rng.next() < hit) {
           s.onTarget++;
-          if (rng.next() < conversion) { score[side]++; emit({ type: 'goal', minute, side, ...(kick ? { penalty: true } : {}) }); continue; }
+          if (rng.next() < converts) { score[side]++; emit({ type: 'goal', minute, side, ...(kick ? { penalty: true } : {}) }); continue; }
           if (record) emit({ type: 'shot_saved', minute, side });
         } else if (record) {
           if (blockedShot && rng.next() < .02) {

@@ -150,6 +150,7 @@
   const paths = {
     bell: '<path d="M6 17V11a6 6 0 0 1 12 0v6l1.5 2h-15z"/><path d="M10 21h4"/>',
     squad: '<path d="M8 4l4 2 4-2 4 3-2 4-2-1v10H8V10l-2 1-2-4z"/>',
+    chevron: '<path d="m6 9 6 6 6-6"/>',
     lineup: '<rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 4v16M3 12h18"/><circle cx="12" cy="12" r="3"/>',
     agenda: '<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>',
     tables: '<path d="M4 5h16M4 10h16M4 15h16M4 20h16M9 5v15"/>',
@@ -265,6 +266,14 @@
       '" stroke="#0007" stroke-width="1.2"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="#fff8" stroke-width="1.5"/>' +
       (label ? '<text x="20" y="27" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">' + esc(label) + '</text>' : '') + '</svg>';
   }
+  // Camisa de duas cores (uniforme reserva): corpo na cor da camisa, gola e mangas na do detalhe.
+  function kitShirt(a, b) {
+    const body = /^#[0-9a-f]{6}$/i.test(a) ? a : '#f4f4f2', trim = /^#[0-9a-f]{6}$/i.test(b) ? b : '#ffffff88';
+    return '<svg class="shirt" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4l-9 5 3 8 4-2v21h18V15l4 2 3-8-9-5c-1 3-4 5-7 5s-6-2-7-5z" fill="' + body + '" stroke="#0007" stroke-width="1.2"/>' +
+      '<path d="M4 9l3 8 4-2-2-7zM36 9l-3 8-4-2 2-7z" fill="' + trim + '"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="' + trim + '" stroke-width="2.4"/></svg>';
+  }
+  const KIT_COLORS = [['#f4f4f2', 'Branco'], ['#151a22', 'Preto'], ['#d7263d', 'Vermelho'], ['#7a1528', 'Grená'], ['#2856c6', 'Azul'], ['#0f2a5c', 'Azul-marinho'],
+    ['#5fb3f0', 'Celeste'], ['#1c8a4a', 'Verde'], ['#f4d03f', 'Amarelo'], ['#f08a24', 'Laranja'], ['#6a3fb5', 'Roxo'], ['#9aa3ad', 'Cinza'], ['#d82979', 'Rosa']];
   function bar(value, max = 100, kind = '') {
     const pct = Math.max(0, Math.min(100, Math.round(value / max * 100)));
     const tone = kind || (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low');
@@ -1096,6 +1105,7 @@
       '<aside class="og-club-side">' + ogBoard(club) + ogClimate(club) + people + (own ? settings : '') + switcher + '</aside></div></section>';
   }
 
+  let clubPanelOpen = false;
   function clubPanel(club) {
     const coach = career.coaches[career.activeCoach];
     const { board, fans, office } = confidence(club);
@@ -1119,8 +1129,10 @@
       '<details class="goals"><summary><span>Objetivos<i class="gl-word"> da temporada</i></span> <b>' + goals.length + '</b></summary><ul>' +
       goals.map(goal => '<li class="' + (goal.done ? 'ok' : '') + '">' + esc(goal.text) + '</li>').join('') + '</ul></details>' + nextCard +
       btn(icon('lineup', 18) + ' Escalar time', 'view', 'lineup', 'lineup-cta');
-    return '<aside class="club-panel" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
+    // No celular em pé o painel vira um cartão no topo do Elenco: fechado mostra escudo, nome e caixa; o botão abre o resto.
+    return '<aside class="club-panel' + (clubPanelOpen ? ' open' : '') + '" style="--club:' + (/^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c') + '">' +
       '<div class="club-id">' + crest(club, 'xl') + '<div><h2>' + esc(club.name) + '</h2><small>' + esc(coach.name) + '</small></div></div>' +
+      '<button type="button" class="cp-toggle" data-action="club-panel" aria-expanded="' + clubPanelOpen + '" aria-label="' + (clubPanelOpen ? 'Recolher o painel do clube' : 'Abrir o painel do clube: confiança, objetivos e próximo jogo') + '">' + icon('chevron', 18) + '</button>' +
       body + playerCard(club) + '</aside>';
   }
   function playerCard(club) {
@@ -1407,7 +1419,8 @@
   function marketContent(club) {
     if (marketTab === 'concluidas') return online ? ogDeals(club) : '';
     if (marketTab === 'propostas') return marketInbox(club);
-    if (marketTab !== 'livres') return online ? ogMarketRows(club) : marketRows(club);
+    // Celular em pé: a carreira offline usa a mesma lista em cartões do online (a tabela do PC não cabe na largura).
+    if (marketTab !== 'livres') return online || mobPort() ? ogMarketRows(club) : marketRows(club);
     const q = plain(market.q.trim());
     const candidates = (career.freeAgents || []).filter(({ player }) => !q || plain(player.name).includes(q))
       .sort((a, b) => b.player.skill - a.player.skill).slice(0, MARKET_LIMIT);
@@ -1432,6 +1445,7 @@
   }
   // ---------- Mercado online: primeiro os filtros, depois a lista (Procurar) ----------
   const OG_MK_PER = 20;
+  const mobPort = () => document.documentElement.dataset.mob === 'port';
   const OG_MK_SALARY = [50000, 100000, 200000, 400000, 800000, 1500000, 3000000, 6000000];
   const OG_MK_FLAGS = [['star', 'star', 'Estrela', 'overall 75+'], ['young', 'base', 'Só jovens', 'até 19 anos'], ['ending', 'agenda', 'Contrato a terminar', 'último ano de contrato'],
     ['precon', 'mail', 'Contrato a terminar em 6 meses', 'pré-contrato: sem pagar ao clube'], ['afford', 'finances', 'Cabe no meu caixa', ''], ['fit', 'training', 'Sem lesão ou suspensão', '']];
@@ -1582,7 +1596,7 @@
       return '<div class="market fill og-page og-market' + (filtering ? ' og-mk-filtering' : ' og-mk-listing') + '"><div class="board-head"><h1>' + (filtering ? 'Procurar jogadores' : 'Mercado') + '</h1></div>' + strip +
         '<div class="og-chips" role="tablist" aria-label="Mercado">' + ogTabs + '</div>' + seg + body + '</div>';
     }
-    return '<div class="market fill"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + '</nav><small>' +
+    return '<div class="market fill' + (mobPort() ? ' og-off' : '') + '"><header class="board-head"><h1>Mercado</h1><nav class="subtabs">' + tabs + '</nav><small>' +
       (window ? 'Janela ' + window : 'Janela fechada') + ' · Saldo <b>' + money(club.budget) + '</b></small></header>' +
       searching + '<div id="market-results">' + marketContent(club) + '</div></div>';
   }
@@ -1656,7 +1670,7 @@
   }
   // Celular (deitado ou em pé): todo campo é o mesmo campo horizontal da partida (goleiro à esquerda, ataque à direita).
   // A grade vertical da Escalação (goleiro embaixo) é girada. `left`/`top` são as coordenadas do campo em pé, em %.
-  const landPitch = () => Boolean(document.documentElement.dataset.mob);
+  const landPitch = () => document.documentElement.dataset.mob === 'land';
   const spotStyle = (left, top) => landPitch() ? 'left:' + (5 + (100 - top) * .9).toFixed(1) + '%;top:' + (7 + left * .86).toFixed(1) + '%' : 'left:' + left + '%;top:' + Number(top).toFixed(1) + '%';
   /* Altura de cada linha no desenho do campo. As vagas do motor ficam onde estão (a tática não muda); na tela as linhas
      do meio e do ataque (MC, MEI, SA, pontas, ATA) ganham mais espaço entre si para não ficarem grudadas. */
@@ -1677,11 +1691,12 @@
     const benchIds = V2.benchList(club, coming).filter(id => !Object.values(grid).includes(id));
     const used = new Set([...Object.values(grid), ...benchIds]);
     const byId = id => club.players.find(player => player.id === id);
-    const slots = V2.GRID.map(base => {
+    const marks = id => dutyMarks(id);
+    const slots = () => V2.GRID.map(base => {
       const on = base.key in grid, slot = effective[base.key] || base;
       const player = on && grid[base.key] && byId(grid[base.key]);
       const style = ' style="' + spotStyle(slot.x, 9 + (pitchY(slot.y) - 10) * 1.0) + '"';
-      if (player) return '<div class="slot on' + (base.key === 'gol' ? ' gk' : '') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + '>' + playerChip(club, player, coming, 'slot', slot) + '</div>';
+      if (player) return '<div class="slot on' + (base.key === 'gol' ? ' gk' : '') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + '>' + playerChip(club, player, coming, 'slot', slot) + (marks(player.id) ? '<span class="duty-marks">' + marks(player.id) + '</span>' : '') + '</div>';
       return '<div class="slot ' + (on ? 'on empty' : 'off') + '" data-drop="' + base.key + '" data-key="' + base.key + '"' + style + ' tabindex="-1">' + (on ? shirt({ color: '#f4f4f4' }) : '') + '<span>' + slot.label + '</span></div>';
     }).join('');
     const bench = benchIds.map(byId).filter(Boolean);
@@ -1691,13 +1706,17 @@
     const next = coming, rival = next && teamOf(next.home === club.id ? next.away : next.home);
     const presets = club.tactic.presets || [];
     const pick = gridPick && byId(gridPick);
+    // Capitão e batedores (escolha do treinador ou automática). No gramado, só a braçadeira do capitão.
+    const starters = V2.lineUp(club, coming), duty = V2.setPieceRoles(club, starters);
+    const dutyMarks = id => duty.captain?.player.id === id ? '<i class="duty-mark d-c" title="Capitão">C</i>' : '';
+    const leader = duty.captain ? V2.captainBonus(duty.captain.player) : 0;
     // Online: o servidor recusa mudanças com a rodada em jogo ou com o "pronto" confirmado (modo clássico); avisar antes.
     const lock = online && onlineLineupLock();
     return '<div class="board-head"><h1>Escalação</h1>' + (lock ? '<div class="og-lock" role="status">' + icon(lock.icon, 18) + '<span>' + lock.text + '</span>' + (lock.action || '') + '</div>' : '') + '<small class="lineup-help">' + (pick ? 'Agora clique no destino de <b>' + esc(pick.name) + '</b> (vaga, jogador ou banco). Esc cancela.' :
         'Arraste ou clique no jogador e depois no destino.') + '</small><div class="head-facts"><span class="formation-name">Formação <b>' + esc(name) + '</b></span>' +
       '<span>Força dos titulares <b>' + F(V2.lineUp(club, coming).reduce((sum, player) => sum + player.skill, 0) / 11) + '</b></span>' + affinityChip(club, coming) + '</div></div>' +
       
-      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + (pick ? ' picking' : '') + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? ' horiz' : '') + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots + '</div>' +
+      '<div class="lineup-grid fill bf-lineup' + (holes ? ' has-holes' : '') + (pick ? ' picking' : '') + '"><div class="pitch-wrap"><div class="pitch' + (landPitch() ? ' horiz' : '') + '" data-pitch><span class="box top"></span><span class="box bottom"></span><span class="half"></span><span class="circle"></span>' + slots() + '</div>' +
       '<div class="fit-legend"><span><i class="fit-dot fit-ok"></i>Na posição</span><span><i class="fit-dot fit-mid"></i>Adaptado</span><span><i class="fit-dot fit-bad"></i>Improvisado</span></div></div>' +
       '<div class="lineup-side"><section class="bench lists"><div class="list-head"><h3>Banco de reservas <small>' + bench.length + '/' + V2.BENCH_SIZE + '</small></h3></div><div class="drop-list" data-drop="banco">' +
       bench.map(player => playerChip(club, player, coming, 'banco')).join('') + Array.from({ length: Math.max(0, V2.BENCH_SIZE - bench.length) }, () => '<div class="gp blank" aria-hidden="true">' + shirt({ color: '#f4f4f4' }) + '</div>').join('') + '</div>' +
@@ -1709,12 +1728,75 @@
       '<label class="field">Estilo de jogo<select data-input="tactic" data-name="style">' + Object.entries(V2.humanStyles).map(([value, label]) => option(value, label, club.tactic.style)).join('') + '</select></label>' +
       '<label class="field">Marcação<select data-input="tactic" data-name="intensity">' + Object.entries(intensityLabel).map(([value, label]) => option(value, label, club.tactic.intensity)).join('') + '</select></label>' +
       '<label class="field">Concentrar ataques<select data-input="tactic" data-name="corridor">' + [[0, 'Segue o estilo'], [1, 'Pelo meio'], [2, 'Misto'], [3, 'Pelas laterais']].map(([value, label]) => option(String(value), label, String(club.tactic.corridor || 0))).join('') + '</select></label>' +
+      dutyBox(club, duty, leader) +
+      awayKitField(club) +
       '<div class="field presets"><span>Escalações salvas</span><div class="preset-row">' +
         (presets.length ? presets.map((preset, index) => '<span class="preset">' + btn(esc(preset.name), 'preset-load', index, 'small') + '<button type="button" class="icon-only small" data-action="preset-delete" data-value="' + index + '" aria-label="Apagar ' + esc(preset.name) + '">' + icon('close', 12) + '</button></span>').join('') : '<small class="muted">Nenhuma ainda.</small>') +
         '</div><div class="preset-save"><input type="text" maxlength="24" data-input="preset-name" placeholder="Nome da escalação">' + btn('Salvar', 'preset-save', '', 'small', presets.length >= V2.PRESET_LIMIT) + '</div></div></div>' +
       '<div class="opponent">' + (rival ? crest(rival, '') + '<div><small>Adversário · ' + (next.home === club.id ? 'em casa' : 'fora') + ' · ' + esc(compName(next)) + '</small><b>' + esc(rival.name) + '</b></div>' :
         '<small class="muted">Sem adversário definido.</small>') +
       btn('Seleção automática', 'auto-lineup', '', 'small') + '</div></section></div></div>';
+  }
+  // Capitão e bola parada: um cartão por função; tocar abre a lista dos titulares com a nota de cada um nela.
+  const DUTY_ROLES = [
+    ['captain', 'Capitão', 'Braçadeira', 'Liderança: idade, força e jogos. Passa a braçadeira ao próximo se sair de campo.'],
+    ['penalty', 'Pênaltis', 'Cobrador', 'Finalização e frieza de quem bate mudam a chance de gol.'],
+    ['freeKick', 'Faltas', 'Cobrador', 'Técnica, finalização e frieza de quem cobra mudam a chance de gol na falta direta.'],
+    ['cornerRight', 'Escanteio direito', 'Cobrador', 'Cruzamento, técnica e passe melhoram a bola na área pelo lado direito.'],
+    ['cornerLeft', 'Escanteio esquerdo', 'Cobrador', 'Cruzamento, técnica e passe melhoram a bola na área pelo lado esquerdo.']];
+  const dutyIcon = role => ({
+    captain: '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="7" width="16" height="10" rx="3" fill="currentColor" opacity=".25"/><path d="M10.5 9.6a3 3 0 1 0 0 4.8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>',
+    penalty: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h18v9" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M3 5v9" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="19" r="2.4" fill="currentColor"/></svg>',
+    freeKick: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4v9M17 4v9M20 4v9" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="5.5" cy="18" r="2.4" fill="currentColor"/><path d="M7.5 16c3-4 8-6 12-5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="2 2"/></svg>',
+    cornerRight: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 21V5" stroke="currentColor" stroke-width="1.8"/><path d="M20 5l-6 2.5 6 2.5z" fill="currentColor"/><path d="M4 21h16" stroke="currentColor" stroke-width="1.8"/><circle cx="17" cy="18" r="2" fill="currentColor"/></svg>',
+    cornerLeft: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V5" stroke="currentColor" stroke-width="1.8"/><path d="M4 5l6 2.5-6 2.5z" fill="currentColor"/><path d="M4 21h16" stroke="currentColor" stroke-width="1.8"/><circle cx="7" cy="18" r="2" fill="currentColor"/></svg>'
+  })[role];
+  const dutyNote = (role, player) => role === 'captain' ? '+' + String(V2.captainBonus(player)).replace('.', ',') : String(Math.round(V2.takerNote(role, player)));
+  function dutyBox(club, duty, leader) {
+    if (club.nation && !club.tactic) return '';
+    return '<section class="duty-box" aria-label="Capitão e bola parada"><header><h3>Capitão e bola parada</h3>' +
+      (leader ? '<small>Liderança do capitão: <b>+' + String(leader).replace('.', ',') + '</b> de frieza e concentração no time</small>' : '<small>Toque para escolher quem assume cada função.</small>') + '</header>' +
+      '<div class="duty-cards">' + DUTY_ROLES.map(([role, label, kind]) => {
+        const info = duty[role], player = info?.player;
+        return '<button type="button" class="duty-card r-' + role + (info?.auto ? ' auto' : ' own') + '" data-action="duty-open" data-value="' + role + '">' +
+          '<span class="dc-ico">' + dutyIcon(role) + '</span><span class="dc-txt"><small>' + label + '</small><b>' + (player ? esc(shortName(player.name)) : '—') + '</b>' +
+          '<em>' + (info?.missing ? 'Fora do time · automático' : info?.auto ? 'Automático' : 'Escolhido') + '</em></span>' +
+          (player ? '<span class="dc-note" title="' + (role === 'captain' ? 'Liderança para o time' : 'Nota nesta cobrança') + '">' + dutyNote(role, player) + '</span>' : '') + '</button>';
+      }).join('') + '</div></section>';
+  }
+  function dutyPicker(club, role) {
+    const [, label, , hint] = DUTY_ROLES.find(entry => entry[0] === role) || [];
+    const coming = upcoming(club, 1)[0] || null, starters = V2.lineUp(club, coming), duty = V2.setPieceRoles(club, starters);
+    const current = club.tactic[V2.SET_PIECE_KEYS[role]] || '';
+    const auto = V2.setPieceRoles({ ...club, tactic: { ...club.tactic, [V2.SET_PIECE_KEYS[role]]: '' } }, starters)[role]?.player;
+    const score = player => role === 'captain' ? V2.captainBonus(player) * 50 : V2.takerNote(role, player);
+    const list = starters.slice().sort((a, b) => score(b) - score(a) || b.skill - a.skill);
+    const top = Math.max(1, ...list.map(score));
+    const row = (player, chosen) => '<li><button type="button" class="dp-row' + (chosen ? ' on' : '') + '" data-action="duty-set" data-value="' + esc(role + '|' + player.id) + '">' +
+      shirt(club) + '<span class="dp-who"><b>' + esc(player.name) + '</b><small><span class="pos-tag pos-' + player.position + '">' + posCode(player) + '</span>' +
+      (role === 'captain' ? player.age + ' anos · força ' + F(player.skill) : 'Força ' + F(player.skill)) + '</small></span>' +
+      '<span class="dp-score"><b>' + dutyNote(role, player) + '</b><i><s style="width:' + Math.round(score(player) / top * 100) + '%"></s></i></span>' +
+      (chosen ? '<span class="dp-check" aria-label="Escolhido">✓</span>' : '') + '</button></li>';
+    return '<div class="duty-picker r-' + role + '"><p class="dp-hint"><span class="dc-ico">' + dutyIcon(role) + '</span>' + esc(hint) + '</p>' +
+      '<ul class="dp-list"><li><button type="button" class="dp-row dp-auto' + (!current || duty[role]?.missing ? ' on' : '') + '" data-action="duty-set" data-value="' + esc(role + '|') + '">' +
+        '<span class="dp-autoico">A</span><span class="dp-who"><b>Automático</b><small>O melhor em campo assume' + (auto ? ': hoje, ' + esc(auto.name) : '') + '</small></span>' +
+        (!current || duty[role]?.missing ? '<span class="dp-check" aria-label="Escolhido">✓</span>' : '') + '</button></li>' +
+      list.map(player => row(player, current === player.id && !duty[role]?.missing)).join('') + '</ul>' +
+      '<p class="dp-foot">Só os titulares aparecem. Se o escolhido sair de campo, o melhor que estiver em campo assume.</p></div>';
+  }
+  // Uniforme reserva: o treinador escolhe a cor da camisa e do detalhe. A partida usa o reserva fora de casa quando a
+  // camisa titular se confunde com a do mandante (sem escolha, um reserva automático que contraste).
+  function awayKitField(club) {
+    if (club.nation) return '';
+    const kit = club.kit2 || {}, main = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
+    const options = (current, auto) => '<option value=""' + (current ? '' : ' selected') + '>' + auto + '</option>' +
+      KIT_COLORS.map(([hex, label]) => '<option value="' + hex + '"' + (current === hex ? ' selected' : '') + '>' + label + '</option>').join('');
+    return '<div class="field kit-box"><span>Uniformes</span><div class="kit-row">' +
+      '<figure class="kit-pv">' + shirt(club) + '<figcaption>Titular</figcaption></figure>' +
+      '<figure class="kit-pv">' + (kit.a ? kitShirt(kit.a, kit.b) : kitShirt(UltraPitch.luma?.(main) > .55 ? '#151a22' : '#f4f4f2', main)) + '<figcaption>Reserva' + (kit.a ? '' : ' (automático)') + '</figcaption></figure>' +
+      '<label class="field">Camisa reserva<select data-input="away-kit" data-name="a">' + options(kit.a || '', 'Automático') + '</select></label>' +
+      '<label class="field">Detalhe<select data-input="away-kit" data-name="b"' + (kit.a ? '' : ' disabled') + '>' + options(kit.b || '', 'Sem detalhe') + '</select></label>' +
+      '</div><small class="kit-note">Fora de casa, o time entra com o reserva quando a camisa titular se confunde com a do mandante.</small></div>';
   }
   // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
   let nationTab = 'callup';
@@ -3265,10 +3347,12 @@
     const mobile = window.BRASFCMobile;
     if (!mobile || (!mobile.touch && !mobile.layout)) return '';
     const pref = mobile.pref();
-    return '<div class="option-list"><label class="option-row"><span><b>Tela do celular</b><small>Deitada é o jeito mais completo de jogar; em pé usa o layout de uma coluna com a barra embaixo.' +
+    // Celular joga sempre em pé (sem escolha); a preferência de rotação fica só para o tablet.
+    const rows = (mobile.phone ? '' : '<label class="option-row"><span><b>Tela do tablet</b><small>Deitada usa o layout do computador; em pé usa o layout de uma coluna com a barra embaixo.' +
       (mobile.android ? '' : ' No navegador a trava só vale em tela cheia ou com o jogo instalado na tela inicial.') + '</small></span><select data-input="screen-pref">' +
-      option('auto', 'Gira com o celular', pref) + option('deitada', 'Sempre deitada', pref) + option('em-pe', 'Sempre em pé', pref) + '</select></label>' +
-      (mobile.canFullscreen() ? '<div class="option-row"><span><b>Tela cheia</b><small>Esconde a barra do navegador.</small></span>' + btn(document.fullscreenElement ? 'Sair' : 'Ativar', 'fullscreen', '', 'small') + '</div>' : '') + '</div>';
+      option('auto', 'Gira com o tablet', pref) + option('deitada', 'Sempre deitada', pref) + option('em-pe', 'Sempre em pé', pref) + '</select></label>') +
+      (mobile.canFullscreen() ? '<div class="option-row"><span><b>Tela cheia</b><small>Esconde a barra do navegador.</small></span>' + btn(document.fullscreenElement ? 'Sair' : 'Ativar', 'fullscreen', '', 'small') + '</div>' : '');
+    return rows ? '<div class="option-list">' + rows + '</div>' : '';
   }
   function optionToggles() {
     const coach = career?.coaches[career.activeCoach];
@@ -3534,6 +3618,12 @@
         '<ul class="facts"><li><span>Você recebe na hora (80% do valor)</span><b class="positive">' + money(price) + '</b></li>' + (buyer ? '<li><span>Comprador</span><b>' + crest(buyer, 'tiny') + ' ' + esc(buyer.name) + '</b></li>' : '') + '</ul>' +
         (buyer ? '<p class="muted">A venda é imediata e não tem volta: o jogador sai do elenco agora e o dinheiro entra no caixa.</p>' : '<p class="negative">' + esc(check.error) + '</p>') +
         '<div class="actions spaced">' + btn('Vender agora por ' + short(price), 'quick-sell', player.id, 'primary', !buyer) + btn('Cancelar', 'close-modal') + '</div></div>';
+    } else if (modal.type === 'duty') {
+      const role = DUTY_ROLES.find(entry => entry[0] === modal.role);
+      const target = lineupTeam();
+      if (!role || !target) { modal = null; return ''; }
+      title = role[1];
+      body = dutyPicker(target, role[0]);
     } else if (modal.type === 'market-inbox') {
       title = 'Propostas de transferência';
       body = marketInbox(club, modal.playerId);
@@ -4777,7 +4867,7 @@
         });
         break;
       case 'penalty_miss': push(() => { say('penalty_miss', name(event.player) + ' perde o pênalti'); bubble('Pênalti perdido!'); view.react('miss', side); }); break;
-      case 'corner': push(() => { say('corner', 'Escanteio para ' + team(side)); view.react('chance', side); }); break;
+      case 'corner': push(() => { say('corner', 'Escanteio para ' + team(side) + (event.data?.flank && event.player ? ' · ' + name(event.player) + ' cobra pela ' + (event.data.flank === 'right' ? 'direita' : 'esquerda') : '')); view.react('chance', side); }); break;
       case 'foul': push(() => { say('foul', (info.handball ? 'Mão na bola · ' : 'Falta de ') + team(side)); bubble(info.handball ? 'Mão na bola' : 'Falta'); view.react('foul', side); }); break;
       // Bola parada registrada pelo motor (realismo I): lateral e tiro de meta só no campo; falta direta e cera no relato.
       case 'throw_in': case 'goal_kick': push(); break;
@@ -5737,7 +5827,7 @@
     'listMarketPlayer', 'unlistMarketPlayer', 'quickSell', 'releasePlayer', 'releaseYouth', 'promoteYouth', 'signProspect', 'negotiateSponsor', 'chooseSponsor', 'chooseSlotSponsor',
     'chooseTv', 'renewContract', 'convinceToStay', 'acceptRetirement', 'hireStaff', 'fireStaff', 'hireFreeAgent', 'exerciseLoanOption', 'actMarketOffer', 'askBoardBudget', 'shiftBudget', 'setAutoRenew',
     'setAssistantSubs', 'leaveNation', 'answerPress', 'answerBoard', 'swapOffer', 'signPrecontract', 'activateReleaseClause', 'requestLoan', 'transfer', 'acceptJob',
-    'declineJob', 'toggleCallup', 'autoCallup'];
+    'declineJob', 'toggleCallup', 'autoCallup', 'setSetPiece', 'setAwayKit'];
   const ONLINE_TACTIC = ['formation', 'mentality', 'style', 'intensity', 'corridor', 'grid', 'bench', 'starters', 'instructions', 'freedom', 'roles', 'orders'];
   let online = null;
   // Trocado na montagem (tools/build.mjs) pela impressão digital do motor; o servidor manda a dele.
@@ -6730,6 +6820,16 @@
           else if (!result.playNowVote || result.version !== online.version) await onlineCatchUp();
         }
       } break;
+      case 'duty-open': modal = { type: 'duty', role: value }; render(); break;
+      case 'duty-set': {
+        const [role, id] = value.split('|'), club = lineupTeam();
+        if (!club || !V2.setSetPiece(career, club.id, role, id)) break;
+        modal = null;
+        await remember(true); render();
+        const label = DUTY_ROLES.find(entry => entry[0] === role)?.[1] || '';
+        announce(label + ': ' + (id ? club.players.find(player => player.id === id)?.name : 'escolha automática') + '.');
+        break;
+      }
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
@@ -7153,6 +7253,7 @@
         cinema.moment('transfer', { kind: 'compra', player: deal.player.name, from: seller, to: club, price: money(deal.price) });
         break;
       }
+      case 'club-panel': clubPanelOpen = !clubPanelOpen; render(); break;
       case 'finance-tab': if (financeTab !== value) finFresh = true; financeTab = value; render(); break;
       case 'fin-kind': finKind = finKind === value && !['all', 'in', 'out'].includes(value) ? 'all' : value; render(); break;
       case 'base-tab': baseTab = value; render(); break;
@@ -7447,7 +7548,7 @@
       }
     }
   }
-  const instant = ['og-more', 'og-nav-slim', 'og-agenda-res', 'og-match-open', 'online-oc-adm-kind', 'online-oc-adm-dur', 'online-oc-country-step', 'online-oc-division-step', 'online-oc-club-step', 'online-oc-direct', 'postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
+  const instant = ['og-more', 'og-nav-slim', 'og-agenda-res', 'og-match-open', 'online-oc-adm-kind', 'online-oc-adm-dur', 'online-oc-country-step', 'online-oc-division-step', 'online-oc-club-step', 'online-oc-direct', 'postgame-more', 'ct-tab', 'ct-role', 'ct-page', 'ct-day', 'base-tab', 'alert-ok', 'lend-open', 'borrow-open', 'pick-open', 'pick-club', 'pick-division', 'pick-country', 'pick-confirm', 'pick-cancel', 'route', 'view', 'finance-tab', 'club-panel', 'add-coach', 'remove-coach', 'choose-backup', 'choose-pack', 'sort', 'pick', 'browse', 'options', 'close-modal',
     'player-modal', 'teams-tab', 'market-page', 'theme', 'news', 'nextgen', 'graphics', 'screen-ui', 'arena-preview', 'live-speed', 'live-slowmo', 'office-open', 'menu', 'all-countries', 'setup-panel', 'setup-league-page', 'setup-coach-page',
     'offer', 'show-offer', 'drawer', 'fullscreen'];
   async function handle(target) {
@@ -7590,7 +7691,7 @@
         case 'live-filter': if (live) { live.filter = value; paintLive(); } return;
         case 'live-layout': career.liveLayout = value === 'sequencial' ? 'sequencial' : 'dividida'; await remember(true); render(); return;
         case 'ct-animation': centre.setAnimated(field.checked); return;
-        case 'screen-pref': window.BRASFCMobile?.setPref(value); announce(value === 'deitada' ? 'Tela deitada.' : value === 'em-pe' ? 'Tela em pé.' : 'A tela gira com o celular.'); return;
+        case 'screen-pref': window.BRASFCMobile?.setPref(value); announce(value === 'deitada' ? 'Tela deitada.' : value === 'em-pe' ? 'Tela em pé.' : 'A tela gira com o tablet.'); return;
         case 'bid-years': offerReadout(); return;
         case 'loan-term': loanReadout(); return;
         case 'mk-pos': case 'mk-league': case 'mk-club': case 'mk-trait': case 'mk-ovr': case 'mk-age': case 'mk-price': case 'mk-nat': case 'mk-side': case 'mk-trait2': case 'mk-priceMax': case 'mk-salMax': case 'mk-sort':
@@ -7689,6 +7790,14 @@
         case 'rank-scope': rankFresh = true; rankScope = value; rankLimit = 50; render(); break;
         case 'rank-min': rankFresh = true; rankMin = value; render(); break;
         case 'leaders': leaderKind = value; render(); break;
+        case 'away-kit': {
+          const club = lineupTeam(), kit = club.kit2 || {};
+          const next = field.dataset.name === 'a' ? { a: value, b: value ? kit.b || '' : '' } : { a: kit.a, b: value };
+          if (!V2.setAwayKit(career, club.id, next.a, next.b)) return;
+          await remember(true); render();
+          announce(next.a ? 'Uniforme reserva atualizado.' : 'Uniforme reserva automático.');
+          break;
+        }
         case 'tactic': {
           const club = lineupTeam();
           const name = field.dataset.name;

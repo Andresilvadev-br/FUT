@@ -1204,3 +1204,66 @@ html[data-mob] :is(.cine-news, .cine-settings) { grid-template-rows: minmax(0, 1
 html[data-mob] .cine-news .wn { height: 100%; max-height: none; }
 html[data-mob] .cine-settings .gs { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 html[data-mob] .wn-details, html[data-mob] .wn-history { overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain; touch-action: pan-y; }
+
+/* Celular deitado onde a trava de rotação não pegou: aviso para voltar a ficar em pé (cobre o jogo; nada é pausado). */
+.mob-rotate-hint { position: fixed; inset: 0; z-index: 2147483000; display: grid; place-items: center; padding: max(16px, var(--safe-top)) max(16px, var(--safe-right)) max(16px, var(--safe-bottom)) max(16px, var(--safe-left));
+  background: radial-gradient(80% 90% at 50% 40%, #12332c 0%, #071015 70%); color: #ecf4f6; text-align: center; touch-action: none; }
+.mob-rotate-hint > div { display: grid; justify-items: center; gap: 10px; max-width: 420px; }
+.mob-rotate-hint svg { color: #c4f76a; animation: mob-rotate-turn 2.4s ease-in-out infinite; transform-origin: 50% 50%; }
+.mob-rotate-hint b { font-size: 1.25rem; font-weight: 850; }
+.mob-rotate-hint span { font-size: .95rem; line-height: 1.4; color: #b7c7d0; }
+@keyframes mob-rotate-turn { 0%, 30% { transform: rotate(-90deg); } 60%, 100% { transform: rotate(0deg); } }
+@media (prefers-reduced-motion: reduce) { .mob-rotate-hint svg { animation: none; } }
+html.mob-rotate body { overflow: hidden; }
+
+/* ---------- Celular em pé: alvos de toque com pelo menos 44 px e letra mínima de 12 px ----------
+   A área de toque cresce sem mexer no desenho: títulos de coluna e links de tabela ganham preenchimento compensado
+   por margem negativa (mesmo tamanho visível, área maior); botões pequenos sobem para 44 px. */
+html[data-mob] .squad-table th button.sort, html[data-mob] .grid-table th button.sort { position: relative; padding: 16px 8px; margin: -16px -8px; }
+html[data-mob] .squad-table th, html[data-mob] .grid-table th { overflow: visible; }
+html[data-mob] :is(.standings, .grid-table, .squad-table) .club-label button.link { padding-block: 16px; margin-block: -16px; }
+html[data-mob] .squad-table tbody tr, html[data-mob] .tv-player { min-height: 44px; height: 44px; }
+html[data-mob] :is(.modal, .gs, .mob-more-panel) button.icon-only, html[data-mob] .modal .modal-x { min-width: 44px; min-height: 44px; }
+html[data-mob] :is(.world-game, .og-shell, .modal-back, .board, .gs) :is(.button, button.small, .pg-more, .level) { min-height: 44px !important; }
+html[data-mob] .og-step .button { min-width: 44px; }
+html[data-mob] .og-mk-seg button { min-height: 44px !important; }
+html[data-mob] .og-top :is(.og-back, .og-me), html[data-mob] .world-brand .world-back { min-width: 44px; min-height: 44px; }
+html[data-mob] .og-join input { min-height: 44px; }
+/* bolinha de forma: o desenho continua com 30 px; a borda transparente leva o toque a 44 px */
+html[data-mob] .og-form-dot { box-sizing: content-box; width: 30px; height: 30px; border: 7px solid transparent; background-clip: padding-box; border-radius: 14px; }
+/* Letras: rótulos que estavam com 10–10,9 px no celular sobem para 12 px. */
+html[data-mob] :is(.world-game, .og-shell, .modal-back) :is(
+  .world-game-club small, .og-mk-strip small, .og-kpis small, .og-kpis em, .og-team-facts small, .og-logo em, .slot > span,
+  .rk-filters label.field, .og-campaign-facts small, .og-campaign-rank small, .og-campaign-rank em, .og-form i, .fin-gauge small,
+  .rk-ring small, .og-stats small, .og-stats span, .squad-table th button.sort, .og-vs em, .fin-health small, .fin-forecast small, .fin-forecast em, .pos-tag,
+  .og-form-dot, .levels .level b, .levels .level i, .levels .level small, .fin-budget small, .fin-budget span, .fin-budget p, .grid-table th, .gp-name,
+  .fin-budget li span, .rk-name small, .world-game-brand span, td.name .chip, .preset-row small, .og-risk small, .og-match-comp,
+  .fin-budget-board small, .fin-kpi small, .gp-status, .card-mark, .squad-table th, .og-more-tile small, .og-rail span, .og-mkf-field > span,
+  .og-mkr-age small, .og-mkr-ovr small, .sheet-full h4, label.field, .panel > h3, .panel > small, .panel > span, .pg-text small, .og-panel small,
+  .fin-flow span, .rk-step-stats span, .group-head h3, .list-head small, .og-pill, .og-kicker, .og-sec small, .og-match-rival small,
+  .fin-delta, .pg-word, .legend span, .tactic-fields label.field, .og-wide, .me small, button small, .chip
+) { font-size: 12px !important; }
+html[data-mob] :is(.world-game, .modal-back) :is(.gp-pos, .gp-meta, .gp-meta span) { font-size: 11px !important; }
+
+/* ---------- Elenco no celular em pé: painel do clube como cartão expansível no topo (em vez da coluna espremida) ---------- */
+.club-panel .cp-toggle { display: none; }
+html[data-mob="port"] .game-body.squad-side { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); }
+html[data-mob="port"] .game-body.squad-side > .club-panel {
+  grid-column: 1; grid-row: 1; margin: 8px 8px 0; padding: 8px 8px 8px 10px; max-height: 52vh; gap: 8px 10px;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto 44px !important; align-items: center; }
+html[data-mob="port"] .game-body.squad-side > .club-panel > * { grid-column: 1 / -1 !important; min-width: 0; }
+html[data-mob="port"] .game-body.squad-side > .club-panel > .club-id { grid-column: 1 !important; grid-row: 1; padding-bottom: 0; border-bottom: 0; }
+html[data-mob="port"] .game-body.squad-side > .club-panel > .club-money { grid-column: 2 !important; grid-row: 1; margin: 0; }
+html[data-mob="port"] .game-body.squad-side > .club-panel > .cp-toggle { grid-column: 3 !important; grid-row: 1; display: grid; place-items: center; width: 44px; height: 44px; padding: 0;
+  border-radius: 12px; border: 1px solid #ffffff26; background: #ffffff12; color: #fff; }
+html[data-mob="port"] .squad-side .club-panel .cp-toggle svg { transition: transform .2s ease; }
+html[data-mob="port"] .squad-side .club-panel.open .cp-toggle svg { transform: rotate(180deg); }
+html[data-mob="port"] .squad-side .club-panel:not(.open) > :is(.club-league, .meters, .goals, .next-match, .lineup-cta) { display: none; }
+html[data-mob="port"] .squad-side .club-panel.open > .meters { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px; }
+html[data-mob="port"] .squad-side .club-panel.open > .club-league { margin-top: 0; }
+html[data-mob="port"] .game-body.squad-side > .board { grid-column: 1; grid-row: 2; padding-left: 0; }
+html[data-mob="port"] .squad-side .club-id h2 { font-size: .95rem; -webkit-line-clamp: 1; }
+/* com a largura toda, o Elenco em pé volta a mostrar energia e valor (antes escondidos pela coluna do clube) */
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) :is(th, td):is(:nth-child(5), :nth-child(6)) { display: table-cell; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th { font-size: 12px; }
+html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4)::after { font-size: 12px; }

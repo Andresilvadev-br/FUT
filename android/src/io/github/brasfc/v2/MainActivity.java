@@ -146,6 +146,11 @@ public class MainActivity extends Activity {
     }
 
     private void applyOrientation(String value) {
+        // Celular (menor lado abaixo de 600 dp) joga só em pé; a preferência vale apenas no tablet.
+        if (getResources().getConfiguration().smallestScreenWidthDp < 600) {
+            setRequestedOrientation(ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT);
+            return;
+        }
         int mode = "deitada".equals(value) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             : "em-pe".equals(value) ? ActivityInfo.SCREEN_ORIENTATION_SENSOR_PORTRAIT
             : ActivityInfo.SCREEN_ORIENTATION_FULL_USER;

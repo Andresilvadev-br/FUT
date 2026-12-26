@@ -2,7 +2,7 @@ import { Match, annotate, type MatchOptions } from '#lib/engine/match.ts';
 import { FORMATIONS } from '#lib/domain/tactics.ts';
 import { createRng, deriveSeed } from '#lib/domain/rng.ts';
 import type { EnginePlayer, PlayerState, Side, TeamSetup } from '#lib/engine/types.ts';
-import { createFastSimulation, matchEngineRules, type FastEvent, type FixtureContext } from './v2-football.ts';
+import { createFastSimulation, matchEngineRules, takerOf, TAKER_SCORE, type FastEvent, type FixtureContext } from './v2-football.ts';
 
 const SIDES = ['home', 'away'] as const;
 const OTHER = { home: 'away', away: 'home' } as const;
@@ -44,6 +44,16 @@ export class FastMatch extends Match {
     return this.options.prepare?.(side, setup) ?? setup;
   }
 
+  /** Revisão 13: quem cobra é o escolhido pelo treinador (se em campo) ou o melhor em campo nessa cobrança. */
+  private taker(side: Side, kind: 'penalty' | 'freeKick' | 'cornerRight' | 'cornerLeft') {
+    if (!this.options.context.setPieces) return undefined;
+    const field = this.onPitch(side).filter(player => !player.injured && !player.sentOff);
+    const byId = new Map(field.map(state => [state.id, state]));
+    const athletes = this.teams[side].setup.players.filter(player => byId.has(player.id));
+    const chosen = takerOf(athletes, this.teams[side].tactic.takers?.[kind], kind);
+    return chosen ? byId.get(chosen.id) : undefined;
+  }
+
   private pick(side: Side, weight: (player: EnginePlayer, state: PlayerState) => number, exclude?: string) {
     const candidates = this.onPitch(side).filter(player => player.id !== exclude && !player.injured);
     const weights = candidates.map(state => weight(this.player(state.id)!, state));
@@ -53,7 +63,7 @@ export class FastMatch extends Match {
     return candidates.find((_, i) => (roll -= weights[i]) < 0);
   }
 
-  private record(event: FastEvent) {
+  private record(event: FastEvent): number | void {
     const { type, side } = event;
     if (type === 'shot') {
       const slots = FORMATIONS[this.teams[side].tactic.formation];
@@ -65,6 +75,8 @@ export class FastMatch extends Match {
         if (event.penalty) return keeper(player, state) && player.attributes.finalizacao < 75 ? 0 : Math.pow(skill / 100, 4);
         return keeper(player, state) ? 0 : scoringRole[slots[state.slot].position] * skill;
       }) ?? this.onPitch(side)[0];
+      // Batedor escolhido pelo treinador, se estiver em campo. O sorteio acima continua consumindo o mesmo número.
+      if (event.penalty) this.shooter = this.taker(side, 'penalty') ?? this.shooter;
       this.penaltyShot = !!event.penalty;
       // Falta direta: chance de 17 a 34 m, sem ser no contra-ataque, logo depois de uma falta do rival (neste minuto ou no anterior).
       // A falta e o chute são os do motor; o registro só diz que o chute foi a cobrança.
@@ -72,6 +84,7 @@ export class FastMatch extends Match {
       const distance = event.look ? 105 - event.look.x : 0;
       const direct = !!foul && distance >= 17 && distance <= 34 && Math.abs(event.look!.y - 34) < 20 && this.extras.next() < .85;
       if (direct) {
+        this.shooter = this.taker(side, 'freeKick') ?? this.shooter;
         annotate(foul!, { freeKick: true });
         this.emit('free_kick', { side, player: this.shooter?.id, data: { direct: true } });
       }
@@ -79,6 +92,11 @@ export class FastMatch extends Match {
       this.emit(type, { side, player: this.shooter?.id, data: { xg: event.xg ?? 0, penalty: !!event.penalty, ...(handball ? { handball: true } : {}) } });
       // Onde e como a chance nasceu, só para a animação (fora dos dados do evento).
       if (event.look) annotate(this.events.at(-1) ?? null, { look: direct ? { ...event.look, freeKick: true } : event.look });
+      // Falta direta (revisão 13): a técnica de quem cobra muda a chance de gol desse chute.
+      if (direct && this.options.context.setPieces && this.shooter) {
+        const athlete = this.teams[side].setup.players.find(player => player.id === this.shooter!.id);
+        if (athlete) return Math.max(.85, Math.min(1.18, 1 + (TAKER_SCORE.freeKick(athlete) - 66) * .008));
+      }
     } else if (type === 'goal') {
       this.score[side]++;
       const assist = event.penalty || event.ownGoal ? undefined : this.pick(side, player => player.position === 'GOL' ? 0 : player.attributes.passe, this.shooter?.id)?.id;
@@ -112,9 +130,12 @@ export class FastMatch extends Match {
     } else {
       if (type === 'corner') this.stoppageSeconds += 6;
       if (type === 'foul') this.stoppageSeconds += 12;
-      const player = this.pick(side, player => player.attributes.passe)?.id;
+      let player = this.pick(side, player => player.attributes.passe)?.id;
       const roll = type === 'foul' || type === 'pass_fail' ? this.extras.next() : 1;
-      this.emit(type, { side, player, ...(type === 'foul' && roll < .05 ? { data: { handball: true } } : {}) });
+      // Escanteio (revisão 13): sorteia o lado (gerador da bola parada) e cobra o batedor daquele lado.
+      const flank = type === 'corner' && this.options.context.setPieces ? (this.extras.next() < .5 ? 'right' : 'left') : null;
+      if (flank) player = this.taker(side, flank === 'right' ? 'cornerRight' : 'cornerLeft')?.id ?? player;
+      this.emit(type, { side, player, ...(type === 'foul' && roll < .05 ? { data: { handball: true } } : flank ? { data: { flank } } : {}) });
       // Passe errado: parte das bolas sai pela lateral ou pela linha de fundo.
       if (type === 'pass_fail' && roll < .38) this.emit('throw_in', { side: OTHER[side] });
       else if (type === 'pass_fail' && roll < .46) this.emit('goal_kick', { side: OTHER[side], player: this.teams[OTHER[side]].gkId });

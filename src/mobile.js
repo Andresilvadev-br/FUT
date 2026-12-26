@@ -1,10 +1,10 @@
 /* BRASFC V2 · celular (navegador, PWA e app Android).
  * Decide o layout pelo tamanho real da tela:
- *   data-mob="land"  celular deitado (altura até 540 px): barra de navegação na lateral e interface um pouco reduzida;
- *   data-mob="port"  tela em pé (largura até 900 px): barra de navegação embaixo e uma coluna só;
+ *   data-mob="port"  celular (sempre em pé) e tablet em pé (largura até 900 px): barra embaixo e uma coluna só;
  *   sem data-mob     computador e tablet deitado: o layout de sempre.
- * A preferência "Tela do celular" (automática, deitada ou em pé) trava a rotação no app Android e,
- * no navegador, quando o sistema deixa (tela cheia ou app instalado).
+ * Celular joga só em pé: a rotação fica travada no app Android e, no navegador, quando o sistema deixa
+ * (tela cheia ou app instalado). Onde não dá para travar, o celular deitado mostra um aviso para voltar a ficar em pé.
+ * No tablet continua valendo a preferência "Tela do tablet" (gira junto, deitada ou em pé).
  * No app Android a ponte nativa (BRASFCAndroid) faz o papel do lançador do Windows: o jogo conversa com ela
  * pelo mesmo canal chrome.webview (mensagens "atualizar", "reiniciar"; respostas "atualizacao:..."). */
 globalThis.BRASFCMobile = (() => {
@@ -47,11 +47,21 @@ globalThis.BRASFCMobile = (() => {
     });
     document.body.append(bar);
   }
-  function pref() { try { return ['deitada', 'em-pe'].includes(localStorage.getItem(KEY)) ? localStorage.getItem(KEY) : 'auto'; } catch { return 'auto'; } }
+  function pref() { if (phone()) return 'em-pe'; try { return ['deitada', 'em-pe'].includes(localStorage.getItem(KEY)) ? localStorage.getItem(KEY) : 'auto'; } catch { return 'auto'; } }
   const touch = () => !!window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window;
+  // Celular: o menor lado da tela abaixo de 600 px com tela de toque (o mesmo corte do app Android, 600 dp).
+  const phone = () => touch() && Math.min(screen.width || innerWidth, screen.height || innerHeight) < 600;
+  // Deitado de verdade (o teclado aberto deixa a área visível mais larga que alta sem o aparelho girar).
+  function lying() {
+    const type = screen.orientation?.type;
+    if (type) return type.startsWith('landscape');
+    if (typeof window.orientation === 'number') return Math.abs(window.orientation) === 90;
+    return innerWidth > innerHeight;
+  }
   const visualViewport = window.visualViewport;
   let current = null;
   function layout() {
+    if (phone()) return 'port';
     const w = window.innerWidth, h = window.innerHeight;
     // O teclado pode deixar a área visível mais larga que alta sem o aparelho ter girado.
     if (current && document.activeElement?.matches('input, textarea, select') &&
@@ -64,8 +74,25 @@ globalThis.BRASFCMobile = (() => {
     const height = Math.floor(Math.min(window.innerHeight, visible)) + 'px';
     if (root.style.getPropertyValue('--vh') !== height) root.style.setProperty('--vh', height);
   }
+  // Aviso de girar: só aparece onde a trava não pegou (navegador fora da tela cheia, iPhone).
+  function rotateHint() {
+    const on = phone() && lying();
+    root.classList.toggle('mob-rotate', on);
+    let hint = document.querySelector('.mob-rotate-hint');
+    if (on && !hint && document.body) {
+      hint = document.createElement('div');
+      hint.className = 'mob-rotate-hint';
+      hint.setAttribute('role', 'alertdialog');
+      hint.setAttribute('aria-label', 'Gire o celular');
+      hint.innerHTML = '<div><svg viewBox="0 0 64 64" width="72" height="72" aria-hidden="true"><rect x="20" y="8" width="24" height="44" rx="5" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="32" cy="45" r="2.4" fill="currentColor"/><path d="M50 22a20 20 0 0 1 2 18" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="M48 39l4 2 2-4" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
+        '<b>Gire o celular</b><span>O BRASFC no celular é jogado em pé. Volte o aparelho para a posição vertical para continuar — a partida e a carreira seguem de onde estavam.</span></div>';
+      document.body.append(hint);
+    }
+    if (!on) hint?.remove();
+  }
   function apply() {
     syncHeight();
+    rotateHint();
     const mode = layout();
     if (mode === current) return;
     current = mode;
@@ -76,6 +103,7 @@ globalThis.BRASFCMobile = (() => {
   }
   // Rotação: no app Android a ponte trava; no navegador só funciona em tela cheia ou no app instalado.
   async function lock(value = pref()) {
+    if (phone()) value = 'em-pe';
     if (native?.setOrientation) { try { native.setOrientation(value); } catch { /* app antigo */ } return; }
     const orientation = screen.orientation;
     if (!orientation?.lock) return;
@@ -85,6 +113,7 @@ globalThis.BRASFCMobile = (() => {
     } catch { /* o navegador não deixa travar fora da tela cheia */ }
   }
   function setPref(value) {
+    if (phone()) { lock('em-pe'); return 'em-pe'; }
     const next = ['deitada', 'em-pe'].includes(value) ? value : 'auto';
     try { localStorage.setItem(KEY, next); } catch { /* sem armazenamento */ }
     lock(next);
@@ -134,7 +163,9 @@ globalThis.BRASFCMobile = (() => {
   }
 
   apply();
+  if (!document.body) document.addEventListener('DOMContentLoaded', rotateHint, { once: true });
   window.addEventListener('resize', apply, { passive: true });
+  screen.orientation?.addEventListener?.('change', () => { apply(); lock(); });
   visualViewport?.addEventListener('resize', syncHeight, { passive: true });
   window.addEventListener('orientationchange', () => setTimeout(apply, 120));
   if (native) {
@@ -206,6 +237,7 @@ globalThis.BRASFCMobile = (() => {
     get android() { return !!native; },
     get web() { return !!window.BRASFC_WEB; },
     get touch() { return touch(); },
+    get phone() { return phone(); },
     nativeVersion: () => { try { return native?.version?.() || ''; } catch { return ''; } }
   };
 })();

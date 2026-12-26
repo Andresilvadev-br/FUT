@@ -284,7 +284,10 @@ globalThis.UltraPitch = (() => {
     let secondary=isHex(fromPack?.[1])?fromPack[1]:isHex(look?.b)&&dist(look.b,primary)>70?look.b:isHex(club?.colors?.[1])&&dist(club.colors[1],primary)>70?club.colors[1]:'';
     if(!secondary)secondary=luma(primary)>.55?'#141414':'#f6f6f6';
     const tertiary=isHex(fromPack?.[2])?fromPack[2]:['#111111','#f5f5f5',shade(primary,-.45)].find(c=>dist(c,primary)>80&&dist(c,secondary)>80)||shade(primary,-.5);
-    const uniforms=[{a:primary,b:look?.b||secondary,stripes:look?.stripes||''},...(look?.alternates||[]).filter(k=>isHex(k?.a))];
+    // Uniforme reserva escolhido pelo treinador (club.kit2) entra como 2º uniforme, salvo se o pacote gráfico já traz um.
+    const packed=(look?.alternates||[]).filter(k=>isHex(k?.a));
+    const own=isHex(club?.kit2?.a)&&!packed.some(k=>k.number===2)?[{a:club.kit2.a.toLowerCase(),b:isHex(club.kit2.b)?club.kit2.b.toLowerCase():'',stripes:'',number:2}]:[];
+    const uniforms=[{a:primary,b:look?.b||secondary,stripes:look?.stripes||''},...own,...packed].sort((x,y)=>(x.number||0)-(y.number||0));
     return {primary,secondary,tertiary,uniforms};
   }
   // Mandante usa o primeiro uniforme. Visitante tenta 1, 2 e 3, nessa ordem.
