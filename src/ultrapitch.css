@@ -78,13 +78,17 @@ html[data-mob] .upx-ctl .button { min-height: 34px; }
 html[data-mob] .upx-grid.n2 .upx-feed, html[data-mob] .upx-grid.n3 .upx-feed, html[data-mob] .upx-grid.n4 .upx-feed, html[data-mob] .upx-grid.n5 .upx-feed { display: none; }
 html[data-mob] .upx-grid:not(.n1) .upx-ctl .button { padding: 0 8px; font-size: .74em; }
 /* celular em pé com um jogo: estádio em cima, estatísticas e lances embaixo */
-html[data-mob="port"] .upx-grid.n1 .upx-canvas { height: min(60%, 86vw); bottom: auto; }
-html[data-mob="port"] .upx-grid.n1 .upx-stats { display: grid; left: 6px; right: 6px; width: auto; top: calc(min(60%, 86vw) + 8px); font-size: .8em; padding: 8px 10px; }
-html[data-mob="port"] .upx-grid.n1 .upx-feed { display: grid; left: 6px; right: 6px; width: auto; top: calc(min(60%, 86vw) + 128px); bottom: 50px; align-content: start; overflow: hidden; }
+html[data-mob="port"] .upx-grid.n1 .upx-stage { container-type: size; }
+html[data-mob="port"] .upx-grid.n1 .upx-stage > * { --cv: min(58%, 100vw); --sh: 106px; }
+html[data-mob="port"] .upx-grid.n1 .upx-canvas { height: var(--cv); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats { display: grid; align-content: start; left: 6px; right: 6px; width: auto; top: calc(var(--cv) + 6px); height: var(--sh); box-sizing: border-box; overflow: hidden; font-size: .8em; padding: 8px 10px; }
+html[data-mob="port"] .upx-grid.n1 .upx-feed { display: grid; left: 6px; right: 6px; width: auto; top: calc(var(--cv) + var(--sh) + 12px); bottom: 50px; align-content: start; overflow: hidden; }
 html[data-mob="port"] .upx-grid.n1 .upx-feed li:nth-child(n+3) { display: flex; }
 html[data-mob="port"] .upx-grid.n1 .upx-feed li { font-size: .82em; padding: 5px 8px; }
 html[data-mob="port"] .upx-grid.n1 .upx-bar { background: #05080c; }
-html[data-mob="port"] .upx-grid.n1 .mm-lower { top: calc(min(60%, 86vw) - 74px); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .mm-lower { top: calc(var(--cv) - 74px); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .xg-tag { display: none; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { line-height: 1.25; }
 html[data-mob="land"] .upx-feed { width: min(280px, 36%); }
 html[data-mob="land"] .upx-feed li { font-size: .68em; }
 @media (prefers-reduced-motion: reduce) { .upx-prog i, .upx .mm-banner, .upx .mm-bubble { transition: none; } }
@@ -277,8 +281,17 @@ html[data-mob] .upx.duel .upx-xi { width: min(220px, 48%); }
 /* Celular em pé (uma tela): estatísticas em duas colunas para os Lances caberem logo abaixo, sem sobrepor. */
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows { grid-template-columns: auto 1fr auto auto 1fr auto; column-gap: 6px; }
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { font-size: .82em; }
-html[data-mob="port"] .upx-grid.n1 .upx-stats:not([style]) ~ .upx-feed:not([style]),
-html[data-mob="port"] .upx-grid.n1 .upx-feed:not([style]) { top: auto; bottom: 50px; max-height: calc(100% - min(60%, 86vw) - 160px); }
+/* Lances logo abaixo das estatísticas (sem buraco); sem as estatísticas, sobem até o campo. */
+html[data-mob="port"] .upx-grid.n1 .upx-stats[hidden] ~ .upx-feed:not([style]) { top: calc(var(--cv) + 6px); }
+/* Tela baixa (celular pequeno): campo um pouco menor e estatísticas resumidas, para os Lances terem espaço. */
+@container (max-height: 540px) {
+  html[data-mob="port"] .upx-grid.n1 .upx-stage > * { --cv: min(52%, 100vw); --sh: 62px; }
+  html[data-mob="port"] .upx-grid.n1 .upx-stats { padding: 6px 9px; gap: 3px; }
+  html[data-mob="port"] .upx-grid.n1 .upx-stats > .upx-fhead { display: none; }
+  html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(n+13) { display: none; }
+  html[data-mob="port"] .upx-grid.n1 .upx-feed .upx-fhead { display: none; }
+  html[data-mob="port"] .upx-grid.n1 .mm-lower { top: calc(var(--cv) - 64px); }
+}
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
 
 /* Gol pela perspectiva do treinador: festa no gol do meu time, anúncio contido no gol sofrido. */

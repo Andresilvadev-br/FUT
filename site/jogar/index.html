@@ -3185,6 +3185,10 @@ html[data-mob="port"] .bf-score { font-size: 1.4rem; }
 html[data-mob="port"] .bf-feature-events { padding: 6px 0 0; margin: 0; }
 html[data-mob="port"] .live > footer { flex-wrap: wrap; gap: 6px; padding: 8px 10px; justify-content: center; }
 html[data-mob="port"] .live > footer .button { min-height: 38px; }
+/* Partida em pé: controles numa linha só (pausar e tela de jogo viram ícones, com nome para leitor de tela). */
+html[data-mob="port"] .live > footer { flex-wrap: nowrap; gap: 4px; padding: 6px 8px; }
+html[data-mob="port"] .live > footer .lc-txt { display: none; }
+html[data-mob="port"] .live > footer :is(.lc-pause, .lc-screen, [data-action="live-speed"], [data-action="live-slowmo"]) { flex: 1 1 0; min-width: 0 !important; max-width: 56px; min-height: 44px; padding: 0 4px !important; justify-content: center; }
 /* Substituições: placar em cima, depois o seu time (campo grande), depois o adversário. */
 html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); }
 html[data-mob="port"] .live.bf.subs-mode .live-main { overflow-y: auto; }
@@ -3233,7 +3237,8 @@ html[data-mob="port"] .bf-stats { width: 100%; table-layout: fixed; }
 html[data-mob] .academy .group-head { flex-wrap: wrap; gap: 8px; }
 html[data-mob] .academy .levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
 html[data-mob] .academy .levels .level { min-width: 0; padding: 6px 2px; }
-html[data-mob] .academy .levels .level small { overflow-wrap: anywhere; }
+html[data-mob] .academy .levels .level small { white-space: nowrap; line-height: 1.2; }
+html[data-mob] .academy .levels .level .lv-per { display: block; opacity: .72; }
 html[data-mob] .academy .hint { overflow-wrap: anywhere; }
 html[data-mob="port"] .board > *, html[data-mob="port"] .panel { min-width: 0; max-width: 100%; }
 html[data-mob] .board .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; min-width: 0; }
@@ -4106,6 +4111,11 @@ html[data-mob="port"] .squad-side .club-id h2 { font-size: .95rem; -webkit-line-
 html[data-mob="port"] .squad-side .squad-table:not(.market-table) :is(th, td):is(:nth-child(5), :nth-child(6)) { display: table-cell; }
 html[data-mob="port"] .squad-side .squad-table:not(.market-table) th { font-size: 12px; }
 html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4)::after { font-size: 12px; }
+
+/* Trocas na partida (celular): as vagas livres só aparecem quando há um jogador escolhido ou sendo arrastado
+   (a vaga do expulso continua sempre à vista), para não encavalar com os nomes no campo. */
+html[data-mob] .bf-slot:not(.can):not(.vacant):not(.drop-ok):not(.drop-hover) { opacity: 0; }
+html[data-mob] .bf-slot { transition: opacity .15s ease; }
 </style>
   <style>/* BRASFC V2 · Centro de Treinamento. Retratos e cenários são SVG desenhados por ct-arte.js. */
 .ct-page, .ct-body { display: grid; gap: 12px; align-content: start; min-width: 0; }
@@ -4382,13 +4392,17 @@ html[data-mob] .upx-ctl .button { min-height: 34px; }
 html[data-mob] .upx-grid.n2 .upx-feed, html[data-mob] .upx-grid.n3 .upx-feed, html[data-mob] .upx-grid.n4 .upx-feed, html[data-mob] .upx-grid.n5 .upx-feed { display: none; }
 html[data-mob] .upx-grid:not(.n1) .upx-ctl .button { padding: 0 8px; font-size: .74em; }
 /* celular em pé com um jogo: estádio em cima, estatísticas e lances embaixo */
-html[data-mob="port"] .upx-grid.n1 .upx-canvas { height: min(60%, 86vw); bottom: auto; }
-html[data-mob="port"] .upx-grid.n1 .upx-stats { display: grid; left: 6px; right: 6px; width: auto; top: calc(min(60%, 86vw) + 8px); font-size: .8em; padding: 8px 10px; }
-html[data-mob="port"] .upx-grid.n1 .upx-feed { display: grid; left: 6px; right: 6px; width: auto; top: calc(min(60%, 86vw) + 128px); bottom: 50px; align-content: start; overflow: hidden; }
+html[data-mob="port"] .upx-grid.n1 .upx-stage { container-type: size; }
+html[data-mob="port"] .upx-grid.n1 .upx-stage > * { --cv: min(58%, 100vw); --sh: 106px; }
+html[data-mob="port"] .upx-grid.n1 .upx-canvas { height: var(--cv); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats { display: grid; align-content: start; left: 6px; right: 6px; width: auto; top: calc(var(--cv) + 6px); height: var(--sh); box-sizing: border-box; overflow: hidden; font-size: .8em; padding: 8px 10px; }
+html[data-mob="port"] .upx-grid.n1 .upx-feed { display: grid; left: 6px; right: 6px; width: auto; top: calc(var(--cv) + var(--sh) + 12px); bottom: 50px; align-content: start; overflow: hidden; }
 html[data-mob="port"] .upx-grid.n1 .upx-feed li:nth-child(n+3) { display: flex; }
 html[data-mob="port"] .upx-grid.n1 .upx-feed li { font-size: .82em; padding: 5px 8px; }
 html[data-mob="port"] .upx-grid.n1 .upx-bar { background: #05080c; }
-html[data-mob="port"] .upx-grid.n1 .mm-lower { top: calc(min(60%, 86vw) - 74px); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .mm-lower { top: calc(var(--cv) - 74px); bottom: auto; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .xg-tag { display: none; }
+html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { line-height: 1.25; }
 html[data-mob="land"] .upx-feed { width: min(280px, 36%); }
 html[data-mob="land"] .upx-feed li { font-size: .68em; }
 @media (prefers-reduced-motion: reduce) { .upx-prog i, .upx .mm-banner, .upx .mm-bubble { transition: none; } }
@@ -4581,8 +4595,17 @@ html[data-mob] .upx.duel .upx-xi { width: min(220px, 48%); }
 /* Celular em pé (uma tela): estatísticas em duas colunas para os Lances caberem logo abaixo, sem sobrepor. */
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows { grid-template-columns: auto 1fr auto auto 1fr auto; column-gap: 6px; }
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows small { font-size: .82em; }
-html[data-mob="port"] .upx-grid.n1 .upx-stats:not([style]) ~ .upx-feed:not([style]),
-html[data-mob="port"] .upx-grid.n1 .upx-feed:not([style]) { top: auto; bottom: 50px; max-height: calc(100% - min(60%, 86vw) - 160px); }
+/* Lances logo abaixo das estatísticas (sem buraco); sem as estatísticas, sobem até o campo. */
+html[data-mob="port"] .upx-grid.n1 .upx-stats[hidden] ~ .upx-feed:not([style]) { top: calc(var(--cv) + 6px); }
+/* Tela baixa (celular pequeno): campo um pouco menor e estatísticas resumidas, para os Lances terem espaço. */
+@container (max-height: 540px) {
+  html[data-mob="port"] .upx-grid.n1 .upx-stage > * { --cv: min(52%, 100vw); --sh: 62px; }
+  html[data-mob="port"] .upx-grid.n1 .upx-stats { padding: 6px 9px; gap: 3px; }
+  html[data-mob="port"] .upx-grid.n1 .upx-stats > .upx-fhead { display: none; }
+  html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(n+13) { display: none; }
+  html[data-mob="port"] .upx-grid.n1 .upx-feed .upx-fhead { display: none; }
+  html[data-mob="port"] .upx-grid.n1 .mm-lower { top: calc(var(--cv) - 64px); }
+}
 html[data-mob="port"] .upx-grid.n1 .upx-stats .mm-rows > :nth-child(6n+4) { padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .14); }
 
 /* Gol pela perspectiva do treinador: festa no gol do meu time, anúncio contido no gol sofrido. */
@@ -22534,7 +22557,11 @@ var UltraMotionX = (() => {
       "Celular: o Mercado da carreira offline usa a mesma lista em cartões do online, sem cabeçalhos encavalados nem nomes cortados",
       "Celular: Elenco com o painel do clube em um cartão que abre e fecha no topo, e as colunas da tabela de volta",
       "Celular em pé: Escalação, Times e trocas na partida com o campo vertical, maior e sem nomes encavalados",
-      "Celular: botões, abas, cabeçalhos de tabela e links com área de toque de 44 px; letras pequenas sobem para 11–12 px"
+      "Celular: botões, abas, cabeçalhos de tabela e links com área de toque de 44 px; letras pequenas sobem para 11–12 px",
+      "Partida em pé: campo maior, estatísticas logo abaixo e os lances ocupando o resto da tela, sem sobrepor; em celular pequeno as estatísticas ficam resumidas",
+      "Partida em pé: pausar, velocidades, lance em 1x e tela de jogo numa linha só, com botões de 44 px",
+      "Trocas no celular: as vagas livres do campo só aparecem quando você escolhe um jogador (a do expulso continua à vista), sem encavalar com os nomes",
+      'Base no celular: valores do investimento sem quebrar o "/rodada" no meio'
     ],
     otimizacoes: [],
     correcoes: [
@@ -43729,7 +43756,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const dot = { peneira: left > 0 && (peneira == null ? void 0 : peneira.prospects.length) };
     let body;
     if (tab === "juniores") {
-      const levels = Object.keys(V2.ACADEMY_COST).map((level) => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? " on" : "") + '" data-action="set-academy" data-value="' + level + '"><b>' + "●".repeat(Number(level)) + "<i>" + "●".repeat(5 - Number(level)) + "</i></b><small>" + short(cost) + (online ? '<span class="og-wide">/rodada</span>' : "/rodada") + "</small></button>").join("");
+      const levels = Object.keys(V2.ACADEMY_COST).map((level) => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? " on" : "") + '" data-action="set-academy" data-value="' + level + '"><b>' + "●".repeat(Number(level)) + "<i>" + "●".repeat(5 - Number(level)) + "</i></b><small>" + short(cost) + (online ? '<span class="og-wide">/rodada</span>' : '<span class="lv-per">/rodada</span>') + "</small></button>").join("");
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map((player) => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) + (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : "") + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td class="num evo">' + (player.skill > (player.start ?? player.skill) ? "+" + (player.skill - player.start) : "—") + "</td><td>" + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' + btn("Promover", "promote-youth", player.id, "small primary", player.age < 16) + btn("Dispensar", "release-youth", player.id, "small") + "</td></tr>").join("");
       body = '<section class="panel academy"><div class="group-head"><h3>Investimento na base</h3><div class="levels">' + levels + '</div></div><p class="hint">Mais investimento traz garotos melhores na peneira, um olheiro mais preciso e evolução mais rápida. Juniores sobem a partir dos 16 anos e, aos 19, precisam ser promovidos ou saem.</p></section><section class="panel fill"><div class="group-head"><h3>Juniores · ' + club.youth.length + " de " + V2.YOUTH_LIMIT + "</h3></div>" + (rows ? '<div class="table-wrap"><table class="grid-table compact youth-table"><thead><tr><th>Pos</th><th>Nome</th><th class="num">Idade</th><th class="num">Força</th><th class="num">Evolução</th><th>Potencial</th><th></th></tr></thead><tbody>' + rows + "</tbody></table></div>" : '<p class="empty">Nenhum júnior na base agora. Contrate garotos na peneira.</p>') + "</section>";
     } else if (tab === "peneira") {
@@ -44991,7 +45018,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   function mobileStats(view2) {
     const row2 = (label, a, b) => "<span>" + a + "</span><small>" + label + "</small><span>" + b + "</span>";
-    return '<div class="mm-poss"><b>' + view2.home.possession + '%</b><span><i style="width:' + view2.home.possession + '%"></i></span><b>' + view2.away.possession + '%</b></div><div class="mm-rows">' + row2("Gols esperados (xG)", (view2.home.xg || 0).toFixed(1), (view2.away.xg || 0).toFixed(1)) + row2("Finalizações", view2.home.shots, view2.away.shots) + row2("No gol", view2.home.onTarget, view2.away.onTarget) + row2("Escanteios", view2.home.corners ?? 0, view2.away.corners ?? 0) + row2("Faltas", view2.home.fouls ?? 0, view2.away.fouls ?? 0) + row2("Cartões", (view2.home.yellows || 0) + (view2.home.reds ? " · " + view2.home.reds + "V" : ""), (view2.away.yellows || 0) + (view2.away.reds ? " · " + view2.away.reds + "V" : "")) + "</div>";
+    return '<div class="mm-poss"><b>' + view2.home.possession + '%</b><span><i style="width:' + view2.home.possession + '%"></i></span><b>' + view2.away.possession + '%</b></div><div class="mm-rows">' + row2('Gols esperados<span class="xg-tag"> (xG)</span>', (view2.home.xg || 0).toFixed(1), (view2.away.xg || 0).toFixed(1)) + row2("Finalizações", view2.home.shots, view2.away.shots) + row2("No gol", view2.home.onTarget, view2.away.onTarget) + row2("Escanteios", view2.home.corners ?? 0, view2.away.corners ?? 0) + row2("Faltas", view2.home.fouls ?? 0, view2.away.fouls ?? 0) + row2("Cartões", (view2.home.yellows || 0) + (view2.home.reds ? " · " + view2.home.reds + "V" : ""), (view2.away.yellows || 0) + (view2.away.reds ? " · " + view2.away.reds + "V" : "")) + "</div>";
   }
   function shownStats(mm, match, view2, tick) {
     var _a2, _b2;
@@ -45715,7 +45742,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (live.online) return onlineControls();
     const upcoming2 = live.waiting ? live.panels[nextStage()] : null;
     const onScreen = screensRunning();
-    const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : live.online ? onlineControls() : btn(live.paused ? icon("play", 15) + " Continuar" : "❚❚ Pausar", "live-pause", "", "small") + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn("Tela de jogo", "screen-ui", "", "small");
+    const controls = live.subs !== null ? "" : live.done ? onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? " jogos terminarem" : " jogo terminar") + " na tela</button>" : btn("Continuar", "live-close", "", "primary") : upcoming2 ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + " encerrada.</span>" + btn("Próxima: " + esc(stageName(upcoming2)) + " <small>" + esc(stageCoaches(upcoming2)) + "</small> " + icon("play", 15), "live-next", "", "primary") : live.online ? onlineControls() : btn(live.paused ? icon("play", 15) + '<span class="lc-txt"> Continuar</span>' : '❚❚<span class="lc-txt"> Pausar</span>', "live-pause", "", "small lc-pause", false, ' aria-label="' + (live.paused ? "Continuar" : "Pausar") + '"') + [1, 2, 4, 8].map((speed) => btn(speed + "x", "live-speed", speed, live.speed === speed ? "small primary" : "small")).join("") + '<button type="button" class="small' + (slowmoOn() ? " on" : "") + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn(icon("options", 16) + '<span class="lc-txt">Tela de jogo</span>', "screen-ui", "", "small lc-screen", false, ' aria-label="Tela de jogo" title="Tela de jogo"');
     return controls;
   }
   function liveMarkup() {

@@ -3184,7 +3184,7 @@
     let body;
     if (tab === 'juniores') {
       const levels = Object.keys(V2.ACADEMY_COST).map(level => [level, V2.academyCost(club, Number(level))]).map(([level, cost]) => '<button type="button" class="level' + (Number(level) === club.academy ? ' on' : '') +
-        '" data-action="set-academy" data-value="' + level + '"><b>' + '●'.repeat(Number(level)) + '<i>' + '●'.repeat(5 - Number(level)) + '</i></b><small>' + short(cost) + (online ? '<span class="og-wide">/rodada</span>' : '/rodada') + '</small></button>').join('');
+        '" data-action="set-academy" data-value="' + level + '"><b>' + '●'.repeat(Number(level)) + '<i>' + '●'.repeat(5 - Number(level)) + '</i></b><small>' + short(cost) + (online ? '<span class="og-wide">/rodada</span>' : '<span class="lv-per">/rodada</span>') + '</small></button>').join('');
       const rows = [...club.youth].sort((a, b) => b.skill - a.skill).map(player => '<tr><td><span class="pos-tag pos-' + player.position + '">' + player.position + '</span></td><td class="name">' + esc(player.name) +
         (player.age >= 18 ? ' <span class="chip warn">Última temporada</span>' : '') + '</td><td class="num">' + player.age + '</td><td class="num"><b>' + F(player.skill) + '</b></td><td class="num evo">' +
         (player.skill > (player.start ?? player.skill) ? '+' + (player.skill - player.start) : '—') + '</td><td>' + starRow(V2.potentialStars(player.scouted ?? player.ceiling)) + '</td><td class="row-actions">' +
@@ -4461,7 +4461,7 @@
   function mobileStats(view) {
     const row = (label, a, b) => '<span>' + a + '</span><small>' + label + '</small><span>' + b + '</span>';
     return '<div class="mm-poss"><b>' + view.home.possession + '%</b><span><i style="width:' + view.home.possession + '%"></i></span><b>' + view.away.possession + '%</b></div>' +
-      '<div class="mm-rows">' + row('Gols esperados (xG)', (view.home.xg || 0).toFixed(1), (view.away.xg || 0).toFixed(1)) + row('Finalizações', view.home.shots, view.away.shots) + row('No gol', view.home.onTarget, view.away.onTarget) + row('Escanteios', view.home.corners ?? 0, view.away.corners ?? 0) +
+      '<div class="mm-rows">' + row('Gols esperados<span class="xg-tag"> (xG)</span>', (view.home.xg || 0).toFixed(1), (view.away.xg || 0).toFixed(1)) + row('Finalizações', view.home.shots, view.away.shots) + row('No gol', view.home.onTarget, view.away.onTarget) + row('Escanteios', view.home.corners ?? 0, view.away.corners ?? 0) +
       row('Faltas', view.home.fouls ?? 0, view.away.fouls ?? 0) + row('Cartões', (view.home.yellows || 0) + (view.home.reds ? ' · ' + view.home.reds + 'V' : ''), (view.away.yellows || 0) + (view.away.reds ? ' · ' + view.away.reds + 'V' : '')) + '</div>';
   }
   // Estatísticas só com os lances que a animação já mostrou (finalizações, xG, escanteios, faltas e cartões).
@@ -5003,8 +5003,8 @@
     const controls = live.subs !== null ? '' : live.done ? (onScreen ? '<button type="button" class="primary" disabled aria-disabled="true" title="O Continuar libera quando todos os jogos terminarem na tela">Aguardando ' + onScreen + (onScreen > 1 ? ' jogos terminarem' : ' jogo terminar') + ' na tela</button>' : btn('Continuar', 'live-close', '', 'primary')) :
       upcoming ? '<span class="sq-wait">' + esc(stageName(live.panels[live.stage])) + ' encerrada.</span>' + btn('Próxima: ' + esc(stageName(upcoming)) + ' <small>' + esc(stageCoaches(upcoming)) + '</small> ' + icon('play', 15), 'live-next', '', 'primary') :
       live.online ? onlineControls() :
-      btn(live.paused ? icon('play', 15) + ' Continuar' : '❚❚ Pausar', 'live-pause', '', 'small') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') +
-        '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn('Tela de jogo', 'screen-ui', '', 'small');
+      btn(live.paused ? icon('play', 15) + '<span class="lc-txt"> Continuar</span>' : '❚❚<span class="lc-txt"> Pausar</span>', 'live-pause', '', 'small lc-pause', false, ' aria-label="' + (live.paused ? 'Continuar' : 'Pausar') + '"') + [1, 2, 4, 8].map(speed => btn(speed + 'x', 'live-speed', speed, live.speed === speed ? 'small primary' : 'small')).join('') +
+        '<button type="button" class="small' + (slowmoOn() ? ' on' : '') + '" data-action="live-slowmo" aria-pressed="' + slowmoOn() + '" title="Gol, trave e defesa do goleiro em 1x (depois volta sozinha à velocidade escolhida)">' + UI_ICON.slow + '<span class="sl-txt">Lance em 1x</span></button>' + btn(icon('options', 16) + '<span class="lc-txt">Tela de jogo</span>', 'screen-ui', '', 'small lc-screen', false, ' aria-label="Tela de jogo" title="Tela de jogo"');
     return controls;
   }
   function liveMarkup() {

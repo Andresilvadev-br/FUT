@@ -346,6 +346,10 @@ html[data-mob="port"] .bf-score { font-size: 1.4rem; }
 html[data-mob="port"] .bf-feature-events { padding: 6px 0 0; margin: 0; }
 html[data-mob="port"] .live > footer { flex-wrap: wrap; gap: 6px; padding: 8px 10px; justify-content: center; }
 html[data-mob="port"] .live > footer .button { min-height: 38px; }
+/* Partida em pé: controles numa linha só (pausar e tela de jogo viram ícones, com nome para leitor de tela). */
+html[data-mob="port"] .live > footer { flex-wrap: nowrap; gap: 4px; padding: 6px 8px; }
+html[data-mob="port"] .live > footer .lc-txt { display: none; }
+html[data-mob="port"] .live > footer :is(.lc-pause, .lc-screen, [data-action="live-speed"], [data-action="live-slowmo"]) { flex: 1 1 0; min-width: 0 !important; max-width: 56px; min-height: 44px; padding: 0 4px !important; justify-content: center; }
 /* Substituições: placar em cima, depois o seu time (campo grande), depois o adversário. */
 html[data-mob="port"] .live.bf.subs-mode { height: calc(var(--vh, 100vh) - max(8px, var(--safe-top)) - max(8px, var(--safe-bottom))); }
 html[data-mob="port"] .live.bf.subs-mode .live-main { overflow-y: auto; }
@@ -394,7 +398,8 @@ html[data-mob="port"] .bf-stats { width: 100%; table-layout: fixed; }
 html[data-mob] .academy .group-head { flex-wrap: wrap; gap: 8px; }
 html[data-mob] .academy .levels { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); width: 100%; gap: 4px; }
 html[data-mob] .academy .levels .level { min-width: 0; padding: 6px 2px; }
-html[data-mob] .academy .levels .level small { overflow-wrap: anywhere; }
+html[data-mob] .academy .levels .level small { white-space: nowrap; line-height: 1.2; }
+html[data-mob] .academy .levels .level .lv-per { display: block; opacity: .72; }
 html[data-mob] .academy .hint { overflow-wrap: anywhere; }
 html[data-mob="port"] .board > *, html[data-mob="port"] .panel { min-width: 0; max-width: 100%; }
 html[data-mob] .board .tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; min-width: 0; }
@@ -1267,3 +1272,8 @@ html[data-mob="port"] .squad-side .club-id h2 { font-size: .95rem; -webkit-line-
 html[data-mob="port"] .squad-side .squad-table:not(.market-table) :is(th, td):is(:nth-child(5), :nth-child(6)) { display: table-cell; }
 html[data-mob="port"] .squad-side .squad-table:not(.market-table) th { font-size: 12px; }
 html[data-mob="port"] .squad-side .squad-table:not(.market-table) th:nth-child(4)::after { font-size: 12px; }
+
+/* Trocas na partida (celular): as vagas livres só aparecem quando há um jogador escolhido ou sendo arrastado
+   (a vaga do expulso continua sempre à vista), para não encavalar com os nomes no campo. */
+html[data-mob] .bf-slot:not(.can):not(.vacant):not(.drop-ok):not(.drop-hover) { opacity: 0; }
+html[data-mob] .bf-slot { transition: opacity .15s ease; }

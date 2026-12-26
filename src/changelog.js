@@ -20,7 +20,11 @@ window.BRASFC_CHANGELOG = [
       "Celular: o Mercado da carreira offline usa a mesma lista em cartões do online, sem cabeçalhos encavalados nem nomes cortados",
       "Celular: Elenco com o painel do clube em um cartão que abre e fecha no topo, e as colunas da tabela de volta",
       "Celular em pé: Escalação, Times e trocas na partida com o campo vertical, maior e sem nomes encavalados",
-      "Celular: botões, abas, cabeçalhos de tabela e links com área de toque de 44 px; letras pequenas sobem para 11–12 px"
+      "Celular: botões, abas, cabeçalhos de tabela e links com área de toque de 44 px; letras pequenas sobem para 11–12 px",
+      "Partida em pé: campo maior, estatísticas logo abaixo e os lances ocupando o resto da tela, sem sobrepor; em celular pequeno as estatísticas ficam resumidas",
+      "Partida em pé: pausar, velocidades, lance em 1x e tela de jogo numa linha só, com botões de 44 px",
+      "Trocas no celular: as vagas livres do campo só aparecem quando você escolhe um jogador (a do expulso continua à vista), sem encavalar com os nomes",
+      "Base no celular: valores do investimento sem quebrar o \"/rodada\" no meio"
     ],
     otimizacoes: [],
     correcoes: [

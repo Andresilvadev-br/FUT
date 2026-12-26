@@ -64,12 +64,13 @@ async function auditSize(browser, W, H, report) {
   const act = (action, value) => '[data-action="' + action + '"]' + (value === undefined ? '' : '[data-value="' + value + '"]');
   // Celular: as abas menos usadas ficam no painel "Mais" (cópias dos botões da barra, dentro de .mob-more).
   const more = async selector => {
+    if (await page.locator(selector + ':visible').count()) return selector;
     const el = page.locator(selector).first(), button = page.locator('[data-mobile="more"]');
     if (!(await el.count()) || await el.isVisible() || !(await button.count()) || !(await button.isVisible())) return selector;
     await button.click(); await page.waitForTimeout(80);
     return await page.locator('.mob-more ' + selector).count() ? '.mob-more ' + selector : selector;
   };
-  const click = async (selector, timeout = 15000) => { await page.locator(await more(selector)).first().click({ timeout }); await page.waitForTimeout(60); };
+  const click = async (selector, timeout = 15000) => { const sel = await more(selector), shown = page.locator(sel + ':visible'); await (await shown.count() ? shown : page.locator(sel)).first().click({ timeout }); await page.waitForTimeout(60); };
   const tryClick = async selector => { const el = page.locator(await more(selector)).first(); if (await el.count() && await el.isVisible()) { await el.click().catch(() => {}); await page.waitForTimeout(60); return true; } await page.locator('.mob-more-x').click().catch(() => {}); return false; };
   let n = 0;
   const screen = async name => {
