@@ -916,10 +916,14 @@
   function onlineVoteButton() {
     if (online?.summary?.live?.active) return btn('Assistir ao vivo', 'oc-watch', '', 'primary');
     const vote = online?.summary?.playNowVote;
-    if (!vote || live || (vote.voters && !vote.voters.includes(online.index))) return '';
+    const isOwner = vote?.owner === online.index;
+    if (!vote || live || (!isOwner && vote.voters && !vote.voters.includes(online.index))) return '';
     const voted = vote.accepted.includes(online.index), season = vote.nextSeason || career?.complete;
-    return btn((voted ? 'Cancelar voto' : season ? 'Começar próxima temporada' : 'Jogar agora') + ' (' + vote.count + '/' + vote.total + ')', 'oc-play-now', voted ? 'cancel' : 'accept', voted ? '' : 'primary', false,
-      ' title="' + (season ? 'Começar a próxima temporada agora' : 'Antecipar a rodada') + ' se todos os treinadores ativos aceitarem (quem está sem clube ou sumiu há 48 h não conta)"');
+    const label = season ? 'Começar próxima temporada' : 'Jogar agora';
+    // Dono da liga: o voto dele basta (sem contador). Os outros pedem; vale também se todos os ativos aceitarem.
+    if (isOwner) return btn(label, 'oc-play-now', 'accept', 'primary', false, ' title="Você é o dono da liga: ' + (season ? 'começa a próxima temporada' : 'a rodada começa') + ' agora."');
+    return btn((voted ? 'Cancelar voto' : label) + ' (' + vote.count + '/' + vote.total + ')', 'oc-play-now', voted ? 'cancel' : 'accept', voted ? '' : 'primary', false,
+      ' title="' + (season ? 'Começar a próxima temporada agora' : 'Antecipar a rodada') + ' se todos os treinadores ativos aceitarem ou o dono da liga decidir"');
   }
   // Navegação online em 5 áreas. Celular em pé: barra embaixo; celular deitado: trilho à esquerda;
   // computador e tablet: menu lateral agrupado e retrátil. A carreira local não usa nada disto.
@@ -6696,7 +6700,7 @@
       case 'oc-save-duration': if (online) { const n=Number(document.querySelector('#oc-duration')?.value); const result=await OC().settings(online.id,n); if(online.summary) online.summary.halfSeconds=result.halfSeconds; render(); announce('Duração salva. Vale a partir da próxima rodada.'); } return;
       case 'oc-play-now': if (online?.summary?.playNowVote) {
         const target = online.summary.playNowVote.targetAt;
-        const accept = !online.summary.playNowVote.accepted.includes(online.index);
+        const accept = value ? value === 'accept' : !online.summary.playNowVote.accepted.includes(online.index);
         const result = await OC().playNow(online.id, accept, target);
         if (online) {
           online.summary = { ...online.summary, ...result };

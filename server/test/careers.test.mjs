@@ -212,7 +212,7 @@ test('rodada ao vivo: relógio fixo, só o próprio time e estado oficial no fim
   A.ws.close(); B.ws.close();
 });
 
-test('modo agendado: horários legados e antecipação somente por unanimidade', async () => {
+test('modo agendado: horários legados e antecipação por unanimidade ou pelo dono', async () => {
   assert.equal((await env.call('POST', '/v1/careers', { token: a.accessToken, body: { countries: ['BRA'], mode: 'agendado', roundsPerDay: 4, maxCoaches: 2 } })).data.error, 'bad_schedule');
   const made = await env.call('POST', '/v1/careers', { token: a.accessToken, body: { countries: ['BRA', 'ARG'], mode: 'agendado', roundsPerDay: 3, maxCoaches: 2 } });
   assert.equal(made.status, 201);
@@ -239,8 +239,8 @@ test('modo agendado: horários legados e antecipação somente por unanimidade',
   assert.deepEqual(first.data.playNowVote.accepted, [1]);
   assert.equal((await vote(b.accessToken)).data.playNowVote.count, 1, 'voto duplicado não conta duas vezes');
   assert.equal((await vote(b.accessToken, false)).data.playNowVote.count, 0);
-  assert.equal((await vote(a.accessToken)).data.playNowVote.count, 1, 'dono também não pode adiantar sozinho');
-  const now = await vote(b.accessToken);
+  // O dono da liga decide sozinho.
+  const now = await vote(a.accessToken);
   assert.equal(now.status, 200, JSON.stringify(now.data));
   assert.ok(now.data.live?.active || now.data.week > sum.data.week);
   const final = await waitFor(async () => {

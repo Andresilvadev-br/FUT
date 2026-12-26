@@ -1,5 +1,16 @@
 [
  {
+  "version": "2.32.2",
+  "date": "2026-12-26",
+  "title": "Virada de temporada online sem travar",
+  "summary": "No modo agendado, a temporada nova começa de verdade: semanas sem jogo passam na hora e o dono da liga pode jogar agora sozinho.",
+  "items": [
+   "Online agendado: o dono da liga toca em \"Jogar agora\" (ou \"Começar próxima temporada\") e a rodada começa, sem esperar os outros",
+   "Online agendado: quando o cronômetro zera, a partida começa; as semanas sem jogo e a virada de temporada passam no mesmo horário",
+   "Online agendado: temporada encerrada no meio da sessão recomeça no horário seguinte, não no outro dia"
+  ]
+ },
+ {
   "version": "2.32.1",
   "date": "2026-12-25",
   "title": "Intervalo no celular e rodada que não trava",
@@ -28,17 +39,6 @@
    "Pênaltis ao vivo: no mata-mata empatado, a disputa é mostrada cobrança por cobrança, com o mesmo resultado da súmula",
    "Cerimônias: cumprimentos e cara ou coroa em todo jogo; hino e foto oficial em final, clássico e jogo de seleção; troca de camisas e agradecimento à torcida no fim",
    "Jogadas novas: tabelinha, bola enfiada, bicicleta, peixinho, voleio, cavadinha, drible no goleiro, falta direta por cima da barreira, falta ensaiada e escanteio curto"
-  ]
- },
- {
-  "version": "2.30.0",
-  "date": "2026-12-22",
-  "title": "Online redesenhado, venda imediata e painel da liga",
-  "summary": "Modo online com navegação nova em 5 áreas, nada cortado em nenhuma tela, venda de jogadores na hora e configuração completa da liga pelo dono.",
-  "items": [
-   "Online: venda imediata de jogadores; um clube do computador compra na hora e você recebe 80% do valor de mercado",
-   "Online: o dono da liga configura calendário, quantidade de rodadas, horários, pausa, duração dos tempos e vagas num painel só",
-   "Online: verbas por temporada; da próxima temporada em diante, tetos de transferências e salários pelo porte e pelo caixa de cada clube"
   ]
  }
 ]

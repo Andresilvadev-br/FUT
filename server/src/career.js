@@ -175,7 +175,9 @@ export class CareerRoom extends DurableObject {
     const votes = m.playNowVote?.targetAt === m.nextRoundAt ? m.playNowVote.votes : {};
     const voters = this.playNowVoters();
     const accepted = voters.filter(i => votes[m.coaches[i].accountId]);
-    return { targetAt: m.nextRoundAt, accepted, voters, count: accepted.length, total: voters.length, nextSeason: !!m.complete };
+    // O dono da liga decide sozinho; sem ele, vale a unanimidade de quem está ativo.
+    const ownerId = m.ownerId || m.coaches[0]?.accountId, owner = m.coaches.findIndex(c => c.accountId === ownerId);
+    return { targetAt: m.nextRoundAt, accepted, voters, count: accepted.length, total: voters.length, owner, ownerVoted: !!votes[ownerId], nextSeason: !!m.complete };
   }
   // Temporada encerrada: começa a próxima (mesmo comando que o aparelho aplica ao receber o aviso).
   async startNextSeason() {
@@ -196,7 +198,7 @@ export class CareerRoom extends DurableObject {
       const vote = this.playNowStatus();
       await this.saveMeta();
       this.broadcast({ type: 'play-now-vote', vote });
-      if (vote.total && vote.count === vote.total) await this.playUntilMatch('antecipada por unanimidade', true);
+      if (vote.ownerVoted || (vote.total && vote.count === vote.total)) await this.playUntilMatch('antecipada por unanimidade', true);
       return this.summary(accountId);
     });
   }

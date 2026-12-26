@@ -22205,6 +22205,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "2.32.2",
+    date: "2026-12-26",
+    title: "Virada de temporada online sem travar",
+    summary: "No modo agendado, a temporada nova começa de verdade: semanas sem jogo passam na hora e o dono da liga pode jogar agora sozinho.",
+    highlights: [],
+    novidades: ['Online agendado: o dono da liga toca em "Jogar agora" (ou "Começar próxima temporada") e a rodada começa, sem esperar os outros'],
+    melhorias: ["Online agendado: quando o cronômetro zera, a partida começa; as semanas sem jogo e a virada de temporada passam no mesmo horário", "Online agendado: temporada encerrada no meio da sessão recomeça no horário seguinte, não no outro dia", "Online: na votação para antecipar, quem está sem clube ou sumiu há 48 h não conta"],
+    otimizacoes: [],
+    correcoes: ["Online agendado: com treinador sem clube na liga, cada semana vazia gastava um horário e parecia que a rodada não iniciava"]
+  },
+  {
     version: "2.32.1",
     date: "2026-12-25",
     title: "Intervalo no celular e rodada que não trava",
@@ -40827,7 +40838,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "2.32.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "2.32.2", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -41475,15 +41486,18 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     var _a2, _b2, _c2;
     if ((_b2 = (_a2 = online == null ? void 0 : online.summary) == null ? void 0 : _a2.live) == null ? void 0 : _b2.active) return btn("Assistir ao vivo", "oc-watch", "", "primary");
     const vote = (_c2 = online == null ? void 0 : online.summary) == null ? void 0 : _c2.playNowVote;
-    if (!vote || live || vote.voters && !vote.voters.includes(online.index)) return "";
+    const isOwner = (vote == null ? void 0 : vote.owner) === online.index;
+    if (!vote || live || !isOwner && vote.voters && !vote.voters.includes(online.index)) return "";
     const voted = vote.accepted.includes(online.index), season = vote.nextSeason || (career == null ? void 0 : career.complete);
+    const label = season ? "Começar próxima temporada" : "Jogar agora";
+    if (isOwner) return btn(label, "oc-play-now", "accept", "primary", false, ' title="Você é o dono da liga: ' + (season ? "começa a próxima temporada" : "a rodada começa") + ' agora."');
     return btn(
-      (voted ? "Cancelar voto" : season ? "Começar próxima temporada" : "Jogar agora") + " (" + vote.count + "/" + vote.total + ")",
+      (voted ? "Cancelar voto" : label) + " (" + vote.count + "/" + vote.total + ")",
       "oc-play-now",
       voted ? "cancel" : "accept",
       voted ? "" : "primary",
       false,
-      ' title="' + (season ? "Começar a próxima temporada agora" : "Antecipar a rodada") + ' se todos os treinadores ativos aceitarem (quem está sem clube ou sumiu há 48 h não conta)"'
+      ' title="' + (season ? "Começar a próxima temporada agora" : "Antecipar a rodada") + ' se todos os treinadores ativos aceitarem ou o dono da liga decidir"'
     );
   }
   const OG_AREAS = [
@@ -47858,7 +47872,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
       case "oc-play-now":
         if ((_p = online == null ? void 0 : online.summary) == null ? void 0 : _p.playNowVote) {
           const target = online.summary.playNowVote.targetAt;
-          const accept = !online.summary.playNowVote.accepted.includes(online.index);
+          const accept = value ? value === "accept" : !online.summary.playNowVote.accepted.includes(online.index);
           const result = await OC().playNow(online.id, accept, target);
           if (online) {
             online.summary = { ...online.summary, ...result };

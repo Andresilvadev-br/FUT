@@ -17,7 +17,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 const waitFor = async (check, ms = 60000) => { const end = Date.now() + ms; while (Date.now() < end) { const v = await check(); if (v) return v; await sleep(100); } throw Error('tempo esgotado'); };
 const reg = async (u, ip) => (await env.call('POST', '/v1/auth/register', { ip, body: { username: u, displayName: 'Téc ' + u, password: 'Virada#2026x', device: { platform: 'web', name: 'PC' } } })).data;
 
-test('agendado: ausente não trava o "jogar agora" e a temporada encerrada recomeça pelo voto', async () => {
+test('agendado: o voto do dono basta, ausente não conta e a temporada encerrada recomeça pelo voto', async () => {
   env = await start(bindings, persist);
   await env.seedCatalog();
   const a = await reg('virada_a', '10.5.0.1'), b = await reg('virada_b', '10.5.0.2');
@@ -29,9 +29,10 @@ test('agendado: ausente não trava o "jogar agora" e a temporada encerrada recom
   await env.call('PUT', `/v1/careers/${id}/club`, { token: a.accessToken, body: { clubId: 'bra-1-1' } });
   await env.call('PUT', `/v1/careers/${id}/club`, { token: b.accessToken, body: { clubId: 'bra-1-2' } });
   assert.equal((await env.call('POST', `/v1/careers/${id}/start`, { token: a.accessToken })).status, 200);
-  // B some (o prazo de ausência do teste é 3 s): o voto de A sozinho antecipa a rodada.
-  await sleep(3500);
+  // B está presente, mas A é o dono da liga: o voto dele basta.
   const s0 = await summary();
+  assert.equal(s0.playNowVote.total, 2, 'B está ativo e conta na unanimidade');
+  assert.equal(s0.playNowVote.owner, 0);
   const first = await vote(s0.nextRoundAt);
   assert.equal(first.status, 200, JSON.stringify(first.data));
   await waitFor(async () => { const s = await summary(); return !s.live && (s.week > s0.week || s.year > s0.year) ? s : null; });
@@ -50,9 +51,11 @@ test('agendado: ausente não trava o "jogar agora" e a temporada encerrada recom
   await bucket.put(key, gzipSync(JSON.stringify(g)));
   await env.mf.dispose();
   env = await start(bindings, { ...persist, migrate: false });
+  await sleep(3500); // B some (o prazo de ausência do teste é 3 s)
   const s1 = await summary();
   assert.ok(s1.playNowVote, 'há votação mesmo com a temporada encerrada');
-  assert.deepEqual(s1.playNowVote.voters, [0], 'quem sumiu ou foi demitido não vota');
+  assert.ok(!s1.playNowVote.voters.includes(1), 'quem sumiu ou foi demitido não vota');
+  assert.equal(s1.playNowVote.owner, 0, 'o dono decide');
   const second = await vote(s1.nextRoundAt);
   assert.equal(second.status, 200, JSON.stringify(second.data));
   const s2 = await waitFor(async () => { const s = await summary(); return s.year > year && !s.live && s.lastRound?.year > year ? s : null; });

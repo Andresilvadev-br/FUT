@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '2.32.2',
+    date: '2026-12-26',
+    title: "Virada de temporada online sem travar",
+    summary: "No modo agendado, a temporada nova começa de verdade: semanas sem jogo passam na hora e o dono da liga pode jogar agora sozinho.",
+    highlights: [],
+    novidades: ["Online agendado: o dono da liga toca em \"Jogar agora\" (ou \"Começar próxima temporada\") e a rodada começa, sem esperar os outros"],
+    melhorias: ["Online agendado: quando o cronômetro zera, a partida começa; as semanas sem jogo e a virada de temporada passam no mesmo horário", "Online agendado: temporada encerrada no meio da sessão recomeça no horário seguinte, não no outro dia", "Online: na votação para antecipar, quem está sem clube ou sumiu há 48 h não conta"],
+    otimizacoes: [],
+    correcoes: ["Online agendado: com treinador sem clube na liga, cada semana vazia gastava um horário e parecia que a rodada não iniciava"],
+  },
+  {
     version: '2.32.1',
     date: '2026-12-25',
     title: "Intervalo no celular e rodada que não trava",
