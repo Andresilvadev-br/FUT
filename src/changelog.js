@@ -3,6 +3,17 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '3.0.1',
+    date: '2026-12-26',
+    title: "Uniformes oficiais fora de casa",
+    summary: "O uniforme reserva é sempre o oficial do clube no banco do Brasfoot Next. O treinador escolhe qual oficial usar fora de casa.",
+    highlights: [],
+    novidades: ["Escalação: \"Uniformes oficiais\" mostra a camisa titular, a reserva e a terceira do banco; toque na reserva ou na terceira para o time usar fora de casa (se ela se confundir com o mandante, a partida troca pelo oficial que contrasta)"],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: ["A escolha de cor do uniforme reserva (3.0.0) substituía a camisa reserva oficial do clube; saiu, e carreiras com uma cor escolhida voltam à camisa oficial do banco"],
+  },
+  {
     version: '3.0.0',
     date: '2026-12-26',
     title: "Capitão, batedores e uniforme reserva",
@@ -12,8 +23,7 @@ window.BRASFC_CHANGELOG = [
       "Escalação: novo menu \"Capitão e bola parada\" com cinco funções: capitão, pênaltis, faltas, escanteio pela direita e escanteio pela esquerda. Cada uma mostra a nota de cada titular naquela cobrança; o Automático põe o melhor em campo",
       "Quem bate conta no resultado: finalização e frieza no pênalti, técnica na falta direta, cruzamento na bola parada pelos escanteios. O capitão em campo dá até +2 de frieza e concentração ao time; se sair, a braçadeira passa adiante",
       "No gramado da Escalação, a braçadeira (C) marca o capitão",
-      "Uniforme reserva: escolha a cor da camisa e do detalhe. Fora de casa, o time entra com ele quando a camisa titular se confunde com a do mandante",
-      "Na partida, o escanteio sai pelo lado sorteado e quem cobra é o batedor daquele lado (aparece no lance)",
+            "Na partida, o escanteio sai pelo lado sorteado e quem cobra é o batedor daquele lado (aparece no lance)",
       "Celular só em pé: a tela não gira mais; se o aparelho for deitado, um aviso pede para voltar à vertical. No tablet a escolha continua em Opções"
     ],
     melhorias: [

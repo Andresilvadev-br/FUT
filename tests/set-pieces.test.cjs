@@ -116,3 +116,23 @@ test('a nota de quem cobra muda a conversão do pênalti', () => {
   const worst = rate(players[0].id), best = rate(players.at(-1).id);
   assert.ok(best > worst, 'melhor batedor converte mais: ' + best.toFixed(3) + ' × ' + worst.toFixed(3));
 });
+
+test('uniforme fora de casa: escolha entre os oficiais, sem mexer nas imagens do banco', () => {
+  const state = { clubs: { x: { id: 'x', kit: 'data:image/png;base64,AA', kit2: 'data:image/png;base64,BB' } } };
+  assert.ok(V.setAwayKit(state, 'x', '2'));
+  assert.equal(state.clubs.x.awayKit, 2);
+  assert.equal(state.clubs.x.kit2, 'data:image/png;base64,BB');
+  assert.equal(V.setAwayKit(state, 'x', '#ff0000'), false);
+  assert.equal(V.setAwayKit(state, 'x', '5'), false);
+  assert.ok(V.setAwayKit(state, 'x', ''));
+  assert.equal(state.clubs.x.awayKit, undefined);
+  assert.equal(state.clubs.x.kit2, 'data:image/png;base64,BB');
+});
+
+test('carreira salva na 3.0.0 com cor inventada em kit2 perde a cor e fica sem a imagem quebrada', () => {
+  const state = career();
+  const id = Object.keys(state.clubs)[0];
+  state.clubs[id].kit2 = { a: '#2856c6' };
+  V.prepareState(state);
+  assert.equal(state.clubs[id].kit2, undefined);
+});

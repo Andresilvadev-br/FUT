@@ -253,17 +253,20 @@ test('cores de uniformes: extração antes do jogo e reserva real para visitante
   assert.notEqual(fallback.away,red.a);
 });
 
-test('uniforme reserva escolhido pelo treinador entra quando a camisa titular se confunde com a do mandante', () => {
-  const home = UP.palette({ id: 'a', color: '#d7263d' }, null);
-  const clash = { id: 'b', color: '#c41f30', kit2: { a: '#f4d03f', b: '#0f2a5c' } };
-  const pair = UP.kitPair(home, UP.palette(clash, null));
-  assert.equal(pair.away, '#f4d03f');
-  assert.equal(pair.awayIndex, 2);
-  assert.equal(pair.awayLook.b, '#0f2a5c');
-  // Sem conflito de cores, o visitante joga com a titular.
-  const calm = UP.kitPair(UP.palette({ id: 'c', color: '#f4f4f2' }, null), UP.palette(clash, null));
-  assert.equal(calm.away, '#c41f30');
-  // Sem reserva escolhido: um automático que contraste (como antes).
-  const auto = UP.kitPair(home, UP.palette({ id: 'd', color: '#c41f30' }, null));
-  assert.notEqual(auto.away, '#c41f30');
+test('fora de casa: só uniformes oficiais do banco, com a preferência do treinador quando não se confunde', () => {
+  // Visitante com titular branca, reserva oficial preta (kit2.png) e terceira oficial amarela (kit3.png).
+  const look = { a: '#f4f4f2', b: '', stripes: '', alternates: [{ a: '#151515', b: '', stripes: '', number: 2 }, { a: '#f4d03f', b: '', stripes: '', number: 3 }] };
+  const away = { id: 'b', color: '#f4f4f2' };
+  // Automático: contra um mandante branco, a reserva oficial (a primeira que contrasta).
+  const white = UP.palette({ id: 'a', color: '#f2f2f0' }, null);
+  assert.equal(UP.kitPair(white, UP.palette(away, look)).awayIndex, 2);
+  // Preferência pela terceira oficial: entra no lugar da reserva.
+  const pick = UP.kitPair(white, UP.palette({ ...away, awayKit: 3 }, look));
+  assert.equal(pick.away, '#f4d03f'); assert.equal(pick.awayIndex, 3);
+  // Mandante amarelo: a terceira escolhida se confundiria, então vale o oficial que contrasta (a titular branca).
+  const yellow = UP.kitPair(UP.palette({ id: 'c', color: '#f2d040' }, null), UP.palette({ ...away, awayKit: 3 }, look));
+  assert.equal(yellow.away, '#f4f4f2');
+  // Cor inventada em club.kit2 (salvo da 3.0.0) não vira uniforme.
+  const legacy = UP.palette({ id: 'd', color: '#c41f30', kit2: { a: '#2856c6' } }, null);
+  assert.equal(legacy.uniforms.length, 1);
 });

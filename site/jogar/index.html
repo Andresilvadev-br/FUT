@@ -1319,14 +1319,16 @@ html[data-mob] .dp-list { max-height: none; }
 
 /* Uniformes (titular e reserva) na Escalação. */
 .bf-lineup .field.kit-box { grid-column: 1 / -1; display: grid; gap: 6px; }
-.kit-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 8px 12px; }
-.kit-pv { margin: 0; display: grid; justify-items: center; gap: 2px; }
-.kit-pv .shirt { width: 40px; height: 40px; }
-.kit-pv figcaption { font-size: .68rem; color: var(--dim, #9aa3ad); white-space: nowrap; }
-.kit-row .field select { width: 100%; min-width: 0; }
-.kit-note { color: var(--dim, #9aa3ad); font-size: .72rem; text-transform: none; letter-spacing: 0; }
-html[data-mob] .kit-row { grid-template-columns: auto auto; }
-html[data-mob] .kit-row .field { grid-column: 1 / -1; }
+.kit-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.kit-pv { margin: 0; display: grid; justify-items: center; gap: 4px; padding: 6px 8px 5px; min-width: 76px; border-radius: 10px; border: 1px solid #ffffff1c; background: #ffffff08; color: inherit; font: inherit; }
+.kit-pv img { width: 56px; height: 56px; object-fit: contain; image-rendering: auto; }
+.kit-pv span { font-size: .7rem; color: var(--dim, #9aa3ad); white-space: nowrap; }
+.kit-pv.pick { cursor: pointer; transition: border-color .15s, background .15s; }
+.kit-pv.pick:hover { border-color: #ffffff4d; }
+.kit-pv.on { border-color: #c5fb79; background: #c5fb7914; }
+.kit-pv.on span { color: #c5fb79; font-weight: 700; }
+.kit-note { color: var(--dim, #9aa3ad); font-size: .72rem; text-transform: none; letter-spacing: 0; line-height: 1.35; }
+html[data-mob] .kit-pv { min-height: 44px; flex: 1 1 0; }
 html[data-mob] .kit-row select { min-height: 44px; }
 </style>
   <style>/* ---------- BRASFC V2 · Premium Motion ---------- */
@@ -11851,6 +11853,7 @@ globalThis.V2 = (() => {
       delete club.budgets.transfer;
       delete club.budgets.transferStart;
     }
+    for (const club of Object.values(state.clubs || {})) if (club.kit2 && typeof club.kit2 !== "string") delete club.kit2;
     if ((_a = state.offers) == null ? void 0 : _a.length) refreshMarketOffers(state);
     for (const cup of Object.values(state.cups || {})) {
       if (!cup.phases && !cup.weeks && Number.isInteger(cup.start) && Number.isInteger(cup.interval)) {
@@ -12336,16 +12339,16 @@ globalThis.V2 = (() => {
     }
     return out;
   }
-  const HEX = /^#[0-9a-f]{6}$/i;
-  function setAwayKit(state, clubId, shirt, detail) {
+  function setAwayKit(state, clubId, choice) {
     const club = state.clubs[clubId];
     if (!club) return false;
-    if (!shirt) {
-      delete club.kit2;
+    if (choice === "" || choice == null) {
+      delete club.awayKit;
       return true;
     }
-    if (!HEX.test(shirt) || detail && !HEX.test(detail)) return false;
-    club.kit2 = { a: shirt.toLowerCase(), ...detail ? { b: detail.toLowerCase() } : {} };
+    const number = Number(choice);
+    if (number !== 2 && number !== 3) return false;
+    club.awayKit = number;
     return true;
   }
   function setSetPiece(state, clubId, role, playerId) {
@@ -22540,6 +22543,17 @@ var UltraMotionX = (() => {
 </script>
   <script>window.BRASFC_CHANGELOG = [
   {
+    version: "3.0.1",
+    date: "2026-12-26",
+    title: "Uniformes oficiais fora de casa",
+    summary: "O uniforme reserva é sempre o oficial do clube no banco do Brasfoot Next. O treinador escolhe qual oficial usar fora de casa.",
+    highlights: [],
+    novidades: ['Escalação: "Uniformes oficiais" mostra a camisa titular, a reserva e a terceira do banco; toque na reserva ou na terceira para o time usar fora de casa (se ela se confundir com o mandante, a partida troca pelo oficial que contrasta)'],
+    melhorias: [],
+    otimizacoes: [],
+    correcoes: ["A escolha de cor do uniforme reserva (3.0.0) substituía a camisa reserva oficial do clube; saiu, e carreiras com uma cor escolhida voltam à camisa oficial do banco"]
+  },
+  {
     version: "3.0.0",
     date: "2026-12-26",
     title: "Capitão, batedores e uniforme reserva",
@@ -22549,7 +22563,6 @@ var UltraMotionX = (() => {
       'Escalação: novo menu "Capitão e bola parada" com cinco funções: capitão, pênaltis, faltas, escanteio pela direita e escanteio pela esquerda. Cada uma mostra a nota de cada titular naquela cobrança; o Automático põe o melhor em campo',
       "Quem bate conta no resultado: finalização e frieza no pênalti, técnica na falta direta, cruzamento na bola parada pelos escanteios. O capitão em campo dá até +2 de frieza e concentração ao time; se sair, a braçadeira passa adiante",
       "No gramado da Escalação, a braçadeira (C) marca o capitão",
-      "Uniforme reserva: escolha a cor da camisa e do detalhe. Fora de casa, o time entra com ele quando a camisa titular se confunde com a do mandante",
       "Na partida, o escanteio sai pelo lado sorteado e quem cobra é o batedor daquele lado (aparece no lance)",
       "Celular só em pé: a tela não gira mais; se o aparelho for deitado, um aviso pede para voltar à vertical. No tablet a escolha continua em Opções"
     ],
@@ -31595,21 +31608,22 @@ if (typeof module !== "undefined") module.exports = globalThis.LivingWorld;
     return { a: hex(a), b: b ? hex(b) : "", stripes: b && runs(column) >= 3 ? "h" : b && runs(line) >= 3 ? "v" : "" };
   }
   function palette(club, look) {
-    var _a2, _b, _c;
+    var _a2, _b;
     const fromPack = (_a2 = packLook(club)) == null ? void 0 : _a2.colors;
     const primary = isHex(fromPack == null ? void 0 : fromPack[0]) ? fromPack[0] : isHex(look == null ? void 0 : look.a) ? look.a : isHex(club == null ? void 0 : club.color) ? club.color : "#1c7f6c";
     let secondary = isHex(fromPack == null ? void 0 : fromPack[1]) ? fromPack[1] : isHex(look == null ? void 0 : look.b) && dist(look.b, primary) > 70 ? look.b : isHex((_b = club == null ? void 0 : club.colors) == null ? void 0 : _b[1]) && dist(club.colors[1], primary) > 70 ? club.colors[1] : "";
     if (!secondary) secondary = luma(primary) > 0.55 ? "#141414" : "#f6f6f6";
     const tertiary = isHex(fromPack == null ? void 0 : fromPack[2]) ? fromPack[2] : ["#111111", "#f5f5f5", shade(primary, -0.45)].find((c) => dist(c, primary) > 80 && dist(c, secondary) > 80) || shade(primary, -0.5);
     const packed = ((look == null ? void 0 : look.alternates) || []).filter((k) => isHex(k == null ? void 0 : k.a));
-    const own = isHex((_c = club == null ? void 0 : club.kit2) == null ? void 0 : _c.a) && !packed.some((k) => k.number === 2) ? [{ a: club.kit2.a.toLowerCase(), b: isHex(club.kit2.b) ? club.kit2.b.toLowerCase() : "", stripes: "", number: 2 }] : [];
-    const uniforms = [{ a: primary, b: (look == null ? void 0 : look.b) || secondary, stripes: (look == null ? void 0 : look.stripes) || "" }, ...own, ...packed].sort((x, y) => (x.number || 0) - (y.number || 0));
-    return { primary, secondary, tertiary, uniforms };
+    const uniforms = [{ a: primary, b: (look == null ? void 0 : look.b) || secondary, stripes: (look == null ? void 0 : look.stripes) || "" }, ...packed].sort((x, y) => (x.number || 0) - (y.number || 0));
+    const prefer = [2, 3].includes(club == null ? void 0 : club.awayKit) ? club.awayKit : 0;
+    return { primary, secondary, tertiary, uniforms, prefer };
   }
   function kitPair(home, away) {
     const homeKit = home.uniforms[0], candidates = away.uniforms;
     const contrast = (k) => dist(homeKit.a, k.a) >= 110 && (!homeKit.stripes || !isHex(homeKit.b) || dist(homeKit.b, k.a) >= 90);
-    const picked = candidates.find(contrast);
+    const chosen = away.prefer && candidates.find((k) => k.number === away.prefer);
+    const picked = chosen && contrast(chosen) ? chosen : candidates.find(contrast);
     const fallback = ["#f5f5f5", "#151515", "#f4d03f", "#2856c6", "#d82979"].sort((a, b) => Math.min(dist(b, homeKit.a), homeKit.stripes && isHex(homeKit.b) ? dist(b, homeKit.b) : Infinity) - Math.min(dist(a, homeKit.a), homeKit.stripes && isHex(homeKit.b) ? dist(a, homeKit.b) : Infinity))[0];
     const visitor = picked || { a: fallback, b: "", stripes: "" };
     return { home: homeKit.a, away: visitor.a, homeLook: homeKit, awayLook: visitor, awayIndex: picked ? picked.number || candidates.indexOf(picked) + 1 : 0 };
@@ -41208,25 +41222,6 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     if (/^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(pic(club, "kit") || "")) return '<img class="shirt" decoding="async" src="' + pic(club, "kit") + '" alt="">';
     return '<svg class="shirt" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4l-9 5 3 8 4-2v21h18V15l4 2 3-8-9-5c-1 3-4 5-7 5s-6-2-7-5z" fill="' + color + '" stroke="#0007" stroke-width="1.2"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="#fff8" stroke-width="1.5"/>' + (label ? '<text x="20" y="27" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">' + esc(label) + "</text>" : "") + "</svg>";
   }
-  function kitShirt(a, b) {
-    const body = /^#[0-9a-f]{6}$/i.test(a) ? a : "#f4f4f2", trim = /^#[0-9a-f]{6}$/i.test(b) ? b : "#ffffff88";
-    return '<svg class="shirt" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4l-9 5 3 8 4-2v21h18V15l4 2 3-8-9-5c-1 3-4 5-7 5s-6-2-7-5z" fill="' + body + '" stroke="#0007" stroke-width="1.2"/><path d="M4 9l3 8 4-2-2-7zM36 9l-3 8-4-2 2-7z" fill="' + trim + '"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="' + trim + '" stroke-width="2.4"/></svg>';
-  }
-  const KIT_COLORS = [
-    ["#f4f4f2", "Branco"],
-    ["#151a22", "Preto"],
-    ["#d7263d", "Vermelho"],
-    ["#7a1528", "Grená"],
-    ["#2856c6", "Azul"],
-    ["#0f2a5c", "Azul-marinho"],
-    ["#5fb3f0", "Celeste"],
-    ["#1c8a4a", "Verde"],
-    ["#f4d03f", "Amarelo"],
-    ["#f08a24", "Laranja"],
-    ["#6a3fb5", "Roxo"],
-    ["#9aa3ad", "Cinza"],
-    ["#d82979", "Rosa"]
-  ];
   function bar(value, max = 100, kind = "") {
     const pct2 = Math.max(0, Math.min(100, Math.round(value / max * 100)));
     const tone = kind || (pct2 >= 75 ? "good" : pct2 >= 50 ? "mid" : "low");
@@ -41259,7 +41254,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "3.0.0", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "3.0.1", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -42598,11 +42593,16 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     }).join("") + '</ul><p class="dp-foot">Só os titulares aparecem. Se o escolhido sair de campo, o melhor que estiver em campo assume.</p></div>';
   }
   function awayKitField(club) {
-    var _a2;
     if (club.nation) return "";
-    const kit = club.kit2 || {}, main = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : "#1c7f6c";
-    const options = (current, auto) => '<option value=""' + (current ? "" : " selected") + ">" + auto + "</option>" + KIT_COLORS.map(([hex, label]) => '<option value="' + hex + '"' + (current === hex ? " selected" : "") + ">" + label + "</option>").join("");
-    return '<div class="field kit-box"><span>Uniformes</span><div class="kit-row"><figure class="kit-pv">' + shirt(club) + '<figcaption>Titular</figcaption></figure><figure class="kit-pv">' + (kit.a ? kitShirt(kit.a, kit.b) : kitShirt(((_a2 = UltraPitch.luma) == null ? void 0 : _a2.call(UltraPitch, main)) > 0.55 ? "#151a22" : "#f4f4f2", main)) + "<figcaption>Reserva" + (kit.a ? "" : " (automático)") + '</figcaption></figure><label class="field">Camisa reserva<select data-input="away-kit" data-name="a">' + options(kit.a || "", "Automático") + '</select></label><label class="field">Detalhe<select data-input="away-kit" data-name="b"' + (kit.a ? "" : " disabled") + ">" + options(kit.b || "", "Sem detalhe") + '</select></label></div><small class="kit-note">Fora de casa, o time entra com o reserva quando a camisa titular se confunde com a do mandante.</small></div>';
+    const img = (key2) => pic(club, key2), choice = [2, 3].includes(club.awayKit) && img(club.awayKit === 2 ? "kit2" : "kit3") ? club.awayKit : 0;
+    const kits = [["kit", "Titular", null], ["kit2", "Reserva", 2], ["kit3", "Terceiro", 3]].filter(([key2]) => img(key2));
+    const card = ([key2, label, number]) => {
+      const pick = number != null, on = pick && choice === number;
+      return "<" + (pick ? 'button type="button" data-action="away-kit" data-value="' + (on ? "" : number) + '" aria-pressed="' + on + '"' : "figure") + ' class="kit-pv' + (on ? " on" : "") + (pick ? " pick" : "") + '"><img src="' + esc(img(key2)) + '" alt="Uniforme ' + label.toLowerCase() + " do " + esc(club.name) + '" loading="lazy"><span>' + label + (on ? " · fora de casa" : "") + "</span></" + (pick ? "button" : "figure") + ">";
+    };
+    const alternates = kits.filter(([, , number]) => number);
+    const note = !kits.length ? "Este banco não traz os uniformes oficiais do clube. Fora de casa, quando as cores se confundem, o jogo usa uma camisa neutra que contrasta." : !alternates.length ? "O banco só traz a camisa titular deste clube. Fora de casa, quando as cores se confundem, o jogo usa uma camisa neutra que contrasta." : choice ? "Fora de casa o time entra com o " + (choice === 2 ? "reserva" : "terceiro") + " oficial; se ele se confundir com o mandante, a partida troca pelo oficial que contrasta. Toque de novo para voltar ao automático." : "Automático: fora de casa o time entra com o uniforme oficial que não se confunde com o do mandante. Toque " + (alternates.length > 1 ? "no reserva ou no terceiro para preferir um deles." : "no reserva para preferir ele.");
+    return '<div class="field kit-box"><span>Uniformes oficiais</span>' + (kits.length ? '<div class="kit-row">' + kits.map(card).join("") + "</div>" : "") + '<small class="kit-note">' + note + "</small></div>";
   }
   let nationTab = "callup";
   function nationView(club) {
@@ -46760,7 +46760,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "6e8493487e1d0539";
+  const ENGINE_HASH = "622d8036bc3c3dda";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;
@@ -48419,6 +48419,14 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
         announce(label + ": " + (id2 ? (_u = club.players.find((player) => player.id === id2)) == null ? void 0 : _u.name : "escolha automática") + ".");
         break;
       }
+      case "away-kit": {
+        const club = lineupTeam();
+        if (!club || !V2.setAwayKit(career, club.id, value)) break;
+        await remember(true);
+        render();
+        announce(value ? "Fora de casa: " + (value === "2" ? "reserva" : "terceiro") + " oficial." : "Uniforme fora de casa automático.");
+        break;
+      }
       case "close-modal":
         if ((career == null ? void 0 : career.negotiation) || lockedModals.has(modal == null ? void 0 : modal.type)) break;
         modal = null;
@@ -50074,15 +50082,6 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
           leaderKind = value;
           render();
           break;
-        case "away-kit": {
-          const club = lineupTeam(), kit = club.kit2 || {};
-          const next = field.dataset.name === "a" ? { a: value, b: value ? kit.b || "" : "" } : { a: kit.a, b: value };
-          if (!V2.setAwayKit(career, club.id, next.a, next.b)) return;
-          await remember(true);
-          render();
-          announce(next.a ? "Uniforme reserva atualizado." : "Uniforme reserva automático.");
-          break;
-        }
         case "tactic": {
           const club = lineupTeam();
           const name = field.dataset.name;

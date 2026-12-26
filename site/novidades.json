@@ -1,5 +1,14 @@
 [
  {
+  "version": "3.0.1",
+  "date": "2026-12-26",
+  "title": "Uniformes oficiais fora de casa",
+  "summary": "O uniforme reserva é sempre o oficial do clube no banco do Brasfoot Next. O treinador escolhe qual oficial usar fora de casa.",
+  "items": [
+   "Escalação: \"Uniformes oficiais\" mostra a camisa titular, a reserva e a terceira do banco; toque na reserva ou na terceira para o time usar fora de casa (se ela se confundir com o mandante, a partida troca pelo oficial que contrasta)"
+  ]
+ },
+ {
   "version": "3.0.0",
   "date": "2026-12-26",
   "title": "Capitão, batedores e uniforme reserva",
@@ -28,16 +37,6 @@
    "Valor de mercado sobe mais devagar com a força: 70 ≈ 10 mi, 80 ≈ 23 mi, 90 ≈ 53 mi; acima de 80 mi o preço amortece e nunca passa de 120 mi",
    "Salário dos jogadores pela metade (um jogador de 89 de força passa de cerca de 2,9 mi para 1,4 mi por mês)",
    "Saves e ligas online em andamento são convertidos uma vez ao abrir: contratos atuais, pré-contratos e propostas com o salário novo"
-  ]
- },
- {
-  "version": "2.32.3",
-  "date": "2026-12-26",
-  "title": "Dono da liga encerra a temporada",
-  "summary": "No online, só o dono da liga adianta a rodada e agora também pode encerrar a temporada e começar a próxima na hora.",
-  "items": [
-   "Online: botão \"Encerrar temporada\" para o dono da liga: o que falta do calendário é simulado na hora (seus jogos com a escalação salva) e a temporada seguinte começa",
-   "Online agendado: \"Jogar agora\" e \"Começar próxima temporada\" são só do dono da liga, sem votação dos outros treinadores"
   ]
  }
 ]

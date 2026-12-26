@@ -266,14 +266,6 @@
       '" stroke="#0007" stroke-width="1.2"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="#fff8" stroke-width="1.5"/>' +
       (label ? '<text x="20" y="27" text-anchor="middle" font-size="9" font-weight="800" fill="#fff">' + esc(label) + '</text>' : '') + '</svg>';
   }
-  // Camisa de duas cores (uniforme reserva): corpo na cor da camisa, gola e mangas na do detalhe.
-  function kitShirt(a, b) {
-    const body = /^#[0-9a-f]{6}$/i.test(a) ? a : '#f4f4f2', trim = /^#[0-9a-f]{6}$/i.test(b) ? b : '#ffffff88';
-    return '<svg class="shirt" viewBox="0 0 40 40" aria-hidden="true"><path d="M13 4l-9 5 3 8 4-2v21h18V15l4 2 3-8-9-5c-1 3-4 5-7 5s-6-2-7-5z" fill="' + body + '" stroke="#0007" stroke-width="1.2"/>' +
-      '<path d="M4 9l3 8 4-2-2-7zM36 9l-3 8-4-2 2-7z" fill="' + trim + '"/><path d="M13 4c1 3 4 5 7 5s6-2 7-5" fill="none" stroke="' + trim + '" stroke-width="2.4"/></svg>';
-  }
-  const KIT_COLORS = [['#f4f4f2', 'Branco'], ['#151a22', 'Preto'], ['#d7263d', 'Vermelho'], ['#7a1528', 'Grená'], ['#2856c6', 'Azul'], ['#0f2a5c', 'Azul-marinho'],
-    ['#5fb3f0', 'Celeste'], ['#1c8a4a', 'Verde'], ['#f4d03f', 'Amarelo'], ['#f08a24', 'Laranja'], ['#6a3fb5', 'Roxo'], ['#9aa3ad', 'Cinza'], ['#d82979', 'Rosa']];
   function bar(value, max = 100, kind = '') {
     const pct = Math.max(0, Math.min(100, Math.round(value / max * 100)));
     const tone = kind || (pct >= 75 ? 'good' : pct >= 50 ? 'mid' : 'low');
@@ -1784,19 +1776,25 @@
       list.map(player => row(player, current === player.id && !duty[role]?.missing)).join('') + '</ul>' +
       '<p class="dp-foot">Só os titulares aparecem. Se o escolhido sair de campo, o melhor que estiver em campo assume.</p></div>';
   }
-  // Uniforme reserva: o treinador escolhe a cor da camisa e do detalhe. A partida usa o reserva fora de casa quando a
-  // camisa titular se confunde com a do mandante (sem escolha, um reserva automático que contraste).
+  // Uniformes: só os oficiais do banco (camisa titular, reserva e terceira do Brasfoot Next). O treinador escolhe qual
+  // usar fora de casa; se o escolhido se confundir com o mandante, a partida troca pelo oficial que contrasta.
   function awayKitField(club) {
     if (club.nation) return '';
-    const kit = club.kit2 || {}, main = /^#[0-9a-f]{6}$/i.test(club.color) ? club.color : '#1c7f6c';
-    const options = (current, auto) => '<option value=""' + (current ? '' : ' selected') + '>' + auto + '</option>' +
-      KIT_COLORS.map(([hex, label]) => '<option value="' + hex + '"' + (current === hex ? ' selected' : '') + '>' + label + '</option>').join('');
-    return '<div class="field kit-box"><span>Uniformes</span><div class="kit-row">' +
-      '<figure class="kit-pv">' + shirt(club) + '<figcaption>Titular</figcaption></figure>' +
-      '<figure class="kit-pv">' + (kit.a ? kitShirt(kit.a, kit.b) : kitShirt(UltraPitch.luma?.(main) > .55 ? '#151a22' : '#f4f4f2', main)) + '<figcaption>Reserva' + (kit.a ? '' : ' (automático)') + '</figcaption></figure>' +
-      '<label class="field">Camisa reserva<select data-input="away-kit" data-name="a">' + options(kit.a || '', 'Automático') + '</select></label>' +
-      '<label class="field">Detalhe<select data-input="away-kit" data-name="b"' + (kit.a ? '' : ' disabled') + '>' + options(kit.b || '', 'Sem detalhe') + '</select></label>' +
-      '</div><small class="kit-note">Fora de casa, o time entra com o reserva quando a camisa titular se confunde com a do mandante.</small></div>';
+    const img = key => pic(club, key), choice = [2, 3].includes(club.awayKit) && img(club.awayKit === 2 ? 'kit2' : 'kit3') ? club.awayKit : 0;
+    const kits = [['kit', 'Titular', null], ['kit2', 'Reserva', 2], ['kit3', 'Terceiro', 3]].filter(([key]) => img(key));
+    const card = ([key, label, number]) => {
+      const pick = number != null, on = pick && choice === number;
+      return '<' + (pick ? 'button type="button" data-action="away-kit" data-value="' + (on ? '' : number) + '" aria-pressed="' + on + '"' : 'figure') + ' class="kit-pv' + (on ? ' on' : '') + (pick ? ' pick' : '') + '">' +
+        '<img src="' + esc(img(key)) + '" alt="Uniforme ' + label.toLowerCase() + ' do ' + esc(club.name) + '" loading="lazy">' +
+        '<span>' + label + (on ? ' · fora de casa' : '') + '</span></' + (pick ? 'button' : 'figure') + '>';
+    };
+    const alternates = kits.filter(([, , number]) => number);
+    const note = !kits.length ? 'Este banco não traz os uniformes oficiais do clube. Fora de casa, quando as cores se confundem, o jogo usa uma camisa neutra que contrasta.' :
+      !alternates.length ? 'O banco só traz a camisa titular deste clube. Fora de casa, quando as cores se confundem, o jogo usa uma camisa neutra que contrasta.' :
+      choice ? 'Fora de casa o time entra com o ' + (choice === 2 ? 'reserva' : 'terceiro') + ' oficial; se ele se confundir com o mandante, a partida troca pelo oficial que contrasta. Toque de novo para voltar ao automático.' :
+      'Automático: fora de casa o time entra com o uniforme oficial que não se confunde com o do mandante. Toque ' + (alternates.length > 1 ? 'no reserva ou no terceiro para preferir um deles.' : 'no reserva para preferir ele.');
+    return '<div class="field kit-box"><span>Uniformes oficiais</span>' + (kits.length ? '<div class="kit-row">' + kits.map(card).join('') + '</div>' : '') +
+      '<small class="kit-note">' + note + '</small></div>';
   }
   // Seleção: convocação (até 23 jogadores da nacionalidade) e escalação para a Copa do Mundo.
   let nationTab = 'callup';
@@ -6830,6 +6828,13 @@
         announce(label + ': ' + (id ? club.players.find(player => player.id === id)?.name : 'escolha automática') + '.');
         break;
       }
+      case 'away-kit': {
+        const club = lineupTeam();
+        if (!club || !V2.setAwayKit(career, club.id, value)) break;
+        await remember(true); render();
+        announce(value ? 'Fora de casa: ' + (value === '2' ? 'reserva' : 'terceiro') + ' oficial.' : 'Uniforme fora de casa automático.');
+        break;
+      }
       case 'close-modal': if (career?.negotiation || lockedModals.has(modal?.type)) break; modal = null; render(); break;
       case 'player-modal': {
         const [club, player] = value.split('|');
@@ -7790,14 +7795,7 @@
         case 'rank-scope': rankFresh = true; rankScope = value; rankLimit = 50; render(); break;
         case 'rank-min': rankFresh = true; rankMin = value; render(); break;
         case 'leaders': leaderKind = value; render(); break;
-        case 'away-kit': {
-          const club = lineupTeam(), kit = club.kit2 || {};
-          const next = field.dataset.name === 'a' ? { a: value, b: value ? kit.b || '' : '' } : { a: kit.a, b: value };
-          if (!V2.setAwayKit(career, club.id, next.a, next.b)) return;
-          await remember(true); render();
-          announce(next.a ? 'Uniforme reserva atualizado.' : 'Uniforme reserva automático.');
-          break;
-        }
+
         case 'tactic': {
           const club = lineupTeam();
           const name = field.dataset.name;

@@ -284,18 +284,20 @@ globalThis.UltraPitch = (() => {
     let secondary=isHex(fromPack?.[1])?fromPack[1]:isHex(look?.b)&&dist(look.b,primary)>70?look.b:isHex(club?.colors?.[1])&&dist(club.colors[1],primary)>70?club.colors[1]:'';
     if(!secondary)secondary=luma(primary)>.55?'#141414':'#f6f6f6';
     const tertiary=isHex(fromPack?.[2])?fromPack[2]:['#111111','#f5f5f5',shade(primary,-.45)].find(c=>dist(c,primary)>80&&dist(c,secondary)>80)||shade(primary,-.5);
-    // Uniforme reserva escolhido pelo treinador (club.kit2) entra como 2º uniforme, salvo se o pacote gráfico já traz um.
+    // Reserva e terceiro: só os uniformes oficiais do banco (kit2.png e kit3.png). prefer = escolha do treinador para jogar fora.
     const packed=(look?.alternates||[]).filter(k=>isHex(k?.a));
-    const own=isHex(club?.kit2?.a)&&!packed.some(k=>k.number===2)?[{a:club.kit2.a.toLowerCase(),b:isHex(club.kit2.b)?club.kit2.b.toLowerCase():'',stripes:'',number:2}]:[];
-    const uniforms=[{a:primary,b:look?.b||secondary,stripes:look?.stripes||''},...own,...packed].sort((x,y)=>(x.number||0)-(y.number||0));
-    return {primary,secondary,tertiary,uniforms};
+    const uniforms=[{a:primary,b:look?.b||secondary,stripes:look?.stripes||''},...packed].sort((x,y)=>(x.number||0)-(y.number||0));
+    const prefer=[2,3].includes(club?.awayKit)?club.awayKit:0;
+    return {primary,secondary,tertiary,uniforms,prefer};
   }
   // Mandante usa o primeiro uniforme. Visitante tenta 1, 2 e 3, nessa ordem.
   // O contraste é entre as cores predominantes; o segundo uniforme não é a segunda cor da camisa titular.
   function kitPair(home,away) {
     const homeKit=home.uniforms[0], candidates=away.uniforms;
     const contrast=k=>dist(homeKit.a,k.a)>=110 && (!homeKit.stripes || !isHex(homeKit.b) || dist(homeKit.b,k.a)>=90);
-    const picked=candidates.find(contrast);
+    // Uniforme oficial escolhido pelo treinador para jogar fora: vale se não se confundir com o do mandante.
+    const chosen=away.prefer&&candidates.find(k=>k.number===away.prefer);
+    const picked=chosen&&contrast(chosen)?chosen:candidates.find(contrast);
     const fallback=['#f5f5f5','#151515','#f4d03f','#2856c6','#d82979'].sort((a,b)=>
       Math.min(dist(b,homeKit.a),homeKit.stripes&&isHex(homeKit.b)?dist(b,homeKit.b):Infinity)-Math.min(dist(a,homeKit.a),homeKit.stripes&&isHex(homeKit.b)?dist(a,homeKit.b):Infinity))[0];
     const visitor=picked||{a:fallback,b:'',stripes:''};

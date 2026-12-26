@@ -1300,12 +1300,14 @@ html[data-mob] .dp-list { max-height: none; }
 
 /* Uniformes (titular e reserva) na Escalação. */
 .bf-lineup .field.kit-box { grid-column: 1 / -1; display: grid; gap: 6px; }
-.kit-row { display: grid; grid-template-columns: auto auto minmax(0, 1fr) minmax(0, 1fr); align-items: end; gap: 8px 12px; }
-.kit-pv { margin: 0; display: grid; justify-items: center; gap: 2px; }
-.kit-pv .shirt { width: 40px; height: 40px; }
-.kit-pv figcaption { font-size: .68rem; color: var(--dim, #9aa3ad); white-space: nowrap; }
-.kit-row .field select { width: 100%; min-width: 0; }
-.kit-note { color: var(--dim, #9aa3ad); font-size: .72rem; text-transform: none; letter-spacing: 0; }
-html[data-mob] .kit-row { grid-template-columns: auto auto; }
-html[data-mob] .kit-row .field { grid-column: 1 / -1; }
+.kit-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.kit-pv { margin: 0; display: grid; justify-items: center; gap: 4px; padding: 6px 8px 5px; min-width: 76px; border-radius: 10px; border: 1px solid #ffffff1c; background: #ffffff08; color: inherit; font: inherit; }
+.kit-pv img { width: 56px; height: 56px; object-fit: contain; image-rendering: auto; }
+.kit-pv span { font-size: .7rem; color: var(--dim, #9aa3ad); white-space: nowrap; }
+.kit-pv.pick { cursor: pointer; transition: border-color .15s, background .15s; }
+.kit-pv.pick:hover { border-color: #ffffff4d; }
+.kit-pv.on { border-color: #c5fb79; background: #c5fb7914; }
+.kit-pv.on span { color: #c5fb79; font-weight: 700; }
+.kit-note { color: var(--dim, #9aa3ad); font-size: .72rem; text-transform: none; letter-spacing: 0; line-height: 1.35; }
+html[data-mob] .kit-pv { min-height: 44px; flex: 1 1 0; }
 html[data-mob] .kit-row select { min-height: 44px; }

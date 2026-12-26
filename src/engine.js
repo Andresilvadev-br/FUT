@@ -573,6 +573,8 @@ globalThis.V2 = (() => {
     migrateMoney(state);
     // Verba de transferências saiu de vez: contratações só dependem do caixa (saves com teto ficam sem ele).
     for (const club of Object.values(state.clubs || {})) if (club.budgets && club.budgets.transfer != null) { delete club.budgets.transfer; delete club.budgets.transferStart; }
+    // 3.0.0 gravava a cor escolhida em club.kit2 (por cima da camisa reserva oficial): sai, e a oficial volta do banco.
+    for (const club of Object.values(state.clubs || {})) if (club.kit2 && typeof club.kit2 !== 'string') delete club.kit2;
     if (state.offers?.length) refreshMarketOffers(state);
     // Saves antigos: copas nacionais chamadas "Copa · País".
     for (const cup of Object.values(state.cups || {})) {
@@ -1028,15 +1030,16 @@ globalThis.V2 = (() => {
     }
     return out;
   }
-  // Uniforme reserva do clube (cor da camisa e do detalhe). Sem escolha, a partida usa um reserva automático que
-  // contraste com o mandante. shirt vazio volta para o automático.
-  const HEX = /^#[0-9a-f]{6}$/i;
-  function setAwayKit(state, clubId, shirt, detail) {
+  // Uniforme fora de casa: o treinador escolhe entre os uniformes oficiais do banco (2 = reserva, 3 = terceiro).
+  // Sem escolha (ou se o escolhido se confunde com o mandante), a partida escolhe o oficial que contrasta.
+  // As imagens oficiais (club.kit, kit2, kit3) nunca são alteradas aqui.
+  function setAwayKit(state, clubId, choice) {
     const club = state.clubs[clubId];
     if (!club) return false;
-    if (!shirt) { delete club.kit2; return true; }
-    if (!HEX.test(shirt) || (detail && !HEX.test(detail))) return false;
-    club.kit2 = { a: shirt.toLowerCase(), ...(detail ? { b: detail.toLowerCase() } : {}) };
+    if (choice === '' || choice == null) { delete club.awayKit; return true; }
+    const number = Number(choice);
+    if (number !== 2 && number !== 3) return false;
+    club.awayKit = number;
     return true;
   }
   // Treinador escolhe capitão ou batedor; playerId vazio volta para a escolha automática.
