@@ -16991,7 +16991,7 @@ globalThis.V2 = (() => {
   function academyCost(club, level) {
     return Math.round(ACADEMY_COST[level] * MONEY * clamp(typicalPayroll(club) / (4e5 * MONEY), 0.25, 1.5) / 100) * 100;
   }
-  const YOUTH_LIMIT = 10, PENEIRA_PICKS = 2;
+  const YOUTH_LIMIT = 16, PENEIRA_PICKS = 7, PENEIRA_TRIALS = 10, CPU_PICKS = 2, START_YOUTH_MAX = 8;
   const YOUTH_POSITIONS = ["GOL", "DEF", "DEF", "MEI", "MEI", "ATA", "ATA", "DEF", "MEI"];
   function ensureCareerFields(state) {
     state.peneira || (state.peneira = {});
@@ -17057,7 +17057,7 @@ globalThis.V2 = (() => {
     club.youth || (club.youth = []);
     if (club.youth.length) return;
     const count = 4 + hash(club.id + "|base-inicial") % 3;
-    for (let index = 0; index < count && club.youth.length < YOUTH_LIMIT - PENEIRA_PICKS; index++) {
+    for (let index = 0; index < count && club.youth.length < START_YOUTH_MAX; index++) {
       const kid = youthProspect(state, club, "i" + index);
       const grown = hash(kid.id + "|idade") % 4;
       kid.age = 15 + grown;
@@ -17069,13 +17069,13 @@ globalThis.V2 = (() => {
     return clamp(Math.round((value - 50) / 9 * 2) / 2 + 0.5, 0.5, 5);
   }
   function openPeneira(state, club, human) {
-    const prospects = Array.from({ length: human ? 5 : 3 }, (_, index) => youthProspect(state, club, index));
+    const prospects = Array.from({ length: human ? PENEIRA_TRIALS : 3 }, (_, index) => youthProspect(state, club, index));
     if (human) {
       state.peneira[club.id] = { year: state.year, picks: 0, prospects };
       return;
     }
-    prospects.sort((a, b) => b.ceiling - a.ceiling).slice(0, PENEIRA_PICKS).forEach((prospect) => {
-      if (club.youth.length < YOUTH_LIMIT) club.youth.push(prospect);
+    prospects.sort((a, b) => b.ceiling - a.ceiling).slice(0, CPU_PICKS).forEach((prospect) => {
+      if (club.youth.length < 10) club.youth.push(prospect);
     });
   }
   function signProspect(state, clubId, prospectId) {
@@ -17109,7 +17109,6 @@ globalThis.V2 = (() => {
     const player = club.youth.find((entry) => entry.id === playerId);
     if (!player) throw Error("Junior não encontrado.");
     if (player.age < 16) throw Error("Só juniores com 16 anos ou mais podem subir ao profissional.");
-    if (club.players.length >= 35) throw Error("O elenco profissional já tem 35 jogadores.");
     nationCache.delete(state);
     return promoteAcademyPlayer(club, player);
   }
@@ -19153,6 +19152,7 @@ globalThis.V2 = (() => {
     PROSPECT_COST,
     YOUTH_LIMIT,
     PENEIRA_PICKS,
+    PENEIRA_TRIALS,
     LOAN_SHARES,
     potentialStars,
     signProspect,
@@ -22542,6 +22542,20 @@ var UltraMotionX = (() => {
 })();
 </script>
   <script>window.BRASFC_CHANGELOG = [
+  {
+    version: "3.0.2",
+    date: "2026-12-26",
+    title: "Peneira maior e trocas só do seu time no online",
+    summary: "Até 7 garotos por peneira, subida da base sem limite e, no online, cada treinador só vê os controles do próprio time na partida.",
+    highlights: [],
+    novidades: [],
+    melhorias: [
+      "Peneira: 10 garotos fazem teste e o treinador pode contratar até 7 por temporada (a base comporta até 16 juniores)",
+      "Juniores sobem para o profissional sem limite, mesmo com o elenco cheio"
+    ],
+    otimizacoes: [],
+    correcoes: ["Online: em jogo entre dois treinadores, cada aparelho mostrava o botão de substituições e tática dos dois times; agora só aparece o do seu time"]
+  },
   {
     version: "3.0.1",
     date: "2026-12-26",
@@ -41254,7 +41268,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
     const busy = importing ? '<p class="hint" role="status">' + esc(packProgress || "Importando…") + "</p>" : "";
     return '<section class="db-box' + (imported ? " ready" : "") + '"><div><b>' + (imported ? "Banco completo ativo" : compact ? "Banco de dados" : "Times e ligas de verdade") + "</b><small>" + (imported ? esc(catalog.name) + " · " + fmt(countries) + " países · " + fmt(clubs) + " clubes" : compact ? "Banco fictício ativo. Baixe o oficial ou importe um ZIP." : "Agora você está com o banco fictício. Baixe o banco completo (ligas, clubes, elencos e escudos) ou importe um arquivo ZIP de patch.") + '</small></div><div class="actions">' + btn(imported ? "Atualizar banco" : "Baixar banco completo", "official", "", imported ? "small" : "small primary", importing) + btn("Importar arquivo", "choose-pack", "", "small", importing) + "</div>" + busy + '<input type="file" id="pack-input" data-input="pack" accept=".zip,application/zip" multiple hidden></section>';
   }
-  const APP_VERSION = "3.0.1", UPDATE_REPO = "Andresilvadev-br/FUT";
+  const APP_VERSION = "3.0.2", UPDATE_REPO = "Andresilvadev-br/FUT";
   window.BRASFC_VERSION = APP_VERSION;
   const noCinema = {
     opening: async ({ ready } = {}) => {
@@ -44816,7 +44830,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   }
   function upPanelMarkup(index, area) {
     const entry = live.entries[index], model = upModel(index);
-    const home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sides = humanSidesOf(entry), cfg = UltraPitch.get();
+    const home2 = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sides = coachSides(entry), cfg = UltraPitch.get();
     const homeColor = model.kits.home, visitor = model.kits.away;
     const coach = (side) => career.coaches.find((item) => item.clubId === entry.fixture[side] || item.nation && "sel:" + item.nation === entry.fixture[side]);
     const team = (club, key2) => '<span class="upx-team ' + key2 + (sides.includes(key2) ? " mine" : "") + '"><i class="upx-chip" style="background:' + (key2 === "home" ? homeColor : visitor) + '"></i>' + crest(club, "tiny") + '<b title="' + esc(club.name) + '">' + esc(teamAbbr(club)) + "</b></span>";
@@ -46760,7 +46774,7 @@ if (typeof module !== "undefined") module.exports = globalThis.BrasfcNextGenTour
   ];
   const ONLINE_TACTIC = ["formation", "mentality", "style", "intensity", "corridor", "grid", "bench", "starters", "instructions", "freedom", "roles", "orders"];
   let online = null;
-  const ENGINE_HASH = "622d8036bc3c3dda";
+  const ENGINE_HASH = "a7ec3433693672c8";
   const OC = () => window.BrasfcOnlineCareer;
   const onlineClub = () => {
     var _a2;

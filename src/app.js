@@ -4292,7 +4292,8 @@
   }
   function upPanelMarkup(index, area) {
     const entry = live.entries[index], model = upModel(index);
-    const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sides = humanSidesOf(entry), cfg = UltraPitch.get();
+    // Online: cada aparelho só mostra os controles do próprio treinador (no mesmo aparelho, os de todos os humanos).
+    const home = teamOf(entry.fixture.home), away = teamOf(entry.fixture.away), sides = coachSides(entry), cfg = UltraPitch.get();
     const homeColor = model.kits.home, visitor = model.kits.away;
     const coach = side => career.coaches.find(item => item.clubId === entry.fixture[side] || (item.nation && 'sel:' + item.nation === entry.fixture[side]));
     const team = (club, key) => '<span class="upx-team ' + key + (sides.includes(key) ? ' mine' : '') + '"><i class="upx-chip" style="background:' + (key === 'home' ? homeColor : visitor) + '"></i>' +

@@ -3,6 +3,20 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
+    version: '3.0.2',
+    date: '2026-12-26',
+    title: "Peneira maior e trocas só do seu time no online",
+    summary: "Até 7 garotos por peneira, subida da base sem limite e, no online, cada treinador só vê os controles do próprio time na partida.",
+    highlights: [],
+    novidades: [],
+    melhorias: [
+      "Peneira: 10 garotos fazem teste e o treinador pode contratar até 7 por temporada (a base comporta até 16 juniores)",
+      "Juniores sobem para o profissional sem limite, mesmo com o elenco cheio"
+    ],
+    otimizacoes: [],
+    correcoes: ["Online: em jogo entre dois treinadores, cada aparelho mostrava o botão de substituições e tática dos dois times; agora só aparece o do seu time"],
+  },
+  {
     version: '3.0.1',
     date: '2026-12-26',
     title: "Uniformes oficiais fora de casa",

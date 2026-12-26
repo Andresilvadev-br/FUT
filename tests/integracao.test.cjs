@@ -486,18 +486,19 @@ test('base: peneira com escolha limitada, evolução dos juniores, promoção e 
   const state = career([{ name: 'A', clubId: 'bra-1-1' }], 'base');
   const club = state.clubs['bra-1-1'];
   const peneira = state.peneira['bra-1-1'];
-  assert.equal(peneira.prospects.length, 5);
+  assert.equal(peneira.prospects.length, V2.PENEIRA_TRIALS);
   assert.ok(Object.values(state.clubs).filter(c => c.id !== club.id && !c.guest).every(c => !state.peneira[c.id] && c.youth.length > 0), 'IA já começa com juniores');
   // A base do treinador também já começa com juniores próprios; a peneira acrescenta.
   const founded = club.youth.length;
   assert.ok(founded >= 4);
-  const [first, second, third] = peneira.prospects;
+  // Até 7 garotos por peneira (dos 10 que fazem teste); o 8º é recusado.
+  const picks = peneira.prospects.slice(0, V2.PENEIRA_PICKS), extra = peneira.prospects[V2.PENEIRA_PICKS];
   const budget = club.budget;
-  V2.signProspect(state, club.id, first.id);
-  V2.signProspect(state, club.id, second.id);
-  assert.throws(() => V2.signProspect(state, club.id, third.id), /já escolheu/);
-  assert.equal(club.youth.length, founded + 2);
-  assert.equal(club.budget, budget - 2 * V2.PROSPECT_COST * club.academy);
+  for (const prospect of picks) V2.signProspect(state, club.id, prospect.id);
+  assert.throws(() => V2.signProspect(state, club.id, extra.id), /já escolheu/);
+  assert.equal(V2.PENEIRA_PICKS, 7);
+  assert.equal(club.youth.length, founded + 7);
+  assert.equal(club.budget, budget - 7 * V2.PROSPECT_COST * club.academy);
   V2.setAcademy(state, club.id, 5);
   const start = club.youth.map(p => p.skill);
   while (!state.complete) round(state);
@@ -505,9 +506,12 @@ test('base: peneira com escolha limitada, evolução dos juniores, promoção e 
   assert.ok(club.youth.every(p => p.skill <= p.ceiling));
   assert.ok(club.book.base < 0, 'investimento na base é cobrado');
   const junior = club.youth.find(p => p.age >= 16) || Object.assign(club.youth[0], { age: 16 });
+  // Subir da base não tem limite: nem com o elenco profissional cheio (35+).
+  while (club.players.length < 36) club.players.push({ ...club.players[0], id: club.players[0].id + ':x' + club.players.length });
   const players = club.players.length;
   V2.promoteYouth(state, club.id, junior.id);
   assert.equal(club.players.length, players + 1);
+  club.players = club.players.filter(p => !String(p.id).includes(':x'));
   assert.ok(junior.salary > 0 && junior.contract === 3 && !junior.youth && junior.pos);
   V2.nextSeason(state);
   assert.equal(state.peneira['bra-1-1'].year, state.year);
@@ -593,7 +597,7 @@ test('diretoria: confiança baixa gera ultimato, depois demissão; o treinador e
   assert.equal(coach.clubId, fresh[0].clubId);
   assert.ok(!coach.fired && coach.history.length === 2 && coach.history[0].until === state.year);
   assert.ok(!state.clubs[coach.clubId].tactic.coach, 'o novo clube fica com o treinador');
-  assert.equal(state.peneira[coach.clubId].prospects.length, 5);
+  assert.equal(state.peneira[coach.clubId].prospects.length, V2.PENEIRA_TRIALS);
   const from = state.week;
   for (let n = 0; n < 6 && !state.complete && !state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId)); n++) round(state);
   if (state.results.some(r => r.week >= from && (r.home === coach.clubId || r.away === coach.clubId))) {

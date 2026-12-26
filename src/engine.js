@@ -4964,7 +4964,8 @@ globalThis.V2 = (() => {
   const ACADEMY_COST = { 1: 8000, 2: 18000, 3: 32000, 4: 50000, 5: 75000 };
   // Custo da base pelo porte do clube: clube pequeno paga menos pelo mesmo nível.
   function academyCost(club, level) { return Math.round(ACADEMY_COST[level] * MONEY * clamp(typicalPayroll(club) / (400000 * MONEY), .25, 1.5) / 100) * 100; }
-  const YOUTH_LIMIT = 10, PENEIRA_PICKS = 2;
+  // Treinador humano escolhe até 7 garotos por peneira (10 fazem teste); a CPU segue com 2 por temporada.
+  const YOUTH_LIMIT = 16, PENEIRA_PICKS = 7, PENEIRA_TRIALS = 10, CPU_PICKS = 2, START_YOUTH_MAX = 8;
   const YOUTH_POSITIONS = ['GOL', 'DEF', 'DEF', 'MEI', 'MEI', 'ATA', 'ATA', 'DEF', 'MEI'];
   function ensureCareerFields(state) {
     state.peneira ||= {};
@@ -5021,7 +5022,7 @@ globalThis.V2 = (() => {
     club.youth ||= [];
     if (club.youth.length) return; // o banco de dados já trouxe os juniores do clube
     const count = 4 + hash(club.id + '|base-inicial') % 3;
-    for (let index = 0; index < count && club.youth.length < YOUTH_LIMIT - PENEIRA_PICKS; index++) {
+    for (let index = 0; index < count && club.youth.length < START_YOUTH_MAX; index++) {
       const kid = youthProspect(state, club, 'i' + index);
       const grown = hash(kid.id + '|idade') % 4;
       kid.age = 15 + grown;
@@ -5032,10 +5033,10 @@ globalThis.V2 = (() => {
   // Estrelas de potencial (1 a 5, de meia em meia) a partir da força máxima estimada.
   function potentialStars(value) { return clamp(Math.round((value - 50) / 9 * 2) / 2 + .5, .5, 5); }
   function openPeneira(state, club, human) {
-    const prospects = Array.from({ length: human ? 5 : 3 }, (_, index) => youthProspect(state, club, index));
+    const prospects = Array.from({ length: human ? PENEIRA_TRIALS : 3 }, (_, index) => youthProspect(state, club, index));
     if (human) { state.peneira[club.id] = { year: state.year, picks: 0, prospects }; return; }
-    prospects.sort((a, b) => b.ceiling - a.ceiling).slice(0, PENEIRA_PICKS).forEach(prospect => {
-      if (club.youth.length < YOUTH_LIMIT) club.youth.push(prospect);
+    prospects.sort((a, b) => b.ceiling - a.ceiling).slice(0, CPU_PICKS).forEach(prospect => {
+      if (club.youth.length < 10) club.youth.push(prospect);
     });
   }
   function signProspect(state, clubId, prospectId) {
@@ -5069,7 +5070,7 @@ globalThis.V2 = (() => {
     const player = club.youth.find(entry => entry.id === playerId);
     if (!player) throw Error('Junior não encontrado.');
     if (player.age < 16) throw Error('Só juniores com 16 anos ou mais podem subir ao profissional.');
-    if (club.players.length >= 35) throw Error('O elenco profissional já tem 35 jogadores.');
+    // Subir da base para o profissional não tem limite (o teto de 35 vale só para contratações).
     nationCache.delete(state);
     return promoteAcademyPlayer(club, player);
   }
@@ -6727,7 +6728,7 @@ globalThis.V2 = (() => {
 
   return { fireCoach, assertTerms, resultPlayers, formBoost, staffRoles, staffBenefits, staffCost, staffPerRound, hireStaff, fireStaff, medicalReport, trainings, trainingCap, roundDays, dayDate, weekPlan, weekTrained, setTraining, autoTraining, copyTraining, financeProjection, activateReleaseClause, marketWindow, signPrecontract, contractMood, releasePlayer, hireFreeAgent, toggleWatch, exerciseLoanOption, nationalCupName, CONFED, confOf, CONTINENTAL, REGIONAIS, STATE_NAMES, CALLUP, team: teamOf, teamMap, humanTeams, playerClub, isWorldCupYear, nationRatings, nationCandidates, setCallup, toggleCallup,
     autoCallup: (state, code) => setCallup(state, code, autoCallup(state, code)), leaveNation, offerNations, nationOfferWeek, seatsOf, countryRanks, defaultOptions,
-    ACADEMY_COST, MONEY, TICKET_MIN, TICKET_MAX, LOAN_MIN, PROSPECT_COST, YOUTH_LIMIT, PENEIRA_PICKS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
+    ACADEMY_COST, MONEY, TICKET_MIN, TICKET_MAX, LOAN_MIN, PROSPECT_COST, YOUTH_LIMIT, PENEIRA_PICKS, PENEIRA_TRIALS, LOAN_SHARES, potentialStars, signProspect, setAcademy, releaseYouth, promoteYouth, retireWeek, convinceToStay,
     acceptRetirement, shootoutPreview, boardConfidence, budgetView, askBoardBudget, applyBudgetRules, quickSell, quickSalePrice, quickSaleBuyer, quickSaleCheck, shiftBudget, boardStatus, officeView, answerPress, answerBoard, patienceOf, stanceEffect, pitchInvasion, applyInvasion, addCoach, acceptJob, declineJob, pendingJob, jobsOf, jobDaysLeft, turnKey, turnDone, seasonMoves, loanSuitors, lendPlayer, requestLoan, loanedOut, loanWagesOwed,
     SWAP_LIMIT, swapValue, swapOffer, swapInterest, swapWanted, seasonAwards, attachWorld, worldOn, worldClubs, worldClub, adoptClub, rotateGuests,
     BENCH_SIZE, rosterPosition, invalidateNationalSquads: state => nationCache.delete(state), motor: M, matchEngineRules: M.matchEngineRules, simulateFastModel: M.simulateFastModel, prepareSide, fixtureContext, tacticAffinity, coachKnowledge, tacticShape, engineVersion: FOOTBALL_VERSION, GRID, SHAPES, gridSlots, gridFormation, ensureFormation, formationName, gridOf, saveGrid, moveInGrid, benchList, applyShape, autoGrid, slotFit, saveLineupPreset, loadLineupPreset, deleteLineupPreset, PRESET_LIMIT, YEAR, defaultFormation, previewClub, clubRating, positions, formations, slots, mentalities, playStyles, humanStyles, detailed, coarseOf, attributeKeys, attributeNames, attributes, countries, countryName, hash, random, clamp, fictionalPlayer, defaultCatalog,
