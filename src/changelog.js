@@ -3,7 +3,7 @@
  * otimizações e correções. A mais nova vem primeiro. */
 window.BRASFC_CHANGELOG = [
   {
-    version: '2.34.0',
+    version: '3.0.0',
     date: '2026-12-26',
     title: "Capitão, batedores e uniforme reserva",
     summary: "Escolha o capitão e quem bate pênalti, falta e cada escanteio, monte o uniforme reserva e jogue no celular sempre em pé, com telas feitas para ele.",
